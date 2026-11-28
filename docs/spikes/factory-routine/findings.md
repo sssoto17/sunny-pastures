@@ -52,6 +52,12 @@ only), so it needs a merged workflow.
   It returns once the session is created and doesn't wait for it. Errors use the Anthropic envelope:
   400 (bad version, text too long, routine paused), 401, 403, 404, 429 (with `Retry-After`),
   500, 503.
+- **The live answer differs from the docs' example**: probe run
+  [46199303731](https://github.com/sssoto17/sunny-pastures/actions/runs/46199303731) (28 Nov 2026,
+  `probe 705`) got HTTP 200, type `routine_fire`, session id `cse_012K7ytV7PYkyuXrrg9ut1BQ` and link
+  `https://claude.ai/code/cse_012K7ytV7PYkyuXrrg9ut1BQ`: a `cse_` id, where the docs show
+  `session_`. Neither docs page mentions `cse_` (read 28 Nov 2026). `factory-fire.yml` accepts both
+  shapes, as long as the id and the link carry the same id (#731).
 - No idempotency key: a retried fire starts a second session. The sweep must not retry a fire that
   may have reached the server (a timeout), or single-flight breaks.
 - Limits: 30 fires an hour per routine (shared with **Run now**), 100 API fires an hour per account.
