@@ -4,14 +4,18 @@
 # a time without the admin starting each one.
 #
 # Triggers: every hour (minute 23, UTC; the hour doesn't matter, so no DST to handle), the
-# factory's own runs finishing (`workflow_run`, the chain; a cancelled factory run is ignored), and
-# `workflow_dispatch` for the admin: `gh workflow run sweep.yml --repo sssoto17/sunny-pastures`.
+# factory's own runs finishing (`workflow_run`, the chain; a cancelled factory run is ignored),
+# `workflow_dispatch` for the admin: `gh workflow run sweep.yml --repo sssoto17/sunny-pastures`, and
+# `repository_dispatch: factory-done`, which the factory routine sends as its last step (#706;
+# ADR-0012, section 1). Its client_payload is never read.
 # The hourly run is the loop for now: a factory run this sweep's GITHUB_TOKEN dispatched didn't
 # start a `workflow_run` sweep when it finished (run 45075597193 on 22 Nov: no sweep after it;
 # #582), as GitHub's rule that GITHUB_TOKEN events start no new runs, `workflow_dispatch` and
 # `repository_dispatch` excepted, reads. The trigger stays for a dispatch with another token.
 # Concurrency group `factory-sweep`: two sweeps never overlap; a newer pending sweep replaces an
 # older pending one (GitHub's rule), which loses nothing, since each reads the board afresh.
+# It is the only concurrency group here (D16: one run at a time); the `fire` job's called workflow
+# runs inside this sweep's run, so it holds none of its own.
 #
 # Jobs, each skipped unless the one before says go:
 # - switch: the kill switch (#106), exactly as factory-switch.yml's header shows. Anything but
@@ -45,6 +49,14 @@
 #   label select read (FROM), so an admin's relabel since isn't overwritten. GITHUB_TOKEN only
 #   checks out the scripts. A failed write
 #   fails the job, and nothing is dispatched.
+# - fire or dispatch: which runtime starts the run is the repo variable FACTORY_RUNTIME (#706): only
+#   `routine` fires the routine (GitHub's `==` ignores case); unset or anything else dispatches
+#   factory.yml, as before. It stays unset until spike #705's checks 1, 2 and 6 pass (#719;
+#   ADR-0012, "Status") and the reconcile reads the routine's runs: today it sees no factory.yml run
+#   for a fired issue and moves it to factory:failed ("run vanished") at the next sweep.
+# - fire: calls factory-fire.yml, whose job in environment `factory-routine` (main only) POSTs
+#   `issue <N>` or `revise <PR>` to the routine once, reading FACTORY_ENABLED again first, and never
+#   retries. This job holds no permission and no secret.
 # - dispatch: `actions: write` on this job only, and nothing else: GITHUB_TOKEN dispatches
 #   factory.yml on main with the one issue (or the fix round's `pr` and `head`), then waits until
 #   the new run is listed, so a sweep
@@ -66,6 +78,8 @@ on:
     workflows: [factory]
     types: [completed]
   workflow_dispatch:
+  repository_dispatch:
+    types: [factory-done]
 
 permissions: {}
 
@@ -173,11 +187,26 @@ jobs:
               FROM=$(jq -r '.from' <<<"$m") bash .github/scripts/factory-label.sh
           done
 
+  fire:
+    needs: [select, labels]
+    # As dispatch's condition, for the routine runtime only (#706).
+    if: >-
+      always() && vars.FACTORY_RUNTIME == 'routine' && needs.select.result == 'success' &&
+      (needs.labels.result == 'success' || needs.labels.result == 'skipped') &&
+      (needs.select.outputs.issue != '' || needs.select.outputs.pr != '')
+    permissions: {}
+    uses: ./.github/workflows/factory-fire.yml
+    with:
+      # A fix round is the routine's revise mode on the PR; otherwise the issue.
+      mode: ${{ needs.select.outputs.pr != '' && 'revise' || 'issue' }}
+      number: ${{ needs.select.outputs.pr != '' && needs.select.outputs.pr || needs.select.outputs.issue }}
+
   dispatch:
     needs: [select, labels]
     # The labels job is skipped when there is no move (a fix round whose PR's branch names no issue).
+    # factory.yml is the runtime unless FACTORY_RUNTIME reads `routine` (#706).
     if: >-
-      always() && needs.select.result == 'success' &&
+      always() && vars.FACTORY_RUNTIME != 'routine' && needs.select.result == 'success' &&
       (needs.labels.result == 'success' || needs.labels.result == 'skipped') &&
       (needs.select.outputs.issue != '' || needs.select.outputs.pr != '')
     runs-on: ubuntu-24.04

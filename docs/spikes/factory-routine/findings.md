@@ -71,9 +71,12 @@ only), so it needs a merged workflow.
    `factory-routine`, `permissions: {}`, that POSTs `{"text": "probe 705"}` with
    `curl -sS -o body -w '%{http_code}'`, prints the status code and the body with
    `jq '{type, claude_code_session_id, claude_code_session_url}'`, and never echoes the token. The
-   build ticket "the sweep fires the routine" can carry it as its first commit.
-2. Dispatch it once. The routine's saved prompt treats `probe <N>` as "reply `PROBE ok`, change
-   nothing, send `factory-done`" (`admin-setup.md`, step 3).
+   build ticket "the sweep fires the routine" can carry it as its first commit. Built by #706 as
+   `.github/workflows/factory-fire.yml`: its one `FIRE` line holds the status and the three fields,
+   and it reads `FACTORY_ENABLED` first, so the switch must read `true` for the probe to fire.
+2. Dispatch it once: `gh workflow run factory-fire.yml --repo sssoto17/sunny-pastures` (it fires
+   `probe 705`). The routine's saved prompt treats `probe <N>` as "reply `PROBE ok`, change nothing,
+   send `factory-done`" (`admin-setup.md`, step 3).
 
 **Evidence to record here:** the probe's run URL, the HTTP status, the response body's three fields
 (the session id may be shown; the token never), and the session URL showing the run started. **Fails
