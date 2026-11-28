@@ -8,6 +8,7 @@
 set -uo pipefail
 
 hook="$(cd "$(dirname "$0")" && pwd)/factory-stop-check.mjs"
+route="$(cd "$(dirname "$0")/../.." && pwd)/.github/scripts/factory-route.mjs" # #708
 pass=0
 fail=0
 # Set in cloud sessions and Actions; each case sets its own.
@@ -29,6 +30,13 @@ fixture() { # name
   git -C "$d" commit -q --allow-empty -m init
   git -C "$d" push -q origin main 2>/dev/null
   printf '%s' "$d"
+}
+
+# Records steps done at HEAD through factory-route.mjs, as the run does (#708).
+done_steps() { # repo step...
+  local d=$1 s
+  shift
+  for s in "$@"; do (cd "$d" && node "$route" done "$s" >/dev/null); done
 }
 
 commit_file() { # repo file
@@ -125,6 +133,7 @@ blocks '#605: a session id it cannot use as a file name still refuses' "$r605" \
 ok=$(fixture ok)
 git -C "$ok" switch -q -c "$BRANCH"
 commit_file "$ok" pens.tsx
+done_steps "$ok" check:fast test:related
 silent 'branch with commits, clean tree' "$ok" "$(stop_input "$ok" "$READY")" "${FACTORY_ENV[@]}"
 silent 'same, in the routine' "$ok" "$(stop_input "$ok" "$READY")" "${ROUTINE_ENV[@]}"
 git -C "$ok" switch -q main
@@ -165,6 +174,26 @@ blocks 'the last FACTORY line counts, as factory.yml reads it' "$r605" \
   "$(stop_input "$r605" "FACTORY stopped: earlier draft
 FACTORY ready: $BRANCH
 Thanks.")" "branch $BRANCH doesn't exist" "${FACTORY_ENV[@]}"
+
+# --- the route (#708): a FACTORY ready whose run skipped a required step is refused --------------
+skip=$(fixture skip)
+git -C "$skip" switch -q -c "$BRANCH"
+commit_file "$skip" pens.tsx
+done_steps "$skip" check:fast
+blocks 'route: a required step with no record is refused' "$skip" "$(stop_input "$skip" "$READY")" \
+  'required step `test:related` of the route has no record' "${ROUTINE_ENV[@]}"
+done_steps "$skip" test:related
+silent 'route: every required step recorded at the tip' "$skip" "$(stop_input "$skip" "$READY")" "${ROUTINE_ENV[@]}"
+mkdir -p "$skip/scripts"
+commit_file "$skip" scripts/x.sh
+blocks 'route: steps recorded before the last commit no longer count' "$skip" "$(stop_input "$skip" "$READY")" \
+  'required step `check:fast` of the route has no record' "${ROUTINE_ENV[@]}"
+done_steps "$skip" check:fast test:related
+blocks 'route: the branch diff is routed again, so its new rows are required' "$skip" "$(stop_input "$skip" "$READY")" \
+  'required step `workflow-lint` of the route' "${FACTORY_ENV[@]}"
+done_steps "$skip" workflow-lint scripts-tests lighthouse
+silent 'route: an added step beside the required ones is fine' "$skip" "$(stop_input "$skip" "$READY")" "${FACTORY_ENV[@]}"
+silent 'route: outside a factory run, no output' "$r605" "$(stop_input "$skip" "$READY")"
 
 # --- not a claim: no output ----------------------------------------------------------------------
 silent 'FACTORY stopped' "$r605" "$(stop_input "$r605" 'FACTORY stopped: the Fallow gate refused the commit three times')" "${FACTORY_ENV[@]}"
