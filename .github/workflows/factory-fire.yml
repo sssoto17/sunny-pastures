@@ -24,6 +24,9 @@
 # Then one POST. A fire has no idempotency key (routines-fire docs, "Idempotency"), so the step
 # never retries one: a timeout or a lost connection may have reached the server and started a
 # session, a 5xx may have too, and a 429 names when to come back (Retry-After) in the FIRE line.
+# A 200 is `FIRE ok` only with type routine_fire, a session_<id> and a
+# https://claude.ai/code/session_<id> link (routines-fire docs, "Response"), the link's query and
+# fragment dropped first (#729); otherwise `FIRE unknown` names each field that failed, shaped.
 # Exit 0: fired, or the switch is off; 1: the fire failed or its outcome is unknown; 2: a
 # refusal before the request.
 # Log: one FIRE line. Outputs: session_id and session_url, empty unless the fire answered 200.
@@ -118,17 +121,29 @@ jobs:
             exit 1
           fi
           # Only fields with a known shape reach the log: the body is the server's text.
-          field() { jq -r "$1 // empty | strings" "$tmp/body" 2>/dev/null | head -n1 | tr -cd "$2" | head -c 200 || true; }
+          field() { jq -r "($1) // empty | strings" "$tmp/body" 2>/dev/null | head -n1 | tr -cd "$2" | head -c 200 || true; }
           if [[ $status == 200 ]]; then
             type=$(field .type 'a-z_')
             id=$(field .claude_code_session_id 'A-Za-z0-9_')
-            url=$(field .claude_code_session_url 'A-Za-z0-9_:/.-')
-            if [[ $type == routine_fire && $id =~ ^session_[A-Za-z0-9]+$ && $url =~ ^https://claude\.ai/code/session_[A-Za-z0-9]+$ ]]; then
+            # A session link may carry a query or a fragment (`?from=cli&m=0`, #729): jq drops them
+            # before the filter, so the URL logged and output is the session's own link.
+            url=$(field '.claude_code_session_url | strings | sub("[?#].*"; "")' 'A-Za-z0-9_:/.-')
+            why=
+            [[ $type == routine_fire ]] || why='type'
+            [[ $id =~ ^session_[A-Za-z0-9]+$ ]] || why+="${why:+, }session id"
+            [[ $url =~ ^https://claude\.ai/code/session_[A-Za-z0-9]+$ ]] || why+="${why:+, }session URL"
+            if [[ -z $why ]]; then
               say "FIRE ok: \`$text\`: HTTP 200, type $type, session $id, $url"
               printf 'session_id=%s\nsession_url=%s\n' "$id" "$url" >>"$GITHUB_OUTPUT"
               exit 0
             fi
-            say "FIRE unknown: \`$text\`: HTTP 200 but not a routine_fire answer (type '$type'): a session may have started; check claude.ai/code"
+            # Names what failed, with the shaped values, so the next probe shows the answer's shape.
+            # The token is masked whole and as the id's filter leaves it (no dashes).
+            for t in "$FIRE_TOKEN" "${FIRE_TOKEN//-/}"; do
+              id=${id//"$t"/[token]}
+              url=${url//"$t"/[token]}
+            done
+            say "FIRE unknown: \`$text\`: HTTP 200 but not a routine_fire answer: $why (type '$type', session id '$id', URL '$url'): a session may have started; check claude.ai/code"
             exit 1
           fi
           etype=$(field .error.type 'a-z_')
