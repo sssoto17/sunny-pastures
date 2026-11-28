@@ -181,7 +181,7 @@ describe("the fire step's handling of an error answer", () => {
 		const r = await fire();
 		expect([r.status, requests.length]).toEqual([1, 1]);
 		expect(r.log.trim()).toBe(
-			"FIRE refused: `probe 705`: HTTP 429 rate_limit_error, Retry-After 1800 s: not retried here; a later run fires again",
+			"FIRE refused: `probe 705`: HTTP 429 rate_limit_error, Retry-After 1800 s: not retried; fire again once it has passed",
 		);
 	});
 
@@ -295,9 +295,13 @@ describe("factory-fire.yml", () => {
 	const src = code(yml);
 
 	it("is the probe: a workflow_dispatch that fires `probe <number>`, 705 by default", () => {
-		expect(src).toMatch(/^ {2}workflow_dispatch:\n {4}inputs:\n {6}number:\n/m);
-		expect(src).toContain("default: '705'");
-		expect(src).toContain("MODE: probe");
+		const dispatch = src.slice(
+			src.indexOf("  workflow_dispatch:"),
+			src.indexOf("  workflow_call:"),
+		);
+		expect(dispatch).toMatch(/^ {6}mode:\n[\s\S]*?options: \[probe\]\n {8}default: probe\n/m);
+		expect(dispatch).toMatch(/^ {6}number:\n[\s\S]*?default: '705'\n/m);
+		expect(src).toContain("MODE: ${{ inputs.mode }}");
 		expect(src).toContain("NUMBER: ${{ inputs.number }}");
 	});
 
@@ -323,5 +327,84 @@ describe("factory-fire.yml", () => {
 		expect(curl).toContain("-H @-");
 		expect(curl).toContain('<<<"Authorization: Bearer $FIRE_TOKEN"');
 		expect(STEP.match(/\bcurl -/g)).toHaveLength(1);
+	});
+});
+
+// The sweep fires through factory-fire.yml only when the admin picks the routine runtime (#706).
+describe("sweep.yml and the routine", () => {
+	const sweep = code(readFileSync(new URL("../../workflows/sweep.yml", import.meta.url), "utf8"));
+	const job = (name) =>
+		sweep.match(new RegExp(`^  ${name}:\\n[\\s\\S]*?(?=^  \\S|(?![\\s\\S]))`, "m"))[0];
+
+	it("wakes on repository_dispatch factory-done, and never reads its payload", () => {
+		expect(sweep).toMatch(/^ {2}repository_dispatch:\n {4}types: \[factory-done\]\n/m);
+		expect(sweep).not.toContain("client_payload");
+	});
+
+	it("keeps one concurrency group for its runs, and the fire workflow adds none", () => {
+		expect(sweep.match(/concurrency:/g)).toHaveLength(1);
+		expect(sweep).toMatch(
+			/^concurrency:\n {2}group: factory-sweep\n {2}cancel-in-progress: false$/m,
+		);
+		expect(code(yml)).not.toContain("concurrency:");
+	});
+
+	it("fires only after select ran, which runs only with the switch on", () => {
+		expect(job("select")).toMatch(/^ {6}needs\.switch\.outputs\.run == 'true' &&$/m);
+		const fire = job("fire");
+		expect(fire).toMatch(/^ {4}needs: \[select, labels\]\n/m);
+		expect(fire).toContain("needs.select.result == 'success'");
+		expect(fire).toContain("(needs.select.outputs.issue != '' || needs.select.outputs.pr != '')");
+	});
+
+	it("fires the routine or dispatches factory.yml, never both, factory.yml unless it reads routine", () => {
+		expect(job("fire")).toContain("always() && vars.FACTORY_RUNTIME == 'routine' &&");
+		expect(job("dispatch")).toContain("always() && vars.FACTORY_RUNTIME != 'routine' &&");
+		expect(sweep.match(/FACTORY_RUNTIME/g)).toHaveLength(2);
+	});
+
+	it("sends `revise <PR>` for a fix round and `issue <N>` otherwise, holding no secret itself", () => {
+		const fire = job("fire");
+		expect(fire).toMatch(
+			/^ {4}permissions: \{\}\n {4}uses: \.\/\.github\/workflows\/factory-fire\.yml\n/m,
+		);
+		expect(fire).toContain("mode: ${{ needs.select.outputs.pr != '' && 'revise' || 'issue' }}");
+		expect(fire).toContain(
+			"number: ${{ needs.select.outputs.pr != '' && needs.select.outputs.pr || needs.select.outputs.issue }}",
+		);
+		expect(fire).not.toMatch(/secrets|environment:/);
+	});
+
+	it("is a workflow_call with a mode and a number", () => {
+		const src = code(yml);
+		expect(src).toMatch(/^ {2}workflow_call:\n {4}inputs:\n {6}mode:\n[\s\S]*?^ {6}number:\n/m);
+	});
+
+	// The chain with the switch off: the sweep's choice writes no issue and no PR, so the fire job's
+	// condition fails, and the fire step itself would send nothing either.
+	it("fires nothing when FACTORY_ENABLED isn't true", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "factory-fire-sweep-"));
+		try {
+			writeFileSync(join(dir, "out"), "");
+			const res = spawnSync(
+				"node",
+				[fileURLToPath(new URL("../factory-sweep.mjs", import.meta.url))],
+				{
+					encoding: "utf8",
+					env: {
+						PATH: process.env.PATH,
+						FACTORY_ENABLED: "false",
+						SWEEP_DIR: "/nonexistent",
+						GITHUB_OUTPUT: join(dir, "out"),
+					},
+				},
+			);
+			expect(res.status).toBe(0);
+			expect(readFileSync(join(dir, "out"), "utf8")).toMatch(/^issue=\npr=\n/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+		const r = await fire({ FACTORY_ENABLED: "false", MODE: "issue", NUMBER: "605" });
+		expect([r.status, requests.length]).toEqual([0, 0]);
 	});
 });

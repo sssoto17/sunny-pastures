@@ -7,6 +7,10 @@
 # `probe <number>`). The routine's saved prompt answers `PROBE ok <N>`, changes nothing and sends
 # `repository_dispatch: factory-done` (docs/spikes/factory-routine/admin-setup.md, step 3).
 #
+# The sweep (sweep.yml's `fire` job) calls it with `issue <N>` or `revise <PR>`, only when the repo
+# variable FACTORY_RUNTIME reads `routine`; unset, the sweep dispatches factory.yml as before (#706).
+# A called workflow's job enters its own environment, so the sweep's caller job holds no secret.
+#
 # The job runs in environment `factory-routine`, which only main may use: it holds the secret
 # FACTORY_ROUTINE_TOKEN and the variable FACTORY_ROUTINE_URL (admin-setup.md, step 5). It checks
 # nothing out and holds no GITHUB_TOKEN permission. The token reaches curl on stdin (`-H @-`), never
@@ -19,21 +23,44 @@
 # - the URL is https and a routine's fire path; the token is set and one plain word.
 # Then one POST. A fire has no idempotency key (routines-fire docs, "Idempotency"), so the step
 # never retries one: a timeout or a lost connection may have reached the server and started a
-# session, a 5xx may have too, and a 429 says when to come back (Retry-After), which the next run
-# does. Exit 0: fired, or the switch is off; 1: the fire failed or its outcome is unknown; 2: a
+# session, a 5xx may have too, and a 429 names when to come back (Retry-After) in the FIRE line.
+# Exit 0: fired, or the switch is off; 1: the fire failed or its outcome is unknown; 2: a
 # refusal before the request.
 # Log: one FIRE line. Outputs: session_id and session_url, empty unless the fire answered 200.
 # Tests: .github/scripts/tests/factory-fire.test.mjs. Actions: none.
 name: factory-fire
-run-name: ${{ format('factory-fire probe {0}', inputs.number) }}
+run-name: ${{ format('factory-fire {0} {1}', inputs.mode, inputs.number) }}
 
 on:
   workflow_dispatch:
     inputs:
+      # The admin's dispatch fires a probe and nothing else: issue runs are the sweep's to choose.
+      mode:
+        description: 'Only probe: the routine changes nothing and sends factory-done'
+        type: choice
+        options: [probe]
+        default: probe
       number:
         description: 'The N of `probe <N>` (spike #705 uses 705)'
         type: string
         default: '705'
+  workflow_call:
+    inputs:
+      mode:
+        description: 'issue, revise or conflict (sweep.yml), or probe'
+        type: string
+        required: true
+      number:
+        description: 'The issue or PR number'
+        type: string
+        required: true
+    outputs:
+      session_id:
+        description: 'The routine session the fire started, empty unless it answered 200'
+        value: ${{ jobs.fire.outputs.session_id }}
+      session_url:
+        description: 'Its claude.ai URL, empty unless it answered 200'
+        value: ${{ jobs.fire.outputs.session_url }}
 
 permissions: {}
 
@@ -53,7 +80,7 @@ jobs:
           FACTORY_ENABLED: ${{ vars.FACTORY_ENABLED }}
           FIRE_URL: ${{ vars.FACTORY_ROUTINE_URL }}
           FIRE_TOKEN: ${{ secrets.FACTORY_ROUTINE_TOKEN }}
-          MODE: probe
+          MODE: ${{ inputs.mode }}
           NUMBER: ${{ inputs.number }}
         run: |
           set -euo pipefail
@@ -108,7 +135,7 @@ jobs:
           case $status in
             429)
               after=$(grep -i '^retry-after:' "$tmp/headers" | head -n1 | tr -cd '0-9' | head -c 10 || true)
-              say "FIRE refused: \`$text\`: HTTP 429 ${etype:-rate_limit_error}, Retry-After ${after:-unknown} s: not retried here; a later run fires again"
+              say "FIRE refused: \`$text\`: HTTP 429 ${etype:-rate_limit_error}, Retry-After ${after:-unknown} s: not retried; fire again once it has passed"
               ;;
             4??) say "FIRE refused: \`$text\`: HTTP $status ${etype:-no error type}: $message" ;;
             5??) say "FIRE failed: \`$text\`: HTTP $status ${etype:-no error type}: $message: not retried, since the server may have started a session; check claude.ai/code" ;;
