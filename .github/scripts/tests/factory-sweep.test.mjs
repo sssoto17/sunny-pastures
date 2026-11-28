@@ -102,6 +102,7 @@ const decide = (over = {}) =>
 		closed: [],
 		refs: [],
 		reviews: [],
+		done: [],
 		...over,
 	});
 
@@ -511,6 +512,19 @@ describe("decideSweep", () => {
 			expect(ahead.fix).toMatchObject({ pr: 590, mode: "revise" });
 		});
 
+		it("fires a routine PR run past the open-PR cap, which holds only new issues (D16)", () => {
+			const others = [1, 2, 3].map((n) => atHead(600 + n));
+			const pulls = [...others, atHead(590, { mergeable: false })];
+			const d = routine({ pulls, issues: [issue(10), claimed(590)] });
+			expect(d).toMatchObject({ open: 4, cap: 4, fix: { pr: 590, mode: "conflict" } });
+			const revise = routine({
+				pulls: [...others, atHead(586)],
+				reviews: [review(586)],
+				issues: [claimed(586)],
+			});
+			expect(revise).toMatchObject({ open: 4, fix: { pr: 586, mode: "revise" } });
+		});
+
 		it("never fires twice on one head: a run claimed since the head was pushed holds it", () => {
 			const pulls = [atHead(590, { mergeable: false })];
 			const d = routine({ pulls, issues: [claimed(590, "2026-11-28T10:30:00Z")] });
@@ -525,11 +539,15 @@ describe("decideSweep", () => {
 
 		it("fires no PR run it couldn't record: no claimable issue, or no head date", () => {
 			const pulls = [atHead(590, { mergeable: false })];
+			const why = "its branch names no open issue at factory:review to claim";
 			const none = routine({ pulls, issues: [issue(10)] });
 			expect(none.fix).toBeNull();
-			expect(none.fixSkipped).toEqual([
-				{ pr: 590, why: "its branch names no open issue carrying a factory:* label to claim" },
-			]);
+			expect(none.fixSkipped).toEqual([{ pr: 590, why }]);
+			// No claim time is read for ready or failed, so the guard couldn't see an earlier run.
+			for (const label of ["factory:ready", "factory:failed"]) {
+				const d = routine({ pulls, issues: [issue(590, { labels: [label] })] });
+				expect(d.fixSkipped).toEqual([{ pr: 590, why }]);
+			}
 			const undated = routine({
 				pulls: [atHead(590, { mergeable: false, date: null })],
 				issues: [claimed(590)],
@@ -593,19 +611,22 @@ describe("decideSweep", () => {
 			expect(d.dispatch).toBe(10);
 		});
 
-		it("ends the live claim when factory-done wakes the sweep", () => {
-			const d = routine({
-				wake: { event: "factory-done" },
-				issues: [issue(10), working(74, "2026-11-28T11:59:00Z")],
-				pulls: [pull(586, "74-x", BOT)],
-			});
+		// Read from sweep.yml's repository_dispatch runs, not from what woke this sweep, so a pending
+		// factory-done sweep that a newer sweep replaced still ends the claim.
+		it("ends the live claim once a factory-done arrived after it, whatever woke the sweep", () => {
+			const issues = [issue(10), working(74, "2026-11-28T11:00:00Z")];
+			const pulls = [pull(586, "74-x", BOT)];
+			const d = routine({ issues, pulls, done: [{ created_at: "2026-11-28T11:30:00Z" }] });
 			expect(d.moves[0]).toEqual({
 				issue: 74,
 				from: ["working"],
 				to: "review",
-				why: "the routine run ended (factory-done); PR #586 is open",
+				why: "the routine run ended (factory-done at 2026-11-28T11:30:00Z); PR #586 is open",
 			});
 			expect(d.dispatch).toBe(10);
+			const earlier = routine({ issues, pulls, done: [{ created_at: "2026-11-28T10:59:00Z" }] });
+			expect(earlier).toMatchObject({ dispatch: null, moves: [] });
+			expect(earlier.reason).toBe("#74 is at factory:working: a routine run is live");
 		});
 
 		it("leaves factory.yml's runtime as it was: a live run, not the claim's age, decides", () => {
@@ -746,6 +767,7 @@ describe("factory-sweep.mjs", () => {
 			closed: [],
 			refs: [],
 			reviews: [],
+			done: [],
 			...files,
 		};
 		for (const [k, v] of Object.entries(data))
@@ -904,6 +926,7 @@ case "$*" in
   *"/fields?"*) echo "\${FAKE_FIELDS:-1,2,3}" ;;
   *"/items?"*) [[ -z \${FAKE_ITEMS-} ]] || jq -r "$q" <<<"$FAKE_ITEMS" ;;
   *"/events?"*) n=\${url#*/issues/}; v=FAKE_EVENTS_\${n%%/*}; jq -r "$q" <<<"\${!v:-[]}" ;;
+  *"sweep.yml/runs?"*) echo "\${FAKE_DONE:-[]}" ;;
   *"/runs?"*) echo "\${FAKE_RUNS:-[]}" ;;
   *"labels=factory:ready"*) echo "\${FAKE_READY-}" ;;
   *"labels=factory:working"*) echo "\${FAKE_WORKING-}" ;;
@@ -952,11 +975,15 @@ esac
 			"repos/sssoto17/sunny-pastures/actions/workflows/factory.yml/runs?per_page=100",
 		);
 		expect(g.calls).toContain("users/sssoto17/projectsV2/3/items?per_page=100&fields=1,2,3");
+		// #710: the factory-done signals, as sweep.yml's own repository_dispatch runs.
+		expect(g.calls).toContain(
+			"repos/sssoto17/sunny-pastures/actions/workflows/sweep.yml/runs?event=repository_dispatch&per_page=30 token=repo-token",
+		);
 		expect(g.log).toMatch(
-			/^SWEEP gather: runs=0 issues=0 pulls=0 closed=0 branches=0 reviews=0 items=0$/m,
+			/^SWEEP gather: runs=0 issues=0 pulls=0 closed=0 branches=0 reviews=0 done=0 items=0$/m,
 		);
 		const calls = g.calls.trim().split("\n");
-		expect(calls).toHaveLength(10);
+		expect(calls).toHaveLength(11);
 		for (const c of calls) {
 			expect(c).toMatch(c.includes("projectsV2") ? /token=board-token$/ : /token=repo-token$/);
 		}
@@ -1010,7 +1037,7 @@ esac
 	// An open PR as `GET …/pulls?state=open` returns it, trimmed, and a commit of it with its
 	// author's and committer's emails, as `GET …/pulls/{n}/commits` lists it.
 	const openPr = (number, login = BOT) =>
-		JSON.stringify({ number, head: { ref: "x", sha: "s" }, user: { login } });
+		JSON.stringify({ number, head: { ref: "x", sha: HEAD }, user: { login } });
 	const commit = (author, committer = author, { message = "x", sha = "c", date = null } = {}) => ({
 		sha,
 		commit: {
@@ -1111,12 +1138,12 @@ esac
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(20), openPr(21), openPr(22)].join("\n"),
 			FAKE_COMMITS_20: JSON.stringify([
-				[commit(BOT_EMAIL, BOT_EMAIL, { sha: "s", date: "2026-11-28T10:00:00Z" })],
+				[commit(BOT_EMAIL, BOT_EMAIL, { sha: HEAD, date: "2026-11-28T10:00:00Z" })],
 			]),
 			FAKE_COMMITS_21: JSON.stringify([
 				[
 					commit(BOT_EMAIL),
-					commit(BOT_EMAIL, BOT_EMAIL, { sha: "s", date: "2026-11-28T11:00:00Z" }),
+					commit(BOT_EMAIL, BOT_EMAIL, { sha: HEAD, date: "2026-11-28T11:00:00Z" }),
 				],
 			]),
 			FAKE_COMMITS_22: JSON.stringify([[commit(BOT_EMAIL)]]),

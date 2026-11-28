@@ -8,6 +8,8 @@
 #   (`GET …/issues/{n}/dependencies/blocked_by`), one read each; each open one carrying
 #   factory:working or factory:review gets `working_since`, when it was last labelled
 #   factory:working (`GET …/issues/{n}/events`: the routine's claim, #710), null if never;
+# - done.json: sweep.yml's newest 30 repository_dispatch runs, `{created_at}` each: when the
+#   routine's factory-done arrived (#710; actions: read);
 # - pulls.json and refs.json: the open PRs (head branch and SHA, author, drafts included) and every
 #   branch, for the open-PR cap, the gate's duplicate guard and the reconcile (pull-requests: read,
 #   contents: read);
@@ -51,6 +53,10 @@ r="repos/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 
 gh api "$r/actions/workflows/factory.yml/runs?per_page=100" --jq '[.workflow_runs[]
   | {id, display_title, status, conclusion, run_started_at, created_at, updated_at}]' >"$dir/runs.json"
+# The factory-done signals (#710): this workflow's newest repository_dispatch runs, cancelled ones
+# included, so a pending sweep another replaced still counts. Its only such type is factory-done.
+gh api "$r/actions/workflows/sweep.yml/runs?event=repository_dispatch&per_page=30" \
+  --jq '[.workflow_runs[] | {created_at}]' >"$dir/done.json"
 : >"$dir/issues.ndjson"
 for state in ready working review failed; do
   gh api --paginate "$r/issues?state=all&labels=factory:$state&per_page=100" --jq '.[]
@@ -105,7 +111,7 @@ heads='{}'
 for n in $(jq -r '.[] | select(.user.login == "sunny-factory[bot]") | .number' "$dir/pulls.json"); do
   [[ $n =~ ^[1-9][0-9]*$ ]] || { echo "::error::unexpected PR number: $n"; exit 1; }
   sha=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .head.sha' "$dir/pulls.json")
-  [[ $sha =~ ^[0-9a-zA-Z]+$ ]] || { echo "::error::unexpected head of PR #$n"; exit 1; }
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::unexpected head of PR #$n"; exit 1; }
   pages=$(gh api --paginate "$r/pulls/$n/commits?per_page=100" --jq "def mark: (.commit.message // \"\")
     | test(\"$trailer\"); def bot: .commit.author.email == \"$bot_email\";
     {kind: (if length > 0 and all(.[]; mark or (bot and .commit.committer.email == \"$bot_email\"))
@@ -157,4 +163,5 @@ project_gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" --jq "$P
 echo "SWEEP gather: runs=$(jq length "$dir/runs.json") issues=$(jq length "$dir/issues.json")" \
   "pulls=$(jq length "$dir/pulls.json") closed=$(jq length "$dir/closed.json")" \
   "branches=$(jq length "$dir/refs.json") reviews=$(jq length "$dir/reviews.json")" \
+  "done=$(jq length "$dir/done.json")" \
   "items=$(jq length "$dir/items.json")"

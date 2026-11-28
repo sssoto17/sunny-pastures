@@ -80,10 +80,11 @@ and go ahead either way, as the build tickets under #58.
 - **Built (#710).** A wake runs in the group `factory-sweep`; any other event (another label, a
   review that isn't a hand-off) skips every job in a group of its own run, so it never replaces a
   pending sweep. Under the routine, which leaves no run GitHub lists, the `factory:working` claim is
-  the live run: it ends when `factory-done` wakes the sweep (one run at a time, so it was that run)
-  or after 3 hours (D7), and the claim's time is the record that keeps a PR run from firing twice on
-  one head. Only the routine has a conflict mode; under `factory.yml` a conflict is listed, not
-  fired.
+  the live run: it ends once a `factory-done` arrived after it (read from the sweep's own
+  `repository_dispatch` runs, so a pending sweep another replaced loses nothing; one run at a time,
+  so it was that run) or after 3 hours (D7), and the claim's time is the record that keeps a PR run
+  from firing twice on one head. Only the routine has a conflict mode; under `factory.yml` a
+  conflict is listed, not fired.
 - **Order:** PRs before issues. Among PRs, conflicts before revisions. Among issues: Priority, then
   Week, then Size (S, M, L), with no open native blocker and no `blocked:*` label. The sweep
   recomputes the order at each dispatch, so no queue label exists.

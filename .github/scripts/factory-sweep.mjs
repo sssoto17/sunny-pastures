@@ -57,7 +57,7 @@
 // most advanced (failed > review > working > ready); factory:working with no live factory run
 // (`factory #<n>`, or a fix round on its `<n>-` PR) goes to factory:review when the issue has an
 // open PR from a `<n>-` branch, else to factory:failed ("run vanished"). Under the routine the
-// claim is the run (#710): it ends when factory-done woke the sweep, or is stale once
+// claim is the run (#710): it ends once a factory-done arrived after it, or is stale once
 // factory:working is 3 hours old (D7), and moves on the same way; factory:review with no
 // open `<n>-` PR goes to factory:failed when its newest closed one (of the newest 100 the gather
 // reads) closed unmerged. The choice reads the
@@ -65,12 +65,14 @@
 // is its PR branch's number), is one `LABELS` line and one entry of the `labels` output, which
 // sweep.yml's `labels` job writes through factory-label.sh before the dispatch.
 //
-// What woke the sweep (D11, readWake) is logged and summarised; only factory-done changes the
-// choice. Every wake reads the board afresh.
+// What woke the sweep (D11, readWake) is logged and summarised, never acted on: every wake reads
+// the board afresh, and the routine's factory-done is read from sweep.yml's own runs (done.json).
 //
+// done.json is sweep.yml's newest repository_dispatch runs, `[{ created_at }]`: the factory-done
+// signals (the only repository_dispatch type it takes).
 // Env: FACTORY_ENABLED, FACTORY_MAX_OPEN_PRS, FACTORY_RUNTIME (vars, through env:), SWEEP_EVENT,
 // SWEEP_ACTION, SWEEP_LABEL, SWEEP_ISSUE, SWEEP_RUN_WORKFLOW, SWEEP_RUN_TITLE (the event, through
-// env:), SWEEP_DIR holding runs, items, issues, pulls, closed, refs and reviews .json (each an
+// env:), SWEEP_DIR holding runs, items, issues, pulls, closed, refs, reviews and done .json (each an
 // array), GITHUB_OUTPUT (gets `issue=<n>`, `pr=<n>` and `head=<sha>`, each empty unless it is the
 // one dispatched, `mode=` issue, revise or conflict (empty with neither), and `labels=<JSON>`, the
 // label moves as `[{issue, to, why}]`, `to` null for none), GITHUB_STEP_SUMMARY (optional).
@@ -93,7 +95,7 @@ const MAX_FIX_ROUNDS = 2;
 // A routine run's claim goes stale after 3 hours (D7; admin, 28 Nov 2026, #710).
 const STALE_MS = 3 * 60 * 60 * 1000;
 // The gathered files, SWEEP_DIR/<name>.json.
-const FILES = ["runs", "items", "issues", "pulls", "closed", "refs", "reviews"];
+const FILES = ["runs", "items", "issues", "pulls", "closed", "refs", "reviews", "done"];
 // The factory:* states, least advanced first (#619).
 const STATES = ["ready", "working", "review", "failed"];
 
@@ -107,7 +109,7 @@ const STATES = ["ready", "working", "review", "failed"];
  * `maxOpenPrs` and `runtime` are the raw variables, `wake` readWake's answer, `now` the time in ms;
  * the arrays are the gathered files (only read once the switch is on).
  */
-export const decideSweep = ({ enabled, maxOpenPrs, runtime, wake = null, now = 0, ...data }) => {
+export const decideSweep = ({ enabled, maxOpenPrs, runtime, now = Date.now(), ...data }) => {
 	const none = {
 		dispatch: null,
 		fix: null,
@@ -123,7 +125,7 @@ export const decideSweep = ({ enabled, maxOpenPrs, runtime, wake = null, now = 0
 		return { ...none, reason: `switch off: FACTORY_ENABLED is ${JSON.stringify(enabled ?? "")}` };
 	}
 	const routine = isRoutine(runtime);
-	const { moves, states } = reconcile(data, { routine, wake, now });
+	const { moves, states } = reconcile(data, { routine, now });
 	const base = { ...none, moves };
 	const cap = readCap(maxOpenPrs);
 	if (cap === null) {
@@ -195,11 +197,11 @@ function branchIssue(ref) {
  * `to` the one it keeps, or null).
  */
 export function reconcile(
-	{ issues, runs, pulls, closed },
-	{ routine = false, wake = null, now = 0 } = {},
+	{ issues, runs, pulls, closed, done = [] },
+	{ routine = false, now = Date.now() } = {},
 ) {
 	const live = routine ? null : liveIssues(runs, pulls);
-	const observed = { live, routine, wake, now, pulls, closed };
+	const observed = { live, routine, done, now, pulls, closed };
 	const moves = [];
 	const states = new Map();
 	for (const issue of issues.filter((i) => !i.pull_request)) {
@@ -237,14 +239,17 @@ function settle(issue, kept, observed) {
 
 // Why a factory:working issue's run is over, or null while it is live. Under factory.yml, a live
 // run is a factory.yml run on it. The routine leaves no run GitHub lists (#710), so its claim is
-// live until the routine's factory-done wakes this sweep (D16: one run at a time, so that run was
-// this one) or the claim is 3 hours old (D7), whatever woke the sweep; the hourly schedule makes
-// sure that is read at least once an hour. A claim whose time wasn't read is held live.
-function runEnded(issue, { live, routine, wake, now }) {
+// live until a factory-done arrived after it (`done`: the sweep runs repository_dispatch started,
+// kept by GitHub even when a newer pending sweep replaced one; D16: one run at a time, so it was
+// this run's), or the claim is 3 hours old (D7); the hourly schedule makes sure that is read at
+// least once an hour. A claim whose time wasn't read is held live.
+function runEnded(issue, { live, routine, done, now }) {
 	if (!routine) return live.has(issue.number) ? null : "run vanished";
-	if (wake?.event === "factory-done") return "the routine run ended (factory-done)";
 	const since = Date.parse(issue.working_since ?? "");
-	if (Number.isNaN(since) || now - since < STALE_MS) return null;
+	if (Number.isNaN(since)) return null;
+	const after = done.find((d) => Date.parse(d.created_at ?? "") > since);
+	if (after) return `the routine run ended (factory-done at ${after.created_at})`;
+	if (now - since < STALE_MS) return null;
 	return `stale: factory:working since ${issue.working_since}, over 3 h`;
 }
 
@@ -319,8 +324,10 @@ function factoryRun(pr, runs) {
 function routineRun(pr, mode, issues, states) {
 	const head = pr.head.sha;
 	const n = branchIssue(pr.head.ref);
-	if (!n || !states.get(n)?.to) {
-		return { why: "its branch names no open issue carrying a factory:* label to claim" };
+	// factory:review only: a working one is held above, and the gather reads no claim time for
+	// ready or failed, so the guard below couldn't see a run already had this head.
+	if (!n || states.get(n)?.to !== "review") {
+		return { why: "its branch names no open issue at factory:review to claim" };
 	}
 	const pushed = Date.parse(pr.head_date ?? "");
 	if (Number.isNaN(pushed)) return { why: "its head's date wasn't read" };
@@ -482,7 +489,7 @@ function sweepLine(d) {
  * What woke the sweep (D11, #710), from the env sweep.yml's decide step hands it, every value
  * through env:: `{ event, pr, issue }`, `event` one of schedule, factory-ready, push, factory-done,
  * review, chain, dispatch or other. A wake is never an instruction: the sweep reads the board
- * afresh whatever woke it, and only factory-done changes the choice (the routine's claim ends).
+ * afresh whatever woke it, so the choice is the same whatever woke it.
  * The review hand-off's PR number is its run's title, `review-handoff #<N>`, the
  * review-handoff.yml run that a changes-requested review started; another shape is `other`.
  */
