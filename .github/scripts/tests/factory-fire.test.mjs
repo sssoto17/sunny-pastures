@@ -22,6 +22,8 @@ const code = (text) =>
 const STEP = runBlock(yml, "Fire the routine once");
 const TOKEN = "sk-ant-oat01-DUMMY_fixture-token_706";
 const SESSION = "session_01HJKLMNOPQRSTUVWXYZ";
+// The id probe run 46199303731 logged (#731): the live API's shape, not the docs'.
+const LIVE = "cse_012K7ytV7PYkyuXrrg9ut1BQ";
 
 let certDir;
 let server;
@@ -174,6 +176,26 @@ describe("the fire step's request", () => {
 		expect(r.out).toBe(`session_id=${SESSION}\nsession_url=https://claude.ai/code/${SESSION}\n`);
 	});
 
+	// The live API's answer differs from the docs' example: probe run 46199303731 (28 Nov 2026,
+	// #731) got a `cse_` id and a `https://claude.ai/code/cse_<id>` link. Both shapes pass.
+	it.each([
+		["the live answer of run 46199303731", LIVE, ""],
+		["the live answer with a query", LIVE, "?from=cli&m=0"],
+		["a cse_ id of 100 characters after the prefix", `cse_${"a".repeat(100)}`, ""],
+		["a session_ id of 100 characters after the prefix", `session_${"a".repeat(100)}`, ""],
+	])("logs FIRE ok for %s", async (_n, id, tail) => {
+		answer = routineFire({
+			claude_code_session_id: id,
+			claude_code_session_url: `https://claude.ai/code/${id}${tail}`,
+		});
+		const r = await fire();
+		expect(r.status).toBe(0);
+		expect(r.log.trim()).toBe(
+			`FIRE ok: \`probe 705\`: HTTP 200, type routine_fire, session ${id}, https://claude.ai/code/${id}`,
+		);
+		expect(r.out).toBe(`session_id=${id}\nsession_url=https://claude.ai/code/${id}\n`);
+	});
+
 	it("fails a 200 whose body isn't a routine_fire, and outputs no session", async () => {
 		answer = reply(200, { type: "routine_fire", claude_code_session_id: "x\nsession_url=evil" });
 		const r = await fire();
@@ -186,9 +208,77 @@ describe("the fire step's request", () => {
 	// failed and shows the shaped values, never the raw ones.
 	it.each([
 		[
-			"a session id of another shape",
+			"a cse_ id the filter would change",
 			{ claude_code_session_id: "cse_01-ABC" },
 			`session id (type 'routine_fire', session id 'cse_01ABC', URL 'https://claude.ai/code/${SESSION}')`,
+		],
+		[
+			"a session id of another prefix",
+			{ claude_code_session_id: "sess_01ABC" },
+			`session id (type 'routine_fire', session id 'sess_01ABC', URL 'https://claude.ai/code/${SESSION}')`,
+		],
+		[
+			"a session URL of another prefix",
+			{ claude_code_session_url: "https://claude.ai/code/cs_01ABC" },
+			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/cs_01ABC')`,
+		],
+		[
+			"a cse_ id and link the filter would change",
+			{
+				claude_code_session_id: `${LIVE}-x`,
+				claude_code_session_url: `https://claude.ai/code/${LIVE}%2F`,
+			},
+			`session id, session URL (type 'routine_fire', session id '${LIVE}x', URL 'https://claude.ai/code/${LIVE}2F')`,
+		],
+		[
+			"a cse_ id over 100 characters after the prefix",
+			{
+				claude_code_session_id: `cse_${"a".repeat(101)}`,
+				claude_code_session_url: `https://claude.ai/code/cse_${"a".repeat(101)}`,
+			},
+			`session id, session URL (type 'routine_fire', session id 'cse_${"a".repeat(101)}', URL 'https://claude.ai/code/cse_${"a".repeat(101)}')`,
+		],
+		[
+			"a cse_ link on a host that starts like claude.ai",
+			{
+				claude_code_session_id: LIVE,
+				claude_code_session_url: `https://claude.ai.evil.example/code/${LIVE}`,
+			},
+			`session URL (type 'routine_fire', session id '${LIVE}', URL 'https://claude.ai.evil.example/code/${LIVE}')`,
+		],
+		[
+			"a cse_ link over plain http",
+			{ claude_code_session_id: LIVE, claude_code_session_url: `http://claude.ai/code/${LIVE}` },
+			`session URL (type 'routine_fire', session id '${LIVE}', URL 'http://claude.ai/code/${LIVE}')`,
+		],
+		// The id and the link must name the same session (#731), each shape valid on its own.
+		[
+			"a cse_ id and the documented session_ link",
+			{ claude_code_session_id: LIVE },
+			`mismatched id and URL (type 'routine_fire', session id '${LIVE}', URL 'https://claude.ai/code/${SESSION}')`,
+		],
+		[
+			"a session_ id and a cse_ link with the same tail",
+			{ claude_code_session_url: "https://claude.ai/code/cse_01HJKLMNOPQRSTUVWXYZ" },
+			`mismatched id and URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/cse_01HJKLMNOPQRSTUVWXYZ')`,
+		],
+		[
+			"two cse_ ids that differ",
+			{
+				claude_code_session_id: LIVE,
+				claude_code_session_url: "https://claude.ai/code/cse_012K7ytV7PYkyuXrrg9ut1BR",
+			},
+			`mismatched id and URL (type 'routine_fire', session id '${LIVE}', URL 'https://claude.ai/code/cse_012K7ytV7PYkyuXrrg9ut1BR')`,
+		],
+		[
+			"a link whose id only starts with the session id",
+			{ claude_code_session_id: LIVE, claude_code_session_url: `https://claude.ai/code/${LIVE}X` },
+			`mismatched id and URL (type 'routine_fire', session id '${LIVE}', URL 'https://claude.ai/code/${LIVE}X')`,
+		],
+		[
+			"another type and mismatched ids",
+			{ type: "message", claude_code_session_id: LIVE },
+			`type, mismatched id and URL (type 'message', session id '${LIVE}', URL 'https://claude.ai/code/${SESSION}')`,
 		],
 		[
 			"a session id the filter would change",
@@ -359,6 +449,14 @@ describe("the token", () => {
 				(answer = routineFire({
 					claude_code_session_id: `session_${"a".repeat(169)}${TOKEN}`,
 					claude_code_session_url: `https://claude.ai/code/${"b".repeat(151)}${TOKEN}`,
+				})),
+		],
+		[
+			"a 200 whose cse_ id and link echo it",
+			() =>
+				(answer = routineFire({
+					claude_code_session_id: `cse_${TOKEN}`,
+					claude_code_session_url: `https://claude.ai/code/cse_${TOKEN}`,
 				})),
 		],
 		["a dropped connection", () => (answer = (req) => req.socket.destroy())],
