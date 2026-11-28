@@ -136,9 +136,9 @@ jobs:
           # turn a value into a match. \A and \z rather than ^ and $, as a precaution: the whole
           # value must match, newlines included.
           is() { [[ -n $(jq -r --arg re "$2" "($1) // empty | strings | select(test(\$re))" "$tmp/body" 2>/dev/null || true) ]]; }
-          # Whether the link, its query and fragment dropped, is exactly the session id's own link,
-          # compared raw in jq like is(). No output (a field that isn't a string) is false.
-          same() { jq -e --arg base 'https://claude.ai/code/' "($link) == \$base + (.claude_code_session_id | strings)" "$tmp/body" >/dev/null 2>&1; }
+          # Whether a link (a jq expression) is exactly the session id's own link, compared raw in jq
+          # like is(). No output (a field that isn't a string) is false.
+          same() { jq -e --arg base 'https://claude.ai/code/' "($1) == \$base + (.claude_code_session_id | strings)" "$tmp/body" >/dev/null 2>&1; }
           if [[ $status == 200 ]]; then
             # A session link may carry a query or a fragment (`?from=cli&m=0`, #729): jq drops them
             # first, so the URL checked, logged and output is the session's own link.
@@ -146,15 +146,15 @@ jobs:
             type=$(field .type 'a-z_')
             id=$(field .claude_code_session_id 'A-Za-z0-9_')
             url=$(field "$link" 'A-Za-z0-9_:/.-')
-            # The docs' example id is session_<id>; the live API answers cse_<id> (run 46199303731,
-            # #731). One pattern for both, shared by the id and the link.
+            # Both id shapes, the docs' session_<id> and the live cse_<id> (#731), shared by the id
+            # and the link.
             sid='(?:session|cse)_[A-Za-z0-9]{1,100}'
-            why=
+            why='' shaped=y
             is .type '\Aroutine_fire\z' || why='type'
-            is .claude_code_session_id "\\A$sid\\z" || why+="${why:+, }session id"
-            is "$link" "\\Ahttps://claude\\.ai/code/$sid\\z" || why+="${why:+, }session URL"
+            is .claude_code_session_id "\\A$sid\\z" || { why+="${why:+, }session id"; shaped=; }
+            is "$link" "\\Ahttps://claude\\.ai/code/$sid\\z" || { why+="${why:+, }session URL"; shaped=; }
             # The id and the link, each valid on its own, must name the same session (#731).
-            [[ $why == *session* ]] || same || why+="${why:+, }mismatched id and URL"
+            [[ -z $shaped ]] || same "$link" || why+="${why:+, }mismatched id and URL"
             # A value that matches is in its character set and under 200 characters, so its field
             # is the value itself.
             if [[ -z $why ]]; then
