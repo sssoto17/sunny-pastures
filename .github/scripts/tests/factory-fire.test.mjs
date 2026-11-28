@@ -70,13 +70,19 @@ afterAll(async () => {
 beforeEach(() => {
 	requests = [];
 	held = [];
-	answer = reply(200, {
+	answer = routineFire();
+});
+afterEach(() => server.closeAllConnections());
+
+// The documented 200 (routines-fire docs, "Response"), with any field replaced.
+function routineFire(fields = {}) {
+	return reply(200, {
 		type: "routine_fire",
 		claude_code_session_id: SESSION,
 		claude_code_session_url: `https://claude.ai/code/${SESSION}`,
+		...fields,
 	});
-});
-afterEach(() => server.closeAllConnections());
+}
 
 function reply(status, body, headers = {}) {
 	return (_req, res) => {
@@ -159,11 +165,7 @@ describe("the fire step's request", () => {
 		["a fragment", "#events"],
 		["a query and a fragment", "?from=cli#events"],
 	])("logs FIRE ok with the bare session URL when it carries %s", async (_n, tail) => {
-		answer = reply(200, {
-			type: "routine_fire",
-			claude_code_session_id: SESSION,
-			claude_code_session_url: `https://claude.ai/code/${SESSION}${tail}`,
-		});
+		answer = routineFire({ claude_code_session_url: `https://claude.ai/code/${SESSION}${tail}` });
 		const r = await fire();
 		expect(r.status).toBe(0);
 		expect(r.log.trim()).toBe(
@@ -189,6 +191,21 @@ describe("the fire step's request", () => {
 			`session id (type 'routine_fire', session id 'cse_01ABC', URL 'https://claude.ai/code/${SESSION}')`,
 		],
 		[
+			"a session id the filter would change",
+			{ claude_code_session_id: "session_01-ABC" },
+			`session id (type 'routine_fire', session id 'session_01ABC', URL 'https://claude.ai/code/${SESSION}')`,
+		],
+		[
+			"a session URL the filter would change",
+			{ claude_code_session_url: `https://claude.ai/code/${SESSION}%2F` },
+			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/${SESSION}2F')`,
+		],
+		[
+			"a session URL with a second line",
+			{ claude_code_session_url: `https://claude.ai/code/${SESSION}\nhttps://evil.example` },
+			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/${SESSION}')`,
+		],
+		[
 			"a session URL on another path",
 			{ claude_code_session_url: `https://claude.ai/code/sessions/${SESSION}/?from=cli` },
 			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/sessions/${SESSION}/')`,
@@ -204,12 +221,7 @@ describe("the fire step's request", () => {
 			"type, session id, session URL (type 'message', session id '', URL '')",
 		],
 	])("names what failed in a 200 with %s, through the filter", async (_n, fields, why) => {
-		answer = reply(200, {
-			type: "routine_fire",
-			claude_code_session_id: SESSION,
-			claude_code_session_url: `https://claude.ai/code/${SESSION}`,
-			...fields,
-		});
+		answer = routineFire(fields);
 		const r = await fire();
 		expect([r.status, r.out]).toEqual([1, ""]);
 		expect(r.log.trim()).toBe(
@@ -217,14 +229,14 @@ describe("the fire step's request", () => {
 		);
 	});
 
-	it("cuts each shaped field of a failed 200 at 200 characters", async () => {
-		answer = reply(200, {
-			type: "routine_fire",
-			claude_code_session_id: `session_${"a".repeat(500)}-`,
+	it("fails a 200 whose id or URL is too long, and cuts each at 200 characters", async () => {
+		answer = routineFire({
+			claude_code_session_id: `session_${"a".repeat(500)}`,
 			claude_code_session_url: `https://claude.ai/code/${"b".repeat(500)}`,
 		});
 		const r = await fire();
 		expect(r.status).toBe(1);
+		expect(r.log).toContain("not a routine_fire answer: session id, session URL (");
 		expect(r.log).toContain(`session id 'session_${"a".repeat(192)}'`);
 		expect(r.log).toContain(`URL 'https://claude.ai/code/${"b".repeat(177)}'`);
 	});
@@ -303,12 +315,20 @@ describe("the token", () => {
 		],
 		["a 500 whose body echoes it", () => (answer = reply(500, `{"error": "${TOKEN}"}`))],
 		[
-			"a 200 whose session id and URL echo it",
+			"a 200 whose type, session id and URL echo it",
 			() =>
-				(answer = reply(200, {
-					type: "routine_fire",
+				(answer = routineFire({
+					type: TOKEN,
 					claude_code_session_id: `session_${TOKEN}`,
 					claude_code_session_url: `https://claude.ai/code/${TOKEN}?t=${TOKEN}`,
+				})),
+		],
+		[
+			"a 200 whose session id and URL echo it across the 200-character cut",
+			() =>
+				(answer = routineFire({
+					claude_code_session_id: `session_${"a".repeat(169)}${TOKEN}`,
+					claude_code_session_url: `https://claude.ai/code/${"b".repeat(151)}${TOKEN}`,
 				})),
 		],
 		["a dropped connection", () => (answer = (req) => req.socket.destroy())],
@@ -330,8 +350,7 @@ describe("the token", () => {
 	});
 
 	it("is masked where a 200's session id or URL echoes it, filtered or whole", async () => {
-		answer = reply(200, {
-			type: "routine_fire",
+		answer = routineFire({
 			claude_code_session_id: `session_${TOKEN}`,
 			claude_code_session_url: `https://claude.ai/code/${TOKEN}`,
 		});

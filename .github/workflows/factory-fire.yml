@@ -120,35 +120,43 @@ jobs:
             say "FIRE unknown: \`$text\` got no answer (curl exit $rc$(grep -q 'timed out' "$tmp/err" && echo ', timed out')): not retried, since the request may have started a session; check claude.ai/code before firing again"
             exit 1
           fi
-          # Only fields with a known shape reach the log: the body is the server's text.
-          field() { jq -r "($1) // empty | strings" "$tmp/body" 2>/dev/null | head -n1 | tr -cd "$2" | head -c 200 || true; }
+          # Only fields with a known shape reach the log: the body is the server's text. A field is
+          # its first line through a fixed character set, the token masked as that set leaves it
+          # (the token reaches tr on stdin), then cut at 200 characters.
+          field() {
+            local v t
+            v=$(jq -r "($1) // empty | strings" "$tmp/body" 2>/dev/null | head -n1 | tr -cd "$2" || true)
+            t=$(tr -cd "$2" <<<"$FIRE_TOKEN")
+            [[ -z $t ]] || v=${v//"$t"/[token]}
+            printf '%s' "${v:0:200}"
+          }
+          # Whether a field's value, before any filter, matches a whole pattern: \A and \z, since
+          # jq's ^ and $ also match at a newline. So a filter can never turn a value into a match.
+          is() { [[ -n $(jq -r --arg re "$2" "($1) // empty | strings | select(test(\$re))" "$tmp/body" 2>/dev/null || true) ]]; }
           if [[ $status == 200 ]]; then
+            # A session link may carry a query or a fragment (`?from=cli&m=0`, #729): jq drops them
+            # first, so the URL checked, logged and output is the session's own link.
+            link='.claude_code_session_url | strings | sub("[?#].*"; "")'
             type=$(field .type 'a-z_')
             id=$(field .claude_code_session_id 'A-Za-z0-9_')
-            # A session link may carry a query or a fragment (`?from=cli&m=0`, #729): jq drops them
-            # before the filter, so the URL logged and output is the session's own link.
-            url=$(field '.claude_code_session_url | strings | sub("[?#].*"; "")' 'A-Za-z0-9_:/.-')
+            url=$(field "$link" 'A-Za-z0-9_:/.-')
             why=
             [[ $type == routine_fire ]] || why='type'
-            [[ $id =~ ^session_[A-Za-z0-9]+$ ]] || why+="${why:+, }session id"
-            [[ $url =~ ^https://claude\.ai/code/session_[A-Za-z0-9]+$ ]] || why+="${why:+, }session URL"
+            is .claude_code_session_id '\Asession_[A-Za-z0-9]{1,100}\z' || why+="${why:+, }session id"
+            is "$link" '\Ahttps://claude\.ai/code/session_[A-Za-z0-9]{1,100}\z' || why+="${why:+, }session URL"
+            # A value that matches is in its character set and under 200 characters, so its field
+            # is the value itself.
             if [[ -z $why ]]; then
               say "FIRE ok: \`$text\`: HTTP 200, type $type, session $id, $url"
               printf 'session_id=%s\nsession_url=%s\n' "$id" "$url" >>"$GITHUB_OUTPUT"
               exit 0
             fi
             # Names what failed, with the shaped values, so the next probe shows the answer's shape.
-            # The token is masked whole and as the id's filter leaves it (no dashes).
-            for t in "$FIRE_TOKEN" "${FIRE_TOKEN//-/}"; do
-              id=${id//"$t"/[token]}
-              url=${url//"$t"/[token]}
-            done
             say "FIRE unknown: \`$text\`: HTTP 200 but not a routine_fire answer: $why (type '$type', session id '$id', URL '$url'): a session may have started; check claude.ai/code"
             exit 1
           fi
           etype=$(field .error.type 'a-z_')
           message=$(field .error.message 'A-Za-z0-9 .,:;()_-')
-          message=${message//"$FIRE_TOKEN"/[token]}
           case $status in
             429)
               after=$(grep -i '^retry-after:' "$tmp/headers" | head -n1 | tr -cd '0-9' | head -c 10 || true)
