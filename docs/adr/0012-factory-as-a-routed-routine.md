@@ -75,7 +75,11 @@ and go ahead either way, as the build tickets under #58.
 
 - **Code decides the route (D8).** `factory-route.mjs`, with no model, picks the required steps from
   the event, the type and area labels and the touched paths, and runs again after the build, when
-  the paths are known. The agent may add verification, never skip a required step.
+  the paths are known. The agent may add verification, never skip a required step. Built in #708 as
+  `.github/scripts/factory-route.mjs`: a pure `route({ mode, labels, paths })` (a lookup table,
+  rather than a rules engine or a model), and a CLI whose `done <step>` records a step at `HEAD` in
+  the git folder (`factory-route.json`). The Stop hook (section 7) routes the branch's own diff
+  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip.
 - **Issue mode, triage (D3):** only an issue whose decisions are made enters. An open decision ends
   the run with `FACTORY stopped: needs decision: <question>`, the question posted on the issue, and
   a `blocked:*` label. The run never waits for an answer.
