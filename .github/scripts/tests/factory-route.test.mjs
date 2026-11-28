@@ -226,6 +226,9 @@ describe("the CLI: route and done", () => {
 		);
 		expect(skipped[1]).toMatch(/`format:md`.*factory-route\.mjs done format:md/);
 		expect(skippedSteps("no-such-branch", join(dir, "w"))).toEqual([]);
+		expect(skippedSteps("708-route", join(dir, "w"), "origin/no-such")).toEqual([
+			"can't route 708-route's diff against origin/no-such, so its required steps are unknown: fetch origin/no-such",
+		]);
 	});
 
 	it("refuses done on a dirty tree, a bad step name, an unknown mode; other labels pass", () => {

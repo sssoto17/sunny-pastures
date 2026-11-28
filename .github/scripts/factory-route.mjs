@@ -28,7 +28,8 @@
 // unknown mode is refused.
 //
 // CLI, run from the work tree. The record lives in the git folder (`git rev-parse --git-path
-// factory-route.json`), so it never dirties the tree and each worktree has its own:
+// factory-route.json`), so it never dirties the tree and each worktree has its own: `.git/` in the
+// main checkout, `.git/worktrees/<name>/` in a linked worktree. Commands:
 //   factory-route.mjs route [--mode <issue|revise|conflict>] [--labels a,b] [--base origin/main]
 //     stores the mode and labels (labels only ever add up), routes the diff from <base> plus
 //     uncommitted and untracked paths, and prints the route as JSON: rows, steps, personas,
@@ -153,7 +154,12 @@ export function skippedSteps(branch, cwd, base = "origin/main") {
 		tip === null
 			? null
 			: git(["diff", "--name-only", "--no-renames", "-z", `${base}...${tip}`], cwd);
-	if (tip === null || diff === null) return [];
+	if (tip === null) return [];
+	if (diff === null) {
+		return [
+			`can't route ${branch}'s diff against ${base}, so its required steps are unknown: fetch ${base}`,
+		];
+	}
 
 	const record = readRecord(recordPath(cwd));
 	const paths = diff.split("\0").filter(Boolean);

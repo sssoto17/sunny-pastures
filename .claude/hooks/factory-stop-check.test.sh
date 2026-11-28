@@ -190,9 +190,21 @@ blocks 'route: steps recorded before the last commit no longer count' "$skip" "$
   'required step `check:fast` of the route has no record' "${ROUTINE_ENV[@]}"
 done_steps "$skip" check:fast test:related
 blocks 'route: the branch diff is routed again, so its new rows are required' "$skip" "$(stop_input "$skip" "$READY")" \
-  'required step `workflow-lint` of the route' "${FACTORY_ENV[@]}"
+  'required step `workflow-lint` of the route' "${ROUTINE_ENV[@]}"
 done_steps "$skip" workflow-lint scripts-tests lighthouse
-silent 'route: an added step beside the required ones is fine' "$skip" "$(stop_input "$skip" "$READY")" "${FACTORY_ENV[@]}"
+silent 'route: an added step beside the required ones is fine' "$skip" "$(stop_input "$skip" "$READY")" "${ROUTINE_ENV[@]}"
+# The routine only (admin, 29 Nov 2026): factory.yml's prompt records no steps, so its runs keep
+# the branch, commit and clean-tree checks alone until #707/#723.
+norec=$(fixture norec)
+git -C "$norec" switch -q -c "$BRANCH"
+commit_file "$norec" pens.tsx
+silent 'route: a factory.yml run with no record is not refused for steps' "$norec" \
+  "$(stop_input "$norec" "$READY")" "${FACTORY_ENV[@]}"
+blocks 'route: a FACTORY_RUN=1 run with no record is refused' "$norec" "$(stop_input "$norec" "$READY")" \
+  'required step `check:fast` of the route has no record' "${ROUTINE_ENV[@]}"
+printf 'y\n' >>"$norec/pens.tsx"
+blocks 'route: a factory.yml run keeps the clean-tree check' "$norec" "$(stop_input "$norec" "$READY")" \
+  'the tree is not clean' "${FACTORY_ENV[@]}"
 silent 'route: outside a factory run, no output' "$r605" "$(stop_input "$skip" "$READY")"
 
 # --- not a claim: no output ----------------------------------------------------------------------
