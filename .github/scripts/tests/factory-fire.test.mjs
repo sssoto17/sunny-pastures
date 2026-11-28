@@ -189,7 +189,7 @@ describe("the fire step's handling of an error answer", () => {
 		answer = reply(502, "<html>bad gateway</html>");
 		const r = await fire();
 		expect(r.status).toBe(1);
-		expect(r.log).toMatch(/^FIRE failed: `probe 705`: HTTP 502 no error type: : not retried/m);
+		expect(r.log).toMatch(/^FIRE failed: `probe 705`: HTTP 502 no error type: not retried/m);
 		expect(r.log).not.toContain("html");
 	});
 });

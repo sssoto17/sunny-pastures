@@ -103,6 +103,8 @@ jobs:
           fi
           text="$MODE $NUMBER"
           tmp=$(mktemp -d)
+          # anthropic-version: the routines-fire docs' example; any version from 2023-06-01 behaves
+          # the same (docs/spikes/factory-routine/findings.md, check 1).
           # One request, no --retry, no redirects. The token goes in on stdin (-H @-), so it is in no
           # process's arguments; -q skips any .curlrc. FIRE_MAX_TIME exists for the tests.
           rc=0
@@ -137,8 +139,8 @@ jobs:
               after=$(grep -i '^retry-after:' "$tmp/headers" | head -n1 | tr -cd '0-9' | head -c 10 || true)
               say "FIRE refused: \`$text\`: HTTP 429 ${etype:-rate_limit_error}, Retry-After ${after:-unknown} s: not retried; fire again once it has passed"
               ;;
-            4??) say "FIRE refused: \`$text\`: HTTP $status ${etype:-no error type}: $message" ;;
-            5??) say "FIRE failed: \`$text\`: HTTP $status ${etype:-no error type}: $message: not retried, since the server may have started a session; check claude.ai/code" ;;
+            4??) say "FIRE refused: \`$text\`: HTTP $status ${etype:-no error type}${message:+: $message}" ;;
+            5??) say "FIRE failed: \`$text\`: HTTP $status ${etype:-no error type}${message:+: $message}: not retried, since the server may have started a session; check claude.ai/code" ;;
             *) say "FIRE unknown: \`$text\`: HTTP $status, not an answer the fire API gives" ;;
           esac
           exit 1
