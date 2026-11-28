@@ -1,0 +1,45 @@
+# The review hand-off (#710; ADR-0012, sections 1 and 2): a `pull_request_review` run runs on the
+# PR's ref, so it can never enter the main-only environments `board` and `factory-routine`, and must
+# never fire the routine. This workflow only names the review in its run's title; sweep.yml, on
+# main, wakes on the run finishing (`workflow_run`, which runs the default branch's copy of the
+# sweep) and fires from there, if its own reading of the board chooses a run.
+#
+# A hand-off is a review that requests changes (D11), submitted by sunny-reviewer[bot] or the admin
+# (`sssoto17`): its run is titled `review-handoff #<PR>` and its one job succeeds. Any other review
+# gets a title that isn't a hand-off and a skipped job, and the sweep's run for it skips every job.
+# The PR's copy of this file is the one that runs, so a PR can change it; the hand-off is only a
+# wake, never an instruction: the sweep reads the PR number from the title for its log alone and
+# decides from the board, as on the hourly schedule. So a forged hand-off can only start a sweep
+# that could have run anyway.
+#
+# It holds no permission, no secret, no environment and no checkout, and calls no workflow. Review
+# values reach the shell only through env:.
+# Tests: .github/scripts/tests/review-handoff.test.mjs.
+name: review-handoff
+run-name: >-
+  ${{ github.event.review.state == 'changes_requested' &&
+  (github.event.review.user.login == 'sunny-reviewer[bot]' || github.event.review.user.login == 'sssoto17') &&
+  format('review-handoff #{0}', github.event.pull_request.number) ||
+  format('review-handoff: no hand-off for #{0}', github.event.pull_request.number) }}
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  hand-off:
+    if: >-
+      github.event.review.state == 'changes_requested' &&
+      (github.event.review.user.login == 'sunny-reviewer[bot]' || github.event.review.user.login == 'sssoto17')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - name: Hand the review to the sweep on main
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          REVIEWER: ${{ github.event.review.user.login }}
+        run: |
+          echo "REVIEW hand-off: $REVIEWER requested changes on PR #$PR; the sweep on main wakes on this run"

@@ -1,21 +1,35 @@
 # The factory sweep and chain (#108; ADR-0002, area 2, "The factory sweep, built (#108)"): each run
-# dispatches at most ONE factory run (factory.yml): a fix round on a factory PR the reviewer sent
-# back (#588, "Fix rounds (#588)"), or else one eligible issue, so a queue drains one factory run at
-# a time without the admin starting each one.
+# starts at most ONE factory run: a PR run on a factory PR (a conflict first, then a fix round the
+# reviewer sent back: #588, "Fix rounds (#588)"; D11, #710), or else one eligible issue, so a queue
+# drains one factory run at a time without the admin starting each one.
 #
-# Triggers: every hour (minute 23, UTC; the hour doesn't matter, so no DST to handle), the
-# factory's own runs finishing (`workflow_run`, the chain; a cancelled factory run is ignored),
-# `workflow_dispatch` for the admin: `gh workflow run sweep.yml --repo sssoto17/sunny-pastures`, and
-# `repository_dispatch: factory-done`, which the factory routine sends as its last step (#706;
-# ADR-0012, section 1). Its client_payload is never read.
+# Triggers (D11; ADR-0012, section 2; #710). Every one is only a wake: the sweep reads the board
+# afresh and decides as it would on the hour, so no event's content picks the run:
+# - the hourly schedule (minute 23, UTC; the hour doesn't matter, so no DST to handle), which is
+#   also the stale check: under the routine, a factory:working claim 3 hours old moves on (D7);
+# - `issues: labeled`, only when the label is factory:ready;
+# - `push` to main, after which the gather reads each factory PR's `mergeable` (conflicts first);
+# - `repository_dispatch: factory-done`, which the factory routine sends as its last step (#706;
+#   ADR-0012, section 1); under the routine it ends the live claim. Its client_payload is never read;
+# - `workflow_run` of review-handoff.yml, the review hand-off: a `pull_request_review` run runs on
+#   the PR's ref and could never reach the main-only environments, so review-handoff.yml only
+#   titles its run `review-handoff #<PR>` for a changes-requested review from sunny-reviewer[bot]
+#   or the admin, and this sweep, the default branch's copy, wakes when it succeeds. The PR number
+#   is logged, never acted on. There is no `pull_request_review` trigger here;
+# - the factory's own runs finishing (`workflow_run`, the chain; a cancelled factory run is
+#   ignored), and `workflow_dispatch` for the admin:
+#   `gh workflow run sweep.yml --repo sssoto17/sunny-pastures`.
+# Any other event (another label, a review that isn't a hand-off) skips every job: the switch job's
+# `if:` holds the wake condition, and the concurrency group repeats it.
 # The hourly run is the loop for now: a factory run this sweep's GITHUB_TOKEN dispatched didn't
 # start a `workflow_run` sweep when it finished (run 45075597193 on 22 Nov: no sweep after it;
 # #582), as GitHub's rule that GITHUB_TOKEN events start no new runs, `workflow_dispatch` and
 # `repository_dispatch` excepted, reads. The trigger stays for a dispatch with another token.
 # Concurrency group `factory-sweep`: two sweeps never overlap; a newer pending sweep replaces an
-# older pending one (GitHub's rule), which loses nothing, since each reads the board afresh.
-# It is the only concurrency group here (D16: one run at a time); the `fire` job's called workflow
-# runs inside this sweep's run, so it holds none of its own.
+# older pending one (GitHub's rule), which loses nothing, since each reads the board afresh. A run
+# that isn't a wake gets the group `factory-sweep-idle-<run id>` instead, so it never replaces a
+# pending sweep. It is the only run-level group here (D16: one run at a time); the `fire` job's
+# called workflow holds the job-level group `factory-fire`, shared with the admin's probe (#710).
 #
 # Jobs, each skipped unless the one before says go:
 # - switch: the kill switch (#106), exactly as factory-switch.yml's header shows. Anything but
@@ -28,17 +42,22 @@
 #   native blockers of the factory:ready ones), PRs (with the commits and the reviewer's reviews of
 #   the App's PRs, and the App's closed PRs) and branches. factory-sweep-gather.sh reads, then
 #   factory-sweep.mjs decides, logs one LABELS line per label move and one SWEEP line, and writes
-#   the job summary: the switch, the open factory PRs against the cap, the uncounted lane PRs, the
-#   eligible issues in order, the skipped ones and why, the label moves, and the one dispatched or why none. First the
-#   reconcile (#619, the header of factory-sweep.mjs): a closed issue loses its factory:* labels,
-#   several keep the most advanced, factory:working with no live run and factory:review with no
-#   open PR move on. It dispatches nothing while a factory run is queued, waiting or in progress.
-#   Next comes a fix round (#588): a factory PR whose reviewer's newest verdict on its head asks for
-#   fixes, at most 2 rounds a PR and never twice on one head; the cap doesn't hold it back. It
-#   dispatches no new issue while the open factory PRs (drafts included) reach the repo
+#   the job summary: the switch, what woke it, the open factory PRs against the cap, the uncounted
+#   lane PRs, the eligible issues in order, the skipped ones and why, the label moves, and the one
+#   dispatched or why none. First the reconcile (#619, the header of factory-sweep.mjs): a closed
+#   issue loses its factory:* labels, several keep the most advanced, factory:working with no live
+#   run and factory:review with no open PR move on. It dispatches nothing while a factory run is
+#   queued, waiting or in progress, or, under the routine, while an issue is still at
+#   factory:working (its claim, live for 3 hours or until factory-done; #710). Next comes a PR run
+#   (#588, #710): a factory PR in conflict (routine only; a conflict with changes requested is one
+#   revise run, D12), then one whose reviewer's newest verdict on its head asks for fixes; never
+#   twice on one head (and at most 2 fix rounds a PR under factory.yml); the cap doesn't hold it
+#   back. It dispatches no new issue while the open factory PRs (drafts included) reach the repo
 #   variable FACTORY_MAX_OPEN_PRS (default 4 when unset; admin, 22 Nov 2026): opened by
-#   sunny-factory[bot] with a commit its bot user authored. Lane PRs, opened by the App with their
-#   own commits, aren't counted (#657); the SWEEP line and the summary show both. An eligible
+#   sunny-factory[bot] with a factory commit, one carrying the trailer `Factory-Run: <mode> <N>`
+#   (ADR-0012, section 6) or authored by the App's bot user. Lane PRs, opened by the App with their
+#   own commits, aren't counted (#657); the SWEEP line and the summary show both. Issues go by
+#   Priority, then Week, then Size (D9). An eligible
 #   issue is open, at factory:ready, opened by the owner or a collaborator, with no blocked:* label,
 #   no open native blocker and no PR or branch yet; Status, Mode and Track aren't read (admin, 23
 #   Nov 2026, #619).
@@ -52,11 +71,11 @@
 # - fire or dispatch: which runtime starts the run is the repo variable FACTORY_RUNTIME (#706): only
 #   `routine` fires the routine (GitHub's `==` ignores case); unset or anything else dispatches
 #   factory.yml, as before. It stays unset until spike #705's checks 1, 2 and 6 pass (#719;
-#   ADR-0012, "Status") and the reconcile reads the routine's runs: today it sees no factory.yml run
-#   for a fired issue and moves it to factory:failed ("run vanished") at the next sweep.
+#   ADR-0012, "Status"). Under it, the reconcile reads the routine's claim rather than factory.yml's
+#   runs (#710): factory:working is the live run until factory-done or 3 hours.
 # - fire: calls factory-fire.yml, whose job in environment `factory-routine` (main only) POSTs
-#   `issue <N>` or `revise <PR>` to the routine once, reading FACTORY_ENABLED again first, and never
-#   retries. This job holds no permission and no secret.
+#   `issue <N>`, `revise <PR>` or `conflict <PR>` (select's mode) to the routine once, reading
+#   FACTORY_ENABLED again first, and never retries. This job holds no permission and no secret.
 # - dispatch: `actions: write` on this job only, and nothing else: GITHUB_TOKEN dispatches
 #   factory.yml on main with the one issue (or the fix round's `pr` and `head`), then waits until
 #   the new run is listed, so a sweep
@@ -74,8 +93,12 @@ name: sweep
 on:
   schedule:
     - cron: '23 * * * *'
+  issues:
+    types: [labeled]
+  push:
+    branches: [main]
   workflow_run:
-    workflows: [factory]
+    workflows: [factory, review-handoff]
     types: [completed]
   workflow_dispatch:
   repository_dispatch:
@@ -83,12 +106,26 @@ on:
 
 permissions: {}
 
+# A wake (D11) runs in the one group `factory-sweep`; any other event (a label other than
+# factory:ready, a review run that isn't a hand-off) gets a group of its own run, so its run, which
+# skips every job, never takes a pending sweep's place. The condition is the switch job's `if:`.
 concurrency:
-  group: factory-sweep
+  group: >-
+    ${{ (github.event_name != 'issues' && github.event_name != 'workflow_run' ||
+    github.event_name == 'issues' && github.event.label.name == 'factory:ready' ||
+    github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'factory' ||
+    github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.display_title, 'review-handoff #')))
+    && 'factory-sweep' || format('factory-sweep-idle-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   switch:
+    # Only a wake (D11), the concurrency group's condition: every later job needs this one.
+    if: >-
+      github.event_name != 'issues' && github.event_name != 'workflow_run' ||
+      github.event_name == 'issues' && github.event.label.name == 'factory:ready' ||
+      github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'factory' ||
+      github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.display_title, 'review-handoff #'))
     uses: ./.github/workflows/factory-switch.yml
     permissions:
       contents: read
@@ -127,6 +164,7 @@ jobs:
       issue: ${{ steps.decide.outputs.issue }}
       pr: ${{ steps.decide.outputs.pr }}
       head: ${{ steps.decide.outputs.head }}
+      mode: ${{ steps.decide.outputs.mode }}
       labels: ${{ steps.decide.outputs.labels }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,11 +183,19 @@ jobs:
         run: bash .github/scripts/factory-sweep-gather.sh
 
       - id: decide
-        name: Choose at most one fix round or issue
+        name: Choose at most one PR run or issue
         env:
           FACTORY_ENABLED: ${{ vars.FACTORY_ENABLED }}
           FACTORY_MAX_OPEN_PRS: ${{ vars.FACTORY_MAX_OPEN_PRS }}
+          FACTORY_RUNTIME: ${{ vars.FACTORY_RUNTIME }}
           SWEEP_DIR: ${{ runner.temp }}/sweep
+          # What woke it, for readWake (#710): logged, and factory-done ends the routine's claim.
+          SWEEP_EVENT: ${{ github.event_name }}
+          SWEEP_ACTION: ${{ github.event.action }}
+          SWEEP_LABEL: ${{ github.event.label.name }}
+          SWEEP_ISSUE: ${{ github.event.issue.number }}
+          SWEEP_RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
+          SWEEP_RUN_TITLE: ${{ github.event.workflow_run.display_title }}
         run: node .github/scripts/factory-sweep.mjs
 
   labels:
@@ -197,8 +243,8 @@ jobs:
     permissions: {}
     uses: ./.github/workflows/factory-fire.yml
     with:
-      # A fix round is the routine's revise mode on the PR; otherwise the issue.
-      mode: ${{ needs.select.outputs.pr != '' && 'revise' || 'issue' }}
+      # issue, revise (a fix round) or conflict, as select chose (#710).
+      mode: ${{ needs.select.outputs.mode }}
       number: ${{ needs.select.outputs.pr != '' && needs.select.outputs.pr || needs.select.outputs.issue }}
 
   dispatch:
@@ -220,8 +266,11 @@ jobs:
           ISSUE: ${{ needs.select.outputs.issue }}
           PR: ${{ needs.select.outputs.pr }}
           HEAD: ${{ needs.select.outputs.head }}
+          MODE: ${{ needs.select.outputs.mode }}
         run: |
           set -euo pipefail
+          # select never chooses a conflict for factory.yml (#710); this refuses one anyway.
+          [[ $MODE != conflict ]] || { echo "::error::factory.yml has no conflict mode"; exit 1; }
           if [[ -n $PR ]]; then
             [[ $PR =~ ^[1-9][0-9]{0,6}$ && $HEAD =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a PR number and head SHA"; exit 1; }
             inputs=(-f "inputs[pr]=$PR" -f "inputs[head]=$HEAD")

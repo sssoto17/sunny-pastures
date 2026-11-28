@@ -20,7 +20,11 @@
 # The step, in order, each refusal before any request:
 # - FACTORY_ENABLED (#106) must read exactly `true`, or nothing is fired (D16: read before the fire);
 # - the mode is issue, revise, conflict or probe, and N a positive whole number;
-# - the URL is https and a routine's fire path; the token is set and one plain word.
+# - the URL is https://api.anthropic.com and a routine's fire path, so a mistyped
+#   FACTORY_ROUTINE_URL never sends the token to another host (#710). Only the tests set
+#   FIRE_TEST_LOOPBACK=1, which also lets https://127.0.0.1:<port> through, for their stub server;
+#   the workflow never sets it, and the loopback address is the runner itself;
+# - the token is set and one plain word.
 # Then one POST. A fire has no idempotency key (routines-fire docs, "Idempotency"), so the step
 # never retries one: a timeout or a lost connection may have reached the server and started a
 # session, a 5xx may have too, and a 429 names when to come back (Retry-After) in the FIRE line.
@@ -29,6 +33,10 @@
 # in the routines-fire docs' example ("Response") and cse_<id> in the live answer (probe run
 # 46199303731, 28 Nov 2026, #731); both pass. Otherwise `FIRE unknown` names each field that
 # failed, shaped.
+# Concurrency: the job holds the group `factory-fire` (#710), so an admin's probe and the sweep's
+# fire never overlap; sweep.yml's run-level group is a different one, so the two never wait on each
+# other's runs. A newer pending fire replaces an older pending one (GitHub's rule); the sweep's
+# claim on a replaced one goes stale after 3 hours and moves on.
 # Exit 0: fired, or the switch is off; 1: the fire failed or its outcome is unknown; 2: a
 # refusal before the request.
 # Log: one FIRE line. Outputs: session_id and session_url, empty unless the fire answered 200.
@@ -75,6 +83,9 @@ jobs:
     timeout-minutes: 3
     environment: factory-routine
     permissions: {}
+    concurrency:
+      group: factory-fire
+      cancel-in-progress: false
     outputs:
       session_id: ${{ steps.fire.outputs.session_id }}
       session_url: ${{ steps.fire.outputs.session_url }}
@@ -98,8 +109,10 @@ jobs:
             say "FIRE refused: not a mode (issue, revise, conflict, probe) and a number: nothing fired"
             exit 2
           fi
-          if ! [[ ${FIRE_URL-} =~ ^https://[A-Za-z0-9.:-]+/v1/claude_code/routines/trig_[A-Za-z0-9]+/fire$ ]]; then
-            say "FIRE refused: FACTORY_ROUTINE_URL isn't a routine's https fire URL: nothing fired"
+          host='api\.anthropic\.com'
+          [[ ${FIRE_TEST_LOOPBACK-} != 1 ]] || host='(api\.anthropic\.com|127\.0\.0\.1:[0-9]{1,5})'
+          if ! [[ ${FIRE_URL-} =~ ^https://${host}/v1/claude_code/routines/trig_[A-Za-z0-9]+/fire$ ]]; then
+            say "FIRE refused: FACTORY_ROUTINE_URL isn't a routine's fire URL on https://api.anthropic.com: nothing fired"
             exit 2
           fi
           if ! [[ ${FIRE_TOKEN-} =~ ^[A-Za-z0-9_-]+$ ]]; then

@@ -16,6 +16,13 @@ export const runBlock = (yml, name) => {
 		.join("\n");
 };
 
+// Test helper: a workflow's text without its comment lines, so a test reads only what runs.
+export const stripComments = (text) =>
+	text
+		.split("\n")
+		.filter((l) => !l.trimStart().startsWith("#"))
+		.join("\n");
+
 // Test helper: the lines a fake gh ends with, after it has written its answer to "$out". Like the
 // runner's gh (#668: review run 45890313722 on #661), it refuses an answer that holds an ESC byte
 // unless the call passes --allow-escape-sequences, then prints the answer.

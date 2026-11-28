@@ -7,18 +7,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { runBlock } from "./workflow-step.mjs";
+import { runBlock, stripComments } from "./workflow-step.mjs";
 
 // The fire step of factory-fire.yml (#706; ADR-0012, section 1), run exactly as the workflow has it,
 // with real curl against a stubbed fire endpoint: an https server on 127.0.0.1 with a throwaway
 // certificate that CURL_CA_BUNDLE trusts. The token is a dummy; nothing here reaches Anthropic.
 const WORKFLOW = fileURLToPath(new URL("../../workflows/factory-fire.yml", import.meta.url));
 const yml = readFileSync(WORKFLOW, "utf8");
-const code = (text) =>
-	text
-		.split("\n")
-		.filter((l) => !l.trimStart().startsWith("#"))
-		.join("\n");
+const code = stripComments;
 const STEP = runBlock(yml, "Fire the routine once");
 const TOKEN = "sk-ant-oat01-DUMMY_fixture-token_706";
 const SESSION = "session_01HJKLMNOPQRSTUVWXYZ";
@@ -114,6 +110,8 @@ async function fire(env = {}) {
 				GITHUB_OUTPUT: join(dir, "out"),
 				GITHUB_STEP_SUMMARY: join(dir, "summary"),
 				FACTORY_ENABLED: "true",
+				// The stub is on 127.0.0.1: only this test-only switch lets the step reach it (#710).
+				FIRE_TEST_LOOPBACK: "1",
 				FIRE_URL: `${origin}/v1/claude_code/routines/trig_01ABCdef/fire`,
 				FIRE_TOKEN: TOKEN,
 				MODE: "probe",
@@ -505,7 +503,8 @@ describe("the refusals before any request", () => {
 	});
 
 	const mode = /^FIRE refused: not a mode .* and a number: nothing fired$/m;
-	const url = /^FIRE refused: FACTORY_ROUTINE_URL isn't a routine's https fire URL/m;
+	const url =
+		/^FIRE refused: FACTORY_ROUTINE_URL isn't a routine's fire URL on https:\/\/api\.anthropic\.com/m;
 	const token = /^FIRE refused: FACTORY_ROUTINE_TOKEN is unset or not one plain word/m;
 	it.each([
 		["an unknown mode", { MODE: "deploy" }, mode],
@@ -520,6 +519,15 @@ describe("the refusals before any request", () => {
 			url,
 		],
 		["a URL with another path", { FIRE_URL: "https://127.0.0.1:1/v1/messages" }, url],
+		// #710: the token goes to api.anthropic.com only.
+		...[
+			"https://evil.example/v1/claude_code/routines/trig_01/fire",
+			"https://api.anthropic.com.evil.example/v1/claude_code/routines/trig_01/fire",
+			"https://api.anthropic.com:8443/v1/claude_code/routines/trig_01/fire",
+			"https://user@api.anthropic.com/v1/claude_code/routines/trig_01/fire",
+			"https://api-anthropic.com/v1/claude_code/routines/trig_01/fire",
+			"https://localhost:1/v1/claude_code/routines/trig_01/fire",
+		].map((u) => [`a fire URL on another host, ${u}`, { FIRE_URL: u }, url]),
 		["no token", { FIRE_TOKEN: "" }, token],
 		["a token holding a newline", { FIRE_TOKEN: "abc\nX-Other: 1" }, token],
 		["a token holding a quote", { FIRE_TOKEN: 'abc"def' }, token],
@@ -528,6 +536,56 @@ describe("the refusals before any request", () => {
 		expect([r.status, requests.length]).toEqual([2, 0]);
 		expect(r.log).toMatch(line);
 	});
+});
+
+// #710 (from PR #728's review): the token goes to api.anthropic.com and nowhere else.
+describe("the fire host", () => {
+	it("refuses the stub's loopback URL before any request unless the tests' switch is on", async () => {
+		const r = await fire({ FIRE_TEST_LOOPBACK: undefined });
+		expect([r.status, requests.length]).toEqual([2, 0]);
+		expect(r.log).toMatch(/^FIRE refused: FACTORY_ROUTINE_URL isn't a routine's fire URL on/m);
+		const empty = await fire({ FIRE_TEST_LOOPBACK: "" });
+		expect([empty.status, requests.length]).toEqual([2, 0]);
+	});
+
+	// No request reaches Anthropic here: the empty token stops the step at the next check.
+	it("lets a fire URL on api.anthropic.com past the URL check", async () => {
+		const r = await fire({
+			FIRE_TEST_LOOPBACK: undefined,
+			FIRE_URL: "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCdef/fire",
+			FIRE_TOKEN: "",
+		});
+		expect([r.status, requests.length]).toEqual([2, 0]);
+		expect(r.log).toMatch(/^FIRE refused: FACTORY_ROUTINE_TOKEN is unset or not one plain word/m);
+	});
+
+	it("is never switched to loopback by the workflow", () => {
+		expect(yml).not.toMatch(/FIRE_TEST_LOOPBACK:/);
+		expect(code(yml).match(/FIRE_TEST_LOOPBACK/g)).toHaveLength(1);
+	});
+});
+
+// #710 (from PR #728's review): only a 200 is an accepted fire; another 2xx with the same body is
+// an answer the fire API doesn't give, so its outcome is unknown and nothing is output.
+describe("a 2xx other than 200", () => {
+	it.each([201, 202])(
+		"ends FIRE unknown with exit 1 on a %i with a routine_fire body",
+		async (s) => {
+			answer = reply(s, {
+				type: "routine_fire",
+				claude_code_session_id: SESSION,
+				claude_code_session_url: `https://claude.ai/code/${SESSION}`,
+			});
+			const { status, log, out } = await fire();
+			expect({ status, out, sent: requests.length }).toEqual({ status: 1, out: "", sent: 1 });
+			expect(log).toMatch(
+				new RegExp(
+					`^FIRE unknown: \`probe 705\`: HTTP ${s}, not an answer the fire API gives$`,
+					"m",
+				),
+			);
+		},
+	);
 });
 
 describe("factory-fire.yml", () => {
@@ -580,12 +638,21 @@ describe("sweep.yml and the routine", () => {
 		expect(sweep).not.toContain("client_payload");
 	});
 
-	it("keeps one concurrency group for its runs, and the fire workflow adds none", () => {
+	// #710: the sweep keeps one run-level group, `factory-sweep` for every wake (an event that
+	// isn't one gets a throwaway group, review-handoff.test.mjs), and the fire job holds the one
+	// job-level group `factory-fire`, shared by the probe and the sweep's fire.
+	it("keeps one run-level group for the sweep, and one job-level group factory-fire for the fire", () => {
 		expect(sweep.match(/concurrency:/g)).toHaveLength(1);
+		expect(sweep).toMatch(/^concurrency:\n {2}group: >-\n/m);
 		expect(sweep).toMatch(
-			/^concurrency:\n {2}group: factory-sweep\n {2}cancel-in-progress: false$/m,
+			/&& 'factory-sweep' \|\| format\('factory-sweep-idle-\{0\}', github\.run_id\) \}\}\n {2}cancel-in-progress: false$/m,
 		);
-		expect(code(yml)).not.toContain("concurrency:");
+		const fire = code(yml);
+		expect(fire.match(/concurrency:/g)).toHaveLength(1);
+		expect(fire).toMatch(
+			/^ {4}permissions: \{\}\n {4}concurrency:\n {6}group: factory-fire\n {6}cancel-in-progress: false\n/m,
+		);
+		expect(fire).not.toMatch(/^concurrency:/m);
 	});
 
 	it("fires only after select ran, which runs only with the switch on", () => {
@@ -599,15 +666,17 @@ describe("sweep.yml and the routine", () => {
 	it("fires the routine or dispatches factory.yml, never both, factory.yml unless it reads routine", () => {
 		expect(job("fire")).toContain("always() && vars.FACTORY_RUNTIME == 'routine' &&");
 		expect(job("dispatch")).toContain("always() && vars.FACTORY_RUNTIME != 'routine' &&");
-		expect(sweep.match(/FACTORY_RUNTIME/g)).toHaveLength(2);
+		// The third: select's decide step reads it too, for the routine's claim and conflicts (#710).
+		expect(sweep.match(/vars\.FACTORY_RUNTIME/g)).toHaveLength(3);
+		expect(job("select")).toContain("FACTORY_RUNTIME: ${{ vars.FACTORY_RUNTIME }}");
 	});
 
-	it("sends `revise <PR>` for a fix round and `issue <N>` otherwise, holding no secret itself", () => {
+	it("sends select's mode with the PR or the issue, holding no secret itself", () => {
 		const fire = job("fire");
 		expect(fire).toMatch(
 			/^ {4}permissions: \{\}\n {4}uses: \.\/\.github\/workflows\/factory-fire\.yml\n/m,
 		);
-		expect(fire).toContain("mode: ${{ needs.select.outputs.pr != '' && 'revise' || 'issue' }}");
+		expect(fire).toContain("mode: ${{ needs.select.outputs.mode }}");
 		expect(fire).toContain(
 			"number: ${{ needs.select.outputs.pr != '' && needs.select.outputs.pr || needs.select.outputs.issue }}",
 		);
