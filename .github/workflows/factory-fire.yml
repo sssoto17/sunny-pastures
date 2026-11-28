@@ -1,0 +1,117 @@
+# Fires the sunny-factory routine (#706; ADR-0012, section 1, D2 and D16): one POST to the
+# routine's fire URL with only `<mode> <N>` as `text`. The routine has no GitHub trigger and no
+# schedule, so a fire from here is the only way a routine run starts.
+#
+# The probe (spike #705, checks 1 and 2): the admin dispatches it on main,
+# `gh workflow run factory-fire.yml --repo sssoto17/sunny-pastures`, and it fires `probe 705` (or
+# `probe <number>`). The routine's saved prompt answers `PROBE ok <N>`, changes nothing and sends
+# `repository_dispatch: factory-done` (docs/spikes/factory-routine/admin-setup.md, step 3).
+#
+# The job runs in environment `factory-routine`, which only main may use: it holds the secret
+# FACTORY_ROUTINE_TOKEN and the variable FACTORY_ROUTINE_URL (admin-setup.md, step 5). It checks
+# nothing out and holds no GITHUB_TOKEN permission. The token reaches curl on stdin (`-H @-`), never
+# in its arguments or in the log, and the step prints no response body: only the HTTP status and
+# the response's type, session id and session URL, or the error's type and message.
+#
+# The step, in order, each refusal before any request:
+# - FACTORY_ENABLED (#106) must read exactly `true`, or nothing is fired (D16: read before the fire);
+# - the mode is issue, revise, conflict or probe, and N a positive whole number;
+# - the URL is https and a routine's fire path; the token is set and one plain word.
+# Then one POST. A fire has no idempotency key (routines-fire docs, "Idempotency"), so the step
+# never retries one: a timeout or a lost connection may have reached the server and started a
+# session, a 5xx may have too, and a 429 says when to come back (Retry-After), which the next run
+# does. Exit 0: fired, or the switch is off; 1: the fire failed or its outcome is unknown; 2: a
+# refusal before the request.
+# Log: one FIRE line. Outputs: session_id and session_url, empty unless the fire answered 200.
+# Tests: .github/scripts/tests/factory-fire.test.mjs. Actions: none.
+name: factory-fire
+run-name: ${{ format('factory-fire probe {0}', inputs.number) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: 'The N of `probe <N>` (spike #705 uses 705)'
+        type: string
+        default: '705'
+
+permissions: {}
+
+jobs:
+  fire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: factory-routine
+    permissions: {}
+    outputs:
+      session_id: ${{ steps.fire.outputs.session_id }}
+      session_url: ${{ steps.fire.outputs.session_url }}
+    steps:
+      - id: fire
+        name: Fire the routine once
+        env:
+          FACTORY_ENABLED: ${{ vars.FACTORY_ENABLED }}
+          FIRE_URL: ${{ vars.FACTORY_ROUTINE_URL }}
+          FIRE_TOKEN: ${{ secrets.FACTORY_ROUTINE_TOKEN }}
+          MODE: probe
+          NUMBER: ${{ inputs.number }}
+        run: |
+          set -euo pipefail
+          say() { echo "$1"; [[ -z ${GITHUB_STEP_SUMMARY-} ]] || printf '### Factory fire\n\n%s\n' "$1" >>"$GITHUB_STEP_SUMMARY"; }
+          if [[ ${FACTORY_ENABLED-} != true ]]; then
+            say "$(printf 'FIRE none: switch off: FACTORY_ENABLED is %q, not true: nothing fired' "${FACTORY_ENABLED-}")"
+            exit 0
+          fi
+          if ! [[ ${MODE-} =~ ^(issue|revise|conflict|probe)$ && ${NUMBER-} =~ ^[1-9][0-9]{0,6}$ ]]; then
+            say "FIRE refused: not a mode (issue, revise, conflict, probe) and a number: nothing fired"
+            exit 2
+          fi
+          if ! [[ ${FIRE_URL-} =~ ^https://[A-Za-z0-9.:-]+/v1/claude_code/routines/trig_[A-Za-z0-9]+/fire$ ]]; then
+            say "FIRE refused: FACTORY_ROUTINE_URL isn't a routine's https fire URL: nothing fired"
+            exit 2
+          fi
+          if ! [[ ${FIRE_TOKEN-} =~ ^[A-Za-z0-9_-]+$ ]]; then
+            say "FIRE refused: FACTORY_ROUTINE_TOKEN is unset or not one plain word: nothing fired"
+            exit 2
+          fi
+          text="$MODE $NUMBER"
+          tmp=$(mktemp -d)
+          # One request, no --retry, no redirects. The token goes in on stdin (-H @-), so it is in no
+          # process's arguments; -q skips any .curlrc. FIRE_MAX_TIME exists for the tests.
+          rc=0
+          status=$(curl -q -sS --proto '=https' --connect-timeout 10 --max-time "${FIRE_MAX_TIME:-60}" \
+            -X POST -H @- -H 'anthropic-version: 2026-10-21' -H 'Content-Type: application/json' \
+            --data-binary "$(jq -cn --arg text "$text" '{text: $text}')" \
+            -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' "$FIRE_URL" \
+            <<<"Authorization: Bearer $FIRE_TOKEN" 2>"$tmp/err") || rc=$?
+          if ((rc != 0)); then
+            say "FIRE unknown: \`$text\` got no answer (curl exit $rc$(grep -q 'timed out' "$tmp/err" && echo ', timed out')): not retried, since the request may have started a session; check claude.ai/code before firing again"
+            exit 1
+          fi
+          # Only fields with a known shape reach the log: the body is the server's text.
+          field() { jq -r "$1 // empty | strings" "$tmp/body" 2>/dev/null | head -n1 | tr -cd "$2" | head -c 200 || true; }
+          if [[ $status == 200 ]]; then
+            type=$(field .type 'a-z_')
+            id=$(field .claude_code_session_id 'A-Za-z0-9_')
+            url=$(field .claude_code_session_url 'A-Za-z0-9_:/.-')
+            if [[ $type == routine_fire && $id =~ ^session_[A-Za-z0-9]+$ && $url =~ ^https://claude\.ai/code/session_[A-Za-z0-9]+$ ]]; then
+              say "FIRE ok: \`$text\`: HTTP 200, type $type, session $id, $url"
+              printf 'session_id=%s\nsession_url=%s\n' "$id" "$url" >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
+            say "FIRE unknown: \`$text\`: HTTP 200 but not a routine_fire answer (type '$type'): a session may have started; check claude.ai/code"
+            exit 1
+          fi
+          etype=$(field .error.type 'a-z_')
+          message=$(field .error.message 'A-Za-z0-9 .,:;()_-')
+          message=${message//"$FIRE_TOKEN"/[token]}
+          case $status in
+            429)
+              after=$(grep -i '^retry-after:' "$tmp/headers" | head -n1 | tr -cd '0-9' | head -c 10 || true)
+              say "FIRE refused: \`$text\`: HTTP 429 ${etype:-rate_limit_error}, Retry-After ${after:-unknown} s: not retried here; a later run fires again"
+              ;;
+            4??) say "FIRE refused: \`$text\`: HTTP $status ${etype:-no error type}: $message" ;;
+            5??) say "FIRE failed: \`$text\`: HTTP $status ${etype:-no error type}: $message: not retried, since the server may have started a session; check claude.ai/code" ;;
+            *) say "FIRE unknown: \`$text\`: HTTP $status, not an answer the fire API gives" ;;
+          esac
+          exit 1

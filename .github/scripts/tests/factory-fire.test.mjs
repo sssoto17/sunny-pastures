@@ -1,0 +1,327 @@
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { runBlock } from "./workflow-step.mjs";
+
+// The fire step of factory-fire.yml (#706; ADR-0012, section 1), run exactly as the workflow has it,
+// with real curl against a stubbed fire endpoint: an https server on 127.0.0.1 with a throwaway
+// certificate that CURL_CA_BUNDLE trusts. The token is a dummy; nothing here reaches Anthropic.
+const WORKFLOW = fileURLToPath(new URL("../../workflows/factory-fire.yml", import.meta.url));
+const yml = readFileSync(WORKFLOW, "utf8");
+const code = (text) =>
+	text
+		.split("\n")
+		.filter((l) => !l.trimStart().startsWith("#"))
+		.join("\n");
+const STEP = runBlock(yml, "Fire the routine once");
+const TOKEN = "sk-ant-oat01-DUMMY_fixture-token_706";
+const SESSION = "session_01HJKLMNOPQRSTUVWXYZ";
+
+let certDir;
+let server;
+let origin;
+// Each request the stub saw, and what it answers the next one with.
+let requests;
+let answer;
+let held;
+
+beforeAll(async () => {
+	certDir = mkdtempSync(join(tmpdir(), "factory-fire-cert-"));
+	const made = spawnSync(
+		"openssl",
+		[
+			...["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1"],
+			...["-addext", "subjectAltName=IP:127.0.0.1"],
+			...["-keyout", join(certDir, "key.pem"), "-out", join(certDir, "cert.pem")],
+		],
+		{ encoding: "utf8" },
+	);
+	if (made.status !== 0) throw new Error(`openssl failed: ${made.stderr}`);
+	server = createServer(
+		{
+			key: readFileSync(join(certDir, "key.pem")),
+			cert: readFileSync(join(certDir, "cert.pem")),
+		},
+		(req, res) => {
+			let body = "";
+			req.on("data", (c) => (body += c));
+			req.on("end", () => {
+				requests.push({ method: req.method, url: req.url, headers: req.headers, body });
+				answer(req, res);
+			});
+		},
+	);
+	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+	origin = `https://127.0.0.1:${server.address().port}`;
+});
+
+afterAll(async () => {
+	server.closeAllConnections();
+	await new Promise((resolve) => server.close(resolve));
+	rmSync(certDir, { recursive: true, force: true });
+});
+
+beforeEach(() => {
+	requests = [];
+	held = [];
+	answer = reply(200, {
+		type: "routine_fire",
+		claude_code_session_id: SESSION,
+		claude_code_session_url: `https://claude.ai/code/${SESSION}`,
+	});
+});
+afterEach(() => server.closeAllConnections());
+
+function reply(status, body, headers = {}) {
+	return (_req, res) => {
+		res.writeHead(status, { "content-type": "application/json", ...headers });
+		res.end(typeof body === "string" ? body : JSON.stringify(body));
+	};
+}
+
+// An unset variable is left out of the environment, as a missing `vars.` value never is: Actions
+// hands it over as the empty string. Both are tested.
+const defined = (env) => Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined));
+
+const errorBody = (type, message) => ({ type: "error", error: { type, message } });
+
+// Runs the step with the env the workflow hands it; resolves once bash exits.
+async function fire(env = {}) {
+	const dir = mkdtempSync(join(tmpdir(), "factory-fire-"));
+	try {
+		writeFileSync(join(dir, "step.sh"), STEP);
+		writeFileSync(join(dir, "out"), "");
+		writeFileSync(join(dir, "summary"), "");
+		const child = spawn("bash", [join(dir, "step.sh")], {
+			cwd: dir,
+			env: defined({
+				PATH: process.env.PATH,
+				CURL_CA_BUNDLE: join(certDir, "cert.pem"),
+				GITHUB_OUTPUT: join(dir, "out"),
+				GITHUB_STEP_SUMMARY: join(dir, "summary"),
+				FACTORY_ENABLED: "true",
+				FIRE_URL: `${origin}/v1/claude_code/routines/trig_01ABCdef/fire`,
+				FIRE_TOKEN: TOKEN,
+				MODE: "probe",
+				NUMBER: "705",
+				...env,
+			}),
+		});
+		let log = "";
+		child.stdout.on("data", (c) => (log += c));
+		child.stderr.on("data", (c) => (log += c));
+		const status = await new Promise((resolve) => child.on("close", resolve));
+		const out = readFileSync(join(dir, "out"), "utf8");
+		const summary = readFileSync(join(dir, "summary"), "utf8");
+		return { status, log, out, summary, all: log + out + summary };
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+describe("the fire step's request", () => {
+	it("POSTs only `<mode> <N>` as text, with the bearer token and the API version", async () => {
+		const r = await fire({ MODE: "issue", NUMBER: "605" });
+		expect(r.status).toBe(0);
+		expect(requests).toHaveLength(1);
+		const [req] = requests;
+		expect(req.method).toBe("POST");
+		expect(req.url).toBe("/v1/claude_code/routines/trig_01ABCdef/fire");
+		expect(req.headers.authorization).toBe(`Bearer ${TOKEN}`);
+		expect(req.headers["anthropic-version"]).toBe("2026-10-21");
+		expect(req.headers["content-type"]).toBe("application/json");
+		expect(JSON.parse(req.body)).toEqual({ text: "issue 605" });
+	});
+
+	it("logs the status, type, session id and URL of a 200, and outputs the session", async () => {
+		const r = await fire();
+		expect(r.log.trim()).toBe(
+			`FIRE ok: \`probe 705\`: HTTP 200, type routine_fire, session ${SESSION}, https://claude.ai/code/${SESSION}`,
+		);
+		expect(r.out).toBe(`session_id=${SESSION}\nsession_url=https://claude.ai/code/${SESSION}\n`);
+		expect(r.summary).toContain("FIRE ok:");
+	});
+
+	it("fails a 200 whose body isn't a routine_fire, and outputs no session", async () => {
+		answer = reply(200, { type: "routine_fire", claude_code_session_id: "x\nsession_url=evil" });
+		const r = await fire();
+		expect(r.status).toBe(1);
+		expect(r.log).toMatch(/^FIRE unknown: `probe 705`: HTTP 200 but not a routine_fire answer/m);
+		expect(r.out).toBe("");
+	});
+});
+
+describe("the fire step's handling of an error answer", () => {
+	const later = "not retried, since the server may have started a session; check claude.ai/code";
+	it.each([
+		[400, "invalid_request_error", "The routine is paused.", "refused", ""],
+		[401, "authentication_error", "Invalid bearer token.", "refused", ""],
+		[403, "permission_error", "No access.", "refused", ""],
+		[404, "not_found_error", "No such routine.", "refused", ""],
+		[500, "api_error", "Try later.", "failed", `: ${later}`],
+		[503, "overloaded_error", "Try later.", "failed", `: ${later}`],
+	])(
+		"fails a %i with one request, naming its error type and message",
+		async (s, type, msg, verb, tail) => {
+			answer = reply(s, errorBody(type, msg));
+			const r = await fire();
+			expect([r.status, requests.length, r.out]).toEqual([1, 1, ""]);
+			expect(r.log.trim()).toBe(`FIRE ${verb}: \`probe 705\`: HTTP ${s} ${type}: ${msg}${tail}`);
+		},
+	);
+
+	it("fails a 429 with its Retry-After, and doesn't retry", async () => {
+		answer = reply(429, errorBody("rate_limit_error", "Limit reached."), { "retry-after": "1800" });
+		const r = await fire();
+		expect([r.status, requests.length]).toEqual([1, 1]);
+		expect(r.log.trim()).toBe(
+			"FIRE refused: `probe 705`: HTTP 429 rate_limit_error, Retry-After 1800 s: not retried here; a later run fires again",
+		);
+	});
+
+	it("prints no body that isn't JSON, only the status", async () => {
+		answer = reply(502, "<html>bad gateway</html>");
+		const r = await fire();
+		expect(r.status).toBe(1);
+		expect(r.log).toMatch(/^FIRE failed: `probe 705`: HTTP 502 no error type: : not retried/m);
+		expect(r.log).not.toContain("html");
+	});
+});
+
+// A fire has no idempotency key: a request that may have reached the server is never sent again.
+describe("a fire with no answer", () => {
+	it("is not retried when it times out: one request, then a FIRE unknown line", async () => {
+		// Holds the response open and never answers; afterEach drops the connection.
+		answer = (_req, res) => held.push(res);
+		const r = await fire({ FIRE_MAX_TIME: "1" });
+		await sleep(500); // time for a second request, if one were coming
+		expect(r.status).toBe(1);
+		expect(requests).toHaveLength(1);
+		expect(r.log).toMatch(
+			/^FIRE unknown: `probe 705` got no answer \(curl exit 28, timed out\): not retried/m,
+		);
+		expect(r.out).toBe("");
+	});
+
+	it("is not retried when the connection drops: one request, then a FIRE unknown line", async () => {
+		answer = (req) => req.socket.destroy();
+		const r = await fire();
+		await sleep(500); // time for a second request, if one were coming
+		expect(r.status).toBe(1);
+		expect(requests).toHaveLength(1);
+		expect(r.log).toMatch(
+			/^FIRE unknown: `probe 705` got no answer \(curl exit \d+\): not retried/m,
+		);
+	});
+});
+
+describe("the token", () => {
+	const cases = [
+		["a 200", () => answer],
+		[
+			"a 401 whose message echoes it",
+			() => (answer = reply(401, errorBody("authentication_error", `bad ${TOKEN}`))),
+		],
+		["a 500 whose body echoes it", () => (answer = reply(500, `{"error": "${TOKEN}"}`))],
+		["a dropped connection", () => (answer = (req) => req.socket.destroy())],
+	];
+	it.each(cases)(
+		"never appears in the log, the outputs or the summary after %s",
+		async (_n, set) => {
+			set();
+			const r = await fire();
+			expect(r.all).not.toContain(TOKEN);
+			expect(r.all).not.toContain("DUMMY_fixture");
+		},
+	);
+
+	it("is masked where the server's message echoes it", async () => {
+		answer = reply(401, errorBody("authentication_error", `bad ${TOKEN}`));
+		const r = await fire();
+		expect(r.log).toContain("authentication_error: bad [token]");
+	});
+});
+
+describe("the refusals before any request", () => {
+	it.each([
+		["unset", undefined],
+		["empty", ""],
+		["false", "false"],
+		["TRUE", "TRUE"],
+		["true with a trailing space", "true "],
+	])("fires nothing when FACTORY_ENABLED is %s", async (_n, value) => {
+		const r = await fire({ FACTORY_ENABLED: value });
+		expect(r.status).toBe(0);
+		expect(requests).toHaveLength(0);
+		expect(r.log).toMatch(
+			/^FIRE none: switch off: FACTORY_ENABLED is .*, not true: nothing fired$/m,
+		);
+		expect(r.out).toBe("");
+	});
+
+	const mode = /^FIRE refused: not a mode .* and a number: nothing fired$/m;
+	const url = /^FIRE refused: FACTORY_ROUTINE_URL isn't a routine's https fire URL/m;
+	const token = /^FIRE refused: FACTORY_ROUTINE_TOKEN is unset or not one plain word/m;
+	it.each([
+		["an unknown mode", { MODE: "deploy" }, mode],
+		["no mode", { MODE: "" }, mode],
+		["a zero", { NUMBER: "0" }, mode],
+		["a number with text after it", { NUMBER: "705 and more" }, mode],
+		["a number with a newline", { NUMBER: "705\nissue 1" }, mode],
+		["no URL", { FIRE_URL: "" }, url],
+		[
+			"a plain http URL",
+			{ FIRE_URL: "http://127.0.0.1:1/v1/claude_code/routines/trig_01/fire" },
+			url,
+		],
+		["a URL with another path", { FIRE_URL: "https://127.0.0.1:1/v1/messages" }, url],
+		["no token", { FIRE_TOKEN: "" }, token],
+		["a token holding a newline", { FIRE_TOKEN: "abc\nX-Other: 1" }, token],
+		["a token holding a quote", { FIRE_TOKEN: 'abc"def' }, token],
+	])("fires nothing for %s", async (_n, env, line) => {
+		const r = await fire(env);
+		expect([r.status, requests.length]).toEqual([2, 0]);
+		expect(r.log).toMatch(line);
+	});
+});
+
+describe("factory-fire.yml", () => {
+	const src = code(yml);
+
+	it("is the probe: a workflow_dispatch that fires `probe <number>`, 705 by default", () => {
+		expect(src).toMatch(/^ {2}workflow_dispatch:\n {4}inputs:\n {6}number:\n/m);
+		expect(src).toContain("default: '705'");
+		expect(src).toContain("MODE: probe");
+		expect(src).toContain("NUMBER: ${{ inputs.number }}");
+	});
+
+	it("runs in environment factory-routine with no GITHUB_TOKEN permission and no checkout", () => {
+		expect(src).toMatch(/^permissions: \{\}$/m);
+		expect(src).toMatch(/^ {4}environment: factory-routine$/m);
+		expect(src).toMatch(/^ {4}permissions: \{\}$/m);
+		expect(src).not.toMatch(/uses:|actions\/checkout|GITHUB_TOKEN|github\.token/);
+	});
+
+	it("reads the token and URL only through env:, never as ${{ }} inside run:", () => {
+		expect(src).toContain("FIRE_TOKEN: ${{ secrets.FACTORY_ROUTINE_TOKEN }}");
+		expect(src).toContain("FIRE_URL: ${{ vars.FACTORY_ROUTINE_URL }}");
+		expect(src).toContain("FACTORY_ENABLED: ${{ vars.FACTORY_ENABLED }}");
+		expect(src.match(/secrets\./g)).toHaveLength(1);
+		expect(STEP).not.toContain("${{");
+	});
+
+	it("sends one request: no retry flag, no redirects, the token on stdin", () => {
+		const curl = STEP.slice(STEP.indexOf("curl -q"), STEP.indexOf("|| rc=$?"));
+		expect(curl).not.toMatch(/--retry|-L\b|--location/);
+		expect(curl).toContain("--proto '=https'");
+		expect(curl).toContain("-H @-");
+		expect(curl).toContain('<<<"Authorization: Bearer $FIRE_TOKEN"');
+		expect(STEP.match(/\bcurl -/g)).toHaveLength(1);
+	});
+});
