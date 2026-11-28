@@ -211,7 +211,37 @@ describe("the fire step's request", () => {
 			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/sessions/${SESSION}/')`,
 		],
 		[
-			"a session URL on another host",
+			"a session URL on another host only",
+			{ claude_code_session_url: `https://evil.example/code/${SESSION}` },
+			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://evil.example/code/${SESSION}')`,
+		],
+		[
+			"a session URL on a host that starts like claude.ai",
+			{ claude_code_session_url: `https://claude.ai.evil.example/code/${SESSION}` },
+			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai.evil.example/code/${SESSION}')`,
+		],
+		[
+			"a session URL over plain http",
+			{ claude_code_session_url: `http://claude.ai/code/${SESSION}` },
+			`session URL (type 'routine_fire', session id '${SESSION}', URL 'http://claude.ai/code/${SESSION}')`,
+		],
+		[
+			"a session URL whose path holds a space and an ampersand",
+			{ claude_code_session_url: `https://claude.ai/code/${SESSION} &x` },
+			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/${SESSION}x')`,
+		],
+		[
+			"a type with more after it",
+			{ type: "routine_fire1" },
+			`type (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/${SESSION}')`,
+		],
+		[
+			"a type with a second line",
+			{ type: "routine_fire\nanything" },
+			`type (type 'routine_fire', session id '${SESSION}', URL 'https://claude.ai/code/${SESSION}')`,
+		],
+		[
+			"a session URL on another host and path",
 			{ claude_code_session_url: `https://evil.example/$(id)/${SESSION}` },
 			`session URL (type 'routine_fire', session id '${SESSION}', URL 'https://evil.example/id/${SESSION}')`,
 		],

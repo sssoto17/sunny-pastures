@@ -130,8 +130,9 @@ jobs:
             [[ -z $t ]] || v=${v//"$t"/[token]}
             printf '%s' "${v:0:200}"
           }
-          # Whether a field's value, before any filter, matches a whole pattern: \A and \z, since
-          # jq's ^ and $ also match at a newline. So a filter can never turn a value into a match.
+          # Whether a field's value, before any filter, matches a whole pattern, so a filter can never
+          # turn a value into a match. \A and \z rather than ^ and $, as a precaution: the whole
+          # value must match, newlines included.
           is() { [[ -n $(jq -r --arg re "$2" "($1) // empty | strings | select(test(\$re))" "$tmp/body" 2>/dev/null || true) ]]; }
           if [[ $status == 200 ]]; then
             # A session link may carry a query or a fragment (`?from=cli&m=0`, #729): jq drops them
@@ -141,7 +142,7 @@ jobs:
             id=$(field .claude_code_session_id 'A-Za-z0-9_')
             url=$(field "$link" 'A-Za-z0-9_:/.-')
             why=
-            [[ $type == routine_fire ]] || why='type'
+            is .type '\Aroutine_fire\z' || why='type'
             is .claude_code_session_id '\Asession_[A-Za-z0-9]{1,100}\z' || why+="${why:+, }session id"
             is "$link" '\Ahttps://claude\.ai/code/session_[A-Za-z0-9]{1,100}\z' || why+="${why:+, }session URL"
             # A value that matches is in its character set and under 200 characters, so its field
