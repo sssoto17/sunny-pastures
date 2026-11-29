@@ -323,6 +323,9 @@ bash_tool allow "$RC route --mode revise"
 bash_tool allow "$RC done check:task"
 bash_tool allow "$RC done check:task" '' "$R/.claude/worktrees/707-x"
 bash_tool allow "$RC route --labels area:tooling" '' "$work/wt-out"
+# /factory's step 4.2 and 4.4: stack-up.sh runs the route itself, so no pipe is needed.
+bash_tool allow 'scripts/factory/stack-up.sh --mode issue --labels area:web,feature'
+bash_tool allow 'scripts/factory/stack-up.sh' '' "$R/.claude/worktrees/707-x"
 # Anything more, or anything else naming it that isn't a pure read, is still refused.
 bash_tool deny "$RC done check:task > /tmp/out" '`node`'
 bash_tool deny "$RC done check:task >> .claude/hooks/x" 'a redirect'
@@ -340,6 +343,8 @@ bash_tool deny "env $RC done check:task" '`env`'
 bash_tool deny "$RC route --base --output=.claude/hooks/x" '`node`'
 bash_tool deny "$RC route --base -x" '`node`'
 bash_tool deny "$RC route --labels -a" '`node`'
+bash_tool deny "$RC route --base ../../etc" '`node`'
+bash_tool deny "$RC route --base origin/main..HEAD" '`node`'
 bash_tool deny "$RC route --mode evil" '`node`'
 bash_tool deny "$RC route --mode" '`node`'
 bash_tool deny "$RC route --base 'origin/main'" '`node`'

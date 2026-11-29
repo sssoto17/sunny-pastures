@@ -262,13 +262,13 @@ check_command() {
 # The run's one call that names factory-route.mjs and isn't a pure read: the route CLI's `route`
 # and `done <step>`, by its path from the top of a work tree of this repo (#766). The whole command
 # must match: plain words from a closed set of characters, single spaces, so no quote, variable,
-# substitution, glob, redirect, pipe, separator or newline can appear, and no value starts with `-`
-# (`--base --output=x` would reach `git diff` as an option). The modes and the step grammar copy
+# substitution, glob, redirect, pipe, separator or newline can appear, no value starts with `-`
+# (`--base --output=x` would reach `git diff` as an option), and no `..` (`--base ../../x`). The modes and the step grammar copy
 # MODES and STEP_NAME in factory-route.mjs: a new mode there needs adding here too.
 route_val='[A-Za-z0-9_.,:/][A-Za-z0-9_.,:/-]*'
 route_re="^node \\.github/scripts/factory-route\\.mjs (route(( --mode (issue|revise|conflict)| --labels $route_val| --base $route_val)*)|done [a-z0-9][a-z0-9:._-]{0,63})\$"
 route_cli() {
-  [[ $1 =~ $route_re ]] || return 1
+  [[ $1 =~ $route_re && $1 != *..* ]] || return 1
   local top
   top=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || return 1
   real_path "$top"
