@@ -99,6 +99,23 @@ check 'label fails: the comment was posted' test "$(count "$st/comments")" -eq 1
 check 'label fails: the stop line names the label' test "$last" == \
   "FACTORY stopped: needs decision: $Q (not posted on the issue: adding blocked:decision failed)"
 
+# --- the question from a file, untouched (#767 review: the guard refuses backticks and $( on a
+# command line that names scripts/factory) ----------------------------------------------------
+reset
+QF='Should `feed` come from $(the trough) or <(the barn)?'
+printf '%s\n' "$QF" >"$work/question"
+run 605 --question-file "$work/question"
+check 'question file: exits 0' test "$code" -eq 0
+check 'question file: the comment holds it untouched' has "$(jq -r .body "$st/comments")" "$QF"
+check 'question file: the stop line holds it untouched' test "$last" == "FACTORY stopped: needs decision: $QF"
+for a in "605 --question-file" "605 --question-file $work/missing" "605 --question-file $work/question extra"; do
+  reset
+  # shellcheck disable=SC2086 # split on purpose: the cases are word lists
+  run $a
+  check "question file usage ($a): exits 2" test "$code" -eq 2
+  check "question file usage ($a): no gh call" test ! -f "$st/calls"
+done
+
 # --- usage: nothing is written ---------------------------------------------------------------
 for a in "" "605" "x Which?" "0 Which?" "-1 Which?"; do
   reset
