@@ -109,6 +109,7 @@ add_section() { # name lines -> "== name", then the lines; an empty section is j
 # title; "-" for a missing field. An item's iteration value carries its title; its start and
 # length come from the field's iterations when the value lacks them.
 FIELDS_FILTER='.[] | select(.name == "Week") | iterations | ["iteration", (.title | txt), .start_date, .duration] | @tsv'
+# shellcheck disable=SC2016 # a jq program, not shell
 BOARD_FILTER='.[] | ([.fields[]? | select(.name == "Week") | .value] | first) as $w
   | [(.content.number // "-"), (.content_type // "-"),
     (fv("Status") // "-"), (fv("Priority") // "-"), (fv("Size") // "-"),
