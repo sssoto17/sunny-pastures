@@ -4,7 +4,7 @@ import { assertTime } from "../advance/index.js";
 import type { AutomatedStep, StepSource } from "../advance/index.js";
 import type { AddOn, Content, GoodCount } from "../content/index.js";
 import { findOwned, findUnowned, replaceOwned } from "../owned/index.js";
-import { findTierLevel, gainXp, purchase } from "../progress/index.js";
+import { firstListedLevels, gainXp, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { refuse } from "../state/index.js";
 import type { ApplyResult, FarmState } from "../state/index.js";
@@ -65,15 +65,20 @@ export function prepareFacilityRules(
 	progress: ProgressRules,
 	storage: StorageRules,
 ): FacilityRules {
+	const facilityLevels = firstListedLevels(content, (level) => level.facilities);
+	const tierLevels = firstListedLevels(content, (level) =>
+		level.tiers.map(({ facility, tier }) => formatTierKey(facility, tier)),
+	);
+	const addOnLevels = firstListedLevels(content, (level) => level.addOns);
 	const facilities = content.facilities.map((facility): FacilityRule => ({
 		id: facility.id,
 		price: facility.price,
-		level: progress.facilityLevels.get(facility.id) ?? null,
+		level: facilityLevels.get(facility.id) ?? null,
 		tiers: [
 			{ price: 0, level: null, slots: facility.slots },
 			...facility.tiers.map(({ price, slots }, i) => ({
 				price,
-				level: findTierLevel(facility.id, i + 2, progress),
+				level: tierLevels.get(formatTierKey(facility.id, i + 2)) ?? null,
 				slots,
 			})),
 		],
@@ -97,10 +102,15 @@ export function prepareFacilityRules(
 	const addOns = new Map(
 		Object.entries(content.addOns).map(([id, { price }]): [string, AddOnRule] => [
 			id,
-			{ name: addOnNames[id as AddOn], price, level: progress.addOnLevels.get(id) ?? null },
+			{ name: addOnNames[id as AddOn], price, level: addOnLevels.get(id) ?? null },
 		]),
 	);
 	return { facilities, progress, storage, addOns };
+}
+
+/** One string per facility tier: JSON quotes the id, so no two tiers share one, whatever the id. */
+function formatTierKey(facility: string, tier: number): string {
+	return JSON.stringify([facility, tier]);
 }
 
 /** A new farm's facilities: none bought, one entry per content facility (MUST-05.6). */
