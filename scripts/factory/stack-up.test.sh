@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for stack-up.sh through its command line, with a stubbed route (the JSON
-# `factory-route.mjs route` prints, written here) and fake `docker`, `dockerd` and `pnpm` first on
+# `factory-route.mjs route` prints, written here, and printed by a fake `node` for the flag form)
+# and fake `docker`, `dockerd` and `pnpm` first on
 # PATH. Each fake logs its call to one file, so the order of the calls is the order of the lines.
 # The fake daemon "starts" by creating a file, which the fake `docker info` then finds.
 # Run: bash scripts/factory/stack-up.test.sh
@@ -28,6 +29,12 @@ cat >"$work/bin/pnpm" <<'F'
 #!/usr/bin/env bash
 echo "pnpm $*" >>"$STACK_LOG"
 [[ ! -e $STACK_UP.dbfail ]]
+F
+cat >"$work/bin/node" <<F
+#!/usr/bin/env bash
+echo "node \$*" >>"\$STACK_LOG"
+[[ -e \$STACK_UP.routefail ]] && { echo 'factory-route: unknown mode: x' >&2; exit 2; }
+cat "$work/route.json"
 F
 chmod +x "$work/bin/"*
 
@@ -69,7 +76,7 @@ check 'db:start: the daemon before the stack' test "$(grep -oE '^(dockerd|pnpm d
 check 'db:start: nothing else run through pnpm' test "$(calls pnpm)" -eq 1
 check 'db:start: says so' test "$out" == 'stack-up: Docker and the local stack are up'
 
-# The route on stdin, as `node .github/scripts/factory-route.mjs route | scripts/factory/stack-up.sh -`.
+# The route on stdin (`-`), from a file or another program.
 reset
 route db:start
 out=$(cd "$work" && PATH="$work/bin:$PATH" bash "$script" - <"$work/route.json" 2>"$work/err")
@@ -111,7 +118,34 @@ for bad in 'not json' '{"steps": "db:start"}' '{}'; do
   check "not a route ($bad): exits 2" test "$code" -eq 2
   check "not a route ($bad): nothing run" test "$(wc -l <"$STACK_LOG")" -eq 0
 done
-for a in "" "missing.json" "route.json extra"; do
+# Flags, or no argument: stack-up.sh runs the route CLI itself, as /factory's steps 4.2 and 4.4 call
+# it (the self-edit guard refuses a pipe from the CLI, #766).
+cli="$(cd "$here/../.." && pwd)/.github/scripts/factory-route.mjs"
+reset
+route db:start check:fast
+run --mode issue --labels area:web,feature
+check 'flags: exits 0' test "$code" -eq 0
+check 'flags: the route CLI run once, with them' test "$(grep '^node' "$STACK_LOG")" == "node $cli route --mode issue --labels area:web,feature"
+check 'flags: the route before the stack' test "$(grep -oE '^(node|dockerd|pnpm db:start)' "$STACK_LOG" | tr '\n' ,)" == 'node,dockerd,pnpm db:start,'
+check 'flags: says so' test "$out" == 'stack-up: Docker and the local stack are up'
+
+reset
+route check:fast
+run
+check 'no argument: exits 0' test "$code" -eq 0
+check 'no argument: the route CLI with no flags' test "$(grep '^node' "$STACK_LOG")" == "node $cli route"
+check 'no argument: nothing started' test "$(calls 'dockerd|docker|pnpm')" -eq 0
+check 'no argument: says so' test "$out" == 'stack-up: not needed (the route has no db:start)'
+
+reset
+touch "$STACK_UP.routefail"
+route db:start
+run --mode x
+check 'route refused: exits 2' test "$code" -eq 2
+check 'route refused: says so' grep -q 'factory-route.mjs route failed' <<<"$err"
+check 'route refused: nothing started' test "$(calls 'dockerd|docker|pnpm')" -eq 0
+
+for a in "missing.json" "route.json extra" "- extra"; do
   reset
   # shellcheck disable=SC2086 # split on purpose: the cases are word lists
   run $a

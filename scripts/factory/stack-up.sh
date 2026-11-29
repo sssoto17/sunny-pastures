@@ -7,22 +7,34 @@
 # `pnpm db:start` on a running stack leaves it up.
 # The daemon is the one process a run leaves running: it is started detached, its output in
 # $TMPDIR/factory-dockerd.log, and this waits until `docker info` answers.
-# Usage: node .github/scripts/factory-route.mjs route | scripts/factory/stack-up.sh -
-#        scripts/factory/stack-up.sh <route-json-file>
-# The input is the JSON `factory-route.mjs route` prints; only its `steps` list is read.
+# Usage: scripts/factory/stack-up.sh [--mode <m>] [--labels <a,b>] [--base <ref>]
+#        scripts/factory/stack-up.sh <route-json-file|->
+# With flags or no argument it runs `node .github/scripts/factory-route.mjs route` with them itself,
+# as an argument list, from the current folder (a factory run can call it by its path; the
+# self-edit guard refuses a pipe from the route CLI, #766). Otherwise the input is the JSON
+# `factory-route.mjs route` prints, from the file or stdin. Only its `steps` list is read.
 # Its last line says what it started, or that the route needs nothing (`pnpm db:start` prints too). Exit codes: 0 done or not
-# needed, 1 the daemon or the stack didn't start (stderr says which), 2 not a route.
+# needed, 1 the daemon or the stack didn't start (stderr says which), 2 not a route, or the route CLI
+# refused.
 # STACK_UP_TIMEOUT (seconds, default 60) bounds the wait for the daemon; STACK_UP_POLL the pause.
 # Tests: scripts/factory/stack-up.test.sh. Needs bash 4+ and jq.
 set -uo pipefail
 
 usage() {
-  echo "usage: scripts/factory/stack-up.sh <route-json-file|->" >&2
+  echo "usage: scripts/factory/stack-up.sh [--mode <m>] [--labels <a,b>] [--base <ref>] | <route-json-file|->" >&2
   exit 2
 }
 
-(($# == 1)) || usage
-if [[ $1 == - ]]; then
+if (($# == 0)) || [[ $1 == --* ]]; then
+  # The route CLI next to this script, by the repo this script is in.
+  cli="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/scripts/factory-route.mjs"
+  json=$(node "$cli" route "$@") || {
+    echo "stack-up: factory-route.mjs route failed (its message is above)" >&2
+    exit 2
+  }
+elif (($# != 1)); then
+  usage
+elif [[ $1 == - ]]; then
   json=$(cat)
 else
   [[ -f $1 ]] || usage
