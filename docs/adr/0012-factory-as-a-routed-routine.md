@@ -37,6 +37,12 @@ and go ahead either way, as the build tickets under #58.
 - **Dispatcher with single-flight** (D16): the sweep alone decides what runs, one run at a time,
   under a concurrency group, with `factory:working` set before it fires, and it recomputes the order
   at each dispatch rather than keeping a queue.
+- **Level-triggered reconciliation** (#710; the controller loop of Kubernetes, which acts on the
+  observed state, not on the event that woke it): every D11 event only wakes the sweep, which reads
+  the board afresh and decides as on the hour. No event's content picks a run, so a lost, repeated
+  or forged wake costs at most a sweep that could have run anyway. Alternative: edge-triggered
+  handlers, one per event acting on its payload, which the review event's PR ref and the public repo
+  make unsafe and which need their own dedupe.
 
 ## 1. Runtime and trigger (D2, D16)
 
@@ -53,9 +59,13 @@ and go ahead either way, as the build tickets under #58.
   server.
 - **Risk: a sweep that a PR event starts may not reach the token.** A `pull_request_review` run
   (D11) runs on the PR's ref, not `main`, so the `factory-routine` environment, which admits `main`
-  only, would refuse it the secret. The likely fix: route the review event onto `main` through
-  `repository_dispatch` or `workflow_run` (both run `main`'s copy) and fire from there. #710 must
-  solve it (#716 review).
+  only, would refuse it the secret. **Solved (#710) with `workflow_run`:** `review-handoff.yml` runs
+  on the review, holds no permission, secret or environment, and only titles its run
+  `review-handoff #<PR>` when the review requests changes and comes from `sunny-reviewer[bot]` or
+  the admin. `sweep.yml` has no `pull_request_review` trigger; it wakes on that run finishing, as
+  `main`'s copy, and fires from there. A PR can edit its copy of the relay, but the title is only a
+  wake (Patterns), read for the log. Rejected: `repository_dispatch` from the review run, which
+  would need `contents: write` on a run whose workflow file the PR controls.
 - **The routine wakes the sweep.** Its last step sends `repository_dispatch: factory-done`.
 - **Limits (D16):** one run at a time; the open-PR cap stays 4, and a PR run (revise, conflict) is
   exempt; `FACTORY_ENABLED` stays the kill switch, read before the fire.
@@ -67,6 +77,14 @@ and go ahead either way, as the build tickets under #58.
   each factory PR's `mergeable`; `repository_dispatch: factory-done`; and the hourly schedule, which
   is also the stale check. The `pull_request_review` event reaches the fire step only through `main`
   (section 1, the risk on the token).
+- **Built (#710).** A wake runs in the group `factory-sweep`; any other event (another label, a
+  review that isn't a hand-off) skips every job in a group of its own run, so it never replaces a
+  pending sweep. Under the routine, which leaves no run GitHub lists, the `factory:working` claim is
+  the live run: it ends once a `factory-done` arrived after it (read from the sweep's own
+  `repository_dispatch` runs, so a pending sweep another replaced loses nothing; one run at a time,
+  so it was that run) or after 3 hours (D7), and the claim's time is the record that keeps a PR run
+  from firing twice on one head. Only the routine has a conflict mode; under `factory.yml` a
+  conflict is listed, not fired.
 - **Order:** PRs before issues. Among PRs, conflicts before revisions. Among issues: Priority, then
   Week, then Size (S, M, L), with no open native blocker and no `blocked:*` label. The sweep
   recomputes the order at each dispatch, so no queue label exists.
@@ -75,7 +93,11 @@ and go ahead either way, as the build tickets under #58.
 
 - **Code decides the route (D8).** `factory-route.mjs`, with no model, picks the required steps from
   the event, the type and area labels and the touched paths, and runs again after the build, when
-  the paths are known. The agent may add verification, never skip a required step.
+  the paths are known. The agent may add verification, never skip a required step. Built in #708 as
+  `.github/scripts/factory-route.mjs`: a pure `route({ mode, labels, paths })` (a lookup table,
+  rather than a rules engine or a model), and a CLI whose `done <step>` records a step at `HEAD` in
+  the git folder (`factory-route.json`). The Stop hook (section 7) routes the branch's own diff
+  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip.
 - **Issue mode, triage (D3):** only an issue whose decisions are made enters. An open decision ends
   the run with `FACTORY stopped: needs decision: <question>`, the question posted on the issue, and
   a `blocked:*` label. The run never waits for an answer.
@@ -143,8 +165,22 @@ read-only `GITHUB_TOKEN` and a publish job on a runner that never ran the model.
 - **Commits and pushes are the admin's account,** as a cloud lane's are: a routine acts through the
   admin's connected GitHub identity (what a routine does through it "appears as you", routines
   docs). The commits are no longer `sunny-factory[bot]`'s, so the sweep's provenance test (a factory
-  PR is one with at least one commit by the App's bot user) needs a new marker; the build ticket for
-  the sweep picks one (the branch's `<N>-` prefix with the plan comment, or a commit trailer).
+  PR is one with at least one commit by the App's bot user) needs a new marker.
+- **The factory-PR marker (#710): the commit trailer `Factory-Run: <mode> <N>`**, on a line of its
+  own, mode `issue`, `revise` or `conflict` and `N` the issue or PR (for example
+  `Factory-Run: issue 605`). `/factory` adds it to every commit it makes, merges included. A factory
+  PR is one `sunny-factory[bot]` opened with a factory commit: one carrying the trailer, or, while
+  `factory.yml` runs, one its bot user authored and committed. The sweep keeps its two readings:
+  every commit a factory commit makes the factory's own PR (PR runs; a lane's or the admin's fix
+  commit takes it out), and any factory commit counts it against the open-PR cap. Why: it rides with
+  each commit whoever pushes it, so it reads the same under either runtime; the gather already reads
+  each App PR's commits, so it costs no request; and lanes, which open PRs as the App too, never
+  write it. Rejected: the branch's `<N>-` prefix with the plan comment (local lanes use `<N>-`
+  branches too, and the comment costs a read per PR and is edited by hand); a PR label (anyone with
+  triage can add or drop it, and the repo's labels say PRs carry only areas and `review:admin`); a
+  marker in the PR body (lanes edit bodies, and it says nothing about which commits a factory run
+  made). The honest limit holds: anyone who can push could write the trailer, as anyone with write
+  access could act as the admin.
 - **The read-only token GitHub enforced** is replaced by deny rules and hooks: the session holds the
   admin's write access, so `.claude/settings.json`'s deny rules, `block-thread-resolve.sh`, the
   acceptance-path hook and the Stop hook are what hold it. ADR-0002's "The honest limit" now covers
@@ -175,17 +211,21 @@ read-only `GITHUB_TOKEN` and a publish job on a runner that never ran the model.
 `.claude/hooks/factory-stop-check.mjs`, registered under `Stop` in `.claude/settings.json`: when the
 last line of the final message that starts with `FACTORY ` starts with `FACTORY ready`, the hook
 returns Claude Code's block decision, with the reason, unless the named branch is a `<N>-<slug>`
-branch that exists, has commits beyond `origin/main` and the tree is clean. Claude then carries on
-with the reason. The loop has two bounds: the hook refuses at most 3 times per session (a count in a
-file under the temp folder), then lets the turn end with a warning; and Claude Code's own cap,
-"after stop hooks have continued the turn eight times in a row, Claude Code overrides the next block
-and ends the turn. The count of consecutive continuations resets each time Claude calls a tool"
-([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read 28 Nov 2026), which alone
-doesn't bound a run that calls a tool between blocks. It acts only in a factory run:
-`GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or `FACTORY_RUN=1` (the
-routine's environment); every other session gets no output. It ships now, whatever the spike
-concludes, and needs no change to `factory.yml`. Tests: `.claude/hooks/factory-stop-check.test.sh`,
-on a fixture shaped like run 45928803367.
+branch that exists, has commits beyond `origin/main` and the tree is clean, and, in the routine
+(`FACTORY_RUN=1`) only for now, every step the route requires for the branch's diff is recorded at
+the branch's tip (`factory-route.mjs`, section 3; #708). `factory.yml`'s prompt records no steps, so
+its runs keep the first three conditions alone (admin, 29 Nov 2026); `/factory` records them (#707,
+#723). Claude then carries on with the reason. The loop has two bounds: the hook refuses at most 3
+times per session (a count in a file under the temp folder), then lets the turn end with a warning;
+and Claude Code's own cap, "after stop hooks have continued the turn eight times in a row, Claude
+Code overrides the next block and ends the turn. The count of consecutive continuations resets each
+time Claude calls a tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read
+28 Nov 2026), which alone doesn't bound a run that calls a tool between blocks. It acts only in a
+factory run: `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or
+`FACTORY_RUN=1` (the routine's environment); every other session gets no output. It ships now,
+whatever the spike concludes. It needs no change to `factory.yml`, because the recorded-steps
+condition doesn't act there. Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped
+like run 45928803367.
 
 Alternatives considered: a `prompt` or `agent` Stop hook (a model judging the claim, the LLM-router
 problem again, and a cost on every stop); a `PreToolUse` check on `git commit` (it can't see the

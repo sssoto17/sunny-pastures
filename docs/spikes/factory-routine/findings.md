@@ -52,6 +52,12 @@ only), so it needs a merged workflow.
   It returns once the session is created and doesn't wait for it. Errors use the Anthropic envelope:
   400 (bad version, text too long, routine paused), 401, 403, 404, 429 (with `Retry-After`),
   500, 503.
+- **The live answer differs from the docs' example**: probe run
+  [46199303731](https://github.com/sssoto17/sunny-pastures/actions/runs/46199303731) (28 Nov 2026,
+  `probe 705`) got HTTP 200, type `routine_fire`, session id `cse_012K7ytV7PYkyuXrrg9ut1BQ` and link
+  `https://claude.ai/code/cse_012K7ytV7PYkyuXrrg9ut1BQ`: a `cse_` id, where the docs show
+  `session_`. Neither docs page mentions `cse_` (read 28 Nov 2026). `factory-fire.yml` accepts both
+  shapes, as long as the id and the link carry the same id (#731).
 - No idempotency key: a retried fire starts a second session. The sweep must not retry a fire that
   may have reached the server (a timeout), or single-flight breaks.
 - Limits: 30 fires an hour per routine (shared with **Run now**), 100 API fires an hour per account.
@@ -71,9 +77,12 @@ only), so it needs a merged workflow.
    `factory-routine`, `permissions: {}`, that POSTs `{"text": "probe 705"}` with
    `curl -sS -o body -w '%{http_code}'`, prints the status code and the body with
    `jq '{type, claude_code_session_id, claude_code_session_url}'`, and never echoes the token. The
-   build ticket "the sweep fires the routine" can carry it as its first commit.
-2. Dispatch it once. The routine's saved prompt treats `probe <N>` as "reply `PROBE ok`, change
-   nothing, send `factory-done`" (`admin-setup.md`, step 3).
+   build ticket "the sweep fires the routine" can carry it as its first commit. Built by #706 as
+   `.github/workflows/factory-fire.yml`: its one `FIRE` line holds the status and the three fields,
+   and it reads `FACTORY_ENABLED` first, so the switch must read `true` for the probe to fire.
+2. Dispatch it once: `gh workflow run factory-fire.yml --repo sssoto17/sunny-pastures` (it fires
+   `probe 705`). The routine's saved prompt treats `probe <N>` as "reply `PROBE ok`, change nothing,
+   send `factory-done`" (`admin-setup.md`, step 3).
 
 **Evidence to record here:** the probe's run URL, the HTTP status, the response body's three fields
 (the session id may be shown; the token never), and the session URL showing the run started. **Fails
