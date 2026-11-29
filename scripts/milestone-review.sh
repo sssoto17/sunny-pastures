@@ -109,6 +109,7 @@ if ! [[ $due =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
   die 3 "unexpected due date \"$due_on\" for \"$title\"; nothing was filed"
 else
   # The fields alone, through the one Project reader (project_read in scripts/lib/project-rest.sh).
+  # shellcheck disable=SC2016 # a jq program, not shell
   WEEK_FILTER='("DUE" + "T00:00:00Z" | fromdateiso8601) as $d
 | .[] | select(.name == "Week" and .data_type == "iteration")
 | iterations

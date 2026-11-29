@@ -164,6 +164,7 @@ ISSUE_FILTER='["issue", .html_url, .id], (.type.name // empty | ["value", "Type"
   (.labels[] | ["label", .name]) | @tsv'
 TYPES_FILTER='.[] | select(.is_enabled) | ["option", "Type", "-", "type", .name, .name] | @tsv'
 PROJECT_FIELDS=(Status Size Priority Week)
+# shellcheck disable=SC2016 # jq programs, not shell
 FIELDS_FILTER='.[] | select(.name | IN($want[])) | . as $f
 | if .data_type == "single_select" then
     .options[] | ["option", $f.name, $f.id, "select", .id, (.name | txt)]
@@ -172,6 +173,7 @@ FIELDS_FILTER='.[] | select(.name | IN($want[])) | . as $f
     | ["option", $f.name, $f.id, "iteration", .id, (.title | txt)]
   else empty end | @tsv'
 # The issue's item: matched by the issue's id; its values for the fields asked for by id.
+# shellcheck disable=SC2016
 ITEM_FILTER='.[] | select(.content_type == "Issue" and .content.id == $id)
 | ["item", .id], (.fields[]? | select(.name != "Title") | val as $v | select($v != null)
   | ["value", .name, $v]) | @tsv'

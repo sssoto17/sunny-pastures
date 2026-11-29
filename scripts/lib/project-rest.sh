@@ -59,7 +59,7 @@ project_refused() { # errfile -> 0 if the failed call was refused with HTTP 403
 # gh's error goes to stderr, a refusal's only once a script (project_refusal_shown), so a read
 # repeated after a write doesn't show it twice. Names are plain words: no quote or backslash.
 project_read() { # fields-filter items-filter name...
-  local fields_filter=$1 items_filter=$2 want err out ids found
+  local fields_filter=$1 items_filter=$2 want err out ids id_list
   shift 2
   project_fields="" project_rows="" project_ids="" project_failed=fields
   want=$(printf '"%s",' "$@")
@@ -82,8 +82,8 @@ project_read() { # fields-filter items-filter name...
   [[ $out == *$'\n'* ]] && project_fields=${out#*$'\n'}
   project_ids=$ids
   project_failed=names
-  IFS=, read -ra found <<<"$ids"
-  [[ $ids =~ ^[0-9]+(,[0-9]+)*$ ]] && ((${#found[@]} == $#)) || return 1
+  IFS=, read -ra id_list <<<"$ids"
+  [[ $ids =~ ^[0-9]+(,[0-9]+)*$ ]] && ((${#id_list[@]} == $#)) || return 1
   project_failed=items
   [[ -n $items_filter ]] || { project_failed="" && return 0; }
   project_rows=$(project_gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" \
