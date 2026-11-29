@@ -51,7 +51,7 @@ workflow names (area 5) and the Repository admin role's ID (checklist step 3).
   own GitHub App, **approves** a PR, which then auto-merges, or **requests changes**. The admin
   approves only sensitive paths (CODEOWNERS) and PRs that are escalated, for example a finished
   feature slice or a changed module interface (area 2). Escalation is the label `review:admin`. #37
-  decided on 8 Nov that a review thread from the bot will replace it once #104 lands. (**#495, 22
+  decided on 8 Nov that a review thread from the bot would replace it once #104 landed. (**#495, 22
   Nov 2026:** the label stays, and the admin's removal of it on the head is the sign-off; #104 is
   superseded, area 2, "Solo-admin approvals".)
 - **Deploys:** once production is live, only a `v*` release tag ships to production, deployed by
@@ -458,8 +458,8 @@ PR_ means either kind.
     own escalation thread is open on the PR. When no file took the thread, or the admin has already
     resolved it and a later head comes in, nothing would hold the merge, so it withholds; a finding
     whose body starts with `escalated:` is posted as `Finding: escalated: …`, so it can't pass for
-    the thread. #68's test (e) was rewritten to match. Until #104 the bot also adds `review:admin`
-    when it escalates, and the label holds its approval ("Until #104, the label stays"), so the
+    the thread. #68's test (e) was rewritten to match. The bot also adds `review:admin` when it
+    escalates, and the label held its approval until #566 ("The label stays"), so the
     approval shows only once the label is gone. Code-owner review is separate and stays on (Q15). On
     a factory PR the bot also requests the admin's review, so `review-requested:@me` is the admin's
     queue. The admin's own open PRs show under `author:@me`. **#495 (22 Nov 2026), once #565 and
@@ -500,7 +500,7 @@ PR_ means either kind.
     goes off ("Solo-admin approvals", below).
   - **The bot's earlier Request changes.** When its re-review finds those findings fixed, the bot's
     Approve replaces its Request changes, on an escalated PR too (#322). Where it withholds with
-    every finding fixed (an escalated PR an App opened, or `review:admin` until #104), it dismisses
+    every finding fixed (an escalated PR an App opened, or one carrying `review:admin`), it dismisses
     its own Request changes instead (`dismissPullRequestReview`), which would otherwise block for
     good. The admin can also dismiss it. **#495 (22 Nov 2026), built in #566:** neither case
     withholds any more, so the Approve replaces the Request changes there too; the bot withholds
@@ -528,13 +528,13 @@ PR_ means either kind.
     bot approves but leaves auto-merge off (and turns off one that is on; the log reads
     `auto_merge=escalated`), and the admin merges after the sign-off. A run that finds the label
     already on turns auto-merge on as usual.
-  - **Until #104, the label stays.** (**Amended 22 Nov 2026, #495:** the label stays for good, as
+  - **The label stays.** (**Amended 22 Nov 2026, #495:** the label stays for good, as
     the admin's sign-off, and #104 is superseded; "Solo-admin approvals", below.) Until the reviewer
-    App posts escalation threads (#68), `review:admin` is the admin's only queue. So
-    [Retire review:admin](https://github.com/sssoto17/sunny-pastures/issues/104) waits for #68 and
-    #101. Until it lands, agents add the label as `CONSTRAINTS.md` says, the bot never approves a PR
-    that carries it, and only the admin removes it. Nothing on GitHub enforces that last rule; see
-    "The honest limit" below. #104 is where the label's hold moves to the thread, as #264 decided.
+    App posted escalation threads (#68), `review:admin` was the admin's only queue. So
+    [Retire review:admin](https://github.com/sssoto17/sunny-pastures/issues/104) waited for #68 and
+    #101. Agents add the label as `CONSTRAINTS.md` says, and only the admin removes it; until #566
+    the bot also never approved a PR that carried it. See "The honest limit" below. #264 had
+    planned #104 to move the label's hold to the thread; #495 kept the label instead.
 
 **The reviewer bot is its own GitHub App** (the admin's choice, 7 Nov), for example
 `sunny-reviewer[bot]`, used from Actions. It runs Claude with the repo's review skills
@@ -576,8 +576,8 @@ seat (#37; "The factory's identity" below).
   (`resolveReviewThread`, from Actions, where GraphQL is open). A thread it still considers open
   stays open, and the PR doesn't merge. Agents answer a thread's finding with a PR comment, never a
   reply on the thread or a review, and never resolve a thread (the hook above, #264, #497).
-- **Each run costs.** The bot runs on every push, every `labeled` event (until #104; #495 keeps the
-  label, so this stays) and every "Update branch", since each of those dismisses the approval. One
+- **Each run costs.** The bot runs on every push, every `labeled` event (#495 keeps the label, so
+  this stays) and every "Update branch", since each of those dismisses the approval. One
   `concurrency` group per PR with `cancel-in-progress` keeps only the newest run (Consequences).
 - **Only this App approves.** Every other app keeps auto-approve off: CodeRabbit's
   `@coderabbitai approve`, Greptile's auto-approve, Renovate's `autoApprove`, "Copilot approvals".
@@ -656,7 +656,7 @@ which secret", below).
   read-only `GITHUB_TOKEN` rather than taking it from the hand-off, so the rows from paths never
   rest on the model's runner. `.github/scripts/post-review.sh` (tested by
   `.github/scripts/tests/post-review.test.mjs`) then posts the review and applies the rules above in
-  code. It approves only when none of these holds: a Required finding, `review:admin` (until #104),
+  code. It approves only when none of these holds: a Required finding, `review:admin` (until #566),
   or an earlier finding of its own still open. **An escalation row or an escalation thread of its
   own no longer withholds it on a PR the admin's account opened (#264, done in #322)**: there it
   approves while its escalation thread is open on the PR, which then alone holds the merge. On a PR
@@ -1743,8 +1743,8 @@ same rights. That includes attended local and cloud sessions after #37, which st
 classifier, never by GitHub:
 
 - bypass-merging an admin-review PR;
-- resolving an escalation thread, whose `resolvedBy` is then the admin's (and, until #104 retires
-  it, removing `review:admin`); the resolve-thread hook and `deny` rule back the instruction (#264);
+- resolving an escalation thread, whose `resolvedBy` is then the admin's (and, since #495,
+  removing `review:admin`); the resolve-thread hook and `deny` rule back the instruction (#264);
 - pushing a `v*` tag from a local session, which ships to production (area 4);
 - editing a ruleset.
 
@@ -2723,7 +2723,7 @@ The main alternatives are recorded per area. The ones that shaped the whole prop
 - MUST-15.1 is met in mechanism once CODEOWNERS (A3) and the `main` ruleset are in place. **Until
   #37, an admin-review PR from the factory merges by bypass, held by instructions** (area 2, "The
   honest limit"). For any session on the admin's account, bypass merges, clearing an escalation
-  (resolving its thread, or removing `review:admin` until #104), tag pushes and ruleset edits stay
+  (resolving its thread, or removing `review:admin`), tag pushes and ruleset edits stay
   instruction-only, before and after #37. PR #52 turns tag pushes and label removal into prompts.
   (**#495, 22 Nov 2026:** clearing an escalation becomes removing `review:admin`, which the guard
   checks, and label removal moves from a prompt to a `deny` rule; area 2, "Solo-admin approvals".)
@@ -2740,7 +2740,7 @@ The main alternatives are recorded per area. The ones that shaped the whole prop
   or a cap before the factory runs unattended; `CONSTRAINTS.md` has the criterion (CI runner time
   per PR, enforced by #40).
 - **Claude cost per review.** Each run of the reviewer bot is a Claude run: on every push, every
-  `labeled` event (until #104) and every "Update branch", since each of those dismisses the
+  `labeled` event (#495 keeps the label) and every "Update branch", since each of those dismisses the
   approval. That is separate from Actions compute. #37 decided how it's billed: a `setup-token` from
   the admin's employer seat, under the Commercial Terms, which the factory shares (area 2, "The
   factory's identity"). It costs no money, but it draws on the seat's weekly limit, which the
@@ -2819,8 +2819,8 @@ to go-public (#38), Q10 waits for Vercel and Q11 for #47. Q14–Q16 were decided
     check the names it uses on PRs before deciding on "Require deployments to succeed". Also check
     that Vercel accepts `production` as its production branch with no pushes, so `main` deploys as
     staging (area 4), and what it reports when it skips a preview build (area 2).
-11. **Q11, the escalation criteria.** _In #47._ When an agent adds `review:admin` (the bot's
-    escalation thread after #104), and the size at which the bot asks for a split, in
+11. **Q11, the escalation criteria.** _In #47._ When an agent adds `review:admin` (#495 keeps
+    the label; #104's thread is superseded), and the size at which the bot asks for a split, in
     `CONSTRAINTS.md`. The sensitive paths are A3.
 12. **Q12, the reviewer bot.** _Decided 7 Nov:_ its own GitHub App running Claude with the repo's
     review skills (area 2). Its permissions are Q14; how Claude is billed in CI is #37, which
@@ -2933,8 +2933,8 @@ outside the sandbox (`docs/agents/sandbox.md`). Q1 and Q2 are decided, so nothin
       PR the admin's account opened, the App approves it if it finds it clean, and the open thread
       alone holds the merge (`APPROVED`, `BLOCKED`); on a PR an App opened, it withholds its
       approval (#322). When the factory App resolves the thread, the App's next run unresolves it.
-      When the admin resolves it, it stays resolved. Until #104, the App also adds `review:admin`
-      when it escalates, which holds its approval, so (e) shows no approval; and adding the label
+      When the admin resolves it, it stays resolved. The App also adds `review:admin` when it
+      escalates, which held its approval until #566, so (e) shows no approval; and adding the label
       makes the App dismiss its approval and turn auto-merge off. Adding it while the App's Request
       changes stands on the head re-runs the review too (#641), which approves or dismisses that
       Request changes once its findings are fixed;

@@ -76,8 +76,9 @@ them.
 - **"Not exercised" is never a pass.** Your account opened (e) and (f), so you can't approve them,
   and since #322 the App approves an escalated PR your account opened when it finds it clean: the
   open escalation thread alone holds the merge, which (e4) reads (`APPROVED`, `BLOCKED`, thread
-  open). Until #104, though, the `review:admin` the App adds when it escalates holds its approval on
-  (e) and (f), so (e4) and (f) read "not exercised". (e1) passes while the label holds the approval.
+  open). Before #566, though, the `review:admin` the App adds when it escalates held its approval
+  on (e) and (f), so (e4) and (f) read "not exercised"; since #495 (built in #566) it no longer
+  does. (e1) passes while the label holds the approval.
   (f)'s code-owner hold rests on the ruleset's `require_code_owner_review`
   (`gh api repos/sssoto17/sunny-pastures/rules/branches/main`: `true`).
 - **To run one test again,** fix the cause, then `cleanup 68` and start over from step 1. For step 5
