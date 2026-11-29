@@ -150,7 +150,13 @@ and go ahead either way, as the build tickets under #58.
   caps, denials with their reasons, stop reason, wall time.
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
-- The factory never edits its own command, routes, hooks or personas during a run.
+- The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`
+  hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`,
+  refuses the file tools and the common shell writes (as `block-coordinator-work.sh` finds them,
+  through the shared `lib/shell-writes.sh`) on `.claude/commands/factory.md`, `scripts/factory/**`,
+  any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**` and `.claude/settings*.json`, in
+  the repo and in its worktrees. Writes it can't see (`node -e`, `python3`) are left to the
+  command's rules and code-owner review.
 - The metric: admin touches per merged factory PR.
 
 ## 6. Identity: amends ADR-0002 (#705, "Runtime and trigger", the Identity item; untagged)
@@ -215,17 +221,21 @@ branch that exists, has commits beyond `origin/main` and the tree is clean, and,
 (`FACTORY_RUN=1`) only for now, every step the route requires for the branch's diff is recorded at
 the branch's tip (`factory-route.mjs`, section 3; #708). `factory.yml`'s prompt records no steps, so
 its runs keep the first three conditions alone (admin, 29 Nov 2026); `/factory` records them (#707,
-#723). Claude then carries on with the reason. The loop has two bounds: the hook refuses at most 3
-times per session (a count in a file under the temp folder), then lets the turn end with a warning;
-and Claude Code's own cap, "after stop hooks have continued the turn eight times in a row, Claude
-Code overrides the next block and ends the turn. The count of consecutive continuations resets each
-time Claude calls a tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read
-28 Nov 2026), which alone doesn't bound a run that calls a tool between blocks. It acts only in a
-factory run: `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or
-`FACTORY_RUN=1` (the routine's environment); every other session gets no output. It ships now,
-whatever the spike concludes. It needs no change to `factory.yml`, because the recorded-steps
-condition doesn't act there. Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped
-like run 45928803367.
+#723). In the routine (`FACTORY_RUN=1`) it also refuses a final message with no line starting
+`FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the routine's run, so it would sit in
+`factory:working` until the 3 h cap), except a `probe <N>` run, whose last line is `PROBE ok <N>`;
+`factory.yml` reads a missing line in a later step, so there it stays allowed. Claude then carries
+on with the reason. The loop has two bounds: the hook refuses at most 3 times per session (a count
+in a file under the temp folder, both refusals counted together), then lets the turn end with a
+warning; and Claude Code's own cap, "after stop hooks have continued the turn eight times in a row,
+Claude Code overrides the next block and ends the turn. The count of consecutive continuations
+resets each time Claude calls a tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop
+input", read 28 Nov 2026), which alone doesn't bound a run that calls a tool between blocks. It acts
+only in a factory run: `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`)
+or `FACTORY_RUN=1` (the routine's environment); every other session gets no output. It ships now,
+whatever the spike concludes. It needs no change to `factory.yml`, because neither routine-only
+condition acts there. Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped like
+run 45928803367.
 
 Alternatives considered: a `prompt` or `agent` Stop hook (a model judging the claim, the LLM-router
 problem again, and a cost on every stop); a `PreToolUse` check on `git commit` (it can't see the

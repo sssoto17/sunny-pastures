@@ -1,0 +1,158 @@
+# shellcheck shell=bash disable=SC2034,SC2154 # shares globals with the hooks: name, here, cmd_redirs, optv
+# Sourced by the PreToolUse hooks that guard writes, after lib/shell-lexer.sh; not run on its own.
+# It names the paths a simple command writes, so each hook decides only which paths it refuses:
+# block-coordinator-work.sh (#75: a lane's files, from the main folder) and
+# factory-self-edit-guard.sh (#707: the factory's own command, routes, hooks, personas and
+# settings, in a factory run; ADR-0012, D13). Moved here from block-coordinator-work.sh unchanged
+# when the second hook came (code-style.md, "Shared logic").
+# check_writes "$@" takes one simple command's words, as walk_commands hands them to the hook's
+# check_command (with `name`, `here` and `cmd_redirs` set), and calls back into the hook:
+# - check_write <word> <what> [<from dir>] [rm]: for each path written: the output redirects,
+#   `tee`, `sed -i`, `perl -i`, `cp`, `mv` (its sources too: it removes them), `install`, `ln`,
+#   `rm`, `unlink`, `touch`, `truncate`, `git apply` (its directory) and `patch`. `rm` marks a
+#   removal (`rm`, `unlink`), which removes a link itself, not its target.
+# - write_unknown <what>: for a write whose paths can't be read from the text (`sed -i` or
+#   `perl -i` under xargs, which takes its files from stdin).
+# The known misses are the coordinator hook's (its header lists them). Tests: the two hooks'
+# *.test.sh files, through the hook interface.
+
+# Split the words after a command into operands and option values. $1 lists the short options
+# that take a value; $2 maps long ones that take a value to a letter ("name:letter …"). Sets
+# operands and optv[letter] (the last value given).
+declare -A optv
+split_args() {
+  local takes=$1 longs=" $2 " w name letter val re="^-[^$1]*([$1])(.*)$"
+  shift 2
+  operands=()
+  optv=()
+  while (($#)); do
+    w=$1
+    shift
+    case $w in
+      --) operands+=("$@"); break ;;
+      --*)
+        name=${w#--} name=${name%%=*}
+        [[ $longs == *" $name:"* ]] || continue
+        letter=${longs#*" $name:"} letter=${letter:0:1}
+        if [[ $w == *=* ]]; then val=${w#*=}; else val=${1:-}; shift; fi
+        optv[$letter]=$val
+        ;;
+      -?*)
+        [[ -n $takes && $w =~ $re ]] || continue
+        letter=${BASH_REMATCH[1]} val=${BASH_REMATCH[2]}
+        if [[ -z $val ]]; then val=${1:-}; shift; fi
+        optv[$letter]=$val
+        ;;
+      *) operands+=("$w") ;;
+    esac
+  done
+}
+
+# `sed`/`perl` words after the name: return 0 when they edit in place (`-i`), with the files in
+# operands. In an option cluster, a letter in $1 takes a value (the rest of the cluster or the
+# next word; `e`, `E` and `f` give the script), and a letter in $2 takes the rest of the cluster.
+inplace_targets() {
+  local ends=$1 rest=$2 inplace=0 script=0 w c k
+  shift 2
+  operands=()
+  while (($#)); do
+    w=$1
+    shift
+    case $w in
+      --) operands+=("$@"); break ;;
+      --in-place | --in-place=*) inplace=1 ;;
+      --expression=* | --file=*) script=1 ;;
+      --expression | --file) script=1; shift ;;
+      --*) ;;
+      -?*)
+        for ((k = 1; k < ${#w}; k++)); do
+          c=${w:k:1}
+          [[ $c == i ]] && inplace=1 && break # the rest of the cluster is a backup suffix
+          [[ -n $rest && $rest == *"$c"* ]] && break
+          [[ $ends == *"$c"* ]] || continue
+          [[ $c == [eEf] ]] && script=1
+          ((k + 1 == ${#w})) && shift # the value is the next word
+          break
+        done
+        ;;
+      *) if ((script)); then operands+=("$w"); else script=1; fi ;;
+    esac
+  done
+  ((inplace))
+}
+
+check_patch() {
+  [[ " $* " == *' --dry-run '* ]] && return 0
+  split_args dioprFBVzYDg 'directory:d input:i output:o strip:p reject-file:r fuzz:F prefix:B' "$@"
+  local pdir=${optv[d]:-.} target
+  # With -d, patch works in that directory; it writes -o, else the named file, else the patch's.
+  if [[ -n ${optv[o]:-} ]]; then
+    target=${optv[o]}
+  elif ((${#operands[@]})); then
+    target=${operands[0]}
+  else
+    target=.
+  fi
+  [[ $target == /* ]] || target=$pdir/$target
+  check_write "$target" '`patch`'
+}
+
+# `git apply` writes in its directory (after `-C`), unless it only reads the patch.
+check_git_apply() {
+  gdir=$here
+  parse_git_args "$@"
+  [[ $git_sub == apply ]] || return 0
+  local a readonly=0 apply=0
+  for a in "${git_rest[@]}"; do
+    case $a in
+      --check | --stat | --numstat | --summary) readonly=1 ;;
+      --apply) apply=1 ;;
+    esac
+  done
+  ((readonly && !apply)) || check_write . '`git apply`' "$gdir"
+  return 0
+}
+
+check_writes() {
+  local r
+  for r in "${cmd_redirs[@]}"; do check_write "$r" 'a redirect'; done
+  case $name in
+    git) check_git_apply "${@:2}" ;;
+    tee)
+      split_args '' '' "${@:2}"
+      for r in "${operands[@]}"; do check_write "$r" '`tee`'; done
+      ;;
+    sed | perl)
+      local ends=efl rest=''
+      [[ $name == perl ]] && ends=eE rest=MmIlx0CdD
+      if inplace_targets "$ends" "$rest" "${@:2}"; then
+        # Under xargs the files come from stdin, so they can't be checked.
+        ((via_xargs)) && write_unknown "\`$name -i\` through xargs"
+        for r in "${operands[@]}"; do check_write "$r" "\`$name -i\`"; done
+      fi
+      ;;
+    cp | install | ln | mv)
+      split_args tSmog 'target-directory:t suffix:S mode:m owner:o group:g' "${@:2}"
+      [[ -n ${optv[t]:-} ]] && check_write "${optv[t]}" "\`$name\`"
+      if [[ $name == mv ]] || [[ $name == install && " ${*:2} " =~ \ (-d|--directory)\  ]]; then
+        for r in "${operands[@]}"; do check_write "$r" "\`$name\`"; done # mv removes its sources
+      elif [[ -z ${optv[t]:-} ]] && ((${#operands[@]} >= 2)); then
+        check_write "${operands[-1]}" "\`$name\`"
+      elif [[ $name == ln && ${#operands[@]} -eq 1 ]]; then
+        check_write "${operands[0]##*/}" '`ln`' # a link in the current directory
+      fi
+      ;;
+    rm | unlink | touch | truncate)
+      case $name in
+        rm | unlink) split_args '' '' "${@:2}" ;;
+        touch) split_args dtr 'date:d reference:r' "${@:2}" ;;
+        truncate) split_args sr 'size:s reference:r' "${@:2}" ;;
+      esac
+      local mode=''
+      [[ $name == rm || $name == unlink ]] && mode='rm'
+      for r in "${operands[@]}"; do check_write "$r" "\`$name\`" "$here" "$mode"; done
+      ;;
+    patch) check_patch "${@:2}" ;;
+  esac
+  return 0
+}

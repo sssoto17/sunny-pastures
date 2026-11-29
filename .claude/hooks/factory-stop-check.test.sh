@@ -19,6 +19,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 BRANCH=605-chicken-pen-feed-eggs
+mkdir "$work/plain" # a folder that isn't a git work tree
 FACTORY_ENV=(GITHUB_ACTIONS=true GITHUB_WORKFLOW=factory) # today's factory.yml
 ROUTINE_ENV=(CLAUDE_CODE_REMOTE=true FACTORY_RUN=1)       # the routine's environment (#705)
 
@@ -217,17 +218,66 @@ FACTORY stopped: changed my mind")" "${FACTORY_ENV[@]}"
 silent 'ready mentioned mid-line, not at a line start' "$r605" \
   "$(stop_input "$r605" "I would write FACTORY ready: $BRANCH here.")" "${FACTORY_ENV[@]}"
 
+# --- /factory's final messages in the routine (#707): the last FACTORY line, after other text --
+STOP_Q="Triage found an open decision, posted on the issue with \`blocked:decision\`.
+
+FACTORY stopped: needs decision: Should the trough hold 10 feed or 20?"
+silent '/factory: a triage stop ends the turn' "$r605" "$(stop_input "$r605" "$STOP_Q")" "${ROUTINE_ENV[@]}"
+silent '/factory: a stop after an earlier ready line' "$r605" "$(stop_input "$r605" "Drafted:
+FACTORY ready: $BRANCH
+Then the gate refused it.
+FACTORY stopped: needs decision: Which?")" "${ROUTINE_ENV[@]}"
+blocks '/factory: ready for a branch that does not exist' "$r605" "$(stop_input "$r605" "The cycle is done.
+Report written to the plan comment.
+
+FACTORY ready: 707-factory-issue-mode")" "branch 707-factory-issue-mode doesn't exist" "${ROUTINE_ENV[@]}"
+
+# --- no FACTORY line in the routine: refused, with the bound; probe runs excepted (#707) ------
+blocks 'routine: no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')" \
+  'no line starting `FACTORY `' "${ROUTINE_ENV[@]}"
+blocks 'routine: the reason offers the stop line' "$r605" "$(stop_input "$r605" 'Waiting for CI.')" \
+  'FACTORY stopped: <reason>' "${ROUTINE_ENV[@]}"
+blocks 'routine: FACTORY mid-line is not a FACTORY line' "$r605" \
+  "$(stop_input "$r605" "I would end with FACTORY stopped: x")" 'no line starting' "${ROUTINE_ENV[@]}"
+jq -cn '{type: "assistant", message: {role: "assistant", content: [{type: "text", text: "All done."}]}}' >"$work/done.jsonl"
+blocks 'routine: no FACTORY line, read from the transcript' "$r605" "$(stop_input "$r605" "" "$work/done.jsonl")" \
+  'no line starting' "${ROUTINE_ENV[@]}"
+blocks 'routine: no FACTORY line outside a git repo' "$work/plain" "$(stop_input "$work/plain" 'Done.')" \
+  'no line starting' "${ROUTINE_ENV[@]}"
+noline=$(stop_input "$r605" 'Done.' "" noline1)
+for i in 1 2 3; do
+  blocks "routine: no FACTORY line, refusal $i of 3" "$r605" "$noline" 'no line starting' "${ROUTINE_ENV[@]}"
+done
+run_hook "$r605" "$noline" "${ROUTINE_ENV[@]}"
+ok4=$(jq -r 'has("decision") | not' <<<"$out" 2>/dev/null)
+warn4=$(jq -r '.systemMessage | test("refused this turn with no FACTORY line 3 times")' <<<"$out" 2>/dev/null)
+[[ $code -eq 0 && $ok4 == true && $warn4 == true ]] && record 'routine: the 4th turn with no line ends, with a warning' ok ||
+  record 'routine: the 4th turn with no line ends, with a warning' no
+silent 'routine: a probe run ending PROBE ok' "$r605" "$(stop_input "$r605" "Probe received.
+PROBE ok 705")" "${ROUTINE_ENV[@]}"
+silent 'routine: PROBE ok with a trailing blank line' "$r605" "$(stop_input "$r605" "PROBE ok 705
+")" "${ROUTINE_ENV[@]}"
+blocks 'routine: PROBE ok not on the last line' "$r605" "$(stop_input "$r605" "PROBE ok 705
+Anything else?")" 'no line starting' "${ROUTINE_ENV[@]}"
+blocks 'routine: PROBE ok without a number' "$r605" "$(stop_input "$r605" 'PROBE ok')" \
+  'no line starting' "${ROUTINE_ENV[@]}"
+silent 'routine: a message it cannot read (no text, no transcript)' "$r605" "$(stop_input "$r605" "")" "${ROUTINE_ENV[@]}"
+silent 'factory.yml: no FACTORY line stays allowed (a later step reads it)' "$r605" \
+  "$(stop_input "$r605" 'Done.')" "${FACTORY_ENV[@]}"
+
 # --- outside a factory run: untouched, whatever the message says --------------------------------
 silent 'local lane' "$r605" "$(stop_input "$r605" "$READY")"
 silent 'cloud lane' "$r605" "$(stop_input "$r605" "$READY")" CLAUDE_CODE_REMOTE=true
 silent 'another workflow (review.yml)' "$r605" "$(stop_input "$r605" "$READY")" GITHUB_ACTIONS=true GITHUB_WORKFLOW=review
 silent 'a workflow named factory outside Actions' "$r605" "$(stop_input "$r605" "$READY")" GITHUB_WORKFLOW=factory
 silent 'FACTORY_RUN other than 1' "$r605" "$(stop_input "$r605" "$READY")" CLAUDE_CODE_REMOTE=true FACTORY_RUN=true
+silent 'cloud lane, no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')" CLAUDE_CODE_REMOTE=true
+silent 'local lane, no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')"
+silent 'FACTORY_RUN other than 1, no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')" CLAUDE_CODE_REMOTE=true FACTORY_RUN=yes
 
 # --- input it can't read, or no repo: no output (fails open, like the other hooks) -------------
 silent 'malformed stdin' "$r605" '{"hook_event_name": "Stop", ' "${FACTORY_ENV[@]}"
 silent 'empty stdin' "$r605" '' "${FACTORY_ENV[@]}"
-mkdir "$work/plain"
 silent 'a folder that is not a git work tree' "$work/plain" "$(stop_input "$work/plain" "$READY")" "${FACTORY_ENV[@]}"
 
 echo "factory-stop-check.test.sh: $pass passed, $fail failed"
