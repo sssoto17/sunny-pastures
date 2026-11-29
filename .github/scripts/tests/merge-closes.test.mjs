@@ -92,7 +92,7 @@ done
 case "$*" in
   "api graphql "*) [[ -f $d/fail-read ]] && exit 1 ;;
   "api --silent -X PATCH repos/o/r/issues/"*) [[ -f $d/fail-close ]] && exit 1; exit 0 ;;
-  "api --silent -X POST repos/o/r/issues/"*"/comments "*) exit 0 ;;
+  "api --silent -X POST repos/o/r/issues/"*"/comments "*) [[ -f $d/fail-comment ]] && exit 1; exit 0 ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 98 ;;
 esac
 out="$d/response"
@@ -123,7 +123,13 @@ function backstop(refs, { pr = "741", fail = [] } = {}) {
 	for (const f of fail) writeFileSync(join(dir, `fail-${f}`), "");
 	const r = spawnSync("bash", ["-c", runBlock(yml, STEP)], {
 		encoding: "utf8",
-		env: { PATH: `${dir}:${process.env.PATH}`, GH_TOKEN: "x", GITHUB_REPOSITORY: "o/r", PR: pr },
+		env: {
+			PATH: `${dir}:${process.env.PATH}`,
+			GH_TOKEN: "x",
+			GITHUB_REPOSITORY: "o/r",
+			PR: pr,
+			SETTLE: "0",
+		},
 	});
 	const calls = readFileSync(join(dir, "calls"), "utf8").trim().split("\n").filter(Boolean);
 	return { ...r, calls, writes: calls.filter((c) => !c.startsWith("api graphql ")) };
@@ -155,10 +161,19 @@ describe("merge-closes.yml's backstop step", () => {
 		expect(stdout).toContain("nothing left open");
 	});
 
-	it("does nothing for a `Part of #N` mention, which GitHub resolves to no reference", () => {
-		const { status, writes } = backstop([]);
+	// The script reads nothing but the references (the fake refuses any other read, and the static
+	// test above finds no body, title or branch), so a `Part of #N` mention, which GitHub resolves
+	// to no reference, can only reach it as an empty list.
+	it("does nothing when GitHub resolved no closing reference, as for a `Part of #N` mention", () => {
+		const { status, calls, writes } = backstop([]);
 		expect(status).toBe(0);
+		expect(calls.join("\n")).not.toMatch(/pulls\/|body|title/);
 		expect(writes).toEqual([]);
+	});
+
+	it("waits for GitHub's own close to land before it reads", () => {
+		expect(yml).toMatch(/^ {10}SETTLE: [1-9]\d*$/m);
+		expect(runBlock(yml, STEP)).toMatch(/sleep "\$SETTLE"\n[\s\S]*gh api graphql/);
 	});
 
 	it("never touches an issue in another repository", () => {
@@ -186,6 +201,13 @@ describe("merge-closes.yml's backstop step", () => {
 		const { status, writes } = backstop([ref(740)], { fail: ["read"] });
 		expect(status).not.toBe(0);
 		expect(writes).toEqual([]);
+	});
+
+	it("fails, naming it, when the comment after a close fails", () => {
+		const { status, writes, stdout } = backstop([ref(740)], { fail: ["comment"] });
+		expect(status).not.toBe(0);
+		expect(writes[0]).toContain("PATCH");
+		expect(stdout).toContain("::error::merge-closes: these failed: #740's comment");
 	});
 
 	it("fails, without the comment, when a close fails", () => {

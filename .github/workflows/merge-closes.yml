@@ -1,23 +1,17 @@
-# The auto-merge backstop (#746; ADR-0002, area 2, "Auto-merge"): when a PR merges into main, close
-# each issue GitHub resolved from its closing keywords that is still open, with a one-line comment
-# naming the PR. GitHub left #740 (PR #741) and #571 (PR #745) open on 29 Nov 2026, both merged by
-# `sunny-reviewer[bot]`'s auto-merge; every PR the admin merged by hand closed its issue. Why is a
-# hypothesis (the ADR has the evidence). It's a backstop: an issue GitHub already closed is left
-# alone, so it changes nothing once GitHub closes them itself.
+# The auto-merge backstop (#746): when a PR merges into main, close each issue GitHub resolved from
+# its closing keywords that is still open, with a one-line comment naming the PR. GitHub left such
+# issues open after `sunny-reviewer[bot]`'s auto-merges; the evidence, the hypothesis for why and
+# the alternatives are in ADR-0002, area 2, "Auto-merge". An issue GitHub already closed is left
+# alone, so once GitHub closes them itself this changes nothing.
 #
-# It trusts only GitHub's own `closingIssuesReferences` (GraphQL; REST has no closing references,
-# scripts/board-status.sh), never the PR's body, title or branch, which the PR wrote. GitHub records
-# those references only while the base is the default branch, so `Part of #N` and any mention that
-# isn't a closing keyword resolve to none, and a stack part merged into another part's branch never
-# runs this job (`branches:` and the `if:`). Only issues in this repository are closed.
-#
-# `pull_request`, not `pull_request_target`: a merged PR's run reads this file from the merge commit
-# on main (GITHUB_SHA, "Events that trigger workflows", pull_request), so it is main's copy. Its
-# token gets the `permissions:` below because the PR's head is in this repository (the `if:` skips
-# a fork's PR, whose token GitHub makes read-only). The merge is the App's, not GITHUB_TOKEN's, so
-# the event starts this run. No checkout, no action and no secret; the PR number reaches the shell
-# only through `env:` and is checked to be digits. Its closes are GITHUB_TOKEN's, so they start no
-# `issues: closed` run (issue-closed.yml); the Project's built-in "Item closed" still moves Status.
+# It trusts only GitHub's own `closingIssuesReferences` (GraphQL; REST has none), never the PR's
+# body, title or branch, which the PR wrote. GitHub records them only on a PR into the default
+# branch, so `Part of #N` resolves to none, and a stack part merged into another part's branch
+# never runs the job (`branches:` and the `if:`). Only this repository's issues are closed.
+# `pull_request`, not `pull_request_target`: a merged PR's run is main's copy of this file (the
+# merge commit), and a PR from this repository gets the `permissions:` below (the `if:` skips a
+# fork's PR, whose token is read-only). No checkout, action or secret; the PR number reaches the
+# shell only through `env:` and is checked to be digits.
 # Tests: .github/scripts/tests/merge-closes.test.mjs.
 name: merge-closes
 
@@ -45,9 +39,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          # Seconds to wait before reading: GitHub's own close can land just after the merge, and
+          # an issue it closes meanwhile must read as closed, not get a second close and comment.
+          SETTLE: 30
         run: |
           set -euo pipefail
           [[ $PR =~ ^[1-9][0-9]{0,6}$ ]] || { echo "::error::not a PR number: $PR"; exit 1; }
+          sleep "$SETTLE"
           # shellcheck disable=SC2016 # $owner, $name and $pr are GraphQL's variables, not the shell's
           query='query($owner: String!, $name: String!, $pr: Int!) { repository(owner: $owner,
             name: $name) { pullRequest(number: $pr) { closingIssuesReferences(first: 25) { nodes {
