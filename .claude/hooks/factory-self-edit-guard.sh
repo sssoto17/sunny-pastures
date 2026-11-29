@@ -16,7 +16,8 @@
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
 #    scripts/factory/ run by its path, none run through `env` (GIT_PAGER, LESSOPEN and the like
 #    run commands). Such a command is refused outright when it holds `$( … )`, backticks or
-#    `<( … )`, or an assignment at the start of a statement.
+#    `<( … )`, or an assignment (`X=`, `X+=`, `A[i]=`) or `env` in any statement, as the lexer
+#    reads it (after `then`, `do` or `!` too; a statement of only assignments included).
 # 3. A shell write, as lib/shell-writes.sh finds it (redirects, `tee`, `sed -i`, `perl -i`, `cp`,
 #    `mv`, `install`, `ln`, `link`, `rm`, `unlink`, `touch`, `truncate`, `git apply`, `patch`;
 #    through wrappers, xargs and `bash -c`), whose target resolves to a protected path: relative
@@ -257,8 +258,6 @@ named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|fact
 # The way out when a command only mentions a protected path (a commit message, a PR body).
 mention_hint='If you only mention the path (a commit message, a PR body), put the text in a file made
 with the Write tool and pass the file: `git commit -F <file>`, `gh … --body-file <file>`.'
-# An assignment at the start of a statement: after the start, a separator, `(`, `{` or a newline.
-assign_re=$'(^|[;&|({\n])[[:space:]]*[A-Za-z_][A-Za-z0-9_]*='
 
 case $tool in
   Bash)
@@ -275,17 +274,18 @@ case $tool in
       # A substitution's output is a path or a command the hook can't read from the text.
       [[ $command == *'$('* || $command == *'`'* || $command == *'<('* || $command == *'>('* ]] &&
         deny 'a command with a substitution (`$( … )`, backticks or `<( … )`)' "$named" "$mention_hint"
-    # An assignment at a statement's start changes an exported variable (GIT_PAGER=x; git log),
-    # and the lexer drops a statement made only of assignments before the hook sees it.
-    [[ $command =~ $assign_re ]] &&
-      deny 'a command with an assignment (it can set what a read runs)' "$named" "$mention_hint"
     elif [[ ! $command =~ [\'\"\\] &&
       ! $command =~ (git|\>|tee|sed|perl|cp|mv|install|ln|link|rm|touch|truncate|patch|sh) ]]; then
       # Nothing that writes: skip the lexer. Only for unquoted text, as in block-coordinator-work.sh.
       exit 0
     fi
+    any_env=0
     lex_command "$command"
     walk_commands "$cwd"
+    # An assignment in any statement (after `then`, `do`, `!` too, or a statement of only
+    # assignments) can change an exported variable a later read runs: GIT_PAGER=x; git log.
+    ((any_env)) && [[ -n $named ]] &&
+      deny 'a command with an assignment or `env` (it can set what a read runs)' "$named" "$mention_hint"
     [[ -n $named && -n $not_read ]] &&
       deny "\`$not_read\`, which isn't a pure read, in a command that names" "$named" "$mention_hint"
     ;;

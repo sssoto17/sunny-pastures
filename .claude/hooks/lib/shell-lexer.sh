@@ -418,20 +418,22 @@ visit_command() {
   local words=("$@")
   negated=0 via_xargs=0 # via_xargs: the command runs under xargs, which adds operands to it
   with_env=0            # with_env: a leading assignment or `env` sets its environment
+  # any_env (never reset here; a hook that reads it sets it to 0 before walk_commands): some
+  # statement in the walk held an assignment or `env`, one made only of assignments included.
   while ((${#words[@]})); do
     case ${words[0]} in
       '!') negated=1 words=("${words[@]:1}") ;;
       '{' | '}' | if | then | elif | else | do | while | until) words=("${words[@]:1}") ;;
       command | builtin | nohup | time) drop_opts '' ;;
       exec) drop_opts a ;;
-      env) drop_opts uCS; with_env=1 ;;
+      env) drop_opts uCS; with_env=1 any_env=1 ;;
       nice) drop_opts n ;;
       timeout) drop_opts sk; words=("${words[@]:1}") ;; # and its duration
       xargs) drop_opts IdELnPsa; via_xargs=1 ;;
       stdbuf) drop_opts ioe ;;
       sudo) drop_opts ugpCDhrtTU ;;
       *)
-        if [[ ${words[0]} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then words=("${words[@]:1}") with_env=1; else break; fi
+        if [[ ${words[0]} =~ ^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?= ]]; then words=("${words[@]:1}") with_env=1 any_env=1; else break; fi
         ;;
     esac
   done
