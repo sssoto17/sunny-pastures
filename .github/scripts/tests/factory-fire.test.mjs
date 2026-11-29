@@ -671,7 +671,7 @@ describe("sweep.yml and the routine", () => {
 		expect(job("select")).toContain("FACTORY_RUNTIME: ${{ vars.FACTORY_RUNTIME }}");
 	});
 
-	it("sends select's mode with the PR or the issue, holding no secret itself", () => {
+	it("sends select's mode with the PR or the issue, in no environment of its own", () => {
 		const fire = job("fire");
 		expect(fire).toMatch(
 			/^ {4}permissions: \{\}\n {4}uses: \.\/\.github\/workflows\/factory-fire\.yml\n/m,
@@ -680,12 +680,30 @@ describe("sweep.yml and the routine", () => {
 		expect(fire).toContain(
 			"number: ${{ needs.select.outputs.pr != '' && needs.select.outputs.pr || needs.select.outputs.issue }}",
 		);
-		expect(fire).not.toMatch(/secrets|environment:/);
+		expect(fire).not.toMatch(/environment:/);
 	});
 
-	it("is a workflow_call with a mode and a number", () => {
+	// #777: a called workflow's environment secret resolves to an empty string unless the caller
+	// passes it ("Reuse workflows", "Passing inputs and secrets to a reusable workflow"), and the
+	// sweep passed none, so run 46262048547's fire was refused. The caller passes the one secret by
+	// name: its value exists only in factory-routine, which the called job enters (main only).
+	it("passes FACTORY_ROUTINE_TOKEN by name and nothing else: no inherit, no other secret", () => {
+		const fire = job("fire");
+		expect(fire).toMatch(
+			/^ {4}secrets:\n {6}FACTORY_ROUTINE_TOKEN: \$\{\{ secrets\.FACTORY_ROUTINE_TOKEN \}\}\n/m,
+		);
+		expect(fire).not.toMatch(/inherit/);
+		expect(fire.match(/secrets\./g)).toHaveLength(1);
+	});
+
+	it("is a workflow_call with a mode and a number, and requires the token from its caller", () => {
 		const src = code(yml);
 		expect(src).toMatch(/^ {2}workflow_call:\n {4}inputs:\n {6}mode:\n[\s\S]*?^ {6}number:\n/m);
+		// required: a caller that names no secret fails the run; an empty value stops at the step.
+		const call = src.slice(src.indexOf("  workflow_call:"), src.indexOf("\npermissions:"));
+		expect(call).toMatch(
+			/^ {4}secrets:\n {6}FACTORY_ROUTINE_TOKEN:\n(?: {8}description: .*\n)? {8}required: true\n/m,
+		);
 	});
 
 	// The chain with the switch off: the sweep's choice writes no issue and no PR, so the fire job's

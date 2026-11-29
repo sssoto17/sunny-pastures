@@ -55,8 +55,11 @@ and go ahead either way, as the build tickets under #58.
   `POST https://api.anthropic.com/v1/claude_code/routines/{id}/fire` with only `<mode> <N>` as
   `text`. The routine has no GitHub trigger and no schedule, so no run starts that the sweep didn't
   choose. The fire token is a secret in the environment `factory-routine`, which only `main` may
-  use. A fire has no idempotency key, so the sweep never retries one that may have reached the
-  server.
+  use. The sweep reaches it through `workflow_call` of `factory-fire.yml`, whose job enters that
+  environment; the sweep's caller job enters none and passes `FACTORY_ROUTINE_TOKEN` by name only
+  (not `secrets: inherit`, which would hand over every secret), since GitHub resolves an environment
+  secret the caller didn't pass to an empty string (#777). A fire has no idempotency key, so the
+  sweep never retries one that may have reached the server.
 - **Risk: a sweep that a PR event starts may not reach the token.** A `pull_request_review` run
   (D11) runs on the PR's ref, not `main`, so the `factory-routine` environment, which admits `main`
   only, would refuse it the secret. **Solved (#710) with `workflow_run`:** `review-handoff.yml` runs

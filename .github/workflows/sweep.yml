@@ -75,7 +75,9 @@
 #   runs (#710): factory:working is the live run until factory-done or 3 hours.
 # - fire: calls factory-fire.yml, whose job in environment `factory-routine` (main only) POSTs
 #   `issue <N>`, `revise <PR>` or `conflict <PR>` (select's mode) to the routine once, reading
-#   FACTORY_ENABLED again first, and never retries. This job holds no permission and no secret.
+#   FACTORY_ENABLED again first, and never retries. This job holds no permission and no
+#   environment: it passes FACTORY_ROUTINE_TOKEN by name only, whose value the called job reads
+#   from factory-routine (main only; factory-fire.yml's header says why, #777).
 # - dispatch: `actions: write` on this job only, and nothing else: GITHUB_TOKEN dispatches
 #   factory.yml on main with the one issue (or the fix round's `pr` and `head`), then waits until
 #   the new run is listed, so a sweep
@@ -246,6 +248,9 @@ jobs:
       # issue, revise (a fix round) or conflict, as select chose (#710).
       mode: ${{ needs.select.outputs.mode }}
       number: ${{ needs.select.outputs.pr != '' && needs.select.outputs.pr || needs.select.outputs.issue }}
+    # By name only, and only this one (#777; see the header).
+    secrets:
+      FACTORY_ROUTINE_TOKEN: ${{ secrets.FACTORY_ROUTINE_TOKEN }}
 
   dispatch:
     needs: [select, labels]
