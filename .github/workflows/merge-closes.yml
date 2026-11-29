@@ -12,6 +12,10 @@
 # merge commit), and a PR from this repository gets the `permissions:` below (the `if:` skips a
 # fork's PR, whose token is read-only). No checkout, action or secret; the PR number reaches the
 # shell only through `env:` and is checked to be digits.
+# GitHub starts no workflow run for an event the job's GITHUB_TOKEN causes, so a close here never
+# fires issue-closed.yml (#750). The `unticked` job runs that workflow's script on each issue this
+# job closed instead, so a backstop-closed issue gets the same unticked-box comment. It checks out
+# the scripts, so it gets its own job and permissions: the job that reads the PR checks out nothing.
 # Tests: .github/scripts/tests/merge-closes.test.mjs.
 name: merge-closes
 
@@ -34,8 +38,11 @@ jobs:
     permissions:
       issues: write # close the issue and comment on it
       pull-requests: read # the PR's closing references
+    outputs:
+      closed: ${{ steps.close.outputs.closed }}
     steps:
       - name: Close the issues GitHub left open
+        id: close
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -56,6 +63,9 @@ jobs:
             --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
               | select(.repository.nameWithOwner == env.GITHUB_REPOSITORY and .state == "OPEN")
               | .number')
+          closed=()
+          # The issues it closed, for the unticked job: written on every exit, a failed one too.
+          trap 'echo "closed=${closed[*]}" >>"$GITHUB_OUTPUT"' EXIT
           if [[ -z $open ]]; then
             echo "merge-closes: PR #$PR leaves nothing left open"
             exit 0
@@ -66,11 +76,61 @@ jobs:
             if gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" \
               -f state=closed -f state_reason=completed; then
               echo "merge-closes: closed #$n for PR #$PR"
+              closed+=("$n")
               gh api --silent -X POST "repos/$GITHUB_REPOSITORY/issues/$n/comments" \
                 -f body="Closed by the merge of #$PR: GitHub left it open (auto-merge backstop, #746)." ||
                 failed+=("#$n's comment")
             else
               failed+=("#$n")
+            fi
+          done
+          if ((${#failed[@]})); then
+            echo "::error::merge-closes: these failed: ${failed[*]}"
+            exit 1
+          fi
+
+  unticked:
+    name: merge / unticked boxes
+    needs: close
+    # Also after a failed close job: the issues it did close are in its output.
+    if: ${{ !cancelled() && needs.close.outputs.closed != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # the checkout of the script: the repository is private
+      issues: write # the comments
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      # Each issue is read back and handed to issue-closed.yml's script as the `issues` event it
+      # reads. The body is untrusted text: it reaches the script only in that file, and the
+      # comment is posted from a file.
+      - name: Comment the closed issues' unticked boxes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOSED: ${{ needs.close.outputs.closed }}
+        run: |
+          set -euo pipefail
+          failed=()
+          for n in $CLOSED; do
+            [[ $n =~ ^[1-9][0-9]{0,6}$ ]] || { failed+=("$n"); continue; }
+            event="$RUNNER_TEMP/issue-$n.json"
+            comment="$RUNNER_TEMP/comment-$n.md"
+            # jq writes the body JSON-escaped, so no raw escape byte reaches the file.
+            if ! gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/issues/$n" \
+              --jq '{issue: {number, body}}' >"$event"; then
+              failed+=("#$n's read")
+              continue
+            fi
+            if ! GITHUB_EVENT_PATH=$event node .github/scripts/unticked-boxes.mjs --out "$comment"; then
+              failed+=("#$n's boxes")
+              continue
+            fi
+            if [[ -s $comment ]]; then
+              gh api --silent "repos/$GITHUB_REPOSITORY/issues/$n/comments" -F "body=@$comment" ||
+                failed+=("#$n's unticked-box comment")
             fi
           done
           if ((${#failed[@]})); then
