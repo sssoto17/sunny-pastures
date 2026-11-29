@@ -169,7 +169,9 @@ and go ahead either way, as the build tickets under #58.
      interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
      `git checkout`/`restore`, `eval`, `| bash` and the like); and any command with a `$'…'` string
      holding a character escape (`\x68`, `\150`), which spells a path the text doesn't show (the
-     shared lexer reads `$'…'` with its `\'` escape, for both hooks);
+     shared lexer reads `$'…'` with its `\'` escape, for both hooks); except exactly
+     `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain words, from the top
+     of a work tree of the repo, so a run records its steps (#766);
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs,

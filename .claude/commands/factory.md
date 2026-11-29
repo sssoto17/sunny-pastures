@@ -118,9 +118,9 @@ run (its "Rules that hold for this run", "Admin decisions" and "When to stop wit
 its hand-off: here the run pushes and opens the PR itself, through `finish.sh` (4.7). The persona
 fan-out and its merge into a go/no-go (ADR-0012, section 3) aren't built yet (#723, with #709's
 personas): the in-run review is one self-review (4.5). Any stop below: write the `Report` block,
-then `finish.sh stop`. Until #766 lands, the self-edit guard refuses every
-`node .github/scripts/factory-route.mjs` command in a factory run (4.2, 4.4 and 4.6): that refusal
-is a stop as the rules above say, so no issue run reaches 4.7 before then.
+then `finish.sh stop`. Run `node .github/scripts/factory-route.mjs route …` and `… done <step>`
+exactly as written below, from the top of the work tree, with no pipe, redirect or other command
+around them: the self-edit guard refuses any other form (#766).
 
 1. **The branch.** `git switch -c <N>-<slug> origin/main`, the slug two to five words of the issue's
    title in kebab case (lowercase letters, digits and hyphens). Never commit to `main`.
@@ -128,11 +128,12 @@ is a stop as the rules above say, so no issue run reaches 4.7 before then.
    and start the local stack only when the route needs it:
 
    ```bash
-   node .github/scripts/factory-route.mjs route --mode issue --labels <labels> | scripts/factory/stack-up.sh -
+   scripts/factory/stack-up.sh --mode issue --labels <labels>
    ```
 
-   `stack-up.sh` starts the Docker daemon and `pnpm db:start` only when the route's `steps` include
-   `db:start`, and says "not needed" otherwise. A failure is a stop.
+   `stack-up.sh` runs the route with those flags itself, and starts the Docker daemon and
+   `pnpm db:start` only when the route's `steps` include `db:start`, and says "not needed"
+   otherwise. A failure is a stop.
 3. **The build, test-first.** Work through the plan's todo with the `tdd` skill: the criteria are
    the scope. Commit in Conventional Commits with the issue number in the subject, each commit
    message from a file, and every commit, merges included, with the trailer the sweep reads
@@ -146,11 +147,11 @@ is a stop as the rules above say, so no issue run reaches 4.7 before then.
    `git merge --no-ff origin/main -m "Merge origin/main (#N)" -m "Factory-Run: issue <N>"`.
 
 4. **Every step the route requires.** On a clean tree, route the diff again (the paths are known
-   now): `node .github/scripts/factory-route.mjs route`. If its `steps` now hold `db:start`, pipe it
-   to `scripts/factory/stack-up.sh -` as in 4.2. Then run each of its `steps` as its `how` says,
-   and `pnpm check:task` whatever the route. A step that fails: fix it (test-first), commit, run it
-   again. A step that can't run here (a missing browser, no Docker) is a stop naming the step:
-   never record a step that didn't pass.
+   now): `node .github/scripts/factory-route.mjs route`. If its `steps` now hold `db:start`, run
+   `scripts/factory/stack-up.sh`, which routes again and starts the stack. Then run each of its
+   `steps` as its `how` says, and `pnpm check:task` whatever the route. A step that fails: fix it
+   (test-first), commit, run it again. A step that can't run here (a missing browser, no Docker) is
+   a stop naming the step: never record a step that didn't pass.
 5. **One self-review (D7: at most 2 fix rounds).** Review `git diff origin/main...HEAD` with the
    `code-review-and-quality` skill, in the foreground, against `REVIEW.md` (Severity) and
    `CONSTRAINTS.md`. Fix each Required finding test-first, commit, and run the steps of 4.4 that
