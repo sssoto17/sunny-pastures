@@ -12,6 +12,9 @@ shopt -s inherit_errexit
 REPO=sssoto17/sunny-pastures
 P=repos/$REPO
 RUNS="$P/actions/workflows/pr-draft.yml/runs?event=repository_dispatch&per_page=30"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/lib/dispatch-run.sh
+. "$here/lib/dispatch-run.sh"
 TIMEOUT=${PR_DRAFT_TIMEOUT:-120} POLL=${PR_DRAFT_POLL:-3}
 
 usage() {
@@ -57,34 +60,24 @@ done
 ((${#todo[@]})) || exit 0
 list=$(IFS=,; echo "${todo[*]}")
 
-# The newest run before this dispatch: an older run is never read as this one's answer.
-before=$(gh api "$RUNS" --jq '[.workflow_runs[].id] | max // 0' 2>/dev/null) || before=""
-jq -n --arg state "$state" --arg prs "$list" \
-  '{event_type: "pr-draft", client_payload: {state: $state, prs: $prs}}' |
-  gh api -X POST "$P/dispatches" --input - --silent || die 1 "the dispatch failed"
+dispatch_send "$RUNS" "$(jq -nc --arg state "$state" --arg prs "$list" \
+  '{event_type: "pr-draft", client_payload: {state: $state, prs: $prs}}')" ||
+  die 1 "the dispatch failed"
 echo "pr-draft: asked the pr-draft workflow to mark $(printf '#%s ' "${todo[@]}")$state" >&2
 
-run_state() { # -> "<status> <conclusion> <url>" of this dispatch's run, or nothing
-  [[ -n $before ]] || return 0
-  gh api "$RUNS" 2>/dev/null | jq -r --argjson before "$before" --arg t "pr-draft $state $list" '
-    [.workflow_runs[] | select(.id > $before and .display_title == $t)] | min_by(.id)
-    | select(. != null) | "\(.status) \(.conclusion) \(.html_url)"' || true
-}
-
-start=$SECONDS
-while :; do
+left=()
+pr_draft_tick() { # 0 once every PR shows in the asked state
   left=()
   for n in "${todo[@]}"; do
     d=$(draft_of "$n") || d="" # one failed read doesn't end the wait
     [[ $d == "$want" ]] || left+=("$n")
   done
-  ((${#left[@]})) || break
-  read -r status conclusion url <<<"$(run_state)" || true
-  if [[ ${status:-} == completed && $conclusion != success ]]; then
-    die 1 "the pr-draft run failed ($conclusion), and says why: $url"
+  ((${#left[@]})) || return 0
+  if [[ $DISPATCH_STATUS == completed && $DISPATCH_CONCLUSION != success ]]; then
+    die 1 "the pr-draft run failed ($DISPATCH_CONCLUSION), and says why: $DISPATCH_URL"
   fi
-  ((SECONDS - start < TIMEOUT)) ||
-    die 1 "after $TIMEOUT s GitHub doesn't show $(printf '#%s ' "${left[@]}")as $state${url:+; the run: $url}"
-  sleep "$POLL"
-done
+  return 1
+}
+dispatch_wait "$RUNS" "pr-draft $state $list" "$TIMEOUT" "$POLL" pr_draft_tick ||
+  die 1 "after $TIMEOUT s GitHub doesn't show $(printf '#%s ' "${left[@]}")as $state${DISPATCH_URL:+; the run: $DISPATCH_URL}"
 echo "pr-draft: $(printf '#%s ' "${todo[@]}")$state" >&2
