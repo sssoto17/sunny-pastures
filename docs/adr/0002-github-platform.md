@@ -751,17 +751,17 @@ which secret", below).
     `scripts/stack.sh open` (reusing it as part 1) and `add` push only the new part, so no new head
     and no review run reach it; it would merge alone. A stack is normally opened before any
     approval, so the window is narrow. Its fix is #720.
-  - **Linking refuses a lower part with auto-merge on (#720; coordinator with the admin's
-    go-ahead, 29 Nov 2026).** `scripts/stack.sh open` refuses when a PR it would reuse below the
-    top part has `auto_merge` set, and `add` refuses when any open part of the stack has it set,
-    before anything is pushed or linked (exit 2). The message names the PR and the fix: turn
-    auto-merge off on it, then run the command again. The top part may keep auto-merge on: no part
-    sits above it, and the review run's rule above holds for it. _Alternatives:_ `stack.sh` turning
-    auto-merge off itself after linking (rejected: REST has no `DELETE .../auto_merge`, and the
-    GraphQL mutation is refused in cloud sessions, so a lane couldn't run it); re-running
-    `post-review.sh`'s decision from the review workflow, or a job on the open-pr run, when a PR
-    joins a stack (rejected: a change under `.github/` and a second place that decides auto-merge,
-    for a window this narrow). The refusal needs no new token and changes nothing on GitHub.
+  - **Linking refuses a lower part with auto-merge on (#720; coordinator with the admin's go-ahead,
+    29 Nov 2026).** `scripts/stack.sh open` refuses when a PR it would reuse below the top part has
+    `auto_merge` set, and `add` refuses when any open part of the stack has it set, before anything
+    is pushed or linked (exit 2). The message names the PR and the fix: turn auto-merge off on it,
+    then run the command again. The top part may keep auto-merge on: no part sits above it, and the
+    review run's rule above holds for it. _Alternatives:_ `stack.sh` turning auto-merge off itself
+    after linking (rejected: REST has no `DELETE .../auto_merge`, and the GraphQL mutation is
+    refused in cloud sessions, so a lane couldn't run it); re-running `post-review.sh`'s decision
+    from the review workflow, or a job on the open-pr run, when a PR joins a stack (rejected: a
+    change under `.github/` and a second place that decides auto-merge, for a window this narrow).
+    The refusal needs no new token and changes nothing on GitHub.
   - **An auto-merged PR doesn't close its issues; a backstop does (#746; admin, 29 Nov 2026).** PR
     #741 (`Closes #740`) and PR #745 (`Closes #571`), merged on 29 Nov by `sunny-reviewer[bot]`
     through auto-merge, left their issues open, though `closingIssuesReferences` listed #740; every
