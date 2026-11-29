@@ -287,6 +287,42 @@ like the other hooks (Node reads the hook's JSON and the transcript without a pa
 Pattern: a **postcondition guard** on the turn's end, checked against the observed git state rather
 than the agent's account of it.
 
+## 8. The factory's rules (#780)
+
+The routine's rules were written twice: eligibility in the gate and in `factory-sweep.mjs`, the
+`Factory-Run` trailer in `factory-sweep-gather.sh` (`issue|revise|conflict`) and in
+`scripts/factory/finish.sh` (`issue` only), and the four `factory:*` labels in 13 files, with no
+test that the copies agree (admin's grill, 29 Nov 2026). `.github/scripts/factory-rules.mjs` owns
+them: pure, with no I/O outside an `isMain` CLI (`labels`, as `factory-route.mjs` does), it exports
+`FACTORY_LABELS` in order, `refusal()`, `compareIssues()`, `classifyCommits()` and the trailer
+grammar (`TRAILER_MODES`, `readTrailer()`). The sweep and `factory-label.sh` take them in part 2
+(#781); the sweep keeps the D7 caps, timers and `FACTORY_MAX_OPEN_PRS`.
+
+Pattern: a **policy module**, one pure source for the rules, with **contract tests** guarding the
+copies it can't own (`.github/scripts/tests/factory-rules.test.mjs`): one reads every mode
+`finish.sh`'s trailer check accepts and fails unless the module's grammar accepts each, so revise or
+conflict mode fails it until both sides agree; one fails on any `factory:<x>` literal the module
+doesn't know across `.github/`, `scripts/`, `.claude/` and `docs/agents/triage-labels.md`, and
+unless the module's set equals that file's factory label table, in order.
+
+Alternatives rejected:
+
+- **Q1, the whole factory, `factory.yml` included.** `factory-gate.sh` is called only by
+  `factory.yml`, which #715 deletes; moving it in would rewrite code about to go. Both stay out of
+  the module and out of the label test.
+- **Q2, `finish.sh` calling the module.** `finish.sh` is under the self-edit guard (section 5), so a
+  module it called would need the guard too (#771), and a factory run could no longer change its own
+  rules. It keeps its own check, and the contract test holds it to the module's grammar (a
+  superset).
+- **Q3, every file reading its labels from the module.** Thirteen files, workflows and docs among
+  them, would gain a call or a build step for four stable strings. Only `factory-label.sh` and
+  `factory-sweep.mjs` take them; the rest keep literals, held by the repo-wide test.
+- **Q4, the caps and timers in the module too.** They are the sweep's tuning (D7), not rules an
+  issue or a commit is judged by, and the env override belongs to the sweep's workflow.
+- **Q5, classifying in the gather (jq), page by page.** That is the copy that already drifted, and
+  it judges each page alone; the gather becomes a plain reader of every page and the sweep
+  classifies them in one list, so a lane commit on page 2 makes a PR `mixed`, not `own`.
+
 ## Consequences
 
 - The factory runs where lanes run, so a fix to a lane's tooling reaches it, and the seams that
