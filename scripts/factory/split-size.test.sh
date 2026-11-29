@@ -87,14 +87,35 @@ check 'exclusions: exits 0' test "$code" -eq 0
 check 'exclusions: lockfile and generated files left out' counted 52
 check 'exclusions: names what was left out' grep -q '2700 not counted' <<<"$out"
 
-# A lockfile somewhere else is not the root pnpm-lock.yaml, and a generated flag set false counts.
+# A nested pnpm-lock.yaml is left out too (the rule names the file, not a path); a lookalike name
+# and a generated flag set false count.
 reset
 lines apps/x/pnpm-lock.yaml 30
+lines apps/x/not-pnpm-lock.yaml 5
 lines data/out.json 40
 printf 'data/*.json linguist-generated=false\n' >"$repo/.gitattributes"
 git -C "$repo" add -A && git -C "$repo" commit -qm attrs
 run
-check 'not excluded: a nested lockfile and generated=false count' counted 71
+check 'nested lockfile out; lookalike and generated=false count' counted 46
+
+# From a subfolder: diff paths are the top's, so attributes must be read from the top too.
+reset
+lines sub/g.json 490
+printf 'g.json linguist-generated\n' >"$repo/sub/.gitattributes"
+git -C "$repo" add -A && git -C "$repo" commit -qm attrs
+out=$(cd "$repo/sub" && bash "$script" 2>"$work/err")
+code=$?
+err=$(cat "$work/err")
+check 'from a subfolder: exits 0' test "$code" -eq 0
+check 'from a subfolder: the generated file left out' counted 1
+
+# A path with a tab or a newline in it is read whole.
+reset
+lines $'odd\tname\nx.json' 30
+printf '%s\n' '*x.json linguist-generated' >"$repo/.gitattributes"
+git -C "$repo" add -A && git -C "$repo" commit -qm attrs
+run
+check 'odd path: read whole, so its attribute applies' counted 1
 
 # --- a pure rename counts 0 ----------------------------------------------------------------------
 reset

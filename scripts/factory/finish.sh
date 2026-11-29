@@ -16,7 +16,8 @@
 #     reason may hold either; read from a file, it passes through untouched.
 # Exit codes: 0 ready, or stopped as asked; 1 a push or the PR failed (the line says
 # `FACTORY stopped: …` and why), or the line is true but factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
-# the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again.
+# the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again;
+# over the split size, the fix is no second open but `stop --push` (the refusal names it).
 # Before anything leaves, `open` checks what the Stop hook (.claude/hooks/factory-stop-check.mjs)
 # and the sweep read: a `<N>-<slug>` branch with commits past origin/main, a clean tree, and the
 # trailer `Factory-Run: issue <N>` on a line of its own in every one of those commits (ADR-0012,

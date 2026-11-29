@@ -178,14 +178,16 @@ around them: the self-edit guard refuses any other form (#766).
    escalated one, though that rule makes the size a note on an admin-review PR): write the
    `Report` block, write the reason `over the split size: <n> lines; cut: <the plan's boundary>`
    to a file, run `scripts/factory/finish.sh stop --reason-file <file> --push <N>-<slug>`, which
-   checks and pushes the branch with no PR for an attended split, and end with its line.
+   checks and pushes the branch with no PR for an attended split, and end with its line. The
+   `Report` block's stop reason carries the count and the cut to the admin on the issue.
    `finish.sh open` refuses a branch over the cap too. Under the cap, write the PR body to a file
    in the scratchpad: the first line the title, `<type>(<scope>): <summary> (#N)`; then the
    headings of `.github/pull_request_template.md`, with `Closes #N` and no closing keyword next to
    any other issue; "Decisions to approve" above "Concerns" for each admin decision
    (`factory-prompt.md`, "Admin decisions"); a "Risk" section (D10); and under "Concerns" the line
-   "Opened by the factory (`/factory issue <N>`, the routine)." Add `--label review:admin` when the PR meets a row of `CONSTRAINTS.md`, "Escalation
-   criteria", carries a decision to approve, or hit the round cap. Then:
+   "Opened by the factory (`/factory issue <N>`, the routine)." Add `--label review:admin` when the
+   PR meets a row of `CONSTRAINTS.md`, "Escalation criteria", carries a decision to approve, or hit
+   the round cap. Then:
 
    ```bash
    scripts/factory/finish.sh open <N> <N>-<slug> <body-file> [--label review:admin]
