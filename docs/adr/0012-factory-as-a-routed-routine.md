@@ -154,9 +154,15 @@ and go ahead either way, as the build tickets under #58.
   hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`,
   refuses the file tools and the common shell writes (as `block-coordinator-work.sh` finds them,
   through the shared `lib/shell-writes.sh`) on `.claude/commands/factory.md`, `scripts/factory/**`,
-  any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**` and `.claude/settings*.json`, in
-  the repo and in its worktrees. Writes it can't see (`node -e`, `python3`) are left to the
-  command's rules and code-owner review.
+  any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**`, `.claude/settings.json` and
+  `.claude/settings.local.json`, in the repo and in its worktrees. Writes it can't see (`node -e`,
+  `python3`) are left to the command's rules and code-owner review. Pattern: a **path denylist
+  guard** over a shared write detector, a callback seam (`check_writes` calls each hook's
+  `check_write`), so the coordinator guard and this one name only which paths they refuse.
+  Alternatives considered: `permissions.deny` rules in `.claude/settings.json` (they apply to every
+  session, not only a factory run, and match a shell write only by its command text); a copy of the
+  coordinator hook's write matching (two copies drift, `code-style.md`, "Shared logic"); and waiting
+  for ADR-0008's parser (the factory would run unguarded until it lands).
 - The metric: admin touches per merged factory PR.
 
 ## 6. Identity: amends ADR-0002 (#705, "Runtime and trigger", the Identity item; untagged)
