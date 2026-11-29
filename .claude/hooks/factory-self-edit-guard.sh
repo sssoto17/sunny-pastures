@@ -14,14 +14,16 @@
 #    message, in a script string), unless every simple command in it is a pure read: cat, head,
 #    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
-#    scripts/factory/ run by its path, none run through `env` (GIT_PAGER, LESSOPEN and the like
-#    run commands). Such a command is refused outright when it holds `$( … )`, backticks or
-#    `<( … )`, or an assignment (`X=`, `X+=`, `A[i]=`) or `env` in any statement, as the lexer
+#    scripts/factory/ run by its path (stack-up.sh only with a route file, `-`, or route flags by
+#    the rule below, since it passes them to the route CLI), none run through `env` (GIT_PAGER,
+#    LESSOPEN and the like run commands). Such a command is refused outright when it holds
+#    `$( … )`, backticks or `<( … )`, or an assignment (`X=`, `X+=`, `A[i]=`) or `env` in any statement, as the lexer
 #    reads it (after `then`, `do` or `!` too; a statement of only assignments included), with a
 #    raw-text check for one where a statement starts as a backstop.
 # One Bash command is exempt from 2, 2b and 3 (#766; it can hold nothing they refuse): exactly
 # `node .github/scripts/factory-route.mjs route [--mode m] [--labels a,b] [--base ref]` or
-# `… done <step>`, in plain words, run from the top of a work tree of this repo (route_cli).
+# `… done <step>`, in plain words (a value never starts with `-` nor holds `..`), run from the top
+# of a work tree of this repo (route_cli).
 # 2b. Any Bash command with a `$'…'` string holding a character escape (\x68, \150, \u…, \c…),
 #    which spells a path the text doesn't show.
 # 3. A shell write, as lib/shell-writes.sh finds it (redirects, `tee`, `sed -i`, `perl -i`, `cp`,
@@ -247,7 +249,11 @@ pure_read() {
       parse_git_args "${@:2}"
       [[ $git_sub =~ ^(diff|log|show|status|blame)$ ]]
       ;;
-    *) [[ $1 =~ ^(\./|$root/)?scripts/factory/[A-Za-z0-9_.-]+$ ]] ;;
+    *)
+      [[ $1 =~ ^(\./|$root/)?scripts/factory/[A-Za-z0-9_.-]+$ ]] || return 1
+      # stack-up.sh hands its flags to the route CLI: they follow route_cli's rule (#770 review).
+      [[ $name != stack-up.sh ]] || stack_up_args "${@:2}"
+      ;;
   esac
 }
 
@@ -263,10 +269,13 @@ check_command() {
 # and `done <step>`, by its path from the top of a work tree of this repo (#766). The whole command
 # must match: plain words from a closed set of characters, single spaces, so no quote, variable,
 # substitution, glob, redirect, pipe, separator or newline can appear, no value starts with `-`
-# (`--base --output=x` would reach `git diff` as an option), and no `..` (`--base ../../x`). The modes and the step grammar copy
-# MODES and STEP_NAME in factory-route.mjs: a new mode there needs adding here too.
+# (`--base --output=x` would reach `git diff` as an option), and no `..` (`--base ../../x`).
+# The modes and the step grammar copy MODES and STEP_NAME in factory-route.mjs: a new mode there
+# needs adding here too. scripts/factory/stack-up.sh checks its route flags by the same rule:
+# change both.
 route_val='[A-Za-z0-9_.,:/][A-Za-z0-9_.,:/-]*'
-route_re="^node \\.github/scripts/factory-route\\.mjs (route(( --mode (issue|revise|conflict)| --labels $route_val| --base $route_val)*)|done [a-z0-9][a-z0-9:._-]{0,63})\$"
+route_flags="( --mode (issue|revise|conflict)| --labels $route_val| --base $route_val)*"
+route_re="^node \\.github/scripts/factory-route\\.mjs (route$route_flags|done [a-z0-9][a-z0-9:._-]{0,63})\$"
 route_cli() {
   [[ $1 =~ $route_re && $1 != *..* ]] || return 1
   local top
@@ -282,6 +291,15 @@ route_cli() {
   local want=$REPLY
   real_path "$git_dir"
   [[ $REPLY == "$want" ]]
+}
+
+# Are words "$@" arguments scripts/factory/stack-up.sh may take? A route file or `-`, or route
+# flags by route_cli's rule, since it passes them to the route CLI (#770 review).
+stack_up_args() {
+  (($# == 1)) && [[ $1 == - || $1 != -* ]] && return 0
+  local a flags=${*:+ $*}
+  for a; do [[ $a != *[[:space:]]* ]] || return 1; done
+  [[ $flags =~ ^$route_flags$ && $flags != *..* ]]
 }
 
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).

@@ -326,6 +326,19 @@ bash_tool allow "$RC route --labels area:tooling" '' "$work/wt-out"
 # /factory's step 4.2 and 4.4: stack-up.sh runs the route itself, so no pipe is needed.
 bash_tool allow 'scripts/factory/stack-up.sh --mode issue --labels area:web,feature'
 bash_tool allow 'scripts/factory/stack-up.sh' '' "$R/.claude/worktrees/707-x"
+bash_tool allow 'scripts/factory/stack-up.sh /tmp/route.json'
+bash_tool allow 'scripts/factory/stack-up.sh - < /tmp/route.json'
+# Its flags reach the route CLI, so they follow the CLI's rule (#770 review).
+bash_tool deny 'scripts/factory/stack-up.sh --base --output=x' '`stack-up.sh`'
+bash_tool deny 'scripts/factory/stack-up.sh --base --output=.claude/hooks/PWNED' '`stack-up.sh`'
+bash_tool deny 'scripts/factory/stack-up.sh --base ../x' '`stack-up.sh`'
+bash_tool deny 'scripts/factory/stack-up.sh --mode -x' '`stack-up.sh`'
+bash_tool deny 'scripts/factory/stack-up.sh --mode evil' '`stack-up.sh`'
+bash_tool deny "scripts/factory/stack-up.sh --labels 'a b'" '`stack-up.sh`'
+bash_tool deny 'scripts/factory/stack-up.sh --exec x' '`stack-up.sh`'
+bash_tool deny 'scripts/factory/stack-up.sh --labels' '`stack-up.sh`'
+bash_tool deny 'scripts/factory/stack-up.sh -x' '`stack-up.sh`'
+bash_tool deny "$R/scripts/factory/stack-up.sh --base -x" '`stack-up.sh`'
 # Anything more, or anything else naming it that isn't a pure read, is still refused.
 bash_tool deny "$RC done check:task > /tmp/out" '`node`'
 bash_tool deny "$RC done check:task >> .claude/hooks/x" 'a redirect'

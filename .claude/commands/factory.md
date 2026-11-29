@@ -149,9 +149,9 @@ around them: the self-edit guard refuses any other form (#766).
 4. **Every step the route requires.** On a clean tree, route the diff again (the paths are known
    now): `node .github/scripts/factory-route.mjs route`. If its `steps` now hold `db:start`, run
    `scripts/factory/stack-up.sh`, which routes again and starts the stack. Then run each of its
-   `steps` as its `how` says, and `pnpm check:task` whatever the route. A step that fails: fix it (test-first), commit, run it
-   again. A step that can't run here (a missing browser, no Docker) is a stop naming the step:
-   never record a step that didn't pass.
+   `steps` as its `how` says, and `pnpm check:task` whatever the route. A step that fails: fix it
+   (test-first), commit, run it again. A step that can't run here (a missing browser, no Docker) is
+   a stop naming the step: never record a step that didn't pass.
 5. **One self-review (D7: at most 2 fix rounds).** Review `git diff origin/main...HEAD` with the
    `code-review-and-quality` skill, in the foreground, against `REVIEW.md` (Severity) and
    `CONSTRAINTS.md`. Fix each Required finding test-first, commit, and run the steps of 4.4 that

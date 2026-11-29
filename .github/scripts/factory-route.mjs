@@ -155,7 +155,10 @@ export function skippedSteps(branch, cwd, base = "origin/main") {
 	const diff =
 		tip === null
 			? null
-			: git(["diff", "--name-only", "--no-renames", "-z", `${base}...${tip}`], cwd);
+			: git(
+					["diff", "--name-only", "--no-renames", "-z", "--end-of-options", `${base}...${tip}`],
+					cwd,
+				);
 	if (tip === null) return [];
 	if (diff === null) {
 		return [
@@ -266,7 +269,9 @@ function parseFlags(args) {
 	const flags = {};
 	for (let i = 0; i < args.length; i += 2) {
 		const [name, value] = [args[i], args[i + 1]];
-		if (value === undefined) return null;
+		// A value never reaches git as an option, nor steps out with `..` (#766; the self-edit guard's
+		// route_val and scripts/factory/stack-up.sh check the same).
+		if (value === undefined || value.startsWith("-") || value.includes("..")) return null;
 		if (name === "--mode") flags.mode = value;
 		else if (name === "--labels")
 			flags.labels = value
@@ -281,7 +286,10 @@ function parseFlags(args) {
 
 /** The diff from the merge base with `base`, plus uncommitted and untracked paths; null when it can't be read. */
 function touchedPaths(base, cwd) {
-	const committed = git(["diff", "--name-only", "--no-renames", "-z", `${base}...HEAD`], cwd);
+	const committed = git(
+		["diff", "--name-only", "--no-renames", "-z", "--end-of-options", `${base}...HEAD`],
+		cwd,
+	);
 	const status = git(["status", "--porcelain", "--no-renames", "-z", "--untracked-files=all"], cwd);
 	if (committed === null || status === null) return null;
 

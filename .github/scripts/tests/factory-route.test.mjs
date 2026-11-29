@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -245,5 +245,30 @@ describe("the CLI: route and done", () => {
 		expect(JSON.parse(cli("route", "--labels", "triage,factory:ready").stdout).rows).toEqual([
 			"code",
 		]);
+	});
+
+	it("refuses a flag value that starts with `-` or holds `..`: none reaches git (#766)", () => {
+		setup();
+		commit("tools/a.py");
+		for (const args of [
+			["--base", "--output=out.txt"],
+			["--base", "-x"],
+			["--base", "../x"],
+			["--base", "origin/main..HEAD"],
+			["--labels", "-a"],
+			["--labels", "a..b"],
+		]) {
+			expect(cli("route", ...args)).toMatchObject({ status: 2, stderr: /usage/ });
+		}
+		expect(existsSync(join(dir, "w", "out.txt"))).toBe(false);
+		expect(cli("route", "--base", "origin/main").status).toBe(0);
+	});
+
+	it("skippedSteps passes its base to git after --end-of-options, never as an option (#766)", () => {
+		setup();
+		commit("tools/a.py");
+		const skipped = skippedSteps("708-route", join(dir, "w"), "--output=out.txt");
+		expect(skipped[0]).toMatch(/can't route 708-route's diff against --output=out\.txt/);
+		expect(existsSync(join(dir, "w", "out.txt"))).toBe(false);
 	});
 });
