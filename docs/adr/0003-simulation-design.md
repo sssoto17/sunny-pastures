@@ -318,9 +318,12 @@ Approved by the admin on 11 Nov, in #83's interface review.
   what is bought, the Level that unlocks it and its price. A purchase is refused while the farm is
   below that Level or has too few coins (MUST-05.1). Otherwise the farm pays the price, and the
   caller adds what was bought. Plots are its first use. Facilities and pens (#84, #86) build on it.
-- `cropLocked(cropId, xp)`: why a crop can't be planted yet, or null once its Level is reached
-  (MUST-01.1). A crop that no Level lists is never unlocked. #89's content check keeps every crop
-  reachable (MUST-05.5).
+- `firstListedLevels(content, listed)` and `lockedReason(what, level, xp, rules)` (#542): the one way
+  to read "the first Level that lists this id", and the one locked sentence (MUST-01.1). An id no
+  Level lists is never unlocked. #89's content check keeps every crop reachable (MUST-05.5).
+  `ProgressRules` holds the Level table and nothing per kind: each feature derives its own unlock
+  Levels when its rules are prepared in `createSim` (plots: crops; facilities: facilities, tiers and
+  add-ons; pens; orders: goods). A new unlockable kind adds a line to its feature, not to `progress/`.
 
 The Level table lives in content, as one row per Level, Level 1 first. Each row gives the XP that
 reaches the Level, its level-up coins and what it adds: crops, and the extra plots the farm may buy.
@@ -331,12 +334,15 @@ steps in content's per-mille (section 10), once in `createSim`.
 buys one plot, and the sim refuses the second, on top of ADR-0001's idempotency keys.
 
 **Patterns:** single source of truth for derived values (the Level); policy function (one purchase
-rule shared by every upgrade); integer fixed-point arithmetic (the price curve).
+rule shared by every upgrade); each feature owns its unlock Levels, read through one shared helper
+(#542); integer fixed-point arithmetic (the price curve).
 
 **Rejected:**
 
 - **Storing the Level or the Levels already paid.** Two copies can disagree, and a content change
   would leave stale values (section 5). Crossing thresholds already pays each Level once.
+- **One unlock map per kind in `ProgressRules` (the first design).** Every new unlockable kind
+  widened `progress/`'s interface and `createSim`'s wiring together. Features now derive their own.
 - **A purchase rule per feature.** The Level and coin refusals would be written several times and
   could drift. ADR-0005 puts the shared rule in `progress/`'s interface.
 - **A price list per plot in content.** Simpler to read, but #85's growing costs would need a second
@@ -446,7 +452,7 @@ lane").
 - **Content.** A facility keeps its tier-1 `slots` and lists the tiers it can be upgraded to, tier 2
   first, as rows of price, slots and `timePerMille`. The highest tier is the last row, so the slice
   stops at 3 (MUST-06.2) and SHOULD-08 adds rows. The Level table lists each tier it unlocks as
-  `{ facility, tier }` (MUST-05.5), read by `progress/`'s `findTierLevel`.
+  `{ facility, tier }` (MUST-05.5), read by `facilities/` with `progress/`'s `firstListedLevels`.
 - **Buying.** `buyTier` names the facility and the tier, which must be the facility's next, so an
   action sent twice buys one tier. It goes through `purchase` (section 11) and only raises the
   stored `tier` (section 12): no new field in the state.

@@ -4,7 +4,7 @@ import { assertTime } from "../advance/index.js";
 import type { AutomatedStep, StepSource } from "../advance/index.js";
 import type { Content } from "../content/index.js";
 import { findOwned, findUnowned, replaceOwned } from "../owned/index.js";
-import { gainXp, purchase } from "../progress/index.js";
+import { firstListedLevels, gainXp, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { refuse } from "../state/index.js";
 import type { ApplyResult, FarmState } from "../state/index.js";
@@ -54,10 +54,11 @@ export function preparePenRules(
 	progress: ProgressRules,
 	storage: StorageRules,
 ): PenRules {
+	const levels = firstListedLevels(content, (level) => level.pens);
 	const pens = content.pens.map((pen): PenRule => ({
 		id: pen.id,
 		price: pen.price,
-		level: progress.penLevels.get(pen.id) ?? null,
+		level: levels.get(pen.id) ?? null,
 		animals: pen.animals,
 		feed: pen.feed,
 		troughCapacity: pen.troughCapacity,

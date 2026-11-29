@@ -2,7 +2,7 @@
 import { assertTime } from "../advance/index.js";
 import type { AutomatedStep, StepSource } from "../advance/index.js";
 import type { Content } from "../content/index.js";
-import { cropLocked, gainXp, purchase } from "../progress/index.js";
+import { firstListedLevels, gainXp, lockedReason, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { mulberry32 } from "../random/index.js";
 import { refuse } from "../state/index.js";
@@ -44,10 +44,12 @@ export function preparePlotRules(
 	progress: ProgressRules,
 	storage: StorageRules,
 ): PlotRules {
+	const levels = firstListedLevels(content, (level) => level.crops);
 	const crops = Object.entries(content.crops).map(([id, crop]): [string, CropRules] => [
 		id,
 		{
 			id,
+			level: levels.get(id) ?? null,
 			seedPrice: crop.seedPrice,
 			growMs: crop.growSeconds * 1000,
 			baseYield: crop.baseYield,
@@ -105,7 +107,7 @@ export function plant(
 
 	const crop = rules.crops.get(cropId);
 	if (crop === undefined) return refuse(`There is no crop ${cropId}.`);
-	const locked = cropLocked(crop.id, farm.xp, rules.progress);
+	const locked = lockedReason(`The crop ${crop.id}`, crop.level, farm.xp, rules.progress);
 	if (locked !== null) return refuse(locked);
 
 	if (plot.status !== "empty") return refuse(`Plot ${formatPlotNumber(index)} isn't empty.`);
@@ -190,6 +192,8 @@ function prepareExtraPlots(content: Content): ExtraPlot[] {
 
 interface CropRules {
 	readonly id: string;
+	/** The Level that unlocks the crop, or null if no Level lists it: then it is never planted. */
+	readonly level: number | null;
 	readonly seedPrice: number;
 	readonly growMs: number;
 	readonly baseYield: number;

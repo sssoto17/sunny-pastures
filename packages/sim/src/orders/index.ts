@@ -3,7 +3,7 @@
 import { assertTime } from "../advance/index.js";
 import type { AutomatedStep, StepSource } from "../advance/index.js";
 import type { Content, GoodCount, OrderGood } from "../content/index.js";
-import { gainXp, levelOf } from "../progress/index.js";
+import { firstListedLevels, gainXp, levelOf } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { mulberry32 } from "../random/index.js";
 import { refuse } from "../state/index.js";
@@ -63,11 +63,12 @@ export function prepareOrderRules(
 			discardedMs: row.refillSeconds.discarded * 1000,
 		};
 	});
+	const orderGoodLevels = firstListedLevels(content, (level) => level.orderGoods);
 	const goods = content.orderGoods.map((good): OrderGoodRule => ({
 		...good,
-		level: progress.orderGoodLevels.get(good.good) ?? null,
+		level: orderGoodLevels.get(good.good) ?? null,
 	}));
-	const rules = { goods, levels, producers: mapProducers(content, progress), progress, storage };
+	const rules = { goods, levels, producers: mapProducers(content), progress, storage };
 	if (!goods.some((good) => good.level === 1 && isAlwaysProducible(good.good, rules))) {
 		throw new RangeError("Level 1 must unlock a crop that is planted at Level 1 for orders.");
 	}
@@ -172,12 +173,10 @@ function isProducible(farm: FarmState, good: string, rules: OrderRules): boolean
 }
 
 /** A crop that no Level unlocks has no producer: it is never producible. */
-function mapProducers(
-	content: Content,
-	progress: ProgressRules,
-): ReadonlyMap<string, readonly Producer[]> {
+function mapProducers(content: Content): ReadonlyMap<string, readonly Producer[]> {
+	const cropLevels = firstListedLevels(content, (level) => level.crops);
 	const crops = Object.keys(content.crops).flatMap((good): [string, Producer][] => {
-		const level = progress.cropLevels.get(good);
+		const level = cropLevels.get(good);
 		return level === undefined ? [] : [[good, { kind: "crop", level }]];
 	});
 	const recipes = content.facilities.flatMap((facility, index) =>

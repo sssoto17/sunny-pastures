@@ -4,38 +4,19 @@ import type { Content, LevelRow } from "../content/index.js";
 import { refuse } from "../state/index.js";
 import type { ApplyResult, FarmState } from "../state/index.js";
 
-/** The progress rules for one content, prepared once in createSim. */
+/**
+ * The progress rules for one content, prepared once in createSim: the Level table only. What each
+ * Level unlocks is read by the feature that owns the kind, with `firstListedLevels` (ADR-0003,
+ * section 11), so a new unlockable kind needs no edit here.
+ */
 export interface ProgressRules {
 	/** The XP and level-up coins of each Level, Level 1 first. */
 	readonly levels: readonly { readonly xp: number; readonly coins: number }[];
-	/** The Level that unlocks each crop. */
-	readonly cropLevels: ReadonlyMap<string, number>;
-	/** The Level that unlocks each facility (#84). */
-	readonly facilityLevels: ReadonlyMap<string, number>;
-	/** The Level that unlocks each pen (#86). */
-	readonly penLevels: ReadonlyMap<string, number>;
-	/** The Level that unlocks each facility tier, by `formatTierKey` (#85); read it with `findTierLevel`. */
-	readonly tierLevels: ReadonlyMap<string, number>;
-	/** The Level that unlocks each add-on, for every facility (#88). */
-	readonly addOnLevels: ReadonlyMap<string, number>;
-	/** The Level that unlocks each good for orders (#87). */
-	readonly orderGoodLevels: ReadonlyMap<string, number>;
 }
 
 /** Copies what the rules read, so a later change to the content object can't reach them. */
 export function prepareProgressRules(content: Content): ProgressRules {
-	const levels = content.levels.map(({ xp, coins }) => ({ xp, coins }));
-	return {
-		levels,
-		cropLevels: mapUnlockLevels(content, (level) => level.crops),
-		facilityLevels: mapUnlockLevels(content, (level) => level.facilities),
-		penLevels: mapUnlockLevels(content, (level) => level.pens),
-		tierLevels: mapUnlockLevels(content, (level) =>
-			level.tiers.map(({ facility, tier }) => formatTierKey(facility, tier)),
-		),
-		addOnLevels: mapUnlockLevels(content, (level) => level.addOns),
-		orderGoodLevels: mapUnlockLevels(content, (level) => level.orderGoods),
-	};
+	return { levels: content.levels.map(({ xp, coins }) => ({ xp, coins })) };
 }
 
 /**
@@ -74,25 +55,12 @@ export function purchase(farm: FarmState, offer: Offer, rules: ProgressRules): A
 	return { ok: true, state: { ...farm, coins: farm.coins - offer.price } };
 }
 
-/** The Level that unlocks the facility's tier, or null if no Level does (MUST-05.5, 06.2). */
-export function findTierLevel(facility: string, tier: number, rules: ProgressRules): number | null {
-	return rules.tierLevels.get(formatTierKey(facility, tier)) ?? null;
-}
-
 /**
- * Why a farm with `xp` can't plant the crop yet, as a sentence for a refusal, or null if the
- * crop is unlocked (MUST-01.1, 01.5). A crop no Level lists is never unlocked; #89's content check
- * keeps every crop reachable (MUST-05.5).
+ * The Level that unlocks each id `listed` picks from a Level row: the first Level that lists it,
+ * from 1. Built from the table's array order, never from object keys (MUST-10.6). An id no Level
+ * lists is absent: never unlocked.
  */
-export function cropLocked(cropId: string, xp: number, rules: ProgressRules): string | null {
-	return lockedReason(`The crop ${cropId}`, rules.cropLevels.get(cropId) ?? null, xp, rules);
-}
-
-/**
- * The first Level that lists an id unlocks it. Built from the table's array order, never from
- * object keys (MUST-10.6).
- */
-function mapUnlockLevels(
+export function firstListedLevels(
 	content: Content,
 	listed: (level: LevelRow) => readonly string[],
 ): ReadonlyMap<string, number> {
@@ -103,17 +71,15 @@ function mapUnlockLevels(
 	return unlocks;
 }
 
-/** One string per facility tier: JSON quotes the id, so no two tiers share one, whatever the id. */
-function formatTierKey(facility: string, tier: number): string {
-	return JSON.stringify([facility, tier]);
-}
-
-/** Why `what`, unlocked at `level` (null: at none), isn't unlocked yet, or null if it is. */
-function lockedReason(
+/**
+ * Why `what`, unlocked at `level` (null: at none), isn't unlocked yet for a farm with `xp`, as a
+ * sentence for a refusal, or null if it is (MUST-01.1, 05.1, 05.5).
+ */
+export function lockedReason(
 	what: string,
 	level: number | null,
 	xp: number,
-	rules: ProgressRules,
+	rules: Pick<ProgressRules, "levels">,
 ): string | null {
 	if (level === null) return `${what} isn't unlocked at any Level.`;
 

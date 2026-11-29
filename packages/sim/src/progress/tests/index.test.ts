@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { sliceContent } from "../../content/index.js";
 import { levelOf as levelOfFromEntry } from "../../index.js";
 import { createSim } from "../../sim/index.js";
-import { cropLocked, gainXp, levelOf, prepareProgressRules, purchase } from "../index.js";
+import {
+	firstListedLevels,
+	gainXp,
+	levelOf,
+	lockedReason,
+	prepareProgressRules,
+	purchase,
+} from "../index.js";
 
 const rules = prepareProgressRules(sliceContent);
 const newFarm = createSim(sliceContent).newFarm("farm-1");
@@ -84,18 +91,29 @@ describe("purchase", () => {
 	});
 });
 
-describe("cropLocked", () => {
+describe("lockedReason", () => {
 	it.each([
-		["wheat at Level 1", "wheat", 0, null],
-		["a crop no Level lists", "rye", 1_000, "The crop rye isn't unlocked at any Level."],
-	])("says whether a crop can be planted: %s (MUST-01.1, 01.5)", (_name, crop, xp, reason) => {
-		expect(cropLocked(crop, xp, rules)).toBe(reason);
-	});
+		["unlocked at the farm's Level", 1, 0, null],
+		["unlocked at no Level", null, 1_000, "The crop wheat isn't unlocked at any Level."],
+		[
+			"below its Level",
+			2,
+			9,
+			"The crop wheat isn't unlocked: it unlocks at Level 2, and you're at Level 1.",
+		],
+	])(
+		"says why a farm can't use something yet: %s (MUST-01.1, 01.5)",
+		(_name, level, xp, reason) => {
+			expect(lockedReason("The crop wheat", level, xp, rules)).toBe(reason);
+		},
+	);
+});
 
-	it("unlocks a crop at the first Level that lists it", () => {
+describe("firstListedLevels", () => {
+	it("unlocks an id at the first Level that lists it", () => {
 		// Test content: corn listed at Level 2 and again at Level 4.
 		const [level1, level2, level3, level4, ...rest] = sliceContent.levels;
-		const twice = prepareProgressRules({
+		const twice = {
 			...sliceContent,
 			levels: [
 				level1,
@@ -104,24 +122,29 @@ describe("cropLocked", () => {
 				{ ...level4, crops: ["corn"] },
 				...rest,
 			],
-		});
+		};
 
-		expect(cropLocked("corn", level2.xp, twice)).toBeNull();
-		expect(cropLocked("corn", level2.xp - 1, twice)).toBe(
-			"The crop corn isn't unlocked: it unlocks at Level 2, and you're at Level 1.",
-		);
+		expect(firstListedLevels(twice, (level) => level.crops).get("corn")).toBe(2);
 	});
-});
 
-describe("prepareProgressRules", () => {
 	it("unlocks each order good at the first Level that lists it (MUST-04.2, #87)", () => {
-		const rules = prepareProgressRules(sliceContent);
+		const levels = firstListedLevels(sliceContent, (level) => level.orderGoods);
 
-		expect([...rules.orderGoodLevels].sort()).toEqual([
+		expect([...levels].sort()).toEqual([
 			["bread", 3],
 			["chickenFeed", 2],
 			["egg", 2],
 			["wheat", 1],
 		]);
+	});
+
+	it("leaves out an id no Level lists", () => {
+		expect(firstListedLevels(sliceContent, (level) => level.crops).has("rye")).toBe(false);
+	});
+});
+
+describe("prepareProgressRules", () => {
+	it("holds the Level table only", () => {
+		expect(Object.keys(prepareProgressRules(sliceContent))).toEqual(["levels"]);
 	});
 });
