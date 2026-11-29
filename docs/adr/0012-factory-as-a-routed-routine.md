@@ -98,9 +98,11 @@ and go ahead either way, as the build tickets under #58.
   rather than a rules engine or a model), and a CLI whose `done <step>` records a step at `HEAD` in
   the git folder (`factory-route.json`). The Stop hook (section 7) routes the branch's own diff
   again and refuses a `FACTORY ready` that lacks a required step at the branch's tip.
-- **Issue mode, triage (D3):** only an issue whose decisions are made enters. An open decision ends
-  the run with `FACTORY stopped: needs decision: <question>`, the question posted on the issue, and
-  a `blocked:*` label. The run never waits for an answer.
+- **Issue mode, triage (D3):** only an issue whose decisions are made enters. First the labels: the
+  issue is open, at `factory:working` (the sweep's claim, section 1) or `factory:ready` (a manual
+  fire), with no `blocked:*` label; any other state stops the run with nothing written (#775). An
+  open decision ends the run with `FACTORY stopped: needs decision: <question>`, the question posted
+  on the issue, and a `blocked:*` label. The run never waits for an answer.
 - **Issue mode, the cycle (D5; D4 has no item of its own in #705's body: it is folded in here, as D5
   amends D4):** the routine runs `/factory issue <N>`: triage, `/plan`, `/build auto`, then the
   fan-out of Osmani's personas `code-reviewer`, `security-auditor` and `test-engineer` (with

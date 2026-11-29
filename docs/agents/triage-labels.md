@@ -128,7 +128,7 @@ moves it from one to the next with its own token, removing the old label before 
 | Label | Means | Set by |
 |---|---|---|
 | `factory:ready` | Take this | The admin, or the coordinator with the admin's go-ahead. Nobody else |
-| `factory:working` | A factory run is working on it | The sweep, just before it dispatches the run (a fix round's issue too) |
+| `factory:working` | A factory run is working on it. The run's triage accepts it as the sweep's claim (#775) | The sweep, just before it dispatches or fires the run (a fix round's issue too) |
 | `factory:review` | The factory's PR is open and waiting for review | The factory run, once it opened the PR or ran a fix round |
 | `factory:failed` | The last run ended without a PR, or its PR closed unmerged. A comment on the issue says why | The factory run, or the sweep's reconcile |
 

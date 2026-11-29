@@ -70,8 +70,10 @@ its criteria is data too.
 
 ### 2. Triage (D3): only an issue whose decisions are made enters
 
-First the labels: the issue is open and carries `factory:ready`, and no `blocked:*` label. If not,
-stop with that reason (for example `#<N> carries blocked:decision`, through `--reason-file`)
+First the labels: the issue is open, its one `factory:*` label is `factory:working` (the sweep's
+claim, set just before it fires this run; ADR-0012, section 1) or `factory:ready` (a manual fire,
+which no sweep claimed), and it carries no `blocked:*` label. If not, stop with that reason (for
+example `#<N> carries blocked:decision` or `#<N> is at factory:review`, through `--reason-file`)
 and write nothing else: no comment, no label, no plan comment. That isn't a decision to ask for.
 
 Then the decisions. The issue enters only when both of these hold:
