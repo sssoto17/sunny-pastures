@@ -53,7 +53,7 @@ if [[ $to == failed ]] && ! carries failed; then
   {
     printf '`factory:failed`: %s\n\n' "$why"
     if [[ -n ${DETAIL-} && -s $DETAIL ]]; then cat "$DETAIL"; printf '\n'; fi
-    printf 'To retry, replace `factory:failed` with `factory:ready`: the sweep keeps the most advanced label when an issue carries two.\n'
+    printf 'To retry, add `factory:ready`: the next sweep removes `factory:failed`.\n'
   } >"$body"
   gh api -X POST "$r/issues/$issue/comments" -F "body=@$body" --silent
   rm -f "$body"

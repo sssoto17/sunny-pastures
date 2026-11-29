@@ -280,16 +280,70 @@ describe("decideSweep", () => {
 
 		it("keeps the most advanced of several factory:* labels, and says so", () => {
 			const d = decide({
-				issues: [issue(71, { labels: ["factory:failed", "factory:ready"] })],
+				issues: [
+					issue(71, { labels: ["factory:failed", "factory:review"] }),
+					issue(76, { labels: ["factory:working", "factory:ready"], workingSince: null }),
+					issue(77, { labels: ["factory:ready", "factory:failed", "factory:review"] }),
+				],
+				pulls: [pull(600, "76-x"), pull(601, "77-x")],
 			});
 			expect(d.dispatch).toBeNull();
 			expect(d.moves).toEqual([
 				{
 					issue: 71,
-					from: ["ready", "failed"],
+					from: ["review", "failed"],
 					to: "failed",
 					why: "several factory:* labels: kept factory:failed",
 				},
+				{
+					issue: 76,
+					from: ["ready", "working"],
+					to: "review",
+					why: "several factory:* labels: kept factory:working; run vanished; PR #600 is open",
+				},
+				{
+					issue: 77,
+					from: ["ready", "review", "failed"],
+					to: "failed",
+					why: "several factory:* labels: kept factory:failed",
+				},
+			]);
+		});
+
+		// #628 (admin, 23 Nov 2026): adding factory:ready to a failed issue is a retry.
+		it("reads factory:ready beside factory:failed as a retry: keeps ready, drops failed, dispatches", () => {
+			const d = decide({
+				items: [item(71)],
+				issues: [issue(71, { labels: ["factory:failed", "factory:ready"] })],
+			});
+			expect(d.moves).toEqual([
+				{
+					issue: 71,
+					from: ["ready", "failed"],
+					to: "working",
+					why: "dispatched",
+				},
+			]);
+			expect(d.dispatch).toBe(71);
+		});
+
+		it("keeps the retry's factory:ready but skips it while a blocker holds", () => {
+			const d = decide({
+				items: [item(71), item(72)],
+				issues: [
+					issue(71, { labels: ["factory:failed", "factory:ready"], blockedBy: [594] }),
+					issue(72, { labels: ["factory:ready", "factory:failed", "blocked:decision"] }),
+				],
+			});
+			const retry = "factory:ready beside factory:failed: a retry, kept factory:ready";
+			expect(d.moves).toEqual([
+				{ issue: 71, from: ["ready", "failed"], to: "ready", why: retry },
+				{ issue: 72, from: ["ready", "failed"], to: "ready", why: retry },
+			]);
+			expect(d.dispatch).toBeNull();
+			expect(d.skipped).toEqual([
+				{ number: 71, why: "blocked by #594" },
+				{ number: 72, why: "carries blocked:decision" },
 			]);
 		});
 
