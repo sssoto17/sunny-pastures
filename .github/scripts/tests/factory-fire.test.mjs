@@ -699,7 +699,7 @@ describe("sweep.yml and the routine", () => {
 	it("is a workflow_call with a mode and a number, and requires the token from its caller", () => {
 		const src = code(yml);
 		expect(src).toMatch(/^ {2}workflow_call:\n {4}inputs:\n {6}mode:\n[\s\S]*?^ {6}number:\n/m);
-		// required: a caller that passes nothing fails the run instead of firing with an empty token.
+		// required: a caller that names no secret fails the run; an empty value stops at the step.
 		const call = src.slice(src.indexOf("  workflow_call:"), src.indexOf("\npermissions:"));
 		expect(call).toMatch(
 			/^ {4}secrets:\n {6}FACTORY_ROUTINE_TOKEN:\n(?: {8}description: .*\n)? {8}required: true\n/m,

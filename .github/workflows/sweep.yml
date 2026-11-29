@@ -77,8 +77,7 @@
 #   `issue <N>`, `revise <PR>` or `conflict <PR>` (select's mode) to the routine once, reading
 #   FACTORY_ENABLED again first, and never retries. This job holds no permission and no
 #   environment: it passes FACTORY_ROUTINE_TOKEN by name only, whose value the called job reads
-#   from factory-routine (main only). GitHub gives a called workflow an empty environment secret
-#   unless the caller passes it (#777).
+#   from factory-routine (main only; factory-fire.yml's header says why, #777).
 # - dispatch: `actions: write` on this job only, and nothing else: GITHUB_TOKEN dispatches
 #   factory.yml on main with the one issue (or the fix round's `pr` and `head`), then waits until
 #   the new run is listed, so a sweep
@@ -249,8 +248,7 @@ jobs:
       # issue, revise (a fix round) or conflict, as select chose (#710).
       mode: ${{ needs.select.outputs.mode }}
       number: ${{ needs.select.outputs.pr != '' && needs.select.outputs.pr || needs.select.outputs.issue }}
-    # By name only, and only this one (#777): the value is factory-routine's, which the called job
-    # enters; this job enters no environment, so it never holds the value.
+    # By name only, and only this one (#777; see the header).
     secrets:
       FACTORY_ROUTINE_TOKEN: ${{ secrets.FACTORY_ROUTINE_TOKEN }}
 
