@@ -80,8 +80,8 @@ check "names no passing check as failed" "$(! tail -n 1 "$work/out" | grep -q 'l
 # --- from a subfolder, with another base ----------------------------------------------------------
 run_check "$work/repo/apps/web" "" --base origin/other
 check "runs from a subfolder of the repo" "$([[ $status -eq 0 ]] && echo ok)"
-check "takes --base for the changed-code checks" \
-  "$(grep -qx 'audit:changed --base origin/other' "$work/pnpm-calls" && echo ok)"
+check "takes --base for the changed-code checks and the floor guard" \
+  "$(grep -qx 'audit:changed --base origin/other' "$work/pnpm-calls" && grep -qx 'db:check origin/other' "$work/pnpm-calls" && grep -qx 'guard:floor --base origin/other' "$work/pnpm-calls" && echo ok)"
 
 # --- --help ---------------------------------------------------------------------------------------
 run_check "" "" --help

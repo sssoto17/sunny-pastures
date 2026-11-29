@@ -17,8 +17,8 @@ Usage: scripts/pr-check.sh [--base <ref>]   (or: pnpm pr:check)
 Runs the pre-push checks and prints each one's name and result. Exits non-zero
 naming every check that failed, with its output.
 
-  --base <ref>  what the changed-code checks (audit:changed, db:check) compare
-                with; default origin/main
+  --base <ref>  what the floor guard and the changed-code checks (audit:changed,
+                db:check) compare with; default origin/main
   --help        print this and exit
 EOF
 }
@@ -55,7 +55,7 @@ checks=(
   "lint|lint"
   "format:check|format:check"
   "format:md|format:md"
-  "guard:floor|guard:floor"
+  "guard:floor|guard:floor --base $base"
   "boundaries|boundaries"
   "audit:changed|audit:changed --base $base"
   "db:check|db:check $base"
