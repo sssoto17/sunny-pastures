@@ -590,13 +590,13 @@ describe("floor guard, end to end", () => {
 		it("lets an assertion after a string holding // replace a removed one", () => {
 			base("  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
 			edit('  expect(a).toBe(1);\n  const u = "http://x"; expect(u).toBe(1);\n');
-			expect(guard().out).not.toContain("[assertion-removed]");
+			expect(guard().code).toBe(0);
 		});
 
 		it("keeps a /* inside a string from blanking a later added assertion", () => {
 			base("  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
 			edit("  expect(a).toBe(1);\n  const g = '/*';\n  expect(b).toBe(3);\n  const h = '*/';\n");
-			expect(guard().out).not.toContain("[assertion-removed]");
+			expect(guard().code).toBe(0);
 		});
 	});
 
