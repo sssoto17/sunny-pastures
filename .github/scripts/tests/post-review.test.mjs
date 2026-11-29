@@ -721,7 +721,10 @@ describe("post-review.sh", () => {
 			["ghs_", `ghs_${"C".repeat(36)}`],
 			["ghu_", `ghu_${"D".repeat(24)}`],
 			["github_pat_", FAKE.pat],
-			["-----BEGIN", "-----BEGIN RSA PRIVATE KEY-----\nMIIEow\nIBAAK\n-----END RSA PRIVATE KEY-----"],
+			[
+				"-----BEGIN",
+				"-----BEGIN RSA PRIVATE KEY-----\nMIIEow\nIBAAK\n-----END RSA PRIVATE KEY-----",
+			],
 		];
 
 		it("posts a verdict with a fake ghp_, sk-ant- and github_pat_ value redacted, and says so", () => {
