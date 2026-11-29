@@ -35,7 +35,8 @@ usage: scripts/stack.sh <command> ...
       own. A body file's first line is the PR title, with a conventional type such as
       `feat(ci): ` (scripts/open-pr.sh --help); the rest is the body. Part 1 stays a draft
       until the stack is linked, then every part is marked ready. Run it again after a failure:
-      it reuses the PRs and the stack it finds.
+      it reuses the PRs and the stack it finds. It refuses a reused PR below the top part that has
+      auto-merge on, as add refuses any open part with it on (#720).
   add <pr> [--as-admin] [--label <name>]... <branch>=<body-file>
       Append a part on top of the stack that holds <pr>.
   --as-admin is passed to scripts/open-pr.sh for each part: only for admin-owned paths, on a run
@@ -123,6 +124,14 @@ add_labels() { # pr : on a PR this run reused
   for l in "${labels[@]}"; do
     gh api -X POST "$P/issues/$1/labels" -f "labels[]=$l" --jq 'length' >/dev/null
   done
+}
+
+# A part with auto-merge on would merge alone once a part sits above it, its own checks skipped for
+# the top part's run (#720; ADR-0002, area 2, "Auto-merge"). The review run turns it off only when
+# it posts a review, and a lower part gets no new head when a part is added, so the link is refused.
+refuse_auto_merge() { # pr head
+  [[ $(gh api "$P/pulls/$1" --jq '.auto_merge != null') == false ]] ||
+    die 2 "#$1 ($2) has auto-merge on, so it would merge alone once a part sits above it: turn auto-merge off on #$1, then run this again"
 }
 
 stack_of() { # pr -> its stack's number, or nothing
@@ -307,7 +316,10 @@ cmd_open() {
     found=$(open_pr_for "${branches[i]}")
     refuse_other_base "${branches[i]}" "${bases[i]}" "$found"
     st=""
-    if [[ -n $found ]]; then pr=${found%% *}; st=$(stack_of "$pr"); fi
+    if [[ -n $found ]]; then
+      pr=${found%% *} st=$(stack_of "$pr")
+      ((i == ${#branches[@]} - 1)) || refuse_auto_merge "$pr" "${branches[i]}"
+    fi
     [[ -n $st ]] && in_stack=1
     if ((i == 0)); then s=$st; elif [[ $st != "$s" ]]; then whole=0; fi
   done
@@ -369,6 +381,10 @@ cmd_add() {
   s=$(require_stack "$pr")
   top=$(stack_parts "$s" | awk '$2 == "open" { b = $3 } END { print b }')
   [[ -n $top ]] || die 2 "stack #$s has no open part to build on"
+  local num state head rest
+  while read -r num state head rest; do
+    [[ $state != open ]] || refuse_auto_merge "$num" "$head"
+  done < <(stack_parts "$s")
   fetch "$top"
   git merge-base --is-ancestor "origin/$top" "${branches[0]}" ||
     die 2 "${branches[0]} is not built on $top: rebuild it on top of $top"

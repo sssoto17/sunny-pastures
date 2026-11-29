@@ -334,6 +334,53 @@ case_ add 390 7-p2="$(body 7-p2 'feat: two')"
 expect_code 2
 expect_err "#390 is not in a stack"
 
+# --- auto-merge (#720): a part that gains a part above never keeps auto-merge on -----------------
+# An approved PR with auto-merge on would merge alone once a part sits above it, so open and add
+# refuse to link it before anything is pushed, and name the fix.
+auto_merge_on() { # pr
+  jq '.auto_merge = {"merge_method":"squash"}' "$work/gh/pulls/$1.json" >"$work/tmp" &&
+    mv "$work/tmp" "$work/gh/pulls/$1.json"
+}
+plain_pr() { # branch base title -> a PR opened alone, as open-pr.sh opens it
+  git -C "$repo" push -q origin "$1"
+  (cd "$repo" && PATH="$work/bin:$PATH" bash "$(dirname "$script")/open-pr.sh" --base "$2" "$1" "$(body "$1" "$3")") \
+    >/dev/null 2>&1
+}
+reset
+part 7-p1 main a.txt
+part 7-p2 7-p1 b.txt
+plain_pr 7-p1 main 'feat: one'
+auto_merge_on 400
+case_ open 7-p1="$work/bodies/7-p1.md" 7-p2="$(body 7-p2 'feat: two')"
+expect_code 2
+expect_err "#400 (7-p1) has auto-merge on"
+expect_err "turn auto-merge off on #400, then run this again"
+expect_eq "nothing pushed" "$(remote_sha 7-p2)" none
+expect_eq "no PR created" "$(cat "$work/gh/next")" 401
+jq '.auto_merge = null' "$work/gh/pulls/400.json" >"$work/tmp" && mv "$work/tmp" "$work/gh/pulls/400.json"
+case_ open 7-p1="$work/bodies/7-p1.md" 7-p2="$work/bodies/7-p2.md"
+expect_code 0
+expect_eq "with auto-merge off, part 1 is reused and stacked" "$(jq -c .prs "$work/gh/stacks/402.json")" "[400,401]"
+# the top part has no part above it, so its auto-merge doesn't block running open again
+auto_merge_on 401
+case_ open 7-p1="$work/bodies/7-p1.md" 7-p2="$work/bodies/7-p2.md"
+expect_code 0
+# add: the open parts all end below the new one
+reset
+three_parts
+run open 7-p1="$(body 7-p1 'feat: one')" 7-p2="$(body 7-p2 'feat: two')"
+auto_merge_on 401
+case_ add 401 7-p3="$(body 7-p3 'feat: three')"
+expect_code 2
+expect_err "#401 (7-p2) has auto-merge on"
+expect_eq "the new part not pushed" "$(remote_sha 7-p3)" none
+expect_eq "no PR created" "$(cat "$work/gh/next")" 403
+jq '.auto_merge = null' "$work/gh/pulls/401.json" >"$work/tmp" && mv "$work/tmp" "$work/gh/pulls/401.json"
+auto_merge_on 400
+case_ add 401 7-p3="$work/bodies/7-p3.md"
+expect_code 2
+expect_err "#400 (7-p1) has auto-merge on"
+
 # --- update: an edit to a lower part restacks the parts above it --------------------------------
 # GitHub's "Rebase stack" fails on a merge commit that replays empty after a squash (throwaway
 # stack #315, 16 Nov), so the stack stays linear: rebase, then push with a lease on each branch.
