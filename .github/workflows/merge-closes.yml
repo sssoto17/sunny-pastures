@@ -1,0 +1,81 @@
+# The auto-merge backstop (#746; ADR-0002, area 2, "Auto-merge"): when a PR merges into main, close
+# each issue GitHub resolved from its closing keywords that is still open, with a one-line comment
+# naming the PR. GitHub left #740 (PR #741) and #571 (PR #745) open on 29 Nov 2026, both merged by
+# `sunny-reviewer[bot]`'s auto-merge; every PR the admin merged by hand closed its issue. Why is a
+# hypothesis (the ADR has the evidence). It's a backstop: an issue GitHub already closed is left
+# alone, so it changes nothing once GitHub closes them itself.
+#
+# It trusts only GitHub's own `closingIssuesReferences` (GraphQL; REST has no closing references,
+# scripts/board-status.sh), never the PR's body, title or branch, which the PR wrote. GitHub records
+# those references only while the base is the default branch, so `Part of #N` and any mention that
+# isn't a closing keyword resolve to none, and a stack part merged into another part's branch never
+# runs this job (`branches:` and the `if:`). Only issues in this repository are closed.
+#
+# `pull_request`, not `pull_request_target`: a merged PR's run reads this file from the merge commit
+# on main (GITHUB_SHA, "Events that trigger workflows", pull_request), so it is main's copy. Its
+# token gets the `permissions:` below because the PR's head is in this repository (the `if:` skips
+# a fork's PR, whose token GitHub makes read-only). The merge is the App's, not GITHUB_TOKEN's, so
+# the event starts this run. No checkout, no action and no secret; the PR number reaches the shell
+# only through `env:` and is checked to be digits. Its closes are GITHUB_TOKEN's, so they start no
+# `issues: closed` run (issue-closed.yml); the Project's built-in "Item closed" still moves Status.
+# Tests: .github/scripts/tests/merge-closes.test.mjs.
+name: merge-closes
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  close:
+    name: merge / close linked issues
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      issues: write # close the issue and comment on it
+      pull-requests: read # the PR's closing references
+    steps:
+      - name: Close the issues GitHub left open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          [[ $PR =~ ^[1-9][0-9]{0,6}$ ]] || { echo "::error::not a PR number: $PR"; exit 1; }
+          # shellcheck disable=SC2016 # $owner, $name and $pr are GraphQL's variables, not the shell's
+          query='query($owner: String!, $name: String!, $pr: Int!) { repository(owner: $owner,
+            name: $name) { pullRequest(number: $pr) { closingIssuesReferences(first: 25) { nodes {
+            number state repository { nameWithOwner } } } } } }'
+          # This repository's open ones only, one number a line.
+          open=$(gh api graphql -f query="$query" -F owner="${GITHUB_REPOSITORY%/*}" \
+            -F name="${GITHUB_REPOSITORY#*/}" -F pr="$PR" \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
+              | select(.repository.nameWithOwner == env.GITHUB_REPOSITORY and .state == "OPEN")
+              | .number')
+          if [[ -z $open ]]; then
+            echo "merge-closes: PR #$PR leaves nothing left open"
+            exit 0
+          fi
+          failed=()
+          for n in $open; do
+            [[ $n =~ ^[1-9][0-9]{0,6}$ ]] || { failed+=("$n"); continue; }
+            if gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" \
+              -f state=closed -f state_reason=completed; then
+              echo "merge-closes: closed #$n for PR #$PR"
+              gh api --silent -X POST "repos/$GITHUB_REPOSITORY/issues/$n/comments" \
+                -f body="Closed by the merge of #$PR: GitHub left it open (auto-merge backstop, #746)." ||
+                failed+=("#$n's comment")
+            else
+              failed+=("#$n")
+            fi
+          done
+          if ((${#failed[@]})); then
+            echo "::error::merge-closes: these failed: ${failed[*]}"
+            exit 1
+          fi
