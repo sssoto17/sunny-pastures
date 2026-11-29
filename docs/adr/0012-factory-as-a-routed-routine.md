@@ -155,8 +155,9 @@ and go ahead either way, as the build tickets under #58.
   refuses the file tools and the common shell writes (as `block-coordinator-work.sh` finds them,
   through the shared `lib/shell-writes.sh`) on `.claude/commands/factory.md`, `scripts/factory/**`,
   any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**` and `.claude/settings*.json`, in
-  the repo and in its worktrees. Writes it can't see (`node -e`, `python3`) are left to the
-  command's rules and code-owner review.
+  the repo and in its worktrees. A glob or brace pattern whose fixed folder is or holds one of these
+  paths counts as that path, and so does any hard link to one of them, made in the run or before.
+  Writes it can't see (`node -e`, `python3`) are left to the command's rules and code-owner review.
 - The metric: admin touches per merged factory PR.
 
 ## 6. Identity: amends ADR-0002 (#705, "Runtime and trigger", the Identity item; untagged)

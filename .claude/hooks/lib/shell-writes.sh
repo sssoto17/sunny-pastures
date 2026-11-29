@@ -13,6 +13,8 @@
 #   removal (`rm`, `unlink`), which removes a link itself, not its target.
 # - write_unknown <what>: for a write whose paths can't be read from the text (`sed -i` or
 #   `perl -i` under xargs, which takes its files from stdin).
+# - check_link_source <word> <what>, only when the hook defines it: for each source that `ln`
+#   (without -s) or `cp -l` hard-links, since writing to the new name later edits the source.
 # The known misses are the coordinator hook's (its header lists them). Tests: the two hooks'
 # *.test.sh files, through the hook interface.
 
@@ -81,6 +83,35 @@ inplace_targets() {
   ((inplace))
 }
 
+# `cp`/`ln` words after the name ($1 is the name): return 0 when the command makes hard links of
+# its sources (`ln` without -s, `cp` with -l), which give a file a second name. A value-taking
+# letter (t, S, m, o, g) ends a cluster: the rest of it is the value.
+hard_links() {
+  local name=$1 w c k link=0 sym=0
+  shift
+  for w; do
+    case $w in
+      --) break ;;
+      --symbolic | --symbolic-link) sym=1 ;;
+      --link) link=1 ;;
+      --*) ;;
+      -?*)
+        for ((k = 1; k < ${#w}; k++)); do
+          c=${w:k:1}
+          [[ $c == [tSmog] ]] && break
+          [[ $c == s ]] && sym=1
+          [[ $c == l ]] && link=1
+        done
+        ;;
+    esac
+  done
+  case $name in
+    ln) ((!sym)) ;;
+    cp) ((link && !sym)) ;;
+    *) return 1 ;;
+  esac
+}
+
 check_patch() {
   [[ " $* " == *' --dry-run '* ]] && return 0
   split_args dioprFBVzYDg 'directory:d input:i output:o strip:p reject-file:r fuzz:F prefix:B' "$@"
@@ -134,6 +165,11 @@ check_writes() {
     cp | install | ln | mv)
       split_args tSmog 'target-directory:t suffix:S mode:m owner:o group:g' "${@:2}"
       [[ -n ${optv[t]:-} ]] && check_write "${optv[t]}" "\`$name\`"
+      if declare -F check_link_source >/dev/null && hard_links "$name" "${@:2}"; then
+        local sources=("${operands[@]}")
+        [[ -z ${optv[t]:-} ]] && ((${#sources[@]} >= 2)) && unset 'sources[-1]'
+        for r in "${sources[@]}"; do check_link_source "$r" "\`$name\`"; done
+      fi
       if [[ $name == mv ]] || [[ $name == install && " ${*:2} " =~ \ (-d|--directory)\  ]]; then
         for r in "${operands[@]}"; do check_write "$r" "\`$name\`"; done # mv removes its sources
       elif [[ -z ${optv[t]:-} ]] && ((${#operands[@]} >= 2)); then

@@ -17,9 +17,12 @@
 # `cp`, `mv`, `install`, `ln`, `rm`, `unlink`, `touch`, `truncate`, `git apply`, `patch`), with
 # wrappers and `bash -c` strings looked through (lib/shell-lexer.sh). When in doubt it refuses: a
 # relative path after a `cd` that may not have run, a target behind a variable whose text names one
-# of these paths, and `sed -i` or `perl -i` under xargs. Known misses, held by the command's own
-# rules and by code-owner review of the PR: writes the lib doesn't see (`node -e`, `python3`,
-# `curl -o`, `git checkout -- <path>`, `git restore`, `git stash pop`, `$( … )` bodies).
+# of these paths, a glob or brace pattern whose fixed folder is or holds one of them, and `sed -i`
+# or `perl -i` under xargs. A hard link counts as the file it names: `ln` (without -s) or `cp -l`
+# of a protected file is refused, and so is a write to any name of a protected file. Known misses,
+# held by the command's own rules and by code-owner review of the PR: writes the lib doesn't see
+# (`node -e`, `python3`, `curl -o`, `git checkout -- <path>`, `git restore`, `git stash pop`,
+# `$( … )` bodies).
 # Only FACTORY_RUN=1 turns it on: today's factory.yml may edit .claude/ and holds the PR for the
 # admin (.github/factory-prompt.md), and attended and lane sessions, local or cloud, get no output.
 # Exit 2 blocks the tool call and stderr goes back to the session. Reads the raw hook JSON on stdin
@@ -101,6 +104,22 @@ repo_rel() {
   REPLY=$p
 }
 
+# Refuse a write by $2 to existing file $1 when it has another name that is protected: a hard
+# link made before the run, or by a write this hook doesn't see, edits the protected file in place.
+# Only a file with more than one name, on the repo's file system, costs the search.
+hard_link_alias() {
+  local st n ino dev m
+  st=$(stat -c '%h %i %d' -- "$1" 2>/dev/null) || return 0
+  read -r n ino dev <<<"$st"
+  ((n > 1)) || return 0
+  [[ $(stat -c %d -- "$root" 2>/dev/null) == "$dev" ]] || return 0
+  while IFS= read -r m; do
+    repo_rel "$m" || continue
+    protected "$REPLY" && deny "$2" "$1, a hard link to ${REPLY:-the repo root}"
+  done < <(find "$root" -xdev \( -name node_modules -o -name .git \) -prune -o -inum "$ino" -print 2>/dev/null)
+  return 0
+}
+
 # Refuse when absolute path $1, written by $2, is protected. With $3 set, only the parent's
 # symlinks are resolved: `rm` removes a link, not its target.
 check_abs() {
@@ -112,6 +131,7 @@ check_abs() {
   else
     real_path "$p"
     p=$REPLY
+    [[ -f $p ]] && hard_link_alias "$p" "$2"
   fi
   repo_rel "$p" || return 0
   protected "$REPLY" && deny "$2" "${REPLY:-the repo root}"
@@ -135,6 +155,19 @@ check_write() {
     [[ $w =~ (^|/)(\.claude|scripts/factory|factory-route\.mjs)(/|$) ]] && deny "$2" "$1"
     return 0
   fi
+  if [[ $w == *[][*?\{]* ]]; then
+    # A glob or brace pattern, which the shell may expand to a protected path: refused when the
+    # folder before its first pattern character is protected or holds a protected path.
+    local lit=${w%%[][*?\{]*} d=.
+    if [[ $lit == */* ]]; then d=${lit%/*} && d=${d:-/}; fi
+    normalize_path "$from" "$d"
+    [[ $REPLY == '?' ]] &&
+      deny "$2" "$1, relative to a folder a \`cd\` may not have reached (use an absolute path, or chain the \`cd\` with &&)"
+    real_path "$REPLY"
+    if repo_rel "$REPLY" && protected "$REPLY"; then
+      deny "$2" "$1, a pattern that may match a path in ${REPLY:-the repo root}"
+    fi
+  fi
   normalize_path "$from" "$w"
   [[ $REPLY == '?' ]] &&
     deny "$2" "$1, relative to a folder a \`cd\` may not have reached (use an absolute path, or chain the \`cd\` with &&)"
@@ -144,6 +177,9 @@ check_write() {
 }
 
 write_unknown() { deny "$1" "files it can't name"; }
+
+# Called by check_writes for a source $1 that $2 hard-links: the new name would edit it in place.
+check_link_source() { check_write "$1" "$2 (a hard link)"; }
 
 check_command() { check_writes "$@"; }
 

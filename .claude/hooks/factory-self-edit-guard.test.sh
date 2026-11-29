@@ -28,6 +28,11 @@ git init -q "$R"
 git -C "$R" add -A
 git -C "$R" commit -q -m init
 ln -s "$R/.claude/hooks" "$R/apps/hooks-link"
+# Hard links: second names for a protected file, in the repo and outside it, and two names for an
+# unprotected one.
+ln "$R/.claude/hooks/factory-stop-check.mjs" "$R/apps/alias.mjs"
+ln "$R/.claude/settings.json" "$work/alias.json"
+ln "$R/apps/web/src/page.tsx" "$R/apps/web/src/page-twin.tsx"
 # A worktree outside the repo folder, as `git worktree add ../x` makes it.
 git -C "$R" worktree add -q "$work/wt-out" -b wt-out 2>/dev/null
 # One inside, where lanes keep theirs.
@@ -153,6 +158,23 @@ bash_tool deny 'grep -l a apps | xargs sed -i s/a/b/' "files it can't name"
 bash_tool deny 'cd apps; rm x' "a \`cd\` may not have reached"
 bash_tool deny 'echo x > .claude/hooks/a.sh' 'a redirect' "$R/.claude/worktrees/707-x"
 bash_tool deny "echo x > $work/wt-out/.claude/settings.json" 'a redirect'
+# Glob and brace patterns the shell may expand to a protected path (#707 security review).
+bash_tool deny 'rm .claude/ho*/factory-stop-check.mjs' '`rm`'
+bash_tool deny 'cp /tmp/a .claude/{hooks,x}/y.sh' '`cp`'
+bash_tool deny 'cp /tmp/a scripts/fact?ry/y.sh' '`cp`'
+bash_tool deny 'echo x > .cl[a]ude/settings.json' 'a redirect'
+bash_tool deny 'rm -f */factory-route.mjs' '`rm`'
+bash_tool deny 'cd apps && sed -i s/a/b/ ../.claude/*/x' '`sed -i`'
+# Hard links: a second name for a protected file, made now or before (#707 security review).
+bash_tool deny 'ln .claude/hooks/factory-stop-check.mjs apps/x.mjs' '`ln`'
+bash_tool deny 'ln .claude/settings.json' '`ln`'
+bash_tool deny 'ln -t apps .claude/agents/code-reviewer.md' '`ln`'
+bash_tool deny 'cp -l .claude/commands/factory.md /tmp/f.md' '`cp`'
+bash_tool deny 'cp -al .claude/hooks /tmp/h' '`cp`'
+bash_tool deny 'echo x > apps/alias.mjs' 'hard link'
+bash_tool deny "echo x >> $work/alias.json" 'hard link'
+file_tool deny Edit "$R/apps/alias.mjs"
+file_tool deny Write "$work/alias.json"
 
 # --- shell writes elsewhere: allowed -----------------------------------------------------------
 bash_tool allow 'echo x > apps/web/src/new.ts'
@@ -167,6 +189,15 @@ bash_tool allow 'scripts/factory/plan-comment.sh 707 /tmp/plan.md'
 bash_tool allow 'pnpm check:fast 2>/dev/null'
 bash_tool allow "echo x > $O/.claude/hooks/x.sh"
 bash_tool allow 'git commit -m "test(web): mention > .claude/hooks in a message"'
+bash_tool allow 'rm -f apps/web/src/*.tmp'
+bash_tool allow 'cp /tmp/a apps/web/src/{x,y}.ts'
+bash_tool allow 'sed -i s/a/b/ .claude/skills/*/SKILL.md'
+bash_tool allow 'ln -s ../.claude/hooks/factory-stop-check.mjs apps/link.mjs'
+bash_tool allow 'cp .claude/agents/code-reviewer.md /tmp/copy.md'
+bash_tool allow 'ln apps/web/src/page.tsx /tmp/page.tsx'
+bash_tool allow 'rm apps/alias.mjs'
+bash_tool allow 'echo x > apps/web/src/page-twin.tsx'
+file_tool allow Edit "$R/apps/web/src/page-twin.tsx"
 
 # --- outside a factory run: no output, whatever the write --------------------------------------
 file_tool allow Edit "$R/.claude/hooks/factory-stop-check.mjs" CLAUDE_CODE_REMOTE=true
