@@ -349,14 +349,14 @@ jobs:
             # A base git can't read fails the step: only an empty list means nothing was touched.
             changed=$(git diff --name-only "$SINCE...HEAD" -- apps packages supabase \
               apps/web/playwright.config.mts package.json pnpm-lock.yaml pnpm-workspace.yaml \
-              'tsconfig*.json' .github/workflows/ci.yml \
+              'tsconfig*.json' .github/workflows/ci.yml scripts/build-for-stack.sh \
               .github/actions/setup .github/actions/supabase-stack .github/actions/supabase-cli)
             if [[ -n $changed ]]; then
               run=true
               why="the change touches what the browser tests cover"
             else
               run=false
-              why="the change touches none of apps/ (the Playwright config included), packages/, supabase/, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, the root tsconfig*.json, ci.yml or the setup, supabase-stack and supabase-cli actions"
+              why="the change touches none of apps/ (the Playwright config included), packages/, supabase/, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, the root tsconfig*.json, ci.yml, scripts/build-for-stack.sh or the setup, supabase-stack and supabase-cli actions"
             fi
           fi
           if [[ $run == true ]]; then
@@ -372,20 +372,14 @@ jobs:
         if: steps.paths.outputs.run == 'true'
         uses: ./.github/actions/supabase-stack
       # Next inlines NEXT_PUBLIC_* into the browser's bundle at build time (ADR-0010, section 5), so
-      # the build gets the stack's URL and publishable key, which db:env wrote to ./.env, under those
-      # names. They live in this step's shell only: a value sent to $GITHUB_ENV shows in the env list
-      # of every later step's log. The Playwright config hands ./.env to `next start` the same way.
+      # the build needs the stack's URL and publishable key, which db:env wrote to ./.env.
+      # `pnpm build:stack` (scripts/build-for-stack.sh, #714) reads them and hands them to the build
+      # in its own environment, printing only their names, so CI and the factory build the same way.
+      # They never reach $GITHUB_ENV, whose values show in the env list of every later step's log.
+      # The Playwright config hands ./.env to `next start` the same way.
       - name: Build the app (sim, then next build) for the stack
         if: steps.paths.outputs.run == 'true'
-        run: |
-          url=$(sed -n 's/^SUPABASE_URL=//p' .env)
-          key=$(sed -n 's/^SUPABASE_PUBLISHABLE_KEY=//p' .env)
-          if [[ -z $url || -z $key ]]; then
-            echo "::error title=ci / ui::.env has no SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY; did pnpm db:env run?"
-            exit 1
-          fi
-          NEXT_PUBLIC_SUPABASE_URL=$url NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$key \
-            pnpm --filter @sunny-pastures/web build
+        run: pnpm build:stack
       # Each Playwright version downloads the browser builds it was released with, so the cache key
       # is the installed version: the browsers change only when a reviewed PR moves the exact pin
       # (ADR-0011, section 5, the gap `minimumReleaseAge` leaves).
@@ -543,6 +537,12 @@ jobs:
           git config --global user.email "ci-scripts@example.invalid"
           bash --version | head -n1; jq --version; git --version; date --version | head -n1
           zsh --version
+      # The factory's setup script installs Playwright's browsers at a version written into
+      # admin-setup.md, step 2; a pin bump in apps/web that leaves it behind fails here (#714). Here,
+      # not in `ci / ui`, because that job's path filter skips a PR that touches only the docs; and
+      # before the suites, so a failed suite doesn't hide it.
+      - name: Check the factory's Playwright version against apps/web's pin
+        run: bash scripts/playwright-pin.sh
       - name: Run the suites
         env:
           TMPDIR: ${{ runner.temp }} # unset on the image; the suites build throwaway repos under it
