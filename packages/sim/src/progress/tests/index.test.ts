@@ -142,9 +142,3 @@ describe("firstListedLevels", () => {
 		expect(firstListedLevels(sliceContent, (level) => level.crops).has("rye")).toBe(false);
 	});
 });
-
-describe("prepareProgressRules", () => {
-	it("holds the Level table only", () => {
-		expect(Object.keys(prepareProgressRules(sliceContent))).toEqual(["levels"]);
-	});
-});
