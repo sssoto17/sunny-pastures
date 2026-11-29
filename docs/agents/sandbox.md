@@ -229,3 +229,4 @@ filter on stdout still leaks them. Capture both streams (`2>&1`) before filterin
   API: it replaces the options and wipes every item's status. That edit is for the admin, in the UI.
 
 <!-- Throwaway line for #567, part 2 (code-owned): revert it after the stack merges. -->
+<!-- Throwaway line for #567, part 2 push test: revert it after the stack merges. -->
