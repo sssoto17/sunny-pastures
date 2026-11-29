@@ -35,24 +35,24 @@
 		"check:full": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm format:md && pnpm guard:floor && pnpm boundaries && pnpm db:check && SIM_PROPERTY_RUNS=1000 pnpm test && pnpm audit:changed --base origin/main --coverage coverage/coverage-final.json && pnpm coverage:gate && pnpm bench && pnpm determinism"
 	},
 	"devDependencies": {
-		"@devcontainers/cli": "0.90.0",
+		"@devcontainers/cli": "0.91.0",
 		"@eslint/js": "10.0.1",
 		"@ianvs/prettier-plugin-sort-imports": "4.7.1",
 		"@stryker-mutator/api": "10.1.1",
 		"@stryker-mutator/core": "10.1.1",
 		"@stryker-mutator/vitest-runner": "10.1.1",
 		"@typescript/typescript6": "6.0.2",
-		"@vitest/coverage-v8": "5.1.0",
+		"@vitest/coverage-v8": "5.1.1",
 		"@vitest/eslint-plugin": "1.6.28",
 		"eslint": "10.15.0",
 		"eslint-plugin-check-file": "3.3.2",
-		"fallow": "3.43.1",
+		"fallow": "3.46.0",
 		"micromark": "4.0.3",
 		"micromark-extension-gfm": "3.0.0",
 		"prettier": "3.10.1",
 		"typescript": "npm:@typescript/typescript6@6.0.2",
 		"typescript-7": "npm:typescript@7.0.2",
-		"typescript-eslint": "8.72.2",
-		"vitest": "5.1.0"
+		"typescript-eslint": "8.73.0",
+		"vitest": "5.1.1"
 	}
 }
