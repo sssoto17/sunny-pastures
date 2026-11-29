@@ -61,6 +61,10 @@ Return the structured output, nothing else:
 - `escalation_path`: one changed file that triggered the first row; empty when none applies.
 - `resolve_threads`: as in step 4.
 
+Never quote a credential-shaped string from the diff (a token such as `ghp_…`, `sk-ant-…` or
+`github_pat_…`, or a `-----BEGIN` key block), even a test's fake one: name its file and line
+instead. The workflow redacts any you quote and says so in the review (#655).
+
 The workflow, not you, turns this into GitHub writes. It also works out the Code-owned path and
 Content change rows from the changed paths and adds them to yours, so name them when they apply but
 don't rely on leaving them out. An escalation is never a finding (#566): a missing `review:admin` is

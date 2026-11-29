@@ -52,6 +52,13 @@ const HEAD = "a".repeat(40); // the reviewed head, as review.yml's hand-off carr
 // A stacked part whose base the action restored at the commit the gate read.
 const STACKED = { FAKE_BASE: "lane-part1", BASE: "lane-part1", BASE_SHA: SHA, RESTORED: SHA };
 
+// Fake, credential-shaped strings, as a test of redaction quotes them (#655).
+const FAKE = {
+	ghp: `ghp_${"A".repeat(36)}`,
+	skAnt: "sk-ant-oat01-xyzXYZ_09-abc",
+	pat: `github_pat_11AAAA_${"b".repeat(30)}`,
+};
+
 const thread = (id, body, { author = "sunny-reviewer", resolved = false, by = null } = {}) => ({
 	id,
 	isResolved: resolved,
@@ -641,9 +648,19 @@ describe("post-review.sh", () => {
 			expect(stacked.calls).toBe("");
 		});
 
+		it("passes a verdict it can redact (#655)", () => {
+			const r = check(verdict({ summary: `quotes ${FAKE.ghp}` }));
+			expect(r.code).toBe(0);
+			expect(r.out).toContain("CHECK ok");
+		});
+
 		it.each([
 			["a verdict of the wrong shape", verdict({ findings: null }), {}],
-			["a verdict holding a credential", verdict({ summary: "sk-ant-oat01-xyz" }), {}],
+			[
+				"a verdict with a key block whose end it can't find (#655)",
+				verdict({ summary: "-----BEGIN PRIVATE KEY-----\nMIIEvQ" }),
+				{},
+			],
 			["no verdict", "", {}],
 			["a head that isn't a SHA", verdict(), { HEAD: "abc" }],
 			[
@@ -694,11 +711,55 @@ describe("post-review.sh", () => {
 		expect(changes.calls).not.toContain("AutoMerge");
 	});
 
-	it("posts nothing for a verdict holding a credential, or after the head moved", () => {
-		const secret = run(verdict({ summary: "sk-ant-oat01-xyz" }));
-		expect(secret.code).toBe(1);
-		expect(secret.calls).not.toContain("event=");
+	// #655: a verdict that quotes a test's fake credential is posted with each match redacted,
+	// never dropped whole; one that still holds a match after redaction is never posted.
+	describe("credential-shaped strings (#655)", () => {
+		const cases = [
+			["sk-ant-", FAKE.skAnt],
+			["ghp_", FAKE.ghp],
+			["gho_", `gho_${"B".repeat(20)}`],
+			["ghs_", `ghs_${"C".repeat(36)}`],
+			["ghu_", `ghu_${"D".repeat(24)}`],
+			["github_pat_", FAKE.pat],
+			["-----BEGIN", "-----BEGIN RSA PRIVATE KEY-----\nMIIEow\nIBAAK\n-----END RSA PRIVATE KEY-----"],
+		];
 
+		it("posts a verdict with a fake ghp_, sk-ant- and github_pat_ value redacted, and says so", () => {
+			const findings = [{ path: "a.ts", line: 3, body: `the test quotes ${FAKE.pat}` }];
+			const r = run(verdict({ summary: `fakes: ${FAKE.ghp} and ${FAKE.skAnt}.`, findings }));
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("-f event=REQUEST_CHANGES");
+			expect(r.calls).toContain("-f body=fakes: [redacted] and [redacted].");
+			expect(r.calls).toContain("-f body=the test quotes [redacted]");
+			expect(r.calls).toContain("3 credential-shaped strings were redacted");
+			for (const s of [FAKE.ghp, FAKE.skAnt, FAKE.pat]) expect(r.calls).not.toContain(s);
+		});
+
+		it.each(cases)("redacts every %s match the old check refused", (_name, secret) => {
+			const findings = [{ path: "a.ts", line: 0, body: `x ${secret} y` }];
+			const r = run(verdict({ summary: `a ${secret} b ${secret}`, findings }));
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("-f body=a [redacted] b [redacted]");
+			expect(r.calls).toContain("x [redacted] y");
+			expect(r.calls).toContain("3 credential-shaped strings were redacted");
+			expect(r.calls).not.toMatch(/sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN/);
+		});
+
+		it("adds no redaction line to a clean verdict", () => {
+			const r = run(verdict({ summary: "ghp_short is not a token" }));
+			expect(r.calls).toContain("-f body=ghp_short is not a token");
+			expect(r.calls).not.toContain("redacted");
+		});
+
+		it("posts nothing for a key block whose end it can't find", () => {
+			const r = run(verdict({ summary: "-----BEGIN OPENSSH PRIVATE KEY-----\nb3Blbn" }));
+			expect(r.code).toBe(1);
+			expect(r.out).toContain("can't be redacted: nothing posted");
+			expect(r.calls).not.toContain("event=");
+		});
+	});
+
+	it("posts nothing after the head moved", () => {
 		const moved = run(verdict(), { env: { FAKE_HEAD: "def" } });
 		expect(moved.code).toBe(0);
 		expect(moved.calls).not.toContain("event=");

@@ -67,9 +67,18 @@ if ! jq -e "$valid" "$v" >/dev/null 2>&1; then
   echo "::error::the verdict doesn't match .github/review-verdict.schema.json: nothing posted"
   exit 1
 fi
-# A verdict that quotes a credential is never posted.
-if grep -qE 'sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN' "$v"; then
-  echo "::error::the verdict looks like it holds a credential: nothing posted"
+# Credential-shaped strings (#655): a verdict that quotes one, such as a test's fake token, is
+# posted with every match replaced by [redacted], over the decoded JSON strings, and the review
+# says how many. Every pattern the old refusal used is redacted whole: a token to its last
+# character, a key block from -----BEGIN to its -----END line. What still matches after that (a
+# key block whose end it can't find) can't be redacted safely, so nothing is posted.
+cred='sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN'
+redact='sk-ant-[A-Za-z0-9_-]*|gh[opsu]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]*|-----BEGIN [A-Z0-9 ]*-----[\s\S]*?-----END [A-Z0-9 ]*-----'
+redacted=$(jq --arg re "$redact" '[.. | strings | [match($re; "g")] | length] | add // 0' "$v")
+jq -c --arg re "$redact" 'walk(if type == "string" then gsub($re; "[redacted]") else . end)' "$v" >"$v.tmp"
+mv "$v.tmp" "$v"
+if grep -qE "$cred" "$v" || jq -e --arg re "$cred" 'any(.. | strings; test($re))' "$v" >/dev/null; then
+  echo "::error::the verdict holds a credential-shaped string that can't be redacted: nothing posted"
   exit 1
 fi
 if [[ ${1-} == --check ]]; then
@@ -209,6 +218,11 @@ if [[ $event != APPROVE ]]; then
   fi
 fi
 body=$(jq -r .summary "$v")
+if ((redacted == 1)); then
+  body+=$'\n\n1 credential-shaped string was redacted from this review.'
+elif ((redacted > 1)); then
+  body+=$'\n\n'"$redacted credential-shaped strings were redacted from this review."
+fi
 [[ -z $unplaced ]] || body+=$'\n\nRequired findings without a place in the diff:\n'"$unplaced"
 ((still_open == 0)) || body+=$'\n\n'"$still_open earlier finding thread(s) still open."
 [[ -z $rows ]] || body+=$'\n\n'"Escalation rows (CONSTRAINTS.md): $rows. \`review:admin\` holds the PR."
