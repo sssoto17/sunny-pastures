@@ -6,9 +6,11 @@
 // the runner found the branch missing. This checks the claim where the agent can still act on it.
 // When the last line of the final message that starts with `FACTORY ` (the line factory.yml logs as
 // `RESULT factory=`) starts with `FACTORY ready`, the turn is refused, with the reason, unless the
-// named branch exists, has commits beyond origin/main and the tree is clean. Claude Code then
-// carries the turn on with the reason (https://code.claude.com/docs/en/hooks, "Stop decision
-// control"). The loop has a bound of its own: at most MAX_REFUSALS refusals per session, counted in
+// named branch exists, has commits beyond origin/main and the tree is clean, and, in the routine
+// only (FACTORY_RUN=1; #708, admin 29 Nov 2026), every step the route requires for the branch's
+// diff is recorded at its tip (factory-route.mjs). Then Claude Code carries the turn on with the
+// reason (https://code.claude.com/docs/en/hooks, "Stop decision control"). The loop has a bound of
+// its own: at most MAX_REFUSALS refusals per session, counted in
 // a file under the temp folder; the next false claim ends the turn with a warning, and the hand-off
 // or the sweep's reconcile catches it as before. Claude Code's own cap doesn't suffice alone: "after
 // stop hooks have continued the turn eight times in a row, Claude Code overrides the next block and
@@ -26,6 +28,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// #708: the route's required steps, recorded at the branch's tip (ADR-0012, D8).
+import { skippedSteps } from "../../.github/scripts/factory-route.mjs";
 
 const BASE = "origin/main";
 // Refusals per session before the hook lets a false claim end the turn (#716 review).
@@ -122,6 +127,9 @@ function checkClaim(claim, cwd) {
 		problems.push(`${BASE} is missing, so the commits can't be counted: run \`git fetch origin main\``);
 	} else if (countPast(branch, cwd) === 0) {
 		problems.push(`branch ${branch} has no commits beyond ${BASE} (${whereHeadIs(cwd)})`);
+	} else if (process.env.FACTORY_RUN === "1") {
+		// #708: the routine only; factory.yml's prompt records no steps (admin, 29 Nov 2026).
+		problems.push(...skippedSteps(branch, cwd, BASE));
 	}
 
 	const changed = git(["status", "--porcelain"], cwd);

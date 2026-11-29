@@ -93,7 +93,11 @@ and go ahead either way, as the build tickets under #58.
 
 - **Code decides the route (D8).** `factory-route.mjs`, with no model, picks the required steps from
   the event, the type and area labels and the touched paths, and runs again after the build, when
-  the paths are known. The agent may add verification, never skip a required step.
+  the paths are known. The agent may add verification, never skip a required step. Built in #708 as
+  `.github/scripts/factory-route.mjs`: a pure `route({ mode, labels, paths })` (a lookup table,
+  rather than a rules engine or a model), and a CLI whose `done <step>` records a step at `HEAD` in
+  the git folder (`factory-route.json`). The Stop hook (section 7) routes the branch's own diff
+  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip.
 - **Issue mode, triage (D3):** only an issue whose decisions are made enters. An open decision ends
   the run with `FACTORY stopped: needs decision: <question>`, the question posted on the issue, and
   a `blocked:*` label. The run never waits for an answer.
@@ -207,17 +211,21 @@ read-only `GITHUB_TOKEN` and a publish job on a runner that never ran the model.
 `.claude/hooks/factory-stop-check.mjs`, registered under `Stop` in `.claude/settings.json`: when the
 last line of the final message that starts with `FACTORY ` starts with `FACTORY ready`, the hook
 returns Claude Code's block decision, with the reason, unless the named branch is a `<N>-<slug>`
-branch that exists, has commits beyond `origin/main` and the tree is clean. Claude then carries on
-with the reason. The loop has two bounds: the hook refuses at most 3 times per session (a count in a
-file under the temp folder), then lets the turn end with a warning; and Claude Code's own cap,
-"after stop hooks have continued the turn eight times in a row, Claude Code overrides the next block
-and ends the turn. The count of consecutive continuations resets each time Claude calls a tool"
-([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read 28 Nov 2026), which alone
-doesn't bound a run that calls a tool between blocks. It acts only in a factory run:
-`GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or `FACTORY_RUN=1` (the
-routine's environment); every other session gets no output. It ships now, whatever the spike
-concludes, and needs no change to `factory.yml`. Tests: `.claude/hooks/factory-stop-check.test.sh`,
-on a fixture shaped like run 45928803367.
+branch that exists, has commits beyond `origin/main` and the tree is clean, and, in the routine
+(`FACTORY_RUN=1`) only for now, every step the route requires for the branch's diff is recorded at
+the branch's tip (`factory-route.mjs`, section 3; #708). `factory.yml`'s prompt records no steps, so
+its runs keep the first three conditions alone (admin, 29 Nov 2026); `/factory` records them (#707,
+#723). Claude then carries on with the reason. The loop has two bounds: the hook refuses at most 3
+times per session (a count in a file under the temp folder), then lets the turn end with a warning;
+and Claude Code's own cap, "after stop hooks have continued the turn eight times in a row, Claude
+Code overrides the next block and ends the turn. The count of consecutive continuations resets each
+time Claude calls a tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read
+28 Nov 2026), which alone doesn't bound a run that calls a tool between blocks. It acts only in a
+factory run: `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or
+`FACTORY_RUN=1` (the routine's environment); every other session gets no output. It ships now,
+whatever the spike concludes. It needs no change to `factory.yml`, because the recorded-steps
+condition doesn't act there. Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped
+like run 45928803367.
 
 Alternatives considered: a `prompt` or `agent` Stop hook (a model judging the claim, the LLM-router
 problem again, and a cost on every stop); a `PreToolUse` check on `git commit` (it can't see the
