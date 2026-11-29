@@ -9,7 +9,11 @@
 #
 # The sweep (sweep.yml's `fire` job) calls it with `issue <N>` or `revise <PR>`, only when the repo
 # variable FACTORY_RUNTIME reads `routine`; unset, the sweep dispatches factory.yml as before (#706).
-# A called workflow's job enters its own environment, so the sweep's caller job holds no secret.
+# A called workflow's job enters its own environment, so the sweep's caller job holds no secret
+# value. It still has to pass the secret by name (`secrets: FACTORY_ROUTINE_TOKEN`, declared
+# required below): GitHub resolves an environment secret the caller didn't pass to an empty string
+# ("Reuse workflows", "Passing inputs and secrets to a reusable workflow"; #777). The value comes
+# from factory-routine, which only this job, on main, enters.
 #
 # The job runs in environment `factory-routine`, which only main may use: it holds the secret
 # FACTORY_ROUTINE_TOKEN and the variable FACTORY_ROUTINE_URL (admin-setup.md, step 5). It checks
@@ -66,6 +70,12 @@ on:
       number:
         description: 'The issue or PR number'
         type: string
+        required: true
+    # The caller must pass it by name (#777): a called workflow's environment secret is empty unless
+    # its caller passes it. Its value is still factory-routine's, which only main may enter.
+    secrets:
+      FACTORY_ROUTINE_TOKEN:
+        description: 'Passed by name; its value is the factory-routine environment secret'
         required: true
     outputs:
       session_id:
