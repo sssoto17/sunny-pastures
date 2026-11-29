@@ -51,7 +51,9 @@ printed. A stop below that says "end with `FACTORY stopped: <reason>`" means thi
   mentions one of those paths (a commit message, a PR body) is refused too: put the text in a file
   made with the Write tool and pass the file (`git commit -F <file>`, `gh … --body-file <file>`).
 - Nothing runs in the background, and the run never ends its turn while waiting. The one process
-  left running is the Docker daemon that `scripts/factory/stack-up.sh` starts (step 4.2).
+  left running is the Docker daemon that `scripts/factory/stack-up.sh` starts (step 4.2): this
+  command's one exception to `factory-prompt.md`'s rule against `setsid` and `&`, made inside the
+  script, never by a command the run types.
 
 ## issue <N>
 
@@ -111,7 +113,10 @@ The build (D5), in this order. Each item is one `- [ ]` in the plan comment's to
 run (its "Rules that hold for this run", "Admin decisions" and "When to stop without a PR"), except
 its hand-off: here the run pushes and opens the PR itself, through `finish.sh` (4.7). The persona
 fan-out and its merge into a go/no-go (ADR-0012, section 3) aren't built yet (#723, with #709's
-personas): the in-run review is one self-review (4.5). Any stop below: write the `Report` block, then `finish.sh stop`.
+personas): the in-run review is one self-review (4.5). Any stop below: write the `Report` block,
+then `finish.sh stop`. Until #766 lands, the self-edit guard refuses every
+`node .github/scripts/factory-route.mjs` command in a factory run (4.2, 4.4 and 4.6): that refusal
+is a stop as the rules above say, so no issue run reaches 4.7 before then.
 
 1. **The branch.** `git switch -c <N>-<slug> origin/main`, the slug two to five words of the issue's
    title in kebab case (lowercase letters, digits and hyphens). Never commit to `main`.
@@ -123,9 +128,7 @@ personas): the in-run review is one self-review (4.5). Any stop below: write the
    ```
 
    `stack-up.sh` starts the Docker daemon and `pnpm db:start` only when the route's `steps` include
-   `db:start`, and says "not needed" otherwise. A failure is a stop. Until #766 lands, the
-   self-edit guard refuses this command in a factory run: that refusal is a stop as the rules above
-   say.
+   `db:start`, and says "not needed" otherwise. A failure is a stop.
 3. **The build, test-first.** Work through the plan's todo with the `tdd` skill: the criteria are
    the scope. Commit in Conventional Commits with the issue number in the subject, each commit
    message from a file, and every commit, merges included, with the trailer the sweep reads
@@ -134,6 +137,9 @@ personas): the in-run review is one self-review (4.5). Any stop below: write the
    ```bash
    git commit -F <message-file> --trailer "Factory-Run: issue <N>"
    ```
+
+   A merge of `origin/main` carries it the same way:
+   `git merge --no-ff origin/main -m "Merge origin/main (#N)" -m "Factory-Run: issue <N>"`.
 
 4. **Every step the route requires.** On a clean tree, route the diff again (the paths are known
    now): `node .github/scripts/factory-route.mjs route`. If its `steps` now hold `db:start`, pipe it
@@ -168,13 +174,14 @@ personas): the in-run review is one self-review (4.5). Any stop below: write the
    sends `factory-done` and prints `FACTORY ready: <N>-<slug>` last. Exit 2 means it refused and
    sent nothing: fix what it names and run it again. Exit 1 means it stopped and woke the sweep:
    its last line says why. Write the `Report` block (with the PR's number from its stderr, or the
-   stop), then end with its last line.
+   stop), then end with its last line. Run it at most once after it has printed a `FACTORY` line:
+   a second run would wake the sweep twice. If the Stop hook then refuses `FACTORY ready`, end with
+   `FACTORY stopped: <the hook's reason>` as your own line, without running `finish.sh` again.
 
 ### 5. The FACTORY line
 
 The last line of your last message is the run's result, one line: the line
 `scripts/factory/finish.sh` printed last, copied as printed.
-
 
 - `FACTORY ready: <N>-<slug>` only once the branch exists, holds your commits past `origin/main`,
   the tree is clean and, in the routine (`FACTORY_RUN=1`), every step the route requires for the

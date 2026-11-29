@@ -7,10 +7,10 @@
 # `pnpm db:start` on a running stack leaves it up.
 # The daemon is the one process a run leaves running: it is started detached, its output in
 # $TMPDIR/factory-dockerd.log, and this waits until `docker info` answers.
-# Usage: scripts/factory/route.sh route | scripts/factory/stack-up.sh -
+# Usage: node .github/scripts/factory-route.mjs route | scripts/factory/stack-up.sh -
 #        scripts/factory/stack-up.sh <route-json-file>
 # The input is the JSON `factory-route.mjs route` prints; only its `steps` list is read.
-# Prints one line: what it started, or that the route needs nothing. Exit codes: 0 done or not
+# Its last line says what it started, or that the route needs nothing (`pnpm db:start` prints too). Exit codes: 0 done or not
 # needed, 1 the daemon or the stack didn't start (stderr says which), 2 not a route.
 # STACK_UP_TIMEOUT (seconds, default 60) bounds the wait for the daemon; STACK_UP_POLL the pause.
 # Tests: scripts/factory/stack-up.test.sh. Needs bash 4+ and jq.
@@ -40,6 +40,10 @@ fi
 
 if ! docker info >/dev/null 2>&1; then
   log=${TMPDIR:-/tmp}/factory-dockerd.log
+  command -v dockerd >/dev/null || {
+    echo "stack-up: no dockerd on PATH: the environment's setup script installs Docker" >&2
+    exit 1
+  }
   setsid dockerd >"$log" 2>&1 </dev/null &
   start=$SECONDS
   until docker info >/dev/null 2>&1; do

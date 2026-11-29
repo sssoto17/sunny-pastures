@@ -60,6 +60,7 @@ done
 [[ -r $body ]] || usage
 [[ $branch =~ ^$n-[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "$branch isn't a $n-<slug> branch"
 git rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse "no branch $branch"
+[[ $(git symbolic-ref -q --short HEAD) == "$branch" ]] || refuse "$branch isn't checked out here"
 [[ -z $(git status --porcelain) ]] || refuse "the tree isn't clean: commit or drop the changes"
 commits=$(git rev-list "origin/main..$branch") || refuse "can't list $branch's commits past origin/main"
 [[ -n $commits ]] || refuse "$branch has no commits past origin/main"

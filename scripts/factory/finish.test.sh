@@ -67,7 +67,8 @@ check() { # name command...
 }
 sends() { cat "$st/tokens" 2>/dev/null | grep -c " POST $R/dispatches\$"; }
 pushed() { git -C "$work/origin.git" rev-parse -q --verify "refs/heads/$BR" >/dev/null; }
-no_pr_create() { ! grep -qx create "$st/calls" 2>/dev/null && ! grep -rqs 'gh pr create' "$OPEN_PR_LOG"; }
+# Every gh call was `gh api` (the fake logs each call's arguments, then `--`): no `gh pr create`.
+no_pr_create() { test "$(grep -c -- '^--$' "$st/calls")" -eq "$(grep -cx api "$st/calls")"; }
 
 # --- go: push, open the PR through open-pr.sh, wake the sweep, end ready ----------------------
 reset
@@ -80,6 +81,12 @@ check 'open: factory-done sent exactly once' test "$(sends)" -eq 1
 check 'open: the last line is FACTORY ready' test "$last" == "FACTORY ready: $BR"
 check 'open: names the PR on stderr' grep -q '#801' <<<"$err"
 check 'open: never gh pr create' no_pr_create
+# The sweep counts the PR as the factory's by this trailer: its gather's own regex, read from it.
+gather=$here/../../.github/scripts/factory-sweep-gather.sh
+sweep_re=$(sed -n "s/^trailer='\(.*\)'$/\1/p" "$gather")
+counted() { git -C "$repo" log -1 --format=%B "$BR" | jq -Rse --arg re "$sweep_re" 'test($re)' >/dev/null; }
+check "open: the sweep's regex is found" test -n "$sweep_re"
+check "open: the sweep's regex reads the commit as the factory's" counted
 
 # A merge commit carrying the trailer counts like any other.
 reset
@@ -150,6 +157,11 @@ reset
 git -C "$repo" switch -q -c 723-empty main
 run open 723 723-empty "$work/body.md"
 refused 'no commits past origin/main'
+
+reset
+git -C "$repo" switch -q main
+run open 723 "$BR" "$work/body.md"
+refused 'another branch checked out'
 
 reset
 for args in "open 723 724-build-cycle $work/body.md" "open 723 claude/x $work/body.md" \

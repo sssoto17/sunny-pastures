@@ -69,7 +69,7 @@ check 'db:start: the daemon before the stack' test "$(grep -oE '^(dockerd|pnpm d
 check 'db:start: nothing else run through pnpm' test "$(calls pnpm)" -eq 1
 check 'db:start: says so' test "$out" == 'stack-up: Docker and the local stack are up'
 
-# The route on stdin, as `scripts/factory/route.sh route | scripts/factory/stack-up.sh -`.
+# The route on stdin, as `node .github/scripts/factory-route.mjs route | scripts/factory/stack-up.sh -`.
 reset
 route db:start
 out=$(cd "$work" && PATH="$work/bin:$PATH" bash "$script" - <"$work/route.json" 2>"$work/err")
