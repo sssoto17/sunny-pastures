@@ -253,6 +253,18 @@ ok4=$(jq -r 'has("decision") | not' <<<"$out" 2>/dev/null)
 warn4=$(jq -r '.systemMessage | test("refused this turn with no FACTORY line 3 times")' <<<"$out" 2>/dev/null)
 [[ $code -eq 0 && $ok4 == true && $warn4 == true ]] && record 'routine: the 4th turn with no line ends, with a warning' ok ||
   record 'routine: the 4th turn with no line ends, with a warning' no
+# Both kinds share one count: no line, a false ready, no line again reach MAX_REFUSALS (3), so the
+# next false ready ends the turn. One count per kind would still refuse it (ready at 2 of 3).
+mixed_noline=$(stop_input "$r605" 'Done.' "" mixed1)
+mixed_ready=$(stop_input "$r605" "$READY" "" mixed1)
+blocks 'shared count: refusal 1, no FACTORY line' "$r605" "$mixed_noline" 'no line starting' "${ROUTINE_ENV[@]}"
+blocks 'shared count: refusal 2, a false ready' "$r605" "$mixed_ready" "branch $BRANCH doesn't exist" "${ROUTINE_ENV[@]}"
+blocks 'shared count: refusal 3, no FACTORY line' "$r605" "$mixed_noline" 'no line starting' "${ROUTINE_ENV[@]}"
+run_hook "$r605" "$mixed_ready" "${ROUTINE_ENV[@]}"
+ok4=$(jq -r 'has("decision") | not' <<<"$out" 2>/dev/null)
+warn4=$(jq -r '.systemMessage | test("refused this FACTORY ready 3 times")' <<<"$out" 2>/dev/null)
+[[ $code -eq 0 && $ok4 == true && $warn4 == true ]] && record 'shared count: the 4th refusal of either kind ends the turn' ok ||
+  record 'shared count: the 4th refusal of either kind ends the turn' no
 silent 'routine: a probe run ending PROBE ok' "$r605" "$(stop_input "$r605" "Probe received.
 PROBE ok 705")" "${ROUTINE_ENV[@]}"
 silent 'routine: PROBE ok with a trailing blank line' "$r605" "$(stop_input "$r605" "PROBE ok 705

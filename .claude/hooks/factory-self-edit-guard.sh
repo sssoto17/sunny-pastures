@@ -1,28 +1,40 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016 # backticks in single quotes are message text
 # PreToolUse hook (#707; ADR-0012, D13): a factory run never edits its own command, routes, hooks,
-# personas or settings. In a factory run (FACTORY_RUN=1, the routine's environment, as
-# factory-stop-check.mjs reads it) it refuses writes to:
-# - the /factory command: .claude/commands/factory.md, .claude/commands/factory/** and the scripts
-#   it calls, scripts/factory/**;
-# - the routes: any file named factory-route.mjs (#708 picks its folder);
-# - the hooks and personas: .claude/hooks/**, .claude/agents/**;
-# - the settings that register them: .claude/settings.json and .claude/settings.local.json;
-# - a directory that holds any of these (`rm -r .claude`, `mv scripts x`, `git apply` or `patch` in
-#   the repo root, which may write anywhere in it).
-# The same paths count inside a worktree of the repo, under .claude/worktrees/<name>/ or anywhere
-# else (`git worktree add ../x`), since a run's PR from there would change them too. Writes are
-# Edit, Write, MultiEdit and NotebookEdit by their path, and the shell writes that
-# block-coordinator-work.sh finds (lib/shell-writes.sh: redirects, `tee`, `sed -i`, `perl -i`,
-# `cp`, `mv`, `install`, `ln`, `rm`, `unlink`, `touch`, `truncate`, `git apply`, `patch`), with
-# wrappers and `bash -c` strings looked through (lib/shell-lexer.sh). When in doubt it refuses: a
-# relative path after a `cd` that may not have run, a target behind a variable whose text names one
-# of these paths, a glob or brace pattern whose fixed folder is or holds one of them, and `sed -i`
-# or `perl -i` under xargs. A hard link counts as the file it names: `ln` (without -s) or `cp -l`
-# of a protected file is refused, and so is a write to any name of a protected file. Known misses,
-# held by the command's own rules and by code-owner review of the PR: writes the lib doesn't see
-# (`node -e`, `python3`, `curl -o`, `git checkout -- <path>`, `git restore`, `git stash pop`,
-# `$( … )` bodies).
+# personas or settings. The protected paths, in the repo and in any worktree of it (under
+# .claude/worktrees/<name>/ or elsewhere, `git worktree add ../x`):
+# - .claude/commands/factory.md, .claude/commands/factory/**, scripts/factory/**;
+# - any file named factory-route.mjs;
+# - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
+# - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts).
+# In a factory run (FACTORY_RUN=1) it refuses exactly:
+# 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
+# 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
+#    .claude/commands/factory, scripts/factory or factory-route.mjs, anywhere in it (quoted, in a
+#    message, in a script string), unless every simple command in it is a pure read: cat, head,
+#    tail, grep, ls, wc, diff, less (not -o/-O), rg (not --pre), git diff|log|show|status|blame
+#    (not -c, --config-env or --output), or a script under scripts/factory/ run by its path. Such a
+#    command with `$( … )`, backticks or `<( … )` is refused outright.
+# 3. A shell write, as lib/shell-writes.sh finds it (redirects, `tee`, `sed -i`, `perl -i`, `cp`,
+#    `mv`, `install`, `ln`, `link`, `rm`, `unlink`, `touch`, `truncate`, `git apply`, `patch`;
+#    through wrappers, xargs and `bash -c`), whose target resolves to a protected path: relative
+#    to the command's folder after `cd`, `..` and symlinks; `~`, $HOME, $PWD and
+#    $CLAUDE_PROJECT_DIR expanded. Also refused: a relative target after a `cd` that may not have
+#    run; a target behind another variable whose text names a protected path; a brace pattern; a
+#    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
+#    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
+#    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
+#    that is another name (hard link) of a protected file in any work tree on its file system.
+# It can't see, and leaves to the command's rules and to code-owner review of the PR:
+# - a path built at run time from pieces, or read from a file, a variable set in an earlier
+#   command, or a program's output, when the command's text never names a protected path (a script
+#   written to /tmp and run in a later call, `python3 x.py`, `cd .claude && …` writes it can't
+#   follow);
+# - a symlink or hard link the text doesn't name, used by a program (`python3 -c` on
+#   apps/link/x where apps/link points into .claude/hooks);
+# - git commands that change protected files without naming them: switch, checkout <branch>,
+#   merge, rebase, reset, cherry-pick, stash pop;
+# - a recursive copy whose tree lands on an existing hard link below the target folder.
 # Only FACTORY_RUN=1 turns it on: today's factory.yml may edit .claude/ and holds the PR for the
 # admin (.github/factory-prompt.md), and attended and lane sessions, local or cloud, get no output.
 # Exit 2 blocks the tool call and stderr goes back to the session. Reads the raw hook JSON on stdin
@@ -61,7 +73,8 @@ deny() { # what path
 Blocked: a factory run never edits its own command, routes, hooks, personas or settings
 (ADR-0012, D13): $1 on $2.
 They change only in a PR made outside a run, which the admin reviews. Don't work around this
-refusal with another tool. If the issue can't be done without this change, stop: end with
+refusal with another tool. If the issue can't be done without this change, stop: write the
+plan comment's \`Report\` block if it exists (/factory, step 3), then end with
 \`FACTORY stopped: needs a change to $2, which a factory run doesn't make (D13)\`.
 EOF
   exit 2
@@ -180,6 +193,9 @@ check_write() {
 # now, and each new name in a folder that its folder part matches, symlinks and `..` resolved.
 check_pattern() {
   local lit=${1%%[][*?]*} m
+  # `**` recurses in zsh and under bash's globstar, not in compgen: it can't stand in for the shell
+  # that runs the command. (A `( … )` qualifier never gets here: the lexer splits the word at `(`.)
+  [[ $1 == *'**'* ]] && deny "$2" "$1, a pattern with \`**\`, which shells expand differently"
   lit=${lit%/*}
   real_path "${lit:-/}"
   if repo_rel "$REPLY" && protected "$REPLY"; then
@@ -197,18 +213,53 @@ write_unknown() { deny "$1" "files it can't name"; }
 # Called by check_writes for a source $1 that $2 hard-links: the new name would edit it in place.
 check_link_source() { check_write "$1" "$2 (a hard link)"; }
 
-check_command() { check_writes "$@"; }
+# Is simple command "$@" (its name in $name) a pure read: it reads files and prints, and has no
+# option that writes a file or runs a command? The run's own scripts (scripts/factory/<name>, run
+# by their path) count too: the run calls them, and the guard keeps them from being changed.
+pure_read() {
+  case $name in
+    cat | head | tail | grep | ls | wc | diff) return 0 ;;
+    less) [[ ! " $* " =~ \ (-[A-Za-z]*[oO]|--log-file|--LOG-FILE) ]] ;; # -o/-O write a log file
+    rg) [[ " $* " != *' --pre'* ]] ;; # --pre runs a command on each file
+    git)
+      # -c/--config-env can run a command (core.fsmonitor); --output writes a file.
+      [[ " $* " == *' -c '* || " $* " == *' --config-env'* || " $* " == *' --output'* ]] && return 1
+      gdir=$here
+      parse_git_args "${@:2}"
+      [[ $git_sub =~ ^(diff|log|show|status|blame)$ ]]
+      ;;
+    *) [[ $1 =~ ^(\./|$root/)?scripts/factory/[A-Za-z0-9_.-]+$ ]] ;;
+  esac
+}
+
+# Every simple command: its writes are checked; the first that isn't a pure read is kept, for the
+# text rule below.
+not_read=''
+check_command() {
+  check_writes "$@"
+  [[ -n $not_read ]] || pure_read "$@" || not_read=$name
+}
+
+# The protected paths as text: any command whose text names one must be a pure read (#742 review).
+named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
 
 case $tool in
   Bash)
     command=$(json_field command) || exit 0
-    # Nothing that writes: skip the lexer. Only for unquoted text, as in block-coordinator-work.sh.
-    if [[ ! $command =~ [\'\"\\] &&
+    named=''
+    if [[ $command =~ $named_re ]]; then
+      named=${BASH_REMATCH[0]}
+      # A substitution's output is a path or a command the hook can't read from the text.
+      [[ $command == *'$('* || $command == *'`'* || $command == *'<('* || $command == *'>('* ]] &&
+        deny 'a command with a substitution (`$( … )`, backticks or `<( … )`)' "$named"
+    elif [[ ! $command =~ [\'\"\\] &&
       ! $command =~ (git|\>|tee|sed|perl|cp|mv|install|ln|link|rm|touch|truncate|patch|sh) ]]; then
+      # Nothing that writes: skip the lexer. Only for unquoted text, as in block-coordinator-work.sh.
       exit 0
     fi
     lex_command "$command"
     walk_commands "$cwd"
+    [[ -n $named && -n $not_read ]] && deny "\`$not_read\`, which isn't a pure read, in a command that names" "$named"
     ;;
   Edit | Write | MultiEdit | NotebookEdit)
     path=$(json_field file_path) || path=$(json_field notebook_path) || exit 0

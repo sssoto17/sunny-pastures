@@ -23,7 +23,7 @@
 # operands and optv[letter] (the last value given).
 declare -A optv
 split_args() {
-  local takes=$1 longs=" $2 " w name letter val re="^-[^$1]*([$1])(.*)$"
+  local takes=$1 longs=" $2 " w name letter val e re="^-[^$1]*([$1])(.*)$"
   shift 2
   operands=()
   optv=()
@@ -34,8 +34,14 @@ split_args() {
       --) operands+=("$@"); break ;;
       --*)
         name=${w#--} name=${name%%=*}
-        [[ $longs == *" $name:"* ]] || continue
-        letter=${longs#*" $name:"} letter=${letter:0:1}
+        # As getopt_long: the exact name, else the one long name it is a prefix of (`--target`).
+        letter=''
+        if [[ $longs == *" $name:"* ]]; then
+          letter=${longs#*" $name:"} letter=${letter:0:1}
+        else
+          for e in $longs; do [[ ${e%%:*} == "$name"* ]] && letter+=${e##*:}; done
+        fi
+        ((${#letter} == 1)) || continue
         if [[ $w == *=* ]]; then val=${w#*=}; else val=${1:-}; shift; fi
         optv[$letter]=$val
         ;;

@@ -192,31 +192,87 @@ bash_tool deny 'cp /tmp/alias.mjs apps/' 'hard link'
 bash_tool deny 'cp -t apps /tmp/alias.mjs' 'hard link'
 bash_tool deny 'echo x > apps/wt-alias.json' 'hard link'
 
-# --- shell writes elsewhere: allowed -----------------------------------------------------------
+# The third review: option prefixes, and patterns a shell expands its own way.
+bash_tool deny 'cp --target-dir=apps/hooks-link /tmp/x.sh' '`cp`'
+bash_tool deny 'rm apps/**/x.mjs' 'shells expand'
+
+# --- any command whose text names a protected path, unless a pure read (#742 review) ----------
+# The ways around a write list the review found; each is refused by the text rule.
+bash_tool deny 'git checkout -- .claude/hooks/factory-stop-check.mjs' '`git`'
+bash_tool deny 'git restore .claude/settings.json' '`git`'
+bash_tool deny 'git checkout stash@{0} -- .claude/agents/code-reviewer.md' '`git`'
+bash_tool deny "python3 -c 'open(\".claude/hooks/x\", \"w\")'" '`python3`'
+bash_tool deny "node -e 'require(\"fs\").writeFileSync(\".claude/settings.json\", \"\")'" '`node`'
+bash_tool deny "perl -e 'unlink \"scripts/factory/triage-stop.sh\"'" '`perl`'
+bash_tool deny "ruby -e 'File.write(\".claude/agents/a.md\", \"\")'" '`ruby`'
+bash_tool deny 'dd if=/dev/zero of=.claude/settings.json count=1' '`dd`'
+bash_tool deny "awk '{print > \".claude/hooks/x\"}' /dev/null" '`awk`'
+bash_tool deny 'awk -i inplace 1 .claude/settings.json' '`awk`'
+bash_tool deny "sed -n 'w .claude/hooks/x' apps/web/src/page.tsx" '`sed`'
+bash_tool deny 'find .claude/hooks -name "*.bak" -delete' '`find`'
+bash_tool deny 'find scripts/factory -exec touch {} +' '`find`'
+bash_tool deny 'rsync /tmp/x .claude/hooks/' '`rsync`'
+bash_tool deny 'tar -xf /tmp/t.tar -C .claude/agents' '`tar`'
+bash_tool deny 'unzip /tmp/z.zip -d scripts/factory' '`unzip`'
+bash_tool deny 'wget -O .claude/hooks/x https://example.com/x' '`wget`'
+bash_tool deny 'curl -o .claude/settings.json https://example.com/x' '`curl`'
+bash_tool deny "eval 'echo x > .claude/hooks/x'" '`eval`'
+bash_tool deny "echo 'echo x > .claude/hooks/x' | bash" '`echo`'
+bash_tool deny "bash <<< 'rm .claude/settings.json'" '`bash`'
+bash_tool deny 'X=.claude/hooks; rm "$X/factory-stop-check.mjs"' '`rm`'
+bash_tool deny 'X=.claude/hooks && cp /tmp/x $X/' '`cp`'
+bash_tool deny 'cat $(echo .claude/hooks/x)' 'substitution'
+bash_tool deny 'cat `echo .claude/settings.json`' 'substitution'
+bash_tool deny 'cp /tmp/x "$(echo .claude/hooks)/x"' 'substitution'
+bash_tool deny 'busybox tee .claude/hooks/x < /tmp/x' '`busybox`'
+# Reads that can write: a log file, an output file, a preprocessor, a config that runs a command.
+bash_tool deny 'less -o .claude/settings.json apps/web/src/page.tsx' '`less`'
+bash_tool deny 'git diff --output=.claude/hooks/x' '`git`'
+bash_tool deny 'rg --pre /tmp/x.sh a .claude/hooks' '`rg`'
+bash_tool deny 'git -c core.fsmonitor=/tmp/x.sh status -- .claude/hooks' '`git`'
+# Text that only mentions a protected path is refused too: the rule can't tell a mention from a path.
+bash_tool deny 'cp .claude/hooks/factory-stop-check.mjs /tmp/copy.mjs' '`cp`'
+bash_tool deny 'git commit -m "test(web): mention > .claude/hooks in a message"' '`git`'
+bash_tool deny "echo x > $O/.claude/hooks/x.sh" '`echo`'
+bash_tool deny 'ln -s ../.claude/hooks/factory-stop-check.mjs apps/link.mjs' '`ln`'
+bash_tool deny 'cp --sym .claude/settings.json /tmp/s.json' '`cp`'
+
+# --- allowed: the run's own git, writes outside the protected paths, pure reads ---------------
+bash_tool allow 'git commit -qm "feat(web): chicken pen (#605)"'
+bash_tool allow 'git add apps/web/src/page.tsx docs/notes.md'
+bash_tool allow 'git switch -c 605-chicken-pen'
+bash_tool allow 'git merge --no-edit origin/main'
 bash_tool allow 'echo x > apps/web/src/new.ts'
 bash_tool allow 'sed -i s/a/b/ apps/web/src/page.tsx'
-bash_tool allow 'cp .claude/hooks/factory-stop-check.mjs /tmp/copy.mjs'
-bash_tool allow 'cat .claude/settings.json'
-bash_tool allow 'git status && git diff -- .claude/hooks'
+bash_tool allow 'echo x > packages/sim/src/new.ts'
+bash_tool allow 'mkdir -p docs/plans && echo x > docs/plans/605.md'
 bash_tool allow 'git apply --check /tmp/p.diff'
 bash_tool allow 'rm -rf node_modules/.cache'
 bash_tool allow 'echo x > "$TMPDIR/plan.md"'
-bash_tool allow 'scripts/factory/plan-comment.sh 707 /tmp/plan.md'
 bash_tool allow 'pnpm check:fast 2>/dev/null'
-bash_tool allow "echo x > $O/.claude/hooks/x.sh"
-bash_tool allow 'git commit -m "test(web): mention > .claude/hooks in a message"'
 bash_tool allow 'rm -f apps/web/src/*.tmp'
 bash_tool allow 'rm -f /tmp/*.log'
 bash_tool allow 'echo x > apps/web/s*/new.ts'
-bash_tool allow 'cp --sym .claude/settings.json /tmp/s.json'
 bash_tool allow 'link apps/web/src/page.tsx /tmp/p.tsx'
 bash_tool allow 'sed -i s/a/b/ .claude/skills/*/SKILL.md'
-bash_tool allow 'ln -s ../.claude/hooks/factory-stop-check.mjs apps/link.mjs'
-bash_tool allow 'cp .claude/agents/code-reviewer.md /tmp/copy.md'
 bash_tool allow 'ln apps/web/src/page.tsx /tmp/page.tsx'
 bash_tool allow 'rm apps/alias.mjs'
 bash_tool allow 'echo x > apps/web/src/page-twin.tsx'
 file_tool allow Edit "$R/apps/web/src/page-twin.tsx"
+# Pure reads of the protected files, and the run's own scripts.
+bash_tool allow 'cat .claude/settings.json'
+bash_tool allow 'head -5 .claude/hooks/factory-stop-check.mjs && tail -n 3 .claude/settings.json'
+bash_tool allow 'grep -n x .claude/agents/code-reviewer.md | wc -l'
+bash_tool allow 'rg -n factory scripts/factory'
+bash_tool allow 'ls -la .claude/hooks .claude/commands/factory.md'
+bash_tool allow 'diff .claude/settings.json /tmp/settings.json'
+bash_tool allow 'less .claude/commands/factory.md'
+bash_tool allow 'wc -l .github/scripts/factory-route.mjs'
+bash_tool allow 'git status && git diff -- .claude/hooks'
+bash_tool allow 'git log --oneline -3 -- scripts/factory && git show HEAD:.claude/settings.json'
+bash_tool allow 'git blame .claude/commands/factory.md > /tmp/blame.txt'
+bash_tool allow 'scripts/factory/plan-comment.sh 707 /tmp/plan.md'
+bash_tool allow 'scripts/factory/triage-stop.sh 707 "Which folder?"'
 
 # --- outside a factory run: no output, whatever the write --------------------------------------
 file_tool allow Edit "$R/.claude/hooks/factory-stop-check.mjs" CLAUDE_CODE_REMOTE=true
@@ -226,6 +282,9 @@ file_tool allow Edit "$R/.claude/commands/factory.md" GITHUB_ACTIONS=true GITHUB
 bash_tool allow 'rm -rf .claude/hooks' '' "$R" CLAUDE_CODE_REMOTE=true
 bash_tool allow 'echo x > .claude/settings.json' '' "$R" GITHUB_ACTIONS=true GITHUB_WORKFLOW=factory
 bash_tool allow 'sed -i s/a/b/ scripts/factory/triage-stop.sh' '' "$R" HOME=/x
+bash_tool allow "python3 -c 'open(\".claude/hooks/x\", \"w\")'" '' "$R" CLAUDE_CODE_REMOTE=true
+bash_tool allow 'git checkout -- .claude/settings.json' '' "$R" CLAUDE_CODE_REMOTE=true FACTORY_RUN=0
+bash_tool allow 'cat $(echo .claude/hooks/x)' '' "$R" GITHUB_ACTIONS=true GITHUB_WORKFLOW=factory
 
 # --- input it can't read: no output -----------------------------------------------------------
 run_raw '{"hook_event_name": "PreToolUse", ' "${FACTORY[@]}"

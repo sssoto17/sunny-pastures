@@ -151,21 +151,39 @@ and go ahead either way, as the build tickets under #58.
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
 - The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`
-  hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`,
-  refuses the file tools and the common shell writes (as `block-coordinator-work.sh` finds them,
-  through the shared `lib/shell-writes.sh`) on `.claude/commands/factory.md`, `scripts/factory/**`,
-  any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**`, `.claude/settings.json` and
-  `.claude/settings.local.json`, in the repo and in its worktrees. A glob or brace pattern whose
-  fixed folder is or holds one of these paths counts as that path, and so does any hard link to one
-  of them, made in the run or before (`check_link_source`, an optional callback the coordinator
-  guard doesn't define). Writes it can't see (`node -e`, `python3`) are left to the command's rules
-  and code-owner review. Pattern: a **path denylist guard** over a shared write detector, a callback
-  seam (`check_writes` calls each hook's `check_write`), so the coordinator guard and this one name
-  only which paths they refuse. Alternatives considered: `permissions.deny` rules in
-  `.claude/settings.json` (they apply to every session, not only a factory run, and match a shell
-  write only by its command text); a copy of the coordinator hook's write matching (two copies
-  drift, `code-style.md`, "Shared logic"); and waiting for ADR-0008's parser (the factory would run
-  unguarded until it lands).
+  hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`
+  (silent under `factory.yml` and in every other session). The protected paths, in the repo and in
+  any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
+  `scripts/factory/**`, any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**`,
+  `.claude/settings.json`, `.claude/settings.local.json`, and a folder that holds any of them. It
+  refuses exactly (the hook's header is the full list):
+  1. the file tools on a protected path, after symlinks and `..`;
+  2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
+     `.claude/commands/factory`, `scripts/factory` or `factory-route.mjs` anywhere, unless every
+     simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`, `less`
+     without `-o`/`-O`, `rg` without `--pre`, `git diff|log|show|status|blame` without
+     `-c`/`--output`, or a `scripts/factory/` script run by its path), and outright when such a
+     command holds `$( … )`, backticks or `<( … )` (#742 review: interpreters, `dd`, `awk`,
+     `find -delete`, `rsync`, `tar -C`, `curl -o`, `git checkout`/`restore`, `eval`, `| bash` and
+     the like);
+  3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
+     does) whose target resolves to a protected path, including a target after a `cd` that may not
+     have run, a brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs,
+     a hard link of a protected file (`check_link_source`, an optional callback the coordinator
+     guard doesn't define), and a write to any other hard-linked name of one.
+
+  It can't see a path built at run time when the command's text never names one (a script written in
+  one call and run in the next, a variable set in an earlier call), a link the text doesn't name
+  used by a program, git commands that change protected files without naming them (`switch`,
+  `merge`, `reset`, `stash pop`), and a recursive copy onto an existing hard link: those are left to
+  the command's rules and code-owner review of the PR. Pattern: a **path denylist guard** over a
+  shared write detector, a callback seam (`check_writes` calls each hook's `check_write`), so the
+  coordinator guard and this one name only which paths they refuse. Alternatives considered:
+  `permissions.deny` rules in `.claude/settings.json` (they apply to every session, not only a
+  factory run, and match a shell write only by its command text); a copy of the coordinator hook's
+  write matching (two copies drift, `code-style.md`, "Shared logic"); and waiting for ADR-0008's
+  parser (the factory would run unguarded until it lands).
+
 - The metric: admin touches per merged factory PR.
 
 ## 6. Identity: amends ADR-0002 (#705, "Runtime and trigger", the Identity item; untagged)
