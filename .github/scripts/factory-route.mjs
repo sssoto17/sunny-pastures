@@ -11,9 +11,9 @@
 // labels' rows. Globs, written as regexes below:
 // - code: any path that isn't docs; no path and no label at all also routes here (more steps
 //   rather than fewer)
-// - docs: `**/*.md`, except under `.claude/`, `.agents/` and `.github/`, which steer agents and CI
-//   and count as code. Any Markdown, not only a docs-only diff, adds `format:md` (check:fast's
-//   format:check reads no Markdown)
+// - docs: `**/*.md`. Any Markdown, not only a docs-only diff, adds `format:md` (check:fast's
+//   format:check reads no Markdown; format:md checks every .md). Markdown under `.claude/`,
+//   `.agents/` and `.github/` steers agents and CI, so it takes the code row as well
 // - sim: `packages/sim/**`
 // - ui: area:ui's globs in .github/labeler.yml: `apps/web/*`, `apps/web/!(src)/**`,
 //   `apps/web/src/*` and `apps/web/src/!(server)/**` but no `route.*` file
@@ -110,7 +110,8 @@ const LABEL_ROWS = {
 	"area:ci-cd": ["code", "ci"],
 	"area:tools": ["code", "ci"],
 };
-const isDoc = (path) => /\.md$/i.test(path) && !/^\.(?:claude|agents|github)\//.test(path);
+const isMarkdown = (path) => /\.md$/i.test(path);
+const isSteering = (path) => /^\.(?:claude|agents|github)\//.test(path);
 
 /**
  * The route: `{ rows, steps, personas }`, each in a fixed order. Throws on a mode it doesn't know,
@@ -122,7 +123,8 @@ export function route({ mode = "issue", labels = [], paths = [] }) {
 
 	const rows = new Set(labels.flatMap((l) => LABEL_ROWS[l] ?? []));
 	for (const path of paths) {
-		rows.add(isDoc(path) ? "docs" : "code");
+		if (isMarkdown(path)) rows.add("docs");
+		if (!isMarkdown(path) || isSteering(path)) rows.add("code");
 		for (const [row, re] of PATH_ROWS) if (re.test(path)) rows.add(row);
 	}
 	if (rows.size === 0) rows.add("code");

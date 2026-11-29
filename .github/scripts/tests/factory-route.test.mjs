@@ -73,8 +73,11 @@ describe("route: which paths a row takes", () => {
 		["apps/web/drizzle.config.json", ["code", "ui", "server"]],
 		[".github/workflows/ci.yml", ["code", "ci"]],
 		[".claude/hooks/factory-stop-check.mjs", ["code", "ci"]],
-		[".github/factory-prompt.md", ["code", "ci"]],
-		[".claude/commands/factory.md", ["code"]],
+		// Steering Markdown is code, and Markdown all the same: format:md checks every .md.
+		[".github/factory-prompt.md", ["code", "docs", "ci"]],
+		[".claude/commands/factory.md", ["code", "docs"]],
+		[".agents/skills/tdd/SKILL.md", ["code", "docs"]],
+		[".claude/settings.json", ["code"]],
 		["packages/sim/README.md", ["docs", "sim"]],
 	])("%s routes to %j", (path, rows) => {
 		expect(at([path]).rows).toEqual(rows);
