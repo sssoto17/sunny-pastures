@@ -10,8 +10,8 @@
 # never runs the job (`branches:` and the `if:`). Only this repository's issues are closed.
 # `pull_request`, not `pull_request_target`: a merged PR's run is main's copy of this file (the
 # merge commit), and a PR from this repository gets the `permissions:` below (the `if:` skips a
-# fork's PR, whose token is read-only). No checkout, action or secret; the PR number reaches the
-# shell only through `env:` and is checked to be digits.
+# fork's PR, whose token is read-only). The close job has no checkout, action or secret; the PR
+# number reaches the shell only through `env:` and is checked to be digits.
 # GitHub starts no workflow run for an event the job's GITHUB_TOKEN causes, so a close here never
 # fires issue-closed.yml (#750). The `unticked` job runs that workflow's script on each issue this
 # job closed instead, so a backstop-closed issue gets the same unticked-box comment. It checks out

@@ -772,20 +772,23 @@ which secret", below).
     before it reads, so a close GitHub makes just after the merge reads as closed rather than
     drawing a second close and a wrong comment. It never reads the body, title or branch, so
     `Part of #N` and other mentions, which GitHub doesn't resolve, do nothing, and a stack part
-    merged into another part's branch never runs it. Its token holds `issues: write` and
+    merged into another part's branch never runs it. Its close job's token holds `issues: write` and
     `pull-requests: read` alone, with no checkout, action or secret. It is `pull_request`, not
     `pull_request_target`: a merged PR's run reads the workflow from the merge commit on `main`, the
     PR is from this repository (forks are skipped, and get a read-only token), and the App's merge,
     not `GITHUB_TOKEN`'s, starts the run. Its closes are `GITHUB_TOKEN`'s, so they start no
-    `issues: closed` run: `issue-closed.yml`'s unticked-box comment doesn't run for an issue it
-    closes. #750 is the follow-up; #749 checks the backstop live. _Pattern:_ a reconciler (compare
-    the state GitHub should have reached with the one it has, and fix only the difference).
-    _Alternatives:_ a job in `board.yml` (rejected: that file runs on `pull_request_target` and its
-    jobs hold the Project token's environment; a separate file keeps the write token away from
-    both); giving the reviewer App Issues write (not done here: the cause is unconfirmed, it widens
-    the App that approves, and it is the admin's App setting; the backstop works whichever way the
-    cause turns out); parsing the body's `Closes #N` (rejected: the body is the PR's text, and
-    GitHub's own resolution already applies the default-branch and same-repository rules).
+    `issues: closed` run, so a second job, `unticked`, runs `issue-closed.yml`'s script on each
+    issue the close job closed and posts the same unticked-box comment (#750). It checks out
+    `.github/scripts` with `contents: read` and `issues: write`, and reads no PR. A token whose
+    events start workflows (an App token) was the alternative, rejected: it would put a secret in
+    the job. #749 checks the backstop live. _Pattern:_ a reconciler (compare the state GitHub should
+    have reached with the one it has, and fix only the difference). _Alternatives:_ a job in
+    `board.yml` (rejected: that file runs on `pull_request_target` and its jobs hold the Project
+    token's environment; a separate file keeps the write token away from both); giving the reviewer
+    App Issues write (not done here: the cause is unconfirmed, it widens the App that approves, and
+    it is the admin's App setting; the backstop works whichever way the cause turns out); parsing
+    the body's `Closes #N` (rejected: the body is the PR's text, and GitHub's own resolution already
+    applies the default-branch and same-repository rules).
 - **No subprocess env scrub here (#454).** `factory.yml` sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`,
   which needs bubblewrap installed and smoke-tested first. The reviewer's Claude step doesn't: its
   Claude has no Bash, no hooks (`--setting-sources user`), no MCP servers and `Read(//proc/**)`
