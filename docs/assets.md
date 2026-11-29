@@ -70,5 +70,3 @@ page that day, except where marked.
   verified.
 - **Credits.** Add every pack that ships to `CREDITS.md` with its author, link and licence. CC-BY
   packs require it; CC0 packs get a line anyway so the report's source list is complete.
-
-<!-- Throwaway line for #567, part 1 (not code-owned): revert it after the stack merges. -->
