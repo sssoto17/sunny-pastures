@@ -17,7 +17,7 @@ OWNER=sssoto17
 REPO=sunny-pastures
 TZONE=Europe/Copenhagen
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# PROJECT_API, PROJECT_NUMBER, PROJECT_JQ_DEFS, PROJECT_SKIPPED, project_refused.
+# PROJECT_NUMBER, PROJECT_SKIPPED, PROJECT_REFUSED_WHY, project_read.
 # shellcheck source=scripts/lib/project-rest.sh
 . "$script_dir/lib/project-rest.sh"
 
@@ -101,46 +101,35 @@ add_section() { # name lines -> "== name", then the lines; an empty section is j
 }
 
 # --- the board ----------------------------------------------------------------------------------
-# Read through the REST Projects API: the fields first (the ids of the five it uses, and each Week
-# iteration's start and length), then every item with those fields, paginated. Any other field
-# (Mode and Track until the admin deletes them, #621) is never asked for. One row per item,
-# tab-separated: number, type (Issue/PullRequest/DraftIssue), status, priority, size, week title,
-# week start, week duration, title; "-" for a missing field. An item's iteration value carries its
-# title; its start and length come from the field's iterations when the value lacks them.
-FIELDS_FILTER="$PROJECT_JQ_DEFS"'
-  (["ids", ([.[] | select(.name | IN("Title", "Status", "Priority", "Size", "Week")) | .id]
-    | map(tostring) | join(","))] | @tsv),
-  (.[] | select(.name == "Week") | (.configuration.iterations // []) + (.configuration.completed_iterations // [])
-    | .[] | ["iteration", (.title | txt), .start_date, .duration] | @tsv)'
-BOARD_FILTER="$PROJECT_JQ_DEFS"'
-  .[] | ([.fields[]? | select(.name == "Week") | .value] | first) as $w
+# Read through the one Project reader (project_read in scripts/lib/project-rest.sh): the five
+# fields it uses (and each Week iteration's start and length, from the fields), then every item
+# with those fields, paginated. Any other field (Mode and Track until the admin deletes them,
+# #621) is never asked for. One row per item, tab-separated: number, type
+# (Issue/PullRequest/DraftIssue), status, priority, size, week title, week start, week duration,
+# title; "-" for a missing field. An item's iteration value carries its title; its start and
+# length come from the field's iterations when the value lacks them.
+FIELDS_FILTER='.[] | select(.name == "Week") | iterations | ["iteration", (.title | txt), .start_date, .duration] | @tsv'
+# shellcheck disable=SC2016 # a jq program, not shell
+BOARD_FILTER='.[] | ([.fields[]? | select(.name == "Week") | .value] | first) as $w
   | [(.content.number // "-"), (.content_type // "-"),
     (fv("Status") // "-"), (fv("Priority") // "-"), (fv("Size") // "-"),
     (if $w then ($w.title | txt) else "-" end), ($w.start_date // "-"), ($w.duration // "-"),
     (fv("Title") // .content.title // "-")] | @tsv'
 board_ok=1
-err_file=$(mktemp "${TMPDIR:-/tmp}/today-gather.XXXXXX")
-trap 'rm -f "$err_file"' EXIT
 declare -A iter_start=() iter_days=()
-rows=""
-if ! fields=$(gh api "$PROJECT_API/fields?per_page=100" --jq "$FIELDS_FILTER" 2>"$err_file"); then
-  cat "$err_file" >&2
-  project_refused "$err_file" ||
-    die 3 "could not read Project $PROJECT_NUMBER from GitHub (see gh's error above)"
+read_code=0
+project_read "$FIELDS_FILTER" "$BOARD_FILTER" Title Status Priority Size Week || read_code=$?
+if ((read_code == PROJECT_SKIPPED)); then
   board_ok=0
+elif ((read_code)); then
+  [[ $project_failed != names ]] ||
+    die 3 "unexpected fields of Project $PROJECT_NUMBER from GitHub, has the API changed? $project_ids"
+  die 3 "could not read Project $PROJECT_NUMBER from GitHub (see gh's error above)"
 fi
-if ((board_ok)); then
-  ids=""
-  while IFS=$'\t' read -r kind a b c; do
-    case $kind in
-      ids) ids=$a ;;
-      iteration) iter_start[$a]=$b iter_days[$a]=$c ;;
-    esac
-  done <<<"$fields"
-  [[ $ids =~ ^[0-9]+(,[0-9]+)*$ ]] || die 3 "unexpected fields of Project $PROJECT_NUMBER from GitHub, has the API changed? $ids"
-  rows=$(gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" --jq "$BOARD_FILTER") ||
-    die 3 "could not read Project $PROJECT_NUMBER from GitHub (see gh's error above)"
-fi
+while IFS=$'\t' read -r kind a b c; do
+  [[ $kind == iteration ]] && iter_start[$a]=$b iter_days[$a]=$c
+done <<<"$project_fields"
+rows=$project_rows
 
 # Parsed once into parallel arrays (item_*), one entry per board item, after checking the shape.
 item_number=() item_type=() item_status=() item_priority=() item_size=()
