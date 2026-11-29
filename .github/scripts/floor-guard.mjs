@@ -526,48 +526,74 @@ const withoutFormatting = (f, mergeBase) => {
 // After these, a `/` opens a regex literal; after anything else it's a division.
 const REGEX_BEFORE =
 	/^$|^[(,=:[!&|?{};]$|^(return|typeof|case|do|else|in|of|void|yield|await|delete|throw|new)$/;
-// The block comments in a file's code, as [first line, last line], skipping strings, templates,
-// regex literals and line comments; null when it can't tell where one starts or ends.
-const blockComments = (text) => {
-	const spans = [];
-	const breaks = (from, to) => text.slice(from, to).split("\n").length - 1;
-	let line = 1;
+// The comments in a file's code, as { start, end, block } character ranges, skipping strings,
+// templates and regex literals; null when it can't tell where one starts or ends.
+const commentRanges = (text) => {
+	const ranges = [];
 	let prev = ""; // the last word or character of code, to tell a regex literal from a division
 	for (let i = 0; i < text.length;) {
-		const c = text[i];
-		if (/\s/.test(c)) {
-			if (c === "\n") line++;
-			i++;
-		} else if (c === "/" && text[i + 1] === "/") {
-			const end = text.indexOf("\n", i);
-			i = end === -1 ? text.length : end;
-		} else if (c === "/" && text[i + 1] === "*") {
-			const end = text.indexOf("*/", i + 2);
-			if (end === -1) return null;
-			spans.push([line, line + breaks(i, end)]);
-			line += breaks(i, end);
-			i = end + 2;
-		} else if (c === "'" || c === '"' || c === "`") {
-			const end = stringEnd(text, i);
-			if (end === -1) return null;
-			line += breaks(i, end);
-			prev = c;
-			i = end;
-		} else if (/[\w$]/.test(c)) {
-			const word = /^[\w$]+/.exec(text.slice(i))[0];
-			prev = word;
-			i += word.length;
-		} else if (c === "/" && REGEX_BEFORE.test(prev)) {
-			const regex = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*/.exec(text.slice(i));
-			if (!regex) return null;
-			prev = "/";
-			i += regex[0].length;
-		} else {
-			prev = c;
-			i++;
+		const comment = commentAt(text, i);
+		if (comment === null) return null;
+		if (comment) {
+			ranges.push(comment);
+			i = comment.end;
+			continue;
 		}
+		const token = tokenAt(text, i, prev);
+		if (token === null) return null;
+		({ end: i, prev } = token);
 	}
-	return spans;
+	return ranges;
+};
+// The comment that starts at `i`: a range, undefined when none starts there, null when a block
+// comment never ends.
+const commentAt = (text, i) => {
+	if (text[i] !== "/" || (text[i + 1] !== "/" && text[i + 1] !== "*")) return undefined;
+	if (text[i + 1] === "/") {
+		const nl = text.indexOf("\n", i);
+		return { start: i, end: nl === -1 ? text.length : nl, block: false };
+	}
+	const close = text.indexOf("*/", i + 2);
+	return close === -1 ? null : { start: i, end: close + 2, block: true };
+};
+// The code token at `i` (a string, template, regex literal, word or character): where it ends and
+// what `prev` becomes, or null when it can't tell where it ends. Whitespace keeps `prev`.
+const tokenAt = (text, i, prev) => {
+	const c = text[i];
+	if (/\s/.test(c)) return { end: i + 1, prev };
+	if (c === "'" || c === '"' || c === "`") {
+		const end = stringEnd(text, i);
+		return end === -1 ? null : { end, prev: c };
+	}
+	if (/[\w$]/.test(c)) {
+		const word = /^[\w$]+/.exec(text.slice(i))[0];
+		return { end: i + word.length, prev: word };
+	}
+	if (c === "/" && REGEX_BEFORE.test(prev)) {
+		const regex = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*/.exec(text.slice(i));
+		return regex ? { end: i + regex[0].length, prev: "/" } : null;
+	}
+	return { end: i + 1, prev: c };
+};
+// The block comments in a file's code, as [first line, last line]; null when it can't be scanned.
+const blockComments = (text) => {
+	const ranges = commentRanges(text);
+	if (ranges === null) return null;
+	const lineAt = (at) => text.slice(0, at).split("\n").length;
+	return ranges.filter((r) => r.block).map((r) => [lineAt(r.start), lineAt(r.end)]);
+};
+// A file's lines with every comment blanked out and strings kept (#531), so an assertion turned
+// into a comment stops counting; null when the file can't be scanned.
+const codeLines = (text) => {
+	const ranges = commentRanges(text);
+	if (ranges === null) return null;
+	let out = "";
+	let at = 0;
+	for (const r of ranges) {
+		out += text.slice(at, r.start) + text.slice(r.start, r.end).replace(/[^\n]/g, " ");
+		at = r.end;
+	}
+	return (out + text.slice(at)).split("\n");
 };
 // Second comment on #135 (review of #141): `/*` and `*/` added around lines the PR didn't touch
 // switch a guarded config's rules or entries off without removing a line. A block comment that
@@ -1732,8 +1758,14 @@ export const guard = (changes, { mergeBase, today, constraintsNow, dependabot = 
 			if (isTest(f.path) && SKIPS.test(text)) weak("test-made-easier", f.path, line);
 		}
 		if (isTest(f.path)) {
-			const count = (ls) => ls.reduce((n, l) => n + (l.text.match(ASSERTIONS)?.length ?? 0), 0);
-			if (count(f.removed) > count(f.added))
+			// The removed side counts every line as written, comments and strings too, so the guard
+			// catches all it did before; the added side counts code only, so an assertion turned into
+			// a comment no longer stands in for itself (#531). A file that can't be scanned counts as
+			// written.
+			const count = (ls, code) =>
+				ls.reduce((n, l) => n + ((code?.[l.line - 1] ?? l.text).match(ASSERTIONS)?.length ?? 0), 0);
+			const code = codeLines(readFileSync(f.path, "utf8"));
+			if (count(f.removed) > count(f.added, code))
 				weak(
 					"assertion-removed",
 					f.path,
