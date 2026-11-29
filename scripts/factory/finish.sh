@@ -5,14 +5,19 @@
 #     checks the branch, pushes it, opens its PR through scripts/open-pr.sh, so it opens as
 #     sunny-factory[bot] (never `gh pr create`), sends factory-done and prints
 #     `FACTORY ready: <N>-<slug>`.
-#   finish.sh stop <reason> | finish.sh stop --reason-file <path>
+#     It refuses a branch over the split size (split-size.sh, CONSTRAINTS.md "Split size"; #783):
+#     a run opens no PR over it, it stops with --push.
+#   finish.sh stop <reason> | finish.sh stop --reason-file <path>   [--push <N>-<slug>]
 #     sends factory-done and prints `FACTORY stopped: <reason>`: the triage stop and every other.
+#     --push first checks the branch as open does and pushes it, with no PR, for an attended
+#     split (#783); a failed push still ends stopped, exit 1, the line saying so.
 #     The file form is the one /factory uses: in a factory run the self-edit guard refuses a
 #     command line that names scripts/factory and holds a backtick or `$(` (#767 review), and a
 #     reason may hold either; read from a file, it passes through untouched.
 # Exit codes: 0 ready, or stopped as asked; 1 a push or the PR failed (the line says
 # `FACTORY stopped: …` and why), or the line is true but factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
-# the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again.
+# the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again;
+# over the split size, the fix is no second open but `stop --push` (the refusal names it).
 # Before anything leaves, `open` checks what the Stop hook (.claude/hooks/factory-stop-check.mjs)
 # and the sweep read: a `<N>-<slug>` branch with commits past origin/main, a clean tree, and the
 # trailer `Factory-Run: issue <N>` on a line of its own in every one of those commits (ADR-0012,
@@ -26,7 +31,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 usage() {
   echo "usage: scripts/factory/finish.sh open <N> <N>-<slug> <body-file> [--label <name>]..." >&2
-  echo "       scripts/factory/finish.sh stop <reason> | stop --reason-file <path>" >&2
+  echo "       scripts/factory/finish.sh stop <reason> | stop --reason-file <path>  [--push <N>-<slug>]" >&2
   exit 2
 }
 refuse() { # message
@@ -42,17 +47,57 @@ end() { # line [code]
   exit "$code"
 }
 
+# What the Stop hook and the sweep read, checked before anything leaves (see the header).
+check_branch() { # n branch
+  local n=$1 branch=$2 commits c
+  [[ $branch =~ ^$n-[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "$branch isn't a $n-<slug> branch"
+  git rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse "no branch $branch"
+  [[ $(git symbolic-ref -q --short HEAD) == "$branch" ]] || refuse "$branch isn't checked out here"
+  [[ -z $(git status --porcelain) ]] || refuse "the tree isn't clean: commit or drop the changes"
+  commits=$(git rev-list "origin/main..$branch") || refuse "can't list $branch's commits past origin/main"
+  [[ -n $commits ]] || refuse "$branch has no commits past origin/main"
+  for c in $commits; do
+    git log -1 --format=%B "$c" | grep -qx "Factory-Run: issue $n" ||
+      refuse "commit ${c:0:12} lacks the trailer line 'Factory-Run: issue $n' (amend it with
+  git commit --amend --no-edit --trailer 'Factory-Run: issue $n', or for older commits
+  git rebase origin/main --exec \"git commit --amend --no-edit --trailer 'Factory-Run: issue $n'\")"
+  done
+}
+
+push() { # branch -> 0 pushed, 1 every try failed
+  local wait=${FACTORY_PUSH_WAIT:-2} try
+  for try in 1 2 3 4; do
+    git push -q -u origin "$1" && return 0
+    ((try == 4)) || sleep "$wait"
+    wait=$((wait * 2))
+  done
+  return 1
+}
+
 if [[ ${1:-} == stop ]]; then
   if [[ ${2:-} == --reason-file ]]; then
-    (($# == 3)) && [[ -f $3 && -r $3 ]] || usage
+    (($# >= 3)) && [[ -f $3 && -r $3 ]] || usage
     reason=$(cat -- "$3")
+    shift 3
   else
-    (($# == 2)) || usage
+    (($# >= 2)) || usage
     reason=$2
+    shift 2
+  fi
+  keep=''
+  if (($#)); then
+    (($# == 2)) && [[ $1 == --push ]] || usage
+    keep=$2
   fi
   reason=$(tr -s '[:space:]' ' ' <<<"$reason")
   reason=${reason# } reason=${reason% }
   [[ -n $reason ]] || usage
+  if [[ -n $keep ]]; then
+    [[ $keep =~ ^([1-9][0-9]*)- ]] || refuse "$keep isn't a <N>-<slug> branch"
+    check_branch "${BASH_REMATCH[1]}" "$keep"
+    push "$keep" || end "FACTORY stopped: $reason (and git push of $keep failed after 4 tries)" 1
+    echo "finish: $keep is pushed, with no PR, for an attended split" >&2
+  fi
   end "FACTORY stopped: $reason"
 fi
 
@@ -67,26 +112,16 @@ while (($#)); do
 done
 [[ $n =~ ^[1-9][0-9]*$ ]] || usage
 [[ -r $body ]] || usage
-[[ $branch =~ ^$n-[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "$branch isn't a $n-<slug> branch"
-git rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse "no branch $branch"
-[[ $(git symbolic-ref -q --short HEAD) == "$branch" ]] || refuse "$branch isn't checked out here"
-[[ -z $(git status --porcelain) ]] || refuse "the tree isn't clean: commit or drop the changes"
-commits=$(git rev-list "origin/main..$branch") || refuse "can't list $branch's commits past origin/main"
-[[ -n $commits ]] || refuse "$branch has no commits past origin/main"
-for c in $commits; do
-  git log -1 --format=%B "$c" | grep -qx "Factory-Run: issue $n" ||
-    refuse "commit ${c:0:12} lacks the trailer line 'Factory-Run: issue $n' (amend it with
-  git commit --amend --no-edit --trailer 'Factory-Run: issue $n', or for older commits
-  git rebase origin/main --exec \"git commit --amend --no-edit --trailer 'Factory-Run: issue $n'\")"
-done
+check_branch "$n" "$branch"
+size=$("$here/split-size.sh" 2>&1)
+case $? in
+  0) ;;
+  1) refuse "$branch is over the split size ($size). A run opens no PR over it: end with
+  finish.sh stop --reason-file <file> --push $branch, the reason 'over the split size: <n> lines; cut: <the plan's boundary>'" ;;
+  *) refuse "split-size.sh can't measure $branch: $size" ;;
+esac
 
-wait=${FACTORY_PUSH_WAIT:-2}
-for try in 1 2 3 4; do
-  git push -q -u origin "$branch" && break
-  ((try == 4)) && end "FACTORY stopped: git push of $branch failed after 4 tries" 1
-  sleep "$wait"
-  wait=$((wait * 2))
-done
+push "$branch" || end "FACTORY stopped: git push of $branch failed after 4 tries" 1
 
 pr=$("$here/../open-pr.sh" ${labels[@]+"${labels[@]}"} "$branch" "$body") ||
   end "FACTORY stopped: scripts/open-pr.sh failed for $branch (its stderr names the run)" 1
