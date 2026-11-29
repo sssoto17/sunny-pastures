@@ -221,8 +221,8 @@ KEY_ENVS=(factory review) # the Apps' keys: never the seat token
 # The claude-code-action line is the SHA and version comment the workflows pin, character for
 # character: ci-claude.test.sh fails when they disagree (#486), so a bump moves this line with them.
 ACTION_PATTERNS=(
-  anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276, 13 Nov 2026
-  oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0, inside v1.0.276
+  anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286, 20 Nov 2026
+  oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0, inside v1.0.286
 )
 
 usage() {
