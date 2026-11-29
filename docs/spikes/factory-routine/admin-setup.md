@@ -42,7 +42,7 @@ a="supabase_${v}_linux_amd64.tar.gz"
 curl -fsSL --retry 3 -o "/tmp/$a" "https://github.com/supabase/cli/releases/download/v$v/$a"
 echo "$sum  /tmp/$a" | sha256sum --check --strict
 tar -xzf "/tmp/$a" -C /usr/local/bin supabase
-# Playwright's Chromium at the version apps/web pins (1.65.1 on 28 Nov; keep the two in step),
+# Playwright's Chromium at the version apps/web pins (scripts/playwright-pin.sh checks it),
 # with its system packages. pnpm dlx needs no checkout, as the Billetto factory's script does.
 pnpm dlx playwright@1.65.1 install --with-deps chromium
 ```
@@ -51,8 +51,8 @@ pnpm dlx playwright@1.65.1 install --with-deps chromium
       `docker info` working after `dockerd &`. The first `pnpm db:start` in a session pulls the
       stack's images (about 2 minutes cold in the spike); the `/factory` command starts the daemon
       and the stack only on a route that needs them (D15).
-- [ ] When `apps/web` moves its `@playwright/test` pin, change the version here too (a build ticket
-      adds a check that the two agree).
+- [ ] When `apps/web` moves its `@playwright/test` pin, change the version here too, and paste the
+      script again: `ci / scripts` fails while the two differ (`scripts/playwright-pin.sh`, #714).
 
 ## 3. Create the routine
 
