@@ -547,7 +547,7 @@ describe("factory.yml", () => {
 			new Set([
 				"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
 				"actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc",
-				"anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc",
+				"anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67",
 			]),
 		);
 	});
