@@ -7,12 +7,13 @@
 # Inputs (env): GH_TOKEN, PR, GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_OUTPUT. Exit code: 0.
 # Tests: .github/scripts/tests/draft-gate.test.mjs
 #
-# Cost (#460, measured 29 Nov 2026 on the #449-#453 stack's runs, Actions jobs API): each gate job
-# ran 2 to 8 s, 27 runs. It is a runner job of its own per workflow run, so on a private repo each
-# would bill a minimum of 1 minute, three per push; this repo is public, where standard runners
-# bill nothing. Folding the gate into an existing job isn't worth it while that holds: every job
-# needs its output before it starts, so no job can carry it without each job reading the state
-# itself, which is the copy this script replaced.
+# Cost (#460, measured 29 Nov 2026 with the Actions jobs API on the #449-#453 stack): the 20 gate
+# jobs that completed on #449, #450, #452 and #453 ran 2 to 8 s each. It is a runner job of its own
+# per workflow run, so on a private repo each would bill a minimum of 1 minute, three per push
+# (the default-branch checkout adds seconds, not a minute); this repo is public, where standard
+# runners bill nothing. Folding the gate into an existing job isn't worth it while that holds:
+# every job needs its output before it starts, so no job can carry it without each job reading
+# the state itself, which is the copy this script replaced.
 set -uo pipefail
 
 draft=""
