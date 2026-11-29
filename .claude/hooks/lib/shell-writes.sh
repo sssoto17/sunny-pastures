@@ -42,7 +42,16 @@ split_args() {
           for e in $longs; do [[ ${e%%:*} == "$name"* ]] && letter+=${e##*:}; done
         fi
         ((${#letter} == 1)) || continue
-        if [[ $w == *=* ]]; then val=${w#*=}; else val=${1:-}; shift; fi
+        if [[ $w == *=* ]]; then
+          val=${w#*=}
+        elif [[ $longs == *" $name:"* ]]; then
+          val=${1:-}
+          shift
+        else
+          # An abbreviation the program may read as a flag (cp --o is --one-file-system, not
+          # --owner): the next word counts as its value and as an operand both.
+          val=${1:-}
+        fi
         optv[$letter]=$val
         ;;
       -?*)

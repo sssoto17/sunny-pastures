@@ -161,11 +161,12 @@ and go ahead either way, as the build tickets under #58.
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` or `factory-route.mjs` anywhere, unless every
      simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`, `less`
-     without `-o`/`-O`, `rg` without `--pre`, `git diff|log|show|status|blame` without
-     `-c`/`--output`, or a `scripts/factory/` script run by its path), and outright when such a
-     command holds `$( … )`, backticks or `<( … )` (#742 review: interpreters, `dd`, `awk`,
-     `find -delete`, `rsync`, `tar -C`, `curl -o`, `git checkout`/`restore`, `eval`, `| bash` and
-     the like);
+     without a log-file option, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
+     `--output`, `--ext-diff`, `--textconv` or `--exec-path`, or a `scripts/factory/` script run by
+     its path; none with a leading assignment or `env`, since `GIT_PAGER`, `LESSOPEN` and the like
+     run commands), and outright when such a command holds `$( … )`, backticks or `<( … )` (#742
+     review: interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
+     `git checkout`/`restore`, `eval`, `| bash` and the like);
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs,

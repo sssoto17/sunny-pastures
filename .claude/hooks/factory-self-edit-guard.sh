@@ -12,9 +12,11 @@
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
 #    .claude/commands/factory, scripts/factory or factory-route.mjs, anywhere in it (quoted, in a
 #    message, in a script string), unless every simple command in it is a pure read: cat, head,
-#    tail, grep, ls, wc, diff, less (not -o/-O), rg (not --pre), git diff|log|show|status|blame
-#    (not -c, --config-env or --output), or a script under scripts/factory/ run by its path. Such a
-#    command with `$( … )`, backticks or `<( … )` is refused outright.
+#    tail, grep, ls, wc, diff, less (not -o/-O/--lo…), rg (not --pre), git diff|log|show|status|blame
+#    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
+#    scripts/factory/ run by its path, each with no leading assignment or `env` (GIT_PAGER,
+#    LESSOPEN and the like run commands). Such a command with `$( … )`, backticks or `<( … )` is
+#    refused outright.
 # 3. A shell write, as lib/shell-writes.sh finds it (redirects, `tee`, `sed -i`, `perl -i`, `cp`,
 #    `mv`, `install`, `ln`, `link`, `rm`, `unlink`, `touch`, `truncate`, `git apply`, `patch`;
 #    through wrappers, xargs and `bash -c`), whose target resolves to a protected path: relative
@@ -217,13 +219,18 @@ check_link_source() { check_write "$1" "$2 (a hard link)"; }
 # option that writes a file or runs a command? The run's own scripts (scripts/factory/<name>, run
 # by their path) count too: the run calls them, and the guard keeps them from being changed.
 pure_read() {
+  # Its environment can make a read run a command (GIT_EXTERNAL_DIFF, GIT_PAGER, LESSOPEN,
+  # RIPGREP_CONFIG_PATH …): a leading assignment or `env` (with_env, from the lexer) is no pure read.
+  ((with_env)) && return 1
   case $name in
     cat | head | tail | grep | ls | wc | diff) return 0 ;;
-    less) [[ ! " $* " =~ \ (-[A-Za-z]*[oO]|--log-file|--LOG-FILE) ]] ;; # -o/-O write a log file
+    # -o/-O and any --log-file/--LOG-FILE prefix write a log file.
+    less) [[ ! " $* " =~ \ (-[A-Za-z]*[oO]|--[lL][oO]) ]] ;;
     rg) [[ " $* " != *' --pre'* ]] ;; # --pre runs a command on each file
     git)
-      # -c/--config-env can run a command (core.fsmonitor); --output writes a file.
-      [[ " $* " == *' -c '* || " $* " == *' --config-env'* || " $* " == *' --output'* ]] && return 1
+      # -c/--config-env can run a command (core.fsmonitor), as can --ext-diff, --textconv and
+      # --exec-path; --output writes a file.
+      [[ " $* " =~ \ (-c|--config-env|--output|--ext-diff|--textconv|--exec-path) ]] && return 1
       gdir=$here
       parse_git_args "${@:2}"
       [[ $git_sub =~ ^(diff|log|show|status|blame)$ ]]

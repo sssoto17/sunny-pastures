@@ -195,6 +195,17 @@ bash_tool deny 'echo x > apps/wt-alias.json' 'hard link'
 # The third review: option prefixes, and patterns a shell expands its own way.
 bash_tool deny 'cp --target-dir=apps/hooks-link /tmp/x.sh' '`cp`'
 bash_tool deny 'rm apps/**/x.mjs' 'shells expand'
+# The fourth review: an abbreviated option the program reads as a flag, not as taking a value.
+bash_tool deny 'cp --o /tmp/x apps/hooks-link/y.sh' '`cp`'
+# A read that runs a command through its environment, or writes a log under a long-option prefix.
+bash_tool deny 'GIT_EXTERNAL_DIFF=/tmp/x.sh git diff -- .claude/hooks' '`git`'
+bash_tool deny 'env GIT_PAGER=/tmp/x.sh git log -- .claude/hooks' '`git`'
+bash_tool deny 'LESSOPEN="|/tmp/x.sh %s" less .claude/settings.json' '`less`'
+bash_tool deny 'RIPGREP_CONFIG_PATH=/tmp/rc rg x .claude/hooks' '`rg`'
+bash_tool deny 'less --log=.claude/settings.json apps/web/src/page.tsx' '`less`'
+bash_tool deny 'git diff --ext-diff -- .claude/hooks' '`git`'
+bash_tool deny 'git log -p --textconv -- .claude/settings.json' '`git`'
+bash_tool allow 'git log --format=%h -- .claude/hooks && grep -e a=b .claude/settings.json'
 
 # --- any command whose text names a protected path, unless a pure read (#742 review) ----------
 # The ways around a write list the review found; each is refused by the text rule.
