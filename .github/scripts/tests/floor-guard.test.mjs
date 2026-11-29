@@ -547,6 +547,45 @@ describe("floor guard, end to end", () => {
 		expect(guard().out).toContain("[assertion-removed]");
 	});
 
+	describe("an assertion turned into a comment (#531)", () => {
+		const TEST = "packages/sim/src/c.test.ts";
+		const base = (body) => {
+			repo = makeRepo({ ...BASE, [TEST]: `it('a', () => {\n${body}});\n` });
+			expect(guard().code).toBe(0);
+		};
+		const edit = (body) => repo.write({ [TEST]: `it('a', () => {\n${body}});\n` });
+
+		it("blocks a line comment", () => {
+			base("  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
+			edit("  expect(a).toBe(1);\n  // expect(b).toBe(2);\n");
+			expect(guard().out).toContain("[assertion-removed]");
+		});
+
+		it("blocks a block comment on one line", () => {
+			base("  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
+			edit("  expect(a).toBe(1);\n  /* expect(b).toBe(2); */\n");
+			expect(guard().out).toContain("[assertion-removed]");
+		});
+
+		it("still catches a deleted line that held a string with // and an assertion", () => {
+			base('  const u = "http://x"; expect(u).toBe(1);\n  expect(b).toBe(2);\n');
+			edit("  expect(b).toBe(2);\n");
+			expect(guard().out).toContain("[assertion-removed]");
+		});
+
+		it("still catches a removed assertion in a file with a string holding /*", () => {
+			base("  const g = '/*';\n  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
+			edit("  const g = '/*';\n  expect(a).toBe(1);\n");
+			expect(guard().out).toContain("[assertion-removed]");
+		});
+
+		it("lets an assertion with a // inside a string stay", () => {
+			base("  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
+			edit('  expect(a).toBe(1);\n  expect(b).toBe("http://x");\n');
+			expect(guard().code).toBe(0);
+		});
+	});
+
 	it("blocks a cut property run count", () => {
 		setup();
 		repo.write({ "packages/sim/src/p.test.ts": "fc.assert(prop, { numRuns: 1000 });\n" });
