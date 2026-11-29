@@ -101,7 +101,7 @@ check 'nested lockfile out; lookalike and generated=false count' counted 46
 # From a subfolder: diff paths are the top's, so attributes must be read from the top too.
 reset
 lines sub/g.json 490
-printf 'g.json linguist-generated\n' >"$repo/sub/.gitattributes"
+printf '/g.json linguist-generated\n' >"$repo/sub/.gitattributes"
 git -C "$repo" add -A && git -C "$repo" commit -qm attrs
 out=$(cd "$repo/sub" && bash "$script" 2>"$work/err")
 code=$?
