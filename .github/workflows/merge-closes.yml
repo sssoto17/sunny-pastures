@@ -1,0 +1,79 @@
+# The auto-merge backstop (#746): when a PR merges into main, close each issue GitHub resolved from
+# its closing keywords that is still open, with a one-line comment naming the PR. GitHub left such
+# issues open after `sunny-reviewer[bot]`'s auto-merges; the evidence, the hypothesis for why and
+# the alternatives are in ADR-0002, area 2, "Auto-merge". An issue GitHub already closed is left
+# alone, so once GitHub closes them itself this changes nothing.
+#
+# It trusts only GitHub's own `closingIssuesReferences` (GraphQL; REST has none), never the PR's
+# body, title or branch, which the PR wrote. GitHub records them only on a PR into the default
+# branch, so `Part of #N` resolves to none, and a stack part merged into another part's branch
+# never runs the job (`branches:` and the `if:`). Only this repository's issues are closed.
+# `pull_request`, not `pull_request_target`: a merged PR's run is main's copy of this file (the
+# merge commit), and a PR from this repository gets the `permissions:` below (the `if:` skips a
+# fork's PR, whose token is read-only). No checkout, action or secret; the PR number reaches the
+# shell only through `env:` and is checked to be digits.
+# Tests: .github/scripts/tests/merge-closes.test.mjs.
+name: merge-closes
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  close:
+    name: merge / close linked issues
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      issues: write # close the issue and comment on it
+      pull-requests: read # the PR's closing references
+    steps:
+      - name: Close the issues GitHub left open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          # Seconds to wait before reading: GitHub's own close can land just after the merge, and
+          # an issue it closes meanwhile must read as closed, not get a second close and comment.
+          SETTLE: 30
+        run: |
+          set -euo pipefail
+          [[ $PR =~ ^[1-9][0-9]{0,6}$ ]] || { echo "::error::not a PR number: $PR"; exit 1; }
+          sleep "$SETTLE"
+          # shellcheck disable=SC2016 # $owner, $name and $pr are GraphQL's variables, not the shell's
+          query='query($owner: String!, $name: String!, $pr: Int!) { repository(owner: $owner,
+            name: $name) { pullRequest(number: $pr) { closingIssuesReferences(first: 25) { nodes {
+            number state repository { nameWithOwner } } } } } }'
+          # This repository's open ones only, one number a line.
+          open=$(gh api graphql -f query="$query" -F owner="${GITHUB_REPOSITORY%/*}" \
+            -F name="${GITHUB_REPOSITORY#*/}" -F pr="$PR" \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
+              | select(.repository.nameWithOwner == env.GITHUB_REPOSITORY and .state == "OPEN")
+              | .number')
+          if [[ -z $open ]]; then
+            echo "merge-closes: PR #$PR leaves nothing left open"
+            exit 0
+          fi
+          failed=()
+          for n in $open; do
+            [[ $n =~ ^[1-9][0-9]{0,6}$ ]] || { failed+=("$n"); continue; }
+            if gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" \
+              -f state=closed -f state_reason=completed; then
+              echo "merge-closes: closed #$n for PR #$PR"
+              gh api --silent -X POST "repos/$GITHUB_REPOSITORY/issues/$n/comments" \
+                -f body="Closed by the merge of #$PR: GitHub left it open (auto-merge backstop, #746)." ||
+                failed+=("#$n's comment")
+            else
+              failed+=("#$n")
+            fi
+          done
+          if ((${#failed[@]})); then
+            echo "::error::merge-closes: these failed: ${failed[*]}"
+            exit 1
+          fi

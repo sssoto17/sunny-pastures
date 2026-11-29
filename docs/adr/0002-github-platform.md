@@ -751,6 +751,41 @@ which secret", below).
     `scripts/stack.sh open` (reusing it as part 1) and `add` push only the new part, so no new head
     and no review run reach it; it would merge alone. A stack is normally opened before any
     approval, so the window is narrow. Its fix is #720.
+  - **An auto-merged PR doesn't close its issues; a backstop does (#746; admin, 29 Nov 2026).** PR
+    #741 (`Closes #740`) and PR #745 (`Closes #571`), merged on 29 Nov by `sunny-reviewer[bot]`
+    through auto-merge, left their issues open, though `closingIssuesReferences` listed #740; every
+    PR the admin merged by hand that night closed its issue. #740's timeline shows a `referenced`
+    event by `sunny-reviewer[bot]` at the merge commit and no `closed` event until the admin closed
+    it. **Why is a hypothesis:** GitHub applies closing keywords as the account that merges, and
+    skips them without a word when that account can't write issues. The reviewer App has contents
+    and pull requests write and no Issues permission ("The App's permissions", above). No GitHub
+    documentation found says so (docs.github.com couldn't be read from #746's session); other
+    projects report the same gap after an App's or `GITHUB_TOKEN`'s merge, one fixed by changing the
+    App's permissions ([llm-d/llm-d-router#4152](https://github.com/llm-d/llm-d-router/issues/4152),
+    [Wave-RF/chtypes#362](https://github.com/Wave-RF/chtypes/issues/362),
+    [ghanbak/sw-books#137](https://github.com/ghanbak/sw-books/issues/137)), none of them with a
+    GitHub source. So `.github/workflows/merge-closes.yml` runs on `pull_request: closed` into
+    `main`: for a merged PR from this repository, it reads the PR's `closingIssuesReferences`
+    (GitHub's own resolution of the closing keywords; REST has none) and closes each issue of this
+    repository still open, as completed, with a one-line comment naming the PR. An issue GitHub
+    already closed is left alone, so the job is a no-op once GitHub closes them. It waits 30 seconds
+    before it reads, so a close GitHub makes just after the merge reads as closed rather than
+    drawing a second close and a wrong comment. It never reads the body, title or branch, so
+    `Part of #N` and other mentions, which GitHub doesn't resolve, do nothing, and a stack part
+    merged into another part's branch never runs it. Its token holds `issues: write` and
+    `pull-requests: read` alone, with no checkout, action or secret. It is `pull_request`, not
+    `pull_request_target`: a merged PR's run reads the workflow from the merge commit on `main`, the
+    PR is from this repository (forks are skipped, and get a read-only token), and the App's merge,
+    not `GITHUB_TOKEN`'s, starts the run. Its closes are `GITHUB_TOKEN`'s, so they start no
+    `issues: closed` run: `issue-closed.yml`'s unticked-box comment doesn't run for an issue it
+    closes. #750 is the follow-up; #749 checks the backstop live. _Pattern:_ a reconciler (compare
+    the state GitHub should have reached with the one it has, and fix only the difference).
+    _Alternatives:_ a job in `board.yml` (rejected: that file runs on `pull_request_target` and its
+    jobs hold the Project token's environment; a separate file keeps the write token away from
+    both); giving the reviewer App Issues write (not done here: the cause is unconfirmed, it widens
+    the App that approves, and it is the admin's App setting; the backstop works whichever way the
+    cause turns out); parsing the body's `Closes #N` (rejected: the body is the PR's text, and
+    GitHub's own resolution already applies the default-branch and same-repository rules).
 - **No subprocess env scrub here (#454).** `factory.yml` sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`,
   which needs bubblewrap installed and smoke-tested first. The reviewer's Claude step doesn't: its
   Claude has no Bash, no hooks (`--setting-sources user`), no MCP servers and `Read(//proc/**)`
