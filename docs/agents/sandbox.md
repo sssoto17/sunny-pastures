@@ -13,7 +13,9 @@ Write each Bash call so a rule in `.claude/settings.json` can match it, or it pr
 - No `cd … &&` prefix, in a subshell or not: run from the session's working directory and use
   absolute paths. `git -C <dir> …` matches no allow rule yet, so it still prompts.
 - Run checks with `pnpm check:fast`, `pnpm check:task`, `pnpm test`, `pnpm lint` or
-  `pnpm typecheck`, not `pnpm vitest`, `pnpm exec` or `pnpm -s eslint`/`tsc` directly.
+  `pnpm typecheck`, not `pnpm vitest`, `pnpm exec` or `pnpm -s eslint`/`tsc` directly. Before a
+  push, `pnpm pr:check` (`scripts/pr-check.sh`) runs every fast CI check without a database and
+  names each one that fails.
 - Prefer a script under `scripts/` over a one-off loop or heredoc; one you'll repeat becomes one.
 
 ## Must run outside the sandbox

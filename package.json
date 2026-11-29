@@ -26,6 +26,7 @@
 		"determinism": "node .github/scripts/determinism-gate.mjs",
 		"format:check": "prettier --check --log-level warn \"**/*.{ts,tsx,mts,mjs,js,json}\"",
 		"format:md": "prettier --check --log-level warn \"**/*.md\" && node .github/scripts/md-tables.mjs",
+		"pr:check": "scripts/pr-check.sh",
 		"check:fast": "pnpm typecheck && pnpm lint:changed && pnpm format:check && pnpm guard:floor && pnpm boundaries",
 		"boundaries": "RUST_LOG=error fallow architecture --boundaries --quiet",
 		"bench": "vitest bench --run --reporter=verbose",
