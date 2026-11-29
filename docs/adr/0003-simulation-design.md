@@ -318,12 +318,13 @@ Approved by the admin on 11 Nov, in #83's interface review.
   what is bought, the Level that unlocks it and its price. A purchase is refused while the farm is
   below that Level or has too few coins (MUST-05.1). Otherwise the farm pays the price, and the
   caller adds what was bought. Plots are its first use. Facilities and pens (#84, #86) build on it.
-- `firstListedLevels(content, listed)` and `lockedReason(what, level, xp, rules)` (#542): the one way
-  to read "the first Level that lists this id", and the one locked sentence (MUST-01.1). An id no
-  Level lists is never unlocked. #89's content check keeps every crop reachable (MUST-05.5).
+- `firstListedLevels(content, listed)` and `lockedReason(what, level, xp, rules)` (#542): the one
+  way to read "the first Level that lists this id", and the one locked sentence (MUST-01.1). An id
+  no Level lists is never unlocked. #89's content check keeps every crop reachable (MUST-05.5).
   `ProgressRules` holds the Level table and nothing per kind: each feature derives its own unlock
   Levels when its rules are prepared in `createSim` (plots: crops; facilities: facilities, tiers and
-  add-ons; pens; orders: goods). A new unlockable kind adds a line to its feature, not to `progress/`.
+  add-ons; pens; orders: goods). A new unlockable kind adds a line to its feature, not to
+  `progress/`.
 
 The Level table lives in content, as one row per Level, Level 1 first. Each row gives the XP that
 reaches the Level, its level-up coins and what it adds: crops, and the extra plots the farm may buy.
