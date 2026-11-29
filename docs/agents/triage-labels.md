@@ -133,16 +133,17 @@ moves it from one to the next with its own token, removing the old label before 
 | `factory:failed` | The last run ended without a PR, or its PR closed unmerged. A comment on the issue says why | The factory run, or the sweep's reconcile |
 
 - **Which label is right is checked every sweep.** Before it chooses, the sweep repairs drift: a
-  closed issue loses every `factory:*` label; an issue with several keeps the most advanced
+  closed issue loses every `factory:*` label; `factory:ready` beside `factory:failed` (those two
+  only) is a retry and keeps `factory:ready`; any other issue with several keeps the most advanced
   (`failed` over `review` over `working` over `ready`); `factory:working` with no live run goes to
   `factory:review` when its `<N>-` PR is open, else to `factory:failed`; `factory:review` whose PR
   closed unmerged goes to `factory:failed`, and one with no closed PR found is left alone (ADR-0002,
   area 2, "The factory sweep, built").
 - **On close** every `factory:*` label goes: the next sweep's reconcile removes it (only while the
   factory is switched on). The Status goes to Done like any issue's.
-- **Retry** is the admin replacing `factory:failed` with `factory:ready`. Remove `factory:failed`
-  when adding `factory:ready`: with both on, the reconcile keeps `factory:failed`. #628 will make
-  adding `factory:ready` alone a retry.
+- **Retry** is the admin adding `factory:ready` to a `factory:failed` issue: the next sweep's
+  reconcile keeps `factory:ready` and removes `factory:failed` (#628), and the issue is eligible as
+  usual (its blockers and `blocked:*` labels still apply).
 - **`factory:failed` gets no `blocked:*` label.** The comment says why the run failed; the admin
   fixes the issue (or not) and relabels it. A `blocked:*` label is for an issue that can't be picked
   up yet, and it gates pickup whatever the `factory:*` label.
