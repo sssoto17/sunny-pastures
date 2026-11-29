@@ -8,18 +8,27 @@
 # 1: the run ends stopped either way.
 # REST only (`gh api`): the cloud proxy refuses GraphQL, and the routine runs in the cloud.
 # Usage: scripts/factory/triage-stop.sh <N> <question>
+#        scripts/factory/triage-stop.sh <N> --question-file <path>
+# The file form is the one /factory uses: in a factory run the self-edit guard refuses a command
+# line that names scripts/factory and holds a backtick or `$(` (#767 review), and a question may
+# hold either; read from a file, it passes through untouched.
 # Tests: scripts/factory/triage-stop.test.sh. Needs bash 4+ and an authenticated gh.
 set -uo pipefail
 
 P=repos/sssoto17/sunny-pastures
 
 usage() {
-  echo "usage: scripts/factory/triage-stop.sh <issue number> <question>" >&2
+  echo "usage: scripts/factory/triage-stop.sh <issue number> <question> | --question-file <path>" >&2
   exit 2
 }
 
-(($# == 2)) || usage
-n=$1 question=$2
+if [[ ${2:-} == --question-file ]]; then
+  (($# == 3)) && [[ -f $3 && -r $3 ]] || usage
+  n=$1 question=$(cat -- "$3")
+else
+  (($# == 2)) || usage
+  n=$1 question=$2
+fi
 [[ $n =~ ^[1-9][0-9]*$ ]] || usage
 # The stop line is one line: whitespace runs, line breaks included, become one space.
 line=$(tr -s '[:space:]' ' ' <<<"$question")

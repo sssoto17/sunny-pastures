@@ -5,10 +5,13 @@
 #     checks the branch, pushes it, opens its PR through scripts/open-pr.sh, so it opens as
 #     sunny-factory[bot] (never `gh pr create`), sends factory-done and prints
 #     `FACTORY ready: <N>-<slug>`.
-#   finish.sh stop <reason>
+#   finish.sh stop <reason> | finish.sh stop --reason-file <path>
 #     sends factory-done and prints `FACTORY stopped: <reason>`: the triage stop and every other.
-# Exit codes: 0 ready, or stopped as asked; 1 stopped because a push, the PR or the factory-done
-# send failed (the line says which); 2 refused, nothing sent and no FACTORY line printed: a check
+#     The file form is the one /factory uses: in a factory run the self-edit guard refuses a
+#     command line that names scripts/factory and holds a backtick or `$(` (#767 review), and a
+#     reason may hold either; read from a file, it passes through untouched.
+# Exit codes: 0 ready, or stopped as asked; 1 a push or the PR failed (the line says
+# `FACTORY stopped: …` and why), or the line is true but factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
 # the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again.
 # Before anything leaves, `open` checks what the Stop hook (.claude/hooks/factory-stop-check.mjs)
 # and the sweep read: a `<N>-<slug>` branch with commits past origin/main, a clean tree, and the
@@ -23,7 +26,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 usage() {
   echo "usage: scripts/factory/finish.sh open <N> <N>-<slug> <body-file> [--label <name>]..." >&2
-  echo "       scripts/factory/finish.sh stop <reason>" >&2
+  echo "       scripts/factory/finish.sh stop <reason> | stop --reason-file <path>" >&2
   exit 2
 }
 refuse() { # message
@@ -40,8 +43,14 @@ end() { # line [code]
 }
 
 if [[ ${1:-} == stop ]]; then
-  (($# == 2)) || usage
-  reason=$(tr -s '[:space:]' ' ' <<<"$2")
+  if [[ ${2:-} == --reason-file ]]; then
+    (($# == 3)) && [[ -f $3 && -r $3 ]] || usage
+    reason=$(cat -- "$3")
+  else
+    (($# == 2)) || usage
+    reason=$2
+  fi
+  reason=$(tr -s '[:space:]' ' ' <<<"$reason")
   reason=${reason# } reason=${reason% }
   [[ -n $reason ]] || usage
   end "FACTORY stopped: $reason"
@@ -81,5 +90,8 @@ done
 
 pr=$("$here/../open-pr.sh" ${labels[@]+"${labels[@]}"} "$branch" "$body") ||
   end "FACTORY stopped: scripts/open-pr.sh failed for $branch (its stderr names the run)" 1
+# open-pr.sh prints the PR's number alone; anything else is no PR, whatever its exit code.
+[[ $pr =~ ^[1-9][0-9]*$ ]] ||
+  end "FACTORY stopped: scripts/open-pr.sh printed no PR number for $branch" 1
 echo "finish: $branch is PR #$pr" >&2
 end "FACTORY ready: $branch"

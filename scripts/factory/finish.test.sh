@@ -24,10 +24,12 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 # The stub open-pr.sh: logs its arguments, prints a PR number, or fails as the real one can.
+# With $OPEN_PR_FAIL.noise it exits 0 but prints no number.
 cat >"$work/tree/scripts/open-pr.sh" <<'F'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$OPEN_PR_LOG"
 [[ -e $OPEN_PR_FAIL ]] && { echo "open-pr: the open-pr run failed (failure)" >&2; exit 1; }
+[[ -e $OPEN_PR_FAIL.noise ]] && { echo "something else"; exit 0; }
 echo 801
 F
 chmod +x "$work/tree/scripts/open-pr.sh"
@@ -35,7 +37,7 @@ chmod +x "$work/tree/scripts/open-pr.sh"
 BR=723-build-cycle
 TRAILER='Factory-Run: issue 723'
 reset() { # -> a clone on $BR with one commit carrying the trailer, nothing pushed yet
-  rm -rf "$st" "$work/origin.git" "$work/repo" "$OPEN_PR_LOG" "$OPEN_PR_FAIL"
+  rm -rf "$st" "$work/origin.git" "$work/repo" "$OPEN_PR_LOG" "$OPEN_PR_FAIL" "$OPEN_PR_FAIL.noise"
   mkdir -p "$st"
   printf '%s\n' "[[ \"\$method \$path\" == \"POST $R/dispatches\" ]] || return 1" 'out=""' >"$st/hook"
   git init -q --bare -b main "$work/origin.git"
@@ -105,6 +107,23 @@ check 'open-pr fails: exits 1' test "$code" -eq 1
 check 'open-pr fails: factory-done sent exactly once' test "$(sends)" -eq 1
 check 'open-pr fails: the last line says why' test "$last" == "FACTORY stopped: scripts/open-pr.sh failed for $BR (its stderr names the run)"
 
+# --- open-pr exits 0 without a PR number: stopped, not ready ---------------------------------
+reset
+touch "$OPEN_PR_FAIL.noise"
+run open 723 "$BR" "$work/body.md"
+check 'no PR number: exits 1' test "$code" -eq 1
+check 'no PR number: factory-done sent exactly once' test "$(sends)" -eq 1
+check 'no PR number: the last line says why' test "$last" == "FACTORY stopped: scripts/open-pr.sh printed no PR number for $BR"
+
+# --- the PR opens but the dispatch is down: ready, exit 1, one factory-done call (its 3 tries) --
+reset
+echo 'gh: Server Error (HTTP 502)' >"$st/fail_POST_${R//\//_}_dispatches"
+run open 723 "$BR" "$work/body.md"
+check 'ready, dispatch down: exits 1' test "$code" -eq 1
+check 'ready, dispatch down: the line is still FACTORY ready' test "$last" == "FACTORY ready: $BR"
+check 'ready, dispatch down: one factory-done call, its 3 tries, no more' test "$(sends)" -eq 3
+check 'ready, dispatch down: says the sweep was not woken' grep -q 'not sent' <<<"$err"
+
 # --- the push fails every try: stopped, no PR asked for, the sweep woken once ------------------
 reset
 git -C "$repo" remote set-url origin "$work/nowhere.git"
@@ -122,6 +141,22 @@ check 'stop: exits 0' test "$code" -eq 0
 check 'stop: factory-done sent exactly once' test "$(sends)" -eq 1
 check 'stop: one FACTORY line, whitespace folded' test "$out" == 'FACTORY stopped: needs decision: which seed range?'
 check 'stop: nothing pushed, no PR' test ! -e "$OPEN_PR_LOG"
+
+# The reason from a file passes through untouched, backticks and $( included (#767 review: the
+# self-edit guard refuses them on a command line that names scripts/factory).
+reset
+printf '%s\n' 'needs decision: should `foo` use $(bar) or <(baz)?' >"$work/reason"
+run stop --reason-file "$work/reason"
+check 'reason file: exits 0' test "$code" -eq 0
+check 'reason file: the reason untouched' test "$out" == 'FACTORY stopped: needs decision: should `foo` use $(bar) or <(baz)?'
+check 'reason file: factory-done sent exactly once' test "$(sends)" -eq 1
+for args in "stop --reason-file" "stop --reason-file $work/missing" "stop --reason-file $work/reason extra"; do
+  reset
+  # shellcheck disable=SC2086 # split on purpose: the cases are word lists
+  run $args
+  check "reason file ($args): exits 2" test "$code" -eq 2
+  check "reason file ($args): no dispatch" test "$(sends)" -eq 0
+done
 
 reset
 echo 'gh: Server Error (HTTP 502)' >"$st/fail_POST_${R//\//_}_dispatches"
