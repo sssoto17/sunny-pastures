@@ -20,6 +20,6 @@
 		"dev:watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput"
 	},
 	"devDependencies": {
-		"fast-check": "4.10.2"
+		"fast-check": "4.11.0"
 	}
 }
