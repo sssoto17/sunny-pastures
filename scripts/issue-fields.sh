@@ -21,7 +21,7 @@ fi
 OWNER=sssoto17
 REPO=sunny-pastures
 here="$(cd "$(dirname "$0")" && pwd)"
-# PROJECT_API, PROJECT_NUMBER, PROJECT_JQ_DEFS, PROJECT_SKIPPED, project_gh, project_refused,
+# PROJECT_API, PROJECT_NUMBER, PROJECT_SKIPPED, PROJECT_REFUSED_WHY, project_gh, project_read,
 # project_rerun.
 # shellcheck source=scripts/lib/project-rest.sh
 . "$here/lib/project-rest.sh"
@@ -163,9 +163,8 @@ fi
 ISSUE_FILTER='["issue", .html_url, .id], (.type.name // empty | ["value", "Type", .]),
   (.labels[] | ["label", .name]) | @tsv'
 TYPES_FILTER='.[] | select(.is_enabled) | ["option", "Type", "-", "type", .name, .name] | @tsv'
-PROJECT_FIELDS='"Status", "Size", "Priority", "Week"'
-FIELDS_FILTER="$PROJECT_JQ_DEFS"'
-.[] | select(.name | IN('"$PROJECT_FIELDS"')) | . as $f
+PROJECT_FIELDS=(Status Size Priority Week)
+FIELDS_FILTER='.[] | select(.name | IN($want[])) | . as $f
 | if .data_type == "single_select" then
     .options[] | ["option", $f.name, $f.id, "select", .id, (.name | txt)]
   elif .data_type == "iteration" then
@@ -173,38 +172,36 @@ FIELDS_FILTER="$PROJECT_JQ_DEFS"'
     | ["option", $f.name, $f.id, "iteration", .id, (.title | txt)]
   else empty end | @tsv'
 # The issue's item: matched by the issue's id; its values for the fields asked for by id.
-ITEM_FILTER="$PROJECT_JQ_DEFS"'
-.[] | select(.content_type == "Issue" and .content.id == $id)
+ITEM_FILTER='.[] | select(.content_type == "Issue" and .content.id == $id)
 | ["item", .id], (.fields[]? | select(.name != "Title") | val as $v | select($v != null)
   | ["value", .name, $v]) | @tsv'
-
-project_err=$(mktemp "${TMPDIR:-/tmp}/issue-fields.XXXXXX")
-trap 'rm -f "$project_err"' EXIT
 
 # Read the lookup into globals: issue_url, issue_id, item_id, labels, project_ok (0 once GitHub
 # refused the Project), the current values (the item's fields and the issue's Type) and the
 # options (parallel arrays opt_*: field name, field id, select/iteration/type, option id, name).
 load() { # what-it-means-on-failure
-  local rows fields ids kind a b c d e
+  local rows code kind a b c d e
   rows=$(gh api "repos/$OWNER/$REPO/issues/$issue" --jq "$ISSUE_FILTER") ||
     die 1 "could not read issue #$issue of $OWNER/$REPO from GitHub (does it exist?); $1"
   issue_id=$(awk -F'\t' '$1 == "issue" { print $3 }' <<<"$rows")
   [[ $issue_id =~ ^[0-9]+$ ]] || die 1 "unexpected answer from GitHub for issue #$issue, has the API changed?; $1"
   rows+=$'\n'$(gh api "repos/$OWNER/$REPO/issue-types" --jq "$TYPES_FILTER") ||
     die 1 "could not read the issue types of $OWNER/$REPO from GitHub; $1"
+  # The one Project reader (project_read in scripts/lib/project-rest.sh) shows a refusal once,
+  # not again on the read-back.
   project_ok=1
-  if ! fields=$(project_gh api "$PROJECT_API/fields?per_page=100" --jq "$FIELDS_FILTER" 2>"$project_err"); then
-    [[ -n ${refusal_shown-} ]] || cat "$project_err" >&2 # once, not again on the read-back
-    refusal_shown=1
-    project_refused "$project_err" || die 1 "could not read Project $PROJECT_NUMBER of $OWNER from GitHub; $1"
+  code=0
+  project_read "$FIELDS_FILTER" "${ITEM_FILTER//\$id/$issue_id}" "${PROJECT_FIELDS[@]}" || code=$?
+  if ((code == PROJECT_SKIPPED)); then
     project_ok=0
-  fi
-  if ((project_ok)); then
-    ids=$(cut -f3 <<<"$fields" | sort -u | paste -sd, -)
-    rows+=$'\n'$fields
-    rows+=$'\n'$(project_gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" \
-      --jq "${ITEM_FILTER//\$id/$issue_id}") ||
-      die 1 "could not read the items of Project $PROJECT_NUMBER from GitHub; $1"
+  elif ((code)); then
+    case $project_failed in
+      fields) die 1 "could not read Project $PROJECT_NUMBER of $OWNER from GitHub; $1" ;;
+      names) die 1 "Project $PROJECT_NUMBER of $OWNER has no ${PROJECT_FIELDS[*]} fields (got ids \"$project_ids\"), has it changed?; $1" ;;
+      *) die 1 "could not read the items of Project $PROJECT_NUMBER from GitHub; $1" ;;
+    esac
+  else
+    rows+=$'\n'$project_fields$'\n'$project_rows
   fi
   issue_url="" item_id="" labels=" "
   current_fields=() current_values=()

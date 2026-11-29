@@ -15,7 +15,7 @@ OWNER=sssoto17
 REPO=sunny-pastures
 US=$'\x1f'
 here="$(cd "$(dirname "$0")" && pwd)"
-# PROJECT_API, PROJECT_JQ_DEFS, PROJECT_SKIPPED, project_refused.
+# PROJECT_SKIPPED, PROJECT_REFUSED_WHY, project_read.
 # shellcheck source=scripts/lib/project-rest.sh
 . "$here/lib/project-rest.sh"
 
@@ -68,34 +68,29 @@ ISSUES_FILTER='.[] | select(has("pull_request") | not) | [.number, (.type.name /
 rows=$(gh api --paginate "repos/$OWNER/$REPO/issues?state=open&per_page=100" --jq "$ISSUES_FILTER") ||
   die 3 "could not read the open issues of $OWNER/$REPO from GitHub (see gh's error above)"
 
-# Priority, Size and Week per issue number, from this repo's items on the Project (REST "List
-# items for a user owned project", asked for those three fields by id).
+# Priority, Size and Week per issue number, from this repo's items on the Project (the one
+# Project reader, project_read in scripts/lib/project-rest.sh, asks for those three fields).
 declare -A priority_of=() size_of=() week_of=()
+ITEMS_FILTER='.[] | select(.content_type == "Issue"
+    and ((.content.html_url // "") | test("/'"$OWNER/$REPO"'/issues/[0-9]+$")))
+  | [.content.number, (fv("Priority") // "-"), (fv("Size") // "-"), (fv("Week") // "-")] | @tsv'
 project_ok=1
-err_file=$(mktemp "${TMPDIR:-/tmp}/missing-fields.XXXXXX")
-trap 'rm -f "$err_file"' EXIT
-if ! ids=$(gh api "$PROJECT_API/fields?per_page=100" \
-  --jq '[.[] | select(.name == "Priority" or .name == "Size" or .name == "Week") | .id] | join(",")' \
-  2>"$err_file"); then
-  cat "$err_file" >&2
-  project_refused "$err_file" || die 3 "could not read the Project's fields from GitHub (see gh's error above)"
+read_code=0
+project_read "" "$ITEMS_FILTER" Priority Size Week || read_code=$?
+if ((read_code == PROJECT_SKIPPED)); then
   project_ok=0
+elif ((read_code)); then
+  case $project_failed in
+    fields) die 3 "could not read the Project's fields from GitHub (see gh's error above)" ;;
+    names) die 3 "the Project has no Priority, Size and Week fields (got ids \"$project_ids\"), has it changed?" ;;
+    *) die 3 "could not read the Project's items from GitHub (see gh's error above)" ;;
+  esac
 fi
-if ((project_ok)); then
-  [[ $ids =~ ^[0-9]+,[0-9]+,[0-9]+$ ]] ||
-    die 3 "the Project has no Priority, Size and Week fields (got ids \"$ids\"), has it changed?"
-  ITEMS_FILTER="$PROJECT_JQ_DEFS"'
-    .[] | select(.content_type == "Issue"
-      and ((.content.html_url // "") | test("/'"$OWNER/$REPO"'/issues/[0-9]+$")))
-    | [.content.number, (fv("Priority") // "-"), (fv("Size") // "-"), (fv("Week") // "-")] | @tsv'
-  items=$(gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" --jq "$ITEMS_FILTER") ||
-    die 3 "could not read the Project's items from GitHub (see gh's error above)"
-  while IFS=$'\t' read -r number p s w; do
-    [[ -z $number ]] && continue
-    [[ $number =~ ^[0-9]+$ ]] || die 3 "unexpected item from GitHub, has the API changed? $number"
-    priority_of[$number]=$p size_of[$number]=$s week_of[$number]=$w
-  done <<<"$items"
-fi
+while IFS=$'\t' read -r number p s w; do
+  [[ -z $number ]] && continue
+  [[ $number =~ ^[0-9]+$ ]] || die 3 "unexpected item from GitHub, has the API changed? $number"
+  priority_of[$number]=$p size_of[$number]=$s week_of[$number]=$w
+done <<<"$project_rows"
 
 listed=""
 found=0
