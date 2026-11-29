@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # A test helper, never run outside a suite: a fake `gh` that answers `gh api` over REST from JSON
 # files, for the suites of scripts #346 moved off GraphQL (issue-fields, new-issue and
-# missing-fields; the others keep their own fakes). A suite copies it to $work/bin/gh, puts that
-# first on PATH and keeps its state in $work/gh. It never reaches GitHub, and it refuses every
-# subcommand but `api`, so a call that would go through GraphQL fails the suite.
+# missing-fields), project-rest and today-gather (#547); the others keep their own fakes. A suite
+# copies it to $work/bin/gh, puts that first on PATH and keeps its state in $work/gh. It never
+# reaches GitHub, and it refuses every subcommand but `api`, so a call that would go through
+# GraphQL fails the suite.
 #
 # State under $work/gh:
 #   calls                   each call's arguments, one per line, then "--"
@@ -11,10 +12,15 @@
 #                           a call, so a suite can check which token reached which path
 #   get/<path>              the JSON a GET of <path> returns (query string ignored); a missing
 #                           file is a 404, as on GitHub
+#   rows/<path>             what a GET of <path> prints, as is: rows already in the shape of the
+#                           call's --jq filter, which isn't run; get/<path> wins over it
 #   fail_<METHOD>_<path>    fails every such call with the file's text (path's / become _)
 #   fail_<METHOD>_<path>.<n> fails only the n-th such call
 #   refuse_projects         every users/<owner>/projectsV2 path answers as the cloud proxy does:
 #                           HTTP 403, "sessions are bound to their configured repositories"
+#   readonly                every write is refused and recorded: a subcommand other than `api`,
+#                           or an api call that isn't a GET, is appended to `writes` as
+#                           "gh <args>" and exits 97, so a suite can check that it wrote nothing
 #   hook                    bash sourced for a call no get/ file answers (writes): it sees
 #                           $method, $path, $query, $input (the JSON body) and $st, sets $out
 #                           to the answer, or `return 1` for an unexpected call
@@ -22,12 +28,21 @@
 st=$(cd "$(dirname "$0")/../gh" && pwd)
 for a in "$@"; do printf '%s\n' "$a"; done >>"$st/calls"
 printf -- '--\n' >>"$st/calls"
+all=("$@")
+write() { # -> under readonly, the call is recorded and refused
+  [[ -f $st/readonly ]] || return 0
+  printf 'gh %s\n' "${all[*]}" >>"$st/writes"
+  echo "fake gh: refused a write: ${all[*]}" >&2
+  exit 97
+}
+[[ $1 == api ]] || write
 [[ $1 == api ]] || { echo "fake: gh $1 goes through GraphQL; use gh api over REST" >&2; exit 99; }
 shift
 method="" endpoint="" filter="" input='{}' silent=0 has_params=0
 while (($#)); do
   case $1 in
     -X | --method) method=$2; shift 2 ;;
+    -X?*) method=${1#-X}; shift ;;
     --jq | -q) filter=$2; shift 2 ;;
     --silent) silent=1; shift ;;
     --paginate) shift ;;
@@ -58,6 +73,7 @@ if [[ -z $method ]]; then
   method=GET
   ((has_params)) && method=POST
 fi
+[[ ${method^^} == GET ]] || write
 path=${endpoint%%\?*} query=""
 [[ $endpoint == *\?* ]] && query=${endpoint#*\?}
 printf '%s %s %s\n' "${GH_TOKEN:--}" "$method" "$path" >>"$st/tokens"
@@ -74,6 +90,9 @@ fi
 out=""
 if [[ $method == GET && -f $st/get/$path ]]; then
   out=$(cat "$st/get/$path")
+elif [[ $method == GET && -f $st/rows/$path ]]; then
+  cat "$st/rows/$path"
+  exit 0
 elif [[ -f $st/hook ]] && { . "$st/hook"; }; then
   :
 elif [[ $method == GET ]]; then

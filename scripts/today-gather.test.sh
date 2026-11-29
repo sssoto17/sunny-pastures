@@ -18,74 +18,29 @@ mkdir -p "$work/bin"
 real_git=$(command -v git)
 
 # --- fake gh ----------------------------------------------------------------------------------
-# Allowed (reads): `api` as a GET, over REST (#346). Anything else is recorded
-# in $work/writes and fails with exit 97: the writes this guards against are `issue
-# create|edit|comment|close|...`, `project item-edit|item-add|...`, `pr create|merge|edit|...`,
-# `label ...` and `api` with -X/--method other than GET, or with fields (-f/-F/--input) and no
-# -X GET, which gh sends as a POST. Every call is logged to $work/calls, then a "--" line.
-# Reads serve fixture files: $work/fields.json (the Project's fields, through the call's --jq),
-# $work/board (the items' --jq rows), $work/prs (the pulls' --jq rows), $work/parents
-# ("<n><tab><parent url or ->" lines, for api .../issues/<n>) and $work/orphan-rows (rows for
-# orphan-issues.sh's own api call). $work/fail-<name> makes that read print the file to stderr
-# and exit 1, as gh does on an HTTP error; $work/refuse-projects makes every Project read answer
-# as the cloud proxy does (HTTP 403).
-cat >"$work/bin/gh" <<'FAKE'
-#!/usr/bin/env bash
-dir=$(dirname "$0")/..
-for a in "$@"; do printf '%s\n' "$a"; done >>"$dir/calls"
-printf -- '--\n' >>"$dir/calls"
-write() { printf 'gh %s\n' "$*" >>"$dir/writes"; echo "fake gh: refused a write: $*" >&2; exit 97; }
-serve() { # name [args...] -> the fixture, or the call's --jq filter run over <name>.json if it exists
-  local name=$1
-  shift
-  if [[ -f $dir/fail-$name ]]; then cat "$dir/fail-$name" >&2; exit 1; fi
-  if [[ -f $dir/$name.json ]]; then
-    while (($#)) && [[ $1 != --jq ]]; do shift; done
-    [[ -n ${2-} ]] || { echo "fake: no --jq filter given" >&2; exit 98; }
-    jq -r "$2" "$dir/$name.json"
-    exit
-  fi
-  cat "$dir/$name" 2>/dev/null
-  exit 0
-}
-[[ $1 == api ]] || write "$@"
-method="" fields="" path=""
-args=("${@:2}")
-for ((i = 0; i < ${#args[@]}; i++)); do
-  case ${args[i]} in
-    -X | --method) method=${args[i + 1]}; i=$((i + 1)) ;;
-    -X*) method=${args[i]#-X} ;;
-    --method=*) method=${args[i]#--method=} ;;
-    -f | -F | --field | --raw-field | --input) fields=1; i=$((i + 1)) ;;
-    --jq | -q | -H | --header | -t | --template | -p | --preview | --hostname | --cache) i=$((i + 1)) ;;
-    -*) ;;
-    *) [[ -z $path ]] && path=${args[i]} ;;
-  esac
-done
-if [[ -n $method ]]; then
-  [[ ${method^^} == GET ]] || write "$@"
-elif [[ -n $fields ]]; then
-  write "$@"
-fi
-if [[ -f $dir/refuse-projects && $path == users/*/projectsV2/* ]]; then
-  echo 'gh: This GitHub API path is not available: sessions are bound to their configured repositories. Use repository-scoped endpoints (repos/{owner}/{repo}/...). (HTTP 403)' >&2
-  exit 1
-fi
-case $path in
-  users/sssoto17/projectsV2/3/fields\?*) serve fields "$@" ;;
-  users/sssoto17/projectsV2/3/items\?*) serve board "$@" ;;
-  repos/sssoto17/sunny-pastures/pulls\?*) serve prs "$@" ;;
-  repos/*/issues) serve orphan-rows ;;
-  repos/*/issues/*)
-    [[ -f $dir/fail-parents ]] && serve parents
-    n=${path##*/}
-    awk -F'\t' -v n="$n" '$1 == n { print $2; found = 1 } END { exit !found }' "$dir/parents" ||
-      { echo "fake gh: no parent fixture for issue $n" >&2; exit 1; }
-    exit 0 ;;
-esac
-echo "fake gh: unexpected read: $*" >&2
-exit 99
-FAKE
+# The REST fake (scripts/lib/gh-rest-fake.sh), read-only: a subcommand other than `api`, or an api
+# call that isn't a GET, is recorded in $work/writes and fails with exit 97. The fake keeps its
+# state in $work/gh, which here is $work itself, so its calls and writes are $work/calls and
+# $work/writes. Reads serve fixture files under $PA (the Project) and $R (this repo):
+# get/$PA/fields (the Project's fields, through the call's --jq), rows/$PA/items (the items' --jq
+# rows, or get/$PA/items for JSON in GitHub's shape), rows/$R/pulls (the pulls' --jq rows, or
+# get/$R/pulls), rows/$R/issues (rows for orphan-issues.sh's own api call) and $work/parents
+# ("<n><tab><parent url or ->" lines, for api .../issues/<n>, answered by the hook below). A
+# fail_GET_<path> file (path's / become _) makes that read print the file to stderr and exit 1,
+# as gh does on an HTTP error, and $work/fail-parents does the same for a parent;
+# $work/refuse_projects makes every Project read answer as the cloud proxy does (HTTP 403).
+PA=users/sssoto17/projectsV2/3
+R=repos/sssoto17/sunny-pastures
+cp "$here/lib/gh-rest-fake.sh" "$work/bin/gh"
+ln -s . "$work/gh"
+cat >"$work/hook.in" <<'HOOK'
+[[ $method == GET && $path =~ ^repos/sssoto17/sunny-pastures/issues/([0-9]+)$ ]] || return 1
+[[ -f $st/fail-parents ]] && { cat "$st/fail-parents" >&2; exit 1; }
+n=${BASH_REMATCH[1]}
+url=$(awk -F'\t' -v n="$n" '$1 == n { print $2; found = 1 } END { exit !found }' "$st/parents") ||
+  { echo "fake gh: no parent fixture for issue $n" >&2; exit 1; }
+out=$(jq -n --arg u "$url" '{parent_issue_url: (if $u == "-" then null else $u end)}')
+HOOK
 
 # --- git wrapper ------------------------------------------------------------------------------
 # Passes the read subcommands this script needs (rev-parse, worktree list) to the real git and
@@ -129,7 +84,7 @@ item() { # number status priority size week-title week-start title (a week lasts
   printf '%s\tIssue\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$dur" "$7"
 }
 board() { # rows... -> the items' answer, through the script's filter
-  printf '%s' "$*" >"$work/board"
+  printf '%s' "$*" >"$work/rows/$PA/items"
 }
 # The Project's fields as REST lists them: ids, and the Week iterations. Mode (4) and Track (7)
 # are still on the Project until the admin deletes them (#621); the script never asks for them.
@@ -143,7 +98,7 @@ fields_json() {
     {id: 3, name: "Week", data_type: "iteration", configuration: {iterations: [
       {id: "7f9c9b7a", title: {raw: $w2, html: $w2}, start_date: "2026-11-09", duration: 7},
       {id: "b40f9349", title: {raw: $w3, html: $w3}, start_date: "2026-11-16", duration: 7}]}}]' \
-    >"$work/fields.json"
+    >"$work/get/$PA/fields"
 }
 
 # A throwaway main folder with a commit, under $work/repo. Built with the real git: only the
@@ -163,10 +118,14 @@ add_worktree() { # name [branch] -> a registered worktree; no branch means a det
 }
 
 reset() { # -> an empty board, no PRs, no orphans, a fresh repo
-  rm -f "$work"/calls "$work"/writes "$work"/board "$work"/prs "$work"/parents "$work"/orphan-rows "$work"/fail-* "$work"/refuse-* "$work"/*.json
-  : >"$work/prs"
+  rm -rf "$work"/get "$work"/rows
+  rm -f "$work"/calls "$work"/writes "$work"/tokens "$work"/count_* "$work"/parents "$work"/fail_* "$work"/fail-* "$work"/refuse_*
+  mkdir -p "$work/get/$PA" "$work/get/$R" "$work/rows/$PA" "$work/rows/$R"
+  cp "$work/hook.in" "$work/hook"
+  touch "$work/readonly"
+  : >"$work/rows/$R/pulls"
   : >"$work/parents"
-  : >"$work/orphan-rows"
+  : >"$work/rows/$R/issues"
   board ""
   fields_json
   new_repo
@@ -358,7 +317,7 @@ assert "expected no blank lines" test "$(grep -c '^$' <<<"$out")" -eq 0
 # The fake serves orphan-issues.sh's own rows: number, kind, parent, sub-issue total, labels
 # (joined by \x1f, "-" for none), title.
 reset
-printf '31\tissue\tnone\t0\tdesign\tDecide how action logs stay replayable\n28\tissue\tnone\t0\tbug\tCheck transaction use\n76\tissue\tparent\t0\tchore\tParented\n' >"$work/orphan-rows"
+printf '31\tissue\tnone\t0\tdesign\tDecide how action logs stay replayable\n28\tissue\tnone\t0\tbug\tCheck transaction use\n76\tissue\tparent\t0\tchore\tParented\n' >"$work/rows/$R/issues"
 case_ "orphans" --date 2026-11-09
 expect_code 0
 expect_section orphans "#28${T}Check transaction use
@@ -371,7 +330,7 @@ expect_code 0
 expect_section orphans ""
 
 reset
-echo "HTTP 502" >"$work/fail-orphan-rows"
+echo "HTTP 502" >"$work/fail_GET_${R//\//_}_issues"
 case_ "orphans unreadable" --date 2026-11-09
 expect_code 3
 expect_err "orphan-issues.sh failed"
@@ -393,7 +352,7 @@ add_worktree 13-closed chore/13-closed
 add_worktree 14-reused chore/14-reused
 "$real_git" -C "$work/repo" worktree lock --reason "claude session" .claude/worktrees/9-merged
 mkdir -p "$work/repo/.claude/worktrees/4-local-supabase/supabase"
-printf 'chore/9-merged\tCLOSED\t100\nchore/9-merged\tMERGED\t114\nchore/9-merged\tCLOSED\t120\nchore/10-open\tCLOSED\t130\nchore/10-open\tOPEN\t116\nchore/13-closed\tCLOSED\t90\nchore/13-closed\tCLOSED\t95\nchore/14-reused\tMERGED\t150\nchore/14-reused\tOPEN\t140\nchore/other\tMERGED\t7\n' >"$work/prs"
+printf 'chore/9-merged\tCLOSED\t100\nchore/9-merged\tMERGED\t114\nchore/9-merged\tCLOSED\t120\nchore/10-open\tCLOSED\t130\nchore/10-open\tOPEN\t116\nchore/13-closed\tCLOSED\t90\nchore/13-closed\tCLOSED\t95\nchore/14-reused\tMERGED\t150\nchore/14-reused\tOPEN\t140\nchore/other\tMERGED\t7\n' >"$work/rows/$R/pulls"
 case_ "worktrees" --date 2026-11-09
 expect_code 0
 expect_section worktrees ".claude/worktrees/10-open${T}chore/10-open${T}open${T}#116${T}-
@@ -421,14 +380,14 @@ assert "expected the other worktree listed" contains "$(section worktrees)" ".cl
 reset
 add_worktree 9-merged chore/9-merged
 evil="x\$(touch $work/pwned)" # a literal $(...) in the branch name
-printf '%s\tCLOSED\t1\n%s\tCLOSED\t2\n' "$evil" "$evil" >"$work/prs"
+printf '%s\tCLOSED\t1\n%s\tCLOSED\t2\n' "$evil" "$evil" >"$work/rows/$R/pulls"
 case_ "branch name as data" --date 2026-11-09
 expect_code 0
 assert "expected no command run from a branch name" test ! -e "$work/pwned"
 
 reset
 add_worktree 9-merged chore/9-merged
-echo "HTTP 502" >"$work/fail-prs"
+echo "HTTP 502" >"$work/fail_GET_${R//\//_}_pulls"
 case_ "prs unreadable" --date 2026-11-09
 expect_code 3
 expect_err "could not read the pull requests"
@@ -443,14 +402,14 @@ assert "expected no pulls call" test "$(grep -c '/pulls?' <<<"$calls")" -eq 0
 # --- the board can't be read ---------------------------------------------------------------------
 # Every page is read (--paginate), so there is no item limit to hit.
 reset
-echo "gh: Bad credentials (HTTP 401)" >"$work/fail-board"
+echo "gh: Bad credentials (HTTP 401)" >"$work/fail_GET_${PA//\//_}_items"
 case_ "board unreadable" --date 2026-11-09
 expect_code 3
 expect_err "could not read Project 3"
 assert "expected no stdout when the board fails" test -z "$out"
 
 reset
-echo "gh: Bad credentials (HTTP 401)" >"$work/fail-fields"
+echo "gh: Bad credentials (HTTP 401)" >"$work/fail_GET_${PA//\//_}_fields"
 case_ "fields unreadable" --date 2026-11-09
 expect_code 3
 expect_err "could not read Project 3"
@@ -459,7 +418,7 @@ assert "expected no stdout when the fields fail" test -z "$out"
 for broken in "$(printf 'abc\tIssue\tReady\tP0\tM\t-\t-\t-\tT')" \
   "$(printf '81\tIssue\tReady\tP0\tM\t%s\tsoon\t7\tT' "$WK2")"; do
   reset
-  printf '%s\n' "$broken" >"$work/board"
+  printf '%s\n' "$broken" >"$work/rows/$PA/items"
   case_ "board shape: $broken" --date 2026-11-09
   expect_code 3
   expect_err "unexpected"
@@ -468,11 +427,11 @@ done
 # --- the Project refused (the cloud proxy, #346) -----------------------------------------------
 # Every section is still printed in its format, the board's empty; exit 4 names what was skipped.
 reset
-touch "$work/refuse-projects"
+touch "$work/refuse_projects"
 board "$(item 81 Ready P0 M "$WK2" 2026-11-09 'Sim package')"
-printf '7\tissue\tnone\t0\tchore\tLonely\n' >"$work/orphan-rows"
+printf '7\tissue\tnone\t0\tchore\tLonely\n' >"$work/rows/$R/issues"
 add_worktree 9-merged chore/9-merged
-printf 'chore/9-merged\tMERGED\t114\n' >"$work/prs"
+printf 'chore/9-merged\tMERGED\t114\n' >"$work/rows/$R/pulls"
 case_ "board refused" --date 2026-11-09
 expect_code 4
 repo=$(cd "$work/repo" && pwd -P)
@@ -522,8 +481,8 @@ cat >"$work/prs.json.in" <<'JSON'
  {"number": 116, "state": "open", "merged_at": null, "head": {"ref": "chore/10-open"}}]
 JSON
 reset
-cp "$work/board.json.in" "$work/board.json"
-cp "$work/prs.json.in" "$work/prs.json"
+cp "$work/board.json.in" "$work/get/$PA/items"
+cp "$work/prs.json.in" "$work/get/$R/pulls"
 printf '81\t%s\n' "$P72" >"$work/parents"
 add_worktree 9-merged chore/9-merged
 add_worktree 10-open chore/10-open
