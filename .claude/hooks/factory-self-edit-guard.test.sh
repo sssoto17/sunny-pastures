@@ -35,6 +35,8 @@ ln "$R/.claude/settings.json" "$work/alias.json"
 ln "$R/apps/web/src/page.tsx" "$R/apps/web/src/page-twin.tsx"
 # A worktree outside the repo folder, as `git worktree add ../x` makes it.
 git -C "$R" worktree add -q "$work/wt-out" -b wt-out 2>/dev/null
+# A second name, in the repo, for a protected file of that outside worktree.
+ln "$work/wt-out/.claude/settings.json" "$R/apps/wt-alias.json"
 # One inside, where lanes keep theirs.
 git -C "$R" worktree add -q "$R/.claude/worktrees/707-x" -b 707-x 2>/dev/null
 # Another repo, whose .claude is not this one's.
@@ -175,6 +177,20 @@ bash_tool deny 'echo x > apps/alias.mjs' 'hard link'
 bash_tool deny "echo x >> $work/alias.json" 'hard link'
 file_tool deny Edit "$R/apps/alias.mjs"
 file_tool deny Write "$work/alias.json"
+# The second review: a symlink or an ancestor of the repo behind a pattern, a brace list, and the
+# hard links it found unchecked.
+bash_tool deny 'echo x > apps/hooks-l*/new.sh' 'a redirect'
+bash_tool deny 'rm apps/hooks-l?nk/factory-stop-check.mjs' '`rm`'
+bash_tool deny 'echo x > ../re*/.claude/settings.json' 'a redirect'
+bash_tool deny "rm -rf $work/*" '`rm`'
+bash_tool deny "echo x > $work/wt-*/.claude/hooks/new.sh" 'a redirect'
+bash_tool deny 'cp /tmp/a apps/{hooks-link,x}/y.sh' '`cp`'
+bash_tool deny 'cp /tmp/a apps/web/src/{x,y}.ts' 'brace'
+bash_tool deny 'link .claude/settings.json /tmp/s.json' '`link`'
+bash_tool deny 'cp --li .claude/settings.json /tmp/s.json' '`cp`'
+bash_tool deny 'cp /tmp/alias.mjs apps/' 'hard link'
+bash_tool deny 'cp -t apps /tmp/alias.mjs' 'hard link'
+bash_tool deny 'echo x > apps/wt-alias.json' 'hard link'
 
 # --- shell writes elsewhere: allowed -----------------------------------------------------------
 bash_tool allow 'echo x > apps/web/src/new.ts'
@@ -190,7 +206,10 @@ bash_tool allow 'pnpm check:fast 2>/dev/null'
 bash_tool allow "echo x > $O/.claude/hooks/x.sh"
 bash_tool allow 'git commit -m "test(web): mention > .claude/hooks in a message"'
 bash_tool allow 'rm -f apps/web/src/*.tmp'
-bash_tool allow 'cp /tmp/a apps/web/src/{x,y}.ts'
+bash_tool allow 'rm -f /tmp/*.log'
+bash_tool allow 'echo x > apps/web/s*/new.ts'
+bash_tool allow 'cp --sym .claude/settings.json /tmp/s.json'
+bash_tool allow 'link apps/web/src/page.tsx /tmp/p.tsx'
 bash_tool allow 'sed -i s/a/b/ .claude/skills/*/SKILL.md'
 bash_tool allow 'ln -s ../.claude/hooks/factory-stop-check.mjs apps/link.mjs'
 bash_tool allow 'cp .claude/agents/code-reviewer.md /tmp/copy.md'

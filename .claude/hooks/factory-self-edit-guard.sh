@@ -106,17 +106,25 @@ repo_rel() {
 
 # Refuse a write by $2 to existing file $1 when it has another name that is protected: a hard
 # link made before the run, or by a write this hook doesn't see, edits the protected file in place.
-# Only a file with more than one name, on the repo's file system, costs the search.
+# Only a file with more than one name costs the search, over every work tree of the repo on the
+# file's file system.
 hard_link_alias() {
-  local st n ino dev m
+  local st n ino dev m trees=()
   st=$(stat -c '%h %i %d' -- "$1" 2>/dev/null) || return 0
   read -r n ino dev <<<"$st"
   ((n > 1)) || return 0
-  [[ $(stat -c %d -- "$root" 2>/dev/null) == "$dev" ]] || return 0
   while IFS= read -r m; do
-    repo_rel "$m" || continue
+    [[ $m == 'worktree '* ]] || continue
+    m=${m#worktree }
+    [[ $(stat -c %d -- "$m" 2>/dev/null) == "$dev" ]] && trees+=("$m")
+  done < <(git -C "$root" worktree list --porcelain 2>/dev/null)
+  [[ $(stat -c %d -- "$root" 2>/dev/null) == "$dev" ]] && trees+=("$root")
+  ((${#trees[@]})) || return 0
+  while IFS= read -r m; do
+    real_path "$m"
+    repo_rel "$REPLY" || continue
     protected "$REPLY" && deny "$2" "$1, a hard link to ${REPLY:-the repo root}"
-  done < <(find "$root" -xdev \( -name node_modules -o -name .git \) -prune -o -inum "$ino" -print 2>/dev/null)
+  done < <(find "${trees[@]}" -xdev \( -name node_modules -o -name .git \) -prune -o -inum "$ino" -print 2>/dev/null)
   return 0
 }
 
@@ -155,25 +163,33 @@ check_write() {
     [[ $w =~ (^|/)(\.claude|scripts/factory|factory-route\.mjs)(/|$) ]] && deny "$2" "$1"
     return 0
   fi
-  if [[ $w == *[][*?\{]* ]]; then
-    # A glob or brace pattern, which the shell may expand to a protected path: refused when the
-    # folder before its first pattern character is protected or holds a protected path.
-    local lit=${w%%[][*?\{]*} d=.
-    if [[ $lit == */* ]]; then d=${lit%/*} && d=${d:-/}; fi
-    normalize_path "$from" "$d"
-    [[ $REPLY == '?' ]] &&
-      deny "$2" "$1, relative to a folder a \`cd\` may not have reached (use an absolute path, or chain the \`cd\` with &&)"
-    real_path "$REPLY"
-    if repo_rel "$REPLY" && protected "$REPLY"; then
-      deny "$2" "$1, a pattern that may match a path in ${REPLY:-the repo root}"
-    fi
-  fi
+  # A brace list or sequence expands to paths the hook doesn't work out: refused.
+  [[ $w == *'{'*'}'* ]] && deny "$2" "$1, a brace pattern it doesn't expand (name each path)"
   normalize_path "$from" "$w"
   [[ $REPLY == '?' ]] &&
     deny "$2" "$1, relative to a folder a \`cd\` may not have reached (use an absolute path, or chain the \`cd\` with &&)"
-  local nofollow=''
+  local abs=$REPLY nofollow=''
   [[ ${4:-} == rm && $w != */ ]] && nofollow=1
-  check_abs "$REPLY" "$2" "$nofollow"
+  [[ $abs == *[][*?]* ]] && check_pattern "$abs" "$2" "$nofollow"
+  check_abs "$abs" "$2" "$nofollow"
+}
+
+# Refuse a write by $2 through glob pattern $1 (absolute) when the shell may expand it to a
+# protected path; $3 as check_abs takes it. Checked: the fixed folder before the first pattern
+# character (it may hold a protected path the pattern reaches later), each path the pattern matches
+# now, and each new name in a folder that its folder part matches, symlinks and `..` resolved.
+check_pattern() {
+  local lit=${1%%[][*?]*} m
+  lit=${lit%/*}
+  real_path "${lit:-/}"
+  if repo_rel "$REPLY" && protected "$REPLY"; then
+    deny "$2" "$1, a pattern that may match a path in ${REPLY:-the repo root}"
+  fi
+  while IFS= read -r m; do check_abs "$m" "$2" "$3"; done < <(compgen -G "$1")
+  if [[ ${1%/*} == *[][*?]* ]]; then
+    while IFS= read -r m; do check_abs "$m/${1##*/}" "$2" "$3"; done < <(compgen -G "${1%/*}")
+  fi
+  return 0
 }
 
 write_unknown() { deny "$1" "files it can't name"; }

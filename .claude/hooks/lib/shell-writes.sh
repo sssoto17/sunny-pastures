@@ -92,8 +92,8 @@ hard_links() {
   for w; do
     case $w in
       --) break ;;
-      --symbolic | --symbolic-link) sym=1 ;;
-      --link) link=1 ;;
+      --sy*) sym=1 ;; # getopt takes any unambiguous prefix: --symbolic, --symbolic-link
+      --l*) link=1 ;;  # cp's --link
       --*) ;;
       -?*)
         for ((k = 1; k < ${#w}; k++)); do
@@ -170,6 +170,17 @@ check_writes() {
         [[ -z ${optv[t]:-} ]] && ((${#sources[@]} >= 2)) && unset 'sources[-1]'
         for r in "${sources[@]}"; do check_link_source "$r" "\`$name\`"; done
       fi
+      if [[ $name == cp || $name == ln || ($name == install && ! " ${*:2} " =~ \ (-d|--directory)\ ) ]]; then
+        # Into a folder, each source lands at <folder>/<its name>, which may already exist.
+        local dest=${optv[t]:-} into=("${operands[@]}")
+        if [[ -z $dest ]] && ((${#into[@]} >= 2)); then
+          dest=${into[-1]}
+          unset 'into[-1]'
+        fi
+        if [[ -n $dest ]]; then
+          for r in "${into[@]}"; do check_write "${dest%/}/${r##*/}" "\`$name\`"; done
+        fi
+      fi
       if [[ $name == mv ]] || [[ $name == install && " ${*:2} " =~ \ (-d|--directory)\  ]]; then
         for r in "${operands[@]}"; do check_write "$r" "\`$name\`"; done # mv removes its sources
       elif [[ -z ${optv[t]:-} ]] && ((${#operands[@]} >= 2)); then
@@ -189,6 +200,13 @@ check_writes() {
       for r in "${operands[@]}"; do check_write "$r" "\`$name\`" "$here" "$mode"; done
       ;;
     patch) check_patch "${@:2}" ;;
+    link)
+      # `link <file> <new name>`: a hard link, so the source is checked too.
+      split_args '' '' "${@:2}"
+      ((${#operands[@]} >= 2)) || return 0
+      declare -F check_link_source >/dev/null && check_link_source "${operands[0]}" '`link`'
+      check_write "${operands[1]}" '`link`'
+      ;;
   esac
   return 0
 }
