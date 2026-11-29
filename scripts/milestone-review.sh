@@ -24,7 +24,7 @@ REPO=sunny-pastures
 PARENT=73
 PREFIX="Architecture review"
 here="$(cd "$(dirname "$0")" && pwd)"
-# PROJECT_API, PROJECT_JQ_DEFS, project_gh, project_refused.
+# PROJECT_SKIPPED, project_read.
 # shellcheck source=scripts/lib/project-rest.sh
 . "$here/lib/project-rest.sh"
 
@@ -73,9 +73,8 @@ esac
 number=$1
 [[ $number =~ ^[1-9][0-9]*$ ]] || die 2 "not a milestone number: \"$1\""
 
-err=$(mktemp "${TMPDIR:-/tmp}/milestone-review.XXXXXX")
 body=$(mktemp "${TMPDIR:-/tmp}/milestone-review-body.XXXXXX")
-trap 'rm -f "$err" "$body"' EXIT
+trap 'rm -f "$body"' EXIT
 
 # --- reads --------------------------------------------------------------------------------------
 row=$(gh api "repos/$OWNER/$REPO/milestones/$number" --jq '[.state, (.due_on // "-"), .title] | @tsv') ||
@@ -109,22 +108,22 @@ due=${due_on:0:10}
 if ! [[ $due =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
   die 3 "unexpected due date \"$due_on\" for \"$title\"; nothing was filed"
 else
-  WEEK_FILTER="$PROJECT_JQ_DEFS"'
-("DUE" + "T00:00:00Z" | fromdateiso8601) as $d
+  # The fields alone, through the one Project reader (project_read in scripts/lib/project-rest.sh).
+  WEEK_FILTER='("DUE" + "T00:00:00Z" | fromdateiso8601) as $d
 | .[] | select(.name == "Week" and .data_type == "iteration")
 | iterations
 | select((.start_date + "T00:00:00Z" | fromdateiso8601) as $s | $s <= $d and $d < $s + .duration * 86400)
 | .title | txt'
-  if weeks=$(project_gh api "$PROJECT_API/fields?per_page=100" --jq "${WEEK_FILTER//DUE/$due}" 2>"$err"); then
-    week=$(head -n1 <<<"$weeks")
+  read_code=0
+  project_read "${WEEK_FILTER//DUE/$due}" "" Week || read_code=$?
+  if ((read_code == PROJECT_SKIPPED)); then
+    warn "GitHub refused the Project here, so Week is left unset; scripts/new-issue.sh names the step to finish"
+  elif ((read_code)) && [[ $project_failed != names ]]; then
+    die 3 "could not read the Project's Week iterations; nothing was filed"
+  else
+    week=$(head -n1 <<<"$project_fields")
     [[ -n $week ]] ||
       warn "no Week iteration contains \"$title\"'s due date ($due) yet, so Week is left unset and the review carries \`triage\`"
-  elif project_refused "$err"; then
-    cat "$err" >&2
-    warn "GitHub refused the Project here, so Week is left unset; scripts/new-issue.sh names the step to finish"
-  else
-    cat "$err" >&2
-    die 3 "could not read the Project's Week iterations; nothing was filed"
   fi
 fi
 

@@ -48,7 +48,8 @@ project_refused() { # errfile -> 0 if the failed call was refused with HTTP 403
 # The one Project reader (#547): the fields, the ids of the named ones, then every item with those
 # fields' values, all pages. Callers bring only their row shapes, as jq filters run after
 # PROJECT_JQ_DEFS: fields-filter over the fields list ("" for none; $want is the names, as an
-# array), items-filter over each page of items. It sets globals, so call it as a command, never inside $(...):
+# array), items-filter over each page of items ("" reads the fields alone). It sets globals, so
+# call it as a command, never inside $(...):
 #   project_fields  the fields filter's output
 #   project_rows    the items filter's output: one row per item, in the caller's shape
 #   project_ids     the named fields' ids, comma-separated, in the Project's order
@@ -84,6 +85,7 @@ project_read() { # fields-filter items-filter name...
   IFS=, read -ra found <<<"$ids"
   [[ $ids =~ ^[0-9]+(,[0-9]+)*$ ]] && ((${#found[@]} == $#)) || return 1
   project_failed=items
+  [[ -n $items_filter ]] || { project_failed="" && return 0; }
   project_rows=$(project_gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" \
     --jq "$PROJECT_JQ_DEFS $items_filter") || return 1
   project_failed=""

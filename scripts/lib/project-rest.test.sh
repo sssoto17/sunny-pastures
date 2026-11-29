@@ -107,6 +107,12 @@ project_read "" "$ITEMS" Size 2>/dev/null
 check "no fields filter keeps no field rows" "" "$project_fields"
 
 read_reset
+project_read "$WEEKS" "" Week 2>/dev/null
+check "no items filter returns 0" 0 "$?"
+check "no items filter keeps the fields filter's rows" "Wk 2${T}2026-11-09" "$project_fields"
+check "no items filter never asks for the items" 0 "$(grep -c '/items' "$st/calls")"
+
+read_reset
 project_read '.[] | select(.name | IN($want[])) | .name' "$ITEMS" Week Size 2>/dev/null
 check "the fields filter sees the names as \$want" "Size
 Week" "$project_fields"
