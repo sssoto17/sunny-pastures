@@ -13,7 +13,7 @@
 		"@sunny-pastures/sim": "workspace:*",
 		"@supabase/supabase-js": "2.119.0",
 		"drizzle-orm": "0.45.4",
-		"lucide-react": "1.73.0",
+		"lucide-react": "1.77.0",
 		"next": "16.4.6",
 		"postgres": "4.1.1",
 		"react": "19.3.1",
