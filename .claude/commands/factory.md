@@ -107,6 +107,14 @@ criteria they meet. Then run:
 scripts/factory/plan-comment.sh <N> <file>
 ```
 
+**Size the todo first** (#783). A PR holds at most 400 counted lines (`CONSTRAINTS.md`, "Split
+size": added plus deleted, tests and Markdown included). Estimate the change's lines in the plan.
+When the issue's Size is `L` or the estimate passes the cap, the plan names an n-part cut up front,
+at a natural boundary (a helper and its test before its callers; the expand before the contract),
+each part under the cap and green on its own, and orders the todo part by part, so each part's
+commits come before the next one's. A run doesn't open a stack (step 4.7): the cut is for the
+attended split.
+
 The first call creates the issue's `**Factory plan**` comment; each later call edits the same
 comment by its id. Run it again whenever the todo moves (tick the item), and once more before the
 end with a `Report` block: mode, steps, rounds, denials with their reasons, the stop reason
@@ -164,12 +172,19 @@ around them: the self-edit guard refuses any other form (#766).
    record voids it: records hold at `HEAD`), run again any step whose last pass was on an earlier
    commit, then record each of `steps` and `check:task`:
    `node .github/scripts/factory-route.mjs done <step>`. `route` must then show `missing: []`.
-7. **The PR and the end.** Write the PR body to a file in the scratchpad: the first line the title,
-   `<type>(<scope>): <summary> (#N)`; then the headings of `.github/pull_request_template.md`, with
-   `Closes #N` and no closing keyword next to any other issue; "Decisions to approve" above
-   "Concerns" for each admin decision (`factory-prompt.md`, "Admin decisions"); a "Risk" section
-   (D10); and under "Concerns" the line "Opened by the factory (`/factory issue <N>`, the
-   routine)." Add `--label review:admin` when the PR meets a row of `CONSTRAINTS.md`, "Escalation
+7. **The PR and the end.** First the size, on the clean tree: `scripts/factory/split-size.sh`
+   prints the diff's counted lines against `origin/main` by `CONSTRAINTS.md`, "Split size", and
+   exits 1 over the cap. Over it, the run opens no PR, neither one nor a stack (not even an
+   escalated one, though that rule makes the size a note on an admin-review PR): write the
+   `Report` block, write the reason `over the split size: <n> lines; cut: <the plan's boundary>`
+   to a file, run `scripts/factory/finish.sh stop --reason-file <file> --push <N>-<slug>`, which
+   checks and pushes the branch with no PR for an attended split, and end with its line.
+   `finish.sh open` refuses a branch over the cap too. Under the cap, write the PR body to a file
+   in the scratchpad: the first line the title, `<type>(<scope>): <summary> (#N)`; then the
+   headings of `.github/pull_request_template.md`, with `Closes #N` and no closing keyword next to
+   any other issue; "Decisions to approve" above "Concerns" for each admin decision
+   (`factory-prompt.md`, "Admin decisions"); a "Risk" section (D10); and under "Concerns" the line
+   "Opened by the factory (`/factory issue <N>`, the routine)." Add `--label review:admin` when the PR meets a row of `CONSTRAINTS.md`, "Escalation
    criteria", carries a decision to approve, or hit the round cap. Then:
 
    ```bash

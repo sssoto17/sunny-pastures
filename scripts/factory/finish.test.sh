@@ -14,7 +14,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/finish-test.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/tree/scripts/factory"
 cp "$here/../lib/gh-rest-fake.sh" "$work/bin/gh"
-cp "$here/finish.sh" "$here/factory-done.sh" "$work/tree/scripts/factory/"
+cp "$here/finish.sh" "$here/factory-done.sh" "$here/split-size.sh" "$work/tree/scripts/factory/"
 chmod +x "$work/bin/gh" "$work/tree/scripts/factory/"*
 script=$work/tree/scripts/factory/finish.sh
 st=$work/gh
@@ -165,6 +165,23 @@ check 'stop, dispatch down: still ends with the line' test "$last" == 'FACTORY s
 check 'stop, dispatch down: exits 1' test "$code" -eq 1
 check 'stop, dispatch down: says the sweep was not woken' grep -q 'not sent' <<<"$err"
 
+# --- stop --push: the branch kept for an attended split (#783) -------------------------------
+reset
+printf '%s\n' 'over the split size: 470 lines; cut: the fake, then its callers' >"$work/reason"
+run stop --reason-file "$work/reason" --push "$BR"
+check 'stop --push: exits 0' test "$code" -eq 0
+check 'stop --push: the branch is on origin' pushed
+check 'stop --push: no PR' test ! -e "$OPEN_PR_LOG"
+check 'stop --push: factory-done sent exactly once' test "$(sends)" -eq 1
+check 'stop --push: the line is the reason' test "$out" == 'FACTORY stopped: over the split size: 470 lines; cut: the fake, then its callers'
+
+reset
+git -C "$repo" remote set-url origin "$work/nowhere.git"
+run stop 'over the split size' --push "$BR"
+check 'stop --push, push fails: exits 1' test "$code" -eq 1
+check 'stop --push, push fails: factory-done sent exactly once' test "$(sends)" -eq 1
+check 'stop --push, push fails: the line says so' test "$last" == "FACTORY stopped: over the split size (and git push of $BR failed after 4 tries)"
+
 # --- refusals: fixable by the run, so nothing is sent and no FACTORY line printed --------------
 refused() { # name
   check "$1: exits 2" test "$code" -eq 2
@@ -198,10 +215,29 @@ git -C "$repo" switch -q main
 run open 723 "$BR" "$work/body.md"
 refused 'another branch checked out'
 
+# Over the split size (CONSTRAINTS.md): open refuses, and names the stop that keeps the branch.
+reset
+seq 401 >"$repo/big" && git -C "$repo" add big && git -C "$repo" commit -qm 'feat(x): big (#723)' --trailer "$TRAILER"
+run open 723 "$BR" "$work/body.md"
+refused 'over the split size'
+check 'over the split size: no PR' test ! -e "$OPEN_PR_LOG"
+check 'over the split size: names the count and the stop' grep -q "402 counted lines.*--push $BR" <<<"$(tr '\n' ' ' <<<"$err")"
+
+# stop --push checks the branch as open does.
+reset
+echo dirty >"$repo/g"
+run stop 'over the split size' --push "$BR"
+refused 'stop --push, a dirty tree'
+reset
+commit 'fix(x): no trailer (#723)'
+run stop 'over the split size' --push "$BR"
+refused 'stop --push, a commit without the trailer'
+
 reset
 for args in "open 723 724-build-cycle $work/body.md" "open 723 claude/x $work/body.md" \
   "open 723 723-Build $work/body.md" "open 723 $BR $work/missing.md" "open 723 $BR $work/body.md --label" \
-  "open x $BR $work/body.md" "open 723 723-no-such-branch $work/body.md" "stop" "stop  " "" "close 723"; do
+  "open x $BR $work/body.md" "open 723 723-no-such-branch $work/body.md" "stop" "stop  " "" "close 723" \
+  "stop why --push" "stop why --push $BR extra" "stop why --keep $BR" "stop why --push main" "stop why --push 723-Build"; do
   # shellcheck disable=SC2086 # split on purpose: the cases are word lists
   run $args
   refused "arguments ($args)"
