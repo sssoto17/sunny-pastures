@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Starts the Docker daemon and the local Supabase stack for a `/factory` run, only when the run's
+# route requires `db:start` (#723; ADR-0012, section 3, D15: the server row). The routine's setup
+# script can't leave a daemon running (its cache keeps files, not processes; admin-setup.md,
+# step 2), so the run starts one here, before the build, and again after the build's second route
+# if that one adds `db:start`. Idempotent: a daemon that answers isn't started twice, and
+# `pnpm db:start` on a running stack leaves it up.
+# The daemon is the one process a run leaves running: it is started detached, its output in
+# $TMPDIR/factory-dockerd.log, and this waits until `docker info` answers.
+# Usage: scripts/factory/route.sh route | scripts/factory/stack-up.sh -
+#        scripts/factory/stack-up.sh <route-json-file>
+# The input is the JSON `factory-route.mjs route` prints; only its `steps` list is read.
+# Prints one line: what it started, or that the route needs nothing. Exit codes: 0 done or not
+# needed, 1 the daemon or the stack didn't start (stderr says which), 2 not a route.
+# STACK_UP_TIMEOUT (seconds, default 60) bounds the wait for the daemon; STACK_UP_POLL the pause.
+# Tests: scripts/factory/stack-up.test.sh. Needs bash 4+ and jq.
+set -uo pipefail
+
+usage() {
+  echo "usage: scripts/factory/stack-up.sh <route-json-file|->" >&2
+  exit 2
+}
+
+(($# == 1)) || usage
+if [[ $1 == - ]]; then
+  json=$(cat)
+else
+  [[ -f $1 ]] || usage
+  json=$(cat -- "$1")
+fi
+needs=$(jq -r '.steps | if type == "array" then any(. == "db:start") else error end' <<<"$json" 2>/dev/null) || {
+  echo "stack-up: the input isn't a route (no steps list): pass what factory-route.mjs route prints" >&2
+  exit 2
+}
+
+if [[ $needs != true ]]; then
+  echo "stack-up: not needed (the route has no db:start)"
+  exit 0
+fi
+
+if ! docker info >/dev/null 2>&1; then
+  log=${TMPDIR:-/tmp}/factory-dockerd.log
+  setsid dockerd >"$log" 2>&1 </dev/null &
+  start=$SECONDS
+  until docker info >/dev/null 2>&1; do
+    if ((SECONDS - start >= ${STACK_UP_TIMEOUT:-60})); then
+      echo "stack-up: the Docker daemon didn't answer within ${STACK_UP_TIMEOUT:-60} s; its log: $log" >&2
+      exit 1
+    fi
+    sleep "${STACK_UP_POLL:-2}"
+  done
+fi
+
+pnpm db:start || {
+  echo "stack-up: pnpm db:start failed (its output is above)" >&2
+  exit 1
+}
+echo "stack-up: Docker and the local stack are up"
