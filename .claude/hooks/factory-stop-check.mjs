@@ -8,14 +8,19 @@
 // `RESULT factory=`) starts with `FACTORY ready`, the turn is refused, with the reason, unless the
 // named branch exists, has commits beyond origin/main and the tree is clean, and, in the routine
 // only (FACTORY_RUN=1; #708, admin 29 Nov 2026), every step the route requires for the branch's
-// diff is recorded at its tip (factory-route.mjs). Then Claude Code carries the turn on with the
-// reason (https://code.claude.com/docs/en/hooks, "Stop decision control"). The loop has a bound of
-// its own: at most MAX_REFUSALS refusals per session, counted in
-// a file under the temp folder; the next false claim ends the turn with a warning, and the hand-off
-// or the sweep's reconcile catches it as before. Claude Code's own cap doesn't suffice alone: "after
-// stop hooks have continued the turn eight times in a row, Claude Code overrides the next block and
-// ends the turn. The count of consecutive continuations resets each time Claude calls a tool"
-// (same page, "Stop input"), so a run that calls a tool between blocks never reaches it.
+// diff is recorded at its tip (factory-route.mjs). In the routine (FACTORY_RUN=1) it also refuses a
+// final message with no line starting `FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the
+// routine's run, so it would sit in `factory:working` until the 3-hour cap), except a `probe <N>`
+// run, whose last line is `PROBE ok <N>`. Neither routine-only rule acts under today's factory.yml:
+// its prompt records no steps, and it reads a missing line in a later step. Claude Code then carries
+// the turn on with the reason (https://code.claude.com/docs/en/hooks, "Stop decision control"). The
+// loop has a bound of its own: at most MAX_REFUSALS refusals per session, both kinds counted
+// together in a file under the temp folder; the next refusal ends the turn with a warning, and the
+// hand-off or the sweep's reconcile catches it as before. Claude Code's own cap doesn't suffice
+// alone: "after stop hooks have continued the turn eight times in a row, Claude Code overrides the
+// next block and ends the turn. The count of consecutive continuations resets each time Claude
+// calls a tool" (same page, "Stop input"), so a run that calls a tool between blocks never reaches
+// it.
 // It acts only in a factory run: today's factory.yml (GITHUB_ACTIONS=true and GITHUB_WORKFLOW=factory,
 // which the scrubbed environment keeps: only credentials are scrubbed), or the routine's environment,
 // which sets FACTORY_RUN=1 (#705, the admin's setup checklist). Every other session, attended or
@@ -39,6 +44,8 @@ const MAX_REFUSALS = 3;
 const FACTORY_BRANCH = /^[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$/;
 // factory.yml's split: CRLF, LF, CR, NEL and the two Unicode separators, written as escapes.
 const LINE_BREAK = /\r\n|[\n\r\u0085\u2028\u2029]/;
+// The probe's reply, the routine's one run without a FACTORY line (#707).
+const PROBE_OK = /^PROBE ok [1-9][0-9]*$/;
 
 main();
 
@@ -56,23 +63,43 @@ function main() {
 		typeof input.last_assistant_message === "string"
 			? input.last_assistant_message
 			: lastAssistantText(input.transcript_path);
-	const claim = lastFactoryLine(message);
-	if (claim === null || !claim.startsWith("FACTORY ready")) return;
-
-	const cwd = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
-	if (git(["rev-parse", "--is-inside-work-tree"], cwd) !== "true") return;
-
-	const problems = checkClaim(claim, cwd);
-	if (problems.length === 0) return;
+	const refusal = refusalFor(message, input);
+	if (refusal === null) return;
 
 	const refused = countRefusal(input.session_id);
 	if (refused > MAX_REFUSALS) {
-		const warning = `factory-stop-check: refused this FACTORY ready ${String(MAX_REFUSALS)} times; letting the turn end. ${problems.join("; ")}.`;
+		const warning = `factory-stop-check: refused this ${refusal.what} ${String(MAX_REFUSALS)} times; letting the turn end. ${refusal.problems.join("; ")}.`;
 		process.stdout.write(JSON.stringify({ systemMessage: warning }));
 		return;
 	}
 
-	process.stdout.write(JSON.stringify({ decision: "block", reason: reasonFor(problems) }));
+	process.stdout.write(JSON.stringify({ decision: "block", reason: refusal.reason }));
+}
+
+/**
+ * Why the turn may not end, or null when it may: a routine run's final message with no FACTORY
+ * line (#707), or a `FACTORY ready` claim that doesn't hold.
+ */
+function refusalFor(message, input) {
+	const claim = lastFactoryLine(message);
+	if (claim === null) {
+		// Only the routine: today's factory.yml reads a missing line as `RESULT factory=none` in a
+		// later step. A message it couldn't read is no evidence either way.
+		if (process.env.FACTORY_RUN !== "1" || typeof message !== "string" || endsProbeOk(message))
+			return null;
+
+		const problems = ["your last message has no line starting `FACTORY `"];
+		return { what: "turn with no FACTORY line", problems, reason: noLineReason() };
+	}
+	if (!claim.startsWith("FACTORY ready")) return null;
+
+	const cwd = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
+	if (git(["rev-parse", "--is-inside-work-tree"], cwd) !== "true") return null;
+
+	const problems = checkClaim(claim, cwd);
+	if (problems.length === 0) return null;
+
+	return { what: "FACTORY ready", problems, reason: reasonFor(problems) };
 }
 
 /**
@@ -113,6 +140,15 @@ function lastFactoryLine(message) {
 	return lines.length === 0 ? null : lines[lines.length - 1];
 }
 
+/**
+ * A `probe <N>` run, the one run with no FACTORY line: its last non-blank line is `PROBE ok <N>`
+ * (the routine's prompt, docs/spikes/factory-routine/admin-setup.md, step 3; and `/factory probe`).
+ */
+function endsProbeOk(message) {
+	const lines = message.split(LINE_BREAK).filter((l) => l.trim() !== "");
+	return lines.length > 0 && PROBE_OK.test(lines[lines.length - 1].trim());
+}
+
 /** What is wrong with a `FACTORY ready` claim, one sentence each; empty when it holds. */
 function checkClaim(claim, cwd) {
 	const branch = /^FACTORY ready:\s*(\S+)\s*$/.exec(claim)?.[1] ?? null;
@@ -139,6 +175,15 @@ function checkClaim(claim, cwd) {
 		problems.push(`the tree is not clean: ${String(paths.length)} paths changed or untracked (${shown.join(", ")})`);
 	}
 	return problems;
+}
+
+function noLineReason() {
+	return [
+		"Your last message has no line starting `FACTORY `, and every factory run ends with one (#707):",
+		"in the routine no later step reads the run, so the issue would sit in `factory:working` until the 3-hour cap.",
+		"End with `FACTORY stopped: <reason>`, short and specific, or `FACTORY ready: <N>-<slug>` once the branch",
+		"holds your commits past origin/main and the tree is clean. Never end a turn waiting for anything.",
+	].join("\n");
 }
 
 function reasonFor(problems) {

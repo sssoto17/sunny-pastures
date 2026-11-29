@@ -18,12 +18,14 @@
 # `gh issue create`, `git fetch`/`merge` and `git worktree`. Worktree sessions and remote ones
 # (cloud sessions, routines, GitHub Actions jobs; see remote_session in the lib) are unaffected.
 # Exit 2 blocks the tool call and stderr goes back to the session. Reads the raw hook JSON on
-# stdin, so it needs no jq; shared parts are in lib/shell-lexer.sh. Tests:
+# stdin, so it needs no jq; shared parts are in lib/shell-lexer.sh and lib/shell-writes.sh. Tests:
 # block-coordinator-work.test.sh next to this file.
 set -uo pipefail
 # Without the lib the hook exits 1: Claude Code reports the error and lets the call through.
 # shellcheck source-path=SCRIPTDIR source=lib/shell-lexer.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/shell-lexer.sh" || exit 1
+# shellcheck source-path=SCRIPTDIR source=lib/shell-writes.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/shell-writes.sh" || exit 1
 
 input=$(cat)
 remote_session && exit 0
@@ -89,6 +91,9 @@ EOF
   exit 2
 }
 
+# A write whose paths can't be read from the text (lib/shell-writes.sh).
+write_unknown() { deny_bash "$1"; }
+
 # Deny when word $1, a path that $2 writes, is a lane's file. A relative path is taken from
 # directory $3 (default: the command's directory). With $4 = rm, removing a whole worktree
 # (.claude/worktrees/<name>) is allowed: the coordinator cleans up merged lanes (workflow.md).
@@ -119,87 +124,11 @@ check_write() {
   return 0
 }
 
-# Split the words after a command into operands and option values. $1 lists the short options
-# that take a value; $2 maps long ones that take a value to a letter ("name:letter …"). Sets
-# operands and optv[letter] (the last value given).
-declare -A optv
-split_args() {
-  local takes=$1 longs=" $2 " w name letter val re="^-[^$1]*([$1])(.*)$"
-  shift 2
-  operands=()
-  optv=()
-  while (($#)); do
-    w=$1
-    shift
-    case $w in
-      --) operands+=("$@"); break ;;
-      --*)
-        name=${w#--} name=${name%%=*}
-        [[ $longs == *" $name:"* ]] || continue
-        letter=${longs#*" $name:"} letter=${letter:0:1}
-        if [[ $w == *=* ]]; then val=${w#*=}; else val=${1:-}; shift; fi
-        optv[$letter]=$val
-        ;;
-      -?*)
-        [[ -n $takes && $w =~ $re ]] || continue
-        letter=${BASH_REMATCH[1]} val=${BASH_REMATCH[2]}
-        if [[ -z $val ]]; then val=${1:-}; shift; fi
-        optv[$letter]=$val
-        ;;
-      *) operands+=("$w") ;;
-    esac
-  done
-}
-
-# `sed`/`perl` words after the name: return 0 when they edit in place (`-i`), with the files in
-# operands. In an option cluster, a letter in $1 takes a value (the rest of the cluster or the
-# next word; `e`, `E` and `f` give the script), and a letter in $2 takes the rest of the cluster.
-inplace_targets() {
-  local ends=$1 rest=$2 inplace=0 script=0 w c k
-  shift 2
-  operands=()
-  while (($#)); do
-    w=$1
-    shift
-    case $w in
-      --) operands+=("$@"); break ;;
-      --in-place | --in-place=*) inplace=1 ;;
-      --expression=* | --file=*) script=1 ;;
-      --expression | --file) script=1; shift ;;
-      --*) ;;
-      -?*)
-        for ((k = 1; k < ${#w}; k++)); do
-          c=${w:k:1}
-          [[ $c == i ]] && inplace=1 && break # the rest of the cluster is a backup suffix
-          [[ -n $rest && $rest == *"$c"* ]] && break
-          [[ $ends == *"$c"* ]] || continue
-          [[ $c == [eEf] ]] && script=1
-          ((k + 1 == ${#w})) && shift # the value is the next word
-          break
-        done
-        ;;
-      *) if ((script)); then operands+=("$w"); else script=1; fi ;;
-    esac
-  done
-  ((inplace))
-}
-
 check_git() {
   gdir=$here
   parse_git_args "$@"
-  case $git_sub in
-    commit) deny_bash '`git commit`' ;;
-    apply)
-      local a readonly=0 apply=0
-      for a in "${git_rest[@]}"; do
-        case $a in
-          --check | --stat | --numstat | --summary) readonly=1 ;;
-          --apply) apply=1 ;;
-        esac
-      done
-      ((readonly && !apply)) || check_write . '`git apply`' "$gdir"
-      ;;
-  esac
+  [[ $git_sub == commit ]] && deny_bash '`git commit`'
+  return 0
 }
 
 # The App's route opens PRs too (#336): scripts/open-pr.sh, and scripts/stack.sh open and add.
@@ -256,28 +185,12 @@ check_gh() {
   return 0
 }
 
-check_patch() {
-  [[ " $* " == *' --dry-run '* ]] && return 0
-  split_args dioprFBVzYDg 'directory:d input:i output:o strip:p reject-file:r fuzz:F prefix:B' "$@"
-  local pdir=${optv[d]:-.} target
-  # With -d, patch works in that directory; it writes -o, else the named file, else the patch's.
-  if [[ -n ${optv[o]:-} ]]; then
-    target=${optv[o]}
-  elif ((${#operands[@]})); then
-    target=${operands[0]}
-  else
-    target=.
-  fi
-  [[ $target == /* ]] || target=$pdir/$target
-  check_write "$target" '`patch`'
-}
-
 # Called by walk_commands for each simple command, with `here` its directory and cmd_redirs its
 # output redirect targets. Every directory counts: a commit or a write in another session's
-# worktree, reached with `git -C` or a subshell `cd`, is lane work too.
+# worktree, reached with `git -C` or a subshell `cd`, is lane work too. The writes are found by
+# check_writes (lib/shell-writes.sh), which calls check_write and write_unknown above.
 check_command() {
-  local r
-  for r in "${cmd_redirs[@]}"; do check_write "$r" 'a redirect'; done
+  check_writes "$@"
   case $name in
     git) check_git "${@:2}" ;;
     gh) check_gh "${@:2}" ;;
@@ -286,41 +199,6 @@ check_command() {
       [[ ${2:-} == */open-pr.sh || ${2:-} == */stack.sh || ${2:-} == open-pr.sh || ${2:-} == stack.sh ]] &&
         check_pr_script "${2##*/}" "${@:3}"
       ;;
-    tee)
-      split_args '' '' "${@:2}"
-      for r in "${operands[@]}"; do check_write "$r" '`tee`'; done
-      ;;
-    sed | perl)
-      local ends=efl rest=''
-      [[ $name == perl ]] && ends=eE rest=MmIlx0CdD
-      if inplace_targets "$ends" "$rest" "${@:2}"; then
-        # Under xargs the files come from stdin, so they can't be checked.
-        ((via_xargs)) && deny_bash "\`$name -i\` through xargs"
-        for r in "${operands[@]}"; do check_write "$r" "\`$name -i\`"; done
-      fi
-      ;;
-    cp | install | ln | mv)
-      split_args tSmog 'target-directory:t suffix:S mode:m owner:o group:g' "${@:2}"
-      [[ -n ${optv[t]:-} ]] && check_write "${optv[t]}" "\`$name\`"
-      if [[ $name == mv ]] || [[ $name == install && " ${*:2} " =~ \ (-d|--directory)\  ]]; then
-        for r in "${operands[@]}"; do check_write "$r" "\`$name\`"; done # mv removes its sources
-      elif [[ -z ${optv[t]:-} ]] && ((${#operands[@]} >= 2)); then
-        check_write "${operands[-1]}" "\`$name\`"
-      elif [[ $name == ln && ${#operands[@]} -eq 1 ]]; then
-        check_write "${operands[0]##*/}" '`ln`' # a link in the current directory
-      fi
-      ;;
-    rm | unlink | touch | truncate)
-      case $name in
-        rm | unlink) split_args '' '' "${@:2}" ;;
-        touch) split_args dtr 'date:d reference:r' "${@:2}" ;;
-        truncate) split_args sr 'size:s reference:r' "${@:2}" ;;
-      esac
-      local mode=''
-      [[ $name == rm || $name == unlink ]] && mode='rm'
-      for r in "${operands[@]}"; do check_write "$r" "\`$name\`" "$here" "$mode"; done
-      ;;
-    patch) check_patch "${@:2}" ;;
   esac
   return 0
 }

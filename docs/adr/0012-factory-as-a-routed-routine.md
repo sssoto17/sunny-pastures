@@ -150,7 +150,47 @@ and go ahead either way, as the build tickets under #58.
   caps, denials with their reasons, stop reason, wall time.
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
-- The factory never edits its own command, routes, hooks or personas during a run.
+- The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`
+  hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`
+  (silent under `factory.yml` and in every other session). The protected paths, in the repo and in
+  any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
+  `scripts/factory/**`, any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**`,
+  `.claude/settings.json`, `.claude/settings.local.json`, and a folder that holds any of them. It
+  refuses exactly (the hook's header is the full list):
+  1. the file tools on a protected path, after symlinks and `..`;
+  2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
+     `.claude/commands/factory`, `scripts/factory` or `factory-route.mjs` anywhere, unless every
+     simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`, `less`
+     with no options, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
+     `--output`, `--ext-diff`, `--textconv` or `--exec-path`, or a `scripts/factory/` script run by
+     its path; none through `env`, since `GIT_PAGER`, `LESSOPEN` and the like run commands), and
+     outright when such a command holds `$( … )`, backticks, `<( … )`, or an assignment or `env` in
+     any statement as the lexer reads it, keywords such as `then` included (#742 review:
+     interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
+     `git checkout`/`restore`, `eval`, `| bash` and the like); and any command with a `$'…'` string
+     holding a character escape (`\x68`, `\150`), which spells a path the text doesn't show (the
+     shared lexer reads `$'…'` with its `\'` escape, for both hooks);
+  3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
+     does) whose target resolves to a protected path, including a target after a `cd` that may not
+     have run, a brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs,
+     a hard link of a protected file (`check_link_source`, an optional callback the coordinator
+     guard doesn't define), and a write to any other hard-linked name of one.
+
+  It can't see a path built at run time when the command's text never names one (a script written in
+  one call and run in the next, such as a file written with the Write tool under `apps/` and then
+  run; a variable set in an earlier call), a link the text doesn't name used by a program, git
+  commands that change protected files without naming them (`switch`, `merge`, `reset`, `stash pop`,
+  `git checkout <rev> -- .` or `-- .claude`, `git restore --source=<rev> .`), git config set in an
+  earlier call that a later read runs, and a recursive copy onto an existing hard link. The guard
+  catches slips; it is not the boundary. **Code-owner review of the PR is the real boundary**: every
+  change to these paths reaches the admin there, whatever a run did. Pattern: a **path denylist
+  guard** over a shared write detector, a callback seam (`check_writes` calls each hook's
+  `check_write`), so the coordinator guard and this one name only which paths they refuse.
+  Alternatives considered: `permissions.deny` rules in `.claude/settings.json` (they apply to every
+  session, not only a factory run, and match a shell write only by its command text); a copy of the
+  coordinator hook's write matching (two copies drift, `code-style.md`, "Shared logic"); and waiting
+  for ADR-0008's parser (the factory would run unguarded until it lands).
+
 - The metric: admin touches per merged factory PR.
 
 ## 6. Identity: amends ADR-0002 (#705, "Runtime and trigger", the Identity item; untagged)
@@ -215,17 +255,21 @@ branch that exists, has commits beyond `origin/main` and the tree is clean, and,
 (`FACTORY_RUN=1`) only for now, every step the route requires for the branch's diff is recorded at
 the branch's tip (`factory-route.mjs`, section 3; #708). `factory.yml`'s prompt records no steps, so
 its runs keep the first three conditions alone (admin, 29 Nov 2026); `/factory` records them (#707,
-#723). Claude then carries on with the reason. The loop has two bounds: the hook refuses at most 3
-times per session (a count in a file under the temp folder), then lets the turn end with a warning;
-and Claude Code's own cap, "after stop hooks have continued the turn eight times in a row, Claude
-Code overrides the next block and ends the turn. The count of consecutive continuations resets each
-time Claude calls a tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read
-28 Nov 2026), which alone doesn't bound a run that calls a tool between blocks. It acts only in a
-factory run: `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or
-`FACTORY_RUN=1` (the routine's environment); every other session gets no output. It ships now,
-whatever the spike concludes. It needs no change to `factory.yml`, because the recorded-steps
-condition doesn't act there. Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped
-like run 45928803367.
+#723). In the routine (`FACTORY_RUN=1`) it also refuses a final message with no line starting
+`FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the routine's run, so it would sit in
+`factory:working` until the 3 h cap), except a `probe <N>` run, whose last line is `PROBE ok <N>`;
+`factory.yml` reads a missing line in a later step, so there it stays allowed. Claude then carries
+on with the reason. The loop has two bounds: the hook refuses at most 3 times per session (a count
+in a file under the temp folder, both refusals counted together), then lets the turn end with a
+warning; and Claude Code's own cap, "after stop hooks have continued the turn eight times in a row,
+Claude Code overrides the next block and ends the turn. The count of consecutive continuations
+resets each time Claude calls a tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop
+input", read 28 Nov 2026), which alone doesn't bound a run that calls a tool between blocks. It acts
+only in a factory run: `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`)
+or `FACTORY_RUN=1` (the routine's environment); every other session gets no output. It ships now,
+whatever the spike concludes. It needs no change to `factory.yml`, because neither routine-only
+condition acts there. Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped like
+run 45928803367.
 
 Alternatives considered: a `prompt` or `agent` Stop hook (a model judging the claim, the LLM-router
 problem again, and a cost on every stop); a `PreToolUse` check on `git commit` (it can't see the
