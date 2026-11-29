@@ -24,6 +24,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PR_DRAFT=$here/pr-draft.sh
 # shellcheck source=scripts/lib/pr-title.sh
 . "$here/lib/pr-title.sh"
+# shellcheck source=scripts/lib/dispatch-run.sh
+. "$here/lib/dispatch-run.sh"
 TIMEOUT=${OPEN_PR_TIMEOUT:-300} POLL=${OPEN_PR_POLL:-5}
 
 usage() {
@@ -177,39 +179,29 @@ if ((dry)); then
   exit 0
 fi
 
-# The newest run before this dispatch: an older run is never read as this one's answer.
-before=$(gh api "$RUNS" --jq '[.workflow_runs[].id] | max // 0' 2>/dev/null) || before=""
-gh api -X POST "$P/dispatches" --input - --silent <<<"$request" || die 1 "the dispatch failed"
+dispatch_send "$RUNS" "$request" || die 1 "the dispatch failed"
 echo "open-pr: asked the open-pr workflow to open $branch onto $base" >&2
 
-run_state() { # -> "<status> <conclusion> <url>" of this dispatch's run, or nothing
-  [[ -n $before ]] || return 0
-  gh api "$RUNS" 2>/dev/null | jq -r --argjson before "$before" --arg t "open-pr $branch" '
-    [.workflow_runs[] | select(.id > $before and .display_title == $t)] | min_by(.id)
-    | select(. != null) | "\(.status) \(.conclusion) \(.html_url)"' || true
-}
-
-start=$SECONDS url="" pr=""
-while :; do
-  read -r status conclusion url <<<"$(run_state)" || true
-  if [[ ${status:-} == completed ]]; then
-    [[ $conclusion == success ]] || die 1 "the open-pr run failed ($conclusion), and says why: $url"
+pr=""
+open_pr_tick() { # 0 once the run or the PR answers
+  if [[ $DISPATCH_STATUS == completed ]]; then
+    [[ $DISPATCH_CONCLUSION == success ]] ||
+      die 1 "the open-pr run failed ($DISPATCH_CONCLUSION), and says why: $DISPATCH_URL"
     pr=$(open_pr_for "$branch")
-    [[ -n $pr ]] || die 1 "the open-pr run passed but $branch has no open PR: $url"
-    break
+    [[ -n $pr ]] || die 1 "the open-pr run passed but $branch has no open PR: $DISPATCH_URL"
+    return 0
   fi
   # With the runs unreadable, the PR's arrival answers; otherwise wait for the run to end, since
   # it links a stack part after opening it.
   pr=$(open_pr_for "$branch") || pr="" # one failed read doesn't end the wait
-  [[ -n $pr && -z $before ]] && break
-  if ((SECONDS - start >= TIMEOUT)); then
-    if [[ -n $pr ]]; then
-      echo "open-pr: #$pr is open, but its run hasn't finished${url:+: $url}" >&2
-      break
-    fi
-    die 1 "no PR for $branch after $TIMEOUT s${url:+; the run: $url}. See gh api '$RUNS'"
+  [[ -n $pr && -z $DISPATCH_BEFORE ]]
+}
+if ! dispatch_wait "$RUNS" "open-pr $branch" "$TIMEOUT" "$POLL" open_pr_tick; then
+  if [[ -n $pr ]]; then
+    echo "open-pr: #$pr is open, but its run hasn't finished${DISPATCH_URL:+: $DISPATCH_URL}" >&2
+  else
+    die 1 "no PR for $branch after $TIMEOUT s${DISPATCH_URL:+; the run: $DISPATCH_URL}. See gh api '$RUNS'"
   fi
-  sleep "$POLL"
-done
+fi
 echo "open-pr: opened #$pr as the App" >&2
 echo "$pr"
