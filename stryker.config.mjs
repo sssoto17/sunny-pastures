@@ -1,12 +1,14 @@
 // Stryker (CONSTRAINTS.md, "Assertion strength (warn)"; #41): mutation score on the packages/sim
 // source files a change touches. `ci / mutation` passes them with `--mutate`, so `mutate` here is
-// only the fallback for a local run over the whole sim. The score never blocks: `break` is null,
+// only the fallback for a local run over the whole sim. It runs the sim's tests only, through
+// vitest.mutation.config.mjs: the db tests need Supabase, which `ci / mutation` lacks (#587).
+// The score never blocks: `break` is null,
 // and the job turns a score under `low` (60%) into a warning annotation for the weekly retro.
 /** @type {import("@stryker-mutator/api/core").PartialStrykerOptions} */
 export default {
 	testRunner: "vitest",
 	// Only the tests that import a mutated file run against its mutants (Vitest's related mode).
-	vitest: { configFile: "vitest.config.mts", related: true },
+	vitest: { configFile: "vitest.mutation.config.mjs", related: true },
 	coverageAnalysis: "perTest",
 	mutate: ["packages/sim/src/**/*.ts", "!packages/sim/src/**/tests/**", "!**/*.test.ts"],
 	thresholds: { high: 80, low: 60, break: null },
