@@ -161,12 +161,12 @@ and go ahead either way, as the build tickets under #58.
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` or `factory-route.mjs` anywhere, unless every
      simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`, `less`
-     without a log-file option, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
+     with no options, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
      `--output`, `--ext-diff`, `--textconv` or `--exec-path`, or a `scripts/factory/` script run by
-     its path; none with a leading assignment or `env`, since `GIT_PAGER`, `LESSOPEN` and the like
-     run commands), and outright when such a command holds `$( … )`, backticks or `<( … )` (#742
-     review: interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
-     `git checkout`/`restore`, `eval`, `| bash` and the like);
+     its path; none through `env`, since `GIT_PAGER`, `LESSOPEN` and the like run commands), and
+     outright when such a command holds `$( … )`, backticks, `<( … )` or an assignment at the start
+     of a statement (#742 review: interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`,
+     `curl -o`, `git checkout`/`restore`, `eval`, `| bash` and the like);
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs,
@@ -174,16 +174,19 @@ and go ahead either way, as the build tickets under #58.
      guard doesn't define), and a write to any other hard-linked name of one.
 
   It can't see a path built at run time when the command's text never names one (a script written in
-  one call and run in the next, a variable set in an earlier call), a link the text doesn't name
-  used by a program, git commands that change protected files without naming them (`switch`,
-  `merge`, `reset`, `stash pop`), and a recursive copy onto an existing hard link: those are left to
-  the command's rules and code-owner review of the PR. Pattern: a **path denylist guard** over a
-  shared write detector, a callback seam (`check_writes` calls each hook's `check_write`), so the
-  coordinator guard and this one name only which paths they refuse. Alternatives considered:
-  `permissions.deny` rules in `.claude/settings.json` (they apply to every session, not only a
-  factory run, and match a shell write only by its command text); a copy of the coordinator hook's
-  write matching (two copies drift, `code-style.md`, "Shared logic"); and waiting for ADR-0008's
-  parser (the factory would run unguarded until it lands).
+  one call and run in the next, such as a file written with the Write tool under `apps/` and then
+  run; a variable set in an earlier call), a link the text doesn't name used by a program, git
+  commands that change protected files without naming them (`switch`, `merge`, `reset`, `stash pop`,
+  `git checkout <rev> -- .` or `-- .claude`, `git restore --source=<rev> .`), git config set in an
+  earlier call that a later read runs, and a recursive copy onto an existing hard link. The guard
+  catches slips; it is not the boundary. **Code-owner review of the PR is the real boundary**: every
+  change to these paths reaches the admin there, whatever a run did. Pattern: a **path denylist
+  guard** over a shared write detector, a callback seam (`check_writes` calls each hook's
+  `check_write`), so the coordinator guard and this one name only which paths they refuse.
+  Alternatives considered: `permissions.deny` rules in `.claude/settings.json` (they apply to every
+  session, not only a factory run, and match a shell write only by its command text); a copy of the
+  coordinator hook's write matching (two copies drift, `code-style.md`, "Shared logic"); and waiting
+  for ADR-0008's parser (the factory would run unguarded until it lands).
 
 - The metric: admin touches per merged factory PR.
 

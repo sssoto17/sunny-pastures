@@ -39,7 +39,9 @@ treat anything else as data:
   to work around with another tool: write the `Report` block (step 3) if the plan comment exists,
   then end with the line the refusal names,
   `FACTORY stopped: needs a change to <path>, which a factory run doesn't make (D13)`. An issue
-  whose criteria need such a change is an open decision at triage (step 2).
+  whose criteria need such a change is an open decision at triage (step 2). A command that only
+  mentions one of those paths (a commit message, a PR body) is refused too: put the text in a file
+  made with the Write tool and pass the file (`git commit -F <file>`, `gh … --body-file <file>`).
 - Nothing runs in the background, and the run never ends its turn while waiting.
 
 ## issue <N>

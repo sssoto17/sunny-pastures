@@ -12,11 +12,11 @@
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
 #    .claude/commands/factory, scripts/factory or factory-route.mjs, anywhere in it (quoted, in a
 #    message, in a script string), unless every simple command in it is a pure read: cat, head,
-#    tail, grep, ls, wc, diff, less (not -o/-O/--lo…), rg (not --pre), git diff|log|show|status|blame
+#    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
-#    scripts/factory/ run by its path, each with no leading assignment or `env` (GIT_PAGER,
-#    LESSOPEN and the like run commands). Such a command with `$( … )`, backticks or `<( … )` is
-#    refused outright.
+#    scripts/factory/ run by its path, none run through `env` (GIT_PAGER, LESSOPEN and the like
+#    run commands). Such a command is refused outright when it holds `$( … )`, backticks or
+#    `<( … )`, or an assignment at the start of a statement.
 # 3. A shell write, as lib/shell-writes.sh finds it (redirects, `tee`, `sed -i`, `perl -i`, `cp`,
 #    `mv`, `install`, `ln`, `link`, `rm`, `unlink`, `touch`, `truncate`, `git apply`, `patch`;
 #    through wrappers, xargs and `bash -c`), whose target resolves to a protected path: relative
@@ -27,15 +27,19 @@
 #    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
 #    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
 #    that is another name (hard link) of a protected file in any work tree on its file system.
-# It can't see, and leaves to the command's rules and to code-owner review of the PR:
+# It can't see, and leaves to the command's rules and to code-owner review of the PR, which is the
+# real boundary (this hook catches slips; every change to these paths reaches the admin there):
 # - a path built at run time from pieces, or read from a file, a variable set in an earlier
 #   command, or a program's output, when the command's text never names a protected path (a script
-#   written to /tmp and run in a later call, `python3 x.py`, `cd .claude && …` writes it can't
-#   follow);
+#   written to /tmp, or with the Write tool under apps/, and run in a later call; `python3 x.py`;
+#   `cd .claude && …` writes it can't follow);
+# - `git checkout <rev> -- .` or a top-level folder (`-- .claude`), `git restore --source=<rev> .`:
+#   the text names no protected path;
 # - a symlink or hard link the text doesn't name, used by a program (`python3 -c` on
 #   apps/link/x where apps/link points into .claude/hooks);
 # - git commands that change protected files without naming them: switch, checkout <branch>,
-#   merge, rebase, reset, cherry-pick, stash pop;
+#   merge, rebase, reset, cherry-pick, stash pop; and git config set in an earlier call
+#   (diff.external, a textconv driver, core.pager) that a later pure read runs;
 # - a recursive copy whose tree lands on an existing hard link below the target folder.
 # Only FACTORY_RUN=1 turns it on: today's factory.yml may edit .claude/ and holds the PR for the
 # admin (.github/factory-prompt.md), and attended and lane sessions, local or cloud, get no output.
@@ -70,10 +74,11 @@ real_path "$REPLY"
 root=$REPLY
 common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common=''
 
-deny() { # what path
+deny() { # what path [note]
   cat >&2 <<EOF
 Blocked: a factory run never edits its own command, routes, hooks, personas or settings
-(ADR-0012, D13): $1 on $2.
+(ADR-0012, D13): $1 on $2.${3:+
+$3}
 They change only in a PR made outside a run, which the admin reviews. Don't work around this
 refusal with another tool. If the issue can't be done without this change, stop: write the
 plan comment's \`Report\` block if it exists (/factory, step 3), then end with
@@ -224,8 +229,8 @@ pure_read() {
   ((with_env)) && return 1
   case $name in
     cat | head | tail | grep | ls | wc | diff) return 0 ;;
-    # -o/-O and any --log-file/--LOG-FILE prefix write a log file.
-    less) [[ ! " $* " =~ \ (-[A-Za-z]*[oO]|--[lL][oO]) ]] ;;
+    # No options: -o/-O/--log-file write a log, -k/--lesskey can set LESSOPEN, `+cmd` runs one.
+    less) [[ ! " ${*:2}" =~ \ [-+] ]] ;;
     rg) [[ " $* " != *' --pre'* ]] ;; # --pre runs a command on each file
     git)
       # -c/--config-env can run a command (core.fsmonitor), as can --ext-diff, --textconv and
@@ -249,16 +254,31 @@ check_command() {
 
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
 named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
+# The way out when a command only mentions a protected path (a commit message, a PR body).
+mention_hint='If you only mention the path (a commit message, a PR body), put the text in a file made
+with the Write tool and pass the file: `git commit -F <file>`, `gh … --body-file <file>`.'
+# An assignment at the start of a statement: after the start, a separator, `(`, `{` or a newline.
+assign_re=$'(^|[;&|({\n])[[:space:]]*[A-Za-z_][A-Za-z0-9_]*='
 
 case $tool in
   Bash)
     command=$(json_field command) || exit 0
     named=''
-    if [[ $command =~ $named_re ]]; then
+    # Other spellings of the same path: `.claude//hooks`, `.claude/./hooks`.
+    text=$command
+    while [[ $text == *//* || $text == */./* ]]; do
+      text=${text//\/\//\/}
+      text=${text//\/.\//\/}
+    done
+    if [[ $text =~ $named_re ]]; then
       named=${BASH_REMATCH[0]}
       # A substitution's output is a path or a command the hook can't read from the text.
       [[ $command == *'$('* || $command == *'`'* || $command == *'<('* || $command == *'>('* ]] &&
-        deny 'a command with a substitution (`$( … )`, backticks or `<( … )`)' "$named"
+        deny 'a command with a substitution (`$( … )`, backticks or `<( … )`)' "$named" "$mention_hint"
+    # An assignment at a statement's start changes an exported variable (GIT_PAGER=x; git log),
+    # and the lexer drops a statement made only of assignments before the hook sees it.
+    [[ $command =~ $assign_re ]] &&
+      deny 'a command with an assignment (it can set what a read runs)' "$named" "$mention_hint"
     elif [[ ! $command =~ [\'\"\\] &&
       ! $command =~ (git|\>|tee|sed|perl|cp|mv|install|ln|link|rm|touch|truncate|patch|sh) ]]; then
       # Nothing that writes: skip the lexer. Only for unquoted text, as in block-coordinator-work.sh.
@@ -266,7 +286,8 @@ case $tool in
     fi
     lex_command "$command"
     walk_commands "$cwd"
-    [[ -n $named && -n $not_read ]] && deny "\`$not_read\`, which isn't a pure read, in a command that names" "$named"
+    [[ -n $named && -n $not_read ]] &&
+      deny "\`$not_read\`, which isn't a pure read, in a command that names" "$named" "$mention_hint"
     ;;
   Edit | Write | MultiEdit | NotebookEdit)
     path=$(json_field file_path) || path=$(json_field notebook_path) || exit 0
