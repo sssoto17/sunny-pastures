@@ -584,6 +584,20 @@ describe("floor guard, end to end", () => {
 			edit('  expect(a).toBe(1);\n  expect(b).toBe("http://x");\n');
 			expect(guard().code).toBe(0);
 		});
+
+		// #751: the added side's scan must skip strings, or a `//` or `/*` inside one blanks a real
+		// assertion and raises a false alarm.
+		it("lets an assertion after a string holding // replace a removed one", () => {
+			base("  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
+			edit('  expect(a).toBe(1);\n  const u = "http://x"; expect(u).toBe(1);\n');
+			expect(guard().out).not.toContain("[assertion-removed]");
+		});
+
+		it("keeps a /* inside a string from blanking a later added assertion", () => {
+			base("  expect(a).toBe(1);\n  expect(b).toBe(2);\n");
+			edit("  expect(a).toBe(1);\n  const g = '/*';\n  expect(b).toBe(3);\n  const h = '*/';\n");
+			expect(guard().out).not.toContain("[assertion-removed]");
+		});
 	});
 
 	it("blocks a cut property run count", () => {
