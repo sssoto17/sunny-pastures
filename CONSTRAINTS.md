@@ -467,8 +467,7 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| E29 | check-removed | .github/workflows/ci.yml | `ci / ui` is a new job (#673; ADR-0011, section 5), so no check is removed. Its job-level if: is the draft gate every per-part job has (#358), which skips only on a draft, and a draft can't merge. Its step-level if:s are `ci / acceptance`'s path filter (admin, 22 Nov, PR #508) without tests/acceptance/: on a PR that touches none of apps/ (the Playwright config included), packages/, supabase/, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, the root tsconfig*.json, ci.yml and the setup, supabase-stack and supabase-cli actions, the browser tests don't run and the check passes; every push to main runs them. The last step's `if: failure()` only uploads traces. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E30 | config-loosened | .fallowrc.jsonc | `@axe-core/playwright` 4.14.0, approved by the admin in #44 (ADR-0011, sections 6 and 7) and added with `@playwright/test` in #673, is first imported by `preview / axe` (#43), so `ignoreDependencies` names it until that PR; the three frontend libraries it named (#594) are imported now, and Fallow reported them as having no effect, so they leave the list. Remove this row once the PR has merged | Soto | 2026-12-20 |
+| _none_ | | | | | |
 
 ## Interview record
 
