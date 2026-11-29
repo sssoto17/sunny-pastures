@@ -204,6 +204,30 @@ const ASSERTIONS = /\b(expect|assert)\b/g;
 const RUN_COUNT = /\b(numRuns|SIM_PROPERTY_RUNS)\b(?:\D{0,20}?(\d+))?/;
 // A line of JS or TS without its comments.
 const stripComments = (t) => t.replace(/\/\*(?:(?!\*\/).)*(?:\*\/|$)/g, " ").replace(/\/\/.*$/, "");
+// Every line of a file without its comments, block comments that span lines included, so an
+// assertion turned into a comment stops counting (#531). One entry per line, in order.
+const codeLines = (lines) => {
+	let inBlock = false;
+	return lines.map((text) => {
+		let rest = text;
+		let code = "";
+		for (;;) {
+			if (inBlock) {
+				const end = rest.indexOf("*/");
+				if (end === -1) return code;
+				rest = rest.slice(end + 2);
+				inBlock = false;
+				continue;
+			}
+			const open = rest.search(/\/\*|\/\//);
+			if (open === -1) return code + rest;
+			code += rest.slice(0, open) + " ";
+			if (rest.startsWith("//", open)) return code;
+			rest = rest.slice(open + 2);
+			inBlock = true;
+		}
+	});
+};
 // A property-test run count on a line of code: its key, and its value, or null when it comes from
 // a variable (review of #133). Comments neither hold a count nor hide one.
 const runCount = (t) => {
@@ -1732,12 +1756,20 @@ export const guard = (changes, { mergeBase, today, constraintsNow, dependabot = 
 			if (isTest(f.path) && SKIPS.test(text)) weak("test-made-easier", f.path, line);
 		}
 		if (isTest(f.path)) {
+			// Assertions in code only: a comment holds none (#531). Each side is read whole, since a
+			// block comment's lines don't say on their own that they are one.
+			const codeOf = (ls, all) => {
+				const code = codeLines(all);
+				return ls.map((l) => ({ line: l.line, text: code[l.line - 1] ?? "" }));
+			};
+			const removed = codeOf(f.removed, oldContent(mergeBase, f.oldPath ?? f.path) ?? []);
+			const added = codeOf(f.added, fileLines());
 			const count = (ls) => ls.reduce((n, l) => n + (l.text.match(ASSERTIONS)?.length ?? 0), 0);
-			if (count(f.removed) > count(f.added))
+			if (count(removed) > count(added))
 				weak(
 					"assertion-removed",
 					f.path,
-					`${f.removed.find((l) => ASSERTION.test(l.text))?.line} (old)`,
+					`${removed.find((l) => ASSERTION.test(l.text))?.line} (old)`,
 				);
 		}
 		if (basename(f.path) === "package.json" && f.status !== "added")

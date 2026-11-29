@@ -547,6 +547,28 @@ describe("floor guard, end to end", () => {
 		expect(guard().out).toContain("[assertion-removed]");
 	});
 
+	// #531: a commented-out assertion counts as removed, in each comment form.
+	it.each([
+		["a line comment", "it('a', () => {\n  expect(a).toBe(1);\n  // expect(a).not.toBe(3);\n});\n"],
+		[
+			"a block comment",
+			"it('a', () => {\n  expect(a).toBe(1);\n  /* expect(a).not.toBe(3); */\n});\n",
+		],
+		[
+			"a multi-line block comment",
+			"it('a', () => {\n  expect(a).toBe(1);\n  /*\n  expect(a).not.toBe(3);\n  */\n});\n",
+		],
+	])("blocks an assertion turned into %s", (_form, commented) => {
+		setup();
+		repo.write({
+			"packages/sim/src/a.test.ts":
+				"it('a', () => {\n  expect(a).toBe(1);\n  expect(a).not.toBe(3);\n});\n",
+		});
+		expect(guard().code).toBe(0);
+		repo.write({ "packages/sim/src/a.test.ts": commented });
+		expect(guard().out).toContain("[assertion-removed] packages/sim/src/a.test.ts:3 (old)");
+	});
+
 	it("blocks a cut property run count", () => {
 		setup();
 		repo.write({ "packages/sim/src/p.test.ts": "fc.assert(prop, { numRuns: 1000 });\n" });
