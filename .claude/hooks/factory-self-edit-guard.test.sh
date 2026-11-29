@@ -315,6 +315,52 @@ bash_tool allow 'git blame .claude/commands/factory.md > /tmp/blame.txt'
 bash_tool allow 'scripts/factory/plan-comment.sh 707 /tmp/plan.md'
 bash_tool allow 'scripts/factory/triage-stop.sh 707 "Which folder?"'
 
+# --- the route CLI: `route` and `done <step>` by its path, from the top of a work tree (#766) ---
+RC='node .github/scripts/factory-route.mjs'
+bash_tool allow "$RC route"
+bash_tool allow "$RC route --mode issue --labels area:web,feature --base origin/main"
+bash_tool allow "$RC route --mode revise"
+bash_tool allow "$RC done check:task"
+bash_tool allow "$RC done check:task" '' "$R/.claude/worktrees/707-x"
+bash_tool allow "$RC route --labels area:tooling" '' "$work/wt-out"
+# Anything more, or anything else naming it that isn't a pure read, is still refused.
+bash_tool deny "$RC done check:task > /tmp/out" '`node`'
+bash_tool deny "$RC done check:task >> .claude/hooks/x" 'a redirect'
+bash_tool deny "$RC route < /tmp/in" '`node`'
+bash_tool deny "$RC route | tee /tmp/x" '`node`'
+bash_tool deny "$RC route 2>&1 | head" '`node`'
+bash_tool deny "$RC done check:task && rm -rf .claude/hooks" '`rm`'
+bash_tool deny "$RC done check:task; node -e 1" '`node`'
+bash_tool deny "$RC done check:task & node -e 1" '`node`'
+bash_tool deny "$RC done check:task"$'\n''node -e 1' '`node`'
+bash_tool deny "$RC done \$(echo check:task)" 'substitution'
+bash_tool deny "$RC done \"\$X\"" '`node`'
+bash_tool deny "X=1 $RC done check:task" 'assignment'
+bash_tool deny "env $RC done check:task" '`env`'
+bash_tool deny "$RC route --base --output=.claude/hooks/x" '`node`'
+bash_tool deny "$RC route --base -x" '`node`'
+bash_tool deny "$RC route --labels -a" '`node`'
+bash_tool deny "$RC route --mode evil" '`node`'
+bash_tool deny "$RC route --mode" '`node`'
+bash_tool deny "$RC route --base 'origin/main'" '`node`'
+bash_tool deny "$RC done check:task extra" '`node`'
+bash_tool deny "$RC done Check" '`node`'
+bash_tool deny "$RC done" '`node`'
+bash_tool deny "$RC verify" '`node`'
+bash_tool deny "$RC  done check:task" '`node`'
+bash_tool deny "node --require /tmp/x.js .github/scripts/factory-route.mjs route" '`node`'
+bash_tool deny "node -e 'import(\"./.github/scripts/factory-route.mjs\")'" '`node`'
+bash_tool deny 'node factory-route.mjs done check:task' '`node`'
+bash_tool deny 'node ./.github/scripts/factory-route.mjs done check:task' '`node`'
+bash_tool deny "node $R/.github/scripts/factory-route.mjs done check:task" '`node`'
+bash_tool deny 'node apps/.github/scripts/factory-route.mjs done check:task' '`node`'
+bash_tool deny "$RC done check:task" '`node`' "$R/apps"
+bash_tool deny "$RC done check:task" '`node`' "$R/.claude/worktrees"
+bash_tool deny "$RC done check:task" '`node`' "$O"
+bash_tool deny 'bun .github/scripts/factory-route.mjs done check:task' '`bun`'
+bash_tool deny 'cp /tmp/x .github/scripts/factory-route.mjs' '`cp`'
+bash_tool deny 'sed -i s/a/b/ .github/scripts/factory-route.mjs' '`sed -i`'
+
 # --- outside a factory run: no output, whatever the write --------------------------------------
 file_tool allow Edit "$R/.claude/hooks/factory-stop-check.mjs" CLAUDE_CODE_REMOTE=true
 file_tool allow Edit "$R/.claude/settings.json" FACTORY_RUN=0

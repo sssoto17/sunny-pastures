@@ -18,7 +18,10 @@
 #    run commands). Such a command is refused outright when it holds `$( … )`, backticks or
 #    `<( … )`, or an assignment (`X=`, `X+=`, `A[i]=`) or `env` in any statement, as the lexer
 #    reads it (after `then`, `do` or `!` too; a statement of only assignments included), with a
-#    raw-text check for one where a statement starts as a backstop.
+#    raw-text check for one where a statement starts as a backstop. One exception (#766): the
+#    whole command is exactly `node .github/scripts/factory-route.mjs route [--mode m]
+#    [--labels a,b] [--base ref]` or `… done <step>`, plain words, run from the top of a work tree
+#    of this repo (route_cli).
 # 2b. Any Bash command with a `$'…'` string holding a character escape (\x68, \150, \u…, \c…),
 #    which spells a path the text doesn't show.
 # 3. A shell write, as lib/shell-writes.sh finds it (redirects, `tee`, `sed -i`, `perl -i`, `cp`,
@@ -256,6 +259,29 @@ check_command() {
   [[ -n $not_read ]] || pure_read "$@" || not_read=$name
 }
 
+# The run's one call that names factory-route.mjs and isn't a pure read: the route CLI's `route`
+# and `done <step>`, by its path from the top of a work tree of this repo (#766). The whole command
+# must match: plain words from a closed set of characters, single spaces, so no quote, variable,
+# substitution, glob, redirect, pipe, separator or newline can appear, and no value starts with `-`
+# (`--base --output=x` would reach `git diff` as an option).
+route_val='[A-Za-z0-9_.,:/][A-Za-z0-9_.,:/-]*'
+route_re="^node \\.github/scripts/factory-route\\.mjs (route(( --mode (issue|revise|conflict)| --labels $route_val| --base $route_val)*)|done [a-z0-9][a-z0-9:._-]{0,63})\$"
+route_cli() {
+  [[ $1 =~ $route_re ]] || return 1
+  local top
+  top=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || return 1
+  real_path "$top"
+  top=$REPLY
+  real_path "$cwd"
+  [[ $top == "$REPLY" ]] || return 1
+  [[ -n $common ]] || return 1
+  top=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  real_path "$top"
+  local mine=$REPLY
+  real_path "$common"
+  [[ $mine == "$REPLY" ]]
+}
+
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
 named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
@@ -270,6 +296,7 @@ with the Write tool and pass the file: `git commit -F <file>`, `gh … --body-fi
 case $tool in
   Bash)
     command=$(json_field command) || exit 0
+    route_cli "$command" && exit 0
     # A character escape in `$'…'` (\x68, \150, h, \cX) spells any path without its text.
     [[ $command =~ $ansi_escape_re ]] &&
       deny "a \`\$'…'\` string with a character escape" 'a path it can'"'"'t read from the text'
