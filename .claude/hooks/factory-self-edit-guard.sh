@@ -17,7 +17,10 @@
 #    scripts/factory/ run by its path, none run through `env` (GIT_PAGER, LESSOPEN and the like
 #    run commands). Such a command is refused outright when it holds `$( … )`, backticks or
 #    `<( … )`, or an assignment (`X=`, `X+=`, `A[i]=`) or `env` in any statement, as the lexer
-#    reads it (after `then`, `do` or `!` too; a statement of only assignments included).
+#    reads it (after `then`, `do` or `!` too; a statement of only assignments included), with a
+#    raw-text check for one where a statement starts as a backstop.
+# 2b. Any Bash command with a `$'…'` string holding a character escape (\x68, \150, \u…, \c…),
+#    which spells a path the text doesn't show.
 # 3. A shell write, as lib/shell-writes.sh finds it (redirects, `tee`, `sed -i`, `perl -i`, `cp`,
 #    `mv`, `install`, `ln`, `link`, `rm`, `unlink`, `touch`, `truncate`, `git apply`, `patch`;
 #    through wrappers, xargs and `bash -c`), whose target resolves to a protected path: relative
@@ -255,6 +258,11 @@ check_command() {
 
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
 named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
+# Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
+# then an assignment: NAME=, NAME+=, NAME[…]=.
+assign_re=$'(^|[;&|({\n]|(^|[[:space:];&|({])(then|do|else|elif|while|until|!|time)[[:space:]])[[:space:]]*[A-Za-z_][A-Za-z0-9_]*(\\[[^]]*\\])?\\+?='
+# `$'…'` with an escape that spells a character by number or control code.
+ansi_escape_re=$'\\$\'([^\'\\\\]|\\\\.)*\\\\[0-7xuUc]'
 # The way out when a command only mentions a protected path (a commit message, a PR body).
 mention_hint='If you only mention the path (a commit message, a PR body), put the text in a file made
 with the Write tool and pass the file: `git commit -F <file>`, `gh … --body-file <file>`.'
@@ -262,6 +270,9 @@ with the Write tool and pass the file: `git commit -F <file>`, `gh … --body-fi
 case $tool in
   Bash)
     command=$(json_field command) || exit 0
+    # A character escape in `$'…'` (\x68, \150, h, \cX) spells any path without its text.
+    [[ $command =~ $ansi_escape_re ]] &&
+      deny "a \`\$'…'\` string with a character escape" 'a path it can'"'"'t read from the text'
     named=''
     # Other spellings of the same path: `.claude//hooks`, `.claude/./hooks`.
     text=$command
@@ -279,6 +290,10 @@ case $tool in
       # Nothing that writes: skip the lexer. Only for unquoted text, as in block-coordinator-work.sh.
       exit 0
     fi
+    # A backstop to the lexer's any_env below: an assignment where a statement starts, in the raw
+    # text (`X=`, `X+=`, `A[i]=`).
+    [[ -n $named && $text =~ $assign_re ]] &&
+      deny 'a command with an assignment (it can set what a read runs)' "$named" "$mention_hint"
     any_env=0
     lex_command "$command"
     walk_commands "$cwd"

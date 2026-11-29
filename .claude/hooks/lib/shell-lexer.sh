@@ -149,6 +149,22 @@ lex_squote() {
   i=$((i + ${#body} + 2))
 }
 
+# At cmd[i] == "$'": ANSI-C quoting, where `\'` is a quote inside the text, not its end. Escapes
+# are kept as the character after the backslash (`\n` as n): the text is data, its end is what
+# matters.
+lex_ansi() {
+  i=$((i + 2))
+  local c
+  while ((i < n)); do
+    c=${cmd:i:1}
+    case $c in
+      "'") i=$((i + 1)); return ;;
+      \\) word+=${cmd:i+1:1}; i=$((i + 2)) ;;
+      *) word+=$c; i=$((i + 1)) ;;
+    esac
+  done
+}
+
 # At cmd[i] == '"'.
 lex_dquote() {
   i=$((i + 1))
@@ -369,7 +385,13 @@ lex_command() {
         ;;
       '$')
         have_word=1
-        if [[ ${cmd:i+1:1} == '(' ]]; then lex_subst; else word+=$c; i=$((i + 1)); fi
+        if [[ ${cmd:i+1:1} == '(' ]]; then
+          lex_subst
+        elif [[ ${cmd:i+1:1} == "'" ]]; then
+          lex_ansi
+        else
+          word+=$c; i=$((i + 1))
+        fi
         ;;
       *) have_word=1; word+=$c; i=$((i + 1)) ;;
     esac

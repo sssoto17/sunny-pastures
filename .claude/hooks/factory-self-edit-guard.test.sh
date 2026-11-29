@@ -211,6 +211,15 @@ bash_tool deny '! GIT_PAGER=/tmp/x.sh; git log -- .claude/hooks' 'assignment'
 bash_tool deny 'PATH+=:/tmp/bin; git log -- .claude/hooks' 'assignment'
 bash_tool deny 'A[0]=x; cat .claude/settings.json' 'assignment'
 bash_tool allow 'grep -n "X=1" .claude/settings.json; grep -e A=b .claude/hooks/x'
+bash_tool allow 'git log --format=%h -- .claude/hooks; grep -c "then X=1" .claude/settings.json'
+# `$'…'`: `\'` doesn't end it, so text after it is still read as commands; a character escape
+# that spells a path is refused.
+bash_tool deny "cat \$'\\'' ; rm .claude/hooks/x ; : '" '`rm`'
+bash_tool deny "cat \$'\\'' ; GIT_EXTERNAL_DIFF=/tmp/x git diff -- .claude/hooks ; : '" 'assignment'
+bash_tool deny "rm \$'.claude/\\x68ooks/x'" 'character escape'
+bash_tool deny "echo x > \$'scripts/\\146actory/x.sh'" 'character escape'
+bash_tool allow "printf \$'a\\tb\\n' > apps/web/src/x.txt"
+bash_tool allow "grep \$'\\t' apps/web/src/page.tsx"
 bash_tool deny 'less -k /tmp/keys .claude/settings.json' '`less`'
 bash_tool deny "less '+|x' .claude/settings.json" '`less`'
 bash_tool deny 'git diff --ext-diff -- .claude/hooks' '`git`'

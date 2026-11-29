@@ -203,6 +203,9 @@ bash_tool 2 "$MAIN" 'cp --target-d=docs .scratch/x.md' '`cp`'
 bash_tool 2 "$MAIN" 'cp --target docs .scratch/x.md' '`cp`'
 bash_tool 0 "$MAIN" 'cp --target=.scratch docs/spec.md'
 bash_tool 0 "$MAIN" 'link docs/spec.md .scratch/spec.md'
+# `$'…'` (#707): `\'` doesn't end it, so the rm after it is a command, not quoted text.
+bash_tool 2 "$MAIN" "cat \$'\\'' ; rm docs/x.md ; : '" '`rm`'
+bash_tool 0 "$MAIN" "printf \$'a\\tb\\n' > .scratch/x.txt"
 bash_tool 2 "$MAIN" 'mv .scratch/x.md docs/x.md'
 bash_tool 2 "$MAIN" 'mv docs/x.md .scratch/x.md' # the source is removed
 bash_tool 2 "$MAIN" 'install -m 644 .scratch/x.md docs/x.md'
