@@ -3128,7 +3128,10 @@ jobs:
 The template lives in `.github/pull_request_template.md`; this appendix no longer copies it, so
 there is one version to keep current. On 12 Nov the admin set the rule that a checkbox is only for
 an item someone will tick (#214): the Review section's two yes/no checkboxes became the plain lines
-`Admin review:` and `Code-owned paths:`, with the same meaning and guidance comments.
+`Admin review:` and `Code-owned paths:`, with the same meaning and guidance comments. (**Amended
+29 Nov 2026, #570:** the Review section is gone. Its hand-written lines named the wrong rows on
+#389, #448 and #462 (retro 2026-11-22, Q1 row 4), so the reviewer's computed escalation,
+`post-review.sh`'s `escalated: <rows>` comment and `review:admin`, is the only record.)
 
 ## A3. `.github/CODEOWNERS`
 

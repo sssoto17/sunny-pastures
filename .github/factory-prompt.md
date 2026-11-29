@@ -124,9 +124,8 @@ to stop. For each one:
 3. In `pr-body.md`, add a section `## Decisions to approve` above "Concerns" with one item per
    decision: what you chose, the alternatives, and why this one is the safest. For a code-owned
    path, name the file and why the criteria need the change; for a package, its version and why
-   nothing already there will do. Set the Review line to
-   `Admin review: yes (admin decision; rows: …)`, with every row of `CONSTRAINTS.md`, "Escalation
-   criteria", the PR meets (a code-owned path, a package included, is the "Code-owned path" row).
+   nothing already there will do. The body names no escalation rows: the reviewer computes them
+   and posts its `escalated:` comment, which is the record (`REVIEW.md`, "Always check", #570).
 4. Add `review:admin` to `labels`. The label holds the PR: the reviewer App never approves it and it
    never auto-merges; the admin approves it.
 5. Open the PR as usual: write the hand-off and end with `FACTORY ready: <N>-<slug>`.
@@ -165,7 +164,7 @@ changes:
   - `labels`: labels to add, one per line, only `review:admin` and `area:*`. Publish never removes a
     label.
   - `pr-body.md`: the PR's whole new body, with **no title line**, when a finding asks for a body
-    change (a Review line, a Concerns line) or your commits make a line of the body untrue. Start
+    change (a Concerns line, say) or your commits make a line of the body untrue. Start
     from `pr.json`'s body and keep `Closes #N`.
   - `comment`: one line starting `escalated: ` that names every row of `CONSTRAINTS.md`, "Escalation
     criteria", the PR meets, when you add `review:admin`.

@@ -83,10 +83,11 @@ Each item names where its rule lives. Read the rule there.
    it.
 4. **The split size** (`CONSTRAINTS.md`, "Split size": the cap and what counts toward it).
 5. **`review:admin`** is on the PR when any row of `CONSTRAINTS.md`, "Escalation criteria" applies.
-   Code-owned paths are those in `.github/CODEOWNERS`. The PR template's Review lines match. The CI
-   reviewer App never makes a missing label a finding: it names the rows in its verdict's
-   `escalation_rows`, and `post-review.sh` adds the label and a plain comment, then reviews the code
-   alone (#566). Other reviewers report it as Required.
+   Code-owned paths are those in `.github/CODEOWNERS`. The CI reviewer App never makes a missing
+   label a finding: it names the rows in its verdict's `escalation_rows`, and `post-review.sh` adds
+   the label and a plain `escalated: <rows>` comment, then reviews the code alone (#566). That
+   computed escalation is the record of which rows a PR meets; the PR body carries no hand-written
+   Review line (#570). Other reviewers report a missing label as Required.
 6. **Code style** for TypeScript in `packages/` and `apps/`: `docs/agents/code-style.md`.
 7. **Decisions**: the ADRs in `docs/adr/` that cover the touched area, and the requirement IDs in
    `docs/requirements/spec.md` the issue names.
