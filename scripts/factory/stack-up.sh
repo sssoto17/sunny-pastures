@@ -26,6 +26,21 @@ usage() {
 }
 
 if (($# == 0)) || [[ $1 == --* ]]; then
+  # The flags the self-edit guard lets through on the CLI itself (route_cli, #766), checked here
+  # too: a run calls this script by its path, which the guard allows whatever its arguments, and a
+  # value such as `--base --output=x` would reach `git diff` as an option that writes a file.
+  value_re='^[A-Za-z0-9_.,:/][A-Za-z0-9_.,:/-]*$'
+  for ((i = 1; i <= $#; i += 2)); do
+    flag=${!i} j=$((i + 1))
+    ((j <= $#)) || usage
+    value=${!j}
+    [[ $value =~ $value_re && $value != *..* ]] || usage
+    case $flag in
+      --mode) [[ $value =~ ^(issue|revise|conflict)$ ]] || usage ;;
+      --labels | --base) ;;
+      *) usage ;;
+    esac
+  done
   # The route CLI next to this script, by the repo this script is in.
   cli="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/scripts/factory-route.mjs"
   json=$(node "$cli" route "$@") || {

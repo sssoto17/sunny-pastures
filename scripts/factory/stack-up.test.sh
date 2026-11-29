@@ -140,10 +140,21 @@ check 'no argument: says so' test "$out" == 'stack-up: not needed (the route has
 reset
 touch "$STACK_UP.routefail"
 route db:start
-run --mode x
+run --mode conflict
 check 'route refused: exits 2' test "$code" -eq 2
 check 'route refused: says so' grep -q 'factory-route.mjs route failed' <<<"$err"
 check 'route refused: nothing started' test "$(calls 'dockerd|docker|pnpm')" -eq 0
+
+# Flags the guard wouldn't let through on the CLI itself are refused before the CLI runs (#766).
+for a in "--base --output=.claude/hooks/x" "--base -x" "--base ../../etc" "--labels a..b" \
+  "--mode evil" "--mode" "--mode issue --labels" "--exec x" "--base a;b" "--labels a b"; do
+  reset
+  route db:start
+  # shellcheck disable=SC2086 # split on purpose: the cases are word lists
+  run $a
+  check "flags ($a): exits 2" test "$code" -eq 2
+  check "flags ($a): nothing run" test "$(wc -l <"$STACK_LOG")" -eq 0
+done
 
 for a in "missing.json" "route.json extra" "- extra"; do
   reset
