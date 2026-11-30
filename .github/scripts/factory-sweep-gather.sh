@@ -1,30 +1,28 @@
 #!/usr/bin/env bash
-# Reads what the sweep (#108) decides on, into SWEEP_DIR, for .github/scripts/factory-sweep.mjs:
-# - runs.json: the factory workflow's newest 100 runs (the serial rule, the fix rounds' loop guard
-#   and the reconcile's live runs), with the read-only GITHUB_TOKEN (actions: read);
+# Reads what the sweep (#108) decides on, into SWEEP_DIR, for .github/scripts/factory-sweep.mjs,
+# with the read-only GITHUB_TOKEN:
 # - issues.json: every issue, open or closed, carrying a factory:* label (ready, working, review,
 #   failed; #619), one read per label, with its state, author's standing and labels (issues: read).
 #   Each open one carrying factory:ready gets `blocked_by`, the numbers of its open native blockers
 #   (`GET …/issues/{n}/dependencies/blocked_by`), one read each; each open one carrying
 #   factory:working or factory:review gets `working_since`, when it was last labelled
-#   factory:working (`GET …/issues/{n}/events`: the routine's claim, #710), null if never;
+#   factory:working (`GET …/issues/{n}/events`: the routine's claim, the serial rule and the PR
+#   runs' loop guard, #710), null if never;
 # - done.json: sweep.yml's newest 30 repository_dispatch runs, `{created_at}` each: when the
 #   routine's factory-done arrived (#710; actions: read);
 # - pulls.json and refs.json: the open PRs (head branch and SHA, author, drafts included) and every
-#   branch, for the open-PR cap, the gate's duplicate guard and the reconcile (pull-requests: read,
+#   branch, for the open-PR cap, the duplicate guard and the reconcile (pull-requests: read,
 #   contents: read);
 # - closed.json: the newest 100 closed PRs opened by sunny-factory[bot], with merged_at, so the
 #   reconcile can tell a factory:review issue whose PR closed unmerged (pull-requests: read);
 # - for the PR runs (#588, #710) and the open-PR cap (#657; pull-requests: read): each open PR by
 #   sunny-factory[bot] gets `factory`, true only when every one of its commits is a factory commit
-#   (it carries the trailer `Factory-Run: <mode> <N>`, ADR-0012 section 6, or the App's bot user
-#   authored and committed it, as factory-publish.sh does), and `factory_authored`, true when any
-#   is (a factory PR a lane or the admin pushed a fix to). Lanes open their PRs as
-#   sunny-factory[bot] too, #336, but commit as themselves, so both are false on theirs. Each
-#   `factory` PR gets `mergeable` (`GET …/pulls/{n}`, a null read again) and `head_date`, its head
-#   commit's committer date (#710). reviews.json holds sunny-reviewer[bot]'s
-#   reviews of the `factory` PRs, each with its PR's number. The rounds already run are factory
-#   runs in runs.json ("factory fix #<pr> at <sha>"), so nothing else is read for them;
+#   (it carries the trailer `Factory-Run: <mode> <N>`, ADR-0012 section 6), and
+#   `factory_authored`, true when any is (a factory PR a lane or the admin pushed a fix to). Lanes
+#   open their PRs as sunny-factory[bot] too, #336, but never write the trailer, so both are false
+#   on theirs. Each `factory` PR gets `mergeable` (`GET …/pulls/{n}`, a null read again) and
+#   `head_date`, its head commit's committer date (#710). reviews.json holds
+#   sunny-reviewer[bot]'s reviews of the `factory` PRs, each with its PR's number;
 # - items.json: the board's issue items with Priority, Week and Size (D9, #710), in the order the
 #   REST Projects API lists them, through scripts/lib/project-rest.sh with BOARD_PROJECT_TOKEN in
 #   PROJECT_GH_TOKEN, used on the Project's calls only. Status, Mode and Track aren't read (#619).
@@ -51,8 +49,6 @@ dir=${SWEEP_DIR:?SWEEP_DIR is not set}
 mkdir -p "$dir"
 r="repos/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 
-gh api "$r/actions/workflows/factory.yml/runs?per_page=100" --jq '[.workflow_runs[]
-  | {id, display_title, status, conclusion, run_started_at, created_at, updated_at}]' >"$dir/runs.json"
 # The factory-done signals (#710): this workflow's newest repository_dispatch runs, cancelled ones
 # included, so a pending sweep another replaced still counts. Its only such type is factory-done.
 gh api "$r/actions/workflows/sweep.yml/runs?event=repository_dispatch&per_page=30" \
@@ -96,13 +92,11 @@ gh api --paginate "$r/pulls?state=open&per_page=100" --jq '.[]
 # Which of the App's open PRs are factory PRs and the factory's own, and the reviewer's reviews of
 # those whose every commit is its own, one read each. A factory commit (ADR-0012, section 6; #710)
 # carries the trailer `Factory-Run: <issue|revise|conflict> <N>` on a line of its own, whoever
-# made it: the routine commits as the admin. One authored and committed by the App's bot user
-# (factory.yml's FACTORY_BOT_ID, today's runtime) is one too. Each page of commits answers `kind`:
-# `own` (every commit a factory commit), `mixed` (some carry the trailer or are authored by the
-# bot user) or `lane` (none, or no commits), and `head`, the committer date of the PR's head commit
+# made it: the routine commits as the admin. Each page of commits answers `kind`: `own` (every
+# commit a factory commit), `mixed` (some carry the trailer) or `lane` (none, or no commits), and
+# `head`, the committer date of the PR's head commit
 # when the page holds it. `authored` takes any page that isn't `lane` (the cap, #657), `factory`
 # only all `own` (PR runs, #588).
-bot_email='355564973+sunny-factory[bot]@users.noreply.github.com'
 trailer='(^|\n)Factory-Run: (issue|revise|conflict) [1-9][0-9]{0,6}(\n|$)'
 factory='[]'
 authored='[]'
@@ -113,9 +107,8 @@ for n in $(jq -r '.[] | select(.user.login == "sunny-factory[bot]") | .number' "
   sha=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .head.sha' "$dir/pulls.json")
   [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::unexpected head of PR #$n"; exit 1; }
   pages=$(gh api --paginate "$r/pulls/$n/commits?per_page=100" --jq "def mark: (.commit.message // \"\")
-    | test(\"$trailer\"); def bot: .commit.author.email == \"$bot_email\";
-    {kind: (if length > 0 and all(.[]; mark or (bot and .commit.committer.email == \"$bot_email\"))
-      then \"own\" elif any(.[]; mark or bot) then \"mixed\" else \"lane\" end),
+    | test(\"$trailer\");
+    {kind: (if length > 0 and all(.[]; mark) then \"own\" elif any(.[]; mark) then \"mixed\" else \"lane\" end),
      head: ([.[] | select(.sha == \"$sha\") | .commit.committer.date] | first)} | tojson")
   kinds=$(jq -r '.kind' <<<"$pages")
   if [[ -z $kinds ]] || ! grep -qvx lane <<<"$kinds"; then continue; fi
@@ -160,7 +153,7 @@ project_gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" --jq "$P
      repository_url: (.content.repository_url // (.content.url // "" | sub("/issues/[0-9]+$"; ""))),
      priority: fv("Priority"), week: fv("Week"), size: fv("Size")}' | jq -s . >"$dir/items.json"
 
-echo "SWEEP gather: runs=$(jq length "$dir/runs.json") issues=$(jq length "$dir/issues.json")" \
+echo "SWEEP gather: issues=$(jq length "$dir/issues.json")" \
   "pulls=$(jq length "$dir/pulls.json") closed=$(jq length "$dir/closed.json")" \
   "branches=$(jq length "$dir/refs.json") reviews=$(jq length "$dir/reviews.json")" \
   "done=$(jq length "$dir/done.json")" \

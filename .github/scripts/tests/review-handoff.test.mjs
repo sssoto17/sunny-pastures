@@ -117,7 +117,7 @@ const group = yamlValue(sweep, "group", { indent: 2, from: sweep.indexOf("\nconc
 const wakes = (github) => evaluate(switchIf, { github });
 
 describe("sweep.yml's triggers (D11)", () => {
-	it("is woken by the five D11 events, and by the chain and the admin's dispatch as before", () => {
+	it("is woken by the five D11 events and the admin's dispatch, and no factory run (#715)", () => {
 		expect(triggers(sweep)).toEqual([
 			"schedule",
 			"issues",
@@ -129,7 +129,7 @@ describe("sweep.yml's triggers (D11)", () => {
 		expect(sweep).toMatch(/^ {2}issues:\n {4}types: \[labeled\]\n/m);
 		expect(sweep).toMatch(/^ {2}push:\n {4}branches: \[main\]\n/m);
 		expect(sweep).toMatch(
-			/^ {2}workflow_run:\n {4}workflows: \[factory, review-handoff\]\n {4}types: \[completed\]\n/m,
+			/^ {2}workflow_run:\n {4}workflows: \[review-handoff\]\n {4}types: \[completed\]\n/m,
 		);
 		expect(sweep).toMatch(/^ {2}repository_dispatch:\n {4}types: \[factory-done\]\n/m);
 		expect(sweep).toMatch(/^ {4}- cron: '23 \* \* \* \*'\n/m);
@@ -151,11 +151,6 @@ describe("sweep.yml's triggers (D11)", () => {
 		],
 		["the hourly schedule", { event_name: "schedule", event: {} }],
 		["a review hand-off", run("review-handoff", "success", "review-handoff #586")],
-		["a factory run finishing", run("factory", "success", "factory #605")],
-		[
-			"a cancelled factory run, which the skipped job reports as before",
-			run("factory", "cancelled", "factory #605"),
-		],
 		["the admin's dispatch", { event_name: "workflow_dispatch", event: {} }],
 	])("runs a sweep, in the group factory-sweep, on %s", (_n, github) => {
 		expect(wakes(github)).toBe(true);
@@ -169,6 +164,7 @@ describe("sweep.yml's triggers (D11)", () => {
 			run("review-handoff", "skipped", "review-handoff: no hand-off for #586"),
 		],
 		["a hand-off run that didn't succeed", run("review-handoff", "failure", "review-handoff #586")],
+		["a run of another workflow", run("factory", "success", "factory #605")],
 	])("skips every job on %s, in a throwaway group", (_n, github) => {
 		expect(wakes(github)).toBe(false);
 		expect(evaluate(group, { github: { ...github, run_id: 9 } })).toBe("factory-sweep-idle-9");
@@ -195,12 +191,8 @@ describe("sweep.yml's triggers (D11)", () => {
 		expect(sweep).not.toContain("client_payload");
 	});
 
-	it("passes select's mode to the fire, and refuses a conflict in the factory.yml dispatch", () => {
+	it("passes select's mode to the fire", () => {
 		expect(job(sweep, "select")).toContain("mode: ${{ steps.decide.outputs.mode }}");
-		const dispatch = job(sweep, "dispatch");
-		expect(dispatch).toContain("MODE: ${{ needs.select.outputs.mode }}");
-		expect(dispatch).toContain(
-			'[[ $MODE != conflict ]] || { echo "::error::factory.yml has no conflict mode"; exit 1; }',
-		);
+		expect(job(sweep, "fire")).toContain("mode: ${{ needs.select.outputs.mode }}");
 	});
 });

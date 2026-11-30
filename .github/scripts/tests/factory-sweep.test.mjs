@@ -16,16 +16,8 @@ const OLD = "0123456789abcdef0123456789abcdef01234567";
 const FIXES =
 	"merge after fixes: PR #586 at f6cd23e, full\n\nFindings\n1. [Required, confirmed] x\n";
 
-// A factory run as factory-sweep-gather.sh trims `GET …/actions/workflows/factory.yml/runs`.
-const run = (issue, started, { status = "completed", conclusion = "failure", id = 1 } = {}) => ({
-	id,
-	display_title: `factory #${issue}`,
-	status,
-	conclusion,
-	run_started_at: started,
-	created_at: started,
-	updated_at: started.replace(/T(\d\d)/, (_, h) => `T${String(Number(h) + 1).padStart(2, "0")}`),
-});
+// The sweep's clock in the decideSweep tests: the routine's claims are read against it (D7).
+const T0 = Date.parse("2026-11-28T12:00:00Z");
 // A board item as the gather step shapes it from the REST Projects API: Priority (#619), Week and
 // Size (D9, #710).
 const item = (number, { priority = "P2", week = null, size = null, repo = REPO } = {}) => ({
@@ -56,8 +48,8 @@ const issue = (
 	...(blockedBy ? { blocked_by: blockedBy } : {}),
 	...(workingSince === undefined ? {} : { working_since: workingSince }),
 });
-// An open PR, trimmed, with `factory` (every commit the App's bot user's) and `factory_authored`
-// (any commit authored by it) as the gather sets them.
+// An open PR, trimmed, with `factory` (every commit a factory commit, carrying the Factory-Run
+// trailer) and `factory_authored` (any commit one) as the gather sets them.
 const pull = (
 	number,
 	ref,
@@ -75,7 +67,7 @@ const factoryPull = (number, sha = HEAD) =>
 	pull(number, `${number}-x`, BOT, { sha, factory: true });
 // A lane's PR (#336): opened as the App from a `claude/` branch, with commits of its own (#657).
 const lanePull = (number) => pull(number, `claude/lane-${number}`, BOT);
-// A factory PR a lane or the admin pushed a fix commit to: some commits the bot user's, not all.
+// A factory PR a lane or the admin pushed a fix commit to: some commits factory commits, not all.
 const mixedPull = (number) => pull(number, `${number}-x`, BOT, { authored: true });
 const review = (pr, { state = "CHANGES_REQUESTED", commit = HEAD, body = FIXES } = {}) => ({
 	pr,
@@ -85,17 +77,24 @@ const review = (pr, { state = "CHANGES_REQUESTED", commit = HEAD, body = FIXES }
 	submitted_at: "2026-11-22T22:47:40Z",
 	body,
 });
-// A finished fix round, by factory.yml's run-name.
-const fixRun = (pr, sha, id = 90) => ({
-	...run(0, "2026-11-22T20:00:00Z", { id, conclusion: "success" }),
-	display_title: `factory fix #${pr} at ${sha}`,
+// A factory PR as the gather leaves it for a PR run (#710): mergeable from `GET …/pulls/{n}`, and
+// its head's committer date.
+const atHead = (n, { mergeable = true, date = "2026-11-28T10:00:00Z" } = {}) => ({
+	...factoryPull(n),
+	mergeable,
+	head_date: date,
 });
+// The PR's issue at factory:review, last claimed (factory:working) at `since`.
+const claimed = (n, since = "2026-11-28T09:00:00Z") =>
+	issue(n, { labels: ["factory:review"], workingSince: since });
+// An issue at factory:working, the routine's claim since `since` (D7, D16).
+const working = (n, since) => issue(n, { labels: ["factory:working"], workingSince: since });
 
 const decide = (over = {}) =>
 	decideSweep({
 		enabled: "true",
 		maxOpenPrs: "",
-		runs: [],
+		now: T0,
 		items: [item(10), item(11)],
 		issues: [issue(10), issue(11)],
 		pulls: [],
@@ -110,20 +109,9 @@ describe("decideSweep", () => {
 	it.each(["", "false", "TRUE", "true\n"])(
 		"dispatches nothing while FACTORY_ENABLED is %j, before it reads anything",
 		(enabled) => {
-			const d = decide({ enabled, runs: null, items: null, pulls: null });
+			const d = decide({ enabled, items: null, pulls: null });
 			expect(d.dispatch).toBeNull();
 			expect(d.reason).toMatch(/^switch off: FACTORY_ENABLED is /);
-		},
-	);
-
-	it.each(["queued", "waiting", "in_progress", "pending", "requested"])(
-		"dispatches nothing while a factory run is %s",
-		(status) => {
-			const d = decide({
-				runs: [run(9, "2026-11-22T21:00:00Z", { status, conclusion: null, id: 77 })],
-			});
-			expect(d.dispatch).toBeNull();
-			expect(d.reason).toBe(`factory run 77 (factory #9) is ${status}`);
 		},
 	);
 
@@ -245,18 +233,14 @@ describe("decideSweep", () => {
 
 	// #619: the claude_ran edited-since rule is gone; factory:failed keeps a failed issue out.
 	it("never picks an issue at factory:working, factory:review or factory:failed", () => {
-		const issues = ["working", "review", "failed"].map((s, i) =>
-			issue(60 + i, { labels: [`factory:${s}`] }),
-		);
-		const runs = [run(60, "2026-11-22T09:00:00Z", { status: "in_progress", conclusion: null })];
+		const issues = [
+			working(60, "2026-11-28T11:00:00Z"),
+			...["review", "failed"].map((s, i) => issue(61 + i, { labels: [`factory:${s}`] })),
+		];
 		const pulls = [pull(501, "61-x", BOT)];
-		const d = decide({ items: [], issues, runs, pulls });
+		const d = decide({ items: [], issues, pulls });
 		expect(d.eligible).toEqual([]);
-		const idle = decide({
-			items: [],
-			issues: [issues[2]],
-			runs: [run(62, "2026-11-22T09:00:00Z")],
-		});
+		const idle = decide({ items: [], issues: [issues[2]] });
 		expect(idle).toMatchObject({ dispatch: null, reason: "no eligible issue" });
 	});
 
@@ -267,8 +251,6 @@ describe("decideSweep", () => {
 	});
 
 	describe("the reconcile (#619)", () => {
-		const live = (n) => run(n, "2026-11-22T09:00:00Z", { status: "in_progress", conclusion: null });
-
 		it("strips every factory:* label from a closed issue", () => {
 			const d = decide({
 				issues: [issue(70, { state: "closed", labels: ["factory:review", "area:ci"] })],
@@ -282,7 +264,10 @@ describe("decideSweep", () => {
 			const d = decide({
 				issues: [
 					issue(71, { labels: ["factory:failed", "factory:review"] }),
-					issue(76, { labels: ["factory:working", "factory:ready"], workingSince: null }),
+					issue(76, {
+						labels: ["factory:working", "factory:ready"],
+						workingSince: "2026-11-28T08:00:00Z",
+					}),
 					issue(77, { labels: ["factory:ready", "factory:failed", "factory:review"] }),
 				],
 				pulls: [pull(600, "76-x"), pull(601, "77-x")],
@@ -299,7 +284,7 @@ describe("decideSweep", () => {
 					issue: 76,
 					from: ["ready", "working"],
 					to: "review",
-					why: "several factory:* labels: kept factory:working; run vanished; PR #600 is open",
+					why: "several factory:* labels: kept factory:working; stale: factory:working since 2026-11-28T08:00:00Z, over 3 h; PR #600 is open",
 				},
 				{
 					issue: 77,
@@ -347,33 +332,6 @@ describe("decideSweep", () => {
 			]);
 		});
 
-		it("moves factory:working with no live run to factory:failed: the run vanished", () => {
-			const d = decide({
-				issues: [
-					issue(72, { labels: ["factory:working"] }),
-					issue(73, { labels: ["factory:working"] }),
-				],
-				runs: [run(72, "2026-11-22T08:00:00Z"), live(73)],
-			});
-			expect(d.moves).toEqual([
-				{ issue: 72, from: ["working"], to: "failed", why: "run vanished" },
-			]);
-		});
-
-		it("counts a live fix round on the issue's PR as its run, and moves a vanished one with an open PR to factory:review", () => {
-			const fix = {
-				...live(0),
-				display_title: `factory fix #586 at ${HEAD}`,
-			};
-			const issues = [issue(74, { labels: ["factory:working"] })];
-			const running = decide({ issues, runs: [fix], pulls: [pull(586, "74-x", BOT)] });
-			expect(running.moves).toEqual([]);
-			const gone = decide({ issues, pulls: [pull(586, "74-x", BOT)] });
-			expect(gone.moves).toEqual([
-				{ issue: 74, from: ["working"], to: "review", why: "run vanished; PR #586 is open" },
-			]);
-		});
-
 		it("moves factory:review whose PR closed unmerged to factory:failed, and leaves a merged or open one", () => {
 			const at = (n) => issue(n, { labels: ["factory:review"] });
 			const closed = [
@@ -393,7 +351,7 @@ describe("decideSweep", () => {
 
 		it("reconciles while a factory run is going, and with the switch off writes nothing", () => {
 			const issues = [issue(79, { state: "closed" })];
-			const busy = decide({ issues, runs: [live(9)] });
+			const busy = decide({ issues: [...issues, working(9, "2026-11-28T11:00:00Z")] });
 			expect(busy.dispatch).toBeNull();
 			expect(busy.moves).toHaveLength(1);
 			expect(decide({ enabled: "false", issues }).moves).toEqual([]);
@@ -413,34 +371,11 @@ describe("decideSweep", () => {
 		});
 	});
 
-	describe("fix rounds (#588)", () => {
-		it("chooses a fix round before a new issue, whatever the cap", () => {
-			const pulls = [factoryPull(586), ...[1, 2, 3].map((n) => factoryPull(600 + n, OLD))];
-			const d = decide({ pulls, reviews: [review(586)] });
-			expect(d).toMatchObject({ fix: { pr: 586, head: HEAD, round: 1 }, dispatch: null, open: 4 });
-			expect(d.reason).toBe("fix round 1 of 2 on PR #586 at f6cd23e");
-		});
-
-		it("claims only an open issue that already carries a factory:* label", () => {
-			const pulls = [factoryPull(586)];
-			const reviews = [review(586)];
-			const unlabelled = decide({ issues: [issue(586, { labels: ["chore"] })], pulls, reviews });
-			expect(unlabelled.fix.pr).toBe(586);
-			expect(unlabelled.moves).toEqual([]);
-			const closed = decide({
-				issues: [issue(586, { state: "closed", labels: ["factory:review"] })],
-				pulls,
-				reviews,
-			});
-			expect(closed.fix.pr).toBe(586);
-			expect(closed.moves).toEqual([
-				{ issue: 586, from: ["review"], to: null, why: "the issue is closed" },
-			]);
-		});
-
+	// A revise run (#588, D12): the reviewer's newest verdict on a factory PR's head asks for fixes.
+	describe("revise runs", () => {
 		it("moves the PR's issue (its branch's number) to factory:working", () => {
-			const issues = [issue(586, { labels: ["factory:review"] })];
-			const d = decide({ issues, pulls: [factoryPull(586)], reviews: [review(586)] });
+			const d = decide({ issues: [claimed(586)], pulls: [atHead(586)], reviews: [review(586)] });
+			expect(d.fix).toEqual({ pr: 586, head: HEAD, mode: "revise" });
 			expect(d.moves).toEqual([
 				{ issue: 586, from: ["review"], to: "working", why: "fix round on PR #586" },
 			]);
@@ -448,84 +383,38 @@ describe("decideSweep", () => {
 
 		it("reads a 'merge after fixes' verdict left as a comment, and takes the lowest PR first", () => {
 			const reviews = [review(590, { state: "COMMENTED" }), review(586)];
-			const d = decide({ pulls: [factoryPull(590), factoryPull(586)], reviews });
+			const issues = [claimed(586), claimed(590)];
+			const d = decide({ issues, pulls: [atHead(590), atHead(586)], reviews });
 			expect(d.fix.pr).toBe(586);
-			expect(decide({ pulls: [factoryPull(590)], reviews }).fix.pr).toBe(590);
+			expect(decide({ issues, pulls: [atHead(590)], reviews }).fix.pr).toBe(590);
 		});
 
 		it("never picks a lane PR, opened as the App but with commits of its own", () => {
-			const lane = pull(586, "586-x", BOT, { factory: false });
-			const d = decide({ pulls: [lane], reviews: [review(586)] });
+			const lane = { ...atHead(586), factory: false, factory_authored: false };
+			const d = decide({
+				issues: [issue(10), claimed(586)],
+				pulls: [lane],
+				reviews: [review(586)],
+			});
 			expect(d).toMatchObject({ fix: null, dispatch: 10, fixSkipped: [] });
 		});
 
 		it("ignores a verdict on an older head, or one that doesn't ask for fixes", () => {
-			const pulls = [factoryPull(586)];
+			const pulls = [atHead(586)];
 			for (const r of [
 				review(586, { commit: OLD }),
 				review(586, { state: "APPROVED", body: "merge: PR #586" }),
 				review(586, { state: "COMMENTED", body: "merge after admin review: PR #586" }),
 			]) {
-				expect(decide({ pulls, reviews: [r] })).toMatchObject({ fix: null, dispatch: 10 });
+				const d = decide({ issues: [issue(10), claimed(586)], pulls, reviews: [r] });
+				expect(d).toMatchObject({ fix: null, dispatch: 10 });
 			}
-		});
-
-		it("never runs twice for the same head, and says why", () => {
-			const d = decide({
-				pulls: [factoryPull(586)],
-				reviews: [review(586)],
-				runs: [fixRun(586, HEAD)],
-			});
-			expect(d).toMatchObject({ fix: null, dispatch: 10 });
-			expect(d.fixSkipped).toEqual([{ pr: 586, why: "a fix round already ran at f6cd23e" }]);
-		});
-
-		it("stops at 2 rounds a PR, and says why", () => {
-			const runs = [fixRun(586, OLD, 91), fixRun(586, "a".repeat(40), 92), fixRun(5860, OLD, 93)];
-			const two = decide({ pulls: [factoryPull(586)], reviews: [review(586)], runs });
-			expect(two).toMatchObject({ fix: null, dispatch: 10 });
-			expect(two.fixSkipped).toEqual([{ pr: 586, why: "2 fix rounds already, the limit is 2" }]);
-			const one = decide({
-				pulls: [factoryPull(586)],
-				reviews: [review(586)],
-				runs: runs.slice(1),
-			});
-			expect(one.fix).toEqual({ pr: 586, head: HEAD, round: 2, mode: "revise" });
-		});
-
-		it("waits for a running factory run, and still holds new issues at the cap", () => {
-			const busy = decide({
-				pulls: [factoryPull(586)],
-				reviews: [review(586)],
-				runs: [run(9, "2026-11-22T21:00:00Z", { status: "queued", conclusion: null, id: 77 })],
-			});
-			expect(busy).toMatchObject({ fix: null, dispatch: null });
-			const full = decide({
-				maxOpenPrs: "1",
-				pulls: [factoryPull(586)],
-				reviews: [review(586)],
-				runs: [fixRun(586, HEAD)],
-			});
-			expect(full).toMatchObject({ fix: null, dispatch: null });
-			expect(full.reason).toMatch(/^open-PR cap reached/);
 		});
 	});
 
-	// D11, D12 (#710): PRs before issues, conflicts before revisions. Only the routine has a conflict
-	// mode, so under factory.yml (the default runtime) a conflict alone is listed and nothing more.
+	// D11, D12 (#710): PRs before issues, conflicts before revisions.
 	describe("PR runs: conflicts before revisions", () => {
-		const T0 = Date.parse("2026-11-28T12:00:00Z");
-		const routine = (over) => decide({ runtime: "routine", now: T0, ...over });
-		// A factory PR as the gather leaves it: mergeable from `GET …/pulls/{n}`, and its head's
-		// committer date.
-		const atHead = (n, { mergeable = true, date = "2026-11-28T10:00:00Z" } = {}) => ({
-			...factoryPull(n),
-			mergeable,
-			head_date: date,
-		});
-		// The PR's issue at factory:review, last claimed (factory:working) at `since`.
-		const claimed = (n, since = "2026-11-28T09:00:00Z") =>
-			issue(n, { labels: ["factory:review"], workingSince: since });
+		const routine = decide;
 
 		it("fires a conflict before a revision, whatever their numbers, and a conflict before an issue", () => {
 			const pulls = [atHead(586), atHead(590, { mergeable: false })];
@@ -608,27 +497,11 @@ describe("decideSweep", () => {
 			});
 			expect(undated.fixSkipped).toEqual([{ pr: 590, why: "its head's date wasn't read" }]);
 		});
-
-		it("under factory.yml lists a conflict alone and fires the revision and issues as before", () => {
-			const pulls = [atHead(586), atHead(590, { mergeable: false })];
-			for (const runtime of ["", "factory", undefined]) {
-				const d = decide({ runtime, pulls, reviews: [review(586)] });
-				expect(d.fix).toEqual({ pr: 586, head: HEAD, round: 1, mode: "revise" });
-				expect(d.reason).toBe("fix round 1 of 2 on PR #586 at f6cd23e");
-				expect(d.fixSkipped).toEqual([
-					{ pr: 590, why: "in conflict: only the routine has a conflict mode" },
-				]);
-			}
-			const alone = decide({ pulls: [pulls[1]] });
-			expect(alone).toMatchObject({ fix: null, dispatch: 10 });
-		});
 	});
 
 	// D7, D16 (#710): the routine leaves no run GitHub lists, so its factory:working claim is the run.
 	describe("the routine's claim", () => {
-		const T0 = Date.parse("2026-11-28T12:00:00Z");
-		const working = (n, since) => issue(n, { labels: ["factory:working"], workingSince: since });
-		const routine = (over) => decide({ runtime: "routine", now: T0, ...over });
+		const routine = decide;
 
 		it("holds every new run while a claim younger than 3 hours is live (one run at a time)", () => {
 			const d = routine({ issues: [issue(10), working(73, "2026-11-28T09:00:01Z")] });
@@ -682,16 +555,6 @@ describe("decideSweep", () => {
 			expect(earlier).toMatchObject({ dispatch: null, moves: [] });
 			expect(earlier.reason).toBe("#74 is at factory:working: a routine run is live");
 		});
-
-		it("leaves factory.yml's runtime as it was: a live run, not the claim's age, decides", () => {
-			const issues = [issue(10), working(73, "2026-11-28T11:59:00Z")];
-			const d = decide({ now: T0, issues, wake: { event: "push" } });
-			expect(d.moves[0]).toMatchObject({ issue: 73, to: "failed", why: "run vanished" });
-			const old = working(73, "2026-11-27T00:00:00Z");
-			const live = run(73, "2026-11-28T11:00:00Z", { status: "in_progress", conclusion: null });
-			const busy = decide({ now: T0, issues: [old], runs: [live] });
-			expect(busy.moves).toEqual([]);
-		});
 	});
 
 	it("dispatches nothing when no issue is eligible", () => {
@@ -730,15 +593,6 @@ describe("readWake", () => {
 			{ event: "review", pr: 586, issue: null },
 		],
 		[
-			"the factory chain",
-			{
-				SWEEP_EVENT: "workflow_run",
-				SWEEP_RUN_WORKFLOW: "factory",
-				SWEEP_RUN_TITLE: "factory #605",
-			},
-			{ event: "chain", pr: null, issue: null },
-		],
-		[
 			"the admin's dispatch",
 			{ SWEEP_EVENT: "workflow_dispatch" },
 			{ event: "dispatch", pr: null, issue: null },
@@ -761,26 +615,25 @@ describe("readWake", () => {
 			"a repository_dispatch of another type",
 			{ SWEEP_EVENT: "repository_dispatch", SWEEP_ACTION: "other" },
 		],
+		[
+			"a workflow_run of another workflow",
+			{
+				SWEEP_EVENT: "workflow_run",
+				SWEEP_RUN_WORKFLOW: "factory",
+				SWEEP_RUN_TITLE: "factory #605",
+			},
+		],
 		["no event", {}],
 	])("reads %s as a plain sweep that names no number", (_n, env) => {
 		expect(readWake(env)).toEqual({ event: "other", pr: null, issue: null });
 	});
 });
 
-// The loop guard reads factory.yml's run-name, and the gather pins the bot user's commit email:
-// both must match the workflow, or fix rounds silently stop counting (or stop being found).
-describe("the contract with factory.yml (#588)", () => {
-	const yml = readFileSync(new URL("../../workflows/factory.yml", import.meta.url), "utf8");
-	const gatherSrc = readFileSync(GATHER, "utf8");
+describe("sweep.yml's labels job (#619)", () => {
 	const sweepYml = readFileSync(new URL("../../workflows/sweep.yml", import.meta.url), "utf8");
 
-	it("names fix runs 'factory fix #<pr> at <head>' in the run-name and the dispatch's wait", () => {
-		expect(yml).toContain("format('factory fix #{0} at {1}', inputs.pr, inputs.head)");
-		expect(sweepYml).toContain('title="factory fix #$PR at $HEAD"');
-	});
-
-	// #619: the moves are written before the dispatch, with an App token that can write issues only.
-	it("writes the label moves in their own job, before the dispatch, with an issues-only App token", () => {
+	// #619: the moves are written before the fire, with an App token that can write issues only.
+	it("writes the label moves in their own job, before the fire, with an issues-only App token", () => {
 		const job = (name) =>
 			sweepYml.match(new RegExp(`^  ${name}:\\n[\\s\\S]*?(?=^  \\S|(?![\\s\\S]))`, "m"))[0];
 		const labels = job("labels");
@@ -792,18 +645,11 @@ describe("the contract with factory.yml (#588)", () => {
 		expect(labels).toContain("bash .github/scripts/factory-label.sh");
 		expect(labels).toContain(`FROM=$(jq -r '.from' <<<"$m")`);
 		expect(job("select")).toContain("labels: ${{ steps.decide.outputs.labels }}");
-		const dispatch = job("dispatch");
-		expect(dispatch).toMatch(/^ {4}needs: \[select, labels\]\n/m);
-		expect(dispatch).toContain(
-			"needs.labels.result == 'success' || needs.labels.result == 'skipped'",
-		);
-		expect(dispatch).not.toMatch(/environment:|FACTORY_APP_PRIVATE_KEY/);
+		const fire = job("fire");
+		expect(fire).toMatch(/^ {4}needs: \[select, labels\]\n/m);
+		expect(fire).toContain("needs.labels.result == 'success' || needs.labels.result == 'skipped'");
+		expect(fire).not.toMatch(/environment:|FACTORY_APP_PRIVATE_KEY/);
 		expect(sweepYml.match(/FACTORY_APP_PRIVATE_KEY/g)).toHaveLength(1);
-	});
-
-	it("pins the same bot user id as factory.yml", () => {
-		const id = yml.match(/FACTORY_BOT_ID: '(\d+)'/)[1];
-		expect(gatherSrc).toContain(`bot_email='${id}+sunny-factory[bot]@users.noreply.github.com'`);
 	});
 });
 
@@ -814,7 +660,6 @@ describe("factory-sweep.mjs", () => {
 	const cli = (env, files = {}) => {
 		dir = mkdtempSync(join(tmpdir(), "factory-sweep-"));
 		const data = {
-			runs: [],
 			items: [item(60)],
 			issues: [issue(60)],
 			pulls: [],
@@ -859,7 +704,7 @@ describe("factory-sweep.mjs", () => {
 		expect(r.summary).toContain("- Open factory PRs: 1 of 4");
 		expect(r.summary).toContain("- Open lane PRs, not counted against the cap: 2");
 		expect(r.summary).toContain("1. #60 (P2)");
-		expect(r.summary).toContain("Chosen: #60 (the dispatch job sends it)");
+		expect(r.summary).toContain("Chosen: #60 (the fire job sends it)");
 		expect(r.summary).toContain("- #60 factory:ready -> factory:working (dispatched)");
 	});
 
@@ -872,9 +717,7 @@ describe("factory-sweep.mjs", () => {
 		);
 		expect(r.summary).toContain("- Open factory PRs: 4 of 4");
 		expect(r.summary).toContain("- Open lane PRs, not counted against the cap: 1");
-		expect(r.summary).toContain(
-			"Dispatched: none (open-PR cap reached: 4 open factory PRs, cap 4)",
-		);
+		expect(r.summary).toContain("Fired: none (open-PR cap reached: 4 open factory PRs, cap 4)");
 	});
 
 	it("writes a reconcile move to none as a null, and logs it", () => {
@@ -894,30 +737,26 @@ describe("factory-sweep.mjs", () => {
 		expect(r.summary).toContain("- Switch: off");
 	});
 
-	it("writes the fix round's PR and head, and a SWEEP line naming the PRs it skipped", () => {
-		const pulls = [factoryPull(586), factoryPull(587)];
+	it("writes the revise run's PR and head, and a SWEEP line naming the PRs it skipped", () => {
+		const pulls = [atHead(586), atHead(587)];
 		const reviews = [review(586), review(587)];
-		const r = cli({ FACTORY_ENABLED: "true" }, { pulls, reviews, runs: [fixRun(586, HEAD)] });
+		const issues = [claimed(586, "2026-11-28T10:30:00Z"), claimed(587)];
+		const r = cli({ FACTORY_ENABLED: "true" }, { pulls, reviews, issues });
 		expect(r.code).toBe(0);
-		expect(r.out).toBe(`issue=\npr=587\nhead=${HEAD}\nmode=revise\nlabels=[]\n`);
-		expect(r.log).toMatch(
-			/^SWEEP fix round 1 of 2 on PR #587 at f6cd23e factory=2 cap=4 lanes=0 \(not counted\); skipped PR #586: a fix round already ran at f6cd23e$/m,
+		const labels = '[{"issue":587,"from":"review","to":"working","why":"fix round on PR #587"}]';
+		expect(r.out).toBe(`issue=\npr=587\nhead=${HEAD}\nmode=revise\nlabels=${labels}\n`);
+		const skipped = "a run was claimed on #586 at 2026-11-28T10:30:00Z, after its head f6cd23e";
+		expect(r.log.split("\n").find((l) => l.startsWith("SWEEP "))).toBe(
+			`SWEEP revise PR #587 at f6cd23e factory=2 cap=4 lanes=0 (not counted); skipped PR #586: ${skipped}`,
 		);
-		expect(r.summary).toContain("- PR #586: a fix round already ran at f6cd23e");
-		expect(r.summary).toContain("Chosen: a fix round 1 of 2 on PR #587 at f6cd23e");
+		expect(r.summary).toContain(`- PR #586: ${skipped}`);
+		expect(r.summary).toContain("Chosen: a revise PR #587 at f6cd23e");
 	});
 
 	it("writes the routine's mode, and names the wake in the SWEEP line", () => {
 		const pulls = [{ ...factoryPull(590), mergeable: false, head_date: "2026-11-28T10:00:00Z" }];
 		const issues = [issue(590, { labels: ["factory:review"], workingSince: null })];
-		const r = cli(
-			{
-				FACTORY_ENABLED: "true",
-				FACTORY_RUNTIME: "routine",
-				SWEEP_EVENT: "push",
-			},
-			{ pulls, issues },
-		);
+		const r = cli({ FACTORY_ENABLED: "true", SWEEP_EVENT: "push" }, { pulls, issues });
 		const labels = '[{"issue":590,"from":"review","to":"working","why":"conflict on PR #590"}]';
 		expect([r.code, r.out]).toEqual([
 			0,
@@ -941,7 +780,7 @@ describe("factory-sweep.mjs", () => {
 	});
 
 	it("fails rather than guess on a file that isn't the JSON array it expects", () => {
-		const r = cli({ FACTORY_ENABLED: "true" }, { runs: { message: "Bad credentials" } });
+		const r = cli({ FACTORY_ENABLED: "true" }, { items: { message: "Bad credentials" } });
 		expect(r.code).toBe(2);
 		expect(r.out).toBe("");
 	});
@@ -952,7 +791,7 @@ describe("factory-sweep-gather.sh", () => {
 	afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
 	// A fake gh on PATH that logs each call's path and token, and answers as gh would after its
-	// --jq: the fields give the Priority id, the runs FAKE_RUNS (default []), the factory:<state>
+	// --jq: the fields give the Priority id, the factory:<state>
 	// issues FAKE_<STATE> (each default empty), #70's blocked_by the open #594, the closed PRs
 	// FAKE_CLOSED (default []), and each other paginated `--jq '.[] | …'` read prints nothing, as gh
 	// does for an empty page.
@@ -981,7 +820,6 @@ case "$*" in
   *"/items?"*) [[ -z \${FAKE_ITEMS-} ]] || jq -r "$q" <<<"$FAKE_ITEMS" ;;
   *"/events?"*) n=\${url#*/issues/}; v=FAKE_EVENTS_\${n%%/*}; jq -r "$q" <<<"\${!v:-[]}" ;;
   *"sweep.yml/runs?"*) echo "\${FAKE_DONE:-[]}" ;;
-  *"/runs?"*) echo "\${FAKE_RUNS:-[]}" ;;
   *"labels=factory:ready"*) echo "\${FAKE_READY-}" ;;
   *"labels=factory:working"*) echo "\${FAKE_WORKING-}" ;;
   *"labels=factory:review"*) echo "\${FAKE_REVIEW-}" ;;
@@ -1025,19 +863,18 @@ esac
 	it("reads over REST, with the board token on the Project's calls only, and never prints a token", () => {
 		const g = gather({ FACTORY_ENABLED: "true" });
 		expect(g.code).toBe(0);
-		expect(g.calls).toContain(
-			"repos/sssoto17/sunny-pastures/actions/workflows/factory.yml/runs?per_page=100",
-		);
 		expect(g.calls).toContain("users/sssoto17/projectsV2/3/items?per_page=100&fields=1,2,3");
 		// #710: the factory-done signals, as sweep.yml's own repository_dispatch runs.
 		expect(g.calls).toContain(
 			"repos/sssoto17/sunny-pastures/actions/workflows/sweep.yml/runs?event=repository_dispatch&per_page=30 token=repo-token",
 		);
 		expect(g.log).toMatch(
-			/^SWEEP gather: runs=0 issues=0 pulls=0 closed=0 branches=0 reviews=0 done=0 items=0$/m,
+			/^SWEEP gather: issues=0 pulls=0 closed=0 branches=0 reviews=0 done=0 items=0$/m,
 		);
 		const calls = g.calls.trim().split("\n");
-		expect(calls).toHaveLength(11);
+		// #715: the only workflow runs read are sweep.yml's own factory-done runs.
+		expect(calls).toHaveLength(10);
+		expect(calls.filter((c) => c.includes("/actions/"))).toHaveLength(1);
 		for (const c of calls) {
 			expect(c).toMatch(c.includes("projectsV2") ? /token=board-token$/ : /token=repo-token$/);
 		}
@@ -1100,19 +937,24 @@ esac
 			message,
 		},
 	});
+	const ADMIN = "sssoto17@users.noreply.github.com";
 	const BOT_EMAIL = "355564973+sunny-factory[bot]@users.noreply.github.com";
+	// A factory commit: the routine's, as the admin, carrying the Factory-Run trailer.
+	const own = (opts = {}) =>
+		commit(ADMIN, ADMIN, { message: "x\n\nFactory-Run: issue 7", ...opts });
 
-	// #588, #657: lanes open PRs as sunny-factory[bot] too, so the factory's own are those whose
-	// every commit is its bot user's (`factory`, for fix rounds, and only their reviews are read),
-	// and the cap counts those with any commit its bot user authored (`factory_authored`).
-	it("marks the App's PRs by their commits' authors, and reads the reviews of the factory's own", () => {
+	// #657, #710: lanes open PRs as sunny-factory[bot] too, so the factory's own are those whose
+	// every commit carries the trailer (`factory`, for PR runs, and only their reviews are read),
+	// and the cap counts those with any (`factory_authored`). Since #715 a commit by the App's bot
+	// user is no factory commit unless it carries the trailer: no runtime commits as the bot user.
+	it("marks the App's PRs by their commits' trailers, and reads the reviews of the factory's own", () => {
 		const lane = "noreply@anthropic.com";
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(7), openPr(8), openPr(9), openPr(10), openPr(11, "sssoto17")].join("\n"),
-			FAKE_COMMITS_7: JSON.stringify([[commit(BOT_EMAIL), commit(BOT_EMAIL)]]),
-			FAKE_COMMITS_8: JSON.stringify([[commit(BOT_EMAIL), commit(lane)]]),
-			FAKE_COMMITS_9: JSON.stringify([[commit(BOT_EMAIL, lane)]]),
+			FAKE_COMMITS_7: JSON.stringify([[own(), own()]]),
+			FAKE_COMMITS_8: JSON.stringify([[own(), commit(lane)]]),
+			FAKE_COMMITS_9: JSON.stringify([[commit(BOT_EMAIL)]]),
 			FAKE_COMMITS_10: JSON.stringify([[commit(lane), commit(lane)]]),
 		});
 		expect(g.code).toBe(0);
@@ -1128,7 +970,7 @@ esac
 		expect(pulls.map((x) => [x.number, x.factory, x.factory_authored])).toEqual([
 			[7, true, true],
 			[8, false, true],
-			[9, false, true],
+			[9, false, false],
 			[10, false, false],
 			[11, false, false],
 		]);
@@ -1145,9 +987,9 @@ esac
 		]);
 
 	// ADR-0012, section 6 (#710): the routine commits as the admin, so a factory commit is one that
-	// carries the trailer `Factory-Run: <mode> <N>`, whoever made it; the bot user's still count.
+	// carries the trailer `Factory-Run: <mode> <N>`, whoever made it.
 	it("counts a PR whose commits are only the admin's by the Factory-Run trailer", () => {
-		const admin = "sssoto17@users.noreply.github.com";
+		const admin = ADMIN;
 		const marked = (mode = "issue 605") => ({
 			message: `feat: x\n\nFactory-Run: ${mode}\nCo-Authored-By: a`,
 		});
@@ -1173,7 +1015,7 @@ esac
 		expect(marks()).toEqual([
 			[15, true, true],
 			[16, false, true],
-			[17, true, true],
+			[17, false, true],
 			[18, false, false],
 		]);
 		// The cap counts them by the marker (D16): three factory PRs, then the fourth reaches it.
@@ -1229,16 +1071,9 @@ esac
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(20), openPr(21), openPr(22)].join("\n"),
-			FAKE_COMMITS_20: JSON.stringify([
-				[commit(BOT_EMAIL, BOT_EMAIL, { sha: HEAD, date: "2026-11-28T10:00:00Z" })],
-			]),
-			FAKE_COMMITS_21: JSON.stringify([
-				[
-					commit(BOT_EMAIL),
-					commit(BOT_EMAIL, BOT_EMAIL, { sha: HEAD, date: "2026-11-28T11:00:00Z" }),
-				],
-			]),
-			FAKE_COMMITS_22: JSON.stringify([[commit(BOT_EMAIL)]]),
+			FAKE_COMMITS_20: JSON.stringify([[own({ sha: HEAD, date: "2026-11-28T10:00:00Z" })]]),
+			FAKE_COMMITS_21: JSON.stringify([[own(), own({ sha: HEAD, date: "2026-11-28T11:00:00Z" })]]),
+			FAKE_COMMITS_22: JSON.stringify([[own()]]),
 			FAKE_MERGEABLE_20: "null null false",
 			FAKE_MERGEABLE_21: "true",
 		});
@@ -1322,8 +1157,8 @@ esac
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(12), openPr(13), openPr(14)].join("\n"),
-			FAKE_COMMITS_12: JSON.stringify([[commit(BOT_EMAIL)], [commit(BOT_EMAIL)]]),
-			FAKE_COMMITS_13: JSON.stringify([[commit("a@b.c")], [commit(BOT_EMAIL)]]),
+			FAKE_COMMITS_12: JSON.stringify([[own()], [own()]]),
+			FAKE_COMMITS_13: JSON.stringify([[commit("a@b.c")], [own()]]),
 		});
 		expect(g.code).toBe(0);
 		expect(marks()).toEqual([
