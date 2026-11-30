@@ -20,7 +20,8 @@ let dir;
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
 // A fake gh on PATH that logs each call (method, path and token) and answers as gh would after its
-// --jq: the issue's factory:* states are HAVE ("ready", "ready failed", or "" for none), the run's
+// --jq: the issue carries the factory:* states in HAVE ("ready", "ready failed", or "" for none),
+// in that order, beside another label, and its --jq runs on them; the run's
 // jobs give the factory job id 5, and its log is LOG. A comment's body file is copied to `comment`.
 // GH_ESC picks the gh the log meets: "refuses" is a gh that refuses a response holding an escape
 // sequence unless --allow-escape-sequences is passed (the runner's, #659), "old" one that has no
@@ -31,12 +32,13 @@ function run(script, env) {
 	writeFileSync(
 		join(dir, "bin", "gh"),
 		`#!/usr/bin/env bash
-m=GET; path=""; esc=""
-for a; do case $a in -X) ;; GET|POST|DELETE|PATCH) m=$a ;; repos/*) path=$a ;; body=@*) cp "\${a#body=@}" "${dir}/comment" ;; --allow-escape-sequences) esc=1 ;; esac; done
+m=GET; path=""; esc=""; q=""; prev=""
+for a; do case $a in -X) ;; GET|POST|DELETE|PATCH) m=$a ;; repos/*) path=$a ;; body=@*) cp "\${a#body=@}" "${dir}/comment" ;; --allow-escape-sequences) esc=1 ;; esac; [[ $prev == --jq ]] && q=$a; prev=$a; done
 if [[ \${GH_ESC-} == old && -n $esc ]]; then echo "unknown flag: --allow-escape-sequences" >&2; exit 1; fi
 echo "$m $path token=$GH_TOKEN" >>"${dir}/calls"
 case "$m $path" in
-  "GET repos/o/r/issues/42") echo "$HAVE" ;;
+  "GET repos/o/r/issues/42")
+    jq -r "$q" <<<"$(jq -n --arg h "$HAVE" '{labels: ([$h | splits(" ") | select(. != "") | {name: "factory:\\(.)"}] + [{name: "area:tools"}])}')" ;;
   "GET repos/o/r/actions/runs/77/jobs"*) echo 5 ;;
   "GET repos/o/r/actions/jobs/5/logs")
     n=$(($(cat "${dir}/fetches" 2>/dev/null || echo 0) + 1)); echo "$n" >"${dir}/fetches"
@@ -142,10 +144,22 @@ describe("factory-label.sh", () => {
 	it.each([
 		["an issue that isn't a number", { ISSUE: "42/../1", TO: "working" }],
 		["a state that isn't one of the four or none", { TO: "merged" }],
+		["a state that only contains one", { TO: "ready working" }],
 	])("refuses %s before any call", (_n, env) => {
 		const r = label(env);
 		expect(r.code).toBe(1);
 		expect(r.calls).toEqual([]);
+	});
+
+	// #781: the set and its order are factory-rules.mjs FACTORY_LABELS', whatever order the issue
+	// lists its labels in.
+	it("reads the issue's factory:* labels in the module's order", () => {
+		const r = label({ HAVE: "failed review", TO: "none", WHY: "closed" });
+		expect(r.log).toMatch(/^LABEL #42: review failed -> none \(closed\)$/m);
+		expect(r.calls.slice(1)).toEqual([
+			"DELETE repos/o/r/issues/42/labels/factory:review token=app-token",
+			"DELETE repos/o/r/issues/42/labels/factory:failed token=app-token",
+		]);
 	});
 
 	it("keeps WHY on one log line", () => {
