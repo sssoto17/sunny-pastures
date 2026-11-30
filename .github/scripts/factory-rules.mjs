@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // factory-rules.mjs: the factory's rules in one place (#780; ADR-0012, section 8): the labels,
-// eligibility, the dispatch order and the Factory-Run trailer grammar. Pure, no I/O outside the CLI.
+// eligibility, the dispatch order, the Factory-Run trailer grammar and whose reviews hand a PR back. Pure, no I/O outside the CLI.
 // What it can't own (finish.sh's trailer check, other factory:<x> literals) contract tests hold to it.
 // CLI: `labels` prints FACTORY_LABELS, one per line, in order. Exit 0, or 2 on an unknown command.
 // Tests: .github/scripts/tests/factory-rules.test.mjs
@@ -13,6 +13,13 @@ export const FACTORY_LABELS = Object.freeze([
 	"factory:review",
 	"factory:failed",
 ]);
+
+/**
+ * Whose Request changes sends a factory PR back for a revise run (D11; #711): the CI reviewer and
+ * the admin, no one else (the repo is public). review-handoff.yml, the sweep's gather and
+ * scripts/factory/revise-findings.sh each name them too; the contract tests hold those copies here.
+ */
+export const HANDOFF_REVIEWERS = Object.freeze(["sunny-reviewer[bot]", "sssoto17"]);
 
 /** The modes a `Factory-Run: <mode> <N>` trailer may name (ADR-0012, section 6). */
 export const TRAILER_MODES = Object.freeze(["issue", "revise", "conflict"]);

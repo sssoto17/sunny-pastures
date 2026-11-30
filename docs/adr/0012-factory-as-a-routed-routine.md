@@ -88,6 +88,17 @@ and go ahead either way, as the build tickets under #58.
   so it was that run) or after 3 hours (D7), and the claim's time is the record that keeps a PR run
   from firing twice on one head. Only the routine has a conflict mode; under `factory.yml` a
   conflict is listed, not fired.
+- **The claim's trade-off (D7, D16; #711, from PR #735's review).** A `factory-done` carries no run
+  identity: the sweep reads only when each arrived, so any one after the claim ends it. Two aren't
+  the live run's: one the admin sends (a probe, or the dispatch by hand) and a late one from a run
+  the 3-hour check already cleared. Either ends the live claim early: the reconcile moves the
+  running issue on (to `factory:review` with an open PR, else `factory:failed`) and the sweep may
+  fire a second run beside the first. Accepted, not checked: the runs list the sweep reads holds no
+  payload, so an identity in the dispatch would cost a read per run, and the fire returns nothing
+  the sweep keeps to match it against. The cost is bounded: the second run takes another issue or
+  PR, since the first's is no longer `factory:ready` or at a head no run had; each run pushes only
+  its own branch, without force; and the first run's own `factory-done` lands as one more wake.
+  Revisit when the Retro inbox (#55) records a doubled run.
 - **Order:** PRs before issues. Among PRs, conflicts before revisions. Among issues: Priority, then
   Week, then Size (S, M, L), with no open native blocker and no `blocked:*` label. The sweep
   recomputes the order at each dispatch, so no queue label exists.

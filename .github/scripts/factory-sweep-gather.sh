@@ -22,8 +22,9 @@
 #   is (a factory PR a lane or the admin pushed a fix to). Lanes open their PRs as
 #   sunny-factory[bot] too, #336, but commit as themselves, so both are false on theirs. Each
 #   `factory` PR gets `mergeable` (`GET …/pulls/{n}`, a null read again) and `head_date`, its head
-#   commit's committer date (#710). reviews.json holds sunny-reviewer[bot]'s
-#   reviews of the `factory` PRs, each with its PR's number. The rounds already run are factory
+#   commit's committer date (#710). reviews.json holds the reviews of the `factory` PRs by
+#   sunny-reviewer[bot] and the admin (`reviewers`, factory-rules.mjs HANDOFF_REVIEWERS; #711),
+#   each with its PR's number. The rounds already run are factory
 #   runs in runs.json ("factory fix #<pr> at <sha>"), so nothing else is read for them;
 # - items.json: the board's issue items with Priority, Week and Size (D9, #710), in the order the
 #   REST Projects API lists them, through scripts/lib/project-rest.sh with BOARD_PROJECT_TOKEN in
@@ -103,6 +104,9 @@ gh api --paginate "$r/pulls?state=open&per_page=100" --jq '.[]
 # when the page holds it. `authored` takes any page that isn't `lane` (the cap, #657), `factory`
 # only all `own` (PR runs, #588).
 bot_email='355564973+sunny-factory[bot]@users.noreply.github.com'
+# Whose reviews can send a factory PR back (factory-rules.mjs HANDOFF_REVIEWERS, held to it by a
+# test; #711): the admin's Request changes starts a revise run as the reviewer's does.
+reviewers='["sunny-reviewer[bot]","sssoto17"]'
 trailer='(^|\n)Factory-Run: (issue|revise|conflict) [1-9][0-9]{0,6}(\n|$)'
 factory='[]'
 authored='[]'
@@ -124,7 +128,7 @@ for n in $(jq -r '.[] | select(.user.login == "sunny-factory[bot]") | .number' "
   factory=$(jq -c --argjson n "$n" '. + [$n]' <<<"$factory")
   heads=$(jq -c --arg n "$n" --argjson h "$(jq -s '[.[].head | select(.)] | last' <<<"$pages")" \
     '. + {($n): $h}' <<<"$heads")
-  gh api --paginate "$r/pulls/$n/reviews?per_page=100" --jq ".[] | select(.user.login == \"sunny-reviewer[bot]\")
+  gh api --paginate "$r/pulls/$n/reviews?per_page=100" --jq ".[] | select(.user.login | IN($reviewers[]))
     | {pr: $n, user: {login: .user.login}, state, commit_id, submitted_at, body}" >>"$dir/reviews.ndjson"
 done
 jq -s . "$dir/reviews.ndjson" >"$dir/reviews.json"
