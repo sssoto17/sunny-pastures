@@ -63,6 +63,9 @@ closing its issue is an earlier part of a split, whose work the closing part fin
   found", "see #M". `guard / pr-body` fails a keyword that names any issue but the branch's `<N>`
   (#512). On a branch that names no issue (`claude/<name>`), the issue on the body's first link line
   counts as the PR's own.
+- **A failed `guard / pr-body` needs a new head:** fixing the body adds a passing run beside the
+  failed one, which stays red, and `gh run rerun` replays the old body. Fix the body, then push a
+  new commit (never an amend or force-push) (ADR-0002, #483).
 - **A PR that really completes a second issue** says so on a line of its own that starts
   `Also closes #M`, one issue per line. Only that exact wording is accepted, and only at the start
   of a line (a list marker or bold before it is fine): in a quote, a table, a code span or a fenced

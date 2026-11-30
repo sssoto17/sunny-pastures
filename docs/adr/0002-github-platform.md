@@ -1151,11 +1151,11 @@ re-ran their checks. That kept ruleset `main` at 0 approvals with last-push appr
     `main` doesn't require keeps its latest run (in `stack.sh`, its latest that wasn't cancelled). A
     re-run replaces its own run in GitHub's list (the default `filter=latest`), so the admin's
     re-run clears a cancelled twin there as in the merge box. No script under `scripts/factory/` and
-    not the sweep reads checks: they read `mergeable` (conflicts) only. **A failed `guard /
-    pr-body` needs a new head** (#821's review; admin to confirm there): the run judges the body its
-    payload carries, so `gh run rerun` replays the old body and fails again, and a fixing body edit
-    adds a passing twin beside the failed run without replacing it. Fix the body, then push (a new
-    commit; never an amend or force-push on a PR branch): the new head's runs read the fixed body.
+    not the sweep reads checks: they read `mergeable` (conflicts) only. **A failed `guard / pr-body`
+    needs a new head** (#821's review; admin to confirm there): the run judges the body its payload
+    carries, so `gh run rerun` replays the old body and fails again, and a fixing body edit adds a
+    passing twin beside the failed run without replacing it. Fix the body, then push (a new commit;
+    never an amend or force-push on a PR branch): the new head's runs read the fixed body.
   - **`guard / code-owned`** (criterion 3): confirmed from `code-owned.yml` that #565's design
     holds. The job is named `code-owned (run)`, and the script writes `guard / code-owned` through
     the Checks API (and a commit status of the same name), so a cancelled run leaves a cancelled
