@@ -30,6 +30,16 @@ describe("FACTORY_LABELS", () => {
 		expect(out.stdout).toBe(`${FACTORY_LABELS.join("\n")}\n`);
 	});
 
+	it("prints a message's trailer from its trailer CLI, and exits 1 on one without", () => {
+		const read = (input) =>
+			spawnSync(process.execPath, [SCRIPT, "trailer"], { encoding: "utf8", input });
+		expect(read("feat: x\n\nFactory-Run: revise 12\n")).toMatchObject({
+			status: 0,
+			stdout: "revise 12\n",
+		});
+		expect(read("feat: x\n\nFactory-Run: rebase 12\n")).toMatchObject({ status: 1, stdout: "" });
+	});
+
 	it("refuses an unknown CLI command with exit 2", () => {
 		const out = spawnSync(process.execPath, [SCRIPT, "rules"], { encoding: "utf8" });
 		expect(out.status).toBe(2);
@@ -45,6 +55,7 @@ const issue = (fields = {}) => ({
 });
 const pr = { number: 9, head: { ref: "7-a-slug" } };
 const blocked = [{ name: "factory:ready" }, { name: "blocked:decision" }];
+const by = "opened by a CONTRIBUTOR, not the owner or a collaborator";
 const others = {
 	pulls: [{ number: 9, head: { ref: "70-x" } }],
 	refs: [{ ref: "refs/heads/77-y" }],
@@ -55,18 +66,25 @@ describe("refusal", () => {
 		["eligible", {}, {}, null],
 		["a collaborator's", { author_association: "COLLABORATOR" }, {}, null],
 		["a member's", { author_association: "MEMBER" }, {}, null],
-		[
-			"a contributor's",
-			{ author_association: "CONTRIBUTOR" },
-			{},
-			"opened by a CONTRIBUTOR, not the owner or a collaborator",
-		],
+		["a contributor's", { author_association: "CONTRIBUTOR" }, {}, by],
 		["a blocked:* label", { labels: blocked }, {}, "carries blocked:decision"],
 		["unread blockers", { blocked_by: undefined }, {}, "its blockers weren't read"],
 		["open blockers", { blocked_by: [3, 4] }, {}, "blocked by #3, #4"],
 		["its open PR", {}, { pulls: [pr] }, "has PR #9 from a 7- branch"],
 		["its branch", {}, { refs: [{ ref: "refs/heads/7-a-slug" }] }, "has the branch 7-a-slug"],
 		["other issues' PR and branch", {}, others, null],
+		// Two failing checks: the first in the sweep's order wins (trusted, blocked:*, blockers, PR,
+		// branch; #781).
+		["CONTRIBUTOR, blocked:*", { author_association: "CONTRIBUTOR", labels: blocked }, {}, by],
+		["blocked:*, blockers", { labels: blocked, blocked_by: [3] }, {}, "carries blocked:decision"],
+		["blockers, its PR", { blocked_by: [3] }, { pulls: [pr] }, "blocked by #3"],
+		["unread blockers, its PR", { blocked_by: null }, { pulls: [pr] }, "its blockers weren't read"],
+		[
+			"its PR, its branch",
+			{},
+			{ pulls: [pr], refs: [{ ref: "refs/heads/7-b" }] },
+			"has PR #9 from a 7- branch",
+		],
 	])("%s", (_, fields, data, reason) => {
 		expect(refusal(issue(fields), { pulls: [], refs: [], ...data })).toBe(reason);
 	});
@@ -156,6 +174,13 @@ describe("classifyCommits", () => {
 		["a lane's", [commit("feat: x"), commit("fix: y")], "lane"],
 	])("%s: %s", (_, commits, kind) => {
 		expect(classifyCommits(commits, { botEmail: BOT })).toBe(kind);
+	});
+
+	// #781: an unset botEmail would read a commit with no author email as the bot's.
+	it.each([undefined, null, ""])("refuses a botEmail of %j", (botEmail) => {
+		const noEmail = { commit: { message: "feat: x", author: {}, committer: {} } };
+		expect(() => classifyCommits([noEmail], { botEmail })).toThrow(/botEmail/);
+		expect(classifyCommits([noEmail], { botEmail: BOT })).toBe("lane");
 	});
 
 	it("reads every page as one list: a lane commit on page 2 makes it mixed", () => {

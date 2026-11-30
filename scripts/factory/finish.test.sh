@@ -83,12 +83,14 @@ check 'open: factory-done sent exactly once' test "$(sends)" -eq 1
 check 'open: the last line is FACTORY ready' test "$last" == "FACTORY ready: $BR"
 check 'open: names the PR on stderr' grep -q '#801' <<<"$err"
 check 'open: never gh pr create' no_pr_create
-# The sweep counts the PR as the factory's by this trailer: its gather's own regex, read from it.
-gather=$here/../../.github/scripts/factory-sweep-gather.sh
-sweep_re=$(sed -n "s/^trailer='\(.*\)'$/\1/p" "$gather")
-counted() { git -C "$repo" log -1 --format=%B "$BR" | jq -Rse --arg re "$sweep_re" 'test($re)' >/dev/null; }
-check "open: the sweep's regex is found" test -n "$sweep_re"
-check "open: the sweep's regex reads the commit as the factory's" counted
+# The sweep counts the PR as the factory's by this trailer: the grammar of factory-rules.mjs, which
+# its classifyCommits reads with, through the module's `trailer` CLI (#781).
+rules=$here/../../.github/scripts/factory-rules.mjs
+trailer_of() { git -C "$repo" log -1 --format=%B "$1" | node "$rules" trailer; }
+counted() { test "$(trailer_of "$BR")" == "$1"; }
+not_counted() { trailer_of main >/dev/null; test $? -eq 1; }
+check "open: the module's grammar reads the commit as the factory's" counted 'issue 723'
+check "open: the module's grammar reads main's commit, without it, as no one's" not_counted
 
 # A merge commit carrying the trailer counts like any other.
 reset
@@ -313,6 +315,7 @@ check 'conflict: the old head is an ancestor of the new one on origin' kept_hist
 check 'conflict: origin/main is in the new head' git -C "$work/origin.git" merge-base --is-ancestor main "$BR"
 check 'conflict: no rebase, reset, amend or force-push was run' no_rewrite
 check 'conflict: the push was a plain push' grep -qx "push -q -u origin $BR" "$work/git.log"
+check "conflict: the module's grammar reads the merge as the factory's" counted "conflict $PR"
 check 'conflict: factory-done sent exactly once' test "$(sends)" -eq 1
 check 'conflict: no comment, no PR opened' test ! -e "$st/comment" -a ! -e "$OPEN_PR_LOG"
 check 'conflict: never gh pr create' no_pr_create
@@ -347,6 +350,7 @@ commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
 run revise "$PR" "$BR" "$work/note.md" --label review:admin
 check 'revise: exits 0' test "$code" -eq 0
 check 'revise: the last line is FACTORY ready' test "$last" == "FACTORY ready: $BR"
+check "revise: the module's grammar reads the commit as the factory's" counted "revise $PR"
 check 'revise: the old head is an ancestor of the new one on origin' kept_history
 check 'revise: no rebase, reset, amend or force-push was run' no_rewrite
 check 'revise: one comment, the note then the footer' test "$(cat "$st/comment")" == \

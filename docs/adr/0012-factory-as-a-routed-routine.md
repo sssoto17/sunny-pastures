@@ -325,10 +325,13 @@ The routine's rules were written twice: eligibility in the gate and in `factory-
 `Factory-Run` trailer in `factory-sweep-gather.sh` (`issue|revise|conflict`) and in
 `scripts/factory/finish.sh` (`issue` only), and the four `factory:*` labels in 13 files, with no
 test that the copies agree (admin's grill, 29 Nov 2026). `.github/scripts/factory-rules.mjs` owns
-them: pure, with no I/O outside an `isMain` CLI (`labels`, as `factory-route.mjs` does), it exports
-`FACTORY_LABELS` in order, `refusal()`, `compareIssues()`, `classifyCommits()` and the trailer
-grammar (`TRAILER_MODES`, `readTrailer()`). The sweep and `factory-label.sh` take them in part 2
-(#781); the sweep keeps the D7 caps, timers and `FACTORY_MAX_OPEN_PRS`.
+them: pure, with no I/O outside an `isMain` CLI (`labels` and `trailer`, as `factory-route.mjs`
+does), it exports `FACTORY_LABELS` in order, `refusal()`, `compareIssues()`, `classifyCommits()` and
+the trailer grammar (`TRAILER_MODES`, `readTrailer()`). Since part 2 (#781) the sweep and
+`factory-label.sh` take them; the sweep keeps the D7 caps, timers and `FACTORY_MAX_OPEN_PRS`. The
+gather only reads: it writes every page of each `sunny-factory[bot]` PR's commits to
+`commits/<n>.json`, and the sweep's `markPulls()` classifies them. `finish.test.sh` checks the
+commits `finish.sh` makes against the module's grammar through its `trailer` CLI.
 
 Pattern: a **policy module**, one pure source for the rules, with **contract tests** guarding the
 copies it can't own (`.github/scripts/tests/factory-rules.test.mjs`): one reads every mode
