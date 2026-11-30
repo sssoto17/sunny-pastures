@@ -2,8 +2,12 @@
 // factory-rules.mjs: the factory's rules in one place (#780; ADR-0012, section 8): the labels,
 // eligibility, the dispatch order, the Factory-Run trailer grammar and whose reviews hand a PR back. Pure, no I/O outside the CLI.
 // What it can't own (finish.sh's trailer check, other factory:<x> literals) contract tests hold to it.
-// CLI: `labels` prints FACTORY_LABELS, one per line, in order. Exit 0, or 2 on an unknown command.
+// CLI: `labels` prints FACTORY_LABELS, one per line, in order; `trailer` reads a commit message on
+// stdin and prints its trailer's `<mode> <N>` (exit 0), or nothing (exit 1) when it has none, for
+// finish.test.sh (#781). Exit 2 on an unknown command.
 // Tests: .github/scripts/tests/factory-rules.test.mjs
+import { readFileSync } from "node:fs";
+
 import { isMain } from "./diff.mjs";
 
 /** The factory:* labels, least advanced first: ready, working, review, failed (#619). */
@@ -24,7 +28,7 @@ export const HANDOFF_REVIEWERS = Object.freeze(["sunny-reviewer[bot]", "sssoto17
 /** The modes a `Factory-Run: <mode> <N>` trailer may name (ADR-0012, section 6). */
 export const TRAILER_MODES = Object.freeze(["issue", "revise", "conflict"]);
 
-// On a line of its own, N from 1 to 9999999: the grammar factory-sweep-gather.sh reads today.
+// On a line of its own, N from 1 to 9999999.
 const TRAILER = new RegExp(
 	`(?:^|\\n)Factory-Run: (${TRAILER_MODES.join("|")}) ([1-9][0-9]{0,6})(?:\\n|$)`,
 );
@@ -91,6 +95,10 @@ export function compareIssues(a, b) {
  * when some carry the trailer or were authored by the bot user, `lane` otherwise (no commits too).
  */
 export function classifyCommits(commits, { botEmail }) {
+	// An unset email would match a commit with no author email as the bot's (#781).
+	if (typeof botEmail !== "string" || botEmail === "") {
+		throw new TypeError("classifyCommits: botEmail must be a non-empty string");
+	}
 	const marked = (c) => readTrailer(c.commit?.message) !== null;
 	const byBot = (c) => c.commit?.author?.email === botEmail;
 	const own = (c) => marked(c) || (byBot(c) && c.commit?.committer?.email === botEmail);
@@ -110,12 +118,17 @@ function weekRank(week) {
 }
 
 function main(args) {
-	if (args.length !== 1 || args[0] !== "labels") {
-		console.error("usage: node .github/scripts/factory-rules.mjs labels");
-		return 2;
+	if (args.length === 1 && args[0] === "labels") {
+		console.log(FACTORY_LABELS.join("\n"));
+		return 0;
 	}
-	console.log(FACTORY_LABELS.join("\n"));
-	return 0;
+	if (args.length === 1 && args[0] === "trailer") {
+		const trailer = readTrailer(readFileSync(0, "utf8"));
+		if (trailer) console.log(`${trailer.mode} ${trailer.issue}`);
+		return trailer ? 0 : 1;
+	}
+	console.error("usage: node .github/scripts/factory-rules.mjs labels|trailer");
+	return 2;
 }
 
 if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));
