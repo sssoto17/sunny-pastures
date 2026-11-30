@@ -50,6 +50,33 @@ describe("newestVerdict", () => {
 	});
 });
 
+describe("newestVerdict with the admin among the reviewers (#711)", () => {
+	const both = ["sunny-reviewer[bot]", "sssoto17"];
+	const admin = (over) => review({ login: "sssoto17", body: "", ...over });
+
+	it("reads the admin's Request changes or Approve by its state, with or without a body", () => {
+		const asked = admin({ at: "2026-11-22T23:00:00Z" });
+		expect(newestVerdict([review(), asked], both)).toBe(asked);
+		const approved = admin({ state: "APPROVED", at: "2026-11-22T23:00:00Z" });
+		expect(newestVerdict([review(), approved], both)).toBe(approved);
+	});
+
+	it("skips the admin's plain comment review, and a dismissed one", () => {
+		const verdict = review();
+		const reviews = [
+			verdict,
+			admin({ state: "COMMENTED", body: "a note", at: "2026-11-22T23:00:00Z" }),
+			admin({ state: "DISMISSED", at: "2026-11-22T23:01:00Z" }),
+		];
+		expect(newestVerdict(reviews, both)).toBe(verdict);
+	});
+
+	it("never reads an account it isn't given, or one with no verdict rule", () => {
+		expect(newestVerdict([admin()])).toBeNull();
+		expect(newestVerdict([review({ login: "someone" })], [...both, "someone"])).toBeNull();
+	});
+});
+
 describe("wantsFixes", () => {
 	it("reads Request changes, or a first line that starts 'merge after fixes'", () => {
 		expect(wantsFixes(review())).toBe(true);

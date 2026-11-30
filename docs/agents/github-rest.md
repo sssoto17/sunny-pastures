@@ -74,6 +74,15 @@ lets them through (an empty list for #346 on 18 Nov). The fields themselves are 
 `user/issue-fields`, which the proxy refuses. Priority, Size and Week live on the Project today, so
 nothing here uses issue fields.
 
+## The proxy's own routes
+
+The cloud proxy serves a few `ccr/` routes under a pull request that aren't GitHub's REST, for what
+REST lacks. `scripts/factory/revise-findings.sh` (#711) reads one:
+`GET repos/{o}/{r}/pulls/{n}/ccr/review_threads`, each thread as
+`{resolved, outdated, path, line, comment_ids}` (read on PR #797, 30 Nov 2026), for which review
+threads are unresolved. It works only in a cloud session, where the factory's routine runs; outside
+one the script refuses (exit 2). `POST .../ccr/ready_for_review` is another (below).
+
 ## Left on GraphQL
 
 These run outside cloud lanes, and each needs at least one call that REST doesn't offer:

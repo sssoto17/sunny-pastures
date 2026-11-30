@@ -254,5 +254,204 @@ for args in "open 723 724-build-cycle $work/body.md" "open 723 claude/x $work/bo
   refused "arguments ($args)"
 done
 
+# --- PR runs (#711): revise, conflict and the cap, on PR #801 from $BR --------------------------
+# git as finish.sh runs it, each call logged: a PR run never rebases and never force-pushes.
+cat >"$work/bin/git" <<F
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$work/git.log"
+exec $(command -v git) "\$@"
+F
+chmod +x "$work/bin/git"
+PR=801
+reset_pr() { # -> $BR pushed as PR #801's head, the fake answering for the PR and its writes
+  reset
+  git -C "$repo" push -q origin "$BR" 2>/dev/null
+  old=$(git -C "$repo" rev-parse HEAD)
+  mkdir -p "$st/get/$R/pulls"
+  printf '{"state":"open","head":{"ref":"%s"},"user":{"login":"sunny-factory[bot]"}}\n' "$BR" >"$st/get/$R/pulls/$PR"
+  cat >"$st/hook" <<H
+case "\$method \$path" in
+  "POST $R/dispatches") out="" ;;
+  "POST $R/issues/$PR/comments") jq -r .body <<<"\$input" >"\$st/comment" ; out='{}' ;;
+  "POST $R/issues/$PR/labels") jq -c '.labels' <<<"\$input" >>"\$st/labels" ; out='[]' ;;
+  *) return 1 ;;
+esac
+H
+  rm -f "$work/git.log"
+  printf 'Fixed in this round:\n1. the missing guard: abc1234\n' >"$work/note.md"
+}
+remote_head() { git -C "$work/origin.git" rev-parse "refs/heads/$BR"; }
+# The old head is an ancestor of the new one on origin, and the new one is what was committed.
+kept_history() { git -C "$work/origin.git" merge-base --is-ancestor "$old" "$(remote_head)" &&
+  test "$(remote_head)" == "$(git -C "$repo" rev-parse HEAD)" && test "$(remote_head)" != "$old"; }
+no_rewrite() { ! grep -Eq '(^| )(rebase|reset|filter-branch|--force[a-z-]*|-f|--amend|\+[^ ]*)( |$)' "$work/git.log"; }
+pr_refused() { # name
+  check "$1: exits 2" test "$code" -eq 2
+  check "$1: origin keeps the old head" test "$(remote_head)" == "$old"
+  check "$1: no dispatch" test "$(sends)" -eq 0
+  check "$1: no comment" test ! -e "$st/comment"
+  check "$1: no FACTORY line" test "$(grep -c '^FACTORY' <<<"$out")" -eq 0
+}
+# main moves on the same line as the branch, so the merge conflicts; resolved by hand, neither side.
+conflict_on_main() {
+  git -C "$repo" switch -q main && echo 'main line' >"$repo/f" && git -C "$repo" add f
+  git -C "$repo" commit -qm 'main moved'
+  git -C "$repo" push -q origin main 2>/dev/null
+  git -C "$repo" switch -q "$BR"
+  git -C "$repo" merge -q origin/main >/dev/null 2>&1
+  printf 'both\n' >"$repo/f" && git -C "$repo" add f
+}
+
+# --- conflict: merge origin/main in, push plainly, end merged ---------------------------------
+reset_pr
+conflict_on_main
+git -C "$repo" commit -q --no-edit --trailer "Factory-Run: conflict $PR"
+run conflict "$PR" "$BR"
+check 'conflict: exits 0' test "$code" -eq 0
+check 'conflict: the last line is FACTORY merged' test "$last" == "FACTORY merged: $BR"
+check 'conflict: the old head is an ancestor of the new one on origin' kept_history
+check 'conflict: origin/main is in the new head' git -C "$work/origin.git" merge-base --is-ancestor main "$BR"
+check 'conflict: no rebase, reset, amend or force-push was run' no_rewrite
+check 'conflict: the push was a plain push' grep -qx "push -q -u origin $BR" "$work/git.log"
+check 'conflict: factory-done sent exactly once' test "$(sends)" -eq 1
+check 'conflict: no comment, no PR opened' test ! -e "$st/comment" -a ! -e "$OPEN_PR_LOG"
+check 'conflict: never gh pr create' no_pr_create
+
+# A rebase onto main rewrites the PR's history: refused, origin keeps its head.
+reset_pr
+git -C "$repo" switch -q main && echo 'other' >"$repo/m" && git -C "$repo" add m && git -C "$repo" commit -qm 'main moved'
+git -C "$repo" push -q origin main 2>/dev/null
+git -C "$repo" switch -q "$BR" && git -C "$repo" rebase -q origin/main 2>/dev/null
+git -C "$repo" commit -q --allow-empty -m 'chore: after (#723)' --trailer "Factory-Run: conflict $PR"
+run conflict "$PR" "$BR"
+pr_refused 'conflict, rebased'
+check 'conflict, rebased: names the rewrite and the fix' grep -q 'never rebase or force-push' <<<"$(tr 'A-Z' 'a-z' <<<"$err")"
+
+reset_pr
+git -C "$repo" switch -q main && echo 'other' >"$repo/m" && git -C "$repo" add m && git -C "$repo" commit -qm 'main moved'
+git -C "$repo" push -q origin main 2>/dev/null && git -C "$repo" switch -q "$BR"
+commit "fix(x): no merge (#723)" "Factory-Run: conflict $PR"
+run conflict "$PR" "$BR"
+pr_refused 'conflict, origin/main not merged in'
+check 'conflict, origin/main not merged in: says so' grep -q "origin/main isn't merged" <<<"$err"
+
+reset_pr
+conflict_on_main
+git -C "$repo" commit -q --no-edit --trailer "Factory-Run: issue 723"
+run conflict "$PR" "$BR"
+pr_refused "conflict, the issue run's trailer on the merge"
+
+# --- revise: push, one plain comment, the label, end ready ------------------------------------
+reset_pr
+commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
+run revise "$PR" "$BR" "$work/note.md" --label review:admin
+check 'revise: exits 0' test "$code" -eq 0
+check 'revise: the last line is FACTORY ready' test "$last" == "FACTORY ready: $BR"
+check 'revise: the old head is an ancestor of the new one on origin' kept_history
+check 'revise: no rebase, reset, amend or force-push was run' no_rewrite
+check 'revise: one comment, the note then the footer' test "$(cat "$st/comment")" == \
+  $'Fixed in this round:\n1. the missing guard: abc1234\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_'
+check 'revise: the label added' test "$(cat "$st/labels")" == '["review:admin"]'
+check 'revise: factory-done sent exactly once' test "$(sends)" -eq 1
+# Its only writes: the comment, the label and the dispatch. No review, thread reply or resolve.
+check 'revise: writes nothing else' test "$(grep -v " GET " "$st/tokens" | awk '{print $2, $3}' | sort | tr '\n' ';')" == \
+  "POST $R/dispatches;POST $R/issues/$PR/comments;POST $R/issues/$PR/labels;"
+
+reset_pr
+commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
+echo 'gh: Server Error (HTTP 502)' >"$st/fail_POST_${R//\//_}_issues_${PR}_comments"
+run revise "$PR" "$BR" "$work/note.md"
+check 'revise, comment fails: exits 1' test "$code" -eq 1
+check 'revise, comment fails: still pushed' test "$(remote_head)" != "$old"
+check 'revise, comment fails: factory-done sent exactly once' test "$(sends)" -eq 1
+check 'revise, comment fails: the line says so' test "$last" == "FACTORY stopped: pushed $BR, but the comment on PR #$PR failed"
+
+reset_pr
+commit "fix(x): the guard (#723)"
+run revise "$PR" "$BR" "$work/note.md"
+pr_refused 'revise, a commit without the trailer'
+check 'revise, a commit without the trailer: names it' grep -q "Factory-Run: revise $PR" <<<"$err"
+
+reset_pr
+git -C "$repo" commit -q --amend -m 'fix(x): rewritten (#723)' --trailer "Factory-Run: revise $PR"
+run revise "$PR" "$BR" "$work/note.md"
+pr_refused 'revise, the old head rewritten'
+
+for pull in '{"state":"closed","head":{"ref":"BR"},"user":{"login":"sunny-factory[bot]"}}' \
+  '{"state":"open","head":{"ref":"723-other"},"user":{"login":"sunny-factory[bot]"}}' \
+  '{"state":"open","head":{"ref":"BR"},"user":{"login":"someone"}}'; do
+  reset_pr
+  commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
+  printf '%s\n' "${pull//\"BR\"/\"$BR\"}" >"$st/get/$R/pulls/$PR"
+  run revise "$PR" "$BR" "$work/note.md"
+  pr_refused "revise, not the factory's open PR from the branch ($pull)"
+done
+
+# A revise run on a PR GitHub reads as in conflict merges main in first (D12: one run).
+reset_pr
+sed -i 's/}}$/},"mergeable":false}/' "$st/get/$R/pulls/$PR"
+git -C "$repo" switch -q main && echo 'other' >"$repo/m" && git -C "$repo" add m && git -C "$repo" commit -qm 'main moved'
+git -C "$repo" push -q origin main 2>/dev/null && git -C "$repo" switch -q "$BR"
+commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
+run revise "$PR" "$BR" "$work/note.md"
+pr_refused 'revise in conflict, main not merged in'
+git -C "$repo" merge -q --no-ff --no-edit origin/main -m "Merge origin/main (#723)" -m "Factory-Run: revise $PR"
+run revise "$PR" "$BR" "$work/note.md"
+check 'revise in conflict, main merged in: ready' test "$last" == "FACTORY ready: $BR"
+
+# A round whose commits all say conflict: revise-findings.sh would never count it.
+reset_pr
+commit "fix(x): the guard (#723)" "Factory-Run: conflict $PR"
+run revise "$PR" "$BR" "$work/note.md"
+pr_refused 'revise, no commit says revise'
+
+# main moved on origin since the run fetched it: the merge is checked against main as it is now.
+reset_pr
+conflict_on_main
+git -C "$repo" commit -q --no-edit --trailer "Factory-Run: conflict $PR"
+git clone -q "$work/origin.git" "$work/other" 2>/dev/null
+git -C "$work/other" commit -q --allow-empty -m 'main moved again' && git -C "$work/other" push -q origin main 2>/dev/null
+rm -rf "$work/other"
+run conflict "$PR" "$BR"
+pr_refused 'conflict, main moved since'
+
+# The label fails: no comment yet, so a run again posts exactly one.
+reset_pr
+commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
+echo 'gh: Server Error (HTTP 502)' >"$st/fail_POST_${R//\//_}_issues_${PR}_labels"
+run revise "$PR" "$BR" "$work/note.md" --label review:admin
+check 'revise, label fails: exits 1' test "$code" -eq 1
+check 'revise, label fails: no comment posted' test ! -e "$st/comment"
+
+# --- cap: review:admin and one comment naming the findings, nothing pushed ---------------------
+reset_pr
+commit "fix(x): unpushed (#723)" "Factory-Run: revise $PR"
+run cap "$PR" "$work/note.md"
+check 'cap: exits 0' test "$code" -eq 0
+check 'cap: the line names the cap' test "$last" == "FACTORY stopped: PR #$PR is past the 2 CI-reviewer fix rounds (D7): review:admin"
+check 'cap: review:admin added' test "$(cat "$st/labels")" == '["review:admin"]'
+check 'cap: the comment posted' grep -q 'the missing guard' "$st/comment"
+check 'cap: nothing pushed' test "$(remote_head)" == "$old"
+check 'cap: factory-done sent exactly once' test "$(sends)" -eq 1
+
+# cap acts only on the factory's open PR, as revise and conflict do.
+for pull in '{"state":"closed","head":{"ref":"BR"},"user":{"login":"sunny-factory[bot]"}}' \
+  '{"state":"open","head":{"ref":"BR"},"user":{"login":"someone"}}'; do
+  reset_pr
+  printf '%s\n' "$pull" >"$st/get/$R/pulls/$PR"
+  run cap "$PR" "$work/note.md"
+  pr_refused "cap, not the factory's open PR ($pull)"
+  check "cap, not the factory's open PR ($pull): no label" test ! -e "$st/labels"
+done
+
+reset_pr
+for args in "revise x $BR $work/note.md" "revise $PR $BR" "revise $PR $BR $work/missing.md" \
+  "revise $PR $BR $work/note.md --label" "conflict $PR" "conflict $PR $BR extra" "conflict $PR claude/x" \
+  "cap $PR" "cap x $work/note.md" "cap $PR $work/missing.md"; do
+  # shellcheck disable=SC2086 # split on purpose: the cases are word lists
+  run $args
+  pr_refused "arguments ($args)"
+done
+
 printf '%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 ((fail == 0))

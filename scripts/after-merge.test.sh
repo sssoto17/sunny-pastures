@@ -137,6 +137,14 @@ expect_code() { assert "expected exit $1" test "$code" -eq "$1"; }
 expect_err() { assert "expected stderr to contain: $1" contains "$err" "$1"; }
 expect_out() { assert "expected stdout to contain: $1" contains "$out" "$1"; }
 case_() { args=("$@"); run "$@"; }
+# File modes don't stop root, so a read-only case can't hold for it (the factory routine's
+# container runs as root, #799): as root it skips with a visible line; a normal user runs it.
+skipped=0
+skip_as_root() { # case -> succeeds (skip it) as root, after printing the skip
+  ((EUID == 0)) || return 1
+  skipped=$((skipped + 1))
+  printf 'SKIP (root): %s\n' "$1"
+}
 
 main_at() { git -C "$main" rev-parse HEAD; }
 origin_main() { git -C "$work/origin.git" rev-parse main; }
@@ -439,6 +447,7 @@ expect_rerun() {
 }
 
 # The update touches .claude/settings.json and the sandbox can't write it (a read-only file).
+if ! skip_as_root "settings.json is read-only"; then
 reset
 merge_pr .claude/settings.json='{"changed": true}'
 chmod a-w "$main/.claude/settings.json"
@@ -450,8 +459,10 @@ expect_err "nothing changed"
 expect_rerun
 expect_untouched "$before"
 assert "expected settings.json not half-applied" test "$(cat "$main/.claude/settings.json")" == "{}"
+fi
 
 # A new hook in a folder the sandbox can't write.
+if ! skip_as_root "the hooks folder is read-only"; then
 reset
 merge_pr .claude/hooks/new.sh='echo hi'
 chmod a-w "$main/.claude/hooks"
@@ -462,6 +473,7 @@ expect_err ".claude/hooks/new.sh"
 expect_rerun
 expect_untouched "$before"
 assert "expected no half-applied hook" test ! -e "$main/.claude/hooks/new.sh"
+fi
 
 # The same update where the paths are writable (outside the sandbox): it just runs.
 reset
@@ -472,12 +484,14 @@ expect_tidied
 assert "expected settings.json updated" test "$(cat "$main/.claude/settings.json")" == '{"changed": true}'
 
 # Only the paths the update touches are checked.
+if ! skip_as_root "only the touched paths are checked"; then
 reset
 merge_pr .claude/README.md=notes
 chmod a-w "$main/.claude/settings.json" "$main/.claude/hooks"
 case_ 9-lane
 expect_code 0
 expect_tidied
+fi
 
 # Any touched path counts, not only settings, hooks and skills: here a file the update adds
 # where the sandbox has a placeholder in the main folder.
@@ -583,6 +597,7 @@ expect_untouched "$before"
 # Checks passed, main moved, but the folder couldn't be deleted (in the sandbox: "Device or
 # resource busy"; here: a folder without write permission). git deregisters the worktree
 # anyway, so the branch goes; print the rest to run outside.
+if ! skip_as_root "the folder won't delete"; then
 reset
 merge_pr
 mkdir -p "$lane/node_modules/stuck" && echo x >"$lane/node_modules/stuck/f"
@@ -600,6 +615,7 @@ chmod -R u+w "$lane"
 rm -rf "$lane"
 git -C "$main" worktree prune
 expect_tidied
+fi
 
 # --- refusals for the worktree's state --------------------------------------------------------
 reset
@@ -837,5 +853,5 @@ expect_code 2
 assert "expected the review copy to stay on a refusal" test -d "$(copy_of 21)"
 if contains "$calls" "pulls/21"; then bad "expected no PR lookup on a refusal"; else ok; fi
 
-printf '%d passed, %d failed\n' "$pass" "$fail"
+printf '%d passed, %d failed, %d skipped\n' "$pass" "$fail" "$skipped"
 ((fail == 0))

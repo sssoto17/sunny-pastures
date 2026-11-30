@@ -7,6 +7,7 @@ import {
 	classifyCommits,
 	compareIssues,
 	FACTORY_LABELS,
+	HANDOFF_REVIEWERS,
 	readTrailer,
 	refusal,
 	TRAILER_MODES,
@@ -164,20 +165,61 @@ describe("classifyCommits", () => {
 	});
 });
 
-// The finish.sh mode contract (#780, Q2): finish.sh keeps its own trailer check, and the module's
-// grammar must accept every mode that check accepts.
+// The hand-off reviewers (#711): the copies the module can't own must name exactly its accounts.
+// The relay's run-name and its job's `if` each list them, and the shell scripts in a `reviewers=`
+// JSON array.
+const HANDOFF_COPIES = [
+	".github/scripts/factory-sweep-gather.sh",
+	"scripts/factory/revise-findings.sh",
+];
+const relayLogins = (text) =>
+	text
+		.split(/\n(?=\S)/)
+		.filter((block) => /^(run-name|jobs):/.test(block))
+		.map((block) => [...block.matchAll(/review\.user\.login == '([^']+)'/g)].map((m) => m[1]));
+const scriptLogins = (text) => {
+	const m = /^reviewers='(\[[^']*\])'$/m.exec(text);
+	return m ? JSON.parse(m[1]) : null;
+};
+
+describe("the hand-off reviewers contract", () => {
+	it("names the reviewer and the admin, no one else", () => {
+		expect(HANDOFF_REVIEWERS).toEqual(["sunny-reviewer[bot]", "sssoto17"]);
+	});
+
+	it("review-handoff.yml's run-name and job name exactly the module's accounts", () => {
+		const text = readFileSync(`${ROOT}.github/workflows/review-handoff.yml`, "utf8");
+		const lists = relayLogins(text);
+		expect(lists).toHaveLength(2);
+		for (const list of lists) expect(list).toEqual([...HANDOFF_REVIEWERS]);
+	});
+
+	it.each(HANDOFF_COPIES)("%s reads exactly the module's accounts", (path) => {
+		expect(scriptLogins(readFileSync(`${ROOT}${path}`, "utf8"))).toEqual([...HANDOFF_REVIEWERS]);
+	});
+
+	it("goes red on a copy that adds an account or can't be read", () => {
+		const extra = `reviewers='["sunny-reviewer[bot]","sssoto17","someone"]'`;
+		expect(scriptLogins(extra)).not.toEqual([...HANDOFF_REVIEWERS]);
+		expect(scriptLogins("reviewers=x")).toBeNull();
+	});
+});
+
+// The finish.sh mode contract (#780, Q2): finish.sh keeps its own trailer checks, the issue run's
+// (`$n`) and a PR run's (`$pr`, #711), and the module's grammar must accept every mode they accept.
 const FINISH = "scripts/factory/finish.sh";
 const finishModes = (text) => {
-	const m = /grep -q[a-zA-Z]*x[a-zA-Z]* "Factory-Run: \(?([a-z|]+)\)? \$n"/.exec(text);
-	return m ? m[1].split("|") : null;
+	const re = /grep -q[a-zA-Z]*x[a-zA-Z]* "Factory-Run: \(?([a-z|]+)\)? \$(?:n|pr)"/g;
+	const modes = [...text.matchAll(re)].flatMap((m) => m[1].split("|"));
+	return modes.length ? [...new Set(modes)] : null;
 };
 const unaccepted = (modes) =>
 	modes.filter((mode) => readTrailer(`Factory-Run: ${mode} 7`) === null);
 
 describe("the finish.sh mode contract", () => {
-	it("reads at least one mode from finish.sh's trailer check, each one the grammar accepts", () => {
+	it("reads every mode from finish.sh's trailer checks, each one the grammar accepts", () => {
 		const modes = finishModes(readFileSync(`${ROOT}${FINISH}`, "utf8"));
-		expect(modes?.length).toBeGreaterThan(0);
+		expect(modes).toEqual(["issue", "revise", "conflict"]);
 		expect(unaccepted(modes)).toEqual([]);
 		expect(TRAILER_MODES).toEqual(expect.arrayContaining(modes));
 	});
