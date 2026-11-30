@@ -172,7 +172,7 @@ const MAX_EXCEPTION_DAYS = 30;
 
 // CONSTRAINTS.md, Floor: the suppression comments.
 const SUPPRESSIONS =
-	/@ts-ignore|@ts-nocheck|@ts-expect-error|eslint-disable|istanbul ignore|c8 ignore|v8 ignore|Stryker disable|nosemgrep|gitleaks:allow|fallow-ignore[\w-]*|#\s*noqa|#\s*type:\s*ignore/;
+	/@ts-ignore|@ts-nocheck|@ts-expect-error|eslint-disable|istanbul ignore|c8 ignore|v8 ignore|Stryker disable|nosemgrep|gitleaks:allow|fallow-(?:ignore|override)[\w-]*|#\s*noqa|#\s*type:\s*ignore/;
 const SKIPS = /\.(skip|only|todo|skipIf|runIf)\b|\b(xit|xtest|xdescribe|fit|fdescribe)\s*\(/;
 // Unfinished work. Since #135 its code patterns (a not-implemented stub, an empty or comment-only
 // `catch`, a rejection handler that does nothing) are ESLint rules on the syntax tree

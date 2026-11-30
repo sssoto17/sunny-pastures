@@ -41,7 +41,8 @@ weakened bar is any of:
 - A new suppression comment: `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`, `eslint-disable`,
   `istanbul ignore`, `c8 ignore`, `v8 ignore`, `Stryker disable`, `nosemgrep`, `gitleaks:allow`,
   `fallow-ignore-next-line`, `fallow-ignore-file`, `# noqa`, `# type: ignore`. Every other
-  `fallow-ignore-*` form counts too (#99).
+  `fallow-ignore-*` form counts too (#99), and every `fallow-override-*` form, which raises a Fallow
+  threshold for one function (#765).
 - A skipped, focused or deleted test: `.skip`, `.only`, `.todo`, a removed test file, or assertions
   removed from a test that stayed. A moved or renamed test file is not a deletion: the guard uses
   git's rename detection. A property test's run count (`numRuns`, `SIM_PROPERTY_RUNS`) lowered,
