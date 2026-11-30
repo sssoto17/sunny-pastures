@@ -478,7 +478,11 @@ jobs:
     needs: gate
     if: ${{ !cancelled() && needs.gate.outputs.draft != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 60, not 30 (#774): at 30 the job timed out on #754's five changed sim files and reported no
+    # score. Locally, on 4 cores like this runner, those 904 mutants took 27 minutes. 97% of them are
+    # static (the sim's test files build fixtures at load time), so each one re-runs every related
+    # test file. A run is billed for the minutes it uses, not the limit.
+    timeout-minutes: 60
     env:
       SINCE: >-
         ${{ github.event_name == 'push' && github.event.before || format('origin/{0}',
