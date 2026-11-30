@@ -5,6 +5,14 @@
 // Tests: .github/scripts/tests/factory-review.test.mjs
 
 const REVIEWER = "sunny-reviewer[bot]";
+// What makes a review a verdict, by author. The reviewer's verdict is its body: it posts its line
+// comments in reviews of their own, with no body, beside the one that holds the verdict (PR #586).
+// The admin's is the state alone (#711): Request changes or Approve, often with no body (PR #797);
+// a plain comment review is not a verdict.
+const VERDICT = {
+	[REVIEWER]: (r) => (r.body ?? "").trim() !== "",
+	sssoto17: (r) => r.state === "CHANGES_REQUESTED" || r.state === "APPROVED",
+};
 
 // An item of the review's "Findings" list: `1. [Required, confirmed] …` or `- [Optional] …`.
 const ITEM = /^\s*(?:\d+[.)]|[-*])\s+\[/;
@@ -12,17 +20,19 @@ const REQUIRED = /^\s*(?:\d+[.)]|[-*])\s+\[\s*required\b/i;
 const FINDINGS = /^[\s#*]*findings[\s*:]*$/i;
 
 /**
- * The reviewer's newest review that gives a verdict, or null. Dismissed and pending reviews don't
- * count, and neither does a review with an empty body: the reviewer posts its line comments in
- * reviews of their own, with no body, beside the one that holds the verdict (PR #586).
+ * The newest review by one of `reviewers` that gives a verdict, or null. Dismissed and pending
+ * reviews don't count; neither does the reviewer's review with an empty body, nor the admin's that
+ * neither requests changes nor approves (VERDICT). `reviewers` defaults to the reviewer alone, as
+ * factory.yml's fix gate reads it; the routine's sweep passes HANDOFF_REVIEWERS (#711).
  */
-export const newestVerdict = (reviews) => {
+export const newestVerdict = (reviews, reviewers = [REVIEWER]) => {
 	const counted = reviews.filter(
 		(r) =>
-			r.user?.login === REVIEWER &&
+			reviewers.includes(r.user?.login) &&
+			Object.hasOwn(VERDICT, r.user.login) &&
 			r.state !== "DISMISSED" &&
 			r.state !== "PENDING" &&
-			(r.body ?? "").trim() !== "",
+			VERDICT[r.user.login](r),
 	);
 	if (counted.length === 0) return null;
 	// Ties keep the later one: the API lists reviews oldest first.
