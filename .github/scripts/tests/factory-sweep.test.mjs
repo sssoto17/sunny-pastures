@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { decideSweep, readWake } from "../factory-sweep.mjs";
+import { decideSweep, markPulls, readWake } from "../factory-sweep.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../factory-sweep.mjs", import.meta.url));
 const GATHER = fileURLToPath(new URL("../factory-sweep-gather.sh", import.meta.url));
@@ -94,6 +94,25 @@ const review = (
 	submitted_at: at,
 	body,
 });
+// A commit as `GET …/pulls/{n}/commits` lists it, trimmed as the gather writes it to
+// commits/<n>.json: its author's and committer's emails, and the committer's date.
+const commit = (author, committer = author, { message = "x", sha = "c", date = null } = {}) => ({
+	sha,
+	commit: {
+		author: { email: author },
+		committer: { email: committer, date },
+		message,
+	},
+});
+const BOT_EMAIL = "355564973+sunny-factory[bot]@users.noreply.github.com";
+const LANE_EMAIL = "noreply@anthropic.com";
+// The commits behind the marks a test gave an App's PR: the bot user's head commit, then a lane's
+// when only `factory_authored` is set; a lane's alone when neither is.
+const commitsOf = ({ head, factory, factory_authored: authored, head_date: date = null }) => {
+	const own = commit(BOT_EMAIL, BOT_EMAIL, { sha: head.sha, date });
+	if (factory) return [own];
+	return authored ? [own, commit(LANE_EMAIL)] : [commit(LANE_EMAIL)];
+};
 // A finished fix round, by factory.yml's run-name.
 const fixRun = (pr, sha, id = 90) => ({
 	...run(0, "2026-11-22T20:00:00Z", { id, conclusion: "success" }),
@@ -807,11 +826,11 @@ describe("readWake", () => {
 	});
 });
 
-// The loop guard reads factory.yml's run-name, and the gather pins the bot user's commit email:
+// The loop guard reads factory.yml's run-name, and the sweep pins the bot user's commit email:
 // both must match the workflow, or fix rounds silently stop counting (or stop being found).
 describe("the contract with factory.yml (#588)", () => {
 	const yml = readFileSync(new URL("../../workflows/factory.yml", import.meta.url), "utf8");
-	const gatherSrc = readFileSync(GATHER, "utf8");
+	const sweepSrc = readFileSync(SCRIPT, "utf8");
 	const sweepYml = readFileSync(new URL("../../workflows/sweep.yml", import.meta.url), "utf8");
 
 	it("names fix runs 'factory fix #<pr> at <head>' in the run-name and the dispatch's wait", () => {
@@ -843,7 +862,7 @@ describe("the contract with factory.yml (#588)", () => {
 
 	it("pins the same bot user id as factory.yml", () => {
 		const id = yml.match(/FACTORY_BOT_ID: '(\d+)'/)[1];
-		expect(gatherSrc).toContain(`bot_email='${id}+sunny-factory[bot]@users.noreply.github.com'`);
+		expect(sweepSrc).toContain(`BOT_EMAIL = "${id}+sunny-factory[bot]@users.noreply.github.com";`);
 	});
 });
 
@@ -851,8 +870,14 @@ describe("factory-sweep.mjs", () => {
 	let dir;
 	afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
-	const cli = (env, files = {}) => {
+	// Each App's PR gets commits/<n>.json, from `commits` (null: none) or else from its marks.
+	const cli = (env, { commits = {}, ...files } = {}) => {
 		dir = mkdtempSync(join(tmpdir(), "factory-sweep-"));
+		mkdirSync(join(dir, "commits"));
+		for (const p of (files.pulls ?? []).filter((x) => x.user.login === BOT)) {
+			const list = commits[p.number] === undefined ? commitsOf(p) : commits[p.number];
+			if (list) writeFileSync(join(dir, "commits", `${p.number}.json`), JSON.stringify(list));
+		}
 		const data = {
 			runs: [],
 			items: [item(60)],
@@ -984,6 +1009,35 @@ describe("factory-sweep.mjs", () => {
 		const r = cli({ FACTORY_ENABLED: "true" }, { runs: { message: "Bad credentials" } });
 		expect(r.code).toBe(2);
 		expect(r.out).toBe("");
+	});
+
+	it("fails rather than guess when an App's PR has no commits file", () => {
+		const r = cli({ FACTORY_ENABLED: "true" }, { pulls: [factoryPull(7)], commits: { 7: null } });
+		expect(r.code).toBe(2);
+		expect(r.out).toBe("");
+	});
+
+	// #781, Q5: every page of a PR's commits is one list, so a lane commit on page 2 makes it mixed.
+	it("reads a PR whose lane commit is on page 2 as mixed: counted against the cap, no PR run", () => {
+		const page1 = Array.from({ length: 100 }, (_, i) =>
+			commit("sssoto17@users.noreply.github.com", undefined, {
+				message: `feat: ${i}\n\nFactory-Run: issue 5`,
+				sha: `${i}`,
+			}),
+		);
+		const page2 = [commit(LANE_EMAIL, LANE_EMAIL, { sha: HEAD, date: "2026-11-30T10:00:00Z" })];
+		const files = { pulls: [factoryPull(5)], reviews: [review(5)] };
+		const mixed = cli(
+			{ FACTORY_ENABLED: "true" },
+			{ ...files, commits: { 5: [...page1, ...page2] } },
+		);
+		expect(mixed.out).toMatch(/^issue=60\npr=\n/);
+		expect(mixed.log).toMatch(
+			/^SWEEP dispatch #60 \(P2\) factory=1 cap=4 lanes=0 \(not counted\)$/m,
+		);
+		// The same PR without page 2 is the factory's own, and gets its fix round.
+		const own = cli({ FACTORY_ENABLED: "true" }, { ...files, commits: { 5: page1 } });
+		expect(own.out).toMatch(/^issue=\npr=5\n/);
 	});
 });
 
@@ -1129,25 +1183,26 @@ esac
 		expect(closed).toEqual([{ number: 601, head: { ref: "75-x" }, merged_at: null }]);
 	});
 
-	// An open PR as `GET …/pulls?state=open` returns it, trimmed, and a commit of it with its
-	// author's and committer's emails, as `GET …/pulls/{n}/commits` lists it.
+	// An open PR as `GET …/pulls?state=open` returns it, trimmed.
 	const openPr = (number, login = BOT) =>
 		JSON.stringify({ number, head: { ref: "x", sha: HEAD }, user: { login } });
-	const commit = (author, committer = author, { message = "x", sha = "c", date = null } = {}) => ({
-		sha,
-		commit: {
-			author: { email: author },
-			committer: { email: committer, date },
-			message,
-		},
-	});
-	const BOT_EMAIL = "355564973+sunny-factory[bot]@users.noreply.github.com";
+	const read = (name) => JSON.parse(readFileSync(join(dir, "sweep", name), "utf8"));
+	// The gathered PRs as the sweep marks them (#781): pulls.json, and commits/<n>.json of the App's.
+	const markedPulls = () => {
+		const pulls = read("pulls.json");
+		const app = pulls.filter((p) => p.user.login === BOT);
+		return markPulls(
+			pulls,
+			Object.fromEntries(app.map((p) => [p.number, read(`commits/${p.number}.json`)])),
+		);
+	};
 
 	// #588, #657: lanes open PRs as sunny-factory[bot] too, so the factory's own are those whose
-	// every commit is its bot user's (`factory`, for fix rounds, and only their reviews are read),
-	// and the cap counts those with any commit its bot user authored (`factory_authored`).
-	it("marks the App's PRs by their commits' authors, and reads the reviews of the factory's own", () => {
-		const lane = "noreply@anthropic.com";
+	// every commit is its bot user's (`factory`, for fix rounds), and the cap counts those with any
+	// commit its bot user authored (`factory_authored`). The gather writes every App's PR's commits
+	// and reviews; the sweep marks them (#781).
+	it("writes the App's PRs' commits and reviews, which mark them by their commits' authors", () => {
+		const lane = LANE_EMAIL;
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(7), openPr(8), openPr(9), openPr(10), openPr(11, "sssoto17")].join("\n"),
@@ -1158,23 +1213,21 @@ esac
 		});
 		expect(g.code).toBe(0);
 		const reads = g.calls.split("\n").filter((x) => /\/(commits|reviews)\?/.test(x));
-		expect(reads).toEqual([
-			"repos/sssoto17/sunny-pastures/pulls/7/commits?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/7/reviews?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/8/commits?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/9/commits?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/10/commits?per_page=100 token=repo-token",
-		]);
-		const pulls = JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8"));
-		expect(pulls.map((x) => [x.number, x.factory, x.factory_authored])).toEqual([
+		expect(reads).toEqual(
+			[7, 8, 9, 10].flatMap((n) => [
+				`repos/sssoto17/sunny-pastures/pulls/${n}/commits?per_page=100 token=repo-token`,
+				`repos/sssoto17/sunny-pastures/pulls/${n}/reviews?per_page=100 token=repo-token`,
+			]),
+		);
+		expect(read("commits/8.json")).toEqual([commit(BOT_EMAIL), commit(lane)]);
+		expect(marks()).toEqual([
 			[7, true, true],
 			[8, false, true],
 			[9, false, true],
 			[10, false, false],
 			[11, false, false],
 		]);
-		const reviews = JSON.parse(readFileSync(join(dir, "sweep", "reviews.json"), "utf8"));
-		expect(reviews).toEqual([{ pr: 7, state: "CHANGES_REQUESTED" }]);
+		expect(read("reviews.json")).toHaveLength(4);
 	});
 
 	// #711: the admin's Request changes starts a revise run, so the gather keeps the admin's
@@ -1205,13 +1258,8 @@ esac
 		]);
 	});
 
-	// Each gathered PR's number, `factory` and `factory_authored`.
-	const marks = () =>
-		JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8")).map((x) => [
-			x.number,
-			x.factory,
-			x.factory_authored,
-		]);
+	// Each gathered PR's number, `factory` and `factory_authored`, as the sweep marks them.
+	const marks = () => markedPulls().map((x) => [x.number, x.factory, x.factory_authored]);
 
 	// ADR-0012, section 6 (#710): the routine commits as the admin, so a factory commit is one that
 	// carries the trailer `Factory-Run: <mode> <N>`, whoever made it; the bot user's still count.
@@ -1246,7 +1294,7 @@ esac
 			[18, false, false],
 		]);
 		// The cap counts them by the marker (D16): three factory PRs, then the fourth reaches it.
-		const pulls = JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8"));
+		const pulls = markedPulls();
 		expect(decide({ pulls })).toMatchObject({ dispatch: 10, open: 3, lanes: 1 });
 		const fourth = { ...pulls[0], number: 19 };
 		const full = decide({ pulls: [...pulls, fourth] });
@@ -1318,8 +1366,7 @@ esac
 			"repos/sssoto17/sunny-pastures/pulls/21 token=repo-token",
 			...Array(4).fill("repos/sssoto17/sunny-pastures/pulls/22 token=repo-token"),
 		]);
-		const pulls = JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8"));
-		expect(pulls.map((x) => [x.number, x.mergeable, x.head_date])).toEqual([
+		expect(markedPulls().map((x) => [x.number, x.mergeable, x.head_date])).toEqual([
 			[20, false, "2026-11-28T10:00:00Z"],
 			[21, true, "2026-11-28T11:00:00Z"],
 			[22, null, null],
@@ -1386,8 +1433,8 @@ esac
 		expect(missing.log).toContain("the board's Priority, Week and Size fields weren't all found");
 	});
 
-	// gh --paginate applies --jq to each page: the pages' answers are combined.
-	it("reads every page of a PR's commits, and marks one with none as neither", () => {
+	// gh --paginate applies --jq to each page: the pages' commits are written as one list (#781).
+	it("writes every page of a PR's commits, and marks one with none as neither", () => {
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(12), openPr(13), openPr(14)].join("\n"),
@@ -1395,6 +1442,8 @@ esac
 			FAKE_COMMITS_13: JSON.stringify([[commit("a@b.c")], [commit(BOT_EMAIL)]]),
 		});
 		expect(g.code).toBe(0);
+		expect(read("commits/13.json")).toEqual([commit("a@b.c"), commit(BOT_EMAIL)]);
+		expect(read("commits/14.json")).toEqual([]);
 		expect(marks()).toEqual([
 			[12, true, true],
 			[13, false, true],
