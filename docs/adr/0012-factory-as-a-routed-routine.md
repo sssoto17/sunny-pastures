@@ -130,11 +130,21 @@ on the runtime and go ahead either way, as the build tickets under #58.
 - **Revise mode (D11):** acts only on unresolved threads and review bodies from `sunny-reviewer` and
   the admin since the last round, never on anyone else's text (the repo is public). It ends with one
   plain PR comment mapping each finding to its commit. No thread replies or resolves:
-  `block-thread-resolve.sh` stays, and the reviewer resolves its own threads on re-review.
+  `block-thread-resolve.sh` stays, and the reviewer resolves its own threads on re-review. Built
+  (#711): `scripts/factory/revise-findings.sh` prints the round's scope, "since the last round"
+  meaning after the sweep's claim of the round that made the PR's newest `Factory-Run: revise <N>`
+  commit (that commit's date, or a marker written at a run's end, would drop a review that landed
+  while the round ran), and reads the D7 count from the plan comment's line
+  `CI fix rounds: <k> of 2`, which the run sets; at 2 the run stops through `finish.sh cap`. The
+  sweep selects it on the admin's Request changes too (`HANDOFF_REVIEWERS` in `factory-rules.mjs`).
 - **Conflict mode (D12):** merge `origin/main` in (no rebase, no force-push), resolve, push. No
   in-run review or tests, unless a code hunk's resolution is neither side verbatim: then
   `check:fast` and the related unit tests. A lockfile is regenerated. A conflict plus changes
-  requested is one revise run.
+  requested is one revise run. Built (#711): `finish.sh conflict` and `finish.sh revise` refuse a
+  branch that no longer holds the PR's head, or a new commit without
+  `Factory-Run: revise|conflict <N>`, and push plainly. A conflict run ends
+  `FACTORY merged: <N>-<slug>`, which the Stop hook doesn't check (section 7): its route's steps
+  would void the "no tests" rule above.
 - **The starting route table (D15).** Rows add up:
 
 <!-- prettier-ignore -->
