@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The factory as a routed Claude routine
@@ -16,11 +16,13 @@ read-only token, the actor check. Cloud lanes, which push and open their own PRs
 This ADR records the redesign the admin settled in a grill on 28 Nov 2026 (decisions D1-D16, in
 spike #705's body): the factory moves from `factory.yml` on a GitHub-hosted runner to a Claude Code
 routine, the sweep stays the only dispatcher, and the routing is code. It amends ADR-0002's identity
-decision (ADR-0002, area 2, "The factory's identity"; here, section 6). **Status: proposed.** The
-runtime (sections 1 and 6) is adopted only if spike #705's checks 1, 2 and 6 pass (held by the
-verify issue #719; `docs/spikes/factory-routine/findings.md`); if 1, 2 or 6 fails, `factory.yml`
-stays and gains only the Stop-hook check (section 7). Sections 2-5 and 7 don't depend on the runtime
-and go ahead either way, as the build tickets under #58.
+decision (ADR-0002, area 2, "The factory's identity"; here, section 6). **Status: accepted.** It was
+proposed with the runtime (sections 1 and 6) to be adopted only if spike #705's checks 1, 2 and 6
+passed (held by the verify issue #719); had 1, 2 or 6 failed, `factory.yml` would have stayed and
+gained only the Stop-hook check (section 7). Checks 1 and 2 passed on 28 Nov 2026 and check 6 on 29
+Nov 2026 (#719; `docs/spikes/factory-routine/findings.md`), so the routine runtime was adopted and
+this ADR accepted on 30 Nov 2026; `factory.yml` retires under #715. Sections 2-5 and 7 don't depend
+on the runtime and go ahead either way, as the build tickets under #58.
 
 ## Patterns
 
@@ -342,5 +344,7 @@ Alternatives rejected:
   environment only `main` may use, and the routine accepts only `<mode> <N>`.
 - Runs draw down the admin's Claude Code subscription, as lanes do; the routine's hourly limits (30
   fires per routine) are far above one run at a time.
-- Until checks 1, 2 and 6 run, this ADR stays proposed: `factory.yml` doesn't change, and the one
-  thing that ships is the Stop hook in `.claude/`.
+- Until checks 1, 2 and 6 ran, this ADR stayed proposed: `factory.yml` didn't change, and the one
+  thing that shipped was the Stop hook in `.claude/`. They passed on 28 and 29 Nov 2026 (#719,
+  `docs/spikes/factory-routine/findings.md`), so the routine runtime was adopted and this ADR
+  accepted; `factory.yml` retires under #715.
