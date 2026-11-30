@@ -101,9 +101,10 @@ and change nothing else.
 ### 3. The plan comment (D6)
 
 Plan with `/plan` (`.claude/commands/plan.md`, Osmani's, pinned; D5): its steps, read as an
-unattended run (`/build` the same, in 4.3). The issue's acceptance criteria are the spec; nothing
-goes to `tasks/`, since the plan lives only in the comment below; "present the plan for human
-review" is that comment, and its `agent-skills:` skills are this repo's skills of the same name.
+unattended run (`/build` the same, in 4.3). The issue's acceptance criteria are the spec; plan mode
+is not entered (it waits for a human); nothing goes to `tasks/`, since the plan lives only in the
+comment below; "present the plan for human review" is that comment; and its `agent-skills:` skills
+are this repo's skills of the same name.
 Write the plan and its todo into a file in the scratchpad: the steps, each a `- [ ]` item, with the
 criteria they meet. Then run:
 
@@ -148,9 +149,9 @@ refuses any other form (#766).
    `pnpm db:start` only when the route's `steps` include `db:start`, and says "not needed"
    otherwise. A failure is a stop.
 3. **The build, test-first.** `/build auto` (`.claude/commands/build.md`): its loop for each todo
-   item, with the `tdd` skill; the criteria are the scope. Its one human checkpoint is already
-   passed (the admin's `factory:ready`, then triage), and each "stop and ask the user" is a stop
-   here (an open decision is triage's question, step 2). Commit in Conventional Commits with the
+   item; the criteria are the scope. Read as step 3 says: no `SPEC.md` is needed and no
+   `tasks/plan.md` is written or committed; its one human checkpoint is already passed (the admin's
+   `factory:ready`, then triage); each "stop and ask the user" is a stop here. Commit in Conventional Commits with the
    issue number in the subject, each commit message from a file, and every commit, merges
    included, with the trailer the sweep reads (ADR-0012, section 6):
 
@@ -170,12 +171,13 @@ refuses any other form (#766).
 5. **The review fan-out and its go/no-go (D5; D7: at most 2 rounds).** A round is one review of
    `git diff origin/main...HEAD` by every persona, each writing a report in `REVIEW.md`'s "Report"
    format (the verdict first, then Findings marked `[Required]` or `[Optional]`), against the
-   issue's criteria, `REVIEW.md` (Severity) and `CONSTRAINTS.md`. Save each with the Write tool as
-   `<persona>.md` in a folder of its own per round under `$TMPDIR`.
+   issue's criteria, `REVIEW.md` (Severity) and `CONSTRAINTS.md`. The main session saves each
+   report it gets back with the Write tool, as `<persona>.md` in a new folder per round under
+   `$TMPDIR`.
    - **The personas** are the route's `personas` (4.4) that have a file in `.claude/agents/` (#709
      adds them): run them in one turn as parallel, read-only, foreground subagents
-     (`subagent_type` the persona). None has a file until #709 lands: then the one persona is
-     `self-review`, the `code-review-and-quality` skill run in the foreground.
+     (`subagent_type` the persona). While none has one, the one persona is `self-review`: the
+     `code-review-and-quality` skill, run in the foreground.
    - **The merge:** `scripts/factory/review-merge.sh --round <r> --dir <folder> <persona>...`, with
      every persona of the round. Exit 0 is go: on to 4.6. Exit 1 (round 1) is no-go: the list it
      prints goes back to `/build`, each finding a `- [ ]` item in the plan comment's todo, fixed

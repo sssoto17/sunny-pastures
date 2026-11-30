@@ -16,7 +16,7 @@
 #           in-run review rounds (D7):`: the run fixes nothing more and opens the PR with the list
 #           under Concerns and review:admin.
 #   exit 2: refused, nothing on stdout: a round other than 1 or 2 (a third round never starts), a
-#           persona with no report, a report with no verdict line, bad arguments.
+#           persona with no report or named twice, a report with no verdict line, bad arguments.
 # The Findings list is read by requiredFindings in .github/scripts/factory-review.mjs, the parser
 # the CI reviewer's fix rounds use, so the two read a report the same way.
 # Tests: scripts/factory/review-merge.test.sh. Needs bash 4+, node and jq.
@@ -40,11 +40,13 @@ parser="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/scripts/fact
 
 items=''
 count=0
+seen=' '
 for persona; do
-  [[ $persona =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || usage
+  [[ $persona =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && $seen != *" $persona "* ]] || usage
+  seen+="$persona "
   file=$dir/$persona.md
   [[ -f $file && -r $file ]] || refuse "no report from $persona ($file)"
-  verdict=$(grep -m1 -v '^[[:space:]]*$' "$file" | tr '[:upper:]’' "[:lower:]'")
+  verdict=$(grep -m1 -v '^[[:space:]]*$' "$file" | sed "s/’/'/g" | tr '[:upper:]' '[:lower:]')
   [[ $verdict =~ ^(merge\ after\ fixes|don\'t\ merge|merge)([^a-z]|$) ]] ||
     refuse "$persona's report has no verdict line (merge, merge after fixes or don't merge)"
   verdict=${BASH_REMATCH[1]}

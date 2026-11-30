@@ -64,6 +64,10 @@ check "don't merge: no-go" test "$code" -eq 1
 check "don't merge: names the persona's verdict" has \
   "- security-auditor: [Required] its verdict is \"don't merge\" with no Required finding listed;"
 
+sed "s/^don't/Don’t/" "$fixtures/dont.md" >"$work/r/security-auditor.md"
+run --round 1 --dir "$work/r" security-auditor
+check "Don’t merge, a curly apostrophe and a capital: read as don't merge" test "$code" -eq 1
+
 # --- no-go in round 2: the cap; the open findings go under the PR's Concerns --------------------
 reset
 put code-reviewer required
@@ -104,6 +108,8 @@ run --round 1 --dir "$work/r"
 check 'no persona: refused' test "$code" -eq 2
 run --round 1 --dir "$work/r" ../code-reviewer
 check 'a persona that is a path: refused' test "$code" -eq 2
+run --round 1 --dir "$work/r" code-reviewer code-reviewer
+check 'a persona named twice: refused' test "$code" -eq 2
 
 # Until #709 adds the persona files, the one self-review is the one persona.
 reset

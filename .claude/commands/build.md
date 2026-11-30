@@ -3,7 +3,7 @@
 # aeac41d4d005999432bb7312f7ff06383a91d59d (the ref skills-lock.json pins his skills at);
 # the upstream file's sha256: 74cc85b5092f8e209bcda36441a4ce17a5cd9efd2a7d8ce76ba202816088e277.
 # Copied unchanged below this header (admin, 28 Nov 2026, on #723; ADR-0012, D5). How /factory
-# reads it in an unattended run: .claude/commands/factory.md, step 4.
+# reads it in an unattended run: .claude/commands/factory.md, step 4.3.
 description: Implement tasks incrementally — build, test, verify, commit. Add "auto" to run the whole plan in one approved pass.
 ---
 
