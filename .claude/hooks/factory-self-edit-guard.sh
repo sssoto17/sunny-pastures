@@ -15,8 +15,8 @@
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
 #    .claude/commands/factory, scripts/factory (but not in .github/scripts/factory-x)
-#    or factory-route.mjs, anywhere in it (quoted, in a message, in a script string), unless every simple command in it is a pure read: cat, head,
-#    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
+#    or factory-route.mjs, anywhere in it (quoted, in a message, in a script string), unless
+#    every simple command in it is a pure read: cat, head, tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
 #    scripts/factory/ run by its path (stack-up.sh only with a route file, `-`, or route flags by
 #    the rule below, since it passes them to the route CLI), none run through `env` (GIT_PAGER,
