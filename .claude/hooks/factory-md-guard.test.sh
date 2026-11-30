@@ -27,7 +27,9 @@ trap 'rm -rf "$work"' EXIT
 # A value for each placeholder factory.md writes, as a run would type it.
 declare -A fill=(
   ['<N>']=771
+  ['<n>']=771
   ['<slug>']=guard-imports
+  ['<comment-file>']=/tmp/factory/comment.md
   ['<file>']=/tmp/factory/reason.md
   ['<message-file>']=/tmp/factory/commit-msg.txt
   ['<body-file>']=/tmp/factory/pr-body.md
@@ -114,7 +116,8 @@ ok=no
 record "every command factory.md prescribes passes the guard ($seen read)" "$ok" "$refused_list"
 # The reader itself: each script factory.md calls is read at least once, so a change that stops
 # the reader finding them fails here rather than passing on nothing.
-for s in finish.sh triage-stop.sh plan-comment.sh stack-up.sh review-merge.sh split-size.sh; do
+for s in finish.sh triage-stop.sh plan-comment.sh stack-up.sh review-merge.sh split-size.sh \
+  revise-findings.sh; do
   ok=no
   [[ $scripts == *" $s "* ]] && ok=ok
   record "factory.md's commands include scripts/factory/$s" "$ok" "  read:$scripts"$'\n'
