@@ -1,5 +1,5 @@
-// factory-review.mjs: what the factory's revise runs read from the reviewer's and the admin's reviews (#588,
-// #711; ADR-0012, section 3). The sweep (factory-sweep.mjs) picks a PR with it, and
+// factory-review.mjs: what the factory's revise runs read from the reviewer's and the admin's
+// reviews (#588, #711; ADR-0012, section 3). The sweep (factory-sweep.mjs) picks a PR with it, and
 // scripts/factory/review-merge.sh reads a review's Required findings with requiredFindings.
 // Pure functions over the REST shape of `GET /repos/{o}/{r}/pulls/{n}/reviews`; no I/O.
 // Tests: .github/scripts/tests/factory-review.test.mjs
