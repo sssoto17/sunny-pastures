@@ -15,6 +15,8 @@ const warmUpTaps = 3;
 const measuredTaps = 10;
 // A new farm starts with six plots (sliceContent's `start`), so each farm gives six taps.
 const plotsPerFarm = 6;
+/** How long the probe may wait for a prediction before the tap fails, in ms: 20× the budget. */
+const probeTimeoutMs = 2_000;
 
 /** What the injected probe puts on `window`. */
 interface Probe {
@@ -86,6 +88,19 @@ test.describe("a measured set", () => {
 		expect(() => {
 			assertValidSet(valid.with(9, Number.POSITIVE_INFINITY), 1);
 		}).toThrow("BASE-05 set 1, sample 10: Infinity ms is not a finite time ≥ 0.");
+	});
+});
+
+test.describe("the probe's wait", () => {
+	test("gives the probe's answer when it comes in time", async () => {
+		await expect(withinMs(Promise.resolve(42), 50, "too slow")).resolves.toBe(42);
+	});
+
+	test("fails with the named error when no answer comes in time", async () => {
+		const { promise: never } = Promise.withResolvers<number>();
+		await expect(withinMs(never, 10, "prediction not shown within 2 s of tap 7")).rejects.toThrow(
+			"prediction not shown within 2 s of tap 7",
+		);
 	});
 });
 
@@ -175,6 +190,7 @@ function isActionCall(url: string, method: string): boolean {
 /** Plants wheat on the next empty plot, one tap each, and starts a new farm when they run out. */
 function createTapper(page: Page, answers: HeldAnswers): { tapNext(): Promise<number> } {
 	let plot = 0;
+	let tap = 0;
 	return {
 		async tapNext() {
 			if (plot === plotsPerFarm) {
@@ -182,7 +198,8 @@ function createTapper(page: Page, answers: HeldAnswers): { tapNext(): Promise<nu
 				plot = 0;
 			}
 			plot += 1;
-			return await tapPlant(page, answers, `Plot ${String(plot)}`);
+			tap += 1;
+			return await tapPlant(page, answers, `Plot ${String(plot)}`, tap);
 		},
 	};
 }
@@ -195,8 +212,13 @@ async function startNewFarm(page: Page): Promise<void> {
 	await page.reload();
 }
 
-/** One measured tap: Plant on `label`'s popover. Returns the probe's time, in ms. */
-async function tapPlant(page: Page, answers: HeldAnswers, label: string): Promise<number> {
+/** One measured tap, the run's `tap`th: Plant on `label`'s popover. Returns the time, in ms. */
+async function tapPlant(
+	page: Page,
+	answers: HeldAnswers,
+	label: string,
+	tap: number,
+): Promise<number> {
 	const dialog = await openPopover(page, label);
 	const answeredBefore = answers.answered();
 
@@ -206,11 +228,17 @@ async function tapPlant(page: Page, answers: HeldAnswers, label: string): Promis
 		probe.arm(`[role="dialog"][aria-label="${name}"]`, "Wheat is growing");
 	}, label);
 	await dialog.getByRole("button", { name: "Plant wheat" }).tap();
-	const elapsed = await page.evaluate(async () => {
-		const result = (window as ProbeWindow).base05Probe?.result;
-		if (result === null || result === undefined) throw new Error("The probe wasn't armed.");
-		return await result;
-	});
+	// The probe's own limit (#810 review): a prediction that never shows fails here, named, and
+	// not at the test's 180 s timeout.
+	const elapsed = await withinMs(
+		page.evaluate(async () => {
+			const result = (window as ProbeWindow).base05Probe?.result;
+			if (result === null || result === undefined) throw new Error("The probe wasn't armed.");
+			return await result;
+		}),
+		probeTimeoutMs,
+		`prediction not shown within ${String(probeTimeoutMs / 1000)} s of tap ${String(tap)}`,
+	);
 
 	// The prediction showed while the answer was held: the action reached the route and is still
 	// there, and no action answer arrived since the tap.
@@ -235,6 +263,21 @@ async function openPopover(page: Page, label: string): Promise<Locator> {
 	const dialog = page.getByRole("dialog", { name: label });
 	await expect(dialog.getByText(`${label} is empty.`)).toBeVisible();
 	return dialog;
+}
+
+/** Settles as `promise` does, or rejects with `message` once `ms` pass first. */
+async function withinMs<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => {
+			reject(new Error(message));
+		}, ms);
+	});
+	try {
+		return await Promise.race([promise, timeout]);
+	} finally {
+		clearTimeout(timer);
+	}
 }
 
 /** Measures the run's `set`th set of taps; throws unless every sample is a valid time. */
