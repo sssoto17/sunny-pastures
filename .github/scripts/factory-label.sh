@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # One factory:* label move on one issue (#619; ADR-0002, area 2, "The factory sweep, built"): the
-# transition code the sweep and the factory share. An issue carries at most one of factory:ready,
-# factory:working, factory:review and factory:failed; this sets it to TO (or to none) by removing
-# every other factory:* label first and then adding TO, so no moment has two. Moving into
-# factory:failed also posts one comment on the issue: WHY, DETAIL's text when given, and how to
-# retry. sweep.yml's `labels` job runs it for each move the sweep planned (the reconcile, and
-# factory:working on what it dispatches); factory.yml's `labels` job runs it once a run ends
-# (factory-outcome.sh). Both with the App's token, minted with issues: write in that job only.
+# transition code of the sweep. An issue carries at most one of factory:ready, factory:working,
+# factory:review and factory:failed; this sets it to TO (or to none) by removing every other
+# factory:* label first and then adding TO, so no moment has two. Moving into factory:failed also
+# posts one comment on the issue: WHY, DETAIL's text when given, and how to retry. sweep.yml's
+# `labels` job runs it for each move the sweep planned (the reconcile, and factory:working on what
+# it fires), with the App's token, minted with issues: write in that job only.
 #
 # Env: GH_TOKEN (the App's token), GITHUB_REPOSITORY, ISSUE (a number), TO (ready, working, review,
 # failed or none), WHY (one line: the log and the comment), FROM (optional: space-separated states;

@@ -63,7 +63,7 @@ check_branch() { # n branch
   git commit --amend --no-edit --trailer 'Factory-Run: issue $n', or for older commits
   git rebase origin/main --exec \"git commit --amend --no-edit --trailer 'Factory-Run: issue $n'\")"
   done
-  # A pathspec, as factory-publish.sh checks it: a name git quotes, or a move in or out, counts.
+  # A pathspec, so a name git quotes, or a move in or out, counts.
   git diff --quiet "origin/main...$branch" -- tests/acceptance ||
     refuse "$branch changes tests/acceptance/, which a factory PR never touches (ADR-0012, D14): drop those changes"
 }

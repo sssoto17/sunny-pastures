@@ -1,6 +1,6 @@
-// factory-review.mjs: what the factory's fix rounds read from sunny-reviewer[bot]'s reviews (#588;
-// ADR-0002, area 2, "Fix rounds (#588)"). The sweep (factory-sweep.mjs) picks a PR with it, and
-// factory.yml's fix gate (factory-fix-gate.mjs) checks the PR again and hands Claude the findings.
+// factory-review.mjs: what the factory's revise runs read from sunny-reviewer[bot]'s reviews (#588,
+// #711; ADR-0012, section 3). The sweep (factory-sweep.mjs) picks a PR with it, and
+// scripts/factory/review-merge.sh reads a review's Required findings with requiredFindings.
 // Pure functions over the REST shape of `GET /repos/{o}/{r}/pulls/{n}/reviews`; no I/O.
 // Tests: .github/scripts/tests/factory-review.test.mjs
 

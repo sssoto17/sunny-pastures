@@ -194,10 +194,9 @@ describe("the finish.sh mode contract", () => {
 });
 
 // The label literals (#780, Q3): every factory:<x> outside the module must be one it knows.
-// factory.yml and factory-gate.sh are left alone (Q1; #715 deletes the gate).
+// Since #715 deleted the factory workflow and factory-gate.sh (Q1), no file is left out.
 const LITERAL = /\bfactory:([a-z][a-z0-9-]*)/g;
 const SCANNED = [".github", "scripts", ".claude", "docs/agents/triage-labels.md"];
-const EXCLUDED = new Set(["factory.yml", "factory-gate.sh"]);
 const unknownLiterals = (files) =>
 	files.flatMap(({ path, text }) =>
 		[...text.matchAll(LITERAL)]
@@ -211,7 +210,7 @@ const scanned = () => {
 	return (
 		out.stdout
 			.split("\0")
-			.filter((p) => p && !EXCLUDED.has(p.split("/").at(-1)))
+			.filter(Boolean)
 			// The vendored skills are symlinks (.claude/skills/*): not ours, and not files.
 			.filter((p) => lstatSync(`${ROOT}${p}`).isFile())
 			.map((path) => ({ path, text: readFileSync(`${ROOT}${path}`, "utf8") }))
