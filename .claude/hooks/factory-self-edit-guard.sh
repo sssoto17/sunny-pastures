@@ -40,9 +40,10 @@
 #    to the command's folder after `cd`, `..` and symlinks; `~`, $HOME, $PWD and
 #    $CLAUDE_PROJECT_DIR expanded. Also refused: a relative target after a `cd` that may not have
 #    run; a target behind any other variable or a substitution (`$D/hooks/x`, `$(…)`, backticks;
-#    #748), except `$TMPDIR/…` when no word in the command names TMPDIR without its `$`, and a
-#    target whose fixed folder is absolute, in no work tree of the repo and holds none, both only
-#    when the command holds no `..` (a revision range included) and no `eval`; a brace pattern; a
+#    #748), except `$TMPDIR` followed by plain path characters with no `..`, when the command,
+#    quotes removed, names TMPDIR only with its `$` and holds no builtin that sets a variable by
+#    name (`eval`, `declare`, `export`, `read`, `printf -v` …), no assignment or `env` anywhere
+#    and no command name built from an expansion; a brace pattern; a
 #    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
 #    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
 #    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
@@ -52,10 +53,10 @@
 # - a path built at run time from pieces, or read from a file, a variable set in an earlier
 #   command, or a program's output, when the command's text never names a protected path (a script
 #   written to /tmp, or with the Write tool under apps/, and run in a later call; `python3 x.py`;
-#   `cd .claude && …` writes it can't follow; a `..` set in an earlier call, or spelled from pieces
-#   (`f=.; … "$TMPDIR/$f$f/x"`), in a variable after $TMPDIR or an outside folder; a variable path
-#   in the same command given to a write lib/shell-writes.sh doesn't detect: `dd of=$D/hooks/a`,
-#   `git rm`, `find $D -delete`, `rsync`, an interpreter);
+#   `cd .claude && …` writes it can't follow; TMPDIR set in an earlier call, or in this one
+#   by a means the text doesn't name (a function or alias from an earlier call); a variable
+#   path in the same command given to a write lib/shell-writes.sh doesn't detect:
+#   `dd of=$D/hooks/a`, `git rm`, `find $D -delete`, `rsync`, an interpreter);
 # - `git checkout <rev> -- .` or a top-level folder (`-- .claude`), `git restore --source=<rev> .`:
 #   the text names no protected path;
 # - a symlink or hard link the text doesn't name, used by a program (`python3 -c` on
@@ -251,6 +252,7 @@ check_write() {
       deny "$2" "$1"
     variable_elsewhere "$w" || deny "$2" \
       "$1, a path behind a variable or substitution (write under \$TMPDIR, or name the path)"
+    tmpdir_write="$2 on $1"
     return 0
   fi
   # A brace list or sequence expands to paths the hook doesn't work out: refused.
@@ -265,35 +267,25 @@ check_write() {
 }
 
 # Is word $1, a write target behind a variable or a substitution, plainly outside every work tree
-# of the repo (#748)? Only when the command holds no `..` (a value could climb out of the folder),
-# and either it is `$TMPDIR/…` and no word in the command names TMPDIR without its `$` (which
-# could set it), or its fixed folder (the text before the first `$` or
-# backtick, up to its last `/`) is absolute, in no work tree of the repo and holds none.
+# of the repo (#748)? Only `$TMPDIR` (or `${TMPDIR}`) followed by plain text with no `..`, no other
+# variable and no substitution, when no word in the command names TMPDIR without its `$` (which
+# could set it) and the command holds no `eval` (which could set it from pieces). A fixed folder
+# outside the repo before a variable isn't enough: the value can climb out of it with a `..` the
+# text never shows (`x=.; … /var/tmp/$x$x/…`; #748 security review).
 variable_elsewhere() {
-  local w=$1 rest d m
-  # Any `..`, even in `origin/main..HEAD`: a value can end in one (`g=$f..`), so no narrower test
-  # holds (#748 security review). `eval` can set a value from pieces the text doesn't show
-  # (`eval TMP""DIR=.claude`).
-  [[ $command != *..* ]] || return 1
-  [[ ! $command =~ (^|[^A-Za-z0-9_])eval([^A-Za-z0-9_]|$) ]] || return 1
-  if [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/.*)?$ ]]; then
-    rest=${command//'${TMPDIR}'/}
-    rest=${rest//'$TMPDIR'/}
-    [[ $rest != *TMPDIR* ]]
-    return
-  fi
-  d=${w%%[\$\`]*}
-  [[ $d == /* ]] || return 1
-  d=${d%/*}
-  real_path "${d:-/}"
-  d=${REPLY%/}
-  repo_rel "$d/" && return 1
-  # A folder that holds a work tree (the main one included) reaches it through the variable.
-  while IFS= read -r m; do
-    real_path "$m"
-    [[ $REPLY == "$d"/* ]] && return 1
-  done < <(work_trees)
-  [[ $root != "$d"/* ]]
+  local w=$1 rest
+  # Plain path characters only: a brace, glob, quote or `~` could expand to a `..` (#748 security
+  # review).
+  [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/[A-Za-z0-9_.,:@+=/-]*)?$ && $w != *..* ]] || return 1
+  # The command's text as bash reads it after quote removal (`T""MPDIR=x`), and no builtin that
+  # sets a variable by a name it may build (`declare "${x}DIR=…"`, `read`, `printf -v`).
+  rest=${command//[\"\'\\]/}
+  local setters='eval|declare|typeset|export|local|readonly|read|mapfile|readarray|source'
+  [[ ! $rest =~ (^|[^A-Za-z0-9_])($setters)([^A-Za-z0-9_]|$) ]] || return 1
+  [[ ! $rest =~ printf[[:space:]]+-v ]] || return 1
+  rest=${rest//'${TMPDIR}'/}
+  rest=${rest//'$TMPDIR'/}
+  [[ $rest != *TMPDIR* ]]
 }
 
 # Refuse a write by $2 through glob pattern $1 (absolute) when the shell may expand it to a
@@ -354,9 +346,13 @@ pure_read() {
 # text rule below.
 not_read=''
 check_command() {
+  # A command name the text doesn't spell (`$c TMPDIR=x`) may set a variable: kept for the
+  # $TMPDIR exception, as is a write it let through (#748).
+  [[ $1 == *[\$\`*?[]* ]] && dyn_name=$1
   check_writes "$@"
   [[ -n $not_read ]] || pure_read "$@" || not_read=$name
 }
+dyn_name='' tmpdir_write=''
 
 # The run's one call that names factory-route.mjs and isn't a pure read: the route CLI's `route`
 # and `done <step>`, by its path from the top of a work tree of this repo (#766). The whole command
@@ -464,6 +460,11 @@ case $tool in
     any_env=0
     lex_command "$command"
     walk_commands "$cwd"
+    # The $TMPDIR exception holds only in a command that sets no variable: no assignment or `env`
+    # anywhere (a loop can run a later one first) and no command name built from an expansion.
+    [[ -n $tmpdir_write ]] && { ((any_env)) || [[ -n $dyn_name ]]; } &&
+      deny "${tmpdir_write%% on *}" "${tmpdir_write#* on }, a path behind a variable or substitution,
+in a command that may set it (an assignment, \`env\` or a command name built from an expansion)"
     # An assignment in any statement (after `then`, `do`, `!` too, or a statement of only
     # assignments) can change an exported variable a later read runs: GIT_PAGER=x; git log.
     ((any_env)) && [[ -n $named ]] &&
