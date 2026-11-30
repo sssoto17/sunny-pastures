@@ -637,9 +637,9 @@ which secret", below).
   (#648 chose `gh api` to avoid the flag, as 2.89 lacks it, but the runner's `gh` refuses from
   `gh api` as well; the runner's `gh` names the flag in its refusal, and the job runs only there;
   with the flag either works, so #668 kept the tested `gh api` call and added the flag to it), a
-  fallback without the flag for a `gh` that lacks it (as `factory-outcome.sh` does, #659: not
-  needed, as `review` runs only on the runner's `gh`) and stripping the sequences (rejected by the
-  admin: an escape sequence can hide text, so the reviewer must see it). The test's fake `gh`
+  fallback without the flag for a `gh` that lacks it (as `factory-outcome.sh` did until #715, #659:
+  not needed, as `review` runs only on the runner's `gh`) and stripping the sequences (rejected by
+  the admin: an escape sequence can hide text, so the reviewer must see it). The test's fake `gh`
   refuses an ESC byte without the flag, as the runner's does. A failed `gather` names its reason: an
   `ERR` trap writes the failing command's own text (never the PR's), its line and statuses as the
   step's `failure` output, and the Report step turns that into its annotation and the run summary
@@ -800,13 +800,14 @@ which secret", below).
     it is the admin's App setting; the backstop works whichever way the cause turns out); parsing
     the body's `Closes #N` (rejected: the body is the PR's text, and GitHub's own resolution already
     applies the default-branch and same-repository rules).
-- **No subprocess env scrub here (#454).** `factory.yml` sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`,
-  which needs bubblewrap installed and smoke-tested first. The reviewer's Claude step doesn't: its
-  Claude has no Bash, no hooks (`--setting-sources user`), no MCP servers and `Read(//proc/**)`
-  denied, so no subprocess runs a command the model chose, and the scrub keeps the token only from
-  such subprocesses. Its runner holds the seat token and a read-only `GITHUB_TOKEN`, nothing that
-  writes. Adding the scrub would cost an `apt-get` and a new way for every review to fail for no
-  change in what the model can reach. Revisit it if the reviewer ever gets Bash.
+- **No subprocess env scrub here (#454).** `factory.yml` set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`
+  (until #715 retired it), which needs bubblewrap installed and smoke-tested first. The reviewer's
+  Claude step doesn't: its Claude has no Bash, no hooks (`--setting-sources user`), no MCP servers
+  and `Read(//proc/**)` denied, so no subprocess runs a command the model chose, and the scrub keeps
+  the token only from such subprocesses. Its runner holds the seat token and a read-only
+  `GITHUB_TOKEN`, nothing that writes. Adding the scrub would cost an `apt-get` and a new way for
+  every review to fail for no change in what the model can reach. Revisit it if the reviewer ever
+  gets Bash.
 - **Alternatives considered.** Claude writing to GitHub itself with the App's token, through `gh` or
   the action's comment tools: rejected, because the model that reads the PR's text would then hold a
   token that can approve. A Bash allow-list (`gh pr view:*` and the like): rejected, because Bash
@@ -1275,11 +1276,14 @@ PRs are what the admin approves. The facts behind it are in the research for #60
 (`docs/spikes/research-factory-identity.md` on the throwaway branch `research/factory-identity`),
 where each claim is marked as documented, repo record or inference. The options #37 weighed:
 
-> **Proposed amendment, 28 Nov 2026 (ADR-0012, section 6; spike #705):** if the routine runtime is
-> adopted, the factory's PRs still open as `sunny-factory[bot]`, through `scripts/open-pr.sh` and
+> **Amended, 30 Nov 2026 (ADR-0012, section 6; accepted in #803; `factory.yml` retired in #715):**
+> the factory runs as the `sunny-factory` Claude Code routine, which the sweep fires through
+> `factory-fire.yml`. Its PRs still open as `sunny-factory[bot]`, through `scripts/open-pr.sh` and
 > `open-pr.yml`, but its commits and pushes are the admin's account, as a cloud lane's are, and the
-> read-only token GitHub enforced is replaced by deny rules and hooks. Until ADR-0012 is accepted,
-> the decision below stands.
+> read-only token GitHub enforced is replaced by deny rules and hooks. The decision below, and the
+> paragraphs on `factory.yml` further down (its workflow, fix rounds, environments, scrub and
+> dependency broker), record the Actions runtime as it ran from #107 until #715: history, kept in
+> the tense it was written in.
 
 <!-- prettier-ignore -->
 | | (a) App, GitHub-hosted runners | (b) App, self-hosted runner | (c) Claude self-hosted environment | (d) own `claude -p` dispatcher |
@@ -1373,7 +1377,8 @@ calls Claude. The switch job itself holds no secret and no environment, only `co
 the checkout. Its cost is one more runner minute a run while the repo is private. The reviewer
 doesn't call it. Neither does `open-pr.yml`: lanes opening their PRs as `sunny-factory` don't obey
 the switch, only the factory jobs (the sweep, the chain and the factory job) do (admin, 19 Nov
-2026).
+2026). Since #715 the factory jobs are the sweep and `factory-fire.yml`, which reads the switch
+again before it fires; the factory job and the chain retired with `factory.yml`.
 
 - **Turn the factory off or on** (only the admin: a repo variable needs the admin's token). In the
   UI: Settings → Secrets and variables → Actions → Variables → `FACTORY_ENABLED` → edit (New
@@ -1385,7 +1390,9 @@ the switch, only the factory jobs (the sweep, the chain and the factory job) do 
   (`scripts/setup/README.md`). The run with the switch off is posted on #106; the throwaway workflow
   that made it is removed.
 
-**The factory workflow, built (#107).** `.github/workflows/factory.yml` is the `workflow_dispatch`
+**The factory workflow, built (#107; retired in #715).** This paragraph, the four after it and the
+list of jobs record `factory.yml` as it ran until #715 replaced it with the routine (ADR-0012):
+history, in the tense it was written in. `.github/workflows/factory.yml` is the `workflow_dispatch`
 run above: an `issue` input, and a `max_turns` input that can only lower the cap. Pattern: a
 pipeline of guard jobs, each skipped unless the one before says go, so a refusal never reaches a
 secret or Claude; and a split between the model and the writer, so Claude never shares a runner with
@@ -1472,9 +1479,19 @@ and neither the sweep nor the gate reads Status, Mode or Track.
 **Caps.** `--max-turns` doesn't count the turns of `Task` subagents, so the 55-minute step timeout
 and the job's 60 are the real bound on a run.
 
-**The factory sweep, built (#108).** `.github/workflows/sweep.yml` dispatches at most **one**
-eligible issue to `factory.yml` per run, so a queue drains one factory run at a time without the
-admin starting each. It replaces the three daily slots above (admin, 22 Nov 2026). Pattern: the same
+**The factory sweep, built (#108).** _Amended by ADR-0012 and #715 (30 Nov 2026):_ the sweep fires
+the routine through `factory-fire.yml` (its `fire` job, after `select` and `labels`) and no longer
+dispatches `factory.yml`: there is no `dispatch` job, no `actions: write`, no chain on the factory's
+runs and no `FACTORY_RUNTIME` choice. A factory run is the issue's `factory:working` claim, live
+until the routine's `factory-done` or 3 hours (D7), not a workflow run; a PR run is a conflict or a
+revise run (D11, D12); and a factory commit is one carrying `Factory-Run: <mode> <N>`, or one the
+App's bot user authored and committed, as the retired workflow's were (`factory-rules.mjs`
+`classifyCommits`, #781). The header of `sweep.yml` and of `factory-sweep.mjs` describe it as built.
+The bullets below record the sweep as built for `factory.yml` (#108, #588, #619, #657); their rules
+for the kill switch, the open-PR cap, the eligible issues, the `factory:*` states and their one
+transition script still hold. `.github/workflows/sweep.yml` dispatches at most **one** eligible
+issue to `factory.yml` per run, so a queue drains one factory run at a time without the admin
+starting each. It replaces the three daily slots above (admin, 22 Nov 2026). Pattern: the same
 pipeline of guard jobs as the factory (`switch`, then `select`, then `dispatch`, each skipped unless
 the one before says go), with the choice a pure function over gathered data
 (`.github/scripts/factory-sweep.mjs`, tested on fixtures), and the reads in a separate script
@@ -1595,17 +1612,20 @@ dispatches (it would hold the Project token and `actions: write` together).
   cap and the uncounted lane PRs, the eligible issues in order, the skipped ones and why, and the
   one dispatched or why none.
 
-**Fix rounds (#588; admin, 22 Nov 2026).** Step 4 of the review flow ("the factory fixes them and
-pushes", above), built: when `sunny-reviewer[bot]` sends a factory PR back, the sweep dispatches the
-factory on that PR, which fixes only the Required findings on the same branch, so the factory can
-fix its own PRs overnight while the coordinator's laptop is off. Pattern: the same guard pipeline
-and model/writer split as an issue run, in a second mode of the same workflow (inputs `pr` and
-`head` instead of `issue`), and a stateless loop guard derived from the factory's own run titles.
-Alternatives considered: a separate `factory-fix.yml` (a second copy of the switch, environments,
-bubblewrap and caps, which would drift apart from the first); a label or a comment on the PR as the
-round counter (state anyone with write access can edit, and one more write per round); fixing in the
-reviewer's own job (it would run Claude next to the reviewer App's key, which "Which environment
-holds which secret" rules out).
+**Fix rounds (#588; admin, 22 Nov 2026; retired in #715).** History from here through "Residual
+risk" and its alternatives, except the environments table, which is current: `factory.yml`'s fix
+mode, environments, scrub and dependency broker retired with it in #715, and the routine's revise
+mode (ADR-0012, section 3) replaces the fix rounds. Step 4 of the review flow ("the factory fixes
+them and pushes", above), built: when `sunny-reviewer[bot]` sends a factory PR back, the sweep
+dispatches the factory on that PR, which fixes only the Required findings on the same branch, so the
+factory can fix its own PRs overnight while the coordinator's laptop is off. Pattern: the same guard
+pipeline and model/writer split as an issue run, in a second mode of the same workflow (inputs `pr`
+and `head` instead of `issue`), and a stateless loop guard derived from the factory's own run
+titles. Alternatives considered: a separate `factory-fix.yml` (a second copy of the switch,
+environments, bubblewrap and caps, which would drift apart from the first); a label or a comment on
+the PR as the round counter (state anyone with write access can edit, and one more write per round);
+fixing in the reviewer's own job (it would run Claude next to the reviewer App's key, which "Which
+environment holds which secret" rules out).
 
 - **What the sweep picks:** after the kill switch, the cap's parse and the serial rule, and before
   the open-PR cap and any new issue (a fix round adds no PR), the open PR with the lowest number
@@ -1644,10 +1664,10 @@ holds which secret" rules out).
   approved head isn't reviewed", above).
 
 **Two environments, both `main` only (admin, 21 Nov 2026, in the coordinator session).** The Claude
-job runs in `claude-seat`, which holds only `CLAUDE_CODE_OAUTH_TOKEN` and is named for the seat, not
-the factory, so `review.yml` can share it (it does since #454). The App's key stays in `factory`,
-which only `publish` (and `open-pr.yml`) enters, so nothing on Claude's runner can reach the key,
-whatever GitHub hands a job.
+job ran in `claude-seat` until #715, which holds only `CLAUDE_CODE_OAUTH_TOKEN` and is named for the
+seat, not the factory, so `review.yml` can share it (it does since #454). The App's key stays in
+`factory`, which only `publish` (and `open-pr.yml`) enters, so nothing on Claude's runner can reach
+the key, whatever GitHub hands a job.
 
 **Which environment holds which secret (#454; admin, 21 Nov 2026).** One rule: no job that runs
 Claude enters an environment that holds an App's private key, and the seat token lives in one
@@ -1657,8 +1677,9 @@ not the step, is the boundary.
 <!-- prettier-ignore -->
 | Environment | Secrets (variables) | Jobs that enter it | Why |
 |---|---|---|---|
-| `claude-seat` | `CLAUDE_CODE_OAUTH_TOKEN` | `factory.yml` `factory`, `review.yml` `review` | The jobs that run Claude: they need the seat token and nothing else. `main` only, so no branch's own workflow can read it |
-| `factory` | `FACTORY_APP_PRIVATE_KEY` (`FACTORY_APP_CLIENT_ID`) | `factory.yml` `publish`, `open-pr.yml`, `pr-draft.yml`, `check-68-factory-resolve.yml` | Plain steps that act as sunny-factory; none runs Claude. `main` only (#336) |
+| `claude-seat` | `CLAUDE_CODE_OAUTH_TOKEN` | `review.yml` `review` (and `factory.yml` `factory` until #715) | The jobs that run Claude: they need the seat token and nothing else. `main` only, so no branch's own workflow can read it |
+| `factory` | `FACTORY_APP_PRIVATE_KEY` (`FACTORY_APP_CLIENT_ID`) | `open-pr.yml`, `pr-draft.yml`, `sweep.yml` `labels`, `check-68-factory-resolve.yml` (and `factory.yml` `publish` and `labels` until #715) | Plain steps that act as sunny-factory; none runs Claude. `main` only (#336) |
+| `factory-routine` | `FACTORY_ROUTINE_TOKEN` (`FACTORY_ROUTINE_URL`) | `factory-fire.yml` `fire` | The routine's fire token (ADR-0012, section 1; #777); no Claude, no App key. `main` only |
 | `review` | `REVIEWER_APP_PRIVATE_KEY` (`REVIEWER_APP_CLIENT_ID`) | `review.yml` `post` | The one job that posts as sunny-reviewer; it never runs Claude |
 | `board` | `BOARD_PROJECT_TOKEN` | `board.yml` `move`, `milestone-review.yml` `file` | The Project token (#417); no Claude, no App key. Two workflows share it since #517 (area 5, "Status automation") |
 
