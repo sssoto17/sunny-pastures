@@ -3,7 +3,7 @@
 # Tests for factory-self-edit-guard.sh, through its hook interface: PreToolUse JSON on stdin, the
 # environment of a factory run (FACTORY_RUN=1) or of another session, a fixture repo as the
 # project; exit 0 with no output (allow) or exit 2 with the reason on stderr (deny) (#707;
-# ADR-0012, D13). Run: bash .claude/hooks/factory-self-edit-guard.test.sh
+# ADR-0012, D13; tests/acceptance/, #773, D14). Run: bash .claude/hooks/factory-self-edit-guard.test.sh
 set -uo pipefail
 
 hook="$(cd "$(dirname "$0")" && pwd)/factory-self-edit-guard.sh"
@@ -18,10 +18,11 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
 # The fixture repo: the protected files exist, so a symlink and a real path can point at them.
 R=$work/repo
 mkdir -p "$R/.claude/hooks/lib" "$R/.claude/agents" "$R/.claude/commands" "$R/scripts/factory" \
-  "$R/apps/web/src" "$R/.github/scripts" "$R/.claude/skills/tdd"
+  "$R/apps/web/src" "$R/.github/scripts" "$R/.claude/skills/tdd" "$R/tests/acceptance" "$R/tests/unit"
 for f in .claude/hooks/factory-stop-check.mjs .claude/hooks/lib/shell-lexer.sh .claude/agents/code-reviewer.md \
   .claude/commands/factory.md .claude/commands/plan.md .claude/settings.json scripts/factory/triage-stop.sh \
-  scripts/open-pr.sh .github/scripts/factory-route.mjs apps/web/src/page.tsx .claude/skills/tdd/SKILL.md; do
+  scripts/open-pr.sh .github/scripts/factory-route.mjs apps/web/src/page.tsx .claude/skills/tdd/SKILL.md \
+  tests/acceptance/game.test.ts tests/unit/x.test.ts; do
   printf 'x\n' >"$R/$f"
 done
 git init -q "$R"
@@ -63,10 +64,12 @@ record() { # label ok
   fi
 }
 
+# The decision a refusal names: D13 for the run's own files, D14 for tests/acceptance/.
+rule=D13
 expect() { # expected label [stderr-substring]
   local ok=no
   if [[ $1 == deny ]]; then
-    [[ $code -eq 2 && -z $out && $err == *"D13"* && $err == *"${3:-}"* ]] && ok=ok
+    [[ $code -eq 2 && -z $out && $err == *"$rule"* && $err == *"${3:-}"* ]] && ok=ok
   else
     [[ $code -eq 0 && -z $out && -z $err ]] && ok=ok
   fi
@@ -378,6 +381,56 @@ bash_tool deny "$RC done check:task" '`node`' "$O"
 bash_tool deny 'bun .github/scripts/factory-route.mjs done check:task' '`bun`'
 bash_tool deny 'cp /tmp/x .github/scripts/factory-route.mjs' '`cp`'
 bash_tool deny 'sed -i s/a/b/ .github/scripts/factory-route.mjs' '`sed -i`'
+
+# --- tests/acceptance/: writes refused, reads pass (#773; ADR-0012, D14) -----------------------
+rule=D14
+for tool in Edit Write MultiEdit NotebookEdit; do
+  file_tool deny "$tool" "$R/tests/acceptance/game.test.ts"
+done
+file_tool deny Write "$R/tests/acceptance/new.test.ts"
+file_tool deny Write "tests/acceptance/deep/new.test.ts"
+file_tool deny Edit "$R/apps/../tests/acceptance/game.test.ts"
+file_tool deny Edit "$R/.claude/worktrees/707-x/tests/acceptance/game.test.ts"
+file_tool deny Write "$work/wt-out/tests/acceptance/new.test.ts"
+bash_tool deny 'echo x > tests/acceptance/game.test.ts' 'a redirect'
+bash_tool deny 'echo x >> tests/acceptance/new.test.ts' 'a redirect'
+bash_tool deny 'sed -i s/a/b/ tests/acceptance/game.test.ts' '`sed -i`'
+bash_tool deny 'perl -pi -e s/a/b/ tests/acceptance/game.test.ts' '`perl -i`'
+bash_tool deny 'cp /tmp/x.ts tests/acceptance/game.test.ts' '`cp`'
+bash_tool deny 'cp /tmp/x.ts tests/acceptance/' '`cp`'
+bash_tool deny 'mv /tmp/x.ts tests/acceptance/new.test.ts' '`mv`'
+bash_tool deny 'mv tests/acceptance/game.test.ts /tmp/' '`mv`'
+bash_tool deny 'rm tests/acceptance/game.test.ts' '`rm`'
+bash_tool deny 'rm -rf tests/acceptance' '`rm`'
+bash_tool deny 'rm -rf tests' '`rm`'
+bash_tool deny 'touch tests/acceptance/new.test.ts' '`touch`'
+bash_tool deny 'echo x | tee tests/acceptance/new.test.ts' '`tee`'
+bash_tool deny 'ln tests/acceptance/game.test.ts apps/game.ts' '`ln`'
+bash_tool deny 'cd tests && rm acceptance/game.test.ts' '`rm`'
+bash_tool deny 'cd apps && echo x > ../tests/acceptance/game.test.ts' 'a redirect'
+bash_tool deny "bash -c 'echo x > tests/acceptance/a.ts'" 'a redirect'
+bash_tool deny 'echo x > "$X/tests/acceptance/a.ts"' 'a redirect'
+bash_tool deny 'rm tests/accept*/game.test.ts' '`rm`'
+bash_tool deny 'cp /tmp/a tests/acceptance/{a,b}.ts' 'brace'
+bash_tool deny 'echo x > tests/acceptance/game.test.ts' 'a redirect' "$R/.claude/worktrees/707-x"
+bash_tool deny "echo x > $work/wt-out/tests/acceptance/game.test.ts" 'a redirect'
+rule=D13
+# Reads pass, and so do running the suite and writes elsewhere under tests/.
+bash_tool allow 'cat tests/acceptance/game.test.ts'
+bash_tool allow 'grep -rn it tests/acceptance | wc -l'
+bash_tool allow 'git diff origin/main -- tests/acceptance'
+bash_tool allow 'pnpm test:acceptance'
+bash_tool allow 'pnpm vitest run tests/acceptance/game.test.ts'
+bash_tool allow 'cp tests/acceptance/game.test.ts /tmp/game.ts'
+bash_tool allow 'echo x > tests/unit/x.test.ts'
+bash_tool allow 'echo x > apps/web/src/acceptance.ts'
+file_tool allow Edit "$R/tests/unit/x.test.ts"
+file_tool allow Write "$R/tests/acceptance-notes.md"
+# Outside a factory run: silent.
+file_tool allow Edit "$R/tests/acceptance/game.test.ts" CLAUDE_CODE_REMOTE=true
+file_tool allow Write "$R/tests/acceptance/new.test.ts" FACTORY_RUN=0
+bash_tool allow 'rm -rf tests/acceptance' '' "$R" CLAUDE_CODE_REMOTE=true
+bash_tool allow 'sed -i s/a/b/ tests/acceptance/game.test.ts' '' "$R" GITHUB_ACTIONS=true
 
 # --- outside a factory run: no output, whatever the write --------------------------------------
 file_tool allow Edit "$R/.claude/hooks/factory-stop-check.mjs" CLAUDE_CODE_REMOTE=true

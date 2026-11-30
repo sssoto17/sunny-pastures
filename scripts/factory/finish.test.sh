@@ -215,6 +215,17 @@ git -C "$repo" switch -q main
 run open 723 "$BR" "$work/body.md"
 refused 'another branch checked out'
 
+# A diff that touches tests/acceptance/ (ADR-0012, D14), added or removed: the run drops it.
+reset
+mkdir -p "$repo/tests/acceptance" && echo x >"$repo/tests/acceptance/a.test.ts"
+git -C "$repo" add tests && git -C "$repo" commit -qm 'test(x): acceptance (#723)' --trailer "$TRAILER"
+run open 723 "$BR" "$work/body.md"
+refused 'a diff under tests/acceptance/'
+check 'a diff under tests/acceptance/: no PR' test ! -e "$OPEN_PR_LOG"
+check 'a diff under tests/acceptance/: names the path and D14' grep -q 'tests/acceptance/.*D14' <<<"$err"
+run stop 'why' --push "$BR"
+refused 'stop --push, a diff under tests/acceptance/'
+
 # Over the split size (CONSTRAINTS.md): open refuses, and names the stop that keeps the branch.
 reset
 seq 401 >"$repo/big" && git -C "$repo" add big && git -C "$repo" commit -qm 'feat(x): big (#723)' --trailer "$TRAILER"

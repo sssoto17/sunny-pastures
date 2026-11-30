@@ -147,7 +147,15 @@ and go ahead either way, as the build tickets under #58.
   naming the findings, and the slot frees.
 - **Paths (D14):** code-owned paths, `.github/workflows/` included, are allowed and held by
   code-owner review; spike check 4 showed a cloud session may push a workflow change.
-  `tests/acceptance/**` stays forbidden, by a `PreToolUse` hook backed by `guard / acceptance`.
+  `tests/acceptance/**` stays forbidden, by a `PreToolUse` hook backed by `guard / acceptance`:
+  `.claude/hooks/factory-self-edit-guard.sh` (section 5) holds the path with its file-tool and
+  shell-write rules, on only when `FACTORY_RUN=1`, and names D14 when it refuses (#773). Reads and
+  running the tests stay allowed, so its text rule doesn't cover the path. `scripts/factory/finish.sh`
+  refuses a branch whose diff touches it, as `factory-publish.sh` does on the Actions exit.
+  Pattern: one more entry in the guard's path denylist, over the shared write detector. Alternative
+  considered: a separate hook as a third consumer of the `check_writes` seam; it would repeat the
+  guard's path resolution (worktrees, symlinks, globs, hard links), which `code-style.md`, "Shared
+  logic", would then move into a lib, for a path list of one.
 
 ## 5. The improvement loop (D13)
 
@@ -230,7 +238,8 @@ read-only `GITHUB_TOKEN` and a publish job on a runner that never ran the model.
   access could act as the admin.
 - **The read-only token GitHub enforced** is replaced by deny rules and hooks: the session holds the
   admin's write access, so `.claude/settings.json`'s deny rules, `block-thread-resolve.sh`, the
-  acceptance-path hook and the Stop hook are what hold it. ADR-0002's "The honest limit" now covers
+  self-edit guard (which holds `tests/acceptance/**` too, section 4) and the Stop hook are what
+  hold it. ADR-0002's "The honest limit" now covers
   the factory too: any session on the admin's account is the admin to GitHub, so these are standards
   plus checks, not a boundary. The boundary that remains is GitHub's: rulesets on `main`, code-owner
   review, `guard / code-owned` and the reviewer App.

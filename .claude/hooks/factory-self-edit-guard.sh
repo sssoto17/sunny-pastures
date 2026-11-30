@@ -7,6 +7,9 @@
 # - any file named factory-route.mjs;
 # - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
 # - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts).
+# It also keeps a run out of tests/acceptance/** (#773; ADR-0012, D14), by the same path rules
+# 1 and 3 below (tests/ counts as a folder that holds it), and names D14 when it refuses one.
+# Rule 2 isn't extended to it: reading and running the acceptance tests stay allowed.
 # In a factory run (FACTORY_RUN=1) it refuses exactly:
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
@@ -83,7 +86,23 @@ real_path "$REPLY"
 root=$REPLY
 common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common=''
 
+# The decision a refusal names: protected() sets it for the path it matched, check_write for the
+# word it reads (a local there, so it never leaks into the text rule's refusals).
+rule=D13
+
 deny() { # what path [note]
+  if [[ $rule == D14 ]]; then
+    cat >&2 <<EOF
+Blocked: a factory run never writes under tests/acceptance/ (ADR-0012, D14): $1 on $2.${3:+
+$3}
+The acceptance tests are the admin's black-box check of the work, so agent PRs never change them,
+and \`guard / acceptance\` fails a factory PR that does. Reading and running them stays allowed.
+Don't work around this refusal with another tool. If the issue can't be done without changing
+them, stop: write the plan comment's \`Report\` block if it exists (/factory, step 3), then end
+with \`FACTORY stopped: needs a change to $2, which a factory run doesn't make (D14)\`.
+EOF
+    exit 2
+  fi
   cat >&2 <<EOF
 Blocked: a factory run never edits its own command, routes, hooks, personas or settings
 (ADR-0012, D13): $1 on $2.${3:+
@@ -96,8 +115,13 @@ EOF
   exit 2
 }
 
-# Is repo-relative path $1 protected, or a directory that holds a protected path?
+# Is repo-relative path $1 protected, or a directory that holds a protected path? Sets rule to
+# the decision that protects it.
 protected() {
+  case $1 in
+    tests | tests/acceptance | tests/acceptance/*) rule=D14 && return 0 ;;
+  esac
+  rule=D13
   case $1 in
     '' | .claude | .claude/commands | .claude/worktrees | scripts) return 0 ;;
     .claude/commands/factory.md | .claude/commands/factory | .claude/commands/factory/*) return 0 ;;
@@ -179,6 +203,10 @@ check_abs() {
 # directory $3 (default: the command's directory); $4 = rm for a removal.
 check_write() {
   local w=$1 from=${3:-$here} var_re='^(~|\$\{?(HOME|PWD|CLAUDE_PROJECT_DIR)\}?)(/.*)?$'
+  # A refusal before the path resolves (a variable, a brace pattern, an unsure `cd`) names the
+  # decision by the word's text.
+  local rule=D13
+  [[ $w == *tests/acceptance* ]] && rule=D14
   if [[ $w =~ $var_re ]]; then
     case ${BASH_REMATCH[2]} in
       PWD) w=$here ;;
@@ -189,7 +217,7 @@ check_write() {
     w+=${BASH_REMATCH[3]}
   elif [[ $w == *'$'* || $w == *'`'* ]]; then
     # Behind a variable or a substitution: refused only when its text names a protected path.
-    [[ $w =~ (^|/)(\.claude|scripts/factory|factory-route\.mjs)(/|$) ]] && deny "$2" "$1"
+    [[ $w =~ (^|/)(\.claude|scripts/factory|factory-route\.mjs|tests/acceptance)(/|$) ]] && deny "$2" "$1"
     return 0
   fi
   # A brace list or sequence expands to paths the hook doesn't work out: refused.
