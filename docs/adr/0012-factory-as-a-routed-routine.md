@@ -190,25 +190,29 @@ on the runtime and go ahead either way, as the build tickets under #58.
   hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`
   (silent under `factory.yml` and in every other session). The protected paths, in the repo and in
   any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
-  `scripts/factory/**`, any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**`,
+  `scripts/factory/**`, any `factory-route.mjs`, what the run's code loads from `.github/scripts/`
+  (`diff.mjs`, the route CLI's import, and `factory-review.mjs`, `review-merge.sh`'s parser; a test
+  walks the import graph and fails on a module the list misses; #771), the vendored
+  `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`, `.claude/agents/**`,
   `.claude/settings.json`, `.claude/settings.local.json`, and a folder that holds any of them
   (`.github` and `.github/scripts` too, which hold `factory-route.mjs`; #748). It refuses exactly
   (the hook's header is the full list):
   1. the file tools on a protected path, after symlinks and `..`;
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` (but not in `.github/scripts/factory-sweep.mjs`
-     and its siblings) or `factory-route.mjs` anywhere, unless every simple command in it is a pure
-     read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`, `less` with no options, `rg` without
-     `--pre`, `git diff|log|show|status|blame` without `-c`, `--output`, `--ext-diff`, `--textconv`
-     or `--exec-path`, or a `scripts/factory/` script run by its path; none through `env`, since
-     `GIT_PAGER`, `LESSOPEN` and the like run commands), and outright when such a command holds
-     `$( … )`, backticks, `<( … )`, or an assignment or `env` in any statement as the lexer reads
-     it, keywords such as `then` included (#742 review: interpreters, `dd`, `awk`, `find -delete`,
-     `rsync`, `tar -C`, `curl -o`, `git checkout`/`restore`, `eval`, `| bash` and the like); and any
-     command with a `$'…'` string holding a character escape (`\x68`, `\150`), which spells a path
-     the text doesn't show (the shared lexer reads `$'…'` with its `\'` escape, for both hooks);
-     except exactly `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain
-     words, from the top of a work tree of the repo, so a run records its steps (#766);
+     and its siblings), `factory-route.mjs` or one of the files #771 added above anywhere, unless
+     every simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`,
+     `less` with no options, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
+     `--output`, `--ext-diff`, `--textconv` or `--exec-path`, or a `scripts/factory/` script run by
+     its path; none through `env`, since `GIT_PAGER`, `LESSOPEN` and the like run commands), and
+     outright when such a command holds `$( … )`, backticks, `<( … )`, or an assignment or `env` in
+     any statement as the lexer reads it, keywords such as `then` included (#742 review:
+     interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
+     `git checkout`/`restore`, `eval`, `| bash` and the like); and any command with a `$'…'` string
+     holding a character escape (`\x68`, `\150`), which spells a path the text doesn't show (the
+     shared lexer reads `$'…'` with its `\'` escape, for both hooks); except exactly
+     `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain words, from the top
+     of a work tree of the repo, so a run records its steps (#766);
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a target behind a variable or substitution (`D=.claude; rm $D/hooks/x`) unless it is
@@ -300,18 +304,20 @@ its runs keep the first three conditions alone (admin, 29 Nov 2026); `/factory` 
 #723). In the routine (`FACTORY_RUN=1`) it also refuses a final message with no line starting
 `FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the routine's run, so it would sit in
 `factory:working` until the 3 h cap), except a `probe <N>` run, whose last line is `PROBE ok <N>`;
-`factory.yml` reads a missing line in a later step, so there it stays allowed. Claude then carries
-on with the reason. The loop has two bounds: the hook refuses at most 3 times per session (a count
-in a file under the temp folder, both refusals counted together), then lets the turn end with a
-warning; and Claude Code's own cap, "after stop hooks have continued the turn eight times in a row,
-Claude Code overrides the next block and ends the turn. The count of consecutive continuations
-resets each time Claude calls a tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop
-input", read 28 Nov 2026), which alone doesn't bound a run that calls a tool between blocks. It acts
-only in a factory run: `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`)
-or `FACTORY_RUN=1` (the routine's environment); every other session gets no output. It ships now,
-whatever the spike concludes. It needs no change to `factory.yml`, because neither routine-only
-condition acts there. Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped like
-run 45928803367.
+`factory.yml` reads a missing line in a later step, so there it stays allowed. A conflict run's
+`FACTORY merged: <n>-<slug>` (D12) is refused unless the branch exists, the tree is clean and
+`origin/<branch>` is the local head, so the merge was pushed; no route steps, since a conflict run
+records none (#771, admin, 30 Nov 2026). Claude then carries on with the reason. The loop has two
+bounds: the hook refuses at most 3 times per session (a count in a file under the temp folder, both
+refusals counted together), then lets the turn end with a warning; and Claude Code's own cap, "after
+stop hooks have continued the turn eight times in a row, Claude Code overrides the next block and
+ends the turn. The count of consecutive continuations resets each time Claude calls a tool"
+([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read 28 Nov 2026), which alone
+doesn't bound a run that calls a tool between blocks. It acts only in a factory run:
+`GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or `FACTORY_RUN=1` (the
+routine's environment); every other session gets no output. It ships now, whatever the spike
+concludes. It needs no change to `factory.yml`, because neither routine-only condition acts there.
+Tests: `.claude/hooks/factory-stop-check.test.sh`, on a fixture shaped like run 45928803367.
 
 Alternatives considered: a `prompt` or `agent` Stop hook (a model judging the claim, the LLM-router
 problem again, and a cost on every stop); a `PreToolUse` check on `git commit` (it can't see the

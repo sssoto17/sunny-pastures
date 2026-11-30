@@ -121,10 +121,18 @@ file_tool deny Edit "$R/.claude/worktrees/707-x/.claude/hooks/factory-stop-check
 file_tool deny Write "$work/wt-out/.claude/agents/new.md"
 file_tool deny Edit "$work/wt-out/scripts/factory/plan-comment.sh"
 
+# What the route CLI and the review merge load, and the vendored /plan and /build that /factory
+# runs (#771). plan.md was allowed before #771: the admin chose to protect it (30 Nov 2026).
+file_tool deny Edit "$R/.claude/commands/plan.md"
+file_tool deny Write "$R/.claude/commands/build.md"
+file_tool deny Edit "$R/.github/scripts/diff.mjs"
+file_tool deny Write "$R/.github/scripts/factory-review.mjs"
+file_tool deny Edit "$R/.claude/worktrees/707-x/.github/scripts/diff.mjs"
+
 # --- allowed: elsewhere in the repo, and outside it --------------------------------------------
 file_tool allow Edit "$R/apps/web/src/page.tsx"
 file_tool allow Write "$R/apps/web/src/new.ts"
-file_tool allow Edit "$R/.claude/commands/plan.md"
+file_tool allow Edit "$R/.claude/commands/other.md"
 file_tool allow Edit "$R/.claude/skills/tdd/SKILL.md"
 file_tool allow Edit "$R/scripts/open-pr.sh"
 file_tool allow Write "$R/scripts/factory-notes.md"
@@ -449,6 +457,74 @@ bash_tool deny "$RC done check:task" '`node`' "$O"
 bash_tool deny 'bun .github/scripts/factory-route.mjs done check:task' '`bun`'
 bash_tool deny 'cp /tmp/x .github/scripts/factory-route.mjs' '`cp`'
 bash_tool deny 'sed -i s/a/b/ .github/scripts/factory-route.mjs' '`sed -i`'
+
+# --- the route CLI's and the review merge's imports (#771) --------------------------------------
+# Shell writes and commands that name them, as for factory-route.mjs; reads pass.
+bash_tool deny 'echo x > .github/scripts/diff.mjs' 'a redirect'
+bash_tool deny 'sed -i s/a/b/ .github/scripts/factory-review.mjs' '`sed -i`'
+bash_tool deny 'rm .claude/commands/build.md' '`rm`'
+bash_tool deny 'mv /tmp/x .claude/commands/plan.md' '`mv`'
+bash_tool deny "node -e 'require(\"fs\").writeFileSync(\".github/scripts/diff.mjs\", \"\")'" '`node`'
+bash_tool deny "python3 -c 'open(\".claude/commands/plan.md\", \"w\")'" '`python3`'
+bash_tool deny "perl -e 'unlink \".github/scripts/factory-review.mjs\"'" '`perl`'
+bash_tool deny "ruby -e 'File.write(\".claude/commands/build.md\", \"\")'" '`ruby`'
+bash_tool allow 'cat .github/scripts/diff.mjs .claude/commands/build.md'
+bash_tool allow 'git diff -- .github/scripts/factory-review.mjs .claude/commands/plan.md'
+bash_tool allow 'scripts/factory/review-merge.sh --round 1 --dir /tmp/r code-reviewer'
+bash_tool allow 'echo x > .github/scripts/diff-notes.md'
+bash_tool allow 'echo x > .claude/commands/planner.md'
+
+# Every module in the repo that the run's code loads is protected, found from the import graph:
+# its roots are each .github/scripts/*.mjs a scripts/factory/ script names and each hook module,
+# followed through relative static and dynamic imports. A new import that isn't covered fails here.
+# Prints each module the code in work tree $1 loads, repo-relative.
+loaded_modules() {
+  node --input-type=module -e '
+    import { readFileSync, readdirSync, existsSync } from "node:fs";
+    import { dirname, join, relative, resolve } from "node:path";
+    const top = process.argv[1];
+    const roots = new Set();
+    const ls = (d, re) => existsSync(join(top, d)) ? readdirSync(join(top, d)).filter((f) => re.test(f)).map((f) => join(top, d, f)) : [];
+    for (const f of ls("scripts/factory", /^(?!.*\.test\.sh$).*\.sh$/))
+      for (const m of readFileSync(f, "utf8").matchAll(/\.github\/scripts\/[\w.-]+\.mjs/g)) roots.add(join(top, m[0]));
+    for (const f of ls(".claude/hooks", /\.mjs$/)) roots.add(f);
+    const seen = new Set();
+    const queue = [...roots];
+    while (queue.length > 0) {
+      const f = queue.pop();
+      if (seen.has(f) || !existsSync(f)) continue;
+      seen.add(f);
+      const src = readFileSync(f, "utf8");
+      for (const m of src.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["\x27](\.{1,2}\/[^"\x27]+)["\x27]/g)) {
+        const p = resolve(dirname(f), m[1]);
+        if (!relative(top, p).startsWith("..")) queue.push(p);
+      }
+    }
+    for (const f of [...seen].sort()) console.log(relative(top, f));
+  ' "$1"
+}
+top=$(git -C "$(dirname "$hook")" rev-parse --show-toplevel)
+mapfile -t loaded < <(loaded_modules "$top")
+graph=" ${loaded[*]} "
+for m in .github/scripts/factory-route.mjs .github/scripts/diff.mjs .github/scripts/factory-review.mjs; do
+  [[ $graph == *" $m "* ]] && record "import graph: reaches $m" ok || record "import graph: reaches $m ($graph)" no
+done
+for m in "${loaded[@]}"; do
+  run_raw "{\"session_id\":\"t\",\"cwd\":$(json_str "$top"),\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":$(json_str "$top/$m"),\"content\":\"x\"}}" \
+    "${FACTORY[@]}" CLAUDE_PROJECT_DIR="$top"
+  expect deny "import graph: $m, which the run's code loads, is protected (add it to protected())" "${m##*/}"
+done
+# The check catches a new import: in the fixture repo, a route that imports a new module.
+printf 'node .github/scripts/factory-route.mjs route\n' >"$R/scripts/factory/runs-route.sh"
+printf 'import { x } from "./new-helper.mjs";\nimport("./lazy.mjs");\n' >"$R/.github/scripts/factory-route.mjs"
+printf 'export const x = 1;\n' >"$R/.github/scripts/new-helper.mjs"
+printf '\n' >"$R/.github/scripts/lazy.mjs"
+mapfile -t fixture_loaded < <(loaded_modules "$R")
+[[ " ${fixture_loaded[*]} " == *' .github/scripts/new-helper.mjs '* && " ${fixture_loaded[*]} " == *' .github/scripts/lazy.mjs '* ]] &&
+  record 'import graph: finds a new static and dynamic import' ok || record "import graph: finds a new import (${fixture_loaded[*]})" no
+file_tool allow Write "$R/.github/scripts/new-helper.mjs"
+git -C "$R" checkout -q -- .github/scripts/factory-route.mjs
+rm -f "$R/.github/scripts/new-helper.mjs" "$R/.github/scripts/lazy.mjs" "$R/scripts/factory/runs-route.sh"
 
 # --- tests/acceptance/: writes refused, reads pass (#773; ADR-0012, D14) -----------------------
 rule=D14

@@ -4,7 +4,9 @@
 # personas or settings. The protected paths, in the repo and in any worktree of it (under
 # .claude/worktrees/<name>/ or elsewhere, `git worktree add ../x`):
 # - .claude/commands/factory.md, .claude/commands/factory/**, scripts/factory/**;
-# - any file named factory-route.mjs;
+# - any file named factory-route.mjs, and what the run's code loads from .github/scripts:
+#   diff.mjs (the route CLI's import) and factory-review.mjs (review-merge.sh's parser; #771);
+# - .claude/commands/plan.md and build.md, the vendored /plan and /build /factory runs (#771);
 # - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
 # - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts, .github,
 #   .github/scripts; #748).
@@ -14,10 +16,11 @@
 # In a factory run (FACTORY_RUN=1) it refuses exactly:
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
-#    .claude/commands/factory, scripts/factory (but not in .github/scripts/factory-x)
-#    or factory-route.mjs, anywhere in it (quoted, in a message, in a script string), unless every simple command in it is a pure read: cat, head,
-#    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
-#    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
+#    .claude/commands/factory, .claude/commands/plan.md or build.md, scripts/factory (but not in
+#    .github/scripts/factory-x), factory-route.mjs, .github/scripts/diff.mjs or
+#    .github/scripts/factory-review.mjs, anywhere in it (quoted, in a message, in a script
+#    string), unless every simple command in it is a pure read: cat, head, tail, grep, ls, wc,
+#    diff, less (no options), rg (not --pre), git diff|log|show|status|blame (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
 #    scripts/factory/ run by its path (stack-up.sh only with a route file, `-`, or route flags by
 #    the rule below, since it passes them to the route CLI), none run through `env` (GIT_PAGER,
 #    LESSOPEN and the like run commands). Such a command is refused outright when it holds
@@ -139,6 +142,10 @@ protected() {
     .claude/hooks | .claude/hooks/* | .claude/agents | .claude/agents/*) return 0 ;;
     .claude/settings.json | .claude/settings.local.json) return 0 ;;
     factory-route.mjs | */factory-route.mjs) return 0 ;;
+    # What the route CLI and review-merge.sh load, and the vendored /plan and /build /factory runs
+    # (#771). The test walks the import graph and fails on a module this list misses.
+    .github/scripts/diff.mjs | .github/scripts/factory-review.mjs) return 0 ;;
+    .claude/commands/plan.md | .claude/commands/build.md) return 0 ;;
   esac
   return 1
 }
@@ -374,7 +381,9 @@ stack_up_args() {
 }
 
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
-named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
+named_re='\.claude/(hooks|settings|agents|commands/factory|commands/plan\.md|commands/build\.md)|scripts/factory|\.github/scripts/diff\.mjs'
+# The protected names that start `factory-`, read in the unmasked text (below).
+named_factory_re='factory-route\.mjs|\.github/scripts/factory-review\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
 # then an assignment: NAME=, NAME+=, NAME[…]=.
 assign_re=$'(^|[;&|({\n]|(^|[[:space:];&|({])(then|do|else|elif|while|until|!|time)[[:space:]])[[:space:]]*[A-Za-z_][A-Za-z0-9_]*(\\[[^]]*\\])?\\+?='
@@ -399,10 +408,11 @@ case $tool in
       text=${text//\/.\//\/}
     done
     # `.github/scripts/factory-sweep.mjs` and its siblings are no protected path (#781's run): that
-    # one spelling is masked for scripts/factory, while factory-route.mjs is still read in the text.
+    # one spelling is masked for scripts/factory, while factory-route.mjs and factory-review.mjs
+    # are still read in the text.
     # Any other `scripts/factory`, a `..` back into it included, still counts.
     masked=${text//.github\/scripts\/factory-/.github/scripts/f@ctory-}
-    if [[ $masked =~ $named_re || $text =~ factory-route\.mjs ]]; then
+    if [[ $masked =~ $named_re || $text =~ $named_factory_re ]]; then
       named=${BASH_REMATCH[0]}
       # A substitution's output is a path or a command the hook can't read from the text.
       [[ $command == *'$('* || $command == *'`'* || $command == *'<('* || $command == *'>('* ]] &&
