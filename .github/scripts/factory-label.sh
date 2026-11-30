@@ -7,26 +7,37 @@
 # `labels` job runs it for each move the sweep planned (the reconcile, and factory:working on what
 # it fires), with the App's token, minted with issues: write in that job only.
 #
-# Env: GH_TOKEN (the App's token), GITHUB_REPOSITORY, ISSUE (a number), TO (ready, working, review,
-# failed or none), WHY (one line: the log and the comment), FROM (optional: space-separated states;
-# then the move happens only when the issue carries one of them), DETAIL (optional: a Markdown file
+# The factory:* labels and their order come from .github/scripts/factory-rules.mjs (FACTORY_LABELS,
+# #781): a state is a label's name after `factory:`.
+# Env: GH_TOKEN (the App's token), GITHUB_REPOSITORY, ISSUE (a number), TO (a state, or none), WHY
+# (one line: the log and the comment), FROM (optional: space-separated states; then the move
+# happens only when the issue carries one of them), DETAIL (optional: a Markdown file
 # appended to the failed comment). Logs one `LABEL` line. Exit codes: 0 moved or nothing to do, 1 a
 # bad input or a failed write (the step fails rather than leave a half-made move unsaid).
 # Tests: .github/scripts/tests/factory-label.test.mjs
 set -euo pipefail
 
 r="repos/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
+here="$(cd "$(dirname "$0")" && pwd)"
+labels=$(node "$here/factory-rules.mjs" labels)
+if [[ -z $labels ]] || grep -qvx 'factory:[a-z][a-z]*' <<<"$labels"; then
+  echo "::error::factory-label: factory-rules.mjs gave no factory:* labels"; exit 1
+fi
+names=${labels//factory:/}
+states=" ${names//$'\n'/ } none "
 issue=${ISSUE-}
 to=${TO-}
 why=${WHY:-no reason given}
 [[ $issue =~ ^[1-9][0-9]{0,6}$ ]] || { echo "::error::factory-label: not an issue number: $(printf %q "$issue")"; exit 1; }
-[[ $to =~ ^(ready|working|review|failed|none)$ ]] || { echo "::error::factory-label: not a factory state: $(printf %q "$to")"; exit 1; }
+[[ $to =~ ^[a-z]+$ && $states == *" $to "* ]] || { echo "::error::factory-label: not a factory state: $(printf %q "$to")"; exit 1; }
 # WHY reaches the log on one line: a line break can't start a workflow command of its own.
 why=${why//$'\r'/ }
 why=${why//$'\n'/ }
 
-have=$(gh api "$r/issues/$issue" --jq '[.labels[].name | select(IN("factory:ready", "factory:working",
-  "factory:review", "factory:failed")) | ltrimstr("factory:")] | join(" ")')
+# The issue's factory:* states, in the module's order.
+set_json=$(jq -Rsc 'split("\n") | map(select(. != ""))' <<<"$labels")
+have=$(gh api "$r/issues/$issue" --jq "[.labels[].name] as \$on
+  | [${set_json}[] | select(IN(\$on[])) | ltrimstr(\"factory:\")] | join(\" \")")
 was=${have:-none}
 carries() { [[ " $have " == *" $1 "* ]]; }
 if [[ -n ${FROM-} ]]; then

@@ -12,7 +12,9 @@
 # ready once the stack is linked; update and refresh turn the parts they move into drafts, push,
 # wait until GitHub shows the pushed heads and bases, then mark them ready, so the two `synchronize`
 # events a stacked push fires land on drafts and the ready mark starts one run. scripts/pr-draft.sh
-# switches them, as the App. STACK_WAIT_TIMEOUT (seconds, default 120) bounds the wait.
+# switches them: the App's parts as the App, the admin's (--as-admin) with the session's own
+# credentials, since GitHub refuses the App on them (#739). STACK_WAIT_TIMEOUT (seconds, default
+# 120) bounds the wait.
 # Tests: scripts/stack.test.sh. Needs bash 4+, git and an authenticated gh.
 set -euo pipefail
 shopt -s inherit_errexit # a failed gh inside $( … ) stops the script too
@@ -24,6 +26,8 @@ PR_DRAFT=${OPEN_PR%/*}/pr-draft.sh
 # shellcheck source=scripts/lib/pr-title.sh
 . "${OPEN_PR%/*}/lib/pr-title.sh"
 WAIT=${STACK_WAIT_TIMEOUT:-120} POLL=${STACK_WAIT_POLL:-3}
+# A failed mark on a part the admin opened isn't fixed by running again from the same session.
+ADMIN_FIX="; for a part opened as the admin, run the gh pr ready that pr-draft names above"
 
 usage() {
   cat >&2 <<'EOF'
@@ -40,7 +44,8 @@ usage: scripts/stack.sh <command> ...
   add <pr> [--as-admin] [--label <name>]... <branch>=<body-file>
       Append a part on top of the stack that holds <pr>.
   --as-admin is passed to scripts/open-pr.sh for each part: only for admin-owned paths, on a run
-      the admin started with OPEN_PR_AS_ADMIN (#385). The parts are then linked with your token.
+      the admin started with OPEN_PR_AS_ADMIN (#385). The parts are then linked with your token,
+      and marked ready or draft with your credentials, here and in update and refresh (#739).
   update <pr>
       After an edit to a lower part: rebase each open part onto the new head of the one below,
       then push them, each with a lease on the head it fetched. The stack stays linear. The
@@ -187,7 +192,7 @@ ready_parts() { # head... : wait for GitHub, then mark the drafts among them rea
   (($#)) || return 0
   wait_github "$@"
   "$PR_DRAFT" ready $(prs_of "$@") ||
-    die 1 "the parts are pushed, but marking them ready failed: run this again"
+    die 1 "the parts are pushed, but marking them ready failed: run this again$ADMIN_FIX"
 }
 
 # --- git ----------------------------------------------------------------------------------------
@@ -338,7 +343,7 @@ cmd_open() {
   done
   ((whole)) || link_stack "${nums[@]}"
   "$PR_DRAFT" ready "${nums[@]}" ||
-    die 1 "PRs $(printf '#%s ' "${nums[@]}")are open and stacked, but not all are ready: run the same command again"
+    die 1 "PRs $(printf '#%s ' "${nums[@]}")are open and stacked, but not all are ready: run the same command again$ADMIN_FIX"
   cmd_status "${nums[0]}"
 }
 
@@ -401,7 +406,7 @@ cmd_add() {
       die 1 "#$n is open on $top but not in stack #$s; run the same command again"
     echo "stack: linked #$n into stack #$s with your token: the open-pr run didn't (or --as-admin opened it)" >&2
   fi
-  "$PR_DRAFT" ready "$n" || die 1 "#$n is open in stack #$s but still a draft: run the same command again"
+  "$PR_DRAFT" ready "$n" || die 1 "#$n is open in stack #$s but still a draft: run the same command again$ADMIN_FIX"
   cmd_status "$n"
 }
 

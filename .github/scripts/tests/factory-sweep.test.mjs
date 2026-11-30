@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { decideSweep, readWake } from "../factory-sweep.mjs";
+import { decideSweep, markPulls, readWake } from "../factory-sweep.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../factory-sweep.mjs", import.meta.url));
 const GATHER = fileURLToPath(new URL("../factory-sweep-gather.sh", import.meta.url));
@@ -48,8 +48,8 @@ const issue = (
 	...(blockedBy ? { blocked_by: blockedBy } : {}),
 	...(workingSince === undefined ? {} : { working_since: workingSince }),
 });
-// An open PR, trimmed, with `factory` (every commit a factory commit, carrying the Factory-Run
-// trailer) and `factory_authored` (any commit one) as the gather sets them.
+// An open PR, trimmed, with `factory` (every commit the App's bot user's) and `factory_authored`
+// (any commit authored by it) as the gather sets them.
 const pull = (
 	number,
 	ref,
@@ -67,7 +67,7 @@ const factoryPull = (number, sha = HEAD) =>
 	pull(number, `${number}-x`, BOT, { sha, factory: true });
 // A lane's PR (#336): opened as the App from a `claude/` branch, with commits of its own (#657).
 const lanePull = (number) => pull(number, `claude/lane-${number}`, BOT);
-// A factory PR a lane or the admin pushed a fix commit to: some commits factory commits, not all.
+// A factory PR a lane or the admin pushed a fix commit to: some commits the bot user's, not all.
 const mixedPull = (number) => pull(number, `${number}-x`, BOT, { authored: true });
 const review = (
 	pr,
@@ -86,6 +86,25 @@ const review = (
 	submitted_at: at,
 	body,
 });
+// A commit as `GET …/pulls/{n}/commits` lists it, trimmed as the gather writes it to
+// commits/<n>.json: its author's and committer's emails, and the committer's date.
+const commit = (author, committer = author, { message = "x", sha = "c", date = null } = {}) => ({
+	sha,
+	commit: {
+		author: { email: author },
+		committer: { email: committer, date },
+		message,
+	},
+});
+const BOT_EMAIL = "355564973+sunny-factory[bot]@users.noreply.github.com";
+const LANE_EMAIL = "noreply@anthropic.com";
+// The commits behind the marks a test gave an App's PR: the bot user's head commit, then a lane's
+// when only `factory_authored` is set; a lane's alone when neither is.
+const commitsOf = ({ head, factory, factory_authored: authored, head_date: date = null }) => {
+	const own = commit(BOT_EMAIL, BOT_EMAIL, { sha: head.sha, date });
+	if (factory) return [own];
+	return authored ? [own, commit(LANE_EMAIL)] : [commit(LANE_EMAIL)];
+};
 // A factory PR as the gather leaves it for a PR run (#710): mergeable from `GET …/pulls/{n}`, and
 // its head's committer date.
 const atHead = (n, { mergeable = true, date = "2026-11-28T10:00:00Z" } = {}) => ({
@@ -692,8 +711,14 @@ describe("factory-sweep.mjs", () => {
 	let dir;
 	afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
-	const cli = (env, files = {}) => {
+	// Each App's PR gets commits/<n>.json, from `commits` (null: none) or else from its marks.
+	const cli = (env, { commits = {}, ...files } = {}) => {
 		dir = mkdtempSync(join(tmpdir(), "factory-sweep-"));
+		mkdirSync(join(dir, "commits"));
+		for (const p of (files.pulls ?? []).filter((x) => x.user.login === BOT)) {
+			const list = commits[p.number] === undefined ? commitsOf(p) : commits[p.number];
+			if (list) writeFileSync(join(dir, "commits", `${p.number}.json`), JSON.stringify(list));
+		}
 		const data = {
 			items: [item(60)],
 			issues: [issue(60)],
@@ -818,6 +843,43 @@ describe("factory-sweep.mjs", () => {
 		const r = cli({ FACTORY_ENABLED: "true" }, { items: { message: "Bad credentials" } });
 		expect(r.code).toBe(2);
 		expect(r.out).toBe("");
+	});
+
+	it("fails rather than guess when an App's PR has no commits file", () => {
+		const r = cli({ FACTORY_ENABLED: "true" }, { pulls: [factoryPull(7)], commits: { 7: null } });
+		expect(r.code).toBe(2);
+		expect(r.out).toBe("");
+	});
+
+	// #781, Q5: every page of a PR's commits is one list, so a lane commit on page 2 makes it mixed.
+	it("reads a PR whose lane commit is on page 2 as mixed: counted against the cap, no PR run", () => {
+		const page1 = Array.from({ length: 100 }, (_, i) =>
+			commit("sssoto17@users.noreply.github.com", undefined, {
+				message: `feat: ${i}\n\nFactory-Run: issue 5`,
+				sha: `${i}`,
+			}),
+		);
+		const page2 = [commit(LANE_EMAIL, LANE_EMAIL, { sha: HEAD, date: "2026-11-30T10:00:00Z" })];
+		// Issue 5 is at factory:review, claimed before the head: a PR run can claim it (#710).
+		const issues = [issue(60), claimed(5)];
+		const files = { pulls: [factoryPull(5)], reviews: [review(5)], issues };
+		const mixed = cli(
+			{ FACTORY_ENABLED: "true" },
+			{ ...files, commits: { 5: [...page1, ...page2] } },
+		);
+		expect(mixed.out).toMatch(/^issue=60\npr=\n/);
+		expect(mixed.log).toMatch(
+			/^SWEEP dispatch #60 \(P2\) factory=1 cap=4 lanes=0 \(not counted\)$/m,
+		);
+		// The same PR with a factory commit as its head instead is the factory's own, and gets its
+		// revise run.
+		const head = commit("sssoto17@users.noreply.github.com", undefined, {
+			message: "fix: x\n\nFactory-Run: revise 5",
+			sha: HEAD,
+			date: "2026-11-30T10:00:00Z",
+		});
+		const own = cli({ FACTORY_ENABLED: "true" }, { ...files, commits: { 5: [...page1, head] } });
+		expect(own.out).toMatch(/^issue=\npr=5\n/);
 	});
 });
 
@@ -961,57 +1023,51 @@ esac
 		expect(closed).toEqual([{ number: 601, head: { ref: "75-x" }, merged_at: null }]);
 	});
 
-	// An open PR as `GET …/pulls?state=open` returns it, trimmed, and a commit of it with its
-	// author's and committer's emails, as `GET …/pulls/{n}/commits` lists it.
+	// An open PR as `GET …/pulls?state=open` returns it, trimmed.
 	const openPr = (number, login = BOT) =>
 		JSON.stringify({ number, head: { ref: "x", sha: HEAD }, user: { login } });
-	const commit = (author, committer = author, { message = "x", sha = "c", date = null } = {}) => ({
-		sha,
-		commit: {
-			author: { email: author },
-			committer: { email: committer, date },
-			message,
-		},
-	});
-	const ADMIN = "sssoto17@users.noreply.github.com";
-	const BOT_EMAIL = "355564973+sunny-factory[bot]@users.noreply.github.com";
-	// A factory commit: the routine's, as the admin, carrying the Factory-Run trailer.
-	const own = (opts = {}) =>
-		commit(ADMIN, ADMIN, { message: "x\n\nFactory-Run: issue 7", ...opts });
+	const read = (name) => JSON.parse(readFileSync(join(dir, "sweep", name), "utf8"));
+	// The gathered PRs as the sweep marks them (#781): pulls.json, and commits/<n>.json of the App's.
+	const markedPulls = () => {
+		const pulls = read("pulls.json");
+		const app = pulls.filter((p) => p.user.login === BOT);
+		return markPulls(
+			pulls,
+			Object.fromEntries(app.map((p) => [p.number, read(`commits/${p.number}.json`)])),
+		);
+	};
 
-	// #657, #710: lanes open PRs as sunny-factory[bot] too, so the factory's own are those whose
-	// every commit carries the trailer (`factory`, for PR runs, and only their reviews are read),
-	// and the cap counts those with any (`factory_authored`). Since #715 a commit by the App's bot
-	// user is no factory commit unless it carries the trailer: no runtime commits as the bot user.
-	it("marks the App's PRs by their commits' trailers, and reads the reviews of the factory's own", () => {
-		const lane = "noreply@anthropic.com";
+	// #588, #657: lanes open PRs as sunny-factory[bot] too, so the factory's own are those whose
+	// every commit is its bot user's (`factory`, for fix rounds), and the cap counts those with any
+	// commit its bot user authored (`factory_authored`). The gather writes every App's PR's commits
+	// and reviews; the sweep marks them (#781).
+	it("writes the App's PRs' commits and reviews, which mark them by their commits' authors", () => {
+		const lane = LANE_EMAIL;
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(7), openPr(8), openPr(9), openPr(10), openPr(11, "sssoto17")].join("\n"),
-			FAKE_COMMITS_7: JSON.stringify([[own(), own()]]),
-			FAKE_COMMITS_8: JSON.stringify([[own(), commit(lane)]]),
-			FAKE_COMMITS_9: JSON.stringify([[commit(BOT_EMAIL)]]),
+			FAKE_COMMITS_7: JSON.stringify([[commit(BOT_EMAIL), commit(BOT_EMAIL)]]),
+			FAKE_COMMITS_8: JSON.stringify([[commit(BOT_EMAIL), commit(lane)]]),
+			FAKE_COMMITS_9: JSON.stringify([[commit(BOT_EMAIL, lane)]]),
 			FAKE_COMMITS_10: JSON.stringify([[commit(lane), commit(lane)]]),
 		});
 		expect(g.code).toBe(0);
 		const reads = g.calls.split("\n").filter((x) => /\/(commits|reviews)\?/.test(x));
-		expect(reads).toEqual([
-			"repos/sssoto17/sunny-pastures/pulls/7/commits?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/7/reviews?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/8/commits?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/9/commits?per_page=100 token=repo-token",
-			"repos/sssoto17/sunny-pastures/pulls/10/commits?per_page=100 token=repo-token",
-		]);
-		const pulls = JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8"));
-		expect(pulls.map((x) => [x.number, x.factory, x.factory_authored])).toEqual([
+		expect(reads).toEqual(
+			[7, 8, 9, 10].flatMap((n) => [
+				`repos/sssoto17/sunny-pastures/pulls/${n}/commits?per_page=100 token=repo-token`,
+				`repos/sssoto17/sunny-pastures/pulls/${n}/reviews?per_page=100 token=repo-token`,
+			]),
+		);
+		expect(read("commits/8.json")).toEqual([commit(BOT_EMAIL), commit(lane)]);
+		expect(marks()).toEqual([
 			[7, true, true],
 			[8, false, true],
-			[9, false, false],
+			[9, false, true],
 			[10, false, false],
 			[11, false, false],
 		]);
-		const reviews = JSON.parse(readFileSync(join(dir, "sweep", "reviews.json"), "utf8"));
-		expect(reviews).toEqual([{ pr: 7, state: "CHANGES_REQUESTED" }]);
+		expect(read("reviews.json")).toHaveLength(4);
 	});
 
 	// #711: the admin's Request changes starts a revise run, so the gather keeps the admin's
@@ -1027,7 +1083,7 @@ esac
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: openPr(7),
-			FAKE_COMMITS_7: JSON.stringify([[own()]]),
+			FAKE_COMMITS_7: JSON.stringify([[commit(BOT_EMAIL)]]),
 			FAKE_REVIEWS_7: JSON.stringify([
 				byWho("sunny-reviewer[bot]", "APPROVED"),
 				byWho("someone", "CHANGES_REQUESTED"),
@@ -1042,18 +1098,13 @@ esac
 		]);
 	});
 
-	// Each gathered PR's number, `factory` and `factory_authored`.
-	const marks = () =>
-		JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8")).map((x) => [
-			x.number,
-			x.factory,
-			x.factory_authored,
-		]);
+	// Each gathered PR's number, `factory` and `factory_authored`, as the sweep marks them.
+	const marks = () => markedPulls().map((x) => [x.number, x.factory, x.factory_authored]);
 
 	// ADR-0012, section 6 (#710): the routine commits as the admin, so a factory commit is one that
-	// carries the trailer `Factory-Run: <mode> <N>`, whoever made it.
+	// carries the trailer `Factory-Run: <mode> <N>`, whoever made it; the bot user's still count.
 	it("counts a PR whose commits are only the admin's by the Factory-Run trailer", () => {
-		const admin = ADMIN;
+		const admin = "sssoto17@users.noreply.github.com";
 		const marked = (mode = "issue 605") => ({
 			message: `feat: x\n\nFactory-Run: ${mode}\nCo-Authored-By: a`,
 		});
@@ -1079,11 +1130,11 @@ esac
 		expect(marks()).toEqual([
 			[15, true, true],
 			[16, false, true],
-			[17, false, true],
+			[17, true, true],
 			[18, false, false],
 		]);
 		// The cap counts them by the marker (D16): three factory PRs, then the fourth reaches it.
-		const pulls = JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8"));
+		const pulls = markedPulls();
 		expect(decide({ pulls })).toMatchObject({ dispatch: 10, open: 3, lanes: 1 });
 		const fourth = { ...pulls[0], number: 19 };
 		const full = decide({ pulls: [...pulls, fourth] });
@@ -1135,9 +1186,16 @@ esac
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(20), openPr(21), openPr(22)].join("\n"),
-			FAKE_COMMITS_20: JSON.stringify([[own({ sha: HEAD, date: "2026-11-28T10:00:00Z" })]]),
-			FAKE_COMMITS_21: JSON.stringify([[own(), own({ sha: HEAD, date: "2026-11-28T11:00:00Z" })]]),
-			FAKE_COMMITS_22: JSON.stringify([[own()]]),
+			FAKE_COMMITS_20: JSON.stringify([
+				[commit(BOT_EMAIL, BOT_EMAIL, { sha: HEAD, date: "2026-11-28T10:00:00Z" })],
+			]),
+			FAKE_COMMITS_21: JSON.stringify([
+				[
+					commit(BOT_EMAIL),
+					commit(BOT_EMAIL, BOT_EMAIL, { sha: HEAD, date: "2026-11-28T11:00:00Z" }),
+				],
+			]),
+			FAKE_COMMITS_22: JSON.stringify([[commit(BOT_EMAIL)]]),
 			FAKE_MERGEABLE_20: "null null false",
 			FAKE_MERGEABLE_21: "true",
 		});
@@ -1148,8 +1206,7 @@ esac
 			"repos/sssoto17/sunny-pastures/pulls/21 token=repo-token",
 			...Array(4).fill("repos/sssoto17/sunny-pastures/pulls/22 token=repo-token"),
 		]);
-		const pulls = JSON.parse(readFileSync(join(dir, "sweep", "pulls.json"), "utf8"));
-		expect(pulls.map((x) => [x.number, x.mergeable, x.head_date])).toEqual([
+		expect(markedPulls().map((x) => [x.number, x.mergeable, x.head_date])).toEqual([
 			[20, false, "2026-11-28T10:00:00Z"],
 			[21, true, "2026-11-28T11:00:00Z"],
 			[22, null, null],
@@ -1216,15 +1273,17 @@ esac
 		expect(missing.log).toContain("the board's Priority, Week and Size fields weren't all found");
 	});
 
-	// gh --paginate applies --jq to each page: the pages' answers are combined.
-	it("reads every page of a PR's commits, and marks one with none as neither", () => {
+	// gh --paginate applies --jq to each page: the pages' commits are written as one list (#781).
+	it("writes every page of a PR's commits, and marks one with none as neither", () => {
 		const g = gather({
 			FACTORY_ENABLED: "true",
 			FAKE_PULLS: [openPr(12), openPr(13), openPr(14)].join("\n"),
-			FAKE_COMMITS_12: JSON.stringify([[own()], [own()]]),
-			FAKE_COMMITS_13: JSON.stringify([[commit("a@b.c")], [own()]]),
+			FAKE_COMMITS_12: JSON.stringify([[commit(BOT_EMAIL)], [commit(BOT_EMAIL)]]),
+			FAKE_COMMITS_13: JSON.stringify([[commit("a@b.c")], [commit(BOT_EMAIL)]]),
 		});
 		expect(g.code).toBe(0);
+		expect(read("commits/13.json")).toEqual([commit("a@b.c"), commit(BOT_EMAIL)]);
+		expect(read("commits/14.json")).toEqual([]);
 		expect(marks()).toEqual([
 			[12, true, true],
 			[13, false, true],

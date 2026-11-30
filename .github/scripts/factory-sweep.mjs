@@ -19,31 +19,33 @@
 //    line-comment review, the admin's a Request changes or an Approve; #711) is on the PR's
 //    current head and is Request changes or starts "merge after fixes" gets a revise run, one in
 //    conflict too (D12); one only in conflict gets a conflict run. The factory's own PR is one
-//    sunny-factory[bot] opened whose every commit is a factory commit (`factory`, read by the
-//    gather): one carrying the trailer `Factory-Run: <mode> <N>` (ADR-0012, section 6; the routine
-//    commits as the admin). Lanes open their PRs as sunny-factory[bot] too (#336) but never write
-//    the trailer, so a lane PR is never picked, nor one a lane or the admin pushed a fix to. The
-//    loop guard, stateless like the rest: the sweep's own claim is the record: a PR whose issue
-//    was last claimed (factory:working) after its head commit, or with no open labelled issue to
-//    claim, or no head date, is skipped, and the SWEEP line says why; the rounds limit is the
-//    routine's (D7);
+//    sunny-factory[bot] opened whose every commit is a factory commit (`factory`, set by
+//    markPulls): one carrying the trailer `Factory-Run: <mode> <N>` (ADR-0012, section 6; the
+//    routine commits as the admin), or one the App's bot user authored and committed (the
+//    retired workflow's commits; factory-rules.mjs classifyCommits). Lanes open their PRs as
+//    sunny-factory[bot] too (#336) but commit as themselves, so a lane PR is never picked, nor one
+//    a lane or the admin pushed a fix to. The loop guard, stateless like the rest: the sweep's
+//    own claim is the record: a PR whose issue was last claimed (factory:working) after its head
+//    commit, or with no open labelled issue to claim, or no head date, is skipped, and the SWEEP
+//    line says why; the rounds limit is the routine's (D7);
 // 5. backpressure on the review queue: as many open factory PRs (drafts included) as the cap, or
 //    more, fires no new issue. A PR that merges or closes lowers the count, and the next sweep
 //    goes on. A factory PR, the same marker as 4 widened to mixed commits (#657): opened by
-//    sunny-factory[bot] with any factory commit (`factory_authored`, read by the gather), so a
+//    sunny-factory[bot] with any factory commit (`factory_authored`, set by markPulls), so a
 //    factory PR a lane or the admin pushed a fix to still counts, since a factory run made it.
 //    Lane PRs, opened as sunny-factory[bot] with none of its commits, aren't counted: the SWEEP
 //    line and the summary show both numbers;
 // 6. the eligible issues (admin, 23 Nov 2026, #619): `factory:ready` is the only gate. An open
 //    issue (not a PR) whose one factory:* label, after the reconcile, is factory:ready, opened by
 //    the owner or a collaborator, with no `blocked:*` label, no open native blocker
-//    (`blocked_by`, read by the gather), no open PR from a `<n>-` branch and no `<n>-` branch.
-//    Status, Mode and Track aren't read: any column qualifies. A run that opens no PR ends at
-//    factory:failed (the reconcile, below), so it isn't picked again until the admin adds
-//    factory:ready (a retry: the reconcile drops factory:failed). Ordered (D9, #710) by Priority
-//    (P0 first), then Week (the iteration "Wk <n>", earliest first), then Size (S, M, L), each
-//    unset last, then board order (the order the REST items list returns them; an issue not on
-//    the board last, by number). The first is fired; the routine's triage reads it again.
+//    (`blocked_by`, read by the gather), no open PR from a `<n>-` branch and no `<n>-` branch
+//    (factory-rules.mjs refusal). Status, Mode and Track aren't read: any column qualifies. A run
+//    that opens no PR ends at factory:failed (the reconcile, below), so it isn't picked again
+//    until the admin adds factory:ready (a retry: the reconcile drops factory:failed). Ordered
+//    (D9, #710) by Priority (P0 first), then Week (the iteration "Wk <n>", earliest first), then
+//    Size (S, M, L), each unset last, then board order (the order the REST items list returns
+//    them; an issue not on the board last, by number). The first is fired; the routine's triage
+//    reads it again.
 //
 // Before any of 2 to 6, the reconcile (#619): every issue carrying a factory:* label (ready,
 // working, review, failed; at most one at a time) is checked against the claim and PRs, and the
@@ -65,10 +67,11 @@
 // signals (the only repository_dispatch type it takes).
 // Env: FACTORY_ENABLED, FACTORY_MAX_OPEN_PRS (vars, through env:), SWEEP_EVENT, SWEEP_ACTION,
 // SWEEP_LABEL, SWEEP_ISSUE, SWEEP_RUN_WORKFLOW, SWEEP_RUN_TITLE (the event, through env:),
-// SWEEP_DIR holding items, issues, pulls, closed, refs, reviews and done .json (each an array),
-// GITHUB_OUTPUT (gets `issue=<n>`, `pr=<n>` and `head=<sha>`, each empty unless it is the one
-// fired, `mode=` issue, revise or conflict (empty with neither), and `labels=<JSON>`, the label
-// moves as `[{issue, to, why}]`, `to` null for none), GITHUB_STEP_SUMMARY (optional).
+// SWEEP_DIR holding items, issues, pulls, closed, refs, reviews and done .json (each an array) and
+// commits/<n>.json for each PR sunny-factory[bot] opened (#781), GITHUB_OUTPUT (gets `issue=<n>`,
+// `pr=<n>` and `head=<sha>`, each empty unless it is the one fired, `mode=` issue, revise or
+// conflict (empty with neither), and `labels=<JSON>`, the label moves as `[{issue, to, why}]`, `to`
+// null for none), GITHUB_STEP_SUMMARY (optional).
 // Exit codes: 0 decided (fire or not), 2 could not run (a file missing or not an array): the
 // step fails rather than guess, and nothing is written to GITHUB_OUTPUT.
 // Tests: .github/scripts/tests/factory-sweep.test.mjs
@@ -77,20 +80,26 @@ import { join } from "node:path";
 
 import { isMain } from "./diff.mjs";
 import { newestVerdict, wantsFixes } from "./factory-review.mjs";
-import { HANDOFF_REVIEWERS } from "./factory-rules.mjs";
+import {
+	classifyCommits,
+	compareIssues,
+	FACTORY_LABELS,
+	HANDOFF_REVIEWERS,
+	refusal,
+} from "./factory-rules.mjs";
 
 const DEFAULT_CAP = 4;
 const BOT = "sunny-factory[bot]";
+// The App's bot user, who authored and committed the retired workflow's commits (#715).
+const BOT_EMAIL = "355564973+sunny-factory[bot]@users.noreply.github.com";
 const REPO_URL = "https://api.github.com/repos/sssoto17/sunny-pastures";
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-const PRIORITIES = ["P0", "P1", "P2", "P3"];
-const SIZES = ["S", "M", "L"];
 // A routine run's claim goes stale after 3 hours (D7; admin, 28 Nov 2026, #710).
 const STALE_MS = 3 * 60 * 60 * 1000;
 // The gathered files, SWEEP_DIR/<name>.json.
 const FILES = ["items", "issues", "pulls", "closed", "refs", "reviews", "done"];
-// The factory:* states, least advanced first (#619).
-const STATES = ["ready", "working", "review", "failed"];
+// The factory:* states, least advanced first (#619): each label's name after `factory:`.
+const STATES = FACTORY_LABELS.map((name) => name.slice(name.indexOf(":") + 1));
+const [READY, WORKING, REVIEW, FAILED] = STATES;
 
 /**
  * The sweep's decision:
@@ -129,9 +138,9 @@ export const decideSweep = ({ enabled, maxOpenPrs, now = Date.now(), ...data }) 
 	}
 	const { open, lanes } = countOpen(data.pulls);
 	// D16: a factory:working claim still live after the reconcile is the run.
-	const held = [...states].find(([, s]) => s.to === "working");
+	const held = [...states].find(([, s]) => s.to === WORKING);
 	if (held) {
-		const reason = `#${held[0]} is at factory:working: a routine run is live`;
+		const reason = `#${held[0]} is at ${label(WORKING)}: a routine run is live`;
 		return { ...base, open, lanes, cap, reason };
 	}
 	const { fix, fixSkipped } = selectPrRun(data, states);
@@ -154,9 +163,35 @@ export const decideSweep = ({ enabled, maxOpenPrs, now = Date.now(), ...data }) 
 	return { ...counted, eligible, skipped, dispatch: first.number, reason, moves: working };
 };
 
+/**
+ * The open PRs with the marks decideSweep reads (ADR-0012, section 6; #657, #710, #781): of each PR
+ * sunny-factory[bot] opened, `commits[number]` holds every commit, every page, and factory-rules.mjs
+ * classifyCommits reads them: `factory` when all are the factory's (`own`), `factory_authored` when
+ * any is (`own` or `mixed`), and `head_date`, the head commit's committer date, on a `factory` PR
+ * only. Lanes open their PRs as sunny-factory[bot] too (#336), with commits of their own: `lane`.
+ * Any other PR gets neither mark. Throws on an App's PR with no commits list: never a guess.
+ */
+export function markPulls(pulls, commits) {
+	return pulls.map((pr) => {
+		if (pr.user?.login !== BOT)
+			return { ...pr, factory: false, factory_authored: false, head_date: null };
+		const list = commits[pr.number];
+		if (!Array.isArray(list)) throw new Error(`PR #${pr.number}'s commits weren't read`);
+		const kind = classifyCommits(list, { botEmail: BOT_EMAIL });
+		const head = list.find((c) => c.sha === pr.head?.sha);
+		const headDate = kind === "own" ? (head?.commit?.committer?.date ?? null) : null;
+		return {
+			...pr,
+			factory: kind === "own",
+			factory_authored: kind !== "lane",
+			head_date: headDate,
+		};
+	});
+}
+
 // The App's open PRs: the factory PRs (`open`, counted against the cap), any factory commit (the
-// Factory-Run trailer, or the bot user's; #710), a mixed one included (#657), and the lanes'
-// (`lanes`), none.
+// Factory-Run trailer, or the retired workflow's bot user's; #710), a mixed one included (#657),
+// and the lanes' (`lanes`), none.
 function countOpen(pulls) {
 	const app = pulls.filter((p) => p.user?.login === BOT);
 	const open = app.filter((p) => p.factory_authored === true).length;
@@ -167,7 +202,7 @@ function countOpen(pulls) {
 function claim(moves, states, issue, why) {
 	const from = states.get(issue)?.from ?? [];
 	const rest = moves.filter((m) => m.issue !== issue);
-	return [...rest, { issue, from, to: "working", why }];
+	return [...rest, { issue, from, to: WORKING, why }];
 }
 
 // The `<n>` of a `<n>-<slug>` branch, or null.
@@ -186,7 +221,7 @@ export function reconcile({ issues, pulls, closed, done = [] }, { now = Date.now
 	const moves = [];
 	const states = new Map();
 	for (const issue of issues.filter((i) => !i.pull_request)) {
-		const from = STATES.filter((s) => issue.labels?.some((l) => l.name === `factory:${s}`));
+		const from = STATES.filter((s) => issue.labels?.some((l) => l.name === label(s)));
 		if (from.length === 0) continue;
 		const kept = keptState(from);
 		const several = from.length > 1 ? [severalWhy(kept)] : [];
@@ -203,16 +238,17 @@ export function reconcile({ issues, pulls, closed, done = [] }, { now = Date.now
 // advanced, except that exactly factory:ready beside factory:failed is a retry and keeps ready
 // (admin, 23 Nov 2026, #628).
 function keptState(from) {
-	return isRetry(from) ? "ready" : from.at(-1);
+	return isRetry(from) ? READY : from.at(-1);
 }
 
 function isRetry(from) {
-	return from.length === 2 && from[0] === "ready" && from[1] === "failed";
+	return from.length === 2 && from[0] === READY && from[1] === FAILED;
 }
 
 function severalWhy(kept) {
-	if (kept === "ready") return "factory:ready beside factory:failed: a retry, kept factory:ready";
-	return `several factory:* labels: kept factory:${kept}`;
+	const ready = label(READY);
+	if (kept === READY) return `${ready} beside ${label(FAILED)}: a retry, kept ${ready}`;
+	return `several factory:* labels: kept ${label(kept)}`;
 }
 
 // Where one issue's kept factory:* state should be, and why it moves: `{ to, why: [] }`.
@@ -220,18 +256,18 @@ function settle(issue, kept, observed) {
 	const { pulls, closed } = observed;
 	const n = issue.number;
 	if (issue.state !== "open") return { to: null, why: [`the issue is ${issue.state}`] };
-	const ended = kept === "working" && runEnded(issue, observed);
+	const ended = kept === WORKING && runEnded(issue, observed);
 	if (ended) {
 		const pr = openPull(pulls, n);
-		if (pr) return { to: "review", why: [`${ended}; PR #${pr.number} is open`] };
-		return { to: "failed", why: [ended] };
+		if (pr) return { to: REVIEW, why: [`${ended}; PR #${pr.number} is open`] };
+		return { to: FAILED, why: [ended] };
 	}
-	if (kept !== "review" || openPull(pulls, n)) return { to: kept, why: [] };
+	if (kept !== REVIEW || openPull(pulls, n)) return { to: kept, why: [] };
 	// Only a closed PR it can see moves it: one past the newest 100 closed isn't read, so a merged
 	// one there mustn't read as a failure.
 	const last = newestClosed(closed, n);
 	if (!last || last.merged_at) return { to: kept, why: [] };
-	return { to: "failed", why: [`PR #${last.number} closed unmerged`] };
+	return { to: FAILED, why: [`PR #${last.number} closed unmerged`] };
 }
 
 // Why a factory:working issue's run is over, or null while it is live. The routine leaves no run
@@ -246,7 +282,7 @@ function runEnded(issue, { done, now }) {
 	const after = done.find((d) => Date.parse(d.created_at ?? "") > since);
 	if (after) return `the routine run ended (factory-done at ${after.created_at})`;
 	if (now - since < STALE_MS) return null;
-	return `stale: factory:working since ${issue.working_since}, over 3 h`;
+	return `stale: ${label(WORKING)} since ${issue.working_since}, over 3 h`;
 }
 
 function openPull(pulls, n) {
@@ -299,8 +335,8 @@ function routineRun(pr, mode, issues, states) {
 	const n = branchIssue(pr.head.ref);
 	// factory:review only: a working one is held above, and the gather reads no claim time for
 	// ready or failed, so the guard below couldn't see a run already had this head.
-	if (!n || states.get(n)?.to !== "review") {
-		return { why: "its branch names no open issue at factory:review to claim" };
+	if (!n || states.get(n)?.to !== REVIEW) {
+		return { why: `its branch names no open issue at ${label(REVIEW)} to claim` };
 	}
 	const pushed = Date.parse(pr.head_date ?? "");
 	if (Number.isNaN(pushed)) return { why: "its head's date wasn't read" };
@@ -335,7 +371,7 @@ function selectIssues(data, states) {
 		]),
 	);
 	const ready = data.issues.filter(
-		(i) => i.state === "open" && !i.pull_request && states.get(i.number)?.to === "ready",
+		(i) => i.state === "open" && !i.pull_request && states.get(i.number)?.to === READY,
 	);
 	const eligible = [];
 	const skipped = [];
@@ -346,57 +382,28 @@ function selectIssues(data, states) {
 		else eligible.push({ number: issue.number, priority, week, size });
 	}
 	const order = (e) => place.get(e.number)?.i ?? Infinity;
-	eligible.sort(
-		(a, b) =>
-			rank(a.priority) - rank(b.priority) ||
-			weekRank(a.week) - weekRank(b.week) ||
-			sizeRank(a.size) - sizeRank(b.size) ||
-			order(a) - order(b) ||
-			a.number - b.number,
-	);
+	eligible.sort((a, b) => compareIssues(a, b) || order(a) - order(b) || a.number - b.number);
 	skipped.sort((a, b) => a.number - b.number);
 	return { eligible, skipped };
 }
 
-// Why the sweep skips a factory:ready issue, or null when it is eligible: the gate's rules.
-function refusal(issue, { pulls, refs }) {
-	const n = issue.number;
-	if (!TRUSTED.has(issue.author_association)) {
-		return `opened by a ${issue.author_association}, not the owner or a collaborator`;
-	}
-	const blockedLabel = issue.labels?.find((l) => l.name.startsWith("blocked:"));
-	if (blockedLabel) return `carries ${blockedLabel.name}`;
-	const blockers = issue.blocked_by;
-	if (!Array.isArray(blockers)) return "its blockers weren't read";
-	if (blockers.length) return `blocked by ${blockers.map((b) => `#${b}`).join(", ")}`;
-	const pr = openPull(pulls, n);
-	if (pr) return `has PR #${pr.number} from a ${n}- branch`;
-	const ref = refs.find((r) => r.ref?.startsWith(`refs/heads/${n}-`));
-	if (ref) return `has the branch ${ref.ref.slice("refs/heads/".length)}`;
-	return null;
-}
-
-function rank(priority) {
-	const i = PRIORITIES.indexOf(priority);
-	return i === -1 ? PRIORITIES.length : i;
-}
-
-// The Week iteration's number ("Wk 6" is 6), earliest first; unset or another title last (D9).
-function weekRank(week) {
-	const m = /^Wk ([0-9]{1,3})$/.exec(week ?? "");
-	return m ? Number(m[1]) : Infinity;
-}
-
-// S, M, L, then unset (D9).
-function sizeRank(size) {
-	const i = SIZES.indexOf(size);
-	return i === -1 ? SIZES.length : i;
+// The factory:* label of a state (FACTORY_LABELS).
+function label(state) {
+	return FACTORY_LABELS[STATES.indexOf(state)];
 }
 
 function readArray(dir, name) {
 	const value = JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8"));
 	if (!Array.isArray(value)) throw new Error(`${name}.json isn't an array`);
 	return value;
+}
+
+// commits/<n>.json of each PR sunny-factory[bot] opened, by number.
+function readCommits(dir, pulls) {
+	const app = pulls.filter((p) => p.user?.login === BOT);
+	return Object.fromEntries(
+		app.map((p) => [p.number, readArray(join(dir, "commits"), `${p.number}`)]),
+	);
 }
 
 function summarise(d, enabled) {
@@ -452,7 +459,7 @@ export function readWake(env) {
 	if (event === "repository_dispatch" && env.SWEEP_ACTION === "factory-done") {
 		return { ...none, event: "factory-done" };
 	}
-	if (event === "issues" && env.SWEEP_LABEL === "factory:ready") {
+	if (event === "issues" && env.SWEEP_LABEL === label(READY)) {
 		return { ...none, event: "factory-ready", issue: whole(env.SWEEP_ISSUE) };
 	}
 	if (event !== "workflow_run") return none;
@@ -470,7 +477,7 @@ function whole(value) {
 function wakeLine({ event, pr, issue }) {
 	const lines = {
 		schedule: "the hourly schedule",
-		"factory-ready": `factory:ready on #${issue}`,
+		"factory-ready": `${label(READY)} on #${issue}`,
 		push: "a push to main",
 		"factory-done": "the routine's factory-done",
 		review: `changes requested on PR #${pr} (the review hand-off)`,
@@ -481,8 +488,8 @@ function wakeLine({ event, pr, issue }) {
 
 // One label move as the log and the summary show it: `#<n> <from> -> <to> (<why>)`.
 function labelLine({ issue, from, to, why }) {
-	const was = from.length ? from.map((s) => `factory:${s}`).join(", ") : "none";
-	return `#${issue} ${was} -> ${to ? `factory:${to}` : "none"} (${why})`;
+	const was = from.length ? from.map(label).join(", ") : "none";
+	return `#${issue} ${was} -> ${to ? label(to) : "none"} (${why})`;
 }
 
 const main = () => {
@@ -491,6 +498,7 @@ const main = () => {
 	const dir = env.SWEEP_DIR ?? "";
 	const read = (name) => (enabled === "true" ? readArray(dir, name) : null);
 	const files = Object.fromEntries(FILES.map((name) => [name, read(name)]));
+	if (files.pulls) files.pulls = markPulls(files.pulls, readCommits(dir, files.pulls));
 	const wake = readWake(env);
 	const d = {
 		...decideSweep({

@@ -17,14 +17,15 @@ chmod +x "$work/bin/gh"
 export PR_DRAFT_POLL=0 FAKE_WORKFLOW_SCRIPT
 FAKE_WORKFLOW_SCRIPT="$(cd "$(dirname "$script")/.." && pwd)/.github/scripts/open-pr.sh"
 
-reset() { # a PR per argument "<n>:<head>:<draft>", in a fake GitHub with no remote
+reset() { # a PR per argument "<n>:<head>:<draft>[:<author>]", in a fake GitHub with no remote
   rm -rf "$work/gh"
   mkdir -p "$work/gh/pulls" "$work/gh/runs"
-  local spec n head d
+  local spec n head d login
   for spec in "$@"; do
-    IFS=: read -r n head d <<<"$spec"
-    jq -n --argjson n "$n" --arg h "$head" --argjson d "$d" '{number: $n, state: "open", draft: $d,
-      node_id: "PR_\($n)", head: {ref: $h, sha: "x", repo: {full_name: "sssoto17/sunny-pastures"}},
+    IFS=: read -r n head d login <<<"$spec"
+    jq -n --argjson n "$n" --arg h "$head" --argjson d "$d" --arg l "${login:-sunny-factory[bot]}" \
+      '{number: $n, state: "open", draft: $d, user: {login: $l}, node_id: "PR_\($n)",
+      head: {ref: $h, sha: "x", repo: {full_name: "sssoto17/sunny-pastures"}},
       base: {ref: "main"}}' >"$work/gh/pulls/$n.json"
   done
 }
@@ -112,6 +113,42 @@ touch "$work/gh/run_pending"
 PR_DRAFT_TIMEOUT=0 run ready 41
 expect_code 1
 expect_err "the run: https://github.com/runs/"
+
+# --- a PR a person opened (--as-admin, #739): switched with the session's own credentials ---------
+# The App can't switch it (GitHub: "Resource not accessible by integration"), so it never reaches
+# the workflow. session_graphql: a local session, whose GraphQL isn't refused.
+reset 41:358-a:true 42:358-b:true:sssoto17
+touch "$work/gh/session_graphql"
+run ready 41 42
+expect_code 0
+expect_eq "both ready" "$(draft 41) $(draft 42)" "false false"
+expect_eq "only the App's PR sent to the workflow" "$(jq -r .client_payload.prs <<<"$(dispatches)")" 41
+expect_eq "#42 marked here, then #41 by the workflow" "$(cat "$work/gh/events")" \
+  $'marked 42 ready\nready 41\nmarked 41 ready'
+expect_err "pr-draft: #42 ready, with your own credentials"
+reset 42:358-b:false:sssoto17
+touch "$work/gh/session_graphql"
+run draft 42
+expect_code 0
+expect_eq "#42 a draft" "$(draft 42)" true
+expect_eq "no dispatch for a person's PR" "$(dispatches)" ""
+# GraphQL refused (a cloud session): exit 1, naming the command that marks it, and nothing sent
+reset 42:358-b:true:sssoto17 43:358-c:false:sssoto17
+run ready 42
+expect_code 1
+expect_err "GitHub refused to mark #42 ready with your credentials"
+expect_err "gh pr ready 42"
+expect_eq "#42 still a draft" "$(draft 42)" true
+expect_eq "nothing sent" "$(dispatches)" ""
+run draft 43
+expect_code 1
+expect_err "gh pr ready 43 --undo"
+# with an App PR in the same call: the App's still goes through, and the call still fails
+reset 41:358-a:true 42:358-b:true:sssoto17
+run ready 41 42
+expect_code 1
+expect_eq "#41 ready by the workflow, #42 still a draft" "$(draft 41) $(draft 42)" "false true"
+expect_err "gh pr ready 42"
 
 # --- a PR GitHub can't find: refused before anything is sent ------------------------------------
 reset
