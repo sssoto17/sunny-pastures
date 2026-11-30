@@ -8,10 +8,12 @@
 #   - each unresolved review thread with a comment of theirs, with their comments only.
 # Every other account's review, thread or comment is never printed: the repo is public, so a third
 # account's text is data, never a finding. Issue comments on the PR aren't read.
-# The last round is the PR's newest commit carrying `Factory-Run: revise <PR>` (ADR-0012, section
-# 6), by its committer date: a review or a comment after it is new. Its commit, not a marker the run
-# writes at its end, so a review that lands while a round runs is read by the next one. With no
-# such commit, everything since the PR opened is new.
+# The last round is the one that made the PR's newest commit carrying `Factory-Run: revise <PR>`
+# (ADR-0012, section 6), and it started when the sweep claimed it: the issue's newest
+# `factory:working` label before that commit's committer date. A review or comment after the claim
+# is new, so one that landed while that round ran is read again by this one rather than lost.
+# With no claim read (a manual fire), the commit's date stands in. With no such commit, everything
+# since the PR opened is new.
 # The round: the line `CI fix rounds: <k> of 2` in the `**Factory plan**` comment (plan-comment.sh,
 # by the owner, a member or a collaborator) on the PR's issue, its branch's <N>; none reads as 0.
 # The run writes k+1 there once its round is pushed. That line is the one counter (D7): the sweep
@@ -56,15 +58,23 @@ reviews=$(read_all "pulls/$pr/reviews?per_page=100" '{id, user: .user.login, sta
   refuse "can't read PR #$pr's reviews"
 comments=$(read_all "pulls/$pr/comments?per_page=100" '{id, user: .user.login, body, created_at}') ||
   refuse "can't read PR #$pr's review comments"
-# Thread resolution isn't in REST's review comments; the cloud proxy serves it here.
+# Thread resolution isn't in REST's review comments; the cloud proxy serves it here
+# (docs/agents/github-rest.md, "The proxy's own routes"; #711).
 threads=$(gh api "$P/pulls/$pr/ccr/review_threads" --jq '[.[] | {resolved, outdated, path, line, comment_ids}]') ||
   refuse "can't read PR #$pr's review threads"
 plans=$(read_all "issues/$n/comments?per_page=100" 'select((.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
   and (.body | startswith("**Factory plan**"))) | {body}') || refuse "can't read issue #$n's comments"
 
+claims=$(read_all "issues/$n/events?per_page=100" 'select(.event == "labeled"
+  and .label.name == "factory:working") | {at: .created_at}') || refuse "can't read issue #$n's events"
+
 last=$(jq -r --arg pr "$pr" '[.[] | select(.message | test("(^|\n)Factory-Run: revise \($pr)(\n|$)"))]
   | max_by(.date) // empty | "\(.date) \(.sha[0:7])"' <<<"$commits") || refuse "can't read the last round"
-since=${last%% *}
+since=''
+if [[ -n $last ]]; then
+  since=$(jq -r --arg at "${last%% *}" '[.[].at | select(fromdateiso8601 < ($at | fromdateiso8601))]
+    | max // $at' <<<"$claims") || refuse "can't read the last round's claim"
+fi
 rounds=$(jq -r 'first.body // "" | [match("(?m)^CI fix rounds: ([0-9]+) of [0-9]+$").captures[0].string] | first // "0"' \
   <<<"$plans") || refuse "can't read the round count in #$n's plan comment"
 
@@ -88,7 +98,7 @@ count=$(grep -c '^[0-9][0-9]*\. ' <<<"$list")
 
 echo "PR #$pr, branch $branch, issue #$n: CI fix rounds so far: $rounds of $MAX_ROUNDS"
 if [[ -n $since ]]; then
-  echo "Findings by sunny-reviewer[bot] and sssoto17 since the last round (${last#* } at $since):"
+  echo "Findings by sunny-reviewer[bot] and sssoto17 since the last round (${last#* }, started $since):"
 else
   echo "Findings by sunny-reviewer[bot] and sssoto17 since the PR opened (no round yet):"
 fi

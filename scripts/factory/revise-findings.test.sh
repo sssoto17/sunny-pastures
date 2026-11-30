@@ -51,6 +51,12 @@ J
  {"resolved":true,"outdated":false,"path":"scripts/c.sh","line":1,"comment_ids":[14]},
  {"resolved":false,"outdated":false,"path":"scripts/d.sh","line":null,"comment_ids":[15]}]
 J
+  cat >"$st/get/$R/issues/723/events" <<'J'
+[{"event":"labeled","label":{"name":"factory:working"},"created_at":"2026-11-30T09:00:00Z"},
+ {"event":"labeled","label":{"name":"factory:review"},"created_at":"2026-11-30T11:40:00Z"},
+ {"event":"labeled","label":{"name":"factory:working"},"created_at":"2026-11-30T11:50:00Z"},
+ {"event":"labeled","label":{"name":"factory:working"},"created_at":"2026-11-30T13:30:00Z"}]
+J
   plan '**Factory plan**\n\n- [x] one\n\nCI fix rounds: 1 of 2' OWNER
 }
 plan() { # body author
@@ -89,10 +95,23 @@ check 'round 2: nothing from before the last round' lacks 'OLD-FINDING'
 check 'round 2: an old thread stays out' lacks 'OLD-THREAD'
 check 'round 2: a resolved thread stays out' lacks 'RESOLVED-THREAD'
 check 'round 2: a dismissed review stays out' lacks 'DISMISSED-TEXT'
-check 'round 2: names the last round by its revise commit, not the merge' has '(bbbbbbb at 2026-11-30T12:00:00Z)'
+check 'round 2: names the last round by its revise commit and its claim' has '(bbbbbbb, started 2026-11-30T11:50:00Z)'
 check 'round 2: the first finding is the earlier one' grep -q '^1\. review 3, sunny-reviewer\[bot\], CHANGES_REQUESTED' <<<"$out"
 check 'round 2: the count read from the trusted plan comment' has 'CI fix rounds so far: 1 of 2'
 check 'round 2: wrote nothing' test ! -e "$st/writes"
+
+# --- a review that landed while round 1 ran, after its claim and before its commit, is still read
+reset
+jq '. + [{"id":6,"user":{"login":"sssoto17"},"state":"CHANGES_REQUESTED","body":"MID-ROUND","submitted_at":"2026-11-30T11:55:00Z"}]' \
+  "$st/get/$R/pulls/801/reviews" >"$work/r" && mv "$work/r" "$st/get/$R/pulls/801/reviews"
+run 801
+check 'mid-round review: read by the next round' has 'MID-ROUND'
+check 'mid-round review: counted' test "$last" == 'revise-findings: 3 findings for CI fix round 2 of 2'
+# With no claim read (a manual fire), the commit's date stands in.
+echo '[]' >"$st/get/$R/issues/723/events"
+run 801
+check 'no claim: since the commit' has '(bbbbbbb, started 2026-11-30T12:00:00Z)'
+check 'no claim: the mid-round review is before it' lacks 'MID-ROUND'
 
 # --- round 1: no revise commit yet, so everything trusted counts, old threads included ----------
 reset
