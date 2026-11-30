@@ -41,7 +41,7 @@
 #    $CLAUDE_PROJECT_DIR expanded. Also refused: a relative target after a `cd` that may not have
 #    run; a target behind any other variable or a substitution (`$D/hooks/x`, `$(…)`, backticks;
 #    #748), except `$TMPDIR` followed by plain path characters with no `..`, when the command's
-#    text, quotes removed and `$TMPDIR` taken out, holds no other `$`, backtick or brace, never
+#    text, quotes removed and `$TMPDIR` taken out, holds no other `$`, backtick, brace or glob, never
 #    names TMPDIR, and runs no builtin that sets variables or runs code by name (`eval`,
 #    `declare`, `export`, `read`, `printf -v`, `.`, `trap` …); a brace pattern; a
 #    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
@@ -268,8 +268,8 @@ check_write() {
 # Is word $1, a write target behind a variable or a substitution, plainly outside every work tree
 # of the repo (#748)? Only `$TMPDIR` (or `${TMPDIR}`) followed by plain path text with no `..`, in
 # a command whose whole text, every `$TMPDIR` taken out and quotes removed, holds no other `$`,
-# backtick or brace (so nothing in it is built at run time: no name, no command, no value), never
-# names TMPDIR (`T""MPDIR=x` names it once quotes go) and runs no builtin that sets variables or
+# backtick, brace or glob (so nothing in it is built at run time: no name, no command, no value),
+# never names TMPDIR (`T""MPDIR=x` names it once quotes go) and runs no builtin that sets variables or
 # runs code by name (`declare`, `read`, `printf -v`, `.`, `trap` …), child shells' text included. A
 # fixed folder outside the repo before a variable isn't enough: the value can climb out of it with
 # a `..` the text never shows (`x=.; … /var/tmp/$x$x/…`). Each condition answers a bypass the
@@ -278,10 +278,13 @@ variable_elsewhere() {
   local w=$1 rest
   [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/[A-Za-z0-9_.,:@+=/-]*)?$ && $w != *..* ]] || return 1
   local braced='${TMPDIR}' plain='$TMPDIR'
-  rest=${command//"$braced"/}
+  # A backslash-newline joins two lines into one word (`TMP\<newline>DIR=x`).
+  rest=${command//$'\\\n'/}
+  rest=${rest//"$braced"/}
   rest=${rest//"$plain"/}
   rest=${rest//[\"\'\\]/}
-  local built='*[$`{}]*'
+  # A glob, like a brace, can spell a command name (`ev?l`).
+  local built='*[$`{}*?[]*'
   # shellcheck disable=SC2053 # $built is a pattern
   [[ $rest != $built && $rest != *TMPDIR* ]] || return 1
   local setters='eval|declare|typeset|export|local|readonly|read|mapfile|readarray|source|trap|let'
