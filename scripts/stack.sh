@@ -459,7 +459,11 @@ cmd_status() {
   gh api "$P/stacks/$s" --jq '"stack #\(.number) on \(.base.ref) (\(if .open then "open" else "closed" end))"'
   local parts=() line
   while IFS= read -r line; do parts+=("$line"); done < <(stack_parts "$s")
-  local i num state head sha merged base draft reviews checks loc sync
+  local i num state head sha merged base draft reviews runs checks loc sync required
+  # The checks main's rulesets require (#483), read once: the merge into main is what they gate.
+  required=$(gh api --paginate "$P/rules/branches/main?per_page=100" \
+    --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context') ||
+    die 1 "could not read main's required checks"
   for i in "${!parts[@]}"; do
     read -r num state head sha merged <<<"${parts[i]}"
     if [[ $state != open ]]; then
@@ -475,14 +479,22 @@ cmd_status() {
       | if ($ok | length) == 0 and ($no | length) == 0 then "no approval"
         else ([if ($ok | length) > 0 then "approved by " + ($ok | join(", ")) else empty end,
                if ($no | length) > 0 then "changes requested by " + ($no | join(", ")) else empty end] | join("; ")) end')
-    # One run per check name: two events on one push can leave a cancelled twin beside the real
-    # run, so a cancelled run counts only when no other run of that name exists.
-    checks=$(gh api "$P/commits/$sha/check-runs?per_page=100" --jq '
-      [.check_runs | group_by(.name)[] | sort_by(.id) | (map(select(.conclusion != "cancelled")) | last) // last] as $r
-      | ([$r[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral"))] | length) as $ok
+    # Every run on the head, paged (#483): two events on one head leave twins, and the ruleset
+    # counts each. A required check is failing when any of its runs failed or was cancelled, so a
+    # later passing twin covers neither; pending while one still runs. Any other check keeps its
+    # latest run that wasn't cancelled. A re-run replaces its own run in this list.
+    runs=$(gh api --paginate "$P/commits/$sha/check-runs?per_page=100" \
+      --jq '.check_runs[] | {id, name, status, conclusion} | @json')
+    checks=$(jq -rs --arg req "$required" '
+      ($req | split("\n")) as $required
+      | def ok: .status == "completed" and (.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral");
+      [group_by(.name)[] | sort_by(.id)
+        | if (.[0].name | IN($required[])) then (map(select(.status == "completed" and (ok | not))) | last) // (map(select(.status != "completed")) | last) // last
+          else (map(select(.conclusion != "cancelled")) | last) // last end] as $r
+      | ([$r[] | select(ok)] | length) as $ok
       | ([$r[] | select(.status != "completed")] | length) as $wait
-      | [$r[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name] as $bad
-      | "\($ok) passing" + (if $wait > 0 then ", \($wait) pending" else "" end) + (if ($bad | length) > 0 then ", failing: " + ($bad | join(", ")) else "" end)')
+      | [$r[] | select(.status == "completed" and (ok | not)) | .name] as $bad
+      | "\($ok) passing" + (if $wait > 0 then ", \($wait) pending" else "" end) + (if ($bad | length) > 0 then ", failing: " + ($bad | join(", ")) else "" end)' <<<"$runs")
     loc=$(git rev-parse -q --verify "refs/heads/$head" || true)
     if [[ -z $loc ]]; then sync="no local branch"
     elif [[ $loc == "$sha" ]]; then sync="local in sync"

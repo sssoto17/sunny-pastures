@@ -79,9 +79,10 @@ move    one move: scripts/issue-fields.sh <issue> --status <Status> --from <list
         `scripts/issue-fields.sh <issue> --status <Status>`; never for an issue carrying
         `triage`, one off the Project, or one in Done.
 
-Checks are green when every check run on the head (the latest of each name) passed, skipped or
-was neutral and every commit status passed, leaving out `guard / code-owned` (red on a held PR until
-the admin removes `review:admin` on its head, #565) and this workflow's own `board / ...` jobs. Any failure, time-out or start-up failure is red; anything still
+Checks are green when every check run on the head passed, skipped or was neutral (for a check
+main doesn't require, the latest run of its name) and every commit status passed, leaving out
+`guard / code-owned` (red on a held PR until the admin removes `review:admin` on its head, #565)
+and this workflow's own `board / ...` jobs. Any failure, time-out or start-up failure is red; anything still
 running, cancelled or stale, or no check at all, is pending.
 
 Exit codes: 0 done (nothing to move is done too), 1 a gh call or a move failed, 2 bad arguments.
@@ -114,18 +115,30 @@ closing() { # pr -> issue numbers, one a line
 
 # green, red or pending for a head commit (see usage).
 checks() { # sha
-  local runs statuses
+  local runs statuses required
+  # The checks main's rulesets require (#483): the merge into main is what they gate.
+  required=$(gh api --paginate "$R/rules/branches/main?per_page=100" \
+    --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context') ||
+    die 1 "could not read main's required checks"
   runs=$(gh api --paginate "$R/commits/$1/check-runs?per_page=100" \
     --jq '.check_runs[] | [.id, .status, (.conclusion // "-"), .name] | @tsv') ||
     die 1 "could not read the check runs of $1"
   statuses=$(gh api --paginate "$R/commits/$1/status?per_page=100" --jq '.statuses[] | [.state, .context] | @tsv') ||
     die 1 "could not read the commit statuses of $1"
   {
-    # The latest run of each name: a re-run or a newer event's run replaces the older one.
-    awk -F'\t' 'NF >= 4 && $4 != "guard / code-owned" && $4 !~ /^board \// {
-        if (!($4 in id) || $1 + 0 > id[$4] + 0) { id[$4] = $1; st[$4] = $2; co[$4] = $3 }
+    # A required check counts every run on the head, as the ruleset does (#483): two events on one
+    # head leave twins, so its worst run decides (red, then anything not green, then green) and a
+    # later passing twin covers neither a failed nor a cancelled one. Any other check counts its
+    # latest run. A re-run replaces its own run in GitHub's list.
+    REQUIRED=$required awk -F'\t' '
+      function rank(v) { return v ~ /^(failure|timed_out|action_required|startup_failure)$/ ? 3 : v ~ /^(success|neutral|skipped)$/ ? 1 : 2 }
+      BEGIN { k = split(ENVIRON["REQUIRED"], r, "\n"); for (i = 1; i <= k; i++) if (r[i] != "") need[r[i]] = 1 }
+      NF >= 4 && $4 != "guard / code-owned" && $4 !~ /^board \// {
+        v = ($2 == "completed" ? $3 : "running")
+        if ($4 in need) { if (!($4 in worst) || rank(v) > rank(worst[$4])) worst[$4] = v; next }
+        if (!($4 in id) || $1 + 0 > id[$4] + 0) { id[$4] = $1; co[$4] = v }
       }
-      END { for (n in id) print (st[n] == "completed" ? co[n] : "running") }' <<<"$runs"
+      END { for (n in worst) print worst[n]; for (n in co) print co[n] }' <<<"$runs"
     awk -F'\t' 'NF >= 2 { print "status-" $1 }' <<<"$statuses"
   } | awk '
     /^(success|neutral|skipped|status-success)$/ { green++; next }

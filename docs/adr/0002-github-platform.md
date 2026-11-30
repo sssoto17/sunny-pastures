@@ -888,7 +888,7 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    satisfies a required check whose source is GitHub Actions, and updating it in place changes the
    merge box. Rejected: concurrency keyed by head and event (twins both report, and which one the
    gate reads is #379's open question), and a sweep that re-runs cancelled runs (treats the
-   symptom). `pr-body.yml` keeps #483. **What #565's throwaway PRs found (23 Nov 2026; #629, #630;
+   symptom). `pr-body.yml`: see #483. **What #565's throwaway PRs found (23 Nov 2026; #629, #630;
    admin to approve in #565's PR):** a check run written through the Checks API with an Actions
    token lands in the commit's oldest GitHub Actions check suite, whichever workflow that is. So (a)
    the record's check suite and workflow run don't say who wrote it, and the guard proves provenance
@@ -1121,7 +1121,46 @@ re-ran their checks. That kept ruleset `main` at 0 approvals with last-push appr
   raised, not that their runs exist. With the gate, that late run reads the PR as ready and runs in
   full, so the newest suite holds checks that ran. **The residual** is #313's twin race: two runs
   created in the same instant, where the cancelled one lands in the newer suite. It fails closed:
-  the merge box shows cancelled checks and blocks, and a re-run clears it.
+  the merge box shows cancelled checks and blocks, and a re-run clears it. Superseded by #483
+  (below).
+- **No twin of a required check cancels another** (#483; admin, 30 Nov 2026). The ruleset counts
+  every run of a required check on the head, a cancelled one included, while `gh pr checks` shows
+  one result a name: on #478 (head 91998cb, 21 Nov) `gh pr checks --required` was green and the
+  merge refused with "2 of 15 required status checks are cancelled", until the admin re-ran
+  run 44964214553. So `ci`, `security` and `pr-body` key their group by PR number, head SHA and
+  event action (`github.sha` and `push` on a push to `main`), with no `cancel-in-progress`. Two
+  events on one head (a fix push and a body edit, a late `synchronize` beside the ready run) fall in
+  groups of their own and both report. A newer head never cancels an older head's run: none of the
+  three lets a newer head replace a pending run, so an older head's run costs in full. Two events
+  with one action on one head (`stack.sh update`'s double `synchronize`) share a group and run one
+  after the other. **The residual:** GitHub keeps one pending run a group, so a third such event
+  while one runs and one waits cancels the waiting one; a re-run clears it (`gh run rerun <id>`).
+  `review.yml` writes no required check (approval is the reviewer App's review), so its job-level
+  group keeps `cancel-in-progress`; `acceptance-guard.yml` has no group; `guard / code-owned` is
+  below.
+  - **Why `pr-body` ran twice a head.** On #478's head, at 23:56:41Z, `pr-body` and
+    `acceptance-guard` ran twice and `ci` and `security` once: only the first two have `edited` in
+    their types, so the twin is `synchronize` + `edited`. `/implement` edits the PR body just before
+    each fix push (`.agents/skills/implement/SKILL.md`), so the two events land together. `edited`
+    stays: a body edit with no push must be judged too, and its run can't know a push will follow.
+    Both runs now report.
+  - **"Mergeable" reads every run.** `scripts/stack.sh status` and `scripts/board-status.sh` read
+    every check run on the head (`commits/<sha>/check-runs`, paged) and `main`'s required checks
+    (`rules/branches/main`). A required check with any failed run on the head is red, and one with a
+    cancelled run isn't green, so a later passing twin covers neither (admin, 30 Nov 2026). A check
+    `main` doesn't require keeps its latest run (in `stack.sh`, its latest that wasn't cancelled). A
+    re-run replaces its own run in GitHub's list (the default `filter=latest`), so the admin's
+    re-run clears a cancelled twin there as in the merge box. No script under `scripts/factory/` and
+    not the sweep reads checks: they read `mergeable` (conflicts) only. **A failed `guard / pr-body`
+    needs a new head** (#821's review; admin to confirm there): the run judges the body its payload
+    carries, so `gh run rerun` replays the old body and fails again, and a fixing body edit adds a
+    passing twin beside the failed run without replacing it. Fix the body, then push (a new commit;
+    never an amend or force-push on a PR branch): the new head's runs read the fixed body.
+  - **`guard / code-owned`** (criterion 3): confirmed from `code-owned.yml` that #565's design
+    holds. The job is named `code-owned (run)`, and the script writes `guard / code-owned` through
+    the Checks API (and a commit status of the same name), so a cancelled run leaves a cancelled
+    `code-owned (run)`, which isn't required, and the next run in the PR's group writes the verdict.
+    No change.
 - **`guard / code-owned` runs on reviews only** (#379; admin, 19 Nov 2026). _Historical: since #565
   it runs on `pull_request_target` only ("Solo-admin approvals", area 2)._ It ran on `pull_request`
   and on `pull_request_review`, and on PR #377 the admin's approval didn't unblock the merge: the

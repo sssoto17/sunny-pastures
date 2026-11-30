@@ -693,5 +693,29 @@ expect_no_call "-X PATCH"
 # no merge, ever: the script has no command that merges, and no call to a merge endpoint
 assert "no merge endpoint in the script" bash -c "! grep -qE '/merge|unstack' '$script'"
 
+# #483: a required check with any failed or cancelled run on the head is failing, even beside a
+# later passing twin; a check the ruleset doesn't require keeps its latest run that wasn't cancelled.
+printf '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"ci / test"},{"context":"guard / pr-body"},{"context":"ci / lint"}]}},{"type":"deletion"}]' \
+  >"$work/gh/rules_main.json"
+printf '{"total_count":7,"check_runs":[{"id":4,"name":"ci / test","status":"completed","conclusion":"success"},{"id":3,"name":"ci / test","status":"completed","conclusion":"cancelled"},{"id":5,"name":"guard / pr-body","status":"completed","conclusion":"failure"},{"id":6,"name":"guard / pr-body","status":"completed","conclusion":"success"},{"id":9,"name":"ci / lint","status":"completed","conclusion":"success"},{"id":7,"name":"review","status":"completed","conclusion":"cancelled"},{"id":8,"name":"review","status":"completed","conclusion":"success"}]}' \
+  >"$work/gh/checks_$(git -C "$repo" rev-parse 7-p1).json"
+case_ status 401
+expect_code 0
+expect_out "1/2 #400"
+expect_out "2 passing, failing: ci / test, guard / pr-body;"
+expect_call "repos/sssoto17/sunny-pastures/rules/branches/main?per_page=100"
+expect_call "--paginate"
+# Every run of a required check passed, one still running: pending, not failing.
+printf '{"total_count":3,"check_runs":[{"id":4,"name":"ci / test","status":"completed","conclusion":"success"},{"id":5,"name":"ci / test","status":"in_progress","conclusion":null},{"id":6,"name":"guard / pr-body","status":"completed","conclusion":"success"}]}' \
+  >"$work/gh/checks_$(git -C "$repo" rev-parse 7-p1).json"
+case_ status 401
+expect_out "1 passing, 1 pending;"
+# A failed read of the ruleset fails the command, rather than reading every check as optional.
+echo "gh: Server Error (HTTP 502)" >"$work/gh/fail_GET_repos_sssoto17_sunny-pastures_rules_branches_main"
+case_ status 401
+expect_code 1
+expect_err "main's required checks"
+rm -f "$work/gh/fail_GET_repos_sssoto17_sunny-pastures_rules_branches_main" "$work/gh/rules_main.json"
+
 echo "stack.test.sh: $pass passed, $fail failed"
 ((fail == 0))
