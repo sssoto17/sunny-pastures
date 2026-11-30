@@ -38,8 +38,8 @@ test.describe("the prediction (BASE-05)", () => {
 		for (let i = 0; i < warmUpTaps; i += 1) await tapper.tapNext();
 
 		// One automatic re-measure with a full new set, never more (CONSTRAINTS.md, "Timing checks").
-		const sets = [await measureSet(tapper)];
-		if (median(sets[0] ?? []) > budgetMs) sets.push(await measureSet(tapper));
+		const sets = [await measureSet(tapper, 1)];
+		if (median(sets[0] ?? []) > budgetMs) sets.push(await measureSet(tapper, 2));
 
 		await reportSets(testInfo, sets);
 		const medians = sets.map(median);
@@ -47,6 +47,45 @@ test.describe("the prediction (BASE-05)", () => {
 			medians.some((value) => value <= budgetMs),
 			`every median over ${String(budgetMs)} ms: ${medians.join(", ")}`,
 		).toBe(true);
+	});
+});
+
+// The checks that keep a bad measurement from passing (#810 review): no page, so no browser opens.
+test.describe("a measured set", () => {
+	const valid = Array.from({ length: measuredTaps }, (_, i) => 20 + i);
+
+	test("passes with the expected count of finite times ≥ 0", () => {
+		expect(() => {
+			assertValidSet(valid, 1);
+		}).not.toThrow();
+	});
+
+	test("fails when it is empty", () => {
+		expect(() => {
+			assertValidSet([], 1);
+		}).toThrow("BASE-05 set 1 has 0 samples, expected 10.");
+	});
+
+	test("fails when it is short", () => {
+		expect(() => {
+			assertValidSet(valid.slice(1), 2);
+		}).toThrow("BASE-05 set 2 has 9 samples, expected 10.");
+	});
+
+	test("fails on a NaN sample, naming it", () => {
+		const samples = valid.with(3, Number.NaN);
+		expect(() => {
+			assertValidSet(samples, 1);
+		}).toThrow("BASE-05 set 1, sample 4: NaN ms is not a finite time ≥ 0.");
+	});
+
+	test("fails on a negative or infinite sample, naming it", () => {
+		expect(() => {
+			assertValidSet(valid.with(0, -0.5), 1);
+		}).toThrow("BASE-05 set 1, sample 1: -0.5 ms is not a finite time ≥ 0.");
+		expect(() => {
+			assertValidSet(valid.with(9, Number.POSITIVE_INFINITY), 1);
+		}).toThrow("BASE-05 set 1, sample 10: Infinity ms is not a finite time ≥ 0.");
 	});
 });
 
@@ -198,10 +237,32 @@ async function openPopover(page: Page, label: string): Promise<Locator> {
 	return dialog;
 }
 
-async function measureSet(tapper: { tapNext(): Promise<number> }): Promise<number[]> {
+/** Measures the run's `set`th set of taps; throws unless every sample is a valid time. */
+async function measureSet(tapper: { tapNext(): Promise<number> }, set: number): Promise<number[]> {
 	const samples: number[] = [];
 	for (let i = 0; i < measuredTaps; i += 1) samples.push(await tapper.tapNext());
+	assertValidSet(samples, set);
 	return samples;
+}
+
+/**
+ * Throws unless `samples` holds exactly `measuredTaps` finite times ≥ 0 (#810 review). Without it
+ * a missing set or a NaN gives a NaN median, which no `>` comparison catches, and a negative time
+ * (an engine whose `event.timeStamp` doesn't share `performance.now()`'s origin) would pass.
+ */
+function assertValidSet(samples: readonly number[], set: number): void {
+	if (samples.length !== measuredTaps) {
+		throw new Error(
+			`BASE-05 set ${String(set)} has ${String(samples.length)} samples, expected ${String(measuredTaps)}.`,
+		);
+	}
+
+	const bad = samples.findIndex((value) => !Number.isFinite(value) || value < 0);
+	if (bad === -1) return;
+
+	throw new Error(
+		`BASE-05 set ${String(set)}, sample ${String(bad + 1)}: ${String(samples[bad])} ms is not a finite time ≥ 0.`,
+	);
 }
 
 /** The median; the mean of the middle two for an even count. */
