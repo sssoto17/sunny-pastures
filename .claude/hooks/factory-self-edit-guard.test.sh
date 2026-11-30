@@ -263,7 +263,7 @@ bash_tool deny 'echo x > "$TMPDIR/x$(echo y)"' 'behind a variable'
 bash_tool allow 'echo x > "$TMPDIR/x"'
 bash_tool allow 'echo x > ${TMPDIR}/plan/x.md'
 bash_tool allow 'cp apps/web/src/page.tsx "$TMPDIR/"'
-bash_tool deny 'f=605; echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-$f.md"' 'may set it'
+bash_tool deny 'f=605; echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-$f.md"' 'behind a variable'
 bash_tool allow 'echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-605.md"'
 bash_tool allow 'echo x > /var/tmp/factory-605.log'
 # After a leading variable the guard expands (#748 spec review).
@@ -287,13 +287,21 @@ bash_tool deny 'x=TMP; declare "${x}DIR=.claude"; echo x > $TMPDIR/hooks/a' 'beh
 bash_tool deny 'read -r TMP"DIR" < /tmp/x; echo x > $TMPDIR/hooks/a' 'behind a variable'
 bash_tool deny 'printf -v "TMP""DIR" .claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
 bash_tool allow 'printf x > "$TMPDIR/plan-605.md"'
-# Nor in a command that may set it: an assignment anywhere, `env`, or a command name built from an
-# expansion, even after the write (a loop runs it again).
+# Nor in a command with anything else built at run time (another `$`, a backtick, a brace), or a
+# builtin that sets variables or runs code by name, child shells' text included, wherever it
+# stands (a loop runs a later statement first; #748 security reviews).
 bash_tool deny 'c=decl; ${c}are TMP=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
-bash_tool deny 'echo x > $TMPDIR/hooks/a; c=x' 'may set it'
-bash_tool deny 'for i in 1 2; do echo x > $TMPDIR/hooks/a; $c TMP=1; done' 'may set it'
-bash_tool deny 'env X=1 sh -c : ; echo x > $TMPDIR/a' 'may set it'
-bash_tool deny '`echo decl`are TMP=x; echo x > $TMPDIR/a' 'may set it'
+bash_tool deny 'for i in 1 2; do echo x > $TMPDIR/hooks/a; $c TMP=1; done' 'behind a variable'
+bash_tool deny '`echo decl`are TMP=x; echo x > $TMPDIR/a' 'behind a variable'
+bash_tool deny '{dec,}lare TMP{DIR,}=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'echo $"x" > $TMPDIR/a' 'behind a variable'
+bash_tool deny '. /tmp/set-tmpdir.sh; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'trap : EXIT; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny "bash -c 'source /tmp/x; echo x > \$TMPDIR/hooks/a'" 'behind a variable'
+bash_tool deny "sh -c 'export TMP\"DIR\"=.claude'; echo x > \$TMPDIR/a" 'behind a variable'
+bash_tool allow 'x=1; echo x > $TMPDIR/a'
+bash_tool allow 'pnpm test > "$TMPDIR/test.log" 2>&1'
+bash_tool allow 'ls ./apps > "$TMPDIR/ls.txt"'
 # A `..` elsewhere in the command is no part of the target: it passes.
 bash_tool allow 'git log origin/main..HEAD > "$TMPDIR/log.txt"'
 bash_tool allow 'echo x > "$TMPDIR/x"; ls ..'
