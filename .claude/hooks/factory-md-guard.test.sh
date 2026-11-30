@@ -5,11 +5,11 @@
 # the guard in a factory run (FACTORY_RUN=1). The guard refuses such a command when it holds a
 # backtick, `$(` or `<(` (ADR-0012, D13), so a reason, question or body goes in a file (#767); an
 # edit to factory.md that types one inline would be refused at run time, and the run would never
-# send factory-done. Read as commands: each line of a ```bash block, and each inline code span that
-# starts with `scripts/factory/<script>` or `node <path>/factory-route.mjs`, with its placeholders
-# (`<N>`, `<file>` …) filled in from the table below; a placeholder not in the table fails the test,
-# so a new one gets a value. The fixture fixtures/factory-md-inline-reason.md shows the test fails
-# when factory.md gains an inline reason with a backtick or `$(`.
+# send factory-done. Read as commands (commands() below): the lines of fenced blocks and the inline
+# code spans that name a scripts/factory script or the route CLI, with their placeholders (`<N>`,
+# `<file>` …) filled in from the table below; a placeholder not in the table fails the test, so a
+# new one gets a value. The fixture fixtures/factory-md-inline-reason.md shows the test fails when
+# factory.md gains an inline reason with a backtick or `$(`, in a fence or in prose.
 # Run: bash .claude/hooks/factory-md-guard.test.sh
 set -uo pipefail
 
@@ -42,20 +42,50 @@ declare -A fill=(
 )
 
 # Print each command markdown file $1 prescribes, one per line as `<fence|span><TAB><command>`,
-# placeholders as written.
+# placeholders as written. A fenced block of any language (or none) counts: in a shell fence
+# (bash, sh, shell, zsh, console) every line, elsewhere each line that names a script; a line
+# ending in `\` joins the next. An inline span counts when it names a scripts/factory script or the
+# route CLI anywhere in it (`bash scripts/factory/x.sh`, `FOO=1 …`), whatever its backtick run
+# (``a `b` c`` included, the one way prose carries a backtick). Spans may wrap across lines.
 commands() {
   awk '
-    /^[[:space:]]*```bash[[:space:]]*$/ { fence = 1; next }
-    /^[[:space:]]*```/ { if (fence) { fence = 0; next } }
-    fence { sub(/^[[:space:]]+/, ""); if ($0 != "" && $0 !~ /^#/) print "fence\t" $0; next }
+    function names(s) { return s ~ /scripts\/factory\/[A-Za-z0-9_.-]+|factory-route\.mjs [a-z]/ }
+    /^[[:space:]]*```/ {
+      if (fence) { fence = 0; next }
+      fence = 1
+      shell = $0 ~ /^[[:space:]]*```(bash|sh|shell|zsh|console)[[:space:]]*$/
+      next
+    }
+    fence {
+      line = $0
+      sub(/^[[:space:]]+/, "", line)
+      if (line ~ /\\$/) { held = held substr(line, 1, length(line) - 1) " "; next }
+      line = held line
+      held = ""
+      if (line != "" && line !~ /^#/ && (shell || names(line))) print "fence\t" line
+      next
+    }
     { prose = prose " " $0 }
     END {
-      # Inline spans may wrap across lines: read the prose as one line.
-      while (match(prose, /`[^`]*`/)) {
-        span = substr(prose, RSTART + 1, RLENGTH - 2)
+      while (match(prose, /`+/)) {
+        tick = substr(prose, RSTART, RLENGTH)
         prose = substr(prose, RSTART + RLENGTH)
+        # The span ends at the next run of exactly as many backticks.
+        end = 0
+        rest = prose
+        while (match(rest, /`+/)) {
+          if (RLENGTH == length(tick)) { end = consumed + RSTART; break }
+          consumed += RSTART + RLENGTH - 1
+          rest = substr(rest, RSTART + RLENGTH)
+        }
+        consumed = 0
+        if (!end) continue
+        span = substr(prose, 1, end - 1)
+        prose = substr(prose, end + length(tick))
         gsub(/[[:space:]]+/, " ", span)
-        if (span ~ /^(scripts\/factory\/[A-Za-z0-9_.-]+|node [^ ]*factory-route\.mjs)( |$)/) print "span\t" span
+        sub(/^ /, "", span)
+        sub(/ $/, "", span)
+        if (names(span)) print "span\t" span
       }
     }
   ' "$1"
@@ -84,7 +114,7 @@ guard_allows() {
 # refused_list, the number read in seen and the scripts named in scripts.
 check_md() {
   local kind cmd
-  refused=0 refused_list='' seen=0 scripts=' '
+  refused=0 refused_d13=0 refused_list='' seen=0 scripts=' '
   while IFS=$'\t' read -r kind cmd; do
     seen=$((seen + 1))
     if ! fill_in "$cmd"; then
@@ -95,6 +125,7 @@ check_md() {
     [[ $REPLY =~ scripts/factory/([A-Za-z0-9_.-]+) ]] && scripts+="${BASH_REMATCH[1]} "
     if ! guard_allows "$REPLY"; then
       refused=$((refused + 1))
+      [[ $err == *'(ADR-0012, D13)'* ]] && refused_d13=$((refused_d13 + 1))
       refused_list+="  $kind: $REPLY"$'\n'"    ${err%%$'\n'*}"$'\n'
     fi
   done < <(commands "$1")
@@ -130,8 +161,12 @@ record "factory.md's commands include the route CLI's done <step>" "$ok"
 cat "$md" "$fixture" >"$work/factory.md"
 check_md "$work/factory.md"
 ok=no
-((refused == 2)) && [[ $refused_list == *'stop --reason "'* && $refused_list == *'--question "$('* ]] && ok=ok
-record "factory.md with the fixture's inline reasons: both refused" "$ok" "$refused_list"
+# Each of the fixture's four is refused, by the guard's D13 refusal (not a placeholder gap): a
+# fenced and a prose backtick reason, an inline `$(` question, and a `sh` fence.
+((refused == 4 && refused_d13 == 4)) &&
+  [[ $refused_list == *'needs `pnpm db:start`'* && $refused_list == *'needs `pnpm test`'* &&
+    $refused_list == *'--question "$('* && $refused_list == *'bash scripts/factory/finish.sh'* ]] && ok=ok
+record "factory.md with the fixture's inline reasons: all four refused for D13" "$ok" "$refused_list"
 
 echo "factory-md-guard.test.sh: $pass passed, $fail failed"
 ((fail == 0))
