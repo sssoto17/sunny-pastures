@@ -1185,6 +1185,44 @@ esac
 		expect(full.reason).toBe("open-PR cap reached: 4 open factory PRs, cap 4");
 	});
 
+	// #723: a commit made the way /factory makes one (factory.md, step 4.3: a message file that
+	// already ends in a trailer block, then `--trailer`), read by the whole gather.
+	it("counts a PR whose commits the cycle made with git commit --trailer", () => {
+		const admin = "sssoto17@users.noreply.github.com";
+		const repo = mkdtempSync(join(tmpdir(), "factory-cycle-commit-"));
+		const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+		const ident = { GIT_AUTHOR_NAME: "a", GIT_COMMITTER_NAME: "a" };
+		Object.assign(env, ident, { GIT_AUTHOR_EMAIL: admin, GIT_COMMITTER_EMAIL: admin });
+		const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8", env });
+		try {
+			git("init", "-q");
+			writeFileSync(
+				join(repo, "msg"),
+				"feat(x): one (#723)\n\nCo-Authored-By: b <b@example.com>\n",
+			);
+			git(
+				"commit",
+				"-q",
+				"--allow-empty",
+				"-F",
+				join(repo, "msg"),
+				"--trailer",
+				"Factory-Run: issue 723",
+			);
+			const message = git("log", "-1", "--format=%B").stdout;
+			expect(message.trimEnd().split("\n").at(-1)).toBe("Factory-Run: issue 723");
+			const g = gather({
+				FACTORY_ENABLED: "true",
+				FAKE_PULLS: openPr(30),
+				FAKE_COMMITS_30: JSON.stringify([[commit(admin, admin, { message })]]),
+			});
+			expect(g.code).toBe(0);
+			expect(marks()).toEqual([[30, true, true]]);
+		} finally {
+			rmSync(repo, { recursive: true, force: true });
+		}
+	});
+
 	// D11 (#710): conflicts first, so each factory PR's mergeable, read again while GitHub is still
 	// working it out (null); and its head's committer date, the routine's record against a run twice.
 	it("reads each factory PR's mergeable, waiting out a null, and its head's date", () => {
