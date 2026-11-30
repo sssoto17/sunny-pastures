@@ -80,8 +80,9 @@ move    one move: scripts/issue-fields.sh <issue> --status <Status> --from <list
         `triage`, one off the Project, or one in Done.
 
 Checks are green when every check run on the head passed, skipped or was neutral (for a check
-main doesn't require, the latest run of its name) and every commit status passed, leaving out `guard / code-owned` (red on a held PR until
-the admin removes `review:admin` on its head, #565) and this workflow's own `board / ...` jobs. Any failure, time-out or start-up failure is red; anything still
+main doesn't require, the latest run of its name) and every commit status passed, leaving out
+`guard / code-owned` (red on a held PR until the admin removes `review:admin` on its head, #565)
+and this workflow's own `board / ...` jobs. Any failure, time-out or start-up failure is red; anything still
 running, cancelled or stale, or no check at all, is pending.
 
 Exit codes: 0 done (nothing to move is done too), 1 a gh call or a move failed, 2 bad arguments.
