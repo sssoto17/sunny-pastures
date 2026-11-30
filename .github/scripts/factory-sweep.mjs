@@ -233,10 +233,11 @@ function settle(issue, kept, observed) {
 }
 
 // Why a factory:working issue's run is over, or null while it is live. The routine leaves no run
-// GitHub lists (#710), so its claim is live until a factory-done arrived after it (`done`: the sweep runs repository_dispatch started,
-// kept by GitHub even when a newer pending sweep replaced one; D16: one run at a time, so it was
-// this run's), or the claim is 3 hours old (D7); the hourly schedule makes sure that is read at
-// least once an hour. A claim whose time wasn't read is held live.
+// GitHub lists (#710), so its claim is live until a factory-done arrived after it (`done`: the
+// sweep runs repository_dispatch started, kept by GitHub even when a newer pending sweep replaced
+// one; D16: one run at a time, so it was this run's), or the claim is 3 hours old (D7); the hourly
+// schedule makes sure that is read at least once an hour. A claim whose time wasn't read is held
+// live.
 function runEnded(issue, { done, now }) {
 	const since = Date.parse(issue.working_since ?? "");
 	if (Number.isNaN(since)) return null;

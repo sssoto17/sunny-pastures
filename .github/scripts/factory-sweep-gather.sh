@@ -94,9 +94,8 @@ gh api --paginate "$r/pulls?state=open&per_page=100" --jq '.[]
 # carries the trailer `Factory-Run: <issue|revise|conflict> <N>` on a line of its own, whoever
 # made it: the routine commits as the admin. Each page of commits answers `kind`: `own` (every
 # commit a factory commit), `mixed` (some carry the trailer) or `lane` (none, or no commits), and
-# `head`, the committer date of the PR's head commit
-# when the page holds it. `authored` takes any page that isn't `lane` (the cap, #657), `factory`
-# only all `own` (PR runs, #588).
+# `head`, the committer date of the PR's head commit when the page holds it. `authored` takes any
+# page that isn't `lane` (the cap, #657), `factory` only all `own` (PR runs, #588).
 trailer='(^|\n)Factory-Run: (issue|revise|conflict) [1-9][0-9]{0,6}(\n|$)'
 factory='[]'
 authored='[]'
