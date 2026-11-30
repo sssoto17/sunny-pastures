@@ -1949,9 +1949,10 @@ its PR as the admin instead.
   session's own credentials through GraphQL, for `stack.sh update|refresh` as well. The cloud proxy
   refuses that GraphQL, which needs nothing more: an `--as-admin` run is the admin's, attended or
   local, since `OPEN_PR_AS_ADMIN` comes only from the admin's launch and the `ask` rule prompts. A
-  refused mark names the fix, `gh pr ready <N>` (`--undo` for a draft). Since no workflow runs, the script repeats the workflow's refusals
-  (main, a non-lane branch or base, a base with no open PR, the length limits), and refuses an open
-  PR the App already opened for the branch. Off by default: without it nothing changes.
+  refused mark names the fix, `gh pr ready <N>` (`--undo` for a draft). Since no workflow runs, the
+  script repeats the workflow's refusals (main, a non-lane branch or base, a base with no open PR,
+  the length limits), and refuses an open PR the App already opened for the branch. Off by default:
+  without it nothing changes.
 - **The gate.** The script refuses unless `OPEN_PR_AS_ADMIN` holds an issue number and the body
   links that issue (`Closes #N` or `Part of #N`). Only the admin's launch sets it: locally
   `OPEN_PR_AS_ADMIN=<N> claude …`, in the cloud the environment's variables for that run. A brief
