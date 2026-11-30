@@ -259,6 +259,16 @@ checks "3|completed|success|ci / test" "5|completed|success|ci / test" "7|comple
 statuses
 case_ decide pr 12
 expect_out "moves=417:review"
+# A failed `guard / pr-body` from an earlier body, then a passing run after the fixing edit: still
+# red. Only a new head clears it (ADR-0002, #483).
+reset
+pr 12 open false false
+closes 12 417:OPEN
+required "guard / pr-body"
+checks "3|completed|failure|guard / pr-body" "5|completed|success|guard / pr-body"
+statuses
+case_ decide pr 12
+expect_out "moves=417:back"
 # A failed read of the rules stops it, rather than reading every check as optional.
 echo "gh: Server Error (HTTP 502)" >"$st/fail_GET_${R//\//_}_rules_branches_main"
 case_ decide pr 12
