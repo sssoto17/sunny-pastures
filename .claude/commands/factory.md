@@ -100,6 +100,10 @@ and change nothing else.
 
 ### 3. The plan comment (D6)
 
+Plan with `/plan` (`.claude/commands/plan.md`, Osmani's, pinned; D5): its steps, read as an
+unattended run (`/build` the same, in 4.3). The issue's acceptance criteria are the spec; nothing
+goes to `tasks/`, since the plan lives only in the comment below; "present the plan for human
+review" is that comment, and its `agent-skills:` skills are this repo's skills of the same name.
 Write the plan and its todo into a file in the scratchpad: the steps, each a `- [ ]` item, with the
 criteria they meet. Then run:
 
@@ -125,12 +129,11 @@ end with a `Report` block: mode, steps, rounds, denials with their reasons, the 
 The build (D5), in this order. Each item is one `- [ ]` in the plan comment's todo, ticked through
 `plan-comment.sh` as it lands. `.github/factory-prompt.md` holds for the build as for any factory
 run (its "Rules that hold for this run", "Admin decisions" and "When to stop without a PR"), except
-its hand-off: here the run pushes and opens the PR itself, through `finish.sh` (4.7). The persona
-fan-out and its merge into a go/no-go (ADR-0012, section 3) aren't built yet (#723, with #709's
-personas): the in-run review is one self-review (4.5). Any stop below: write the `Report` block,
-then `finish.sh stop`. Run `node .github/scripts/factory-route.mjs route …` and `… done <step>`
-exactly as written below, from the top of the work tree, with no pipe, redirect or other command
-around them: the self-edit guard refuses any other form (#766).
+its hand-off: here the run pushes and opens the PR itself, through `finish.sh` (4.7). Any stop
+below: write the `Report` block, then `finish.sh stop`. Run
+`node .github/scripts/factory-route.mjs route …` and `… done <step>` exactly as written below, from
+the top of the work tree, with no pipe, redirect or other command around them: the self-edit guard
+refuses any other form (#766).
 
 1. **The branch.** `git switch -c <N>-<slug> origin/main`, the slug two to five words of the issue's
    title in kebab case (lowercase letters, digits and hyphens). Never commit to `main`.
@@ -144,10 +147,12 @@ around them: the self-edit guard refuses any other form (#766).
    `stack-up.sh` runs the route with those flags itself, and starts the Docker daemon and
    `pnpm db:start` only when the route's `steps` include `db:start`, and says "not needed"
    otherwise. A failure is a stop.
-3. **The build, test-first.** Work through the plan's todo with the `tdd` skill: the criteria are
-   the scope. Commit in Conventional Commits with the issue number in the subject, each commit
-   message from a file, and every commit, merges included, with the trailer the sweep reads
-   (ADR-0012, section 6):
+3. **The build, test-first.** `/build auto` (`.claude/commands/build.md`): its loop for each todo
+   item, with the `tdd` skill; the criteria are the scope. Its one human checkpoint is already
+   passed (the admin's `factory:ready`, then triage), and each "stop and ask the user" is a stop
+   here (an open decision is triage's question, step 2). Commit in Conventional Commits with the
+   issue number in the subject, each commit message from a file, and every commit, merges
+   included, with the trailer the sweep reads (ADR-0012, section 6):
 
    ```bash
    git commit -F <message-file> --trailer "Factory-Run: issue <N>"
@@ -162,12 +167,23 @@ around them: the self-edit guard refuses any other form (#766).
    `steps` as its `how` says, and `pnpm check:task` whatever the route. A step that fails: fix it
    (test-first), commit, run it again. A step that can't run here (a missing browser, no Docker) is
    a stop naming the step: never record a step that didn't pass.
-5. **One self-review (D7: at most 2 fix rounds).** Review `git diff origin/main...HEAD` with the
-   `code-review-and-quality` skill, in the foreground, against `REVIEW.md` (Severity) and
-   `CONSTRAINTS.md`. Fix each Required finding test-first, commit, and run the steps of 4.4 that
-   the fix touches; then review again. That is one round; after round 2 no third starts: the open
-   Required findings go under the PR's "Concerns" and the PR gets `review:admin` (D7, the cap).
-   Write the round count into the plan comment. Optional findings are notes, not fixes.
+5. **The review fan-out and its go/no-go (D5; D7: at most 2 rounds).** A round is one review of
+   `git diff origin/main...HEAD` by every persona, each writing a report in `REVIEW.md`'s "Report"
+   format (the verdict first, then Findings marked `[Required]` or `[Optional]`), against the
+   issue's criteria, `REVIEW.md` (Severity) and `CONSTRAINTS.md`. Save each with the Write tool as
+   `<persona>.md` in a folder of its own per round under `$TMPDIR`.
+   - **The personas** are the route's `personas` (4.4) that have a file in `.claude/agents/` (#709
+     adds them): run them in one turn as parallel, read-only, foreground subagents
+     (`subagent_type` the persona). None has a file until #709 lands: then the one persona is
+     `self-review`, the `code-review-and-quality` skill run in the foreground.
+   - **The merge:** `scripts/factory/review-merge.sh --round <r> --dir <folder> <persona>...`, with
+     every persona of the round. Exit 0 is go: on to 4.6. Exit 1 (round 1) is no-go: the list it
+     prints goes back to `/build`, each finding a `- [ ]` item in the plan comment's todo, fixed
+     test-first and committed, with the steps of 4.4 the fix touches run again; then round 2, with
+     the same personas. Exit 3 (round 2) is the cap: fix nothing more, put the list it prints under
+     the PR's "Concerns", and add `review:admin` (4.7). It refuses a third round. Exit 2 names a
+     missing report or verdict: fix it and run it again, the same round.
+   - Write the round count into the plan comment. Optional findings are notes, not fixes.
 6. **Record the steps at the tip.** With the tree clean on the final commit (a commit after a
    record voids it: records hold at `HEAD`), run again any step whose last pass was on an earlier
    commit, then record each of `steps` and `check:task`:
