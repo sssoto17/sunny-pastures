@@ -8,7 +8,9 @@
 // `RESULT factory=`) starts with `FACTORY ready`, the turn is refused, with the reason, unless the
 // named branch exists, has commits beyond origin/main and the tree is clean, and, in the routine
 // only (FACTORY_RUN=1; #708, admin 29 Nov 2026), every step the route requires for the branch's
-// diff is recorded at its tip (factory-route.mjs). In the routine (FACTORY_RUN=1) it also refuses a
+// diff is recorded at its tip (factory-route.mjs). A conflict run's `FACTORY merged: <n>-<slug>`
+// (#771; D12) is refused unless the branch exists, the tree is clean and origin/<branch> is the
+// local head, so the merge was pushed; no route steps. In the routine (FACTORY_RUN=1) it also refuses a
 // final message with no line starting `FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the
 // routine's run, so it would sit in `factory:working` until the 3-hour cap), except a `probe <N>`
 // run, whose last line is `PROBE ok <N>`. Neither routine-only rule acts under today's factory.yml:
@@ -91,15 +93,68 @@ function refusalFor(message, input) {
 		const problems = ["your last message has no line starting `FACTORY `"];
 		return { what: "turn with no FACTORY line", problems, reason: noLineReason() };
 	}
-	if (!claim.startsWith("FACTORY ready")) return null;
+	const kind = claim.startsWith("FACTORY ready") ? "ready" : claim.startsWith("FACTORY merged") ? "merged" : null;
+	if (kind === null) return null;
 
 	const cwd = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
 	if (git(["rev-parse", "--is-inside-work-tree"], cwd) !== "true") return null;
 
+	if (kind === "merged") {
+		const problems = checkMerged(claim, cwd);
+		if (problems.length === 0) return null;
+
+		return { what: "FACTORY merged", problems, reason: mergedReasonFor(problems) };
+	}
 	const problems = checkClaim(claim, cwd);
 	if (problems.length === 0) return null;
 
 	return { what: "FACTORY ready", problems, reason: reasonFor(problems) };
+}
+
+/**
+ * What is wrong with a conflict run's `FACTORY merged` claim (#771; ADR-0012, D12), one sentence
+ * each; empty when it holds: the branch exists, the tree is clean and the branch's head is the one
+ * pushed (`origin/<branch>`, which `git push origin <branch>` updates). A conflict run records no
+ * route steps, so none are checked; `finish.sh conflict` already checked that main is merged in.
+ */
+function checkMerged(claim, cwd) {
+	const branch = /^FACTORY merged:\s*(\S+)\s*$/.exec(claim)?.[1] ?? null;
+	if (branch === null || !isBranchName(branch, cwd)) {
+		return [`\`${claim.slice(0, 120)}\` names no branch: the line is \`FACTORY merged: <n>-<slug>\``];
+	}
+
+	const problems = [];
+	const local = git(["rev-parse", "-q", "--verify", `refs/heads/${branch}^{commit}`], cwd);
+	const pushed = git(["rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}^{commit}`], cwd);
+	if (local === null) {
+		problems.push(`branch ${branch} doesn't exist (${whereHeadIs(cwd)})`);
+	} else if (pushed === null) {
+		problems.push(`branch ${branch} isn't pushed: there is no origin/${branch}`);
+	} else if (pushed !== local) {
+		problems.push(`the pushed origin/${branch} isn't the local ${branch} (${pushed.slice(0, 7)}, local ${local.slice(0, 7)})`);
+	}
+	problems.push(...uncleanTree(cwd));
+	return problems;
+}
+
+function mergedReasonFor(problems) {
+	return [
+		"Your last message ends with `FACTORY merged`, but the claim doesn't hold:",
+		...problems.map((p) => `- ${p}.`),
+		"Fix it: commit or remove what is left, then run `scripts/factory/finish.sh conflict <N> <n>-<slug>` once more,",
+		"which pushes the branch, and end with the line it prints.",
+		"If you can't, end with `FACTORY stopped: <reason>` instead.",
+	].join("\n");
+}
+
+/** The clean-tree problem, as a one-item list; empty when the tree is clean. */
+function uncleanTree(cwd) {
+	const changed = git(["status", "--porcelain"], cwd);
+	const paths = changed === null ? [] : changed.split("\n").filter(Boolean);
+	if (paths.length === 0) return [];
+
+	const shown = paths.slice(0, 5).map((p) => p.slice(3));
+	return [`the tree is not clean: ${String(paths.length)} paths changed or untracked (${shown.join(", ")})`];
 }
 
 /**
@@ -168,12 +223,7 @@ function checkClaim(claim, cwd) {
 		problems.push(...skippedSteps(branch, cwd, BASE));
 	}
 
-	const changed = git(["status", "--porcelain"], cwd);
-	const paths = changed === null ? [] : changed.split("\n").filter(Boolean);
-	if (paths.length > 0) {
-		const shown = paths.slice(0, 5).map((p) => p.slice(3));
-		problems.push(`the tree is not clean: ${String(paths.length)} paths changed or untracked (${shown.join(", ")})`);
-	}
+	problems.push(...uncleanTree(cwd));
 	return problems;
 }
 
