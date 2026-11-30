@@ -113,6 +113,26 @@ run 801
 check 'no claim: since the commit' has '(bbbbbbb, started 2026-11-30T12:00:00Z)'
 check 'no claim: the mid-round review is before it' lacks 'MID-ROUND'
 
+# --- only each account's newest verdict, and only one that asks for fixes -------------------
+review() { # json: appended to the fixture's reviews
+  jq --argjson r "$1" '. + [$r]' "$st/get/$R/pulls/801/reviews" >"$work/r" && mv "$work/r" "$st/get/$R/pulls/801/reviews"
+}
+reset
+review '{"id":7,"user":{"login":"sunny-reviewer[bot]"},"state":"APPROVED","body":"merge: round 2\n\nFindings\nNone Required.\n\nAPPROVED-BODY","submitted_at":"2026-11-30T12:35:00Z"}'
+run 801
+check "an Approve with a body: the reviewer's earlier Request changes yields nothing" lacks 'BOT-FINDING'
+check 'an Approve with a body: yields nothing itself' lacks 'APPROVED-BODY'
+check "an Approve with a body: the admin's thread stays" test "$last" == 'revise-findings: 1 findings for CI fix round 2 of 2'
+reset
+review '{"id":8,"user":{"login":"sunny-reviewer[bot]"},"state":"COMMENTED","body":"merge after fixes: round 2b\n\nFindings\n1. [Required] COMMENTED-FIXES","submitted_at":"2026-11-30T12:36:00Z"}'
+run 801
+check "a 'merge after fixes' comment review: its findings, not the one it superseded" has 'COMMENTED-FIXES'
+check "a 'merge after fixes' comment review: the superseded Request changes yields nothing" lacks 'BOT-FINDING'
+reset
+review '{"id":9,"user":{"login":"sssoto17"},"state":"COMMENTED","body":"PLAIN-NOTE","submitted_at":"2026-11-30T12:37:00Z"}'
+run 801
+check "the admin's plain comment review: no finding" lacks 'PLAIN-NOTE'
+
 # --- round 1: no revise commit yet, so everything trusted counts, old threads included ----------
 reset
 jq '.[1].commit.message = "fix: x\n\nFactory-Run: issue 723"' "$st/get/$R/pulls/801/commits" >"$work/c" &&
@@ -121,9 +141,9 @@ plan '**Factory plan**\n\n- [x] one' OWNER
 run 801
 check 'round 1: exits 0' test "$code" -eq 0
 check 'round 1: everything since the PR opened' has 'since the PR opened'
-check 'round 1: the old review and the old thread count' has 'OLD-FINDING'
+check "round 1: the reviewer's Request changes a later one superseded yields nothing" lacks 'OLD-FINDING'
 check 'round 1: the old thread counts' has 'OLD-THREAD'
-check 'round 1: no count line reads as 0' test "$last" == 'revise-findings: 4 findings for CI fix round 1 of 2'
+check 'round 1: no count line reads as 0' test "$last" == 'revise-findings: 3 findings for CI fix round 1 of 2'
 check 'round 1: still ignores the third account' lacks 'THIRD-'
 
 # --- a stranger's plan comment never sets the count ------------------------------------------

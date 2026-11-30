@@ -4,7 +4,11 @@
 # Usage: scripts/factory/revise-findings.sh <PR>
 # It prints only text by the hand-off reviewers (`reviewers`: sunny-reviewer[bot] and the admin,
 # factory-rules.mjs HANDOFF_REVIEWERS, held to it by a test), and only since the last round:
-#   - their review bodies: not dismissed or pending, not empty;
+#   - each one's newest verdict on the PR (as factory-review.mjs reads one: the reviewer's
+#     non-empty body, the admin's Request changes or Approve), and only when it asks for fixes as
+#     the sweep's revise trigger does (wantsFixes: Request changes, or a body that starts "merge
+#     after fixes") and has a body: an Approve, a plain comment, or a Request changes a later
+#     verdict superseded yields nothing;
 #   - each unresolved review thread with a comment of theirs, with their comments only.
 # Every other account's review, thread or comment is never printed: the repo is public, so a third
 # account's text is data, never a finding. Issue comments on the PR aren't read.
@@ -83,8 +87,13 @@ list=$(jq -rn --argjson who "$reviewers" --arg since "$since" \
   def new: $since == "" or (fromdateiso8601 > ($since | fromdateiso8601));
   def trusted: .user | IN($who[]);
   def indent: split("\n") | map("   " + .) | join("\n");
-  [ ($reviews[] | select(trusted and .state != "DISMISSED" and .state != "PENDING")
-      | select((.body // "") | test("\\S")) | select(.submitted_at | new)
+  def said: (.body // "") | test("\\S");
+  def verdict: if .user == "sunny-reviewer[bot]" then said
+    else .state == "CHANGES_REQUESTED" or .state == "APPROVED" end;
+  def fixes: .state == "CHANGES_REQUESTED" or ((.body // "") | test("^\\s*merge after fixes\\b"; "i"));
+  [ ($reviews | map(select(trusted and .state != "DISMISSED" and .state != "PENDING" and verdict))
+      | group_by(.user) | map(max_by(.submitted_at)) | .[]
+      | select(fixes and said) | select(.submitted_at | new)
       | {at: .submitted_at, head: "review \(.id), \(.user), \(.state), \(.submitted_at)", body}),
     ($threads[] | select(.resolved | not) | . as $t
       | [$comments[] | select(.id | IN($t.comment_ids[])) | select(trusted)] as $own
