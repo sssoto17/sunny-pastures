@@ -212,14 +212,17 @@ on the runtime and go ahead either way, as the build tickets under #58.
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a target behind a variable or substitution (`D=.claude; rm $D/hooks/x`) unless it is
-     `$TMPDIR/…` or its fixed folder is outside every work tree and holds none, with no `..` in the
-     command (#748), a brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under
-     xargs, a hard link of a protected file (`check_link_source`, an optional callback the
-     coordinator guard doesn't define), and a write to any other hard-linked name of one.
+     `$TMPDIR/…` with no word naming `TMPDIR` without its `$`, or its fixed folder is outside every
+     work tree and holds none, either only with no `..` step and no `eval` in the command (#748), a
+     brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs, a hard link
+     of a protected file (`check_link_source`, an optional callback the coordinator guard doesn't
+     define), and a write to any other hard-linked name of one.
 
   It can't see a path built at run time when the command's text never names one (a script written in
   one call and run in the next, such as a file written with the Write tool under `apps/` and then
-  run; a variable set in an earlier call, `..` included), a link the text doesn't name used by a
+  run; a variable set in an earlier call, `..` included; a `..` spelled from pieces in the same
+  call; a variable path given to a write the shared detector doesn't see, such as `dd of=`,
+  `git rm`, `find -delete`, `rsync` or an interpreter), a link the text doesn't name used by a
   program, git commands that change protected files without naming them (`switch`, `merge`, `reset`,
   `stash pop`, `git checkout <rev> -- .` or `-- .claude`, `git restore --source=<rev> .`), git
   config set in an earlier call that a later read runs, and a recursive copy onto an existing hard

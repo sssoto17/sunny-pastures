@@ -260,6 +260,20 @@ bash_tool allow 'f=605; echo x > "$TMPDIR/plan-$f.md" && cat "$TMPDIR/plan-$f.md
 bash_tool allow 'echo x > /var/tmp/factory-$f.log'
 bash_tool allow "echo x > $work/scratch/\$f.md"
 bash_tool allow 'for f in a b; do echo "$f" > /var/tmp/out-$f; done'
+# After a leading variable the guard expands (#748 spec review).
+bash_tool deny 'D=.claude; echo x > $PWD/$D/hooks/a' 'behind a variable'
+bash_tool deny 'D=.claude; echo x > "$CLAUDE_PROJECT_DIR/$D/hooks/a"' 'behind a variable'
+bash_tool deny 'D=hooks; echo x > ${PWD}/.claude/$D/a' 'a redirect'
+bash_tool deny "D=.claude; rm -r \$HOME/../..$R/\$D" 'behind a variable'
+bash_tool deny "D=.claude; rm -r \$PWD/\$D" 'behind a variable'
+bash_tool allow 'echo x > ~/$f'
+bash_tool allow 'echo x > $HOME/notes-$f.md'
+# `eval` can set TMPDIR from pieces the text doesn't show (#748 standards review).
+bash_tool deny 'eval TMP""DIR=.cl""aude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'eval x=1; echo x > /var/tmp/$f' 'behind a variable'
+# `..` as a path step turns the exceptions off; a revision range is no step.
+bash_tool allow 'git log origin/main..HEAD > "$TMPDIR/log.txt"'
+bash_tool deny 'echo x > "$TMPDIR/x"; ls ..' 'behind a variable'
 # Outside a factory run: silent.
 bash_tool allow 'D=.claude; rm $D/hooks/x' '' "$R" CLAUDE_CODE_REMOTE=true
 
@@ -292,6 +306,12 @@ bash_tool deny "python3 -c 'open(\"scripts/factory-x/../factory/finish.sh\", \"w
 bash_tool deny "python3 -c 'open(\"apps/scripts/factory-x/../../../scripts/factory/a\", \"w\")'" '`python3`'
 bash_tool deny "python3 -c 'open(\".github/scripts/factory-x/../../../scripts/factory/a\", \"w\")'" '`python3`'
 bash_tool deny "python3 -c 'open(\".github/scripts/factory-route.mjs\", \"w\")'" '`python3`'
+# The route's name in pieces or a pattern still counts (#748 standards review).
+bash_tool deny "python3 -c \"open('.github/scripts/factory-rou'+'te.mjs','w')\"" '`python3`'
+bash_tool deny "python3 -c \"import glob; open(glob.glob('.github/scripts/factory-route.mj?')[0],'w')\"" '`python3`'
+bash_tool deny "python3 -c \"import glob; open(glob.glob('.github/scripts/factory-*')[0],'w')\"" '`python3`'
+bash_tool deny "python3 -c \"open('.github/scripts/factory-'+'route.mjs','w')\"" '`python3`'
+bash_tool allow "sed -n '1p' .github/scripts/factory-rules.mjs"
 bash_tool allow "sed -n '1p' .github/scripts/factory-sweep-gather.sh"
 bash_tool allow 'git diff -- .github/scripts/factory-sweep.mjs'
 bash_tool allow 'pnpm vitest run .github/scripts/tests/factory-sweep.test.mjs'
