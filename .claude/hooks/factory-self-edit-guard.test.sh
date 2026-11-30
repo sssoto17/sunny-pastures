@@ -415,6 +415,9 @@ bash_tool deny 'cp /tmp/a tests/acceptance/{a,b}.ts' 'brace'
 bash_tool deny 'echo x > tests/acceptance/game.test.ts' 'a redirect' "$R/.claude/worktrees/707-x"
 bash_tool deny "echo x > $work/wt-out/tests/acceptance/game.test.ts" 'a redirect'
 rule=D13
+# A name that only contains the words is no acceptance path: refused as before, for D13.
+bash_tool deny 'echo x > "$X/.claude/hooks/mytests/acceptance-x"' 'a redirect'
+bash_tool deny 'cp a apps/mytests/acceptance-{a,b}.ts' 'brace'
 # Reads pass, and so do running the suite and writes elsewhere under tests/.
 bash_tool allow 'cat tests/acceptance/game.test.ts'
 bash_tool allow 'grep -rn it tests/acceptance | wc -l'

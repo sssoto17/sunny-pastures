@@ -52,7 +52,12 @@
 # - git commands that change protected files without naming them: switch, checkout <branch>,
 #   merge, rebase, reset, cherry-pick, stash pop; and git config set in an earlier call
 #   (diff.external, a textconv driver, core.pager) that a later pure read runs;
-# - a recursive copy whose tree lands on an existing hard link below the target folder.
+# - a recursive copy whose tree lands on an existing hard link below the target folder;
+# - for tests/acceptance/ only, since rule 2 doesn't cover it: a write that lib/shell-writes.sh
+#   doesn't detect (`git checkout`/`restore`/`rm`/`mv`, `find -delete`, `rsync`, an interpreter,
+#   `vitest -u`, `prettier --write`), and a target behind a variable set in the same command
+#   (`X=tests/acceptance; rm $X/a`). scripts/factory/finish.sh refuses a branch whose diff touches
+#   the path, and `guard / acceptance` fails its PR.
 # Only FACTORY_RUN=1 turns it on: today's factory.yml may edit .claude/ and holds the PR for the
 # admin (.github/factory-prompt.md), and attended and lane sessions, local or cloud, get no output.
 # Exit 2 blocks the tool call and stderr goes back to the session. Reads the raw hook JSON on stdin
@@ -206,7 +211,7 @@ check_write() {
   # A refusal before the path resolves (a variable, a brace pattern, an unsure `cd`) names the
   # decision by the word's text.
   local rule=D13
-  [[ $w == *tests/acceptance* ]] && rule=D14
+  [[ $w =~ (^|/)tests/acceptance(/|$) ]] && rule=D14
   if [[ $w =~ $var_re ]]; then
     case ${BASH_REMATCH[2]} in
       PWD) w=$here ;;
