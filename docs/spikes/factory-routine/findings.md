@@ -25,8 +25,8 @@ waited on the admin's setup and were held by the verify issue #719; they ran liv
 **Verdict (#719, recorded 30 Nov 2026): adopt the routine runtime.** Checks 1, 2 and 6 decide the
 runtime, and all three pass, so #705's rule ("If 1, 2 or 6 fails, record why. Then keep
 `factory.yml` and add only the Stop-hook check") doesn't apply: the factory runs as the routine
-(ADR-0012, sections 1 and 6), and `factory.yml` retires under #715. The sweep has fired the routine
-for live runs since 29 Nov (`FACTORY_RUNTIME=routine`, per #719's check 6 comment; run
+(ADR-0012, sections 1 and 6), and `factory.yml` retired in #715. The sweep has fired the routine for
+live runs since 29 Nov (`FACTORY_RUNTIME=routine`, per #719's check 6 comment; run
 [46266855418](https://github.com/sssoto17/sunny-pastures/actions/runs/46266855418) took the `fire`
 job and skipped `dispatch`). Check 4 holds from a routine, and the Stop-hook check (7) ships either
 way. The runtime-independent parts (routing, modes, personas, caps, improvement loop) go ahead as

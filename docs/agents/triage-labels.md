@@ -121,24 +121,25 @@ the view's filter together.
 loop. What the factory checks before it picks one up, which issues may carry it, and the hard limits
 are `issue-tracker.md`, **Status rules**, "`factory:ready`" (admin, 23 Nov 2026, #619, #622).
 
-**Four states, one at a time.** A factory issue carries at most one `factory:*` label. The factory
-moves it from one to the next with its own token, removing the old label before adding the new one.
+**Four states, one at a time.** A factory issue carries at most one `factory:*` label. The sweep
+moves it from one to the next with the factory App's token, removing the old label before adding the
+new one.
 
 <!-- prettier-ignore -->
 | Label | Means | Set by |
 |---|---|---|
 | `factory:ready` | Take this | The admin, or the coordinator with the admin's go-ahead. Nobody else |
-| `factory:working` | A factory run is working on it. The run's triage accepts it as the sweep's claim (#775) | The sweep, just before it dispatches or fires the run (a fix round's issue too) |
-| `factory:review` | The factory's PR is open and waiting for review | The factory run, once it opened the PR or ran a fix round |
-| `factory:failed` | The last run ended without a PR, or its PR closed unmerged. A comment on the issue says why | The factory run, or the sweep's reconcile |
+| `factory:working` | A factory run is working on it. The run's triage accepts it as the sweep's claim (#775) | The sweep, just before it fires the routine's run (a PR run's issue too) |
+| `factory:review` | The factory's PR is open and waiting for review | The sweep's reconcile, once the run's claim ended with the PR open |
+| `factory:failed` | The last run ended without a PR, or its PR closed unmerged. A comment on the issue says why | The sweep's reconcile |
 
 - **Which label is right is checked every sweep.** Before it chooses, the sweep repairs drift: a
   closed issue loses every `factory:*` label; `factory:ready` beside `factory:failed` (those two
   only) is a retry and keeps `factory:ready`; any other issue with several keeps the most advanced
-  (`failed` over `review` over `working` over `ready`); `factory:working` with no live run goes to
-  `factory:review` when its `<N>-` PR is open, else to `factory:failed`; `factory:review` whose PR
-  closed unmerged goes to `factory:failed`, and one with no closed PR found is left alone (ADR-0002,
-  area 2, "The factory sweep, built").
+  (`failed` over `review` over `working` over `ready`); `factory:working` whose claim ended (the
+  routine's `factory-done`, or 3 hours) goes to `factory:review` when its `<N>-` PR is open, else to
+  `factory:failed`; `factory:review` whose PR closed unmerged goes to `factory:failed`, and one with
+  no closed PR found is left alone (ADR-0002, area 2, "The factory sweep, built").
 - **On close** every `factory:*` label goes: the next sweep's reconcile removes it (only while the
   factory is switched on). The Status goes to Done like any issue's.
 - **Retry** is the admin adding `factory:ready` to a `factory:failed` issue: the next sweep's

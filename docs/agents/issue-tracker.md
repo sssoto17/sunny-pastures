@@ -354,11 +354,11 @@ gate the admin sets for the factory: no Status, no other field (admin, 23 Nov 20
   never does, and `scripts/new-issue.sh` refuses `--label factory:ready`.
 - **What the factory checks**: the issue is open, carries `factory:ready`, has no open native
   blocker (**Blocking** above) and no `blocked:*` label, was opened by the owner or a collaborator,
-  and has no `<N>-` PR or branch yet. (The gate, and `/factory`'s triage under the routine, accept
-  `factory:working` too: the sweep sets it just before it dispatches or fires.) It doesn't read the
-  Status: an issue in Backlog qualifies as well as one in Ready, so the admin can label a whole
-  chain at once and the factory works it in blocker order, highest Priority first. Size, Priority
-  and Week are set as on any issue (**Issue fields**).
+  and has no `<N>-` PR or branch yet. (`/factory`'s triage accepts `factory:working` too: the sweep
+  sets it just before it fires the routine.) It doesn't read the Status: an issue in Backlog
+  qualifies as well as one in Ready, so the admin can label a whole chain at once and the factory
+  works it in blocker order, highest Priority first. Size, Priority and Week are set as on any issue
+  (**Issue fields**).
 - **What the admin checks before labelling**: the issue meets the definition of ready above, rules
   1–3, 5 and 6. Rule 4 (unblocked) is the one it may break: the factory waits for the blockers.
 - **The hard limits.** The factory stops without a PR when the work needs a change to
