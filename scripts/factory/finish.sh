@@ -21,8 +21,9 @@
 # Before anything leaves, `open` checks what the Stop hook (.claude/hooks/factory-stop-check.mjs)
 # and the sweep read: a `<N>-<slug>` branch with commits past origin/main, a clean tree, and the
 # trailer `Factory-Run: issue <N>` on a line of its own in every one of those commits (ADR-0012,
-# section 6: the sweep counts a PR as the factory's by it). The route's recorded steps stay the
-# Stop hook's to check.
+# section 6: the sweep counts a PR as the factory's by it), and no change under tests/acceptance/
+# (D14; the self-edit guard refuses the writes, this catches one it missed). The route's recorded
+# steps stay the Stop hook's to check.
 # FACTORY_PUSH_WAIT (seconds, default 2) is the first pause between push tries, doubled each time.
 # Tests: scripts/factory/finish.test.sh. Needs bash 4+, git and an authenticated gh.
 set -uo pipefail
@@ -62,6 +63,9 @@ check_branch() { # n branch
   git commit --amend --no-edit --trailer 'Factory-Run: issue $n', or for older commits
   git rebase origin/main --exec \"git commit --amend --no-edit --trailer 'Factory-Run: issue $n'\")"
   done
+  # A pathspec, as factory-publish.sh checks it: a name git quotes, or a move in or out, counts.
+  git diff --quiet "origin/main...$branch" -- tests/acceptance ||
+    refuse "$branch changes tests/acceptance/, which a factory PR never touches (ADR-0012, D14): drop those changes"
 }
 
 push() { # branch -> 0 pushed, 1 every try failed
