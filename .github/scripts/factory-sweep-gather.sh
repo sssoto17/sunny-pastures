@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Reads what the sweep (#108) decides on, into SWEEP_DIR, for .github/scripts/factory-sweep.mjs:
-# - runs.json: the factory workflow's newest 100 runs (the serial rule, the fix rounds' loop guard
-#   and the reconcile's live runs), with the read-only GITHUB_TOKEN (actions: read);
+# Reads what the sweep (#108) decides on, into SWEEP_DIR, for .github/scripts/factory-sweep.mjs,
+# with the read-only GITHUB_TOKEN:
 # - issues.json: every issue, open or closed, carrying a factory:* label (ready, working, review,
 #   failed; #619), one read per label, with its state, author's standing and labels (issues: read).
 #   Each open one carrying factory:ready gets `blocked_by`, the numbers of its open native blockers
 #   (`GET …/issues/{n}/dependencies/blocked_by`), one read each; each open one carrying
 #   factory:working or factory:review gets `working_since`, when it was last labelled
-#   factory:working (`GET …/issues/{n}/events`: the routine's claim, #710), null if never;
+#   factory:working (`GET …/issues/{n}/events`: the routine's claim, the serial rule and the PR
+#   runs' loop guard, #710), null if never;
 # - done.json: sweep.yml's newest 30 repository_dispatch runs, `{created_at}` each: when the
 #   routine's factory-done arrived (#710; actions: read);
 # - pulls.json and refs.json: the open PRs (head branch and SHA, author, drafts included) and every
-#   branch, for the open-PR cap, the gate's duplicate guard and the reconcile (pull-requests: read,
+#   branch, for the open-PR cap, the duplicate guard and the reconcile (pull-requests: read,
 #   contents: read);
 # - closed.json: the newest 100 closed PRs opened by sunny-factory[bot], with merged_at, so the
 #   reconcile can tell a factory:review issue whose PR closed unmerged (pull-requests: read);
@@ -21,8 +21,7 @@
 #   the sweep tells the factory's own from them (factory-rules.mjs classifyCommits, #781). Each
 #   gets `mergeable` (`GET …/pulls/{n}`, a null read again), and reviews.json holds their reviews
 #   by sunny-reviewer[bot] and the admin (`reviewers`, factory-rules.mjs HANDOFF_REVIEWERS; #711),
-#   each with its PR's number. The rounds already run are factory runs in runs.json
-#   ("factory fix #<pr> at <sha>"), so nothing else is read for them;
+#   each with its PR's number;
 # - items.json: the board's issue items with Priority, Week and Size (D9, #710), in the order the
 #   REST Projects API lists them, through scripts/lib/project-rest.sh with BOARD_PROJECT_TOKEN in
 #   PROJECT_GH_TOKEN, used on the Project's calls only. Status, Mode and Track aren't read (#619).
@@ -49,8 +48,6 @@ dir=${SWEEP_DIR:?SWEEP_DIR is not set}
 mkdir -p "$dir"
 r="repos/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 
-gh api "$r/actions/workflows/factory.yml/runs?per_page=100" --jq '[.workflow_runs[]
-  | {id, display_title, status, conclusion, run_started_at, created_at, updated_at}]' >"$dir/runs.json"
 # The factory-done signals (#710): this workflow's newest repository_dispatch runs, cancelled ones
 # included, so a pending sweep another replaced still counts. Its only such type is factory-done.
 gh api "$r/actions/workflows/sweep.yml/runs?event=repository_dispatch&per_page=30" \
@@ -136,7 +133,7 @@ project_gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" --jq "$P
      repository_url: (.content.repository_url // (.content.url // "" | sub("/issues/[0-9]+$"; ""))),
      priority: fv("Priority"), week: fv("Week"), size: fv("Size")}' | jq -s . >"$dir/items.json"
 
-echo "SWEEP gather: runs=$(jq length "$dir/runs.json") issues=$(jq length "$dir/issues.json")" \
+echo "SWEEP gather: issues=$(jq length "$dir/issues.json")" \
   "pulls=$(jq length "$dir/pulls.json") closed=$(jq length "$dir/closed.json")" \
   "branches=$(jq length "$dir/refs.json") reviews=$(jq length "$dir/reviews.json")" \
   "done=$(jq length "$dir/done.json")" \

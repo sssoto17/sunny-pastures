@@ -627,7 +627,7 @@ describe("factory-fire.yml", () => {
 	});
 });
 
-// The sweep fires through factory-fire.yml only when the admin picks the routine runtime (#706).
+// The sweep fires through factory-fire.yml, the factory's only runtime (#706, #715).
 describe("sweep.yml and the routine", () => {
 	const sweep = code(readFileSync(new URL("../../workflows/sweep.yml", import.meta.url), "utf8"));
 	const job = (name) =>
@@ -656,19 +656,19 @@ describe("sweep.yml and the routine", () => {
 	});
 
 	it("fires only after select ran, which runs only with the switch on", () => {
-		expect(job("select")).toMatch(/^ {6}needs\.switch\.outputs\.run == 'true' &&$/m);
+		expect(job("select")).toMatch(/^ {4}if: needs\.switch\.outputs\.run == 'true'$/m);
 		const fire = job("fire");
 		expect(fire).toMatch(/^ {4}needs: \[select, labels\]\n/m);
 		expect(fire).toContain("needs.select.result == 'success'");
 		expect(fire).toContain("(needs.select.outputs.issue != '' || needs.select.outputs.pr != '')");
 	});
 
-	it("fires the routine or dispatches factory.yml, never both, factory.yml unless it reads routine", () => {
-		expect(job("fire")).toContain("always() && vars.FACTORY_RUNTIME == 'routine' &&");
-		expect(job("dispatch")).toContain("always() && vars.FACTORY_RUNTIME != 'routine' &&");
-		// The third: select's decide step reads it too, for the routine's claim and conflicts (#710).
-		expect(sweep.match(/vars\.FACTORY_RUNTIME/g)).toHaveLength(3);
-		expect(job("select")).toContain("FACTORY_RUNTIME: ${{ vars.FACTORY_RUNTIME }}");
+	// #715: the routine is the only runtime, so no variable chooses one and nothing else is started.
+	it("fires the routine whatever the variables say, and starts no other workflow", () => {
+		expect(job("fire")).toMatch(/^ {6}always\(\) && needs\.select\.result == 'success' &&$/m);
+		expect(sweep).not.toContain("FACTORY_RUNTIME");
+		expect(sweep).not.toMatch(/^ {2}dispatch:/m);
+		expect(sweep).not.toMatch(/\/dispatches\b|actions: write/);
 	});
 
 	it("sends select's mode with the PR or the issue, in no environment of its own", () => {

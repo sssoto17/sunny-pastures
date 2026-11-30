@@ -1,41 +1,35 @@
 #!/usr/bin/env node
-// factory-sweep.mjs: the sweep's choice (#108; ADR-0002, area 2, "The factory sweep, built (#108)"
-// and "Fix rounds (#588)"). Which one factory run, if any, the sweep dispatches: a fix round on a
-// factory PR, or a new issue. sweep.yml's `select` job runs it after
+// factory-sweep.mjs: the sweep's choice (#108; ADR-0002, area 2, "The factory sweep, built (#108)";
+// ADR-0012, sections 1-3). Which one factory routine run, if any, the sweep fires: a PR run on a
+// factory PR (conflict or revise), or a new issue. sweep.yml's `select` job runs it after
 // .github/scripts/factory-sweep-gather.sh has written what it reads; it never calls GitHub.
+// The routine is the only runtime (#715).
 //
 // In order, the first that holds decides, and each says why in one `SWEEP` line:
-// 1. the kill switch (#106): FACTORY_ENABLED anything but `true` dispatches nothing, before a file
-//    is read;
+// 1. the kill switch (#106): FACTORY_ENABLED anything but `true` fires nothing, before a file is
+//    read;
 // 2. the open-PR cap (admin, 22 Nov 2026): FACTORY_MAX_OPEN_PRS, default 4 when unset or empty. A
-//    value that isn't a whole number dispatches nothing;
-// 3. strictly serial (D16): a factory run that is queued, waiting, pending, requested or in
-//    progress dispatches nothing (factory.yml's concurrency group would make a new run wait, and a
-//    third would cancel the waiting one); under the routine (FACTORY_RUNTIME `routine`, #706),
-//    which leaves no run GitHub lists, an issue still at factory:working after the reconcile is
-//    the live run, and nothing more fires (#710);
+//    value that isn't a whole number fires nothing;
+// 3. strictly serial (D16): the routine leaves no run GitHub lists, so an issue still at
+//    factory:working after the reconcile is the live run, and nothing more fires (#710);
 // 4. a PR run, before any new issue and whatever the cap, since it adds no PR (D16): of the open
 //    PRs that are the factory's own, those in conflict first (GitHub's `mergeable` false, read by
 //    the gather), then the rest, each by number (D11, #710). A PR whose newest verdict from
-//    sunny-reviewer[bot], or under the routine from the admin too (factory-review.mjs: not
-//    dismissed, not an empty-bodied line-comment review, the admin's a Request changes or an
-//    Approve; #711), is on the PR's current head and is Request changes or starts "merge after
-//    fixes" gets a revise run (a fix round, #588), one in conflict too (D12); one only in conflict
-//    gets a conflict run, under the routine only: factory.yml has no conflict mode, so there the
-//    SWEEP line lists it and goes on. The factory's own PR is one sunny-factory[bot] opened whose every
-//    commit is a factory commit (`factory`, set by markPulls): one carrying the trailer
-//    `Factory-Run: <mode> <N>` (ADR-0012, section 6; the routine commits as the admin), or one the
-//    App's bot user authored and committed (factory.yml). Lanes open their PRs as
+//    sunny-reviewer[bot] or the admin (factory-review.mjs: not dismissed, not an empty-bodied
+//    line-comment review, the admin's a Request changes or an Approve; #711) is on the PR's
+//    current head and is Request changes or starts "merge after fixes" gets a revise run, one in
+//    conflict too (D12); one only in conflict gets a conflict run. The factory's own PR is one
+//    sunny-factory[bot] opened whose every commit is a factory commit (`factory`, set by
+//    markPulls): one carrying the trailer `Factory-Run: <mode> <N>` (ADR-0012, section 6; the
+//    routine commits as the admin), or one the App's bot user authored and committed (the
+//    retired workflow's commits; factory-rules.mjs classifyCommits). Lanes open their PRs as
 //    sunny-factory[bot] too (#336) but commit as themselves, so a lane PR is never picked, nor one
-//    a lane or the admin pushed a fix to. The loop guard, stateless like the rest: under
-//    factory.yml, the fix runs are the factory runs titled "factory fix #<pr> at <head SHA>"
-//    (factory.yml's run-name), so a PR with a run at its current head, or with 2 fix runs already
-//    (whatever they did, pushed nothing included), is skipped, and the SWEEP line says why; only
-//    the newest 100 factory runs are read. Under the routine, the sweep's own claim is the record:
-//    a PR whose issue was last claimed (factory:working) after its head commit, or with no open
-//    labelled issue to claim, or no head date, is skipped; the rounds limit is the routine's (D7);
+//    a lane or the admin pushed a fix to. The loop guard, stateless like the rest: the sweep's
+//    own claim is the record: a PR whose issue was last claimed (factory:working) after its head
+//    commit, or with no open labelled issue to claim, or no head date, is skipped, and the SWEEP
+//    line says why; the rounds limit is the routine's (D7);
 // 5. backpressure on the review queue: as many open factory PRs (drafts included) as the cap, or
-//    more, dispatches no new issue. A PR that merges or closes lowers the count, and the next sweep
+//    more, fires no new issue. A PR that merges or closes lowers the count, and the next sweep
 //    goes on. A factory PR, the same marker as 4 widened to mixed commits (#657): opened by
 //    sunny-factory[bot] with any factory commit (`factory_authored`, set by markPulls), so a
 //    factory PR a lane or the admin pushed a fix to still counts, since a factory run made it.
@@ -44,44 +38,41 @@
 // 6. the eligible issues (admin, 23 Nov 2026, #619): `factory:ready` is the only gate. An open
 //    issue (not a PR) whose one factory:* label, after the reconcile, is factory:ready, opened by
 //    the owner or a collaborator, with no `blocked:*` label, no open native blocker
-//    (`blocked_by`, read by the gather), no open PR from a `<n>-` branch and no `<n>-` branch (the
-//    gate's rules). Status, Mode and Track aren't read: any column qualifies. A run that opens no
-//    PR moves its issue to factory:failed (factory.yml's `labels` job), so it isn't picked again
+//    (`blocked_by`, read by the gather), no open PR from a `<n>-` branch and no `<n>-` branch
+//    (factory-rules.mjs refusal). Status, Mode and Track aren't read: any column qualifies. A run
+//    that opens no PR ends at factory:failed (the reconcile, below), so it isn't picked again
 //    until the admin adds factory:ready (a retry: the reconcile drops factory:failed). Ordered
 //    (D9, #710) by Priority (P0 first), then Week (the iteration "Wk <n>", earliest first), then
 //    Size (S, M, L), each unset last, then board order (the order the REST items list returns
-//    them; an issue not on the board last, by number). The first is dispatched; the factory's gate
-//    checks it again.
+//    them; an issue not on the board last, by number). The first is fired; the routine's triage
+//    reads it again.
 //
 // Before any of 2 to 6, the reconcile (#619): every issue carrying a factory:* label (ready,
-// working, review, failed; at most one at a time) is checked against the runs and PRs, and the
+// working, review, failed; at most one at a time) is checked against the claim and PRs, and the
 // drift is fixed: a closed issue loses every factory:* label; factory:ready beside factory:failed
 // (those two only) is the admin's retry and keeps factory:ready (#628); any other several
-// factory:* labels keep the most advanced (failed > review > working > ready); factory:working
-// with no live factory run (`factory #<n>`, or a fix round on its `<n>-` PR) goes to
-// factory:review when the issue has an open PR from a `<n>-` branch, else to factory:failed ("run
-// vanished"). Under the routine the
-// claim is the run (#710): it ends once a factory-done arrived after it, or is stale once
-// factory:working is 3 hours old (D7), and moves on the same way; factory:review with no
-// open `<n>-` PR goes to factory:failed when its newest closed one (of the newest 100 the gather
-// reads) closed unmerged. The choice reads the
-// labels as reconciled. Each move, and factory:working on what is dispatched (a fix round's issue
-// is its PR branch's number), is one `LABELS` line and one entry of the `labels` output, which
-// sweep.yml's `labels` job writes through factory-label.sh before the dispatch.
+// factory:* labels keep the most advanced (failed > review > working > ready). factory:working is
+// the routine's claim (#710): it ends once a factory-done arrived after it, or is stale once
+// factory:working is 3 hours old (D7), and then goes to factory:review when the issue has an open
+// PR from a `<n>-` branch, else to factory:failed; factory:review with no open `<n>-` PR goes to
+// factory:failed when its newest closed one (of the newest 100 the gather reads) closed unmerged.
+// The choice reads the labels as reconciled. Each move, and factory:working on what is fired (a PR
+// run's issue is its PR branch's number), is one `LABELS` line and one entry of the `labels`
+// output, which sweep.yml's `labels` job writes through factory-label.sh before the fire.
 //
 // What woke the sweep (D11, readWake) is logged and summarised, never acted on: every wake reads
 // the board afresh, and the routine's factory-done is read from sweep.yml's own runs (done.json).
 //
 // done.json is sweep.yml's newest repository_dispatch runs, `[{ created_at }]`: the factory-done
 // signals (the only repository_dispatch type it takes).
-// Env: FACTORY_ENABLED, FACTORY_MAX_OPEN_PRS, FACTORY_RUNTIME (vars, through env:), SWEEP_EVENT,
-// SWEEP_ACTION, SWEEP_LABEL, SWEEP_ISSUE, SWEEP_RUN_WORKFLOW, SWEEP_RUN_TITLE (the event, through
-// env:), SWEEP_DIR holding runs, items, issues, pulls, closed, refs, reviews and done .json (each an
-// array) and commits/<n>.json for each PR sunny-factory[bot] opened (#781), GITHUB_OUTPUT (gets
-// `issue=<n>`, `pr=<n>` and `head=<sha>`, each empty unless it is the one dispatched, `mode=`
-// issue, revise or conflict (empty with neither), and `labels=<JSON>`, the label moves as
-// `[{issue, to, why}]`, `to` null for none), GITHUB_STEP_SUMMARY (optional).
-// Exit codes: 0 decided (dispatch or not), 2 could not run (a file missing or not an array): the
+// Env: FACTORY_ENABLED, FACTORY_MAX_OPEN_PRS (vars, through env:), SWEEP_EVENT, SWEEP_ACTION,
+// SWEEP_LABEL, SWEEP_ISSUE, SWEEP_RUN_WORKFLOW, SWEEP_RUN_TITLE (the event, through env:),
+// SWEEP_DIR holding items, issues, pulls, closed, refs, reviews and done .json (each an array) and
+// commits/<n>.json for each PR sunny-factory[bot] opened (#781), GITHUB_OUTPUT (gets `issue=<n>`,
+// `pr=<n>` and `head=<sha>`, each empty unless it is the one fired, `mode=` issue, revise or
+// conflict (empty with neither), and `labels=<JSON>`, the label moves as `[{issue, to, why}]`, `to`
+// null for none), GITHUB_STEP_SUMMARY (optional).
+// Exit codes: 0 decided (fire or not), 2 could not run (a file missing or not an array): the
 // step fails rather than guess, and nothing is written to GITHUB_OUTPUT.
 // Tests: .github/scripts/tests/factory-sweep.test.mjs
 import { appendFileSync, readFileSync } from "node:fs";
@@ -99,14 +90,13 @@ import {
 
 const DEFAULT_CAP = 4;
 const BOT = "sunny-factory[bot]";
-// The App's bot user, who authors and commits factory.yml's commits (factory-publish.sh).
+// The App's bot user, who authored and committed the retired workflow's commits (#715).
 const BOT_EMAIL = "355564973+sunny-factory[bot]@users.noreply.github.com";
 const REPO_URL = "https://api.github.com/repos/sssoto17/sunny-pastures";
-const MAX_FIX_ROUNDS = 2;
 // A routine run's claim goes stale after 3 hours (D7; admin, 28 Nov 2026, #710).
 const STALE_MS = 3 * 60 * 60 * 1000;
 // The gathered files, SWEEP_DIR/<name>.json.
-const FILES = ["runs", "items", "issues", "pulls", "closed", "refs", "reviews", "done"];
+const FILES = ["items", "issues", "pulls", "closed", "refs", "reviews", "done"];
 // The factory:* states, least advanced first (#619): each label's name after `factory:`.
 const STATES = FACTORY_LABELS.map((name) => name.slice(name.indexOf(":") + 1));
 const [READY, WORKING, REVIEW, FAILED] = STATES;
@@ -114,14 +104,14 @@ const [READY, WORKING, REVIEW, FAILED] = STATES;
 /**
  * The sweep's decision:
  * `{ dispatch, fix, reason, open, lanes, cap, eligible, skipped, fixSkipped, moves }`.
- * `dispatch` is an issue number or null; `fix` a PR run `{ pr, head, mode }` (with `round` under
- * factory.yml) or null (at most one of the two is set); `open` the factory's open PRs, counted against the cap; `lanes` the other
+ * `dispatch` is an issue number or null; `fix` a PR run `{ pr, head, mode }` or null (at most one
+ * of the two is set); `open` the factory's open PRs, counted against the cap; `lanes` the other
  * open PRs opened as sunny-factory[bot], not counted (#657); `moves` the label moves to write,
- * `{ issue, from, to, why }` with `to` a state or null (no factory:* label). `enabled`,
- * `maxOpenPrs` and `runtime` are the raw variables, `wake` readWake's answer, `now` the time in ms;
- * the arrays are the gathered files (only read once the switch is on).
+ * `{ issue, from, to, why }` with `to` a state or null (no factory:* label). `enabled` and
+ * `maxOpenPrs` are the raw variables, `wake` readWake's answer, `now` the time in ms; the arrays
+ * are the gathered files (only read once the switch is on).
  */
-export const decideSweep = ({ enabled, maxOpenPrs, runtime, now = Date.now(), ...data }) => {
+export const decideSweep = ({ enabled, maxOpenPrs, now = Date.now(), ...data }) => {
 	const none = {
 		dispatch: null,
 		fix: null,
@@ -136,8 +126,7 @@ export const decideSweep = ({ enabled, maxOpenPrs, runtime, now = Date.now(), ..
 	if (enabled !== "true") {
 		return { ...none, reason: `switch off: FACTORY_ENABLED is ${JSON.stringify(enabled ?? "")}` };
 	}
-	const routine = isRoutine(runtime);
-	const { moves, states } = reconcile(data, { routine, now });
+	const { moves, states } = reconcile(data, { now });
 	const base = { ...none, moves };
 	const cap = readCap(maxOpenPrs);
 	if (cap === null) {
@@ -148,27 +137,20 @@ export const decideSweep = ({ enabled, maxOpenPrs, runtime, now = Date.now(), ..
 		};
 	}
 	const { open, lanes } = countOpen(data.pulls);
-	const active = data.runs.find((r) => r.status !== "completed");
-	if (active) {
-		const reason = `factory run ${active.id} (${active.display_title}) is ${active.status}`;
-		return { ...base, open, lanes, cap, reason };
-	}
-	// D16 under the routine: a factory:working claim still live after the reconcile is the run.
-	const held = routine && [...states].find(([, s]) => s.to === WORKING);
+	// D16: a factory:working claim still live after the reconcile is the run.
+	const held = [...states].find(([, s]) => s.to === WORKING);
 	if (held) {
 		const reason = `#${held[0]} is at ${label(WORKING)}: a routine run is live`;
 		return { ...base, open, lanes, cap, reason };
 	}
-	const { fix, fixSkipped } = selectPrRun(data, states, routine);
+	const { fix, fixSkipped } = selectPrRun(data, states);
 	const counted = { ...base, open, lanes, cap, fixSkipped };
 	if (fix) {
-		// Only an open issue that already carries a factory:* label is claimed for a PR run.
+		// routineRun fires only a PR whose issue it can claim: its branch's number, at factory:review.
 		const n = branchIssue(data.pulls.find((p) => p.number === fix.pr)?.head?.ref);
-		const claimable = n && states.get(n)?.to;
 		const why =
 			fix.mode === "conflict" ? `conflict on PR #${fix.pr}` : `fix round on PR #${fix.pr}`;
-		const working = claimable && claim(moves, states, n, why);
-		return { ...counted, fix, reason: prReason(fix), moves: working || moves };
+		return { ...counted, fix, reason: prReason(fix), moves: claim(moves, states, n, why) };
 	}
 	if (open >= cap) {
 		return { ...counted, reason: `open-PR cap reached: ${open} open factory PRs, cap ${cap}` };
@@ -208,8 +190,8 @@ export function markPulls(pulls, commits) {
 }
 
 // The App's open PRs: the factory PRs (`open`, counted against the cap), any factory commit (the
-// Factory-Run trailer, or the bot user's; #710), a mixed one included (#657), and the lanes'
-// (`lanes`), none.
+// Factory-Run trailer, or the retired workflow's bot user's; #710), a mixed one included (#657),
+// and the lanes' (`lanes`), none.
 function countOpen(pulls) {
 	const app = pulls.filter((p) => p.user?.login === BOT);
 	const open = app.filter((p) => p.factory_authored === true).length;
@@ -234,12 +216,8 @@ function branchIssue(ref) {
  * `states`: number → `{ from, to }` (`from` the factory:* states it carries, least advanced first;
  * `to` the one it keeps, or null).
  */
-export function reconcile(
-	{ issues, runs, pulls, closed, done = [] },
-	{ routine = false, now = Date.now() } = {},
-) {
-	const live = routine ? null : liveIssues(runs, pulls);
-	const observed = { live, routine, done, now, pulls, closed };
+export function reconcile({ issues, pulls, closed, done = [] }, { now = Date.now() } = {}) {
+	const observed = { done, now, pulls, closed };
 	const moves = [];
 	const states = new Map();
 	for (const issue of issues.filter((i) => !i.pull_request)) {
@@ -292,35 +270,19 @@ function settle(issue, kept, observed) {
 	return { to: FAILED, why: [`PR #${last.number} closed unmerged`] };
 }
 
-// Why a factory:working issue's run is over, or null while it is live. Under factory.yml, a live
-// run is a factory.yml run on it. The routine leaves no run GitHub lists (#710), so its claim is
-// live until a factory-done arrived after it (`done`: the sweep runs repository_dispatch started,
-// kept by GitHub even when a newer pending sweep replaced one; D16: one run at a time, so it was
-// this run's), or the claim is 3 hours old (D7); the hourly schedule makes sure that is read at
-// least once an hour. A claim whose time wasn't read is held live.
-function runEnded(issue, { live, routine, done, now }) {
-	if (!routine) return live.has(issue.number) ? null : "run vanished";
+// Why a factory:working issue's run is over, or null while it is live. The routine leaves no run
+// GitHub lists (#710), so its claim is live until a factory-done arrived after it (`done`: the
+// sweep runs repository_dispatch started, kept by GitHub even when a newer pending sweep replaced
+// one; D16: one run at a time, so it was this run's), or the claim is 3 hours old (D7); the hourly
+// schedule makes sure that is read at least once an hour. A claim whose time wasn't read is held
+// live.
+function runEnded(issue, { done, now }) {
 	const since = Date.parse(issue.working_since ?? "");
 	if (Number.isNaN(since)) return null;
 	const after = done.find((d) => Date.parse(d.created_at ?? "") > since);
 	if (after) return `the routine run ended (factory-done at ${after.created_at})`;
 	if (now - since < STALE_MS) return null;
 	return `stale: ${label(WORKING)} since ${issue.working_since}, over 3 h`;
-}
-
-// The issues a factory run is working on now: `factory #<n>`, or a fix round on a `<n>-` PR.
-function liveIssues(runs, pulls) {
-	const live = new Set();
-	for (const r of runs.filter((x) => x.status !== "completed")) {
-		const title = r.display_title ?? "";
-		const issue = /^factory #([1-9][0-9]*)$/.exec(title);
-		if (issue) live.add(Number(issue[1]));
-		const fix = /^factory fix #([1-9][0-9]*) at /.exec(title);
-		const pr = fix && pulls.find((p) => p.number === Number(fix[1]));
-		const n = branchIssue(pr?.head?.ref);
-		if (n) live.add(n);
-	}
-	return live;
 }
 
 function openPull(pulls, n) {
@@ -334,22 +296,18 @@ function newestClosed(closed, n) {
 }
 
 // The first PR run, conflicts before revisions (D11), each by number: `fix` is
-// `{ pr, head, mode }` (and `round` under factory.yml), with the PRs skipped on the way and why.
-// A conflict with changes requested is one revise run (D12). Only the routine has a conflict mode.
-function selectPrRun(data, states, routine) {
+// `{ pr, head, mode }`, with the PRs skipped on the way and why. A conflict with changes
+// requested is one revise run (D12).
+function selectPrRun(data, states) {
 	const fixSkipped = [];
 	// `factory`: every commit is the factory's (the gather). Lanes open PRs as the App too.
 	const own = data.pulls.filter((p) => p.user?.login === BOT && p.factory === true && p.head?.sha);
 	const conflict = (p) => (p.mergeable === false ? 0 : 1);
 	own.sort((a, b) => conflict(a) - conflict(b) || a.number - b.number);
 	for (const pr of own) {
-		const mode = prMode(pr, data.reviews, routine);
+		const mode = prMode(pr, data.reviews);
 		if (!mode) continue;
-		if (mode === "conflict" && !routine) {
-			fixSkipped.push({ pr: pr.number, why: "in conflict: only the routine has a conflict mode" });
-			continue;
-		}
-		const run = routine ? routineRun(pr, mode, data.issues, states) : factoryRun(pr, data.runs);
+		const run = routineRun(pr, mode, data.issues, states);
 		if (run.why) fixSkipped.push({ pr: pr.number, why: run.why });
 		else return { fix: run.fix, fixSkipped };
 	}
@@ -357,25 +315,15 @@ function selectPrRun(data, states, routine) {
 }
 
 // revise when the newest verdict on the head asks for fixes, conflict when GitHub reads the PR as
-// unmergeable, or null. Under the routine the admin's verdict counts beside the reviewer's (#711:
-// the admin's Request changes wakes the sweep through review-handoff.yml); factory.yml's fix gate
-// reads the reviewer's findings alone, so there only the reviewer's does.
-function prMode(pr, reviews, routine) {
-	const reviewers = routine ? HANDOFF_REVIEWERS : undefined;
+// unmergeable, or null. The admin's verdict counts beside the reviewer's (#711: the admin's Request
+// changes wakes the sweep through review-handoff.yml).
+function prMode(pr, reviews) {
 	const review = newestVerdict(
 		reviews.filter((r) => r.pr === pr.number),
-		reviewers,
+		HANDOFF_REVIEWERS,
 	);
 	if (review?.commit_id === pr.head.sha && wantsFixes(review)) return "revise";
 	return pr.mergeable === false ? "conflict" : null;
-}
-
-// A fix round under factory.yml (#588), guarded by its runs: `{ fix }` or `{ why }`.
-function factoryRun(pr, runs) {
-	const head = pr.head.sha;
-	const rounds = runs.filter((r) => r.display_title?.startsWith(`factory fix #${pr.number} at `));
-	const why = loopGuard(rounds, pr.number, head);
-	return why ? { why } : { fix: { pr: pr.number, head, round: rounds.length + 1, mode: "revise" } };
 }
 
 // A PR run under the routine, which leaves no GitHub run to count (#710): the sweep's own claim
@@ -399,31 +347,9 @@ function routineRun(pr, mode, issues, states) {
 	return { fix: { pr: pr.number, head, mode } };
 }
 
-function prReason({ pr, head, mode, round }) {
+function prReason({ pr, head, mode }) {
 	if (mode === "conflict") return `conflict on PR #${pr} at ${short(head)}`;
-	if (round === undefined) return `revise PR #${pr} at ${short(head)}`;
-	return `fix round ${round} of ${MAX_FIX_ROUNDS} on PR #${pr} at ${short(head)}`;
-}
-
-// GitHub's `==` ignores case, as sweep.yml's `vars.FACTORY_RUNTIME == 'routine'` does (#706).
-function isRoutine(runtime) {
-	return typeof runtime === "string" && runtime.toLowerCase() === "routine";
-}
-
-// Why a PR's fix rounds so far rule out another, or null: one already ran at this head, or the limit.
-function loopGuard(rounds, pr, head) {
-	if (rounds.some((r) => r.display_title === fixTitle(pr, head))) {
-		return `a fix round already ran at ${short(head)}`;
-	}
-	if (rounds.length >= MAX_FIX_ROUNDS) {
-		return `${rounds.length} fix rounds already, the limit is ${MAX_FIX_ROUNDS}`;
-	}
-	return null;
-}
-
-// factory.yml's run-name for a fix round: the sweep's whole record of the rounds it ran.
-function fixTitle(pr, head) {
-	return `factory fix #${pr} at ${head}`;
+	return `revise PR #${pr} at ${short(head)}`;
 }
 
 function short(sha) {
@@ -501,7 +427,7 @@ function summarise(d, enabled) {
 	const chosen = d.fix ? `a ${d.reason}` : d.dispatch ? `#${d.dispatch}` : null;
 	lines.push(
 		"",
-		chosen ? `Chosen: ${chosen} (the dispatch job sends it)` : `Dispatched: none (${d.reason})`,
+		chosen ? `Chosen: ${chosen} (the fire job sends it)` : `Fired: none (${d.reason})`,
 		"",
 	);
 	return lines.join("\n");
@@ -520,7 +446,7 @@ function sweepLine(d) {
 /**
  * What woke the sweep (D11, #710), from the env sweep.yml's decide step hands it, every value
  * through env:: `{ event, pr, issue }`, `event` one of schedule, factory-ready, push, factory-done,
- * review, chain, dispatch or other. A wake is never an instruction: the sweep reads the board
+ * review, dispatch or other. A wake is never an instruction: the sweep reads the board
  * afresh whatever woke it, so the choice is the same whatever woke it.
  * The review hand-off's PR number is its run's title, `review-handoff #<N>`, the
  * review-handoff.yml run that a changes-requested review started; another shape is `other`.
@@ -537,7 +463,6 @@ export function readWake(env) {
 		return { ...none, event: "factory-ready", issue: whole(env.SWEEP_ISSUE) };
 	}
 	if (event !== "workflow_run") return none;
-	if (env.SWEEP_RUN_WORKFLOW === "factory") return { ...none, event: "chain" };
 	const handOff = /^review-handoff #([1-9][0-9]{0,6})$/.exec(env.SWEEP_RUN_TITLE ?? "");
 	if (env.SWEEP_RUN_WORKFLOW === "review-handoff" && handOff) {
 		return { ...none, event: "review", pr: Number(handOff[1]) };
@@ -556,7 +481,6 @@ function wakeLine({ event, pr, issue }) {
 		push: "a push to main",
 		"factory-done": "the routine's factory-done",
 		review: `changes requested on PR #${pr} (the review hand-off)`,
-		chain: "a factory run finishing",
 		dispatch: "the admin's dispatch",
 	};
 	return lines[event];
@@ -580,7 +504,6 @@ const main = () => {
 		...decideSweep({
 			enabled,
 			maxOpenPrs: env.FACTORY_MAX_OPEN_PRS,
-			runtime: env.FACTORY_RUNTIME,
 			wake,
 			now: Date.now(),
 			...files,
@@ -593,7 +516,7 @@ const main = () => {
 	appendFileSync(env.GITHUB_OUTPUT ?? "/dev/stdout", outputs(d));
 };
 
-// What the labels, fire and dispatch jobs read: at most one of the issue and the PR run is set,
+// What the labels and fire jobs read: at most one of the issue and the PR run is set,
 // the mode the fire sends (issue, revise or conflict; empty with neither), and the label moves as
 // one line of JSON.
 function outputs({ dispatch, fix, moves }) {

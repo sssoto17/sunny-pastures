@@ -468,7 +468,7 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| _none_ | | | | | |
+| E31 | assertion-removed | .github/scripts/tests/** | #715 part 1: the sweep's tests lose the assertions on what only factory.yml had (its runs, the dispatch job, fix rounds counted by run-name, the factory chain wake, bot-user commits as factory commits); what the routine keeps is asserted on its fixtures. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 

@@ -7,8 +7,8 @@
 # `probe <number>`). The routine's saved prompt answers `PROBE ok <N>`, changes nothing and sends
 # `repository_dispatch: factory-done` (docs/spikes/factory-routine/admin-setup.md, step 3).
 #
-# The sweep (sweep.yml's `fire` job) calls it with `issue <N>` or `revise <PR>`, only when the repo
-# variable FACTORY_RUNTIME reads `routine`; unset, the sweep dispatches factory.yml as before (#706).
+# The sweep (sweep.yml's `fire` job) calls it with `issue <N>`, `revise <PR>` or `conflict <PR>`,
+# whenever it chooses a run: the routine is the factory's only runtime (#715).
 # A called workflow's job enters its own environment, so the sweep's caller job holds no secret
 # value. It still has to pass the secret by name, as the mapping
 # `FACTORY_ROUTINE_TOKEN: ${{ secrets.FACTORY_ROUTINE_TOKEN }}` under its `secrets:` (declared
