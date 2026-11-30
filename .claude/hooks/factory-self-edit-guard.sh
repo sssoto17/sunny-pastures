@@ -6,15 +6,16 @@
 # - .claude/commands/factory.md, .claude/commands/factory/**, scripts/factory/**;
 # - any file named factory-route.mjs;
 # - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
-# - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts).
+# - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts, .github,
+#   .github/scripts; #748).
 # It also keeps a run out of tests/acceptance/** (#773; ADR-0012, D14), by the same path rules
 # 1 and 3 below (tests/ counts as a folder that holds it), and names D14 when it refuses one.
 # Rule 2 isn't extended to it: reading and running the acceptance tests stay allowed.
 # In a factory run (FACTORY_RUN=1) it refuses exactly:
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
-#    .claude/commands/factory, scripts/factory or factory-route.mjs, anywhere in it (quoted, in a
-#    message, in a script string), unless every simple command in it is a pure read: cat, head,
+#    .claude/commands/factory, scripts/factory (as a whole name, so not .github/scripts/factory-x)
+#    or factory-route.mjs, anywhere in it (quoted, in a message, in a script string), unless every simple command in it is a pure read: cat, head,
 #    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
 #    scripts/factory/ run by its path (stack-up.sh only with a route file, `-`, or route flags by
@@ -34,7 +35,10 @@
 #    through wrappers, xargs and `bash -c`), whose target resolves to a protected path: relative
 #    to the command's folder after `cd`, `..` and symlinks; `~`, $HOME, $PWD and
 #    $CLAUDE_PROJECT_DIR expanded. Also refused: a relative target after a `cd` that may not have
-#    run; a target behind another variable whose text names a protected path; a brace pattern; a
+#    run; a target behind any other variable or a substitution (`$D/hooks/x`, `$(…)`, backticks;
+#    #748), except `$TMPDIR/…` when no word in the command names TMPDIR without its `$`, and a
+#    target whose fixed folder is absolute, in no work tree of the repo and holds none, both only
+#    when the command holds no `..`; a brace pattern; a
 #    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
 #    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
 #    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
@@ -44,7 +48,8 @@
 # - a path built at run time from pieces, or read from a file, a variable set in an earlier
 #   command, or a program's output, when the command's text never names a protected path (a script
 #   written to /tmp, or with the Write tool under apps/, and run in a later call; `python3 x.py`;
-#   `cd .claude && …` writes it can't follow);
+#   `cd .claude && …` writes it can't follow; a `..` set in an earlier call, or spelled from pieces,
+#   in a variable after $TMPDIR or an outside folder);
 # - `git checkout <rev> -- .` or a top-level folder (`-- .claude`), `git restore --source=<rev> .`:
 #   the text names no protected path;
 # - a symlink or hard link the text doesn't name, used by a program (`python3 -c` on
@@ -55,7 +60,7 @@
 # - a recursive copy whose tree lands on an existing hard link below the target folder;
 # - for tests/acceptance/ only, since rule 2 doesn't cover it: a write that lib/shell-writes.sh
 #   doesn't detect (`git checkout`/`restore`/`rm`/`mv`, `find -delete`, `rsync`, an interpreter,
-#   `vitest -u`, `prettier --write`), and a target behind a variable set in the same command
+#   `vitest -u`, `prettier --write`); a target behind a variable is refused as above, naming D13
 #   (`X=tests/acceptance; rm $X/a`). scripts/factory/finish.sh refuses a branch whose diff touches
 #   the path, and `guard / acceptance` fails its PR.
 # Only FACTORY_RUN=1 turns it on: today's factory.yml may edit .claude/ and holds the PR for the
@@ -128,7 +133,7 @@ protected() {
   esac
   rule=D13
   case $1 in
-    '' | .claude | .claude/commands | .claude/worktrees | scripts) return 0 ;;
+    '' | .claude | .claude/commands | .claude/worktrees | scripts | .github | .github/scripts) return 0 ;;
     .claude/commands/factory.md | .claude/commands/factory | .claude/commands/factory/*) return 0 ;;
     scripts/factory | scripts/factory/*) return 0 ;;
     .claude/hooks | .claude/hooks/* | .claude/agents | .claude/agents/*) return 0 ;;
@@ -221,8 +226,11 @@ check_write() {
     [[ -n $w && $w != '?' ]] || deny "$2" "$1, a path it can't read"
     w+=${BASH_REMATCH[3]}
   elif [[ $w == *'$'* || $w == *'`'* ]]; then
-    # Behind a variable or a substitution: refused only when its text names a protected path.
+    # Behind a variable or a substitution: its value may be any path (`D=.claude; rm $D/hooks/x`),
+    # so refused unless it is plainly elsewhere (#748).
     [[ $w =~ (^|/)(\.claude|scripts/factory|factory-route\.mjs|tests/acceptance)(/|$) ]] && deny "$2" "$1"
+    variable_elsewhere "$w" ||
+      deny "$2" "$1, a path behind a variable or substitution (write under \$TMPDIR, or name the path)"
     return 0
   fi
   # A brace list or sequence expands to paths the hook doesn't work out: refused.
@@ -234,6 +242,36 @@ check_write() {
   [[ ${4:-} == rm && $w != */ ]] && nofollow=1
   [[ $abs == *[][*?]* ]] && check_pattern "$abs" "$2" "$nofollow"
   check_abs "$abs" "$2" "$nofollow"
+}
+
+# Is word $1, a write target behind a variable or a substitution, plainly outside every work tree
+# of the repo (#748)? Only when the command holds no `..` (a value could climb out of the folder),
+# and either it is `$TMPDIR/…` and no word in the command names TMPDIR without its `$` (which
+# could set it), or its fixed folder (the text before the first `$` or
+# backtick, up to its last `/`) is absolute, in no work tree of the repo and holds none.
+variable_elsewhere() {
+  local w=$1 rest d m
+  [[ $command != *..* ]] || return 1
+  if [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/.*)?$ ]]; then
+    rest=${command//'${TMPDIR}'/}
+    rest=${rest//'$TMPDIR'/}
+    [[ $rest != *TMPDIR* ]]
+    return
+  fi
+  d=${w%%[\$\`]*}
+  [[ $d == /* ]] || return 1
+  d=${d%/*}
+  real_path "${d:-/}"
+  d=${REPLY%/}
+  repo_rel "$d/" && return 1
+  # A folder that holds a work tree reaches it through the variable.
+  [[ $root == "$d"/* ]] && return 1
+  while IFS= read -r m; do
+    [[ $m == 'worktree '* ]] || continue
+    real_path "${m#worktree }"
+    [[ $REPLY == "$d"/* ]] && return 1
+  done < <(git -C "$root" worktree list --porcelain 2>/dev/null)
+  return 0
 }
 
 # Refuse a write by $2 through glob pattern $1 (absolute) when the shell may expand it to a
@@ -336,7 +374,9 @@ stack_up_args() {
 }
 
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
-named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
+# `scripts/factory` only as a whole name: `.github/scripts/factory-sweep.mjs` is no protected path
+# (#781's run).
+named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory($|[^A-Za-z0-9_.-])|factory-route\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
 # then an assignment: NAME=, NAME+=, NAME[…]=.
 assign_re=$'(^|[;&|({\n]|(^|[[:space:];&|({])(then|do|else|elif|while|until|!|time)[[:space:]])[[:space:]]*[A-Za-z_][A-Za-z0-9_]*(\\[[^]]*\\])?\\+?='
@@ -362,6 +402,7 @@ case $tool in
     done
     if [[ $text =~ $named_re ]]; then
       named=${BASH_REMATCH[0]}
+      [[ $named == scripts/factory?* ]] && named=scripts/factory
       # A substitution's output is a path or a command the hook can't read from the text.
       [[ $command == *'$('* || $command == *'`'* || $command == *'<('* || $command == *'>('* ]] &&
         deny 'a command with a substitution (`$( … )`, backticks or `<( … )`)' "$named" "$mention_hint"

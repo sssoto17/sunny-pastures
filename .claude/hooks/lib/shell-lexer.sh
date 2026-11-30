@@ -184,7 +184,8 @@ lex_dquote() {
 lex_backtick() {
   local rest=${cmd:i+1} body
   body=${rest%%\`*}
-  word+=$body
+  # Kept with its backticks, so a word built from one shows it, as `$(...)` does (#748).
+  word+="\`$body\`"
   i=$((i + ${#body} + 2))
 }
 

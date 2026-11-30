@@ -229,6 +229,68 @@ bash_tool deny 'git diff --ext-diff -- .claude/hooks' '`git`'
 bash_tool deny 'git log -p --textconv -- .claude/settings.json' '`git`'
 bash_tool allow 'git log --format=%h -- .claude/hooks && grep -e a=b .claude/settings.json'
 
+# A write target behind a variable or a substitution whose text names no protected path (#748):
+# refused unless it is $TMPDIR, or its fixed folder is outside the repo, its worktrees and their
+# parents, with no `..` in the command.
+bash_tool deny 'D=.claude; rm $D/hooks/x' 'behind a variable'
+bash_tool deny 'D=.claude; echo x > "$D/hooks/a"' 'behind a variable'
+bash_tool deny 'c=.claude && echo x > $c/hooks/a' 'behind a variable'
+bash_tool deny 'f=hooks; cp /tmp/x .claude/$f/a.sh' '`cp`'
+bash_tool deny 'echo x > apps/web/$f' 'behind a variable'
+bash_tool deny "echo x > $R/apps/\$f" 'behind a variable'
+bash_tool deny 'echo x > "$(echo .cl)aude/settings.json"' 'behind a variable'
+bash_tool deny 'touch `printf .claude`/hooks/x' 'behind a variable'
+bash_tool deny 'echo x > ${D}' 'behind a variable'
+bash_tool deny 'T=.claude; TMPDIR=$T; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'export TMPDIR=.claude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'echo x > "$TMPDIR/../x"' 'behind a variable'
+bash_tool deny 'echo x > ${TMPDIR:-.claude}/hooks/a' 'behind a variable'
+bash_tool deny 'echo x > /$f' 'behind a variable'
+bash_tool deny "echo x > $work/\$f" 'behind a variable'
+bash_tool deny "echo x > $work/wt-out/\$f" 'behind a variable'
+bash_tool deny 'f=../../x; echo x > /var/tmp/$f' 'behind a variable'
+bash_tool deny 'f=../x; echo x > "$TMPDIR/$f"' 'behind a variable'
+# (The fixture repo is under /tmp, so the tests write outside it to /var/tmp.)
+bash_tool deny 'echo x > /tmp/factory-$f.log' 'behind a variable'
+bash_tool allow 'echo x > "$TMPDIR/x"'
+bash_tool allow 'echo x > ${TMPDIR}/plan/x.md'
+bash_tool allow 'cp apps/web/src/page.tsx "$TMPDIR/"'
+bash_tool allow 'echo x > "$TMPDIR/$f"'
+bash_tool allow 'f=605; echo x > "$TMPDIR/plan-$f.md" && cat "$TMPDIR/plan-$f.md"'
+bash_tool allow 'echo x > /var/tmp/factory-$f.log'
+bash_tool allow "echo x > $work/scratch/\$f.md"
+bash_tool allow 'for f in a b; do echo "$f" > /var/tmp/out-$f; done'
+# Outside a factory run: silent.
+bash_tool allow 'D=.claude; rm $D/hooks/x' '' "$R" CLAUDE_CODE_REMOTE=true
+
+# The folders that hold factory-route.mjs: .github and .github/scripts (#748). Other files in
+# .github/scripts stay writable.
+bash_tool deny 'rm -r .github/scripts' '`rm`'
+bash_tool deny 'rm -rf .github' '`rm`'
+bash_tool deny 'mv .github/scripts /tmp/s' '`mv`'
+bash_tool deny 'mv .github /tmp/g' '`mv`'
+bash_tool deny 'cp -r /tmp/scripts .github/' '`cp`'
+bash_tool deny 'cp -r /tmp/github .github' '`cp`'
+bash_tool deny 'rm .github/scripts/*.mjs' '`rm`'
+bash_tool deny 'ln -s /tmp/x .github/scripts' '`ln`'
+bash_tool allow 'echo x > .github/scripts/new-check.mjs'
+bash_tool allow 'sed -i s/a/b/ .github/scripts/diff-notes.md'
+bash_tool allow 'rm .github/scripts/old.mjs'
+bash_tool allow 'cp /tmp/x .github/scripts/x.mjs'
+bash_tool allow 'mkdir -p .github/workflows && echo x > .github/workflows/new.yml'
+file_tool allow Write "$R/.github/scripts/new-check.mjs"
+file_tool allow Edit "$R/.github/labeler.yml"
+
+# `scripts/factory` names the folder only as a whole name: .github/scripts/factory-*.{sh,mjs} are
+# other files (#781's run had reads of them refused).
+bash_tool deny 'rm scripts/factory/finish.sh' '`rm`'
+bash_tool deny "python3 -c 'open(\"scripts/factory\", \"w\")'" '`python3`'
+bash_tool deny 'node -e 1 # ./scripts/factory/x' '`node`'
+bash_tool allow "sed -n '1p' .github/scripts/factory-sweep-gather.sh"
+bash_tool allow 'git diff -- .github/scripts/factory-sweep.mjs'
+bash_tool allow 'pnpm vitest run .github/scripts/tests/factory-sweep.test.mjs'
+bash_tool allow 'echo x > .github/scripts/factory-notes.md'
+
 # --- any command whose text names a protected path, unless a pure read (#742 review) ----------
 # The ways around a write list the review found; each is refused by the text rule.
 bash_tool deny 'git checkout -- .claude/hooks/factory-stop-check.mjs' '`git`'
