@@ -1445,11 +1445,12 @@ the routine through `factory-fire.yml` (its `fire` job, after `select` and `labe
 dispatches `factory.yml`: there is no `dispatch` job, no `actions: write`, no chain on the factory's
 runs and no `FACTORY_RUNTIME` choice. A factory run is the issue's `factory:working` claim, live
 until the routine's `factory-done` or 3 hours (D7), not a workflow run; a PR run is a conflict or a
-revise run (D11, D12); and a factory commit is one carrying `Factory-Run: <mode> <N>`, so the bot
-user's commits no longer count. The header of `sweep.yml` and of `factory-sweep.mjs` describe it as
-built. The bullets below record the sweep as built for `factory.yml` (#108, #588, #619, #657); their
-rules for the kill switch, the open-PR cap, the eligible issues, the `factory:*` states and their
-one transition script still hold. `.github/workflows/sweep.yml` dispatches at most **one** eligible
+revise run (D11, D12); and a factory commit is one carrying `Factory-Run: <mode> <N>`, or one the
+App's bot user authored and committed, as the retired workflow's were (`factory-rules.mjs`
+`classifyCommits`, #781). The header of `sweep.yml` and of `factory-sweep.mjs` describe it as built.
+The bullets below record the sweep as built for `factory.yml` (#108, #588, #619, #657); their rules
+for the kill switch, the open-PR cap, the eligible issues, the `factory:*` states and their one
+transition script still hold. `.github/workflows/sweep.yml` dispatches at most **one** eligible
 issue to `factory.yml` per run, so a queue drains one factory run at a time without the admin
 starting each. It replaces the three daily slots above (admin, 22 Nov 2026). Pattern: the same
 pipeline of guard jobs as the factory (`switch`, then `select`, then `dispatch`, each skipped unless

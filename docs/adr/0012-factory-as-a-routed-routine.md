@@ -248,17 +248,17 @@ read-only `GITHUB_TOKEN` and a publish job on a runner that never ran the model.
   own, mode `issue`, `revise` or `conflict` and `N` the issue or PR (for example
   `Factory-Run: issue 605`). `/factory` adds it to every commit it makes, merges included. A factory
   PR is one `sunny-factory[bot]` opened with a factory commit: one carrying the trailer, or, while
-  `factory.yml` ran, one its bot user authored and committed (#715 dropped that reading with it).
-  The sweep keeps its two readings: every commit a factory commit makes the factory's own PR (PR
-  runs; a lane's or the admin's fix commit takes it out), and any factory commit counts it against
-  the open-PR cap. Why: it rides with each commit whoever pushes it, so it reads the same under
-  either runtime; the gather already reads each App PR's commits, so it costs no request; and lanes,
-  which open PRs as the App too, never write it. Rejected: the branch's `<N>-` prefix with the plan
-  comment (local lanes use `<N>-` branches too, and the comment costs a read per PR and is edited by
-  hand); a PR label (anyone with triage can add or drop it, and the repo's labels say PRs carry only
-  areas and `review:admin`); a marker in the PR body (lanes edit bodies, and it says nothing about
-  which commits a factory run made). The honest limit holds: anyone who can push could write the
-  trailer, as anyone with write access could act as the admin.
+  `factory.yml` ran, one its bot user authored and committed (still read after #715, for the PRs
+  that workflow left). The sweep keeps its two readings: every commit a factory commit makes the
+  factory's own PR (PR runs; a lane's or the admin's fix commit takes it out), and any factory
+  commit counts it against the open-PR cap. Why: it rides with each commit whoever pushes it, so it
+  reads the same under either runtime; the gather already reads each App PR's commits, so it costs
+  no request; and lanes, which open PRs as the App too, never write it. Rejected: the branch's
+  `<N>-` prefix with the plan comment (local lanes use `<N>-` branches too, and the comment costs a
+  read per PR and is edited by hand); a PR label (anyone with triage can add or drop it, and the
+  repo's labels say PRs carry only areas and `review:admin`); a marker in the PR body (lanes edit
+  bodies, and it says nothing about which commits a factory run made). The honest limit holds:
+  anyone who can push could write the trailer, as anyone with write access could act as the admin.
 - **The read-only token GitHub enforced** is replaced by deny rules and hooks: the session holds the
   admin's write access, so `.claude/settings.json`'s deny rules, `block-thread-resolve.sh`, the
   self-edit guard (which holds `tests/acceptance/**` too, section 4) and the Stop hook are what hold
