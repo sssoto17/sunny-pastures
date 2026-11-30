@@ -44,9 +44,9 @@ reader. The admin's rule of 12 Nov (#214), for issue and PR bodies alike.
   confirmed, and only those. A criterion the reviewer left unverified stays unticked, and the relay
   to the admin names it with the reviewer's reason. On a split, only the closing part's review ticks
   criteria.
-- **Plain lines:** facts such as the PR template's Review section, `Admin review: no` or
-  `Admin review: yes (rows: Code-owned path)`, and `Code-owned paths: none` or
-  `Code-owned paths: .github/… (admin asked in #N)`.
+- **Plain lines:** facts, not to-dos, such as a PR's "Concerns". Which escalation rows a PR meets is
+  no line of the body: the reviewer's computed escalation (`post-review.sh`'s `escalated: <rows>`
+  comment and `review:admin`) is the record (`REVIEW.md`, "Always check", #570).
 
 ## Closing issues
 

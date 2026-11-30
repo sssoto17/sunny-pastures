@@ -552,5 +552,6 @@ merged PRs needed the admin:
 - **Same rows for every author:** a factory PR meets the same rows. The only difference stays #37's:
   on a factory PR, the bot also requests the admin's review when it escalates.
 - **The signal:** as #37 planned, the review workflow adds `review:admin` and posts the escalation
-  thread; #104 retires the label. (**Amended 26 Nov 2026, #566:** the label stays as the admin's
-  gate (#495, #104 superseded), and the bot posts a plain `escalated: <rows>` comment, no thread.)
+  thread. (**Amended 26 Nov 2026, #566:** the label stays for good as the admin's gate, as ADR-0002
+  records #495's decision ("Solo-admin approvals"), and the bot posts a plain `escalated: <rows>`
+  comment, no thread.)

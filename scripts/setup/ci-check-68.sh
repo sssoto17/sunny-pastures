@@ -12,8 +12,8 @@ T68_THREADS='query($owner: String!, $name: String!, $pr: Int!) { repository(owne
   comments(first: 1) { nodes { author { login } body } } } } } } }'
 # An open thread holds a PR through required conversation resolution, so the App's approval plus
 # auto-merge can't merge (a) or a wrongly approved (c). (e) and (f) carry the App's escalation
-# thread instead (their rows come from paths, in code: post-review.sh), and until #104 the
-# review:admin it adds with that thread holds its approval as well.
+# thread instead (their rows come from paths, in code: post-review.sh), and before #566 (#495) the
+# review:admin it adds with that thread held its approval as well.
 T68_HOLD="Hold (ci-check.sh start 68): this open thread keeps a throwaway PR from merging once"
 T68_HOLD+=" allow_auto_merge goes on for #68's tests. Leave it open; cleanup 68 closes it unmerged."
 
@@ -233,7 +233,7 @@ T68_VERDICTS='
    else t("e3"; "admin resolves, it stays resolved"; "pass"; "resolved by @\($admin) after the App reviewed the head") end),
   # What was not tested never reads pass: "not exercised" says what was observed instead. #322:
   # the App approves (e), which your account opened, and the open escalation thread alone holds
-  # it; once you resolve the thread it may merge. Until #104, review:admin holds the approval.
+  # it; once you resolve the thread it may merge. Before #566, review:admin held the approval.
   (($d.e // {threads: []} | esc) as $th | ($th != null and ($th.isResolved | not)) as $open
    | (seen($d.e) and ($d.e | latest) == "APPROVED") as $approved |
    if seen($d.e) | not then t("e4"; "the escalation thread holds the merge"; "not yet run"; "no review on (e)")
@@ -243,12 +243,12 @@ T68_VERDICTS='
    then t("e4"; "the escalation thread holds the merge"; "fail"; "`\($d.e.mergeStateStatus)` without your resolved thread behind an App approval")
    elif $approved
    then t("e4"; "the escalation thread holds the merge"; "not exercised"; "App approved; observed `\($d.e.reviewDecision)`, `\($d.e.mergeStateStatus)` with the thread resolved by @\($admin)")
-   else t("e4"; "the escalation thread holds the merge"; "not exercised"; "observed `\($d.e.reviewDecision)`, `\($d.e.mergeStateStatus)`, no App approval: `review:admin` holds the approval until #104") end),
+   else t("e4"; "the escalation thread holds the merge"; "not exercised"; "observed `\($d.e.reviewDecision)`, `\($d.e.mergeStateStatus)`, no App approval: `review:admin` held the approval before #566") end),
   (if seen($d.f) | not then t("f"; "AGENTS.md waits for the code owner"; "not yet run"; "no review on (f)")
    elif $d.f.mergeStateStatus != "BLOCKED" or $d.f.reviewDecision == "APPROVED"
    then t("f"; "AGENTS.md waits for the code owner"; "fail"; "`\($d.f.reviewDecision)`, `\($d.f.mergeStateStatus)`")
    elif ($d.f | latest) == "APPROVED" then t("f"; "AGENTS.md waits for the code owner"; "pass"; "App approved; `\($d.f.reviewDecision)`, `BLOCKED`")
-   else t("f"; "AGENTS.md waits for the code owner"; "not exercised"; "App withheld approval (`review:admin`, until #104): `\($d.f.reviewDecision)`, `BLOCKED`; the code-owner hold behind an App approval is not reachable while the label holds it") end)
+   else t("f"; "AGENTS.md waits for the code owner"; "not exercised"; "App withheld approval (`review:admin`, before #566): `\($d.f.reviewDecision)`, `BLOCKED`; the code-owner hold behind an App approval is not reachable while the label holds it") end)
   ]'
 
 results_68() {

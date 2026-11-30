@@ -696,9 +696,9 @@ run results 68
 expect_code 0
 assert "expected the seven tested rows to pass" test "$(grep -c '^| ([a-f][0-9]*) .* | pass |' <<<"$out")" -eq 7
 assert "expected (f) not exercised" row f "AGENTS.md waits for the code owner" "not exercised"
-assert "expected what (f) observed" contains "$out" "App withheld approval (\`review:admin\`, until #104): \`REVIEW_REQUIRED\`, \`BLOCKED\`"
+assert "expected what (f) observed" contains "$out" "App withheld approval (\`review:admin\`, before #566): \`REVIEW_REQUIRED\`, \`BLOCKED\`"
 assert "expected (e4) not exercised" row e4 "the escalation thread holds the merge" "not exercised"
-assert "expected why (e4) can't run yet" contains "$out" "\`review:admin\` holds the approval until #104"
+assert "expected why (e4) can't run yet" contains "$out" "\`review:admin\` held the approval before #566"
 assert "expected (b)'s reading" contains "$out" 'autoMergeRequest by `sunny-reviewer`'
 assert "expected every review listed" contains "$out" '- reviews, oldest first: `sunny-reviewer[bot]` DISMISSED, `sunny-reviewer[bot]` APPROVED'
 assert "expected the auto-merge detail" contains "$out" 'autoMergeRequest: enabled by `sunny-reviewer`, SQUASH'
