@@ -277,6 +277,15 @@ bash_tool allow 'echo x > $HOME/notes.md'
 # `eval` can set TMPDIR from pieces the text doesn't show (#748 standards review).
 bash_tool deny 'eval TMP""DIR=.cl""aude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
 bash_tool deny 'x=/; d=$x..$x..; echo x > "$TMPDIR$d/x"' 'behind a variable'
+# A brace, a glob or a quoted name could still spell `..` or set TMPDIR (#748 security review).
+bash_tool deny 'echo x > $TMPDIR/{.,.}./x' 'behind a variable'
+bash_tool deny 'echo x > $TMPDIR/.?/x' 'behind a variable'
+bash_tool deny 'T""MPDIR=.claude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'TMP\DIR=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'x=TMP; declare "${x}DIR=.claude"; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'read -r TMP"DIR" < /tmp/x; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'printf -v "TMP""DIR" .claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool allow 'printf x > "$TMPDIR/plan-605.md"'
 # A `..` elsewhere in the command is no part of the target: it passes.
 bash_tool allow 'git log origin/main..HEAD > "$TMPDIR/log.txt"'
 bash_tool allow 'echo x > "$TMPDIR/x"; ls ..'
