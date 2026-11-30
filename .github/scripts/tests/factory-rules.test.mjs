@@ -202,20 +202,21 @@ describe("the hand-off reviewers contract", () => {
 	});
 });
 
-// The finish.sh mode contract (#780, Q2): finish.sh keeps its own trailer check, and the module's
-// grammar must accept every mode that check accepts.
+// The finish.sh mode contract (#780, Q2): finish.sh keeps its own trailer checks, the issue run's
+// (`$n`) and a PR run's (`$pr`, #711), and the module's grammar must accept every mode they accept.
 const FINISH = "scripts/factory/finish.sh";
 const finishModes = (text) => {
-	const m = /grep -q[a-zA-Z]*x[a-zA-Z]* "Factory-Run: \(?([a-z|]+)\)? \$n"/.exec(text);
-	return m ? m[1].split("|") : null;
+	const re = /grep -q[a-zA-Z]*x[a-zA-Z]* "Factory-Run: \(?([a-z|]+)\)? \$(?:n|pr)"/g;
+	const modes = [...text.matchAll(re)].flatMap((m) => m[1].split("|"));
+	return modes.length ? [...new Set(modes)] : null;
 };
 const unaccepted = (modes) =>
 	modes.filter((mode) => readTrailer(`Factory-Run: ${mode} 7`) === null);
 
 describe("the finish.sh mode contract", () => {
-	it("reads at least one mode from finish.sh's trailer check, each one the grammar accepts", () => {
+	it("reads every mode from finish.sh's trailer checks, each one the grammar accepts", () => {
 		const modes = finishModes(readFileSync(`${ROOT}${FINISH}`, "utf8"));
-		expect(modes?.length).toBeGreaterThan(0);
+		expect(modes).toEqual(["issue", "revise", "conflict"]);
 		expect(unaccepted(modes)).toEqual([]);
 		expect(TRAILER_MODES).toEqual(expect.arrayContaining(modes));
 	});
