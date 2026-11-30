@@ -656,7 +656,7 @@ which secret", below).
   read-only `GITHUB_TOKEN` rather than taking it from the hand-off, so the rows from paths never
   rest on the model's runner. `.github/scripts/post-review.sh` (tested by
   `.github/scripts/tests/post-review.test.mjs`) then posts the review and applies the rules above in
-  code. It approves only when none of these holds: a Required finding, `review:admin` (until #566),
+  code. It approves only when none of these holds: a Required finding, `review:admin` (before #566),
   or an earlier finding of its own still open. **An escalation row or an escalation thread of its
   own no longer withholds it on a PR the admin's account opened (#264, done in #322)**: there it
   approves while its escalation thread is open on the PR, which then alone holds the merge. On a PR
@@ -1575,9 +1575,9 @@ holds which secret" rules out).
   `.github/factory-prompt.md`'s "Fix mode": fix those findings and nothing else, commit on top,
   never rewrite history. Same environment, read-only `GITHUB_TOKEN`, tools, `--max-turns` and
   timeouts as an issue run.
-- **Labels and the body are publish's:** a finding like "`review:admin` is missing" or a wrong
-  Review line isn't applied by Claude, which holds no write token. Claude writes the labels to add,
-  a whole new body and an `escalated:` comment into the hand-off; `factory-publish.sh` (with
+- **Labels and the body are publish's:** a finding like "`review:admin` is missing" or "a Concerns
+  line is wrong" isn't applied by Claude, which holds no write token. Claude writes the labels to
+  add, a whole new body and an `escalated:` comment into the hand-off; `factory-publish.sh` (with
   `FIX_BRANCH`) checks them (labels only `review:admin` and `area:*`, added, never removed; the body
   still says `Closes #<n>`; the comment one line starting `escalated: `) and checks the new commits
   as for an issue run (identity, protected paths, at most 100), plus that they descend from the

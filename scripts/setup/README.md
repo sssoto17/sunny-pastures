@@ -78,7 +78,8 @@ them.
   open escalation thread alone holds the merge, which (e4) reads (`APPROVED`, `BLOCKED`, thread
   open). Before #566, though, the `review:admin` the App adds when it escalates held its approval on
   (e) and (f), so (e4) and (f) read "not exercised"; since #495 (built in #566) it no longer does.
-  (e1) passes while the label holds the approval. (f)'s code-owner hold rests on the ruleset's
+  (e1) passed before #566, while the label held the approval; since #495 (built in #566) the App
+  approves (e) too, so a run now reads (e1) as a fail. (f)'s code-owner hold rests on the ruleset's
   `require_code_owner_review` (`gh api repos/sssoto17/sunny-pastures/rules/branches/main`: `true`).
 - **To run one test again,** fix the cause, then `cleanup 68` and start over from step 1. For step 5
   alone, run it again: `results 68` reads the newest dispatch only.
