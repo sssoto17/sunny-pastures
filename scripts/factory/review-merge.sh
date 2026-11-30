@@ -16,7 +16,8 @@
 #           in-run review rounds (D7):`: the run fixes nothing more and opens the PR with the list
 #           under Concerns and review:admin.
 #   exit 2: refused, nothing on stdout: a round other than 1 or 2 (a third round never starts), a
-#           persona with no report or named twice, a report with no verdict line, bad arguments.
+#           persona with no report or named twice, a report with no verdict line, no node or jq
+#           (or one that fails), bad arguments.
 # The Findings list is read by requiredFindings in .github/scripts/factory-review.mjs, the parser
 # the CI reviewer's fix rounds use, so the two read a report the same way.
 # Tests: scripts/factory/review-merge.test.sh. Needs bash 4+, node and jq.
@@ -32,6 +33,8 @@ refuse() {
 }
 
 [[ ${1:-} == --round && ${3:-} == --dir ]] && (($# >= 5)) || usage
+# Fail closed: without node or jq no finding is read, and an empty count would read as go.
+command -v node >/dev/null && command -v jq >/dev/null || refuse "needs node and jq on PATH"
 round=$2 dir=$4
 shift 4
 [[ $round =~ ^[12]$ ]] || refuse "round $round: a third round never starts (D7: 2 rounds)"
@@ -55,19 +58,20 @@ for persona; do
     const { readFileSync } = await import("node:fs");
     console.log(JSON.stringify(requiredFindings(readFileSync(process.argv[2], "utf8"))));
   ' "$parser" "$file") || refuse "can't read $persona's report"
-  n=$(jq length <<<"$found")
+  n=$(jq length <<<"$found") && [[ $n =~ ^[0-9]+$ ]] || refuse "can't count $persona's findings"
   if ((n == 0)) && [[ $verdict != merge ]]; then
     found=$(jq -n --arg v "$verdict" \
-      '["[Required] its verdict is \"\($v)\" with no Required finding listed; read its report"]')
+      '["[Required] its verdict is \"\($v)\" with no Required finding listed; read its report"]') ||
+      refuse "can't list $persona's verdict"
     n=1
   fi
   ((n == 0)) && continue
   count=$((count + n))
   # Each item as `- <persona>: <its first line>`, its continuation lines indented under it.
   items+=$(jq -r --arg p "$persona" '.[] | sub("^\\s*(\\d+[.)]|[-*])\\s+"; "")
-    | split("\n") | "- \($p): \(.[0])" + (.[1:] | map("\n  " + .) | join(""))' <<<"$found")$'\n'
+    | split("\n") | "- \($p): \(.[0])" + (.[1:] | map("\n  " + .) | join(""))' <<<"$found")$'\n' ||
+    refuse "can't list $persona's findings"
 done
-(($# > 0)) || usage
 
 if ((count == 0)); then
   (($# == 1)) && s='' || s=s

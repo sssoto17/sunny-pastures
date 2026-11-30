@@ -168,9 +168,11 @@ refuses any other form (#766).
    `steps` as its `how` says, and `pnpm check:task` whatever the route. A step that fails: fix it
    (test-first), commit, run it again. A step that can't run here (a missing browser, no Docker) is
    a stop naming the step: never record a step that didn't pass.
-5. **The review fan-out and its go/no-go (D5; D7: at most 2 rounds).** A round is one review of
-   `git diff origin/main...HEAD` by every persona, each writing a report in `REVIEW.md`'s "Report"
-   format (the verdict first, then Findings marked `[Required]` or `[Optional]`), against the
+5. **The review fan-out and its go/no-go (D5; D7: at most 2 rounds).** Two reviews, one fix pass
+   between them, none after the second. A round is one review of `git diff origin/main...HEAD` by
+   every persona, each writing a report in `REVIEW.md`'s "Report" format (the verdict as the
+   plain-text first line, no bold or other Markdown, then Findings marked `[Required]` or
+   `[Optional]`), against the
    issue's criteria, `REVIEW.md` (Severity) and `CONSTRAINTS.md`. The main session saves each
    report it gets back with the Write tool, as `<persona>.md` in a new folder per round under
    `$TMPDIR`.

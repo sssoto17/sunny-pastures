@@ -111,6 +111,20 @@ check 'a persona that is a path: refused' test "$code" -eq 2
 run --round 1 --dir "$work/r" code-reviewer code-reviewer
 check 'a persona named twice: refused' test "$code" -eq 2
 
+# Fail closed: with no jq, or a jq that fails, the findings can't be counted, so never go.
+mkdir -p "$work/nojq" "$work/badjq"
+for t in node grep sed tr dirname; do ln -sf "$(command -v "$t")" "$work/nojq/$t"; done
+printf '#!/usr/bin/env bash\nexit 1\n' >"$work/badjq/jq" && chmod +x "$work/badjq/jq"
+reset
+put code-reviewer required
+out=$(PATH=$work/nojq "$BASH" "$script" --round 1 --dir "$work/r" code-reviewer 2>"$work/err")
+code=$? err=$(cat "$work/err")
+check 'no jq: refused' test "$code" -eq 2
+check 'no jq: says why' grep -q 'needs node and jq on PATH' <<<"$err"
+PATH=$work/badjq:$PATH run --round 1 --dir "$work/r" code-reviewer
+check 'a jq that fails: refused' test "$code" -eq 2
+check 'a jq that fails: names the persona' grep -q "can't count code-reviewer's findings" <<<"$err"
+
 # Until #709 adds the persona files, the one self-review is the one persona.
 reset
 put self-review required
