@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The factory as a routed Claude routine
@@ -16,7 +16,7 @@ read-only token, the actor check. Cloud lanes, which push and open their own PRs
 This ADR records the redesign the admin settled in a grill on 28 Nov 2026 (decisions D1-D16, in
 spike #705's body): the factory moves from `factory.yml` on a GitHub-hosted runner to a Claude Code
 routine, the sweep stays the only dispatcher, and the routing is code. It amends ADR-0002's identity
-decision (ADR-0002, area 2, "The factory's identity"; here, section 6). **Status: proposed.** The
+decision (ADR-0002, area 2, "The factory's identity"; here, section 6). **Status: accepted.** The
 runtime (sections 1 and 6) is adopted only if spike #705's checks 1, 2 and 6 pass (held by the
 verify issue #719; `docs/spikes/factory-routine/findings.md`); if 1, 2 or 6 fails, `factory.yml`
 stays and gains only the Stop-hook check (section 7). Sections 2-5 and 7 don't depend on the runtime

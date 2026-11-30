@@ -6,28 +6,33 @@ in the issue; recorded in ADR-0012), against the decision rule fixed before meas
 environment is a lane's, **not the factory's future environment**: the routine and its environment
 don't exist yet, and only the admin can create them (`admin-setup.md`, beside this file).
 
-Each check below has a verdict: **pass**, **fail**, **pass on prior evidence** (the planned probe
-couldn't run, and earlier runs answer the question) or **waiting on admin setup**. A check that
-waits lists the exact steps and the evidence a later session must record here. Checks 1, 2 and 6,
-and the re-read of check 4, are held by the verify issue #719, which stays open until they run.
+Each check below has a verdict: **pass**, **fail** or **pass on prior evidence** (the planned probe
+couldn't run, and earlier runs answer the question). Checks 1, 2 and 6, and the re-read of check 4,
+waited on the admin's setup and were held by the verify issue #719; they ran live on 28 and 29 Nov
+2026 and are recorded in their sections, under "Reading (#719)", beside the steps they followed.
 
 <!-- prettier-ignore -->
 | Check | Verdict | Evidence |
 |---|---|---|
-| 1. A fire from an Actions runner starts a session | waiting on admin setup (#719) | the routine, its token and a fire step on `main` don't exist yet |
-| 2. The session's `factory-done` starts `sweep.yml` | waiting on admin setup (#719) | half shown: a cloud session's `repository_dispatch` starts a workflow ([46182591111](https://github.com/sssoto17/sunny-pastures/actions/runs/46182591111)); `sweep.yml` has no `factory-done` trigger yet |
+| 1. A fire from an Actions runner starts a session | pass (#719) | probe run [46203224771](https://github.com/sssoto17/sunny-pastures/actions/runs/46203224771): HTTP 200, `routine_fire`, session `cse_012K7ytUQdbQxsemgx1QdqcS`; the sweep's fire on 29 Nov, run [46266855418](https://github.com/sssoto17/sunny-pastures/actions/runs/46266855418) |
+| 2. The session's `factory-done` starts `sweep.yml` | pass (#719) | sweep run [46203254901](https://github.com/sssoto17/sunny-pastures/actions/runs/46203254901) (`repository_dispatch`, `factory-done`), 24 s after the probe run started; 11 more on 29 Nov |
 | 3. A `sunny-reviewer` review fires `pull_request_review` | pass on prior evidence | the probe PR was refused (below); 70 `pull_request_review` runs of `code-owned.yml` with actor `sunny-reviewer[bot]`, 22-23 Nov |
-| 4. A routine session can push under `.github/workflows/` | pass (cloud session) | commit `7a03dff` pushed to `throwaway/705-review-probe` |
+| 4. A routine session can push under `.github/workflows/` | pass, measured in a routine (#719) | routine commits [`5a2b644`](https://github.com/sssoto17/sunny-pastures/commit/5a2b6446c11f725f9e99336e0b68659c1c0f00f2) (PR #790) and [`a0a91df`](https://github.com/sssoto17/sunny-pastures/commit/a0a91dff14d0572b2e0f9624438106ac487abce8) (PR #794); first read from a cloud session, commit `7a03dff` |
 | 5. The environment runs the Supabase stack and Playwright Chromium | partly: the stack yes, the pinned Chromium no | below; the factory's setup script must add five things |
-| 6. The #605 retry ends with a PR or a `FACTORY stopped:` reason | waiting on admin setup (#719) | needs the routine and `/factory` |
+| 6. The #605 retry ends with a PR or a `FACTORY stopped:` reason | pass (#719), run on #547 | PR [#782](https://github.com/sssoto17/sunny-pastures/pull/782) opened as `sunny-factory[bot]`; corroborated by PRs #788-#795 on 29 Nov |
 | 7. The Stop hook refuses a #605-shaped run | pass | `.claude/hooks/factory-stop-check.test.sh`: 36 passed, 0 failed |
 
-**What the rule says now.** Checks 1, 2 and 6 decide the runtime. None has failed; all three wait on
-the admin's setup, in #719. Until they run, `factory.yml` stays, and the Stop-hook check (7) ships
-either way, as the rule says. The runtime-independent parts (routing, modes, personas, caps,
-improvement loop) go ahead as the build tickets under #58.
+**Verdict (#719, recorded 30 Nov 2026): adopt the routine runtime.** Checks 1, 2 and 6 decide the
+runtime, and all three pass, so #705's rule ("If 1, 2 or 6 fails, record why. Then keep
+`factory.yml` and add only the Stop-hook check") doesn't apply: the factory runs as the routine
+(ADR-0012, sections 1 and 6), and `factory.yml` retires under #715. The sweep has fired the routine
+for live runs since 29 Nov (`FACTORY_RUNTIME=routine`, per #719's check 6 comment; run
+[46266855418](https://github.com/sssoto17/sunny-pastures/actions/runs/46266855418) took the `fire`
+job and skipped `dispatch`). Check 4 holds from a routine, and the Stop-hook check (7) ships either
+way. The runtime-independent parts (routing, modes, personas, caps, improvement loop) go ahead as
+the build tickets under #58 and #727.
 
-## 1. Fire from an Actions runner: waiting on admin setup (#719)
+## 1. Fire from an Actions runner: pass (#719)
 
 **Why it can't run yet.** The fire endpoint takes a per-routine bearer token that only the admin can
 generate, in the claude.ai UI, and a runner can only hold it as an environment secret, which only
@@ -88,7 +93,26 @@ only), so it needs a merged workflow.
 (the session id may be shown; the token never), and the session URL showing the run started. **Fails
 if** the status isn't 200 or no session starts within 2 minutes; record the error envelope.
 
-## 2. `factory-done` wakes the sweep: waiting on admin setup (#719)
+**Reading (#719): pass.** After #732 merged, probe run
+[46203224771](https://github.com/sssoto17/sunny-pastures/actions/runs/46203224771)
+(`factory-fire probe 705`, `workflow_dispatch` on `main`, 28 Nov 2026 23:46:46 UTC) ended success
+with:
+
+```text
+FIRE ok: probe 705: HTTP 200, type routine_fire, session cse_012K7ytUQdbQxsemgx1QdqcS, https://claude.ai/code/cse_012K7ytUQdbQxsemgx1QdqcS
+```
+
+The session started: its `factory-done` started the sweep 24 s after the probe run did (check 2).
+Two earlier probes answered HTTP 200 and `routine_fire` too, but their step failed on the response's
+shape (#729, #731):
+[46195571485](https://github.com/sssoto17/sunny-pastures/actions/runs/46195571485) and
+[46199303731](https://github.com/sssoto17/sunny-pastures/actions/runs/46199303731). Live, not only a
+probe: on 29 Nov the sweep claimed #547 and fired the routine from its `fire` job, run
+[46266855418](https://github.com/sssoto17/sunny-pastures/actions/runs/46266855418) (event `issues`,
+13:19:38 UTC, `fire / fire` success), and that session built #547 (check 6). The readings are from
+#719's comments, checked against the runs through the REST API on 30 Nov.
+
+## 2. `factory-done` wakes the sweep: pass (#719)
 
 **Shown already.** A cloud session on the admin's account can send `repository_dispatch` and it
 starts a workflow: this spike's `scripts/open-pr.sh` call sent `open-pr` and started
@@ -104,6 +128,18 @@ yet, and a branch can't add one, since the event runs `main`'s copy.
 sweep's triggers and order"), then run check 1's probe; its routine sends `factory-done` as its last
 step (`gh api repos/sssoto17/sunny-pastures/dispatches -f event_type=factory-done`). **Evidence:**
 the sweep run's URL with event `repository_dispatch` and its `SWEEP` line.
+
+**Reading (#719): pass.** The probe's session sent `factory-done`, and it started sweep run
+[46203254901](https://github.com/sssoto17/sunny-pastures/actions/runs/46203254901): workflow
+`sweep`, event `repository_dispatch`, title `factory-done`, branch `main`, actor `sssoto17` (a
+routine acts as its owner), created 23:47:10 UTC on 28 Nov, success. The two earlier probes'
+sessions woke it the same way
+([46195631515](https://github.com/sssoto17/sunny-pastures/actions/runs/46195631515), whose
+`SWEEP none: no eligible issue` #719 records, and
+[46199333184](https://github.com/sssoto17/sunny-pastures/actions/runs/46199333184)). In live runs,
+`gh api "repos/sssoto17/sunny-pastures/actions/workflows/sweep.yml/runs?event=repository_dispatch"`
+lists 11 `factory-done` wake-ups on 29 Nov, from 13:47:26 to 17:12:21 UTC, all success, while the
+routine built #547 and the PRs of check 6.
 
 ## 3. A `sunny-reviewer` review fires `pull_request_review`: pass on prior evidence
 
@@ -146,7 +182,7 @@ refuses branch deletions ("the proxy rejects branch deletions", cloud-environmen
 proxy"; here `HTTP 403` on `git push origin :refs/heads/throwaway/705-review-probe`). Delete it in
 the UI. If the admin wants the probe itself, rename it `claude/705-review-probe` and open it.
 
-## 4. A push under `.github/workflows/`: pass, from a cloud session
+## 4. A push under `.github/workflows/`: pass, measured in a routine (#719)
 
 The push of `7a03dff` (a new `.github/workflows/probe-705.yml`) to `throwaway/705-review-probe` was
 accepted (`* [new branch]`), so the GitHub proxy and the admin's connected credential allow a
@@ -156,6 +192,21 @@ held by code-owner review. Two proxy limits the design must respect: it refuses 
 tag pushes (documented, and seen here on the deletion), and, inferred from the docs rather than
 measured, it doesn't limit which branch a push updates (rulesets do). This was measured from a cloud
 lane, not a routine, so check 4 is read again from the routine's session when check 1 runs (#719).
+
+**Re-read from the routine (#719): pass, measured in a routine.** Routine sessions pushed workflow
+changes on 29 Nov, and every commit below carries the routine's `Factory-Run:` trailer, on a PR
+opened as `sunny-factory[bot]`:
+
+- PR [#790](https://github.com/sssoto17/sunny-pastures/pull/790) (`Factory-Run: issue 460`): commit
+  [`5a2b644`](https://github.com/sssoto17/sunny-pastures/commit/5a2b6446c11f725f9e99336e0b68659c1c0f00f2)
+  changes `.github/workflows/ci.yml`, `pr-body.yml` and `security.yml`.
+- PR [#794](https://github.com/sssoto17/sunny-pastures/pull/794) (`Factory-Run: issue 750`): commits
+  [`a0a91df`](https://github.com/sssoto17/sunny-pastures/commit/a0a91dff14d0572b2e0f9624438106ac487abce8)
+  and
+  [`e1ddfb8`](https://github.com/sssoto17/sunny-pastures/commit/e1ddfb8a96095aa0c4d8496128da6b817d165c36)
+  change `.github/workflows/merge-closes.yml`.
+
+Both PRs merged on 30 Nov, so D14 holds in the routine as in the lane.
 
 ## 5. The Supabase stack and Playwright Chromium: the stack yes, the pinned browser no
 
@@ -189,7 +240,7 @@ Chromium with `cdn.playwright.dev` and `playwright.download.prss.microsoft.com` 
 script that builds the app for the stack from `.env`, so no agent reads `.env` by hand (a build
 ticket). The later session reruns this check in the factory's environment and records it here.
 
-## 6. The #605 retry: waiting on admin setup (#719)
+## 6. The #605 retry: pass, run on #547 (#719)
 
 **Steps:** once the routine exists (`admin-setup.md`) and `/factory` has its minimal form (the build
 ticket "the `/factory` command"), the admin re-labels #605 `factory:ready` after removing
@@ -199,6 +250,25 @@ as `sunny-factory[bot]` (its number, and `user.login` from
 `gh api repos/sssoto17/sunny-pastures/pulls/<N> --jq .user.login`) or the `FACTORY stopped:` comment
 on #605; and the run's Stop-hook refusals, if any, from the transcript. **Fails if** the run ends
 `FACTORY ready` with no PR, or ends with no `FACTORY` line.
+
+**Reading (#719): pass.** #605 was closed on 28 Nov (20:59 UTC) before the routine existed, so the
+coordinator ran the check on #547, which had failed under `factory.yml` on a read-only `scripts/`.
+With the routine runtime switched on, the sweep claimed #547 (`factory:working`) and fired the
+routine (run [46266855418](https://github.com/sssoto17/sunny-pastures/actions/runs/46266855418),
+check 1). The session, https://claude.ai/code/session_012K7ytWt98NQzEe4q4C9PDq, ran
+`/factory issue 547`: triage passed, it posted the plan comment, built test-first, and opened PR
+[#782](https://github.com/sssoto17/sunny-pastures/pull/782) (branch
+`547-deepen-project-rest-reader`, 13:47:09 UTC) with `user.login` `sunny-factory[bot]`, its four
+commits each carrying `Factory-Run: issue 547`. That is the reading: it ended with a PR, not a false
+`ready`. #782 was closed unmerged and split into #784 and #785 (opened as `sunny-factory[bot]`,
+merged 29 Nov), which closed #547.
+
+**Corroboration.** The routine went on to open PRs
+[#788](https://github.com/sssoto17/sunny-pastures/pull/788) to
+[#795](https://github.com/sssoto17/sunny-pastures/pull/795) on 29 Nov (14:09 to 17:12 UTC; issues
+#780, #768, #460, #570, #628, #720, #750, #751), each opened as `sunny-factory[bot]` with
+`Factory-Run:` trailers, and all eight merged on 30 Nov. **Not recorded:** the Stop hook's refusals,
+if any: they are in the sessions' transcripts, which can't be read from GitHub.
 
 ## 7. The Stop-hook check: pass
 
