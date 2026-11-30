@@ -4,31 +4,28 @@
 // the chained `git switch -c 605-…; git commit`, the branch was never made, the commits landed on
 // main, the turn still ended `FACTORY ready: 605-chicken-pen-feed-eggs`, and only a later step on
 // the runner found the branch missing. This checks the claim where the agent can still act on it.
-// When the last line of the final message that starts with `FACTORY ` (the line factory.yml logs as
-// `RESULT factory=`) starts with `FACTORY ready`, the turn is refused, with the reason, unless the
-// named branch exists, has commits beyond origin/main and the tree is clean, and, in the routine
-// only (FACTORY_RUN=1; #708, admin 29 Nov 2026), every step the route requires for the branch's
-// diff is recorded at its tip (factory-route.mjs). A conflict run's `FACTORY merged: <n>-<slug>`
-// (#771; D12) is refused unless the branch exists, holds origin/main, the tree is clean and
-// origin (asked with ls-remote) has the local head; no route steps. In the routine
-// (FACTORY_RUN=1) it also refuses a final message with no line starting `FACTORY ` (#707, admin,
-// 28 Nov 2026: no later step reads the routine's run, so it would sit in `factory:working` until
-// the 3-hour cap), except a `probe <N>` run, whose last line is `PROBE ok <N>`. Neither routine-only rule acts under today's factory.yml:
-// its prompt records no steps, and it reads a missing line in a later step. Claude Code then carries
-// the turn on with the reason (https://code.claude.com/docs/en/hooks, "Stop decision control"). The
-// loop has a bound of its own: at most MAX_REFUSALS refusals per session, both kinds counted
-// together in a file under the temp folder; the next refusal ends the turn with a warning, and the
-// hand-off or the sweep's reconcile catches it as before. Claude Code's own cap doesn't suffice
+// When the last line of the final message that starts with `FACTORY ` starts with `FACTORY ready`,
+// the turn is refused, with the reason, unless the named branch exists, has commits beyond
+// origin/main and the tree is clean, and every step the route requires for the branch's diff is
+// recorded at its tip (factory-route.mjs; #708, admin 29 Nov 2026). A conflict run's
+// `FACTORY merged: <n>-<slug>` (#771; D12) is refused unless the branch exists, holds origin/main,
+// the tree is clean and origin (asked with ls-remote) has the local head; no route steps. It also
+// refuses a final message with no line starting `FACTORY ` (#707, admin, 28 Nov 2026: no later step
+// reads the routine's run, so it would sit in `factory:working` until the 3-hour cap), except a
+// `probe <N>` run, whose last line is `PROBE ok <N>`. Claude Code then carries the turn on with the
+// reason (https://code.claude.com/docs/en/hooks, "Stop decision control"). The loop has a bound of
+// its own: at most MAX_REFUSALS refusals per session, both kinds counted together in a file under
+// the temp folder; the next refusal ends the turn with a warning, and finish.sh or the sweep's
+// reconcile catches it. Claude Code's own cap doesn't suffice
 // alone: "after stop hooks have continued the turn eight times in a row, Claude Code overrides the
 // next block and ends the turn. The count of consecutive continuations resets each time Claude
 // calls a tool" (same page, "Stop input"), so a run that calls a tool between blocks never reaches
 // it.
-// It acts only in a factory run: today's factory.yml (GITHUB_ACTIONS=true and GITHUB_WORKFLOW=factory,
-// which the scrubbed environment keeps: only credentials are scrubbed), or the routine's environment,
-// which sets FACTORY_RUN=1 (#705, the admin's setup checklist). Every other session, attended or
-// lane, local or cloud, gets no output. Input it can't read, or a folder that isn't a git work tree,
-// gets no output either, as in the other hooks: the hand-off and publish steps still check the
-// branch after the run.
+// It acts only in a factory run: the routine's environment, which sets FACTORY_RUN=1 (#705, the
+// admin's setup checklist), and nothing else (#715 retired the workflow runtime). Every other
+// session, attended or lane, local or cloud, gets no output. Input it can't read, or a folder that
+// isn't a git work tree, gets no output either, as in the other hooks: finish.sh still checks the
+// branch before it pushes.
 // Git runs with argument lists, never a shell, and the branch name is checked before any git call.
 // Tests: .claude/hooks/factory-stop-check.test.sh
 import { execFileSync } from "node:child_process";
@@ -44,7 +41,7 @@ const BASE = "origin/main";
 const MAX_REFUSALS = 3;
 // <N>-<slug>: the issue number, then lowercase words joined by hyphens (factory-prompt.md).
 const FACTORY_BRANCH = /^[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$/;
-// factory.yml's split: CRLF, LF, CR, NEL and the two Unicode separators, written as escapes.
+// The line breaks a message splits at: CRLF, LF, CR, NEL and the two Unicode separators, as escapes.
 const LINE_BREAK = /\r\n|[\n\r\u0085\u2028\u2029]/;
 // The probe's reply, the routine's one run without a FACTORY line (#707).
 const PROBE_OK = /^PROBE ok [1-9][0-9]*$/;
@@ -57,7 +54,7 @@ const CLAIMS = {
 main();
 
 function main() {
-	if (!isFactoryRun(process.env)) return;
+	if (process.env.FACTORY_RUN !== "1") return;
 
 	let input;
 	try {
@@ -90,10 +87,8 @@ function main() {
 function refusalFor(message, input) {
 	const claim = lastFactoryLine(message);
 	if (claim === null) {
-		// Only the routine: today's factory.yml reads a missing line as `RESULT factory=none` in a
-		// later step. A message it couldn't read is no evidence either way.
-		if (process.env.FACTORY_RUN !== "1" || typeof message !== "string" || endsProbeOk(message))
-			return null;
+		// A message it couldn't read is no evidence either way.
+		if (typeof message !== "string" || endsProbeOk(message)) return null;
 
 		const problems = ["your last message has no line starting `FACTORY `"];
 		return { what: "turn with no FACTORY line", problems, reason: noLineReason() };
@@ -198,12 +193,7 @@ function countRefusal(sessionId) {
 	return count + 1;
 }
 
-function isFactoryRun(env) {
-	const factoryWorkflow = env.GITHUB_ACTIONS === "true" && env.GITHUB_WORKFLOW === "factory";
-	return factoryWorkflow || env.FACTORY_RUN === "1";
-}
-
-/** The last line starting `FACTORY `, split as factory.yml splits the message; null when none. */
+/** The last line starting `FACTORY `, split at LINE_BREAK; null when none. */
 function lastFactoryLine(message) {
 	if (typeof message !== "string") return null;
 
@@ -234,8 +224,8 @@ function checkClaim(claim, cwd) {
 		problems.push(`${BASE} is missing, so the commits can't be counted: run \`git fetch origin main\``);
 	} else if (countPast(branch, cwd) === 0) {
 		problems.push(`branch ${branch} has no commits beyond ${BASE} (${whereHeadIs(cwd)})`);
-	} else if (process.env.FACTORY_RUN === "1") {
-		// #708: the routine only; factory.yml's prompt records no steps (admin, 29 Nov 2026).
+	} else {
+		// #708: every step the route requires, recorded at the branch's tip.
 		problems.push(...skippedSteps(branch, cwd, BASE));
 	}
 
@@ -265,9 +255,9 @@ function reasonFor(problems) {
 }
 
 /**
- * A factory branch: `<N>-<slug>` as factory-prompt.md names it (factory.yml's hand-off refuses any
- * other, so `main` holding the commits is refused here, while the agent can still fix it), and a
- * name git accepts.
+ * A factory branch: `<N>-<slug>` as factory-prompt.md names it (finish.sh refuses any other, so
+ * `main` holding the commits is refused here, while the agent can still fix it), and a name git
+ * accepts.
  */
 function isBranchName(name, cwd) {
 	if (!FACTORY_BRANCH.test(name)) return false;

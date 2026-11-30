@@ -21,8 +21,8 @@ proposed with the runtime (sections 1 and 6) to be adopted only if spike #705's 
 passed (held by the verify issue #719); had 1, 2 or 6 failed, `factory.yml` would have stayed and
 gained only the Stop-hook check (section 7). Checks 1 and 2 passed on 28 Nov 2026 and check 6 on 29
 Nov 2026 (#719; `docs/spikes/factory-routine/findings.md`), so the routine runtime was adopted and
-this ADR accepted on 30 Nov 2026; `factory.yml` retires under #715. Sections 2-5 and 7 don't depend
-on the runtime and go ahead either way, as the build tickets under #58.
+this ADR accepted on 30 Nov 2026; `factory.yml` retired in #715. Sections 2-5 and 7 don't depend on
+the runtime and go ahead either way, as the build tickets under #58.
 
 ## Patterns
 
@@ -88,8 +88,8 @@ on the runtime and go ahead either way, as the build tickets under #58.
   the live run: it ends once a `factory-done` arrived after it (read from the sweep's own
   `repository_dispatch` runs, so a pending sweep another replaced loses nothing; one run at a time,
   so it was that run) or after 3 hours (D7), and the claim's time is the record that keeps a PR run
-  from firing twice on one head. Only the routine has a conflict mode; under `factory.yml` a
-  conflict is listed, not fired.
+  from firing twice on one head. Only the routine has a conflict mode; under `factory.yml`, until
+  #715 retired it, a conflict was listed, not fired.
 - **The claim's trade-off (D7, D16; #711, from PR #735's review).** A `factory-done` carries no run
   identity: the sweep reads only when each arrived, so any one after the claim ends it. Two aren't
   the live run's: one the admin sends (a probe, or the dispatch by hand) and a late one from a run
@@ -174,10 +174,10 @@ on the runtime and go ahead either way, as the build tickets under #58.
   `.claude/hooks/factory-self-edit-guard.sh` (section 5) holds the path with its file-tool and
   shell-write rules, on only when `FACTORY_RUN=1`, and names D14 when it refuses (#773). Reads and
   running the tests stay allowed, so its text rule doesn't cover the path.
-  `scripts/factory/finish.sh` refuses a branch whose diff touches it, as `factory-publish.sh` does
-  on the Actions exit. Pattern: one more entry in the guard's path denylist, over the shared write
-  detector. Alternative considered: a separate hook as a third consumer of the `check_writes` seam;
-  it would repeat the guard's path resolution (worktrees, symlinks, globs, hard links), which
+  `scripts/factory/finish.sh` refuses a branch whose diff touches it, as `factory-publish.sh` did on
+  the Actions exit until #715. Pattern: one more entry in the guard's path denylist, over the shared
+  write detector. Alternative considered: a separate hook as a third consumer of the `check_writes`
+  seam; it would repeat the guard's path resolution (worktrees, symlinks, globs, hard links), which
   `code-style.md`, "Shared logic", would then move into a lib, for a path list of one.
 
 ## 5. The improvement loop (D13)
@@ -188,8 +188,8 @@ on the runtime and go ahead either way, as the build tickets under #58.
   seen twice (`AGENTS.md`, "A mistake that happens twice").
 - The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`
   hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`
-  (silent under `factory.yml` and in every other session). The protected paths, in the repo and in
-  any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
+  (silent in every other session, as under `factory.yml` until #715). The protected paths, in the
+  repo and in any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
   `scripts/factory/**`, any `factory-route.mjs`, what the run's code loads from `.github/scripts/`
   (`diff.mjs`, the route CLI's import, and `factory-review.mjs`, `review-merge.sh`'s parser; a test
   walks the import graph and fails on a module the list misses; #771), the vendored
@@ -263,17 +263,17 @@ read-only `GITHUB_TOKEN` and a publish job on a runner that never ran the model.
   own, mode `issue`, `revise` or `conflict` and `N` the issue or PR (for example
   `Factory-Run: issue 605`). `/factory` adds it to every commit it makes, merges included. A factory
   PR is one `sunny-factory[bot]` opened with a factory commit: one carrying the trailer, or, while
-  `factory.yml` runs, one its bot user authored and committed. The sweep keeps its two readings:
-  every commit a factory commit makes the factory's own PR (PR runs; a lane's or the admin's fix
-  commit takes it out), and any factory commit counts it against the open-PR cap. Why: it rides with
-  each commit whoever pushes it, so it reads the same under either runtime; the gather already reads
-  each App PR's commits, so it costs no request; and lanes, which open PRs as the App too, never
-  write it. Rejected: the branch's `<N>-` prefix with the plan comment (local lanes use `<N>-`
-  branches too, and the comment costs a read per PR and is edited by hand); a PR label (anyone with
-  triage can add or drop it, and the repo's labels say PRs carry only areas and `review:admin`); a
-  marker in the PR body (lanes edit bodies, and it says nothing about which commits a factory run
-  made). The honest limit holds: anyone who can push could write the trailer, as anyone with write
-  access could act as the admin.
+  `factory.yml` ran, one its bot user authored and committed (still read after #715, for the PRs
+  that workflow left). The sweep keeps its two readings: every commit a factory commit makes the
+  factory's own PR (PR runs; a lane's or the admin's fix commit takes it out), and any factory
+  commit counts it against the open-PR cap. Why: it rides with each commit whoever pushes it, so it
+  reads the same under either runtime; the gather already reads each App PR's commits, so it costs
+  no request; and lanes, which open PRs as the App too, never write it. Rejected: the branch's
+  `<N>-` prefix with the plan comment (local lanes use `<N>-` branches too, and the comment costs a
+  read per PR and is edited by hand); a PR label (anyone with triage can add or drop it, and the
+  repo's labels say PRs carry only areas and `review:admin`); a marker in the PR body (lanes edit
+  bodies, and it says nothing about which commits a factory run made). The honest limit holds:
+  anyone who can push could write the trailer, as anyone with write access could act as the admin.
 - **The read-only token GitHub enforced** is replaced by deny rules and hooks: the session holds the
   admin's write access, so `.claude/settings.json`'s deny rules, `block-thread-resolve.sh`, the
   self-edit guard (which holds `tests/acceptance/**` too, section 4) and the Stop hook are what hold
@@ -282,7 +282,7 @@ read-only `GITHUB_TOKEN` and a publish job on a runner that never ran the model.
   remains is GitHub's: rulesets on `main`, code-owner review, `guard / code-owned` and the reviewer
   App.
 - **What goes:** `factory.yml`'s hand-off bundle, the dependency broker (#635), the publish job and
-  `allowed_bots` (#582), once the routine runs (a build ticket retires `factory.yml`).
+  `allowed_bots` (#582), once the routine runs (#715 retired `factory.yml`).
 
 **Alternatives the admin rejected:**
 
@@ -334,6 +334,11 @@ claim, and #605's commits did run, on `main`); a check in a later workflow step 
 already has: it finds the missing branch only after the agent can no longer fix it); bash with `jq`
 like the other hooks (Node reads the hook's JSON and the transcript without a parser of our own, as
 `deny-prompts-when-remote.mjs` does); and scoping by `CLAUDE_CODE_REMOTE` (lanes set it too).
+
+**Amended by #715 (30 Nov 2026).** The paragraph above records the hook as built beside
+`factory.yml`. With that workflow retired, `FACTORY_RUN=1` alone scopes it: the
+`GITHUB_WORKFLOW=factory` reading went, and so did the two exceptions made for `factory.yml`, so the
+route's steps and the refusal of a message with no `FACTORY` line hold for every factory run.
 Pattern: a **postcondition guard** on the turn's end, checked against the observed git state rather
 than the agent's account of it.
 
@@ -343,10 +348,13 @@ The routine's rules were written twice: eligibility in the gate and in `factory-
 `Factory-Run` trailer in `factory-sweep-gather.sh` (`issue|revise|conflict`) and in
 `scripts/factory/finish.sh` (`issue` only), and the four `factory:*` labels in 13 files, with no
 test that the copies agree (admin's grill, 29 Nov 2026). `.github/scripts/factory-rules.mjs` owns
-them: pure, with no I/O outside an `isMain` CLI (`labels`, as `factory-route.mjs` does), it exports
-`FACTORY_LABELS` in order, `refusal()`, `compareIssues()`, `classifyCommits()` and the trailer
-grammar (`TRAILER_MODES`, `readTrailer()`). The sweep and `factory-label.sh` take them in part 2
-(#781); the sweep keeps the D7 caps, timers and `FACTORY_MAX_OPEN_PRS`.
+them: pure, with no I/O outside an `isMain` CLI (`labels` and `trailer`, as `factory-route.mjs`
+does), it exports `FACTORY_LABELS` in order, `refusal()`, `compareIssues()`, `classifyCommits()` and
+the trailer grammar (`TRAILER_MODES`, `readTrailer()`). Since part 2 (#781) the sweep and
+`factory-label.sh` take them; the sweep keeps the D7 caps, timers and `FACTORY_MAX_OPEN_PRS`. The
+gather only reads: it writes every page of each `sunny-factory[bot]` PR's commits to
+`commits/<n>.json`, and the sweep's `markPulls()` classifies them. `finish.test.sh` checks the
+commits `finish.sh` makes against the module's grammar through its `trailer` CLI.
 
 Pattern: a **policy module**, one pure source for the rules, with **contract tests** guarding the
 copies it can't own (`.github/scripts/tests/factory-rules.test.mjs`): one reads every mode
@@ -357,8 +365,8 @@ unless the module's set equals that file's factory label table, in order.
 
 Alternatives rejected:
 
-- **Q1, the whole factory, `factory.yml` included.** `factory-gate.sh` is called only by
-  `factory.yml`, which #715 deletes; moving it in would rewrite code about to go. Both stay out of
+- **Q1, the whole factory, `factory.yml` included.** `factory-gate.sh` was called only by
+  `factory.yml`, which #715 deleted; moving it in would rewrite code about to go. Both stay out of
   the module and out of the label test.
 - **Q2, `finish.sh` calling the module.** `finish.sh` is under the self-edit guard (section 5), so a
   module it called would need the guard too (#771), and a factory run could no longer change its own
@@ -376,7 +384,7 @@ Alternatives rejected:
 ## Consequences
 
 - The factory runs where lanes run, so a fix to a lane's tooling reaches it, and the seams that
-  `factory.yml` built (hand-off, broker, publish, actor check) leave once the routine is adopted.
+  `factory.yml` built (hand-off, broker, publish, actor check) left with it in #715.
 - Factory commits are the admin's, so "what the factory did" is read from the plan comment's
   `Report` and the PR's opener, no longer from commit authors.
 - The sweep holds a fire token that can start runs on the admin's subscription: it sits in an
@@ -386,4 +394,4 @@ Alternatives rejected:
 - Until checks 1, 2 and 6 ran, this ADR stayed proposed: `factory.yml` didn't change, and the one
   thing that shipped was the Stop hook in `.claude/`. They passed on 28 and 29 Nov 2026 (#719,
   `docs/spikes/factory-routine/findings.md`), so the routine runtime was adopted and this ADR
-  accepted; `factory.yml` retires under #715.
+  accepted; `factory.yml` retired in #715.

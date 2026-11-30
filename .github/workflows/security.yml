@@ -17,17 +17,18 @@ on:
 permissions:
   contents: read
 
-# The backstop (#358, admin decision (c)), as in ci.yml: a newer run for the same PR cancels the
-# older one, so two runs never go in parallel.
+# No twin cancels another (#483), as in ci.yml: keyed by PR number, head SHA and event action, with
+# no `cancel-in-progress`.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: >-
+    ${{ format('{0}-{1}-{2}-{3}', github.workflow, github.event.pull_request.number || github.sha,
+    github.event.pull_request.head.sha || github.sha, github.event.action || github.event_name) }}
 
 jobs:
   # The draft gate (#358; ADR-0002, area 2, "Stacks"): the PR's live draft state, not the
   # payload's. A run whose event was raised while the PR was a draft can start after the ready
-  # mark; read from the payload, its jobs would skip, and with cancel-in-progress its skipped checks
-  # would replace the ready run's as the head's newest results, which read as passing. On `push`,
+  # mark; read from the payload, its jobs would skip, and its skipped checks would stand beside the
+  # ready run's as the head's newest results, which read as passing. On `push`,
   # or when the read fails, `draft` stays empty and every job runs: it fails open toward CI.
   gate:
     name: security / gate

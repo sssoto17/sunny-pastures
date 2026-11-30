@@ -705,6 +705,9 @@ describe("floor guard, end to end", () => {
 	it.each([
 		["every fallow-ignore form", "// fallow-ignore-next-line unused-export\n"],
 		["a fallow-ignore for a block", "// fallow-ignore-start\n"],
+		// #765: fallow 3.46's override raises one function's health ceilings, a moved threshold.
+		["a fallow threshold override", "// fallow-override-threshold-next-line cyclomatic=30\n"],
+		["any other fallow-override form", "/* fallow-override-file */\n"],
 	])("blocks %s", (_, code) => {
 		setup();
 		repo.write({ "packages/sim/src/c.ts": code });

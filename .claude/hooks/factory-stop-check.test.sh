@@ -20,8 +20,10 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 BRANCH=605-chicken-pen-feed-eggs
 mkdir "$work/plain" # a folder that isn't a git work tree
-FACTORY_ENV=(GITHUB_ACTIONS=true GITHUB_WORKFLOW=factory) # today's factory.yml
-ROUTINE_ENV=(CLAUDE_CODE_REMOTE=true FACTORY_RUN=1)       # the routine's environment (#705)
+ROUTINE_ENV=(CLAUDE_CODE_REMOTE=true FACTORY_RUN=1) # the routine's environment (#705)
+# The retired factory workflow's job (#715): Actions with GITHUB_WORKFLOW=factory, no FACTORY_RUN. It
+# is no factory run any more: FACTORY_RUN=1 alone scopes the hook.
+RETIRED_ENV=(GITHUB_ACTIONS=true GITHUB_WORKFLOW=factory)
 
 # A clone whose main matches origin/main, with one commit on it. Prints the clone's path.
 fixture() { # name
@@ -104,47 +106,44 @@ jq -cn '{type: "user", message: {role: "user", content: [{type: "tool_result", t
   content: "PreToolUse:Bash hook error: fallow-gate: verdict fail, 1 finding(s) caused the block"}]}}' >>"$tr605"
 jq -cn --arg m "$READY" '{type: "assistant", message: {role: "assistant", content: [{type: "text", text: $m}]}}' >>"$tr605"
 
-blocks '#605: missing branch, in factory.yml' "$r605" "$(stop_input "$r605" "$READY" "$tr605")" \
-  "branch $BRANCH doesn't exist" "${FACTORY_ENV[@]}"
-blocks '#605: the reason names where the commits went' "$r605" "$(stop_input "$r605" "$READY" "$tr605")" \
-  'HEAD is main, 2 commits past origin/main' "${FACTORY_ENV[@]}"
-blocks '#605: the reason offers the stop line' "$r605" "$(stop_input "$r605" "$READY" "$tr605")" \
-  'FACTORY stopped: <reason>' "${FACTORY_ENV[@]}"
-blocks '#605: in the routine' "$r605" "$(stop_input "$r605" "$READY" "$tr605")" \
+blocks '#605: missing branch' "$r605" "$(stop_input "$r605" "$READY" "$tr605")" \
   "branch $BRANCH doesn't exist" "${ROUTINE_ENV[@]}"
+blocks '#605: the reason names where the commits went' "$r605" "$(stop_input "$r605" "$READY" "$tr605")" \
+  'HEAD is main, 2 commits past origin/main' "${ROUTINE_ENV[@]}"
+blocks '#605: the reason offers the stop line' "$r605" "$(stop_input "$r605" "$READY" "$tr605")" \
+  'FACTORY stopped: <reason>' "${ROUTINE_ENV[@]}"
 blocks '#605: final message read from the transcript when the input lacks it' "$r605" \
-  "$(stop_input "$r605" "" "$tr605")" "branch $BRANCH doesn't exist" "${FACTORY_ENV[@]}"
+  "$(stop_input "$r605" "" "$tr605")" "branch $BRANCH doesn't exist" "${ROUTINE_ENV[@]}"
 
 # --- the loop bound: 3 refusals per session, then the turn may end, with a warning ---------------
 loop_input=$(stop_input "$r605" "$READY" "" loop1)
 for i in 1 2 3; do
-  blocks "#605: refusal $i of 3 in one session" "$r605" "$loop_input" "branch $BRANCH doesn't exist" "${FACTORY_ENV[@]}"
+  blocks "#605: refusal $i of 3 in one session" "$r605" "$loop_input" "branch $BRANCH doesn't exist" "${ROUTINE_ENV[@]}"
 done
-run_hook "$r605" "$loop_input" "${FACTORY_ENV[@]}"
+run_hook "$r605" "$loop_input" "${ROUTINE_ENV[@]}"
 ok4=$(jq -r 'has("decision") | not' <<<"$out" 2>/dev/null)
 warn4=$(jq -r '.systemMessage | test("refused this FACTORY ready 3 times") and test("doesn.t exist")' <<<"$out" 2>/dev/null)
 [[ $code -eq 0 && $ok4 == true && $warn4 == true ]] && record '#605: the 4th claim ends the turn with a warning' ok ||
   record '#605: the 4th claim ends the turn with a warning' no
 blocks '#605: another session starts its own count' "$r605" "$(stop_input "$r605" "$READY" "" loop2)" \
-  "branch $BRANCH doesn't exist" "${FACTORY_ENV[@]}"
+  "branch $BRANCH doesn't exist" "${ROUTINE_ENV[@]}"
 blocks '#605: a session id it cannot use as a file name still refuses' "$r605" \
-  "$(stop_input "$r605" "$READY" "" '../x')" "branch $BRANCH doesn't exist" "${FACTORY_ENV[@]}"
+  "$(stop_input "$r605" "$READY" "" '../x')" "branch $BRANCH doesn't exist" "${ROUTINE_ENV[@]}"
 
 # --- the passing case: the branch exists, has commits past origin/main, the tree is clean -------
 ok=$(fixture ok)
 git -C "$ok" switch -q -c "$BRANCH"
 commit_file "$ok" pens.tsx
 done_steps "$ok" check:fast test:related
-silent 'branch with commits, clean tree' "$ok" "$(stop_input "$ok" "$READY")" "${FACTORY_ENV[@]}"
-silent 'same, in the routine' "$ok" "$(stop_input "$ok" "$READY")" "${ROUTINE_ENV[@]}"
+silent 'branch with commits, clean tree' "$ok" "$(stop_input "$ok" "$READY")" "${ROUTINE_ENV[@]}"
 git -C "$ok" switch -q main
-silent 'same, with HEAD back on main' "$ok" "$(stop_input "$ok" "$READY")" "${FACTORY_ENV[@]}"
+silent 'same, with HEAD back on main' "$ok" "$(stop_input "$ok" "$READY")" "${ROUTINE_ENV[@]}"
 
 # --- each failing condition on its own -----------------------------------------------------------
 empty=$(fixture empty)
 git -C "$empty" branch "$BRANCH"
 blocks 'branch with no commits past origin/main' "$empty" "$(stop_input "$empty" "$READY")" \
-  "branch $BRANCH has no commits beyond origin/main" "${FACTORY_ENV[@]}"
+  "branch $BRANCH has no commits beyond origin/main" "${ROUTINE_ENV[@]}"
 
 dirty=$(fixture dirty)
 git -C "$dirty" switch -q -c "$BRANCH"
@@ -152,29 +151,29 @@ commit_file "$dirty" pens.tsx
 printf 'y\n' >>"$dirty/pens.tsx"
 printf 'z\n' >"$dirty/untracked.ts"
 blocks 'uncommitted and untracked changes' "$dirty" "$(stop_input "$dirty" "$READY")" \
-  'the tree is not clean: 2 paths.*pens.tsx' "${FACTORY_ENV[@]}"
+  'the tree is not clean: 2 paths.*pens.tsx' "${ROUTINE_ENV[@]}"
 
 noorigin=$(fixture noorigin)
 git -C "$noorigin" switch -q -c "$BRANCH"
 commit_file "$noorigin" pens.tsx
 git -C "$noorigin" update-ref -d refs/remotes/origin/main
 blocks 'no origin/main to compare with' "$noorigin" "$(stop_input "$noorigin" "$READY")" \
-  'origin/main is missing' "${FACTORY_ENV[@]}"
+  'origin/main is missing' "${ROUTINE_ENV[@]}"
 
 blocks 'FACTORY ready with no branch name' "$ok" "$(stop_input "$ok" 'FACTORY ready')" \
-  'names no branch' "${FACTORY_ENV[@]}"
+  'names no branch' "${ROUTINE_ENV[@]}"
 blocks 'a branch name git would refuse' "$ok" "$(stop_input "$ok" 'FACTORY ready: a..b')" \
-  'names no branch' "${FACTORY_ENV[@]}"
+  'names no branch' "${ROUTINE_ENV[@]}"
 blocks 'main named as the branch, though it holds the commits (#605)' "$r605" "$(stop_input "$r605" 'FACTORY ready: main')" \
-  'names no branch' "${FACTORY_ENV[@]}"
+  'names no branch' "${ROUTINE_ENV[@]}"
 blocks 'a branch name without the issue number' "$ok" "$(stop_input "$ok" 'FACTORY ready: chicken-pen')" \
-  'names no branch' "${FACTORY_ENV[@]}"
+  'names no branch' "${ROUTINE_ENV[@]}"
 blocks 'a branch name that looks like an option' "$ok" "$(stop_input "$ok" 'FACTORY ready: --all')" \
-  'names no branch' "${FACTORY_ENV[@]}"
-blocks 'the last FACTORY line counts, as factory.yml reads it' "$r605" \
+  'names no branch' "${ROUTINE_ENV[@]}"
+blocks 'the last FACTORY line counts' "$r605" \
   "$(stop_input "$r605" "FACTORY stopped: earlier draft
 FACTORY ready: $BRANCH
-Thanks.")" "branch $BRANCH doesn't exist" "${FACTORY_ENV[@]}"
+Thanks.")" "branch $BRANCH doesn't exist" "${ROUTINE_ENV[@]}"
 
 # --- the route (#708): a FACTORY ready whose run skipped a required step is refused --------------
 skip=$(fixture skip)
@@ -194,18 +193,14 @@ blocks 'route: the branch diff is routed again, so its new rows are required' "$
   'required step `workflow-lint` of the route' "${ROUTINE_ENV[@]}"
 done_steps "$skip" workflow-lint scripts-tests lighthouse
 silent 'route: an added step beside the required ones is fine' "$skip" "$(stop_input "$skip" "$READY")" "${ROUTINE_ENV[@]}"
-# The routine only (admin, 29 Nov 2026): factory.yml's prompt records no steps, so its runs keep
-# the branch, commit and clean-tree checks alone until #707/#723.
 norec=$(fixture norec)
 git -C "$norec" switch -q -c "$BRANCH"
 commit_file "$norec" pens.tsx
-silent 'route: a factory.yml run with no record is not refused for steps' "$norec" \
-  "$(stop_input "$norec" "$READY")" "${FACTORY_ENV[@]}"
 blocks 'route: a FACTORY_RUN=1 run with no record is refused' "$norec" "$(stop_input "$norec" "$READY")" \
   'required step `check:fast` of the route has no record' "${ROUTINE_ENV[@]}"
 printf 'y\n' >>"$norec/pens.tsx"
-blocks 'route: a factory.yml run keeps the clean-tree check' "$norec" "$(stop_input "$norec" "$READY")" \
-  'the tree is not clean' "${FACTORY_ENV[@]}"
+blocks 'route: the clean-tree check holds beside the steps' "$norec" "$(stop_input "$norec" "$READY")" \
+  'the tree is not clean' "${ROUTINE_ENV[@]}"
 silent 'route: outside a factory run, no output' "$r605" "$(stop_input "$skip" "$READY")"
 
 # --- a conflict run's FACTORY merged (#771): the branch exists, is clean and its pushed head is
@@ -224,7 +219,7 @@ blocks 'merged: a faked origin/<branch> is refused' "$mrg" "$(stop_input "$mrg" 
   "branch $BRANCH isn't pushed" "${ROUTINE_ENV[@]}"
 git -C "$mrg" push -q origin "$BRANCH" 2>/dev/null
 silent 'merged: pushed, clean, no step records' "$mrg" "$(stop_input "$mrg" "$MERGED")" "${ROUTINE_ENV[@]}"
-silent 'merged: same, in factory.yml' "$mrg" "$(stop_input "$mrg" "$MERGED")" "${FACTORY_ENV[@]}"
+silent 'merged: same, in the retired factory workflow environment (#715)' "$mrg" "$(stop_input "$mrg" "$MERGED")" "${RETIRED_ENV[@]}"
 silent 'merged: same, outside a factory run' "$mrg" "$(stop_input "$mrg" "$MERGED")"
 commit_file "$mrg" plots.tsx
 blocks 'merged: a commit after the push is refused' "$mrg" "$(stop_input "$mrg" "$MERGED")" \
@@ -260,14 +255,13 @@ blocks "merged: origin can't be read" "$mrg" "$(stop_input "$mrg" "$MERGED")" \
   "origin can't be read" "${ROUTINE_ENV[@]}"
 
 # --- not a claim: no output ----------------------------------------------------------------------
-silent 'FACTORY stopped' "$r605" "$(stop_input "$r605" 'FACTORY stopped: the Fallow gate refused the commit three times')" "${FACTORY_ENV[@]}"
-silent 'FACTORY fixed (fix mode)' "$r605" "$(stop_input "$r605" 'FACTORY fixed: PR #700')" "${FACTORY_ENV[@]}"
-silent 'no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')" "${FACTORY_ENV[@]}"
+silent 'FACTORY stopped' "$r605" "$(stop_input "$r605" 'FACTORY stopped: the Fallow gate refused the commit three times')" "${ROUTINE_ENV[@]}"
+silent 'a FACTORY line other than ready or stopped' "$r605" "$(stop_input "$r605" 'FACTORY fixed: PR #700')" "${ROUTINE_ENV[@]}"
 silent 'an earlier ready overridden by a later stopped' "$r605" \
   "$(stop_input "$r605" "FACTORY ready: $BRANCH
-FACTORY stopped: changed my mind")" "${FACTORY_ENV[@]}"
-silent 'ready mentioned mid-line, not at a line start' "$r605" \
-  "$(stop_input "$r605" "I would write FACTORY ready: $BRANCH here.")" "${FACTORY_ENV[@]}"
+FACTORY stopped: changed my mind")" "${ROUTINE_ENV[@]}"
+blocks 'ready mentioned mid-line is no claim, so no FACTORY line' "$r605" \
+  "$(stop_input "$r605" "I would write FACTORY ready: $BRANCH here.")" 'no line starting' "${ROUTINE_ENV[@]}"
 
 # --- /factory's final messages in the routine (#707): the last FACTORY line, after other text --
 STOP_Q="Triage found an open decision, posted on the issue with \`blocked:decision\`.
@@ -325,13 +319,14 @@ Anything else?")" 'no line starting' "${ROUTINE_ENV[@]}"
 blocks 'routine: PROBE ok without a number' "$r605" "$(stop_input "$r605" 'PROBE ok')" \
   'no line starting' "${ROUTINE_ENV[@]}"
 silent 'routine: a message it cannot read (no text, no transcript)' "$r605" "$(stop_input "$r605" "")" "${ROUTINE_ENV[@]}"
-silent 'factory.yml: no FACTORY line stays allowed (a later step reads it)' "$r605" \
-  "$(stop_input "$r605" 'Done.')" "${FACTORY_ENV[@]}"
+silent 'the retired factory workflow environment: no FACTORY line, no output (#715)' "$r605" \
+  "$(stop_input "$r605" 'Done.')" "${RETIRED_ENV[@]}"
 
 # --- outside a factory run: untouched, whatever the message says --------------------------------
 silent 'local lane' "$r605" "$(stop_input "$r605" "$READY")"
 silent 'cloud lane' "$r605" "$(stop_input "$r605" "$READY")" CLAUDE_CODE_REMOTE=true
 silent 'another workflow (review.yml)' "$r605" "$(stop_input "$r605" "$READY")" GITHUB_ACTIONS=true GITHUB_WORKFLOW=review
+silent 'the retired factory workflow environment, a false ready (#715)' "$r605" "$(stop_input "$r605" "$READY")" "${RETIRED_ENV[@]}"
 silent 'a workflow named factory outside Actions' "$r605" "$(stop_input "$r605" "$READY")" GITHUB_WORKFLOW=factory
 silent 'FACTORY_RUN other than 1' "$r605" "$(stop_input "$r605" "$READY")" CLAUDE_CODE_REMOTE=true FACTORY_RUN=true
 silent 'cloud lane, no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')" CLAUDE_CODE_REMOTE=true
@@ -339,9 +334,9 @@ silent 'local lane, no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')"
 silent 'FACTORY_RUN other than 1, no FACTORY line' "$r605" "$(stop_input "$r605" 'Done.')" CLAUDE_CODE_REMOTE=true FACTORY_RUN=yes
 
 # --- input it can't read, or no repo: no output (fails open, like the other hooks) -------------
-silent 'malformed stdin' "$r605" '{"hook_event_name": "Stop", ' "${FACTORY_ENV[@]}"
-silent 'empty stdin' "$r605" '' "${FACTORY_ENV[@]}"
-silent 'a folder that is not a git work tree' "$work/plain" "$(stop_input "$work/plain" "$READY")" "${FACTORY_ENV[@]}"
+silent 'malformed stdin' "$r605" '{"hook_event_name": "Stop", ' "${ROUTINE_ENV[@]}"
+silent 'empty stdin' "$r605" '' "${ROUTINE_ENV[@]}"
+silent 'a folder that is not a git work tree' "$work/plain" "$(stop_input "$work/plain" "$READY")" "${ROUTINE_ENV[@]}"
 
 echo "factory-stop-check.test.sh: $pass passed, $fail failed"
 ((fail == 0))

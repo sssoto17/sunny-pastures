@@ -1,10 +1,10 @@
 # The factory's kill switch (#106; ADR-0002, area 2, "Caps"): the first job of every workflow that
-# starts factory work, the factory workflow (#107) and the sweep and chain (#108). The reviewer never
-# calls it, so open PRs are still reviewed while the factory is off. factory-fire.yml (#706) doesn't
-# call it either: it checks nothing out, so its one step reads FACTORY_ENABLED itself, the same way,
-# right before the fire; the sweep that calls it has run this switch first. The repo variable
-# FACTORY_ENABLED must read exactly `true`; anything else, unset included, gives run=false and a
-# SWITCH off line in this job's log. A caller wires it in as its first job:
+# starts factory work: the sweep (#108; the factory workflow, #107, retired in #715). The reviewer
+# never calls it, so open PRs are still reviewed while the factory is off. factory-fire.yml (#706)
+# doesn't call it either: it checks nothing out, so its one step reads FACTORY_ENABLED itself, the
+# same way, right before the fire; the sweep that calls it has run this switch first. The repo
+# variable FACTORY_ENABLED must read exactly `true`; anything else, unset included, gives run=false
+# and a SWITCH off line in this job's log. A caller wires it in as its first job:
 #
 #   jobs:
 #     switch:

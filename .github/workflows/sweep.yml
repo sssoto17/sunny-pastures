@@ -1,30 +1,24 @@
-# The factory sweep and chain (#108; ADR-0002, area 2, "The factory sweep, built (#108)"): each run
-# starts at most ONE factory run: a PR run on a factory PR (a conflict first, then a fix round the
-# reviewer sent back: #588, "Fix rounds (#588)"; D11, #710), or else one eligible issue, so a queue
-# drains one factory run at a time without the admin starting each one.
+# The factory sweep (#108; ADR-0002, area 2, "The factory sweep, built (#108)"; ADR-0012): each run
+# fires the factory routine at most ONCE: a PR run on a factory PR (a conflict first, then a revise
+# run the reviewer sent back; D11, D12, #710), or else one eligible issue, so a queue drains one
+# factory run at a time without the admin starting each one. The routine is the only runtime (#715).
 #
 # Triggers (D11; ADR-0012, section 2; #710). Every one is only a wake: the sweep reads the board
 # afresh and decides as it would on the hour, so no event's content picks the run:
 # - the hourly schedule (minute 23, UTC; the hour doesn't matter, so no DST to handle), which is
-#   also the stale check: under the routine, a factory:working claim 3 hours old moves on (D7);
+#   also the stale check: a factory:working claim 3 hours old moves on (D7);
 # - `issues: labeled`, only when the label is factory:ready;
 # - `push` to main, after which the gather reads each factory PR's `mergeable` (conflicts first);
 # - `repository_dispatch: factory-done`, which the factory routine sends as its last step (#706;
-#   ADR-0012, section 1); under the routine it ends the live claim. Its client_payload is never read;
+#   ADR-0012, section 1); it ends the live claim. Its client_payload is never read;
 # - `workflow_run` of review-handoff.yml, the review hand-off: a `pull_request_review` run runs on
 #   the PR's ref and could never reach the main-only environments, so review-handoff.yml only
 #   titles its run `review-handoff #<PR>` for a changes-requested review from sunny-reviewer[bot]
 #   or the admin, and this sweep, the default branch's copy, wakes when it succeeds. The PR number
 #   is logged, never acted on. There is no `pull_request_review` trigger here;
-# - the factory's own runs finishing (`workflow_run`, the chain; a cancelled factory run is
-#   ignored), and `workflow_dispatch` for the admin:
-#   `gh workflow run sweep.yml --repo sssoto17/sunny-pastures`.
+# - `workflow_dispatch` for the admin: `gh workflow run sweep.yml --repo sssoto17/sunny-pastures`.
 # Any other event (another label, a review that isn't a hand-off) skips every job: the switch job's
 # `if:` holds the wake condition, and the concurrency group repeats it.
-# The hourly run is the loop for now: a factory run this sweep's GITHUB_TOKEN dispatched didn't
-# start a `workflow_run` sweep when it finished (run 45075597193 on 22 Nov: no sweep after it;
-# #582), as GitHub's rule that GITHUB_TOKEN events start no new runs, `workflow_dispatch` and
-# `repository_dispatch` excepted, reads. The trigger stays for a dispatch with another token.
 # Concurrency group `factory-sweep`: two sweeps never overlap; a newer pending sweep replaces an
 # older pending one (GitHub's rule), which loses nothing, since each reads the board afresh. A run
 # that isn't a wake gets the group `factory-sweep-idle-<run id>` instead, so it never replaces a
@@ -33,61 +27,44 @@
 #
 # Jobs, each skipped unless the one before says go:
 # - switch: the kill switch (#106), exactly as factory-switch.yml's header shows. Anything but
-#   FACTORY_ENABLED=true and nothing is read or dispatched.
-# - skipped: with the switch off, or after a cancelled factory run, writes the job summary that
-#   says so. No permissions.
+#   FACTORY_ENABLED=true and nothing is read or fired.
+# - skipped: with the switch off, writes the job summary that says so. No permissions.
 # - select: environment `board` (main only), for BOARD_PROJECT_TOKEN, which reads the Project's
 #   Priority (REST, on the Project's calls only, as board.yml's `move` does); the read-only
-#   GITHUB_TOKEN reads the factory's runs, the issues carrying a factory:* label (with the open
+#   GITHUB_TOKEN reads this workflow's factory-done runs, the issues carrying a factory:* label (with the open
 #   native blockers of the factory:ready ones), PRs (with the commits and the reviewer's reviews of
 #   the App's PRs, and the App's closed PRs) and branches. factory-sweep-gather.sh reads, then
 #   factory-sweep.mjs decides, logs one LABELS line per label move and one SWEEP line, and writes
 #   the job summary: the switch, what woke it, the open factory PRs against the cap, the uncounted
 #   lane PRs, the eligible issues in order, the skipped ones and why, the label moves, and the one
-#   dispatched or why none. First the reconcile (#619, the header of factory-sweep.mjs): a closed
-#   issue loses its factory:* labels, several keep the most advanced, factory:working with no live
-#   run and factory:review with no open PR move on. It dispatches nothing while a factory run is
-#   queued, waiting or in progress, or, under the routine, while an issue is still at
+#   fired or why none. First the reconcile (#619, the header of factory-sweep.mjs): a closed issue
+#   loses its factory:* labels, several keep the most advanced, factory:working whose claim ended
+#   and factory:review with no open PR move on. It fires nothing while an issue is still at
 #   factory:working (its claim, live for 3 hours or until factory-done; #710). Next comes a PR run
-#   (#588, #710): a factory PR in conflict (routine only; a conflict with changes requested is one
-#   revise run, D12), then one whose reviewer's newest verdict on its head asks for fixes; never
-#   twice on one head (and at most 2 fix rounds a PR under factory.yml); the cap doesn't hold it
-#   back. It dispatches no new issue while the open factory PRs (drafts included) reach the repo
-#   variable FACTORY_MAX_OPEN_PRS (default 4 when unset; admin, 22 Nov 2026): opened by
-#   sunny-factory[bot] with a factory commit, one carrying the trailer `Factory-Run: <mode> <N>`
-#   (ADR-0012, section 6) or authored by the App's bot user. Lane PRs, opened by the App with their
-#   own commits, aren't counted (#657); the SWEEP line and the summary show both. Issues go by
+#   (#710): a factory PR in conflict (a conflict with changes requested is one revise run, D12),
+#   then one whose reviewer's newest verdict on its head asks for fixes; never twice on one head;
+#   the cap doesn't hold it back. It fires no new issue while the open factory PRs (drafts
+#   included) reach the repo variable FACTORY_MAX_OPEN_PRS (default 4 when unset; admin, 22 Nov
+#   2026): opened by sunny-factory[bot] with a factory commit, one carrying the trailer
+#   `Factory-Run: <mode> <N>` (ADR-0012, section 6). Lane PRs, opened by the App with their own
+#   commits, aren't counted (#657); the SWEEP line and the summary show both. Issues go by
 #   Priority, then Week, then Size (D9). An eligible
 #   issue is open, at factory:ready, opened by the owner or a collaborator, with no blocked:* label,
 #   no open native blocker and no PR or branch yet; Status, Mode and Track aren't read (admin, 23
 #   Nov 2026, #619).
 # - labels: environment `factory` (main only), for the App's key: the App's token, minted with
 #   issues: write and nothing else, writes each label move through factory-label.sh (the reconcile,
-#   and factory:working on the issue it dispatches, a fix round's too) before the dispatch, so the
-#   factory's gate sees factory:working. Each move happens only while the issue still carries a
-#   label select read (FROM), so an admin's relabel since isn't overwritten. GITHUB_TOKEN only
-#   checks out the scripts. A failed write
-#   fails the job, and nothing is dispatched.
-# - fire or dispatch: which runtime starts the run is the repo variable FACTORY_RUNTIME (#706): only
-#   `routine` fires the routine (GitHub's `==` ignores case); unset or anything else dispatches
-#   factory.yml, as before. It stays unset until spike #705's checks 1, 2 and 6 pass (#719;
-#   ADR-0012, "Status"). Under it, the reconcile reads the routine's claim rather than factory.yml's
-#   runs (#710): factory:working is the live run until factory-done or 3 hours.
+#   and factory:working on the issue it fires, a PR run's too) before the fire, so the claim is
+#   made before the run starts. Each move happens only while the issue still carries a label
+#   select read (FROM), so an admin's relabel since isn't overwritten. GITHUB_TOKEN only checks out
+#   the scripts. A failed write fails the job, and nothing is fired.
 # - fire: calls factory-fire.yml, whose job in environment `factory-routine` (main only) POSTs
 #   `issue <N>`, `revise <PR>` or `conflict <PR>` (select's mode) to the routine once, reading
 #   FACTORY_ENABLED again first, and never retries. This job holds no permission and no
 #   environment: it passes FACTORY_ROUTINE_TOKEN by name only, whose value the called job reads
-#   from factory-routine (main only; factory-fire.yml's header says why, #777).
-# - dispatch: `actions: write` on this job only, and nothing else: GITHUB_TOKEN dispatches
-#   factory.yml on main with the one issue (or the fix round's `pr` and `head`), then waits until
-#   the new run is listed, so a sweep
-#   queued behind this one sees it. A workflow_dispatch is one of the two events a
-#   GITHUB_TOKEN may start a run with ("Triggering a workflow from a workflow",
-#   https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow).
-#   The run's actor is github-actions[bot], which factory.yml's claude-code-action step names in
-#   allowed_bots (#582). The factory's own switch and gate check the issue again. A dispatch that
-#   fails leaves the issue at factory:working with no run: the next sweep's reconcile moves it to
-#   factory:failed ("run vanished").
+#   from factory-routine (main only; factory-fire.yml's header says why, #777). A fire that fails
+#   leaves the issue at factory:working with no run: the claim goes stale after 3 hours, and the
+#   reconcile moves it on (D7).
 # Every event runs the default branch's copy of this file. Event values reach the shell only
 # through env:. Actions are GitHub-owned and pinned to a full SHA, main's pins (ADR-0002, area 8).
 name: sweep
@@ -100,7 +77,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: [factory, review-handoff]
+    workflows: [review-handoff]
     types: [completed]
   workflow_dispatch:
   repository_dispatch:
@@ -115,8 +92,8 @@ concurrency:
   group: >-
     ${{ (github.event_name != 'issues' && github.event_name != 'workflow_run' ||
     github.event_name == 'issues' && github.event.label.name == 'factory:ready' ||
-    github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'factory' ||
-    github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.display_title, 'review-handoff #')))
+    github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+    startsWith(github.event.workflow_run.display_title, 'review-handoff #'))
     && 'factory-sweep' || format('factory-sweep-idle-{0}', github.run_id) }}
   cancel-in-progress: false
 
@@ -126,39 +103,33 @@ jobs:
     if: >-
       github.event_name != 'issues' && github.event_name != 'workflow_run' ||
       github.event_name == 'issues' && github.event.label.name == 'factory:ready' ||
-      github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'factory' ||
-      github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.display_title, 'review-handoff #'))
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.display_title, 'review-handoff #')
     uses: ./.github/workflows/factory-switch.yml
     permissions:
       contents: read
 
   skipped:
     needs: switch
-    if: >-
-      needs.switch.outputs.run != 'true' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'cancelled')
+    if: needs.switch.outputs.run != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     steps:
       - name: Say why nothing was read
-        env:
-          RUN: ${{ needs.switch.outputs.run }}
         run: |
-          if [[ $RUN != true ]]; then why="switch off: FACTORY_ENABLED isn't true"; else why="the factory run was cancelled: the chain doesn't act on it"; fi
+          why="switch off: FACTORY_ENABLED isn't true"
           echo "SWEEP none: $why"
-          printf '### Factory sweep\n\n- Switch: %s\n\nDispatched: none (%s)\n' "$([[ $RUN == true ]] && echo on || echo off)" "$why" >>"$GITHUB_STEP_SUMMARY"
+          printf '### Factory sweep\n\n- Switch: off\n\nFired: none (%s)\n' "$why" >>"$GITHUB_STEP_SUMMARY"
 
   select:
     needs: switch
-    if: >-
-      needs.switch.outputs.run == 'true' &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled')
+    if: needs.switch.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: board
     permissions:
-      actions: read # the factory workflow's runs
+      actions: read # this workflow's factory-done runs
       contents: read # main's checkout of the scripts, and the branches
       issues: read # the issues carrying a factory:* label, and their blockers
       pull-requests: read # the open PRs
@@ -176,7 +147,7 @@ jobs:
             .github/scripts
             scripts/lib
 
-      - name: Read the runs, labelled issues, PRs, branches and board
+      - name: Read the factory-done runs, labelled issues, PRs, branches and board
         env:
           FACTORY_ENABLED: ${{ vars.FACTORY_ENABLED }}
           GH_TOKEN: ${{ github.token }}
@@ -189,7 +160,6 @@ jobs:
         env:
           FACTORY_ENABLED: ${{ vars.FACTORY_ENABLED }}
           FACTORY_MAX_OPEN_PRS: ${{ vars.FACTORY_MAX_OPEN_PRS }}
-          FACTORY_RUNTIME: ${{ vars.FACTORY_RUNTIME }}
           SWEEP_DIR: ${{ runner.temp }}/sweep
           # What woke it, for readWake (#710): logged, and factory-done ends the routine's claim.
           SWEEP_EVENT: ${{ github.event_name }}
@@ -237,9 +207,9 @@ jobs:
 
   fire:
     needs: [select, labels]
-    # As dispatch's condition, for the routine runtime only (#706).
+    # The labels job is skipped when there is no move.
     if: >-
-      always() && vars.FACTORY_RUNTIME == 'routine' && needs.select.result == 'success' &&
+      always() && needs.select.result == 'success' &&
       (needs.labels.result == 'success' || needs.labels.result == 'skipped') &&
       (needs.select.outputs.issue != '' || needs.select.outputs.pr != '')
     permissions: {}
@@ -251,51 +221,3 @@ jobs:
     # By name only, and only this one (#777; see the header).
     secrets:
       FACTORY_ROUTINE_TOKEN: ${{ secrets.FACTORY_ROUTINE_TOKEN }}
-
-  dispatch:
-    needs: [select, labels]
-    # The labels job is skipped when there is no move (a fix round whose PR's branch names no issue).
-    # factory.yml is the runtime unless FACTORY_RUNTIME reads `routine` (#706).
-    if: >-
-      always() && vars.FACTORY_RUNTIME != 'routine' && needs.select.result == 'success' &&
-      (needs.labels.result == 'success' || needs.labels.result == 'skipped') &&
-      (needs.select.outputs.issue != '' || needs.select.outputs.pr != '')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    permissions:
-      actions: write # workflow_dispatch of factory.yml (and reading its runs back), nothing else
-    steps:
-      - name: Dispatch the factory
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ needs.select.outputs.issue }}
-          PR: ${{ needs.select.outputs.pr }}
-          HEAD: ${{ needs.select.outputs.head }}
-          MODE: ${{ needs.select.outputs.mode }}
-        run: |
-          set -euo pipefail
-          # select never chooses a conflict for factory.yml (#710); this refuses one anyway.
-          [[ $MODE != conflict ]] || { echo "::error::factory.yml has no conflict mode"; exit 1; }
-          if [[ -n $PR ]]; then
-            [[ $PR =~ ^[1-9][0-9]{0,6}$ && $HEAD =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a PR number and head SHA"; exit 1; }
-            inputs=(-f "inputs[pr]=$PR" -f "inputs[head]=$HEAD")
-            title="factory fix #$PR at $HEAD" # factory.yml's run-name
-          else
-            [[ $ISSUE =~ ^[1-9][0-9]{0,6}$ ]] || { echo "::error::not an issue number"; exit 1; }
-            inputs=(-f "inputs[issue]=$ISSUE")
-            title="factory #$ISSUE"
-          fi
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/factory.yml/dispatches" \
-            -f ref=main "${inputs[@]}" --silent
-          echo "SWEEP dispatched $title"
-          echo "Dispatched $title on main." >>"$GITHUB_STEP_SUMMARY"
-          # The dispatch API answers before the run is listed. A sweep queued behind this one starts
-          # when it ends, so it waits (up to 2 minutes) until the run shows: the next sweep then sees
-          # it and stays strictly serial. A run that never shows is a warning, not a failure.
-          for _ in $(seq 24); do
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/factory.yml/runs?per_page=10" \
-              --jq "[.workflow_runs[] | select(.display_title == \"$title\" and .status != \"completed\")] | length")
-            if ((n > 0)); then echo "SWEEP $title is listed"; exit 0; fi
-            sleep 5
-          done
-          echo "::warning title=sweep::$title wasn't listed within 2 minutes; the next sweep may not see it"

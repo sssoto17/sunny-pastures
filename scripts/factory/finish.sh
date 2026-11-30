@@ -89,7 +89,7 @@ check_checkout() { # branch
   [[ -z $(git status --porcelain) ]] || refuse "the tree isn't clean: commit or drop the changes"
 }
 
-# A pathspec, as factory-publish.sh checks it: a name git quotes, or a move in or out, counts.
+# A pathspec, so a name git quotes, or a move in or out, counts.
 check_acceptance() { # branch
   git diff --quiet "origin/main...$1" -- tests/acceptance ||
     refuse "$1 changes tests/acceptance/, which a factory PR never touches (ADR-0012, D14): drop those changes"
