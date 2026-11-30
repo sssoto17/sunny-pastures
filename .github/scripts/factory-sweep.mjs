@@ -15,17 +15,18 @@
 // 4. a PR run, before any new issue and whatever the cap, since it adds no PR (D16): of the open
 //    PRs that are the factory's own, those in conflict first (GitHub's `mergeable` false, read by
 //    the gather), then the rest, each by number (D11, #710). A PR whose newest verdict from
-//    sunny-reviewer[bot] (factory-review.mjs: not dismissed, not an empty-bodied line-comment
-//    review) is on the PR's current head and is Request changes or starts "merge after fixes" gets
-//    a revise run, one in conflict too (D12); one only in conflict gets a conflict run. The
-//    factory's own PR is one sunny-factory[bot] opened whose every commit is a factory commit
-//    (`factory`, read by the gather): one carrying the trailer `Factory-Run: <mode> <N>`
-//    (ADR-0012, section 6; the routine commits as the admin). Lanes open their PRs as
-//    sunny-factory[bot] too (#336) but never write the trailer, so a lane PR is never picked, nor
-//    one a lane or the admin pushed a fix to. The loop guard, stateless like the rest: the sweep's
-//    own claim is the record: a PR whose issue was last claimed (factory:working) after its head
-//    commit, or with no open labelled issue to claim, or no head date, is skipped, and the SWEEP
-//    line says why; the rounds limit is the routine's (D7);
+//    sunny-reviewer[bot] or the admin (factory-review.mjs: not dismissed, not an empty-bodied
+//    line-comment review, the admin's a Request changes or an Approve; #711) is on the PR's
+//    current head and is Request changes or starts "merge after fixes" gets a revise run, one in
+//    conflict too (D12); one only in conflict gets a conflict run. The factory's own PR is one
+//    sunny-factory[bot] opened whose every commit is a factory commit (`factory`, read by the
+//    gather): one carrying the trailer `Factory-Run: <mode> <N>` (ADR-0012, section 6; the routine
+//    commits as the admin). Lanes open their PRs as sunny-factory[bot] too (#336) but never write
+//    the trailer, so a lane PR is never picked, nor one a lane or the admin pushed a fix to. The
+//    loop guard, stateless like the rest: the sweep's own claim is the record: a PR whose issue
+//    was last claimed (factory:working) after its head commit, or with no open labelled issue to
+//    claim, or no head date, is skipped, and the SWEEP line says why; the rounds limit is the
+//    routine's (D7);
 // 5. backpressure on the review queue: as many open factory PRs (drafts included) as the cap, or
 //    more, fires no new issue. A PR that merges or closes lowers the count, and the next sweep
 //    goes on. A factory PR, the same marker as 4 widened to mixed commits (#657): opened by
@@ -76,6 +77,7 @@ import { join } from "node:path";
 
 import { isMain } from "./diff.mjs";
 import { newestVerdict, wantsFixes } from "./factory-review.mjs";
+import { HANDOFF_REVIEWERS } from "./factory-rules.mjs";
 
 const DEFAULT_CAP = 4;
 const BOT = "sunny-factory[bot]";
@@ -276,10 +278,14 @@ function selectPrRun(data, states) {
 	return { fix: null, fixSkipped };
 }
 
-// revise when the reviewer's newest verdict on the head asks for fixes, conflict when GitHub reads
-// the PR as unmergeable, or null.
+// revise when the newest verdict on the head asks for fixes, conflict when GitHub reads the PR as
+// unmergeable, or null. The admin's verdict counts beside the reviewer's (#711: the admin's Request
+// changes wakes the sweep through review-handoff.yml).
 function prMode(pr, reviews) {
-	const review = newestVerdict(reviews.filter((r) => r.pr === pr.number));
+	const review = newestVerdict(
+		reviews.filter((r) => r.pr === pr.number),
+		HANDOFF_REVIEWERS,
+	);
 	if (review?.commit_id === pr.head.sha && wantsFixes(review)) return "revise";
 	return pr.mergeable === false ? "conflict" : null;
 }

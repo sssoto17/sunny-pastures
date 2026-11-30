@@ -69,12 +69,21 @@ const factoryPull = (number, sha = HEAD) =>
 const lanePull = (number) => pull(number, `claude/lane-${number}`, BOT);
 // A factory PR a lane or the admin pushed a fix commit to: some commits factory commits, not all.
 const mixedPull = (number) => pull(number, `${number}-x`, BOT, { authored: true });
-const review = (pr, { state = "CHANGES_REQUESTED", commit = HEAD, body = FIXES } = {}) => ({
+const review = (
 	pr,
-	user: { login: "sunny-reviewer[bot]" },
+	{
+		state = "CHANGES_REQUESTED",
+		commit = HEAD,
+		body = FIXES,
+		login = "sunny-reviewer[bot]",
+		at = "2026-11-22T22:47:40Z",
+	} = {},
+) => ({
+	pr,
+	user: { login },
 	state,
 	commit_id: commit,
-	submitted_at: "2026-11-22T22:47:40Z",
+	submitted_at: at,
 	body,
 });
 // A factory PR as the gather leaves it for a PR run (#710): mergeable from `GET …/pulls/{n}`, and
@@ -497,6 +506,32 @@ describe("decideSweep", () => {
 			});
 			expect(undated.fixSkipped).toEqual([{ pr: 590, why: "its head's date wasn't read" }]);
 		});
+
+		// #711, folded in from PR #735's review: since #735 the admin's Request changes wakes the
+		// sweep through review-handoff.yml, so it must select a revise run as the reviewer's does.
+		it("selects a revise run on the admin's Request changes, often with no body (#711)", () => {
+			const admin = (over) => review(586, { login: "sssoto17", body: "", ...over });
+			const pulls = [atHead(586)];
+			const issues = [claimed(586)];
+			const d = routine({ pulls, issues, reviews: [admin()] });
+			expect(d.fix).toEqual({ pr: 586, head: HEAD, mode: "revise" });
+			expect(d.reason).toBe("revise PR #586 at f6cd23e");
+			// The newest verdict of the two wins: the admin's empty Approve after the reviewer's
+			// Request changes holds, and the admin's plain comment review is no verdict.
+			const later = { at: "2026-11-22T23:00:00Z" };
+			const approved = [review(586), admin({ state: "APPROVED", ...later })];
+			expect(routine({ pulls, issues, reviews: approved }).fix).toBeNull();
+			const commented = [admin(), admin({ state: "COMMENTED", body: "a note", ...later })];
+			expect(routine({ pulls, issues, reviews: commented }).fix).toMatchObject({ pr: 586 });
+			// On an older head it asks for nothing, as the reviewer's doesn't.
+			expect(routine({ pulls, issues, reviews: [admin({ commit: OLD })] }).fix).toBeNull();
+		});
+
+		it("never selects a run on a third account's Request changes", () => {
+			const reviews = [review(586, { login: "someone", body: "please change everything" })];
+			const d = routine({ pulls: [atHead(586)], issues: [claimed(586)], reviews });
+			expect(d).toMatchObject({ fix: null, fixSkipped: [] });
+		});
 	});
 
 	// D7, D16 (#710): the routine leaves no run GitHub lists, so its factory:working claim is the run.
@@ -828,7 +863,8 @@ case "$*" in
   *"pulls?state=closed"*) echo "\${FAKE_CLOSED:-[]}" ;;
   *"pulls?state=open"*) echo "\${FAKE_PULLS-}" ;;
   *"/commits"*) n=\${url#*/pulls/}; v=FAKE_COMMITS_\${n%%/*}; jq -c '.[]' <<<"\${!v:-[[]]}" | while read -r page; do jq -r "$q" <<<"$page"; done ;;
-  *"/reviews"*) echo '{"pr":7,"state":"CHANGES_REQUESTED"}' ;;
+  *"/reviews"*) n=\${url#*/pulls/}; v=FAKE_REVIEWS_\${n%%/*}
+    if [[ -n \${!v-} ]]; then jq -c "$q" <<<"\${!v}"; else echo '{"pr":7,"state":"CHANGES_REQUESTED"}'; fi ;;
 esac
 `,
 		);
@@ -976,6 +1012,34 @@ esac
 		]);
 		const reviews = JSON.parse(readFileSync(join(dir, "sweep", "reviews.json"), "utf8"));
 		expect(reviews).toEqual([{ pr: 7, state: "CHANGES_REQUESTED" }]);
+	});
+
+	// #711: the admin's Request changes starts a revise run, so the gather keeps the admin's
+	// reviews beside the reviewer's, and drops every other account's.
+	it("reads the reviewer's and the admin's reviews of a factory PR, and no one else's", () => {
+		const byWho = (login, state) => ({
+			user: { login },
+			state,
+			commit_id: "c",
+			submitted_at: "2026-11-30T19:58:01Z",
+			body: "",
+		});
+		const g = gather({
+			FACTORY_ENABLED: "true",
+			FAKE_PULLS: openPr(7),
+			FAKE_COMMITS_7: JSON.stringify([[own()]]),
+			FAKE_REVIEWS_7: JSON.stringify([
+				byWho("sunny-reviewer[bot]", "APPROVED"),
+				byWho("someone", "CHANGES_REQUESTED"),
+				byWho("sssoto17", "CHANGES_REQUESTED"),
+			]),
+		});
+		expect(g.code).toBe(0);
+		const reviews = JSON.parse(readFileSync(join(dir, "sweep", "reviews.json"), "utf8"));
+		expect(reviews.map((r) => [r.pr, r.user.login, r.state])).toEqual([
+			[7, "sunny-reviewer[bot]", "APPROVED"],
+			[7, "sssoto17", "CHANGES_REQUESTED"],
+		]);
 	});
 
 	// Each gathered PR's number, `factory` and `factory_authored`.
