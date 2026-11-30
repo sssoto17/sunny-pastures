@@ -286,6 +286,12 @@ file_tool allow Edit "$R/.github/labeler.yml"
 bash_tool deny 'rm scripts/factory/finish.sh' '`rm`'
 bash_tool deny "python3 -c 'open(\"scripts/factory\", \"w\")'" '`python3`'
 bash_tool deny 'node -e 1 # ./scripts/factory/x' '`node`'
+# Only .github/scripts/factory-… is let off: a `..` back into scripts/factory is still named
+# (#748 security review).
+bash_tool deny "python3 -c 'open(\"scripts/factory-x/../factory/finish.sh\", \"w\")'" '`python3`'
+bash_tool deny "python3 -c 'open(\"apps/scripts/factory-x/../../../scripts/factory/a\", \"w\")'" '`python3`'
+bash_tool deny "python3 -c 'open(\".github/scripts/factory-x/../../../scripts/factory/a\", \"w\")'" '`python3`'
+bash_tool deny "python3 -c 'open(\".github/scripts/factory-route.mjs\", \"w\")'" '`python3`'
 bash_tool allow "sed -n '1p' .github/scripts/factory-sweep-gather.sh"
 bash_tool allow 'git diff -- .github/scripts/factory-sweep.mjs'
 bash_tool allow 'pnpm vitest run .github/scripts/tests/factory-sweep.test.mjs'
