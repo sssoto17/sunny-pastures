@@ -28,7 +28,7 @@
 #     The file form is the one /factory uses: in a factory run the self-edit guard refuses a
 #     command line that names scripts/factory and holds a backtick or `$(` (#767 review), and a
 #     reason may hold either; read from a file, it passes through untouched.
-# Exit codes: 0 ready, or stopped as asked; 1 a push or the PR failed (the line says
+# Exit codes: 0 ready, merged, or stopped as asked; 1 a push or the PR failed (the line says
 # `FACTORY stopped: …` and why), or the line is true but factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
 # the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again;
 # over the split size, the fix is no second open but `stop --push` (the refusal names it).
@@ -72,8 +72,7 @@ check_branch() { # n branch
   local n=$1 branch=$2 commits c
   [[ $branch =~ ^$n-[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "$branch isn't a $n-<slug> branch"
   git rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse "no branch $branch"
-  [[ $(git symbolic-ref -q --short HEAD) == "$branch" ]] || refuse "$branch isn't checked out here"
-  [[ -z $(git status --porcelain) ]] || refuse "the tree isn't clean: commit or drop the changes"
+  check_checkout "$branch"
   commits=$(git rev-list "origin/main..$branch") || refuse "can't list $branch's commits past origin/main"
   [[ -n $commits ]] || refuse "$branch has no commits past origin/main"
   for c in $commits; do
@@ -82,33 +81,46 @@ check_branch() { # n branch
   git commit --amend --no-edit --trailer 'Factory-Run: issue $n', or for older commits
   git rebase origin/main --exec \"git commit --amend --no-edit --trailer 'Factory-Run: issue $n'\")"
   done
-  # A pathspec, as factory-publish.sh checks it: a name git quotes, or a move in or out, counts.
-  git diff --quiet "origin/main...$branch" -- tests/acceptance ||
-    refuse "$branch changes tests/acceptance/, which a factory PR never touches (ADR-0012, D14): drop those changes"
+  check_acceptance "$branch"
 }
 
-# A PR run's branch (see the header): the PR's own head, and history only ever added to.
-check_pr_branch() { # pr branch
-  local pr=$1 branch=$2 head c
-  [[ $branch =~ ^[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "$branch isn't a <N>-<slug> branch"
-  head=$(gh api "$P/pulls/$pr" --jq '[.state, .head.ref, .user.login] | join(" ")') ||
-    refuse "can't read PR #$pr"
-  [[ $head == "open $branch sunny-factory[bot]" ]] ||
-    refuse "PR #$pr isn't an open sunny-factory[bot] PR from $branch (read: $head)"
-  [[ $(git symbolic-ref -q --short HEAD) == "$branch" ]] || refuse "$branch isn't checked out here"
+check_checkout() { # branch
+  [[ $(git symbolic-ref -q --short HEAD) == "$1" ]] || refuse "$1 isn't checked out here"
   [[ -z $(git status --porcelain) ]] || refuse "the tree isn't clean: commit or drop the changes"
+}
+
+# A pathspec, as factory-publish.sh checks it: a name git quotes, or a move in or out, counts.
+check_acceptance() { # branch
+  git diff --quiet "origin/main...$1" -- tests/acceptance ||
+    refuse "$1 changes tests/acceptance/, which a factory PR never touches (ADR-0012, D14): drop those changes"
+}
+
+# A PR run's branch (see the header): the PR's own head, and history only ever added to. Sets
+# `conflicted` when GitHub reads the PR as unmergeable. main is fetched first, so the checks
+# against origin/main read it as it is now.
+check_pr_branch() { # pr branch
+  local pr=$1 branch=$2 pull c
+  [[ $branch =~ ^[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "$branch isn't a <N>-<slug> branch"
+  pull=$(gh api "$P/pulls/$pr" --jq '[.state, .head.ref, .user.login, .mergeable] | map(tostring) | join(" ")') ||
+    refuse "can't read PR #$pr"
+  [[ ${pull% *} == "open $branch sunny-factory[bot]" ]] ||
+    refuse "PR #$pr isn't an open sunny-factory[bot] PR from $branch (read: $pull)"
+  conflicted=0
+  [[ $pull == *" false" ]] && conflicted=1
+  check_checkout "$branch"
+  git fetch -q origin main || refuse "can't fetch main from origin"
   git fetch -q origin "refs/heads/$branch" || refuse "can't fetch $branch from origin"
   git merge-base --is-ancestor FETCH_HEAD HEAD ||
     refuse "$branch no longer holds PR #$pr's head $(git rev-parse --short FETCH_HEAD): a PR run never
   rewrites history. Never rebase or force-push: start again from origin's $branch and merge"
   [[ -n $(git rev-list FETCH_HEAD..HEAD) ]] || refuse "$branch has no commits past PR #$pr's head"
   # The run's own commits: main's, merged in, carry none.
-  for c in $(git rev-list HEAD ^FETCH_HEAD ^origin/main); do
+  own=$(git rev-list HEAD ^FETCH_HEAD ^origin/main)
+  for c in $own; do
     git log -1 --format=%B "$c" | grep -qEx "Factory-Run: (revise|conflict) $pr" ||
       refuse "commit ${c:0:12} lacks the trailer line 'Factory-Run: revise $pr' (or conflict $pr)"
   done
-  git diff --quiet "origin/main...HEAD" -- tests/acceptance ||
-    refuse "$branch changes tests/acceptance/, which a factory PR never touches (ADR-0012, D14): drop those changes"
+  check_acceptance HEAD
 }
 
 # Posts a file as one plain comment on the PR, the footer last (the repo's GitHub rule).
@@ -174,17 +186,27 @@ if [[ ${1:-} == revise || ${1:-} == conflict ]]; then
     done
   fi
   check_pr_branch "$pr" "$branch"
-  if [[ $mode == conflict ]]; then
+  # A conflict run, and a revise run on a PR in conflict (D12: one run), merge main in.
+  if [[ $mode == conflict ]] || ((conflicted)); then
     git merge-base --is-ancestor origin/main HEAD ||
-      refuse "origin/main isn't merged into $branch: git fetch origin main, then git merge origin/main"
+      refuse "origin/main isn't merged into $branch: git merge origin/main, resolve, commit"
+  fi
+  # The round revise-findings.sh counts from: at least one commit says revise.
+  if [[ $mode == revise ]]; then
+    marked=0
+    for c in $own; do
+      git log -1 --format=%B "$c" | grep -qx "Factory-Run: revise $pr" && marked=1
+    done
+    ((marked)) || refuse "no commit of this round carries 'Factory-Run: revise $pr'"
   fi
   push "$branch" || end "FACTORY stopped: git push of $branch failed after 4 tries" 1
   [[ $mode == conflict ]] && end "FACTORY merged: $branch"
-  comment "$pr" "$note" || end "FACTORY stopped: pushed $branch, but the comment on PR #$pr failed" 1
+  # The labels before the comment, so a run again after a failed label posts no second comment.
   for l in ${labels[@]+"${labels[@]}"}; do
     gh api "$P/issues/$pr/labels" -f "labels[]=$l" --silent ||
       end "FACTORY stopped: pushed $branch, but adding $l to PR #$pr failed" 1
   done
+  comment "$pr" "$note" || end "FACTORY stopped: pushed $branch, but the comment on PR #$pr failed" 1
   end "FACTORY ready: $branch"
 fi
 

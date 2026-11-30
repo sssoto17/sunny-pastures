@@ -208,7 +208,7 @@ const FINISH = "scripts/factory/finish.sh";
 const finishModes = (text) => {
 	const re = /grep -q[a-zA-Z]*x[a-zA-Z]* "Factory-Run: \(?([a-z|]+)\)? \$(?:n|pr)"/g;
 	const modes = [...text.matchAll(re)].flatMap((m) => m[1].split("|"));
-	return modes.length ? modes : null;
+	return modes.length ? [...new Set(modes)] : null;
 };
 const unaccepted = (modes) =>
 	modes.filter((mode) => readTrailer(`Factory-Run: ${mode} 7`) === null);

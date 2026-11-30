@@ -387,6 +387,42 @@ for pull in '{"state":"closed","head":{"ref":"BR"},"user":{"login":"sunny-factor
   pr_refused "revise, not the factory's open PR from the branch ($pull)"
 done
 
+# A revise run on a PR GitHub reads as in conflict merges main in first (D12: one run).
+reset_pr
+sed -i 's/}}$/},"mergeable":false}/' "$st/get/$R/pulls/$PR"
+git -C "$repo" switch -q main && echo 'other' >"$repo/m" && git -C "$repo" add m && git -C "$repo" commit -qm 'main moved'
+git -C "$repo" push -q origin main 2>/dev/null && git -C "$repo" switch -q "$BR"
+commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
+run revise "$PR" "$BR" "$work/note.md"
+pr_refused 'revise in conflict, main not merged in'
+git -C "$repo" merge -q --no-ff --no-edit origin/main -m "Merge origin/main (#723)" -m "Factory-Run: revise $PR"
+run revise "$PR" "$BR" "$work/note.md"
+check 'revise in conflict, main merged in: ready' test "$last" == "FACTORY ready: $BR"
+
+# A round whose commits all say conflict: revise-findings.sh would never count it.
+reset_pr
+commit "fix(x): the guard (#723)" "Factory-Run: conflict $PR"
+run revise "$PR" "$BR" "$work/note.md"
+pr_refused 'revise, no commit says revise'
+
+# main moved on origin since the run fetched it: the merge is checked against main as it is now.
+reset_pr
+conflict_on_main
+git -C "$repo" commit -q --no-edit --trailer "Factory-Run: conflict $PR"
+git clone -q "$work/origin.git" "$work/other" 2>/dev/null
+git -C "$work/other" commit -q --allow-empty -m 'main moved again' && git -C "$work/other" push -q origin main 2>/dev/null
+rm -rf "$work/other"
+run conflict "$PR" "$BR"
+pr_refused 'conflict, main moved since'
+
+# The label fails: no comment yet, so a run again posts exactly one.
+reset_pr
+commit "fix(x): the guard (#723)" "Factory-Run: revise $PR"
+echo 'gh: Server Error (HTTP 502)' >"$st/fail_POST_${R//\//_}_issues_${PR}_labels"
+run revise "$PR" "$BR" "$work/note.md" --label review:admin
+check 'revise, label fails: exits 1' test "$code" -eq 1
+check 'revise, label fails: no comment posted' test ! -e "$st/comment"
+
 # --- cap: review:admin and one comment naming the findings, nothing pushed ---------------------
 reset_pr
 commit "fix(x): unpushed (#723)" "Factory-Run: revise $PR"
