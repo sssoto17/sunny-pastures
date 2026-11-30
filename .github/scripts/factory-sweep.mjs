@@ -46,17 +46,20 @@
 //    (`blocked_by`, read by the gather), no open PR from a `<n>-` branch and no `<n>-` branch (the
 //    gate's rules). Status, Mode and Track aren't read: any column qualifies. A run that opens no
 //    PR moves its issue to factory:failed (factory.yml's `labels` job), so it isn't picked again
-//    until the admin relabels it factory:ready. Ordered (D9, #710) by Priority (P0 first), then
-//    Week (the iteration "Wk <n>", earliest first), then Size (S, M, L), each unset last, then
-//    board order (the order the REST items list returns them; an issue not on the board last, by
-//    number). The first is dispatched; the factory's gate checks it again.
+//    until the admin adds factory:ready (a retry: the reconcile drops factory:failed). Ordered
+//    (D9, #710) by Priority (P0 first), then Week (the iteration "Wk <n>", earliest first), then
+//    Size (S, M, L), each unset last, then board order (the order the REST items list returns
+//    them; an issue not on the board last, by number). The first is dispatched; the factory's gate
+//    checks it again.
 //
 // Before any of 2 to 6, the reconcile (#619): every issue carrying a factory:* label (ready,
 // working, review, failed; at most one at a time) is checked against the runs and PRs, and the
-// drift is fixed: a closed issue loses every factory:* label; several factory:* labels keep the
-// most advanced (failed > review > working > ready); factory:working with no live factory run
-// (`factory #<n>`, or a fix round on its `<n>-` PR) goes to factory:review when the issue has an
-// open PR from a `<n>-` branch, else to factory:failed ("run vanished"). Under the routine the
+// drift is fixed: a closed issue loses every factory:* label; factory:ready beside factory:failed
+// (those two only) is the admin's retry and keeps factory:ready (#628); any other several
+// factory:* labels keep the most advanced (failed > review > working > ready); factory:working
+// with no live factory run (`factory #<n>`, or a fix round on its `<n>-` PR) goes to
+// factory:review when the issue has an open PR from a `<n>-` branch, else to factory:failed ("run
+// vanished"). Under the routine the
 // claim is the run (#710): it ends once a factory-done arrived after it, or is stale once
 // factory:working is 3 hours old (D7), and moves on the same way; factory:review with no
 // open `<n>-` PR goes to factory:failed when its newest closed one (of the newest 100 the gather
@@ -207,8 +210,8 @@ export function reconcile(
 	for (const issue of issues.filter((i) => !i.pull_request)) {
 		const from = STATES.filter((s) => issue.labels?.some((l) => l.name === `factory:${s}`));
 		if (from.length === 0) continue;
-		const kept = from.at(-1);
-		const several = from.length > 1 ? [`several factory:* labels: kept factory:${kept}`] : [];
+		const kept = keptState(from);
+		const several = from.length > 1 ? [severalWhy(kept)] : [];
 		const { to, why } = settle(issue, kept, observed);
 		states.set(issue.number, { from, to });
 		if (from.length !== 1 || from[0] !== to) {
@@ -216,6 +219,22 @@ export function reconcile(
 		}
 	}
 	return { moves, states };
+}
+
+// The one factory:* state an issue keeps of those it carries (least advanced first): the most
+// advanced, except that exactly factory:ready beside factory:failed is a retry and keeps ready
+// (admin, 23 Nov 2026, #628).
+function keptState(from) {
+	return isRetry(from) ? "ready" : from.at(-1);
+}
+
+function isRetry(from) {
+	return from.length === 2 && from[0] === "ready" && from[1] === "failed";
+}
+
+function severalWhy(kept) {
+	if (kept === "ready") return "factory:ready beside factory:failed: a retry, kept factory:ready";
+	return `several factory:* labels: kept factory:${kept}`;
 }
 
 // Where one issue's kept factory:* state should be, and why it moves: `{ to, why: [] }`.

@@ -1501,28 +1501,31 @@ dispatches (it would hold the Project token and `actions: write` together).
   #615), read from that job's log, backticks dropped, in a code block so the model's words can't
   format, link or mention. A gate refusal moves only an issue at `factory:working` to
   `factory:failed`, with the gate's reason; an issue the admin dispatched keeps its label. Retry is
-  the admin replacing `factory:failed` with `factory:ready`. `review:admin` stays on PRs only. This
-  replaces the rule that skipped an issue whose last run ran Claude and opened no PR until the issue
-  was edited (`claude_ran`, #582): a run that opens no PR can't loop, since its issue leaves
-  `factory:ready`. Pattern: a state machine kept in labels, with one transition function shared by
-  both workflows, and drift repaired by a reconcile, as a controller reconciles desired with
-  observed state. Alternatives considered: deriving the state from runs and PRs on every sweep with
-  no labels (stateless like the fix-round guard, but invisible on the issue and the board, which is
-  the point of the labels); writing each label inline in each job (four copies of the
-  one-label-at-a-time rule to drift apart); `GITHUB_TOKEN` with `issues: write` (a second writing
-  identity, which "The factory App's permissions" rules out).
+  the admin adding `factory:ready` to a `factory:failed` issue (the reconcile drops
+  `factory:failed`, #628). `review:admin` stays on PRs only. This replaces the rule that skipped an
+  issue whose last run ran Claude and opened no PR until the issue was edited (`claude_ran`, #582):
+  a run that opens no PR can't loop, since its issue leaves `factory:ready`. Pattern: a state
+  machine kept in labels, with one transition function shared by both workflows, and drift repaired
+  by a reconcile, as a controller reconciles desired with observed state. Alternatives considered:
+  deriving the state from runs and PRs on every sweep with no labels (stateless like the fix-round
+  guard, but invisible on the issue and the board, which is the point of the labels); writing each
+  label inline in each job (four copies of the one-label-at-a-time rule to drift apart);
+  `GITHUB_TOKEN` with `issues: write` (a second writing identity, which "The factory App's
+  permissions" rules out).
 - **The reconcile (#619)**, in `factory-sweep.mjs` before any choice, from what the gather read
   (every issue under each `factory:*` label, open or closed, the newest 100 factory runs, the open
   PRs, and the newest 100 closed PRs by `sunny-factory[bot]`): a closed issue loses every
-  `factory:*` label; an issue with several keeps the most advanced (`failed` over `review` over
-  `working` over `ready`); `factory:working` with no live run (`factory #<n>`, or a fix round on its
-  `<n>-` PR) goes to `factory:review` when an open `<n>-` PR exists, else to `factory:failed` ("run
-  vanished"); `factory:review` with no open `<n>-` PR goes to `factory:failed` ("PR #x closed
-  unmerged") when its newest closed one there closed unmerged; with none found it is left alone,
-  since a merged PR past the newest 100 isn't read. The choice reads the labels as reconciled; the
-  moves are written by the same `labels` job. A move into `factory:failed` comments its reason, as a
-  run's does. Each move is one `LABELS #<n> <from> -> <to> (<why>)` line in `select`'s log and the
-  job summary, and one `LABEL #<n>: …` line where it is written.
+  `factory:*` label; `factory:ready` beside `factory:failed` (those two only) is the admin's retry
+  and keeps `factory:ready` (admin, 23 Nov 2026, #628); any other issue with several keeps the most
+  advanced (`failed` over `review` over `working` over `ready`); `factory:working` with no live run
+  (`factory #<n>`, or a fix round on its `<n>-` PR) goes to `factory:review` when an open `<n>-` PR
+  exists, else to `factory:failed` ("run vanished"); `factory:review` with no open `<n>-` PR goes to
+  `factory:failed` ("PR #x closed unmerged") when its newest closed one there closed unmerged; with
+  none found it is left alone, since a merged PR past the newest 100 isn't read. The choice reads
+  the labels as reconciled; the moves are written by the same `labels` job. A move into
+  `factory:failed` comments its reason, as a run's does. Each move is one
+  `LABELS #<n> <from> -> <to> (<why>)` line in `select`'s log and the job summary, and one
+  `LABEL #<n>: …` line where it is written.
 - **Order:** Priority (P0 first, unset last), then board order, read as the order the REST items
   list returns; an issue not on the board comes last, by number. `/today`'s agreed order isn't wired
   to the sweep yet: the sweep has no input for it, and the admin steers by Priority, by which issues

@@ -109,7 +109,9 @@ describe("factory-label.sh", () => {
 		const r = label({ HAVE: "working", TO: "failed", WHY: "run vanished", DETAIL: "" });
 		expect(r.calls.at(-1)).toBe("POST repos/o/r/issues/42/comments token=app-token");
 		expect(r.comment).toMatch(/^`factory:failed`: run vanished\n\n/);
-		expect(r.comment).toContain("To retry, replace `factory:failed` with `factory:ready`");
+		expect(r.comment).toContain(
+			"To retry, add `factory:ready`: the next sweep removes `factory:failed`.",
+		);
 	});
 
 	it("strips every factory:* label for none, and does nothing when there is nothing to do", () => {
