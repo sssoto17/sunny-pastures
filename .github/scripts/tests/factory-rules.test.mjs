@@ -168,7 +168,10 @@ describe("classifyCommits", () => {
 // The hand-off reviewers (#711): the copies the module can't own must name exactly its accounts.
 // The relay's run-name and its job's `if` each list them, and the shell scripts in a `reviewers=`
 // JSON array.
-const HANDOFF_COPIES = [".github/scripts/factory-sweep-gather.sh"];
+const HANDOFF_COPIES = [
+	".github/scripts/factory-sweep-gather.sh",
+	"scripts/factory/revise-findings.sh",
+];
 const relayLogins = (text) =>
 	text
 		.split(/\n(?=\S)/)
