@@ -17,11 +17,12 @@
 // 4. a PR run, before any new issue and whatever the cap, since it adds no PR (D16): of the open
 //    PRs that are the factory's own, those in conflict first (GitHub's `mergeable` false, read by
 //    the gather), then the rest, each by number (D11, #710). A PR whose newest verdict from
-//    sunny-reviewer[bot] (factory-review.mjs: not dismissed, not an empty-bodied line-comment
-//    review) is on the PR's current head and is Request changes or starts "merge after fixes" gets
-//    a revise run (a fix round, #588), one in conflict too (D12); one only in conflict gets a
-//    conflict run, under the routine only: factory.yml has no conflict mode, so there the SWEEP
-//    line lists it and goes on. The factory's own PR is one sunny-factory[bot] opened whose every
+//    sunny-reviewer[bot], or under the routine from the admin too (factory-review.mjs: not
+//    dismissed, not an empty-bodied line-comment review, the admin's a Request changes or an
+//    Approve; #711), is on the PR's current head and is Request changes or starts "merge after
+//    fixes" gets a revise run (a fix round, #588), one in conflict too (D12); one only in conflict
+//    gets a conflict run, under the routine only: factory.yml has no conflict mode, so there the
+//    SWEEP line lists it and goes on. The factory's own PR is one sunny-factory[bot] opened whose every
 //    commit is a factory commit (`factory`, read by the gather): one carrying the trailer
 //    `Factory-Run: <mode> <N>` (ADR-0012, section 6; the routine commits as the admin), or one the
 //    App's bot user authored and committed (factory.yml). Lanes open their PRs as
@@ -87,6 +88,7 @@ import { join } from "node:path";
 
 import { isMain } from "./diff.mjs";
 import { newestVerdict, wantsFixes } from "./factory-review.mjs";
+import { HANDOFF_REVIEWERS } from "./factory-rules.mjs";
 
 const DEFAULT_CAP = 4;
 const BOT = "sunny-factory[bot]";
@@ -307,7 +309,7 @@ function selectPrRun(data, states, routine) {
 	const conflict = (p) => (p.mergeable === false ? 0 : 1);
 	own.sort((a, b) => conflict(a) - conflict(b) || a.number - b.number);
 	for (const pr of own) {
-		const mode = prMode(pr, data.reviews);
+		const mode = prMode(pr, data.reviews, routine);
 		if (!mode) continue;
 		if (mode === "conflict" && !routine) {
 			fixSkipped.push({ pr: pr.number, why: "in conflict: only the routine has a conflict mode" });
@@ -320,10 +322,16 @@ function selectPrRun(data, states, routine) {
 	return { fix: null, fixSkipped };
 }
 
-// revise when the reviewer's newest verdict on the head asks for fixes, conflict when GitHub reads
-// the PR as unmergeable, or null.
-function prMode(pr, reviews) {
-	const review = newestVerdict(reviews.filter((r) => r.pr === pr.number));
+// revise when the newest verdict on the head asks for fixes, conflict when GitHub reads the PR as
+// unmergeable, or null. Under the routine the admin's verdict counts beside the reviewer's (#711:
+// the admin's Request changes wakes the sweep through review-handoff.yml); factory.yml's fix gate
+// reads the reviewer's findings alone, so there only the reviewer's does.
+function prMode(pr, reviews, routine) {
+	const reviewers = routine ? HANDOFF_REVIEWERS : undefined;
+	const review = newestVerdict(
+		reviews.filter((r) => r.pr === pr.number),
+		reviewers,
+	);
 	if (review?.commit_id === pr.head.sha && wantsFixes(review)) return "revise";
 	return pr.mergeable === false ? "conflict" : null;
 }
