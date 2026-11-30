@@ -24,9 +24,10 @@ the upstream text below disagree, this section wins.
   push or call another persona. Where the text below asks you to write tests, run a tool or take a
   live measurement, write what you would add or run as a finding instead.
 - **Your input.** You have no shell, so your prompt carries the diff under review
-  (`git diff origin/main...HEAD`, or the PR's diff) and the issue's acceptance criteria. Read the
-  changed files and their neighbours with your tools. If your prompt holds no diff, don't guess at
-  one: answer `don't merge` with one Required finding that says the diff was missing.
+  (`git diff origin/main...HEAD`, or the PR's diff), the PR or branch with its short SHA, and the
+  issue's acceptance criteria. Read the changed files and their neighbours with your tools. If
+  your prompt holds no diff, don't guess at one: answer `don't merge` with one Required finding
+  that says the diff was missing.
 - **The rules.** Read `REVIEW.md` and `CONSTRAINTS.md` first and review against them, from your
   persona's angle: REVIEW.md's "Always check", "Severity", "Cap the nits" and "Do not report", and
   CONSTRAINTS.md's floor and rows. `AGENTS.md` holds for the whole repo, and

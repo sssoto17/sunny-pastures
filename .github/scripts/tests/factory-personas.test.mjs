@@ -10,7 +10,16 @@ import { route } from "../factory-route.mjs";
 // section. /factory runs the route's personas that have a file here (factory.md, step 4.5).
 const AGENTS = fileURLToPath(new URL("../../../.claude/agents/", import.meta.url));
 const READ_ONLY = ["Read", "Grep", "Glob"];
-const KEYS = ["name", "description", "tools"];
+const FRONT_MATTER_KEYS = ["name", "description", "tools"];
+// The upstream files' sha256, read off addyosmani/agent-skills at the pinned commits (#709), kept
+// here as well as in each header so that a body edit with a matching header edit still fails.
+const UPSTREAM_SHA256 = {
+	"code-reviewer": "4efbd53e08e57291cc2869865be809897fbe598767600118ec687d00a557fff4",
+	"test-engineer": "a7a0b33ec3294da8fb4ee02ed28c665056bafa48982930fe551dcfadda9117af",
+	"security-auditor": "66a3f68f1c691b600ddb44e88afb138e239d0572df37be84e1f9a427c887dd0a",
+	"accessibility-auditor": "79ddf173a26fc6ec99b94e2d5d0044232a23351b694b27a4572255c1071904b0",
+	"web-performance-auditor": "0928b1cf8103262a364bce0c1fc689a918852e2275441f1b2e687adfa1e607e9",
+};
 const BEGIN = "<!-- sunny-pastures: begin.";
 const END = "<!-- sunny-pastures: end.";
 // Every area label routes (factory-route.mjs, LABEL_ROWS), so together they pick every persona the
@@ -80,12 +89,11 @@ describe("the review personas", () => {
 
 	describe.each(routePersonas())("%s", (name) => {
 		it("is read-only: its tools list holds only Read, Grep and Glob", () => {
-			const fm = frontMatter(read(name));
-			expect(fm).not.toBeNull();
-			expect(Object.keys(fm.fields).sort()).toEqual([...KEYS].sort());
-			expect(fm.fields.name).toBe(name);
-			const tools = fm.fields.tools.split(",").map((t) => t.trim());
-			expect(tools.length).toBeGreaterThan(0);
+			const front = frontMatter(read(name));
+			expect(front).not.toBeNull();
+			expect(Object.keys(front.fields).sort()).toEqual([...FRONT_MATTER_KEYS].sort());
+			expect(front.fields.name).toBe(name);
+			const tools = front.fields.tools.split(",").map((t) => t.trim());
 			for (const tool of tools) expect(READ_ONLY).toContain(tool);
 		});
 
@@ -94,10 +102,10 @@ describe("the review personas", () => {
 			const { comments } = frontMatter(text);
 			expect(comments).toContain(`agents/${name}.md`);
 			expect(comments).toMatch(/Vendored from addyosmani\/agent-skills, /);
-			expect(comments).toMatch(/at commit\s*#\s*[0-9a-f]{40}\b/);
+			expect(comments).toMatch(/at commit\s*(?:#\s*)?[0-9a-f]{40}\b/);
 			expect(comments).toMatch(/admin, 28 Nov 2026/);
 			const sha = /sha256: ([0-9a-f]{64})\./.exec(comments)?.[1];
-			expect(sha).toBeDefined();
+			expect(sha).toBe(UPSTREAM_SHA256[name]);
 			expect(createHash("sha256").update(upstreamOf(text)).digest("hex")).toBe(sha);
 		});
 

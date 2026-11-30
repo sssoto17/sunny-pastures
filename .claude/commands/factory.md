@@ -176,9 +176,11 @@ refuses any other form (#766).
    issue's criteria, `REVIEW.md` (Severity) and `CONSTRAINTS.md`. The main session saves each
    report it gets back with the Write tool, as `<persona>.md` in a new folder per round under
    `$TMPDIR`.
-   - **The personas** are the route's `personas` (4.4) that have a file in `.claude/agents/` (#709
-     adds them): run them in one turn as parallel, read-only, foreground subagents
-     (`subagent_type` the persona). While none has one, the one persona is `self-review`: the
+   - **The personas** are the route's `personas` (4.4) that have a file in `.claude/agents/`: run
+     them in one turn as parallel, read-only, foreground subagents (`subagent_type` the persona).
+     A persona has no shell, so each one's prompt carries the output of
+     `git diff origin/main...HEAD`, the branch and its short SHA, and the issue's criteria (#709).
+     While no route persona has a file, the one persona is `self-review`: the
      `code-review-and-quality` skill, run in the foreground.
    - **The merge:** `scripts/factory/review-merge.sh --round <r> --dir <folder> <persona>...`, with
      every persona of the round. Exit 0 is go: on to 4.6. Exit 1 (round 1) is no-go: the list it
