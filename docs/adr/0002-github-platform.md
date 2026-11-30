@@ -1121,7 +1121,8 @@ re-ran their checks. That kept ruleset `main` at 0 approvals with last-push appr
   raised, not that their runs exist. With the gate, that late run reads the PR as ready and runs in
   full, so the newest suite holds checks that ran. **The residual** is #313's twin race: two runs
   created in the same instant, where the cancelled one lands in the newer suite. It fails closed:
-  the merge box shows cancelled checks and blocks, and a re-run clears it. Superseded by #483 (below).
+  the merge box shows cancelled checks and blocks, and a re-run clears it. Superseded by #483
+  (below).
 - **No twin of a required check cancels another** (#483; admin, 30 Nov 2026). The ruleset counts
   every run of a required check on the head, a cancelled one included, while `gh pr checks` shows
   one result a name: on #478 (head 91998cb, 21 Nov) `gh pr checks --required` was green and the
