@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page, type Route, type TestInfo } from
 
 // The BASE-05 timing spec (#674; ADR-0011, section 3; CONSTRAINTS.md, "Prediction (BASE-05)"): a
 // tap's prediction shows within 100 ms, before the server answers (MUST-12.1). It runs only in the
-// three `*-phone-timing` projects, one at a time and after every other spec (playwright.config.mts).
+// three `*-phone-timing` projects, one at a time and after every other spec (playwright.config.mts;
+// ADR-0011, section 5).
 // Pattern: a probe the test injects times the tap in the page, so the app carries no test code and
 // no runner-to-browser round trip is counted. Rejected (ADR-0011): an app-side `performance.mark`,
 // and a clock read on the test side.

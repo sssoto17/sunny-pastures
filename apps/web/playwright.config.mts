@@ -27,7 +27,8 @@ const widths = {
 	phone: { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true },
 } as const;
 
-// The BASE-05 timing spec (#674; ADR-0011, section 5) runs in its own phone-width projects only.
+// The BASE-05 timing spec (#674; ADR-0011, section 3) runs in its own phone-width projects only
+// (section 5).
 const timingSpec = "**/prediction.test.ts";
 const engineProjects = browsers.flatMap((browserName) =>
 	Object.entries(widths).map(([width, options]): PlaywrightTestProject => ({
