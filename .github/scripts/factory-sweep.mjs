@@ -190,8 +190,8 @@ export function markPulls(pulls, commits) {
 }
 
 // The App's open PRs: the factory PRs (`open`, counted against the cap), any factory commit (the
-// Factory-Run trailer, or the retired workflow's bot user's; #710), a mixed one included (#657), and the lanes'
-// (`lanes`), none.
+// Factory-Run trailer, or the retired workflow's bot user's; #710), a mixed one included (#657),
+// and the lanes' (`lanes`), none.
 function countOpen(pulls) {
 	const app = pulls.filter((p) => p.user?.login === BOT);
 	const open = app.filter((p) => p.factory_authored === true).length;
