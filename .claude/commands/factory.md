@@ -33,9 +33,8 @@ so a reason, question or body always goes in a file.
 
 ## Rules that hold for the whole run
 
-- `.github/factory-prompt.md`, "Rules that hold for this run", holds here too, except what is
-  `factory.yml`'s alone: the read-only token, the hand-off folder and the dependency broker. Its
-  "Admin decisions" section holds as written. `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md` and
+- `.github/factory-prompt.md`, "Rules that hold for this run", holds here too, and its "Admin
+  decisions" section holds as written. `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md` and
   `docs/agents/code-style.md` apply as to any lane.
 - Two writes on the issue are this command's, and only through its scripts: the triage stop
   (`scripts/factory/triage-stop.sh`: one comment and `blocked:decision`) and the plan comment
@@ -129,8 +128,8 @@ end with a `Report` block: mode, steps, rounds, denials with their reasons, the 
 
 The build (D5), in this order. Each item is one `- [ ]` in the plan comment's todo, ticked through
 `plan-comment.sh` as it lands. `.github/factory-prompt.md` holds for the build as for any factory
-run (its "Rules that hold for this run", "Admin decisions" and "When to stop without a PR"), except
-its hand-off: here the run pushes and opens the PR itself, through `finish.sh` (4.7). Any stop
+run (its "Rules that hold for this run", "Admin decisions" and "When to stop without a PR"): the
+run pushes and opens the PR itself, through `finish.sh` (4.7). Any stop
 below: write the `Report` block, then `finish.sh stop`. Run
 `node .github/scripts/factory-route.mjs route …` and `… done <step>` exactly as written below, from
 the top of the work tree, with no pipe, redirect or other command around them: the self-edit guard

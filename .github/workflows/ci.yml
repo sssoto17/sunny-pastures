@@ -24,20 +24,21 @@ on:
 permissions:
   contents: read
 
-# The backstop (#358, admin decision (c)): a newer run for the same PR cancels the older one, so
-# two runs never go in parallel. A `synchronize` run that starts after the ready mark runs in full
-# and cancels the ready run, even one raised while the PR was a draft, since `gate` reads the live
-# state (ADR-0002, area 2, "Stacks", for the residual).
-# `github.sha` keeps each push to main in a group of its own, so nothing on main is cancelled.
+# No twin cancels another (#483; admin, 30 Nov 2026): the ruleset counts a cancelled run of a
+# required check even beside a passing twin. The group is keyed by PR number, head SHA and event
+# action, with no `cancel-in-progress`, so two events on one head (a `synchronize` raised after the
+# ready mark, beside the ready run) run in groups of their own and both report, and a newer head
+# never cancels an older head's run. A push to main is keyed by its SHA, so nothing there waits.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: >-
+    ${{ format('{0}-{1}-{2}-{3}', github.workflow, github.event.pull_request.number || github.sha,
+    github.event.pull_request.head.sha || github.sha, github.event.action || github.event_name) }}
 
 jobs:
   # The draft gate (#358; ADR-0002, area 2, "Stacks"): the PR's live draft state, not the
   # payload's. A run whose event was raised while the PR was a draft can start after the ready
-  # mark; read from the payload, its jobs would skip, and with cancel-in-progress its skipped checks
-  # would replace the ready run's as the head's newest results, which read as passing. On `push`,
+  # mark; read from the payload, its jobs would skip, and its skipped checks would stand beside the
+  # ready run's as the head's newest results, which read as passing. On `push`,
   # or when the read fails, `draft` stays empty and every job runs: it fails open toward CI.
   gate:
     name: ci / gate

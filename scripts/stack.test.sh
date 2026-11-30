@@ -78,6 +78,10 @@ three_parts() {
 pr_field() { jq -r "$2" "$work/gh/pulls/$1.json"; }
 events() { grep -v '^opened ' "$work/gh/events" 2>/dev/null; } # the drafts, pushes and ready marks
 drafts() { cat "$work"/gh/pulls/*.json | jq -rs '[.[] | select(.draft) | .number] | join(",")'; }
+pr_draft_sends() { # how many dispatches went to the pr-draft workflow
+  [[ -f $work/gh/dispatches ]] || { echo 0; return; }
+  jq -s '[.[] | select(.event_type == "pr-draft")] | length' "$work/gh/dispatches"
+}
 
 run() { # args... -> sets code, out, err, calls
   out=$(cd "$repo" && PATH="$work/bin:$PATH" bash "$script" "$@" 2>"$work/err")
@@ -138,6 +142,8 @@ expect_eq "part 3 knows its position" "$(pr_field 403 .stack.position)" 3
 expect_call "api -X POST repos/sssoto17/sunny-pastures/issues/403/labels --silent -f labels[]=review:admin"
 expect_eq "opened by the App" "$(pr_field 400 .user.login) $(pr_field 403 .user.login)" "sunny-factory[bot] sunny-factory[bot]"
 expect_no_call "api -X POST repos/sssoto17/sunny-pastures/stacks/402/add -F pull_requests[]=403 --jq"
+expect_eq "the App's parts marked ready through the pr-draft workflow" \
+  "$(jq -r 'select(.event_type == "pr-draft") | .client_payload.prs' "$work/gh/dispatches")" 400
 expect_out "stack #402"
 # #358: each part opens as a draft. The run marks parts 2 and 3 ready after linking them; part 1
 # waits as a draft until the stack exists, then pr-draft marks it ready. A push to open is no update.
@@ -267,19 +273,46 @@ expect_code 0
 expect_eq "completed here" "$(jq -c .prs "$work/gh/stacks/402.json")" "[400,401,403]"
 
 # --- --as-admin (#385): each part opened as the admin, and linked with the lane's token ----------
+# The admin's parts are marked ready with the session's own credentials, never by the pr-draft
+# workflow, which GitHub refuses on a PR the admin opened (#739). session_graphql: a local session.
 reset
 three_parts
+touch "$work/gh/session_graphql"
 OPEN_PR_AS_ADMIN=264 case_ open --as-admin 7-p1="$(body 7-p1 'test: one')" 7-p2="$(body 7-p2 'test: two')"
 expect_code 0
 expect_eq "opened by the admin" "$(pr_field 400 .user.login) $(pr_field 401 .user.login)" "sssoto17 sssoto17"
 expect_eq "linked by stack.sh" "$(jq -c .prs "$work/gh/stacks/402.json")" "[400,401]"
-expect_eq "drafts until linked, then ready by the App" "$(events)" $'push drafts=\nready 400,401\nmarked 400 ready\nmarked 401 ready'
+expect_eq "drafts until linked, then ready with the admin's credentials" "$(events)" $'push drafts=\nmarked 400 ready\nmarked 401 ready'
+expect_eq "no pr-draft dispatch" "$(pr_draft_sends)" 0
+expect_err "pr-draft: #400 #401 ready, with your own credentials"
 rm -f "$work/gh/events"
 OPEN_PR_AS_ADMIN=264 case_ add 401 --as-admin 7-p3="$(body 7-p3 'test: three')"
 expect_code 0
 expect_eq "the added part by the admin" "$(pr_field 403 .user.login)" sssoto17
 expect_eq "added to the stack" "$(jq -c .prs "$work/gh/stacks/402.json")" "[400,401,403]"
-expect_eq "the added part a draft until linked" "$(events)" $'push drafts=\nready 403\nmarked 403 ready'
+expect_eq "the added part a draft until linked" "$(events)" $'push drafts=\nmarked 403 ready'
+expect_eq "still no pr-draft dispatch" "$(pr_draft_sends)" 0
+# update moves the admin's parts: drafts and ready marks with the admin's credentials too
+git -C "$repo" switch -q 7-p1
+echo more >"$repo/a2.txt"
+git -C "$repo" add a2.txt
+git -C "$repo" commit -qm "7-p1: more"
+rm -f "$work/gh/events"
+case_ update 400
+expect_code 0
+expect_eq "update marks the admin's parts itself" "$(events)" \
+  $'marked 400 draft\nmarked 401 draft\nmarked 403 draft\npush drafts=400,401,403\nmarked 400 ready\nmarked 401 ready\nmarked 403 ready'
+expect_eq "update sends no pr-draft dispatch" "$(pr_draft_sends)" 0
+# a session whose GraphQL is refused (the cloud proxy): the message names the command that fixes it
+reset
+three_parts
+OPEN_PR_AS_ADMIN=264 case_ open --as-admin 7-p1="$(body 7-p1 'test: one')" 7-p2="$(body 7-p2 'test: two')"
+expect_code 1
+expect_err "gh pr ready 400"
+expect_err "gh pr ready 401"
+expect_err "for a part opened as the admin, run the gh pr ready"
+expect_eq "both left drafts" "$(drafts)" 400,401
+expect_eq "nothing asked of the pr-draft workflow" "$(pr_draft_sends)" 0
 reset
 three_parts
 case_ open --as-admin 7-p1="$(body 7-p1 'test: one')" 7-p2="$(body 7-p2 'test: two')"
@@ -659,6 +692,30 @@ expect_no_call "-X POST"
 expect_no_call "-X PATCH"
 # no merge, ever: the script has no command that merges, and no call to a merge endpoint
 assert "no merge endpoint in the script" bash -c "! grep -qE '/merge|unstack' '$script'"
+
+# #483: a required check with any failed or cancelled run on the head is failing, even beside a
+# later passing twin; a check the ruleset doesn't require keeps its latest run that wasn't cancelled.
+printf '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"ci / test"},{"context":"guard / pr-body"},{"context":"ci / lint"}]}},{"type":"deletion"}]' \
+  >"$work/gh/rules_main.json"
+printf '{"total_count":7,"check_runs":[{"id":4,"name":"ci / test","status":"completed","conclusion":"success"},{"id":3,"name":"ci / test","status":"completed","conclusion":"cancelled"},{"id":5,"name":"guard / pr-body","status":"completed","conclusion":"failure"},{"id":6,"name":"guard / pr-body","status":"completed","conclusion":"success"},{"id":9,"name":"ci / lint","status":"completed","conclusion":"success"},{"id":7,"name":"review","status":"completed","conclusion":"cancelled"},{"id":8,"name":"review","status":"completed","conclusion":"success"}]}' \
+  >"$work/gh/checks_$(git -C "$repo" rev-parse 7-p1).json"
+case_ status 401
+expect_code 0
+expect_out "1/2 #400"
+expect_out "2 passing, failing: ci / test, guard / pr-body;"
+expect_call "repos/sssoto17/sunny-pastures/rules/branches/main?per_page=100"
+expect_call "--paginate"
+# Every run of a required check passed, one still running: pending, not failing.
+printf '{"total_count":3,"check_runs":[{"id":4,"name":"ci / test","status":"completed","conclusion":"success"},{"id":5,"name":"ci / test","status":"in_progress","conclusion":null},{"id":6,"name":"guard / pr-body","status":"completed","conclusion":"success"}]}' \
+  >"$work/gh/checks_$(git -C "$repo" rev-parse 7-p1).json"
+case_ status 401
+expect_out "1 passing, 1 pending;"
+# A failed read of the ruleset fails the command, rather than reading every check as optional.
+echo "gh: Server Error (HTTP 502)" >"$work/gh/fail_GET_repos_sssoto17_sunny-pastures_rules_branches_main"
+case_ status 401
+expect_code 1
+expect_err "main's required checks"
+rm -f "$work/gh/fail_GET_repos_sssoto17_sunny-pastures_rules_branches_main" "$work/gh/rules_main.json"
 
 echo "stack.test.sh: $pass passed, $fail failed"
 ((fail == 0))

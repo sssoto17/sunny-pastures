@@ -41,7 +41,8 @@ weakened bar is any of:
 - A new suppression comment: `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`, `eslint-disable`,
   `istanbul ignore`, `c8 ignore`, `v8 ignore`, `Stryker disable`, `nosemgrep`, `gitleaks:allow`,
   `fallow-ignore-next-line`, `fallow-ignore-file`, `# noqa`, `# type: ignore`. Every other
-  `fallow-ignore-*` form counts too (#99).
+  `fallow-ignore-*` form counts too (#99), and every `fallow-override-*` form, which raises a Fallow
+  threshold for one function (#765).
 - A skipped, focused or deleted test: `.skip`, `.only`, `.todo`, a removed test file, or assertions
   removed from a test that stayed. A moved or renamed test file is not a deletion: the guard uses
   git's rename detection. A property test's run count (`numRuns`, `SIM_PROPERTY_RUNS`) lowered,
@@ -467,7 +468,8 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| _none_ | | | | | |
+| E31 | assertion-removed | .github/scripts/tests/** | #715 part 1: the sweep's tests lose the assertions on what only factory.yml had (its runs, the dispatch job, fix rounds counted by run-name, the factory chain wake, bot-user commits as factory commits); what the routine keeps is asserted on its fixtures. Remove this row once the PR has merged | Soto | 2026-12-20 |
+| E32 | test-deleted, assertion-removed | .github/scripts/tests/** | #715 part 2: the tests of factory.yml and the scripts only it ran (gate, gather, fix gate, publish, outcome, deps broker) go with that code; factory-prompt.md's test moves to factory-prompt.test.mjs. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 

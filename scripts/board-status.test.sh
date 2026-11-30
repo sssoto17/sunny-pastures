@@ -51,6 +51,8 @@ reset() {
   mkdir -p "$st/get/$R/pulls" "$st/get/$R/issues" "$st/get/$R/commits/$SHA" "$st/get/$R/commits/$OTHER"
   cp "$work/hook" "$st/hook"
   echo '[]' >"$st/get/$R/commits/$OTHER/pulls" # main's commit: no PR has it as its head
+  mkdir -p "$st/get/$R/rules/branches"
+  echo '[]' >"$st/get/$R/rules/branches/main" # no required check: each name's latest run counts
   rm -f "$work/move/calls"
 }
 pr() { # number state draft merged [sha]
@@ -228,6 +230,50 @@ checks "3|completed|success|ci / test" "5|completed|failure|ci / test"
 statuses
 case_ decide pr 12
 expect_out "moves=417:back"
+
+# #483: a check main requires counts every run on the head, as the ruleset does. A failed run is
+# red and a cancelled one isn't green, whatever its twin did; a re-run replaces its own run in
+# GitHub's list, so two runs of one name here are twins. Other names keep their latest run.
+required() { # name... -> main's rules
+  printf '%s\n' "$@" | jq -R '{context: .}' | jq -s '[{type: "deletion"},
+    {type: "required_status_checks", parameters: {required_status_checks: .}}]' >"$st/get/$R/rules/branches/main"
+}
+for spec in "3|completed|failure|ci / test:back" "3|completed|cancelled|ci / test:start" \
+  "6|in_progress||ci / test:start"; do
+  reset
+  pr 12 open false false
+  closes 12 417:OPEN
+  required "ci / test" "ci / lint"
+  checks "${spec%:*}" "5|completed|success|ci / test" "1|completed|success|ci / lint" \
+    "7|completed|cancelled|review" "8|completed|success|review"
+  statuses
+  case_ decide pr 12
+  expect_out "moves=417:${spec##*:}"
+done
+reset
+pr 12 open false false
+closes 12 417:OPEN
+required "ci / test"
+checks "3|completed|success|ci / test" "5|completed|success|ci / test" "7|completed|cancelled|review" \
+  "8|completed|success|review"
+statuses
+case_ decide pr 12
+expect_out "moves=417:review"
+# A failed `guard / pr-body` from an earlier body, then a passing run after the fixing edit: still
+# red. Only a new head clears it (ADR-0002, #483).
+reset
+pr 12 open false false
+closes 12 417:OPEN
+required "guard / pr-body"
+checks "3|completed|failure|guard / pr-body" "5|completed|success|guard / pr-body"
+statuses
+case_ decide pr 12
+expect_out "moves=417:back"
+# A failed read of the rules stops it, rather than reading every check as optional.
+echo "gh: Server Error (HTTP 502)" >"$st/fail_GET_${R//\//_}_rules_branches_main"
+case_ decide pr 12
+expect_code 1
+expect_err "required checks"
 
 # Marked ready: never In review on that event, even when the head reads green (the draft's
 # skipped jobs): the CI run's completion decides. Red is still red; other actions read checks.

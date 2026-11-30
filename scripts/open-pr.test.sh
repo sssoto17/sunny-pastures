@@ -273,6 +273,7 @@ expect_eq "the App without the switch" "$(pr_field 400 .user.login)" "sunny-fact
 
 # on: the PR is the admin's, opened over REST, and its body says a lane opened it
 reset
+touch "$work/gh/session_graphql" # a local session: the admin's own GraphQL isn't refused
 GH_TOKEN=ghp_sentinel_never_printed OPEN_PR_AS_ADMIN=386 run --as-admin --label review:admin 336-a "$work/admin.md"
 expect_code 0
 expect_eq "stdout is the PR number" "$out" 400
@@ -282,9 +283,11 @@ assert "the body keeps the link" contains "$(pr_field 400 .body)" "Closes #386."
 assert "the body says a lane opened it as the admin" contains "$(pr_field 400 .body)" \
   "Opened as the admin by a lane, with \`scripts/open-pr.sh --as-admin\` on a run the admin started for #386 (#385)."
 assert "no open-pr dispatch" bash -c "! grep -q '\"open-pr\"' '$work/gh/dispatches'"
-# #358: opened as a draft over REST, and marked ready by the App through pr-draft
-expect_eq "opened as a draft, marked ready by the App through pr-draft" "$(cat "$work/gh/events")" \
-  $'opened 400 draft=true\nready 400\nmarked 400 ready'
+# #358: opened as a draft over REST; #739: marked ready with the admin's own credentials, since
+# GitHub refuses the App on a PR the admin opened
+expect_eq "opened as a draft, marked ready with the admin's credentials" "$(cat "$work/gh/events")" \
+  $'opened 400 draft=true\nmarked 400 ready'
+assert "no pr-draft dispatch" bash -c "! grep -q '\"pr-draft\"' '$work/gh/dispatches'"
 expect_eq "ready" "$(pr_field 400 .draft)" false
 assert "the label added" contains "$calls" $'issues/400/labels\n--silent\n-f\nlabels[]=review:admin'
 expect_err "opened #400 as the admin"

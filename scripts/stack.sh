@@ -12,7 +12,9 @@
 # ready once the stack is linked; update and refresh turn the parts they move into drafts, push,
 # wait until GitHub shows the pushed heads and bases, then mark them ready, so the two `synchronize`
 # events a stacked push fires land on drafts and the ready mark starts one run. scripts/pr-draft.sh
-# switches them, as the App. STACK_WAIT_TIMEOUT (seconds, default 120) bounds the wait.
+# switches them: the App's parts as the App, the admin's (--as-admin) with the session's own
+# credentials, since GitHub refuses the App on them (#739). STACK_WAIT_TIMEOUT (seconds, default
+# 120) bounds the wait.
 # Tests: scripts/stack.test.sh. Needs bash 4+, git and an authenticated gh.
 set -euo pipefail
 shopt -s inherit_errexit # a failed gh inside $( … ) stops the script too
@@ -24,6 +26,8 @@ PR_DRAFT=${OPEN_PR%/*}/pr-draft.sh
 # shellcheck source=scripts/lib/pr-title.sh
 . "${OPEN_PR%/*}/lib/pr-title.sh"
 WAIT=${STACK_WAIT_TIMEOUT:-120} POLL=${STACK_WAIT_POLL:-3}
+# A failed mark on a part the admin opened isn't fixed by running again from the same session.
+ADMIN_FIX="; for a part opened as the admin, run the gh pr ready that pr-draft names above"
 
 usage() {
   cat >&2 <<'EOF'
@@ -40,7 +44,8 @@ usage: scripts/stack.sh <command> ...
   add <pr> [--as-admin] [--label <name>]... <branch>=<body-file>
       Append a part on top of the stack that holds <pr>.
   --as-admin is passed to scripts/open-pr.sh for each part: only for admin-owned paths, on a run
-      the admin started with OPEN_PR_AS_ADMIN (#385). The parts are then linked with your token.
+      the admin started with OPEN_PR_AS_ADMIN (#385). The parts are then linked with your token,
+      and marked ready or draft with your credentials, here and in update and refresh (#739).
   update <pr>
       After an edit to a lower part: rebase each open part onto the new head of the one below,
       then push them, each with a lease on the head it fetched. The stack stays linear. The
@@ -187,7 +192,7 @@ ready_parts() { # head... : wait for GitHub, then mark the drafts among them rea
   (($#)) || return 0
   wait_github "$@"
   "$PR_DRAFT" ready $(prs_of "$@") ||
-    die 1 "the parts are pushed, but marking them ready failed: run this again"
+    die 1 "the parts are pushed, but marking them ready failed: run this again$ADMIN_FIX"
 }
 
 # --- git ----------------------------------------------------------------------------------------
@@ -338,7 +343,7 @@ cmd_open() {
   done
   ((whole)) || link_stack "${nums[@]}"
   "$PR_DRAFT" ready "${nums[@]}" ||
-    die 1 "PRs $(printf '#%s ' "${nums[@]}")are open and stacked, but not all are ready: run the same command again"
+    die 1 "PRs $(printf '#%s ' "${nums[@]}")are open and stacked, but not all are ready: run the same command again$ADMIN_FIX"
   cmd_status "${nums[0]}"
 }
 
@@ -401,7 +406,7 @@ cmd_add() {
       die 1 "#$n is open on $top but not in stack #$s; run the same command again"
     echo "stack: linked #$n into stack #$s with your token: the open-pr run didn't (or --as-admin opened it)" >&2
   fi
-  "$PR_DRAFT" ready "$n" || die 1 "#$n is open in stack #$s but still a draft: run the same command again"
+  "$PR_DRAFT" ready "$n" || die 1 "#$n is open in stack #$s but still a draft: run the same command again$ADMIN_FIX"
   cmd_status "$n"
 }
 
@@ -454,7 +459,11 @@ cmd_status() {
   gh api "$P/stacks/$s" --jq '"stack #\(.number) on \(.base.ref) (\(if .open then "open" else "closed" end))"'
   local parts=() line
   while IFS= read -r line; do parts+=("$line"); done < <(stack_parts "$s")
-  local i num state head sha merged base draft reviews checks loc sync
+  local i num state head sha merged base draft reviews runs checks loc sync required
+  # The checks main's rulesets require (#483), read once: the merge into main is what they gate.
+  required=$(gh api --paginate "$P/rules/branches/main?per_page=100" \
+    --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context') ||
+    die 1 "could not read main's required checks"
   for i in "${!parts[@]}"; do
     read -r num state head sha merged <<<"${parts[i]}"
     if [[ $state != open ]]; then
@@ -470,14 +479,22 @@ cmd_status() {
       | if ($ok | length) == 0 and ($no | length) == 0 then "no approval"
         else ([if ($ok | length) > 0 then "approved by " + ($ok | join(", ")) else empty end,
                if ($no | length) > 0 then "changes requested by " + ($no | join(", ")) else empty end] | join("; ")) end')
-    # One run per check name: two events on one push can leave a cancelled twin beside the real
-    # run, so a cancelled run counts only when no other run of that name exists.
-    checks=$(gh api "$P/commits/$sha/check-runs?per_page=100" --jq '
-      [.check_runs | group_by(.name)[] | sort_by(.id) | (map(select(.conclusion != "cancelled")) | last) // last] as $r
-      | ([$r[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral"))] | length) as $ok
+    # Every run on the head, paged (#483): two events on one head leave twins, and the ruleset
+    # counts each. A required check is failing when any of its runs failed or was cancelled, so a
+    # later passing twin covers neither; pending while one still runs. Any other check keeps its
+    # latest run that wasn't cancelled. A re-run replaces its own run in this list.
+    runs=$(gh api --paginate "$P/commits/$sha/check-runs?per_page=100" \
+      --jq '.check_runs[] | {id, name, status, conclusion} | @json')
+    checks=$(jq -rs --arg req "$required" '
+      ($req | split("\n")) as $required
+      | def ok: .status == "completed" and (.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral");
+      [group_by(.name)[] | sort_by(.id)
+        | if (.[0].name | IN($required[])) then (map(select(.status == "completed" and (ok | not))) | last) // (map(select(.status != "completed")) | last) // last
+          else (map(select(.conclusion != "cancelled")) | last) // last end] as $r
+      | ([$r[] | select(ok)] | length) as $ok
       | ([$r[] | select(.status != "completed")] | length) as $wait
-      | [$r[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name] as $bad
-      | "\($ok) passing" + (if $wait > 0 then ", \($wait) pending" else "" end) + (if ($bad | length) > 0 then ", failing: " + ($bad | join(", ")) else "" end)')
+      | [$r[] | select(.status == "completed" and (ok | not)) | .name] as $bad
+      | "\($ok) passing" + (if $wait > 0 then ", \($wait) pending" else "" end) + (if ($bad | length) > 0 then ", failing: " + ($bad | join(", ")) else "" end)' <<<"$runs")
     loc=$(git rev-parse -q --verify "refs/heads/$head" || true)
     if [[ -z $loc ]]; then sync="no local branch"
     elif [[ $loc == "$sha" ]]; then sync="local in sync"

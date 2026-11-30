@@ -39,9 +39,17 @@ const SELF = new Set([
 ]);
 // A workflow line that runs a check: removing it, or letting the job fail quietly, weakens the bar.
 const WORKFLOW = /^\.github\/(workflows|actions)\/.+\.ya?ml$/;
-const GUARDED_JOBS = new Set(["floor", "stack", "stack-base", "code-owned", "acceptance-guard"]);
-const CHECK_STEP =
-	/floor-guard\.mjs|stack-base-guard\.mjs|code-owned-guard\.mjs|acceptance-guard\.mjs|coverage-gate\.mjs|audit-changed\.mjs|shell-suites\.sh|pnpm (typecheck|lint|test|dupes|format:check)\b|\baudit:changed\b|\bfallow audit\b|SIM_PROPERTY_RUNS/;
+export const GUARDED_JOBS = new Set([
+	"floor",
+	"stack",
+	"stack-base",
+	"code-owned",
+	"acceptance-guard",
+]);
+// Each required job's command, one-line or inside a `run: |` block, matches here: the real
+// workflows' tests (floor-guard-commands.test.mjs, #533) fail on a required job without one.
+export const CHECK_STEP =
+	/floor-guard\.mjs|stack-base-guard\.mjs|code-owned-guard\.mjs|acceptance-guard\.mjs|pr-body-guard\.mjs|coverage-gate\.mjs|audit-changed\.mjs|shell-suites\.sh|playwright-pin\.sh|pnpm (typecheck|lint|test|dupes|format:check|format:md|db:check|determinism|boundaries|bench|audit)\b|\baudit:changed\b|\bfallow audit\b|\bplaywright test\b|\bgitleaks (git|detect)\b|\bsemgrep (scan|ci)\b|\bpnpm --filter \S+ build\b|SKIP \(root\)|SIM_PROPERTY_RUNS/;
 
 // The required checks (#308): the check names in the first column of ADR-0002 area 2's check-name
 // table, its one source (admin, 22 Nov). The table is a superset of ruleset `main checks`, so it
@@ -172,7 +180,7 @@ const MAX_EXCEPTION_DAYS = 30;
 
 // CONSTRAINTS.md, Floor: the suppression comments.
 const SUPPRESSIONS =
-	/@ts-ignore|@ts-nocheck|@ts-expect-error|eslint-disable|istanbul ignore|c8 ignore|v8 ignore|Stryker disable|nosemgrep|gitleaks:allow|fallow-ignore[\w-]*|#\s*noqa|#\s*type:\s*ignore/;
+	/@ts-ignore|@ts-nocheck|@ts-expect-error|eslint-disable|istanbul ignore|c8 ignore|v8 ignore|Stryker disable|nosemgrep|gitleaks:allow|fallow-(?:ignore|override)[\w-]*|#\s*noqa|#\s*type:\s*ignore/;
 const SKIPS = /\.(skip|only|todo|skipIf|runIf)\b|\b(xit|xtest|xdescribe|fit|fdescribe)\s*\(/;
 // Unfinished work. Since #135 its code patterns (a not-implemented stub, an empty or comment-only
 // `catch`, a rejection handler that does nothing) are ESLint rules on the syntax tree

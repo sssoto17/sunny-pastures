@@ -8,10 +8,14 @@
 # one per line) and calls (each call's arguments, one per line, then "--"). A file
 # fail_<METHOD>_<endpoint with / as _> fails that call with its text; fail_app_<…> fails it only
 # for the App's token, inside a simulated workflow run. --jq runs through jq. reviews_<n>.json and
-# checks_<sha>.json are canned reviews and check runs. The remote is $work/remote.git.
+# checks_<sha>.json are canned reviews and check runs, rules_main.json main's
+# branch rules (none by default). The remote is $work/remote.git.
 # A PR's head.sha and base.sha are its branches' heads on the remote, as GitHub shows them once it
 # has seen a push; stale_heads keeps the shas from when the PR opened (GitHub lagging behind).
-# POST graphql runs the two draft mutations on the PR whose node_id (PR_<n>) it names.
+# POST graphql runs the two draft mutations on the PR whose node_id (PR_<n>) it names. A session's
+# GraphQL is refused as the cloud proxy refuses it, unless session_graphql exists (a local session,
+# the admin's own credentials); the App's mark on a PR a person opened is refused as GitHub refused
+# it on #736 and #737 (#739). A PR in pulls/ without a user counts as the App's.
 #
 # POST dispatches stands in for the workflows: open-pr runs the real .github/scripts/open-pr.sh
 # ($FAKE_WORKFLOW_SCRIPT) and pr-draft the real pr-draft.sh beside it, each with the payload as its
@@ -30,6 +34,7 @@ while (($#)); do
     -X | --method) method=$2; shift 2 ;;
     --jq | -q) filter=$2; shift 2 ;;
     --silent) silent=1; shift ;;
+    --paginate) shift ;; # every answer here is one page
     --input) [[ $2 == - ]] || { echo "fake: --input takes - only" >&2; exit 98; }; input=$(cat); shift 2 ;;
     -f | -F) # key=value into the JSON body; -F types a number; key[] appends to an array
       k=${2%%=*} v=${2#*=}
@@ -137,6 +142,8 @@ case "$method $path" in
     l=${path#"$P"/labels/}
     grep -qxF -- "$l" "$st/labels" 2>/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     out=$(jq -n --arg l "$l" '{name: $l}') ;;
+  "GET $P/rules/branches/main")
+    out=$(cat "$st/rules_main.json" 2>/dev/null || echo '[]') ;;
   "GET $P/commits/"*/check-runs)
     sha=${path#"$P"/commits/}; sha=${sha%/check-runs}
     out=$(cat "$st/checks_$sha.json" 2>/dev/null || echo '{"total_count":0,"check_runs":[]}') ;;
@@ -176,8 +183,11 @@ case "$method $path" in
     m=$(jq -r .query <<<"$input" | grep -oE 'convertPullRequestToDraft|markPullRequestReadyForReview')
     n=$(jq -r .id <<<"$input"); n=${n#PR_}
     # the cloud proxy refuses a session's GraphQL: only a simulated workflow run gets this far
-    [[ -n ${FAKE_APP:-} ]] || { echo "gh: GraphQL is not available from Claude Code sessions (HTTP 403)" >&2; exit 1; }
+    [[ -n ${FAKE_APP:-} || -f $st/session_graphql ]] ||
+      { echo "gh: GraphQL is not available from Claude Code sessions (HTTP 403)" >&2; exit 1; }
     [[ -n $m && -f $st/pulls/$n.json ]] || { echo "gh: Could not resolve to a node (HTTP 200)" >&2; exit 1; }
+    [[ -z ${FAKE_APP:-} || $(jq -r '.user.login // "sunny-factory[bot]"' "$st/pulls/$n.json") == *'[bot]' ]] ||
+      { echo "gh: Resource not accessible by integration" >&2; exit 1; }
     d=$([[ $m == convertPullRequestToDraft ]] && echo true || echo false)
     jq --argjson d "$d" '.draft = $d' "$st/pulls/$n.json" >"$st/tmp" && mv "$st/tmp" "$st/pulls/$n.json"
     echo "marked $n $([[ $d == true ]] && echo draft || echo ready)" >>"$st/events"
