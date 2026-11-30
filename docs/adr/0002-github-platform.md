@@ -1942,9 +1942,14 @@ its PR as the admin instead.
   passes it on) skips the dispatch and opens the PR over REST (`POST /repos/{o}/{r}/pulls`) with the
   session's own credentials, the admin's; pushes are the admin's already (#336, above). It adds the
   labels after opening, refusing first any that don't exist, and `stack.sh` links the parts with the
-  lane's token. The PR opens as a draft, and the `pr-draft` dispatch marks it ready as the App
-  (#358), at once for a single PR and after the link for a stack's parts, since the session can't
-  switch a draft over REST. Since no workflow runs, the script repeats the workflow's refusals
+  lane's token. The PR opens as a draft and is marked ready (#358), at once for a single PR and
+  after the link for a stack's parts. Not by the `pr-draft` dispatch: GitHub refuses the App on a PR
+  the admin's account opened ("Resource not accessible by integration", #739). `scripts/pr-draft.sh`
+  routes on the PR's author: an App PR goes to the dispatch, a person's PR is switched with the
+  session's own credentials through GraphQL, for `stack.sh update|refresh` as well. The cloud proxy
+  refuses that GraphQL, which needs nothing more: an `--as-admin` run is the admin's, attended or
+  local, since `OPEN_PR_AS_ADMIN` comes only from the admin's launch and the `ask` rule prompts. A
+  refused mark names the fix, `gh pr ready <N>` (`--undo` for a draft). Since no workflow runs, the script repeats the workflow's refusals
   (main, a non-lane branch or base, a base with no open PR, the length limits), and refuses an open
   PR the App already opened for the branch. Off by default: without it nothing changes.
 - **The gate.** The script refuses unless `OPEN_PR_AS_ADMIN` holds an issue number and the body

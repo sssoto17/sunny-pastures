@@ -160,7 +160,8 @@ if ((as_admin)); then
   done
   echo "open-pr: opened #$pr as the admin" >&2
   echo "$pr"
-  # The App marks it ready (a draft can't be switched over REST, and this session can't GraphQL).
+  # pr-draft.sh marks it ready with the session's own credentials: the App can't switch a PR the
+  # admin opened (#739), and a draft can't be switched over REST.
   [[ $ready == false ]] || "$PR_DRAFT" ready "$pr" || code=1
   exit "$code"
 fi
