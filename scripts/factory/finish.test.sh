@@ -434,6 +434,16 @@ check 'cap: the comment posted' grep -q 'the missing guard' "$st/comment"
 check 'cap: nothing pushed' test "$(remote_head)" == "$old"
 check 'cap: factory-done sent exactly once' test "$(sends)" -eq 1
 
+# cap acts only on the factory's open PR, as revise and conflict do.
+for pull in '{"state":"closed","head":{"ref":"BR"},"user":{"login":"sunny-factory[bot]"}}' \
+  '{"state":"open","head":{"ref":"BR"},"user":{"login":"someone"}}'; do
+  reset_pr
+  printf '%s\n' "$pull" >"$st/get/$R/pulls/$PR"
+  run cap "$PR" "$work/note.md"
+  pr_refused "cap, not the factory's open PR ($pull)"
+  check "cap, not the factory's open PR ($pull): no label" test ! -e "$st/labels"
+done
+
 reset_pr
 for args in "revise x $BR $work/note.md" "revise $PR $BR" "revise $PR $BR $work/missing.md" \
   "revise $PR $BR $work/note.md --label" "conflict $PR" "conflict $PR $BR extra" "conflict $PR claude/x" \

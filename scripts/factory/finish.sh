@@ -185,6 +185,8 @@ if [[ ${1:-} == revise || ${1:-} == conflict ]]; then
       shift 2
     done
   fi
+  # Sets `conflicted` (GitHub reads the PR as unmergeable) and `own` (the run's own commits),
+  # read below.
   check_pr_branch "$pr" "$branch"
   # A conflict run, and a revise run on a PR in conflict (D12: one run), merge main in.
   if [[ $mode == conflict ]] || ((conflicted)); then
@@ -212,6 +214,9 @@ fi
 
 if [[ ${1:-} == cap ]]; then
   (($# == 3)) && [[ $2 =~ ^[1-9][0-9]*$ && -f $3 && -r $3 ]] || usage
+  # The same PR as the other endings act on: open, and opened by sunny-factory[bot].
+  pull=$(gh api "$P/pulls/$2" --jq '[.state, .user.login] | join(" ")') || refuse "can't read PR #$2"
+  [[ $pull == "open sunny-factory[bot]" ]] || refuse "PR #$2 isn't an open sunny-factory[bot] PR (read: $pull)"
   why="PR #$2 is past the 2 CI-reviewer fix rounds (D7): review:admin"
   gh api "$P/issues/$2/labels" -f "labels[]=review:admin" --silent ||
     end "FACTORY stopped: $why, but adding the label failed" 1
