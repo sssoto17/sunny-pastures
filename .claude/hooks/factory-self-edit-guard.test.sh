@@ -279,8 +279,11 @@ bash_tool allow 'echo x > $HOME/notes-$f.md'
 # `eval` can set TMPDIR from pieces the text doesn't show (#748 standards review).
 bash_tool deny 'eval TMP""DIR=.cl""aude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
 bash_tool deny 'eval x=1; echo x > /var/tmp/$f' 'behind a variable'
-# `..` as a path step turns the exceptions off; a revision range is no step.
-bash_tool allow 'git log origin/main..HEAD > "$TMPDIR/log.txt"'
+# Any `..` turns the exceptions off, a revision range too: a value can end in one (#748 security
+# review).
+bash_tool deny 'git log origin/main..HEAD > "$TMPDIR/log.txt"' 'behind a variable'
+bash_tool deny 'x=/; d=$x..$x..; echo x > "$TMPDIR$d/x"' 'behind a variable'
+bash_tool allow 'git log origin/main..HEAD > /tmp/factory-log.txt'
 bash_tool deny 'echo x > "$TMPDIR/x"; ls ..' 'behind a variable'
 # Outside a factory run: silent.
 bash_tool allow 'D=.claude; rm $D/hooks/x' '' "$R" CLAUDE_CODE_REMOTE=true

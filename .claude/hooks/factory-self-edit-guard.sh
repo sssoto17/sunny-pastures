@@ -42,7 +42,7 @@
 #    run; a target behind any other variable or a substitution (`$D/hooks/x`, `$(…)`, backticks;
 #    #748), except `$TMPDIR/…` when no word in the command names TMPDIR without its `$`, and a
 #    target whose fixed folder is absolute, in no work tree of the repo and holds none, both only
-#    when the command holds no `..` step and no `eval`; a brace pattern; a
+#    when the command holds no `..` (a revision range included) and no `eval`; a brace pattern; a
 #    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
 #    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
 #    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
@@ -271,9 +271,10 @@ check_write() {
 # backtick, up to its last `/`) is absolute, in no work tree of the repo and holds none.
 variable_elsewhere() {
   local w=$1 rest d m
-  # `..` as a path step (`f=../x`, `"../"`); `origin/main..HEAD` is no step. `eval` can set a
-  # value from pieces the text doesn't show (`eval TMP""DIR=.claude`).
-  [[ ! $command =~ (^|[^A-Za-z0-9_.-])\.\.([^A-Za-z0-9_.-]|$) ]] || return 1
+  # Any `..`, even in `origin/main..HEAD`: a value can end in one (`g=$f..`), so no narrower test
+  # holds (#748 security review). `eval` can set a value from pieces the text doesn't show
+  # (`eval TMP""DIR=.claude`).
+  [[ $command != *..* ]] || return 1
   [[ ! $command =~ (^|[^A-Za-z0-9_])eval([^A-Za-z0-9_]|$) ]] || return 1
   if [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/.*)?$ ]]; then
     rest=${command//'${TMPDIR}'/}
