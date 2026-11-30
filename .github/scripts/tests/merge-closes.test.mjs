@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { commentFor } from "../unticked-boxes.mjs";
 import { evaluate, yamlValue } from "./gh-expr.mjs";
 import { GH_ESCAPE_REFUSAL, runBlock, stripComments } from "./workflow-step.mjs";
 
@@ -12,8 +14,20 @@ import { GH_ESCAPE_REFUSAL, runBlock, stripComments } from "./workflow-step.mjs"
 const yml = stripComments(
 	readFileSync(new URL("../../workflows/merge-closes.yml", import.meta.url), "utf8"),
 );
+const issueClosed = readFileSync(
+	new URL("../../workflows/issue-closed.yml", import.meta.url),
+	"utf8",
+);
 const STEP = "Close the issues GitHub left open";
+const UNTICKED_STEP = "Comment the closed issues' unticked boxes";
 const jobIf = yamlValue(yml, "if", { indent: 4 });
+// One job's lines: from its key to the next job's key or the end.
+const job = (name) => {
+	const at = yml.indexOf(`\n  ${name}:\n`);
+	if (at < 0) throw new Error(`no job ${name}`);
+	const next = yml.slice(at + 1).search(/\n {2}\S/);
+	return next < 0 ? yml.slice(at) : yml.slice(at, at + 1 + next);
+};
 
 // A `pull_request: closed` event as GitHub sends it, trimmed.
 const closed = ({ merged = true, base = "main", head = "o/r" } = {}) => ({
@@ -40,20 +54,37 @@ describe("merge-closes.yml's trigger and permissions", () => {
 		expect(yml).not.toContain("pull_request_target");
 	});
 
-	it("holds issues write and pull-requests read, and nothing more", () => {
+	it.each([
+		["close", ["issues: write", "pull-requests: read"]],
+		["unticked", ["contents: read", "issues: write"]],
+	])("gives the %s job only %j", (name, want) => {
 		expect(yml).toMatch(/^permissions: \{\}$/m);
-		const perms = yml.match(/^ {4}permissions:\n((?: {6}\S.*\n)+)/m)[1];
+		const perms = job(name).match(/^ {4}permissions:\n((?: {6}\S.*\n)+)/m)[1];
 		expect(
 			perms
 				.trim()
 				.split("\n")
 				.map((l) => l.replace(/ #.*/, "").trim()),
-		).toEqual(["issues: write", "pull-requests: read"]);
+		).toEqual(want);
 	});
 
-	it("checks out nothing, reads no secret and puts no expression in its shell", () => {
-		expect(yml).not.toMatch(/uses:|secrets\.|actions\/checkout/);
+	it("reads no secret and puts no expression in either job's shell", () => {
+		expect(yml).not.toMatch(/secrets\./);
 		expect(runBlock(yml, STEP)).not.toContain("${{");
+		expect(runBlock(yml, UNTICKED_STEP)).not.toContain("${{");
+	});
+
+	it("checks out nothing in the job that can read the PR", () => {
+		expect(job("close")).not.toMatch(/uses:|actions\/checkout/);
+	});
+
+	it("checks out only the scripts, without credentials, with issue-closed.yml's pinned checkout", () => {
+		const uses = job("unticked").match(/uses: (\S+)/g);
+		expect(uses).toHaveLength(1);
+		expect(issueClosed).toContain(uses[0]);
+		expect(job("unticked")).toMatch(
+			/with:\n {10}persist-credentials: false\n {10}sparse-checkout: \.github\/scripts\n/,
+		);
 	});
 
 	it("never reads the PR's body, title or branch", () => {
@@ -129,10 +160,12 @@ function backstop(refs, { pr = "741", fail = [] } = {}) {
 			GITHUB_REPOSITORY: "o/r",
 			PR: pr,
 			SETTLE: "0",
+			GITHUB_OUTPUT: join(dir, "out"),
 		},
 	});
 	const calls = readFileSync(join(dir, "calls"), "utf8").trim().split("\n").filter(Boolean);
-	return { ...r, calls, writes: calls.filter((c) => !c.startsWith("api graphql ")) };
+	const output = existsSync(join(dir, "out")) ? readFileSync(join(dir, "out"), "utf8") : "";
+	return { ...r, calls, output, writes: calls.filter((c) => !c.startsWith("api graphql ")) };
 }
 
 describe("merge-closes.yml's backstop step", () => {
@@ -215,5 +248,130 @@ describe("merge-closes.yml's backstop step", () => {
 		expect(status).not.toBe(0);
 		expect(writes.join("\n")).not.toContain("comments");
 		expect(stdout).toContain("::error::");
+	});
+});
+
+// #750: GitHub starts no workflow for an event the job's GITHUB_TOKEN causes, so a backstop close
+// never fires issue-closed.yml. The close job hands the numbers it closed to the unticked job, which
+// runs issue-closed.yml's script on each.
+describe("merge-closes.yml's hand-off to the unticked job", () => {
+	it("outputs the numbers it closed, leaving out a failed close", () => {
+		expect(backstop([ref(740), ref(742)]).output).toBe("closed=740 742\n");
+		expect(backstop([ref(740)], { fail: ["close"] }).output).toBe("closed=\n");
+	});
+
+	it("still hands on an issue it closed when its own comment fails", () => {
+		expect(backstop([ref(740)], { fail: ["comment"] }).output).toBe("closed=740\n");
+	});
+
+	it("starts the unticked job after the close job, even when the close job failed", () => {
+		expect(job("unticked")).toMatch(/^ {4}needs: close$/m);
+		const jobOutput = yamlValue(yml, "closed", { indent: 6 });
+		expect(jobOutput).toBe("${{ steps.close.outputs.closed }}");
+		const cond = yamlValue(yml, "if", { indent: 4, from: yml.indexOf("\n  unticked:\n") });
+		// `!cancelled()` runs it whatever the close job's result; gh-expr has no status functions,
+		// so the rest of the condition is evaluated on its own.
+		const [status, rest] = cond.split(" && ");
+		expect(status).toBe("${{ !cancelled()");
+		const run = (closed) =>
+			evaluate(rest.replace(/\s*\}\}$/, ""), { needs: { close: { outputs: { closed } } } });
+		expect(run("740")).toBe(true);
+		expect(run("")).toBe(false);
+	});
+});
+
+// A fake gh for the unticked job: the issue read answers from fixture-<n>.json through the step's own
+// --jq filter, and the comment is copied to posted-<n>.md.
+const FAKE_GH_UNTICKED = `#!/usr/bin/env bash
+d=$(dirname "$0")
+printf '%s\\n' "$*" >>"$d/calls"
+jqf=""; prev=""; body=""
+for a in "$@"; do
+  [[ $prev == --jq ]] && jqf=$a
+  [[ $a == body=@* ]] && body=\${a#body=@}
+  prev=$a
+done
+s="$*"
+n=\${s#*repos/o/r/issues/}
+case "$s" in
+  *"repos/o/r/issues/"*"/comments "*)
+    n=\${n%%/*}
+    [[ -f $d/fail-comment ]] && exit 1
+    cp "$body" "$d/posted-$n.md"; exit 0 ;;
+  *"repos/o/r/issues/"*)
+    n=\${n%% *}
+    [[ -f $d/fail-read ]] && exit 1
+    out="$d/response"
+    jq "$jqf" "$d/fixture-$n.json" >"$out" || exit 1 ;;
+  *) echo "fake gh: unexpected call: $*" >&2; exit 98 ;;
+esac
+${GH_ESCAPE_REFUSAL}`;
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+function unticked(issues, { closed = Object.keys(issues).join(" "), fail = [] } = {}) {
+	dir = mkdtempSync(join(tmpdir(), "merge-closes-unticked-"));
+	writeFileSync(join(dir, "gh"), FAKE_GH_UNTICKED);
+	chmodSync(join(dir, "gh"), 0o755);
+	writeFileSync(join(dir, "calls"), "");
+	for (const [n, body] of Object.entries(issues)) {
+		writeFileSync(join(dir, `fixture-${n}.json`), JSON.stringify({ number: Number(n), body }));
+	}
+	for (const f of fail) writeFileSync(join(dir, `fail-${f}`), "");
+	const r = spawnSync("bash", ["-c", runBlock(yml, UNTICKED_STEP)], {
+		cwd: ROOT,
+		encoding: "utf8",
+		env: {
+			PATH: `${dir}:${process.env.PATH}`,
+			GH_TOKEN: "x",
+			GITHUB_REPOSITORY: "o/r",
+			RUNNER_TEMP: dir,
+			CLOSED: closed,
+		},
+	});
+	const posted = (n) =>
+		existsSync(join(dir, `posted-${n}.md`))
+			? readFileSync(join(dir, `posted-${n}.md`), "utf8")
+			: null;
+	const calls = readFileSync(join(dir, "calls"), "utf8").trim().split("\n").filter(Boolean);
+	return { ...r, calls, posted };
+}
+
+describe("merge-closes.yml's unticked job", () => {
+	it("posts issue-closed.yml's comment on a closed issue with unticked boxes", () => {
+		const { status, posted } = unticked({ 740: "## Criteria\n\n- [x] done\n- [ ] not done" });
+		expect(status).toBe(0);
+		expect(posted(740)).toBe(commentFor(["not done"]));
+	});
+
+	it("posts nothing on an issue with every box ticked, or with no body", () => {
+		const { status, posted, calls } = unticked({ 740: "- [x] done", 741: null });
+		expect(status).toBe(0);
+		expect(posted(740)).toBeNull();
+		expect(posted(741)).toBeNull();
+		expect(calls.join("\n")).not.toContain("comments");
+	});
+
+	it("comments each of several issues on its own", () => {
+		const { posted } = unticked({ 740: "- [ ] a", 742: "- [ ] b" });
+		expect(posted(740)).toBe(commentFor(["a"]));
+		expect(posted(742)).toBe(commentFor(["b"]));
+	});
+
+	it("skips a number that isn't one, comments the rest, and fails naming it", () => {
+		const { status, posted, calls, stdout } = unticked({ 740: "- [ ] a" }, { closed: "1;rm 740" });
+		expect(status).not.toBe(0);
+		expect(posted(740)).toBe(commentFor(["a"]));
+		expect(calls.join("\n")).not.toContain("1;rm");
+		expect(stdout).toContain("::error::merge-closes: these failed: 1;rm");
+	});
+
+	it("fails, naming the issue, when its read or its comment fails", () => {
+		const read = unticked({ 740: "- [ ] a" }, { fail: ["read"] });
+		expect(read.status).not.toBe(0);
+		expect(read.stdout).toContain("#740's read");
+		const comment = unticked({ 740: "- [ ] a" }, { fail: ["comment"] });
+		expect(comment.status).not.toBe(0);
+		expect(comment.stdout).toContain("#740's unticked-box comment");
 	});
 });
