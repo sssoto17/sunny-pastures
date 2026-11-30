@@ -671,9 +671,13 @@ assert "expected one token for every call" test "$(cut -d" " -f1 "$st/tokens" | 
 # --- called from zsh ---------------------------------------------------------------------------
 # zsh doesn't split unquoted $var, which silently dropped 5 of #47's fields on 7 Nov. The script
 # runs under bash whatever the caller's shell, so a zsh caller gets the same calls.
-# A missing zsh is a failure, not a skip (CONSTRAINTS.md, "Guarding the bar").
+# On Actions a missing zsh is a failure, not a skip (CONSTRAINTS.md, "Guarding the bar"):
+# `ci / scripts` installs it. Elsewhere (the factory routine's container has none, #799) the case
+# skips with a visible line.
 args=(zsh -c "...")
-if ! command -v zsh >/dev/null; then
+if ! command -v zsh >/dev/null && [[ ${GITHUB_ACTIONS:-} != true ]]; then
+  printf 'SKIP (no zsh): the zsh caller case; install zsh to run it\n'
+elif ! command -v zsh >/dev/null; then
   code="" out="" err="" calls=""
   bad "zsh is not installed: install it to run the zsh caller case"
 else
