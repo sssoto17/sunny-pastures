@@ -37,9 +37,8 @@
 #    to the command's folder after `cd`, `..` and symlinks; `~`, $HOME, $PWD and
 #    $CLAUDE_PROJECT_DIR expanded. Also refused: a relative target after a `cd` that may not have
 #    run; a target behind any other variable or a substitution (`$D/hooks/x`, `$(…)`, backticks;
-#    #748), except `$TMPDIR/…` when no word in the command names TMPDIR without its `$`, and a
-#    target whose fixed folder is absolute, in no work tree of the repo and holds none, both only
-#    when the command holds no `..` (a revision range included) and no `eval`; a brace pattern; a
+#    #748), except `$TMPDIR` followed by fixed text with no `..`, when no word in the command
+#    names TMPDIR without its `$` and the command holds no `eval`; a brace pattern; a
 #    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
 #    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
 #    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
@@ -49,10 +48,10 @@
 # - a path built at run time from pieces, or read from a file, a variable set in an earlier
 #   command, or a program's output, when the command's text never names a protected path (a script
 #   written to /tmp, or with the Write tool under apps/, and run in a later call; `python3 x.py`;
-#   `cd .claude && …` writes it can't follow; a `..` set in an earlier call, or spelled from pieces
-#   (`f=.; … "$TMPDIR/$f$f/x"`), in a variable after $TMPDIR or an outside folder; a variable path
-#   in the same command given to a write lib/shell-writes.sh doesn't detect: `dd of=$D/hooks/a`,
-#   `git rm`, `find $D -delete`, `rsync`, an interpreter);
+#   `cd .claude && …` writes it can't follow; TMPDIR set in an earlier call, or by a name spelled
+#   from pieces (`declare "${x}DIR=…"`); a variable path in the same command given to a write
+#   lib/shell-writes.sh doesn't detect: `dd of=$D/hooks/a`, `git rm`, `find $D -delete`, `rsync`,
+#   an interpreter);
 # - `git checkout <rev> -- .` or a top-level folder (`-- .claude`), `git restore --source=<rev> .`:
 #   the text names no protected path;
 # - a symlink or hard link the text doesn't name, used by a program (`python3 -c` on
@@ -258,35 +257,18 @@ check_write() {
 }
 
 # Is word $1, a write target behind a variable or a substitution, plainly outside every work tree
-# of the repo (#748)? Only when the command holds no `..` (a value could climb out of the folder),
-# and either it is `$TMPDIR/…` and no word in the command names TMPDIR without its `$` (which
-# could set it), or its fixed folder (the text before the first `$` or
-# backtick, up to its last `/`) is absolute, in no work tree of the repo and holds none.
+# of the repo (#748)? Only `$TMPDIR` (or `${TMPDIR}`) followed by fixed text with no `..`, no other
+# variable and no substitution, when no word in the command names TMPDIR without its `$` (which
+# could set it) and the command holds no `eval` (which could set it from pieces). A fixed folder
+# outside the repo before a variable isn't enough: the value can climb out of it with a `..` the
+# text never shows (`x=.; … /var/tmp/$x$x/…`; #748 security review).
 variable_elsewhere() {
-  local w=$1 rest d m
-  # Any `..`, even in `origin/main..HEAD`: a value can end in one (`g=$f..`), so no narrower test
-  # holds (#748 security review). `eval` can set a value from pieces the text doesn't show
-  # (`eval TMP""DIR=.claude`).
-  [[ $command != *..* ]] || return 1
+  local w=$1 rest
+  [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/[^\$\`]*)?$ && $w != *..* ]] || return 1
   [[ ! $command =~ (^|[^A-Za-z0-9_])eval([^A-Za-z0-9_]|$) ]] || return 1
-  if [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/.*)?$ ]]; then
-    rest=${command//'${TMPDIR}'/}
-    rest=${rest//'$TMPDIR'/}
-    [[ $rest != *TMPDIR* ]]
-    return
-  fi
-  d=${w%%[\$\`]*}
-  [[ $d == /* ]] || return 1
-  d=${d%/*}
-  real_path "${d:-/}"
-  d=${REPLY%/}
-  repo_rel "$d/" && return 1
-  # A folder that holds a work tree (the main one included) reaches it through the variable.
-  while IFS= read -r m; do
-    real_path "$m"
-    [[ $REPLY == "$d"/* ]] && return 1
-  done < <(work_trees)
-  [[ $root != "$d"/* ]]
+  rest=${command//'${TMPDIR}'/}
+  rest=${rest//'$TMPDIR'/}
+  [[ $rest != *TMPDIR* ]]
 }
 
 # Refuse a write by $2 through glob pattern $1 (absolute) when the shell may expand it to a
