@@ -1,8 +1,9 @@
-// Every required check's command is a check (#533): the jobs of the real `.github/workflows/` that
-// back a check in ADR-0002's table each run a command `CHECK_STEP` knows, and removing that line,
-// a one-line `run:` or a line inside a `run: |` block, reads as `check-removed`. A new required job
-// whose command has no pattern fails the first test. In their own file, so other work on the guard
-// merges cleanly.
+// Every required check's command is a check (#533): each job of the real `.github/workflows/` that
+// backs a check in ADR-0002's table, or that the guard holds by its id, has its check commands
+// listed in COMMANDS below; each listed line matches `CHECK_STEP`, and removing it, a one-line
+// `run:` or a line inside a `run: |` block, reads as `check-removed`. A new required job with no
+// entry fails a test, and so does a listed command with no pattern. In their own file, so other
+// work on the guard merges cleanly.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -44,8 +45,42 @@ const jobs = readdirSync(new URL(".github/workflows/", ROOT))
 		return out;
 	})
 	.filter((j) => required.has(j.name) || GUARDED_JOBS.has(j.id));
+// Each required job's check commands, by `<workflow file>#<job id>`: a line of the job that holds
+// the text is the command. Written out by hand, not read through `CHECK_STEP`, so a command the
+// pattern misses fails its test. A new required job, or a new check in one, adds its line here.
+const COMMANDS = {
+	"acceptance-guard.yml#acceptance-guard": ['acceptance-guard.mjs"'],
+	"ci.yml#stack": ['stack-base-guard.mjs" --top'],
+	"ci.yml#typecheck": ["pnpm typecheck", "pnpm --filter @sunny-pastures/web build"],
+	"ci.yml#lint": [
+		"pnpm audit:changed",
+		"pnpm lint",
+		"pnpm format:check",
+		"pnpm format:md",
+		"pnpm db:check",
+	],
+	"ci.yml#test": ["SIM_PROPERTY_RUNS", "pnpm test", "coverage-gate.mjs"],
+	"ci.yml#acceptance": ["pnpm test:acceptance"],
+	"ci.yml#ui": ["playwright test"],
+	"ci.yml#determinism": ["pnpm determinism"],
+	"ci.yml#boundaries": ["pnpm boundaries"],
+	"ci.yml#bench": ["pnpm bench"],
+	"ci.yml#scripts": ["playwright-pin.sh", "shell-suites.sh", "grep -q '^SKIP (root): '"],
+	"ci.yml#floor": ['floor-guard.mjs" --base'],
+	"code-owned.yml#code-owned": ["code-owned-guard.mjs"],
+	"pr-body.yml#pr-body": ["pr-body-guard.mjs"],
+	"pr-body.yml#stack-base": ['stack-base-guard.mjs"'],
+	"security.yml#secrets": ["gitleaks git"],
+	"security.yml#audit": ["pnpm audit --audit-level"],
+	"security.yml#code-scan": ["semgrep scan"],
+};
+const key = (j) => `${j.path.replace(".github/workflows/", "")}#${j.id}`;
 const commands = jobs.flatMap((j) =>
-	j.lines.filter((l) => CHECK_STEP.test(l.text)).map((l) => ({ ...l, path: j.path, job: j.id })),
+	(COMMANDS[key(j)] ?? []).flatMap((cmd) =>
+		j.lines
+			.filter((l) => l.text.includes(cmd))
+			.map((l) => ({ ...l, cmd, path: j.path, job: j.id })),
+	),
 );
 
 let repo;
@@ -58,10 +93,22 @@ describe("the required jobs of the real workflows (#533)", () => {
 		);
 	});
 
-	it.each(jobs.map((j) => [`${j.path} ${j.id} (${j.name})`, j]))(
-		"%s runs a command the guard counts as a check",
-		(_, j) => {
-			expect(j.lines.filter((l) => CHECK_STEP.test(l.text))).not.toEqual([]);
+	it("lists the check commands of every required job, and no other job", () => {
+		expect(jobs.map(key).sort()).toEqual(Object.keys(COMMANDS).sort());
+	});
+
+	it.each(jobs.map((j) => [key(j), j]))("%s holds each of its listed commands", (k, j) => {
+		for (const cmd of COMMANDS[k] ?? [])
+			expect(
+				j.lines.some((l) => l.text.includes(cmd)),
+				cmd,
+			).toBe(true);
+	});
+
+	it.each(commands.map((c) => [`${c.path}:${c.line} (${c.job})`, c]))(
+		"the guard counts %s as a check",
+		(_, c) => {
+			expect(c.text).toMatch(CHECK_STEP);
 		},
 	);
 

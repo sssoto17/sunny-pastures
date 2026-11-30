@@ -49,7 +49,7 @@ export const GUARDED_JOBS = new Set([
 // Each required job's command, one-line or inside a `run: |` block, matches here: the real
 // workflows' tests (floor-guard-commands.test.mjs, #533) fail on a required job without one.
 export const CHECK_STEP =
-	/floor-guard\.mjs|stack-base-guard\.mjs|code-owned-guard\.mjs|acceptance-guard\.mjs|pr-body-guard\.mjs|coverage-gate\.mjs|audit-changed\.mjs|shell-suites\.sh|playwright-pin\.sh|pnpm (typecheck|lint|test|dupes|format:check|format:md|db:check|determinism|boundaries|bench|audit)\b|\baudit:changed\b|\bfallow audit\b|\bplaywright test\b|\bgitleaks (git|detect)\b|\bsemgrep (scan|ci)\b|SIM_PROPERTY_RUNS/;
+	/floor-guard\.mjs|stack-base-guard\.mjs|code-owned-guard\.mjs|acceptance-guard\.mjs|pr-body-guard\.mjs|coverage-gate\.mjs|audit-changed\.mjs|shell-suites\.sh|playwright-pin\.sh|pnpm (typecheck|lint|test|dupes|format:check|format:md|db:check|determinism|boundaries|bench|audit)\b|\baudit:changed\b|\bfallow audit\b|\bplaywright test\b|\bgitleaks (git|detect)\b|\bsemgrep (scan|ci)\b|\bpnpm --filter \S+ build\b|SKIP \(root\)|SIM_PROPERTY_RUNS/;
 
 // The required checks (#308): the check names in the first column of ADR-0002 area 2's check-name
 // table, its one source (admin, 22 Nov). The table is a superset of ruleset `main checks`, so it
