@@ -14,7 +14,7 @@
 # In a factory run (FACTORY_RUN=1) it refuses exactly:
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
-#    .claude/commands/factory, scripts/factory (as a whole name, so not .github/scripts/factory-x)
+#    .claude/commands/factory, scripts/factory (but not in .github/scripts/factory-x)
 #    or factory-route.mjs, anywhere in it (quoted, in a message, in a script string), unless every simple command in it is a pure read: cat, head,
 #    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
@@ -374,9 +374,7 @@ stack_up_args() {
 }
 
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
-# `scripts/factory` only as a whole name: `.github/scripts/factory-sweep.mjs` is no protected path
-# (#781's run).
-named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory($|[^A-Za-z0-9_.-])|factory-route\.mjs'
+named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
 # then an assignment: NAME=, NAME+=, NAME[…]=.
 assign_re=$'(^|[;&|({\n]|(^|[[:space:];&|({])(then|do|else|elif|while|until|!|time)[[:space:]])[[:space:]]*[A-Za-z_][A-Za-z0-9_]*(\\[[^]]*\\])?\\+?='
@@ -400,9 +398,12 @@ case $tool in
       text=${text//\/\//\/}
       text=${text//\/.\//\/}
     done
-    if [[ $text =~ $named_re ]]; then
+    # `.github/scripts/factory-sweep.mjs` and its siblings are no protected path (#781's run): that
+    # one spelling is masked for scripts/factory, while factory-route.mjs is still read in the text.
+    # Any other `scripts/factory`, a `..` back into it included, still counts.
+    masked=${text//.github\/scripts\/factory-/.github/scripts/f@ctory-}
+    if [[ $masked =~ $named_re || $text =~ factory-route\.mjs ]]; then
       named=${BASH_REMATCH[0]}
-      [[ $named == scripts/factory?* ]] && named=scripts/factory
       # A substitution's output is a path or a command the hook can't read from the text.
       [[ $command == *'$('* || $command == *'`'* || $command == *'<('* || $command == *'>('* ]] &&
         deny 'a command with a substitution (`$( … )`, backticks or `<( … )`)' "$named" "$mention_hint"
