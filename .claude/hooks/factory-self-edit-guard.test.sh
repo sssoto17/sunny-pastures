@@ -491,6 +491,9 @@ bash_tool deny "node -e 'require(\"fs\").writeFileSync(\".github/scripts/diff.mj
 bash_tool deny "python3 -c 'open(\".claude/commands/plan.md\", \"w\")'" '`python3`'
 bash_tool deny "perl -e 'unlink \".github/scripts/factory-review.mjs\"'" '`perl`'
 bash_tool deny "python3 -c \"open('.github/scripts/factory-rev'+'iew.mjs','w')\"" '`python3`'
+# By its bare name too, as factory-route.mjs is (#771 spec review); diff.mjs is too common a name.
+bash_tool deny "cd .github/scripts && python3 -c \"open('factory-review.mjs','w')\"" 'factory-review.mjs'
+bash_tool deny "cd .github/scripts && node -e \"require('fs').writeFileSync('factory-review.mjs','')\"" 'factory-review.mjs'
 bash_tool deny "ruby -e 'File.write(\".claude/commands/build.md\", \"\")'" '`ruby`'
 bash_tool allow 'cat .github/scripts/diff.mjs .claude/commands/build.md'
 bash_tool allow 'git diff -- .github/scripts/factory-review.mjs .claude/commands/plan.md'
@@ -499,7 +502,8 @@ bash_tool allow 'echo x > .github/scripts/diff-notes.md'
 bash_tool allow 'echo x > .claude/commands/planner.md'
 
 # Every module in the repo that the run's code loads is protected, found from the import graph:
-# its roots are each .github/scripts/*.mjs a scripts/factory/ script names and each hook module,
+# its roots are each .github/scripts/*.mjs that a scripts/factory/ script or the /factory command
+# names, and each hook module,
 # followed through relative static and dynamic imports. A new import that isn't covered fails here.
 # Prints each module the code in work tree $1 loads, repo-relative.
 loaded_modules() {
@@ -509,7 +513,12 @@ loaded_modules() {
     const top = process.argv[1];
     const roots = new Set();
     const ls = (d, re) => existsSync(join(top, d)) ? readdirSync(join(top, d)).filter((f) => re.test(f)).map((f) => join(top, d, f)) : [];
-    for (const f of ls("scripts/factory", /^(?!.*\.test\.sh$).*\.sh$/))
+    const named = [
+      ...ls("scripts/factory", /^(?!.*\.test\.sh$).*\.sh$/),
+      ...ls(".claude/commands", /^factory\.md$/),
+      ...ls(".claude/commands/factory", /\.md$/),
+    ];
+    for (const f of named)
       for (const m of readFileSync(f, "utf8").matchAll(/\.github\/scripts\/[\w.-]+\.mjs/g)) roots.add(join(top, m[0]));
     for (const f of ls(".claude/hooks", /\.mjs$/)) roots.add(f);
     const seen = new Set();

@@ -308,15 +308,16 @@ its runs keep the first three conditions alone (admin, 29 Nov 2026); `/factory` 
 `FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the routine's run, so it would sit in
 `factory:working` until the 3 h cap), except a `probe <N>` run, whose last line is `PROBE ok <N>`;
 `factory.yml` reads a missing line in a later step, so there it stays allowed. A conflict run's
-`FACTORY merged: <n>-<slug>` (D12) is refused unless the branch exists, the tree is clean and
-`origin/<branch>` is the local head, so the merge was pushed; no route steps, since a conflict run
-records none (#771, admin, 30 Nov 2026). Claude then carries on with the reason. The loop has two
-bounds: the hook refuses at most 3 times per session (a count in a file under the temp folder, both
-refusals counted together), then lets the turn end with a warning; and Claude Code's own cap, "after
-stop hooks have continued the turn eight times in a row, Claude Code overrides the next block and
-ends the turn. The count of consecutive continuations resets each time Claude calls a tool"
-([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read 28 Nov 2026), which alone
-doesn't bound a run that calls a tool between blocks. It acts only in a factory run:
+`FACTORY merged: <n>-<slug>` (D12) is refused unless the branch exists, holds `origin/main`, the
+tree is clean and origin has the local head, read with `git ls-remote` (a run can set its own
+`refs/remotes/origin/<branch>`; an origin it can't read is a refusal); no route steps, since a
+conflict run records none (#771, admin, 30 Nov 2026). Claude then carries on with the reason. The
+loop has two bounds: the hook refuses at most 3 times per session (a count in a file under the temp
+folder, both refusals counted together), then lets the turn end with a warning; and Claude Code's
+own cap, "after stop hooks have continued the turn eight times in a row, Claude Code overrides the
+next block and ends the turn. The count of consecutive continuations resets each time Claude calls a
+tool" ([hooks docs](https://code.claude.com/docs/en/hooks), "Stop input", read 28 Nov 2026), which
+alone doesn't bound a run that calls a tool between blocks. It acts only in a factory run:
 `GITHUB_ACTIONS=true` with `GITHUB_WORKFLOW=factory` (today's `factory.yml`) or `FACTORY_RUN=1` (the
 routine's environment); every other session gets no output. It ships now, whatever the spike
 concludes. It needs no change to `factory.yml`, because neither routine-only condition acts there.

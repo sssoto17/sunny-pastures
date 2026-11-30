@@ -9,11 +9,11 @@
 // named branch exists, has commits beyond origin/main and the tree is clean, and, in the routine
 // only (FACTORY_RUN=1; #708, admin 29 Nov 2026), every step the route requires for the branch's
 // diff is recorded at its tip (factory-route.mjs). A conflict run's `FACTORY merged: <n>-<slug>`
-// (#771; D12) is refused unless the branch exists, the tree is clean and origin/<branch> is the
-// local head, so the merge was pushed; no route steps. In the routine (FACTORY_RUN=1) it also refuses a
-// final message with no line starting `FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the
-// routine's run, so it would sit in `factory:working` until the 3-hour cap), except a `probe <N>`
-// run, whose last line is `PROBE ok <N>`. Neither routine-only rule acts under today's factory.yml:
+// (#771; D12) is refused unless the branch exists, holds origin/main, the tree is clean and
+// origin (asked with ls-remote) has the local head; no route steps. In the routine
+// (FACTORY_RUN=1) it also refuses a final message with no line starting `FACTORY ` (#707, admin,
+// 28 Nov 2026: no later step reads the routine's run, so it would sit in `factory:working` until
+// the 3-hour cap), except a `probe <N>` run, whose last line is `PROBE ok <N>`. Neither routine-only rule acts under today's factory.yml:
 // its prompt records no steps, and it reads a missing line in a later step. Claude Code then carries
 // the turn on with the reason (https://code.claude.com/docs/en/hooks, "Stop decision control"). The
 // loop has a bound of its own: at most MAX_REFUSALS refusals per session, both kinds counted
@@ -48,6 +48,11 @@ const FACTORY_BRANCH = /^[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$/;
 const LINE_BREAK = /\r\n|[\n\r\u0085\u2028\u2029]/;
 // The probe's reply, the routine's one run without a FACTORY line (#707).
 const PROBE_OK = /^PROBE ok [1-9][0-9]*$/;
+// The claims a final FACTORY line can make, each with its check and the reason it gives.
+const CLAIMS = {
+	ready: { check: checkClaim, reason: reasonFor },
+	merged: { check: checkMerged, reason: mergedReasonFor }, // a conflict run's (#771; D12)
+};
 
 main();
 
@@ -93,45 +98,56 @@ function refusalFor(message, input) {
 		const problems = ["your last message has no line starting `FACTORY `"];
 		return { what: "turn with no FACTORY line", problems, reason: noLineReason() };
 	}
-	const kind = claim.startsWith("FACTORY ready") ? "ready" : claim.startsWith("FACTORY merged") ? "merged" : null;
-	if (kind === null) return null;
+	const verb = Object.keys(CLAIMS).find((v) => claim.startsWith(`FACTORY ${v}`));
+	if (verb === undefined) return null;
 
 	const cwd = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
 	if (git(["rev-parse", "--is-inside-work-tree"], cwd) !== "true") return null;
 
-	if (kind === "merged") {
-		const problems = checkMerged(claim, cwd);
-		if (problems.length === 0) return null;
-
-		return { what: "FACTORY merged", problems, reason: mergedReasonFor(problems) };
-	}
-	const problems = checkClaim(claim, cwd);
+	const problems = CLAIMS[verb].check(claim, cwd);
 	if (problems.length === 0) return null;
 
-	return { what: "FACTORY ready", problems, reason: reasonFor(problems) };
+	return { what: `FACTORY ${verb}`, problems, reason: CLAIMS[verb].reason(problems) };
+}
+
+/**
+ * The branch a `FACTORY <verb>: <branch>` claim names, or null when it names none a factory run
+ * may claim (isBranchName).
+ */
+function claimedBranch(claim, verb, cwd) {
+	const branch = new RegExp(`^FACTORY ${verb}:\\s*(\\S+)\\s*$`).exec(claim)?.[1] ?? null;
+	return branch !== null && isBranchName(branch, cwd) ? branch : null;
 }
 
 /**
  * What is wrong with a conflict run's `FACTORY merged` claim (#771; ADR-0012, D12), one sentence
- * each; empty when it holds: the branch exists, the tree is clean and the branch's head is the one
- * pushed (`origin/<branch>`, which `git push origin <branch>` updates). A conflict run records no
- * route steps, so none are checked; `finish.sh conflict` already checked that main is merged in.
+ * each; empty when it holds: the branch exists, holds origin/main, the tree is clean, and origin
+ * has the local head, read from the remote itself (`git ls-remote`), since a run can set its own
+ * `refs/remotes/origin/<branch>`. A conflict run records no route steps, so none are checked.
  */
 function checkMerged(claim, cwd) {
-	const branch = /^FACTORY merged:\s*(\S+)\s*$/.exec(claim)?.[1] ?? null;
-	if (branch === null || !isBranchName(branch, cwd)) {
+	const branch = claimedBranch(claim, "merged", cwd);
+	if (branch === null) {
 		return [`\`${claim.slice(0, 120)}\` names no branch: the line is \`FACTORY merged: <n>-<slug>\``];
 	}
 
 	const problems = [];
 	const local = git(["rev-parse", "-q", "--verify", `refs/heads/${branch}^{commit}`], cwd);
-	const pushed = git(["rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}^{commit}`], cwd);
 	if (local === null) {
 		problems.push(`branch ${branch} doesn't exist (${whereHeadIs(cwd)})`);
-	} else if (pushed === null) {
-		problems.push(`branch ${branch} isn't pushed: there is no origin/${branch}`);
-	} else if (pushed !== local) {
-		problems.push(`the pushed origin/${branch} isn't the local ${branch} (${pushed.slice(0, 7)}, local ${local.slice(0, 7)})`);
+	} else {
+		const remote = git(["ls-remote", "--heads", "origin", `refs/heads/${branch}`], cwd);
+		const pushed = remote === null ? null : (remote.split(/\s/)[0] ?? "");
+		if (pushed === null) {
+			problems.push(`origin can't be read to see whether ${branch} is pushed`);
+		} else if (pushed === "") {
+			problems.push(`branch ${branch} isn't pushed: origin has no ${branch}`);
+		} else if (pushed !== local) {
+			problems.push(`origin's ${branch} isn't the local one (${pushed.slice(0, 7)}, local ${local.slice(0, 7)})`);
+		}
+		if (git(["merge-base", "--is-ancestor", BASE, branch], cwd) === null) {
+			problems.push(`${BASE} isn't merged into ${branch}`);
+		}
 	}
 	problems.push(...uncleanTree(cwd));
 	return problems;
@@ -141,9 +157,9 @@ function mergedReasonFor(problems) {
 	return [
 		"Your last message ends with `FACTORY merged`, but the claim doesn't hold:",
 		...problems.map((p) => `- ${p}.`),
-		"Fix it: commit or remove what is left, then run `scripts/factory/finish.sh conflict <N> <n>-<slug>` once more,",
-		"which pushes the branch, and end with the line it prints.",
-		"If you can't, end with `FACTORY stopped: <reason>` instead.",
+		"Fix what it names (merge origin/main in, commit or remove what is left), then run",
+		"`scripts/factory/finish.sh conflict <N> <n>-<slug>` once more, which pushes the branch, and end",
+		"with the line it prints. If you can't, end with `FACTORY stopped: <reason>` instead.",
 	].join("\n");
 }
 
@@ -206,8 +222,8 @@ function endsProbeOk(message) {
 
 /** What is wrong with a `FACTORY ready` claim, one sentence each; empty when it holds. */
 function checkClaim(claim, cwd) {
-	const branch = /^FACTORY ready:\s*(\S+)\s*$/.exec(claim)?.[1] ?? null;
-	if (branch === null || !isBranchName(branch, cwd)) {
+	const branch = claimedBranch(claim, "ready", cwd);
+	if (branch === null) {
 		return [`\`${claim.slice(0, 120)}\` names no branch: the line is \`FACTORY ready: <N>-<slug>\``];
 	}
 

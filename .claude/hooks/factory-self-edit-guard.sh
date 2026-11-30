@@ -17,8 +17,8 @@
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
 #    .claude/commands/factory, .claude/commands/plan.md or build.md, scripts/factory (but not in
-#    .github/scripts/factory-sweep.mjs and its siblings), factory-route.mjs,
-#    .github/scripts/diff.mjs or .github/scripts/factory-review.mjs, anywhere in it (quoted, in a
+#    .github/scripts/factory-sweep.mjs and its siblings), factory-route.mjs, factory-review.mjs
+#    or .github/scripts/diff.mjs, anywhere in it (quoted, in a
 #    message, in a script string), unless every simple command in it is a pure read: cat, head,
 #    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
@@ -419,7 +419,7 @@ mask_github_factory() {
 named_re='\.claude/(hooks|settings|agents|commands/factory|commands/plan\.md|commands/build\.md)'
 named_re+='|scripts/factory|\.github/scripts/diff\.mjs'
 # The protected names that start `factory-`, read in the unmasked text (below).
-named_factory_re='factory-route\.mjs|\.github/scripts/factory-review\.mjs'
+named_factory_re='factory-route\.mjs|factory-review\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
 # then an assignment: NAME=, NAME+=, NAME[…]=.
 assign_re=$'(^|[;&|({\n]|(^|[[:space:];&|({])(then|do|else|elif|while|until|!|time)[[:space:]])[[:space:]]*[A-Za-z_][A-Za-z0-9_]*(\\[[^]]*\\])?\\+?='
