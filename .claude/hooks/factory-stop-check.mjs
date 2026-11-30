@@ -10,8 +10,8 @@
 // recorded at its tip (factory-route.mjs; #708, admin 29 Nov 2026). It also refuses a final message
 // with no line starting `FACTORY ` (#707, admin, 28 Nov 2026: no later step reads the routine's
 // run, so it would sit in `factory:working` until the 3-hour cap), except a `probe <N>` run, whose
-// last line is `PROBE ok <N>`. Claude Code then carries the turn on with the reason (https://code.claude.com/docs/en/hooks, "Stop decision control"). The
-// loop has a bound of its own: at most MAX_REFUSALS refusals per session, both kinds counted
+// last line is `PROBE ok <N>`. Claude Code then carries the turn on with the reason
+// (https://code.claude.com/docs/en/hooks, "Stop decision control"). The loop has a bound of its own: at most MAX_REFUSALS refusals per session, both kinds counted
 // together in a file under the temp folder; the next refusal ends the turn with a warning, and
 // finish.sh or the sweep's reconcile catches it. Claude Code's own cap doesn't suffice
 // alone: "after stop hooks have continued the turn eight times in a row, Claude Code overrides the
