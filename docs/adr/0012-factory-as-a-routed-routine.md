@@ -217,13 +217,14 @@ on the runtime and go ahead either way, as the build tickets under #58.
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a target behind a variable or substitution (`D=.claude; rm $D/hooks/x`) unless it is
      `$TMPDIR` followed by plain path characters with no `..`, when the command's text, quotes
-     removed and `$TMPDIR` taken out, holds no other `$`, backtick, brace or glob, never names
-     `TMPDIR` and runs no builtin that sets variables or runs code by name (`eval`, `declare`,
-     `export`, `read`, `printf -v`, `.`, `trap` and the like) (#748; a folder outside the repo
-     before a variable isn't enough, since the value can climb out with a `..` built from pieces), a
-     brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs, a hard link
-     of a protected file (`check_link_source`, an optional callback the coordinator guard doesn't
-     define), and a write to any other hard-linked name of one.
+     removed and `$TMPDIR` taken out, holds only plain text (no other `$`, backtick, brace, glob,
+     `(`, `~` or `#`), never names `TMPDIR` and runs no builtin that sets variables or runs code by
+     name (`eval`, `declare`, `export`, `read`, `printf -v`, `.`, `trap` and the like) (#748; a
+     folder outside the repo before a variable isn't enough, since the value can climb out with a
+     `..` built from pieces), a brace pattern, a `**` glob, a glob that is or may match one,
+     `sed -i` under xargs, a hard link of a protected file (`check_link_source`, an optional
+     callback the coordinator guard doesn't define), and a write to any other hard-linked name of
+     one.
 
   It can't see a path built at run time when the command's text never names one (a script written in
   one call and run in the next, such as a file written with the Write tool under `apps/` and then
