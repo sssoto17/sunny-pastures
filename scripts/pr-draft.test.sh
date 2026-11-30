@@ -143,6 +143,12 @@ expect_eq "nothing sent" "$(dispatches)" ""
 run draft 43
 expect_code 1
 expect_err "gh pr ready 43 --undo"
+# with an App PR in the same call: the App's still goes through, and the call still fails
+reset 41:358-a:true 42:358-b:true:sssoto17
+run ready 41 42
+expect_code 1
+expect_eq "#41 ready by the workflow, #42 still a draft" "$(draft 41) $(draft 42)" "false true"
+expect_err "gh pr ready 42"
 
 # --- a PR GitHub can't find: refused before anything is sent ------------------------------------
 reset

@@ -106,4 +106,4 @@ pr_draft_tick() { # 0 once every PR shows in the asked state
 dispatch_wait "$RUNS" "pr-draft $state $list" "$TIMEOUT" "$POLL" pr_draft_tick ||
   die 1 "after $TIMEOUT s GitHub doesn't show $(printf '#%s ' "${left[@]}")as $state${DISPATCH_URL:+; the run: $DISPATCH_URL}"
 echo "pr-draft: $(printf '#%s ' "${todo[@]}")$state" >&2
-exit "$own_failed"
+((own_failed == 0)) # a person's PR it couldn't switch fails the call

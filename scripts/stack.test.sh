@@ -78,7 +78,10 @@ three_parts() {
 pr_field() { jq -r "$2" "$work/gh/pulls/$1.json"; }
 events() { grep -v '^opened ' "$work/gh/events" 2>/dev/null; } # the drafts, pushes and ready marks
 drafts() { cat "$work"/gh/pulls/*.json | jq -rs '[.[] | select(.draft) | .number] | join(",")'; }
-pr_draft_sends() { cat "$work/gh/dispatches" 2>/dev/null | grep -c '"pr-draft"' || true; } # dispatches to the pr-draft workflow
+pr_draft_sends() { # how many dispatches went to the pr-draft workflow
+  [[ -f $work/gh/dispatches ]] || { echo 0; return; }
+  jq -s '[.[] | select(.event_type == "pr-draft")] | length' "$work/gh/dispatches"
+}
 
 run() { # args... -> sets code, out, err, calls
   out=$(cd "$repo" && PATH="$work/bin:$PATH" bash "$script" "$@" 2>"$work/err")
