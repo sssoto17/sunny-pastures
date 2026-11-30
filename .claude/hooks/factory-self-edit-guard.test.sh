@@ -263,7 +263,8 @@ bash_tool deny 'echo x > "$TMPDIR/x$(echo y)"' 'behind a variable'
 bash_tool allow 'echo x > "$TMPDIR/x"'
 bash_tool allow 'echo x > ${TMPDIR}/plan/x.md'
 bash_tool allow 'cp apps/web/src/page.tsx "$TMPDIR/"'
-bash_tool allow 'f=605; echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-$f.md"'
+bash_tool deny 'f=605; echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-$f.md"' 'may set it'
+bash_tool allow 'echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-605.md"'
 bash_tool allow 'echo x > /var/tmp/factory-605.log'
 # After a leading variable the guard expands (#748 spec review).
 bash_tool deny 'D=.claude; echo x > $PWD/$D/hooks/a' 'behind a variable'
@@ -286,6 +287,13 @@ bash_tool deny 'x=TMP; declare "${x}DIR=.claude"; echo x > $TMPDIR/hooks/a' 'beh
 bash_tool deny 'read -r TMP"DIR" < /tmp/x; echo x > $TMPDIR/hooks/a' 'behind a variable'
 bash_tool deny 'printf -v "TMP""DIR" .claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
 bash_tool allow 'printf x > "$TMPDIR/plan-605.md"'
+# Nor in a command that may set it: an assignment anywhere, `env`, or a command name built from an
+# expansion, even after the write (a loop runs it again).
+bash_tool deny 'c=decl; ${c}are TMP=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'echo x > $TMPDIR/hooks/a; c=x' 'may set it'
+bash_tool deny 'for i in 1 2; do echo x > $TMPDIR/hooks/a; $c TMP=1; done' 'may set it'
+bash_tool deny 'env X=1 sh -c : ; echo x > $TMPDIR/a' 'may set it'
+bash_tool deny '`echo decl`are TMP=x; echo x > $TMPDIR/a' 'may set it'
 # A `..` elsewhere in the command is no part of the target: it passes.
 bash_tool allow 'git log origin/main..HEAD > "$TMPDIR/log.txt"'
 bash_tool allow 'echo x > "$TMPDIR/x"; ls ..'

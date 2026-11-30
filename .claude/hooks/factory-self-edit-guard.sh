@@ -39,7 +39,8 @@
 #    run; a target behind any other variable or a substitution (`$D/hooks/x`, `$(…)`, backticks;
 #    #748), except `$TMPDIR` followed by plain path characters with no `..`, when the command,
 #    quotes removed, names TMPDIR only with its `$` and holds no builtin that sets a variable by
-#    name (`eval`, `declare`, `export`, `read`, `printf -v` …); a brace pattern; a
+#    name (`eval`, `declare`, `export`, `read`, `printf -v` …), no assignment or `env` anywhere
+#    and no command name built from an expansion; a brace pattern; a
 #    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
 #    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
 #    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
@@ -51,8 +52,8 @@
 #   written to /tmp, or with the Write tool under apps/, and run in a later call; `python3 x.py`;
 #   `cd .claude && …` writes it can't follow; TMPDIR set in an earlier call, or in this one
 #   by a means the text doesn't name (a function or alias from an earlier call); a variable
-#   path in the same command given to a write lib/shell-writes.sh doesn't detect: `dd of=$D/hooks/a`, `git rm`, `find $D -delete`, `rsync`,
-#   an interpreter);
+#   path in the same command given to a write lib/shell-writes.sh doesn't detect:
+#   `dd of=$D/hooks/a`, `git rm`, `find $D -delete`, `rsync`, an interpreter);
 # - `git checkout <rev> -- .` or a top-level folder (`-- .claude`), `git restore --source=<rev> .`:
 #   the text names no protected path;
 # - a symlink or hard link the text doesn't name, used by a program (`python3 -c` on
@@ -244,6 +245,7 @@ check_write() {
       deny "$2" "$1"
     variable_elsewhere "$w" || deny "$2" \
       "$1, a path behind a variable or substitution (write under \$TMPDIR, or name the path)"
+    tmpdir_write="$2 on $1"
     return 0
   fi
   # A brace list or sequence expands to paths the hook doesn't work out: refused.
@@ -271,8 +273,8 @@ variable_elsewhere() {
   # The command's text as bash reads it after quote removal (`T""MPDIR=x`), and no builtin that
   # sets a variable by a name it may build (`declare "${x}DIR=…"`, `read`, `printf -v`).
   rest=${command//[\"\'\\]/}
-  [[ ! $rest =~ (^|[^A-Za-z0-9_])(eval|declare|typeset|export|local|readonly|read|mapfile|readarray|source)([^A-Za-z0-9_]|$) ]] ||
-    return 1
+  local setters='eval|declare|typeset|export|local|readonly|read|mapfile|readarray|source'
+  [[ ! $rest =~ (^|[^A-Za-z0-9_])($setters)([^A-Za-z0-9_]|$) ]] || return 1
   [[ ! $rest =~ printf[[:space:]]+-v ]] || return 1
   rest=${rest//'${TMPDIR}'/}
   rest=${rest//'$TMPDIR'/}
@@ -337,9 +339,13 @@ pure_read() {
 # text rule below.
 not_read=''
 check_command() {
+  # A command name the text doesn't spell (`$c TMPDIR=x`) may set a variable: kept for the
+  # $TMPDIR exception, as is a write it let through (#748).
+  [[ $1 == *[\$\`*?[]* ]] && dyn_name=$1
   check_writes "$@"
   [[ -n $not_read ]] || pure_read "$@" || not_read=$name
 }
+dyn_name='' tmpdir_write=''
 
 # The run's one call that names factory-route.mjs and isn't a pure read: the route CLI's `route`
 # and `done <step>`, by its path from the top of a work tree of this repo (#766). The whole command
@@ -440,6 +446,11 @@ case $tool in
     any_env=0
     lex_command "$command"
     walk_commands "$cwd"
+    # The $TMPDIR exception holds only in a command that sets no variable: no assignment or `env`
+    # anywhere (a loop can run a later one first) and no command name built from an expansion.
+    [[ -n $tmpdir_write ]] && { ((any_env)) || [[ -n $dyn_name ]]; } &&
+      deny "${tmpdir_write%% on *}" "${tmpdir_write#* on }, a path behind a variable or substitution,
+in a command that may set it (an assignment, \`env\` or a command name built from an expansion)"
     # An assignment in any statement (after `then`, `do`, `!` too, or a statement of only
     # assignments) can change an exported variable a later read runs: GIT_PAGER=x; git log.
     ((any_env)) && [[ -n $named ]] &&
