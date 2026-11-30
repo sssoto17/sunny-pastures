@@ -553,6 +553,18 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }} # unset on the image; the suites build throwaway repos under it
         run: bash .github/scripts/shell-suites.sh
+      # #799: the factory routine's container runs the suites as root, where file modes don't
+      # hold. Run them again as root, so a case that passes only for a normal user fails here, and
+      # check the read-only cases show as skips rather than passing unseen.
+      - name: Run the suites as root
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          sudo env "PATH=$PATH" "TMPDIR=$TMPDIR" GITHUB_ACTIONS=true \
+            bash .github/scripts/shell-suites.sh 2>&1 | tee "$RUNNER_TEMP/suites-as-root.log"
+          grep -q '^SKIP (root): ' "$RUNNER_TEMP/suites-as-root.log" ||
+            { echo "::error title=ci / scripts::no SKIP (root) line in the run as root"; exit 1; }
 
   floor:
     name: guard / floor
