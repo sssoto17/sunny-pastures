@@ -27,6 +27,31 @@ const widths = {
 	phone: { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true },
 } as const;
 
+// The BASE-05 timing spec (#674; ADR-0011, section 3) runs in its own phone-width projects only
+// (section 5).
+const timingSpec = "**/prediction.test.ts";
+const engineProjects = browsers.flatMap((browserName) =>
+	Object.entries(widths).map(([width, options]): PlaywrightTestProject => ({
+		name: `${browserName}-${width}`,
+		testIgnore: timingSpec,
+		use: { browserName, ...options },
+	})),
+);
+// One worker each, and each after the one before it, the first after the six: a timing run
+// shares the machine with no other test, as `workers: 1` per project alone wouldn't ensure under
+// the global limit of 2. A failure in a project it waits for skips it; run it alone with
+// `--project <name> --no-deps`.
+const timingProjects = browsers.map((browserName, i): PlaywrightTestProject => ({
+	name: `${browserName}-phone-timing`,
+	testMatch: timingSpec,
+	workers: 1,
+	dependencies:
+		i === 0
+			? engineProjects.map((project) => project.name ?? "")
+			: [`${browsers[i - 1] ?? ""}-phone-timing`],
+	use: { browserName, ...widths.phone },
+}));
+
 export default defineConfig({
 	testDir: "e2e",
 	// `.test.ts` is the only test suffix (ADR-0005, section 5).
@@ -41,12 +66,7 @@ export default defineConfig({
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
 	},
-	projects: browsers.flatMap((browserName) =>
-		Object.entries(widths).map(([width, options]): PlaywrightTestProject => ({
-			name: `${browserName}-${width}`,
-			use: { browserName, ...options },
-		})),
-	),
+	projects: [...engineProjects, ...timingProjects],
 	webServer: {
 		command: `pnpm exec next start --port ${String(port)} --hostname 127.0.0.1`,
 		// The health route reads the config as the game routes do, so it answers 200 only once the
