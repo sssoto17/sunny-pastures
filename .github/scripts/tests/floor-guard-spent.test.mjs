@@ -164,7 +164,9 @@ describe("spent Exceptions rows (#271)", () => {
 	});
 
 	it("under Actions, adds one warning annotation on the row and a job summary section", () => {
-		setup([row("E1", "packages/sim/src/a.ts")], ["packages/sim/src/a.ts"]);
+		// Under Actions the guard counts the real date, not FLOOR_GUARD_TODAY, so the row must not
+		// expire before the run: the default 2026-11-30 failed this from 1 Dec 2026 (#375).
+		setup([row("E1", "packages/sim/src/a.ts", "2099-12-31")], ["packages/sim/src/a.ts"]);
 		const summary = `${repo.dir}/summary.md`;
 		const r = guard({ ...TODAY, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary });
 		expect(r.code).toBe(0);
