@@ -163,8 +163,10 @@ describe("spent Exceptions rows (#271)", () => {
 		expect(named(guard().out)).toEqual(["E2"]);
 	});
 
+	// Under Actions the guard reads the real date and ignores FLOOR_GUARD_TODAY (#99), so the row
+	// must outlive the clock: a fixed date expires and fails the test (#654).
 	it("under Actions, adds one warning annotation on the row and a job summary section", () => {
-		setup([row("E1", "packages/sim/src/a.ts")], ["packages/sim/src/a.ts"]);
+		setup([row("E1", "packages/sim/src/a.ts", "2999-12-31")], ["packages/sim/src/a.ts"]);
 		const summary = `${repo.dir}/summary.md`;
 		const r = guard({ ...TODAY, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary });
 		expect(r.code).toBe(0);
