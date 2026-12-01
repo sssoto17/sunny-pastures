@@ -143,9 +143,10 @@ secrets (the admin, review of #129).
 - The guard runs from the base branch (#96), so this behaviour judges PRs only once it's on `main`.
   Its own PR was judged by the old guard. Its tests and dry runs on the real diffs (#121's
   rewording, an "…except in X") show the new behaviour.
-- `floor-guard.mjs` now also holds a word diff and the workflow-command escaping. They stay in the
-  file because CI copies only `floor-guard.mjs` and `diff.mjs` from the base branch, and a new
-  module would need a floor-job change.
+- `floor-guard.mjs` now also holds a word diff and the workflow-command escaping. They stayed in the
+  file because CI then copied only `floor-guard.mjs` and `diff.mjs` from the base branch. Since #132
+  CI checks out the whole base branch, and #530 moved them to `change-report.mjs` and
+  `annotations.mjs` ("The guard's modules").
 
 ## Exceptions rows (#99, decided 9 Nov)
 
@@ -408,6 +409,61 @@ check (rows hold no `expect`), not the removed-line check. A no-op handler from 
 code (`.catch(console.debug)`, a dependency's export) isn't seen; one written in the repo is
 reported where it's defined. Files ESLint ignores (`.claude/`, `.agents/`, build output) lose the
 code-pattern check; adding to `ignores` is `config-loosened`.
+
+### The guard's modules (#530, 1 Dec)
+
+By November `floor-guard.mjs` had grown to 2,122 lines, with `guard` at cognitive complexity 164 and
+`configLoosening` at 107 (`fallow health`). Spike #505 found that Fallow's diff-risk rules can't
+replace it (`docs/spikes/floor-guard/fallow-diff-risk.md`), so the guard is split along its own
+seams, with no change in behaviour, to keep the code that holds the floor reviewable.
+
+`floor-guard.mjs` stays the entry point CI runs. It holds `main`, `guard`, one function per check
+family (deleted files, Prettier's settings, the line scan, test assertions, `package.json`,
+workflows, run counts), every pattern that spells out a suppression, a stub or a run count, and
+every verdict that names a waivable finding (`compareNumbers`, `compareRule`,
+`constraintsFindings`). The modules in `.github/scripts/floor-guard/` hold the rest:
+
+<!-- prettier-ignore -->
+| Module | Holds |
+|---|---|
+| `rules.mjs` | `CONSTRAINTS.md` parsed into rules (micromark and GFM, #132) |
+| `rule-text.mjs` | What a rule's text says: numbers with direction and unit, listed items, stages, clauses, narrowing words |
+| `change-report.mjs` | The change report (#122): word diff, carve-out marks, log, summary and annotations |
+| `exceptions.mjs` | Exceptions rows: reading, validity, expiry, waivers, spent rows (#271); `exceptionReview` is its one entry point |
+| `config-loosening.mjs` | Tool-config loosening, dispatched on the file name to one check per config family, and the formatting-only comparison (#138) |
+| `code-text.mjs` | Strings, templates, regex literals and comments in JS, TS and JSON source; `normalizeCode` |
+| `package-scripts.mjs`, `workflow-jobs.mjs`, `vendored.mjs` | `package.json` scripts, workflow jobs and required checks, vendored skill folders |
+| `annotations.mjs` | Workflow-command escaping and GitHub's 10-annotation cap |
+
+<!-- prettier-ignore -->
+| Pattern | Where | Why |
+|---|---|---|
+| Facade | `floor-guard.mjs` over the modules; it re-exports what the tests import | CI, `pnpm guard:floor` and the tests keep one entry point and one import path. |
+| Strategy, as a dispatch table | `configLoosening`'s config families (`FAMILIES`), first match wins, in the old `else if` order | One small check per family replaces a 96-line `if`/`else` chain; a new family is a row. |
+| Extract function, one per check family | `guard`'s per-file checks; `compareNumbers` per direction; `exceptionReview`'s steps | Each family reads on its own and keeps the old order of findings, so output is unchanged. |
+
+Two constraints decide what stays in the entry file. CI runs the base branch's copy of the guard,
+and `SELF` there exempts only `floor-guard.mjs` from the suppression and stub scans; a pattern line
+moved to a new module would read as an added suppression, and a run-count line moved out as
+`property-runs-cut`. The guard's test for `WAIVABLE` also reads the entry file's source for the
+names the guard emits. So no module spells a pattern or emits a waivable finding, and `SELF` needs
+no new entry. CI checks out the whole base branch (`git worktree add`, since #132), so the modules
+come from the base branch with the entry file.
+
+**Alternatives considered.**
+
+- _One module per check family, entry file a thin `main`._ It would move the pattern lines and the
+  verdicts, which the base branch's guard and the `WAIVABLE` test both read from `floor-guard.mjs`;
+  it needs a guard change and a test change first, which #530 rules out.
+- _Pass the patterns into the modules as arguments._ Dependency injection would let the workflow
+  check move out, but it splits each check from the pattern it reads, for no gain in reviewability.
+- _A package under `packages/`._ The guard has one consumer and Node's own toolchain; `CLAUDE.md`
+  keeps it with the CI scripts.
+- _Move checks to Fallow._ Spike #505: Fallow matches only part of four checks.
+
+The check: `fallow health` lists no function in the guard's modules over cognitive complexity 60
+(`normalizeCode`, moved unchanged, is the highest at 60), and the base branch's guard and this one,
+replayed on the last 200 commits of `main`, print the same output and exit codes on every one.
 
 ### The coverage gate
 
