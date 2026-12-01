@@ -26,6 +26,9 @@ PR_DRAFT=$here/pr-draft.sh
 . "$here/lib/pr-title.sh"
 # shellcheck source=scripts/lib/dispatch-run.sh
 . "$here/lib/dispatch-run.sh"
+# The lane rules the open-pr workflow checks, for --as-admin (#544).
+# shellcheck source=.github/scripts/lib/lane-rules.sh
+. "$here/../.github/scripts/lib/lane-rules.sh"
 TIMEOUT=${OPEN_PR_TIMEOUT:-300} POLL=${OPEN_PR_POLL:-5}
 
 usage() {
@@ -96,18 +99,11 @@ launch command sets (#385): without it, open the PR as the App"
   [[ $body =~ (^|[^[:alnum:]])(closes|part\ of)\ \#$issue([^0-9]|$) ]] ||
     die 2 "the body doesn't link #$issue (Closes #$issue or Part of #$issue), the issue"
   shopt -u nocasematch
-  # The workflow's refusals, here since no workflow runs (.github/scripts/open-pr.sh).
-  lane='^([0-9]+-[a-z0-9]+(-[a-z0-9]+)*|claude/[A-Za-z0-9._-]+)$'
-  [[ $branch != main ]] || die 2 "never from main: a PR comes from a lane branch"
-  [[ $branch =~ $lane ]] || die 2 "$branch isn't a lane branch (<N>-<slug> or claude/<name>)"
-  [[ $base == main || $base =~ $lane ]] || die 2 "the base $base isn't main or a lane branch"
-  [[ $base != "$branch" ]] || die 2 "a PR can't go onto itself"
-  ((${#title} <= 256)) || die 2 "the title is over 256 characters"
-  for l in ${labels[@]+"${labels[@]}"}; do
-    [[ $l =~ ^[A-Za-z0-9:._-]+$ ]] || die 2 "$l is not a label name here"
-  done
   body+=$'\n\n'"Opened as the admin by a lane, with \`scripts/open-pr.sh --as-admin\` on a run the"
   body+=" admin started for #$issue (#385)."
+  # The workflow's refusals, here since no workflow runs: the same module (#544).
+  problem=$(lane_request_problem "$branch" "$base" "$title" "$body" ${labels[@]+"${labels[@]}"})
+  [[ -z $problem ]] || die 2 "$problem"
 fi
 
 open_pr_for() { gh api "$P/pulls?head=${REPO%%/*}:$1&state=open" --jq '.[0].number // empty'; }
@@ -135,7 +131,6 @@ fi
 # The switch (a guard clause on the main path): straight to REST with the session's credentials,
 # the admin's; no dispatch, no App.
 if ((as_admin)); then
-  ((${#body} <= 65536)) || die 2 "the body is over 65536 characters, GitHub's limit"
   for l in ${labels[@]+"${labels[@]}"}; do
     gh api "$P/labels/$l" --silent 2>/dev/null || die 2 "no label $l in the repo, or it couldn't be read"
   done

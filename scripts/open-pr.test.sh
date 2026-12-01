@@ -320,6 +320,18 @@ expect_err "isn't main or a lane branch"
 OPEN_PR_AS_ADMIN=386 run --as-admin --label 'a b' 336-a "$work/admin.md"
 expect_code 2
 expect_err "not a label name"
+# a name of dots only is a path step, not a name, as the workflow refuses it (#544)
+OPEN_PR_AS_ADMIN=386 run --as-admin --label .. 336-a "$work/admin.md"
+expect_code 2
+expect_err ".. is not a label name here"
+for b in claude/.. claude/.; do
+  OPEN_PR_AS_ADMIN=386 run --as-admin "$b" "$work/admin.md"
+  expect_code 2
+  expect_err "the branch '$b' isn't a lane branch"
+done
+OPEN_PR_AS_ADMIN=386 run --as-admin --base claude/.. 336-a "$work/admin.md"
+expect_code 2
+expect_err "the base claude/.. isn't main or a lane branch"
 branch 336-c main
 OPEN_PR_AS_ADMIN=386 run --as-admin --base 336-c 336-a "$work/admin.md"
 expect_code 2
