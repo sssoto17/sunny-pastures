@@ -17,8 +17,9 @@
 set -euo pipefail
 
 R=repos/$GITHUB_REPOSITORY
-# The lanes' branch names, as .github/scripts/open-pr.sh checks them (ADR-0002, area 1).
-LANE='^([0-9]+-[a-z0-9]+(-[a-z0-9]+)*|claude/[A-Za-z0-9._-]+)$'
+# The lanes' branch names, is_lane (#544; ADR-0002, area 1).
+# shellcheck source=.github/scripts/lib/lane-rules.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/lane-rules.sh"
 MAX=20
 
 # A message may quote the payload: escaped as workflow commands require, so a newline in it can't
@@ -29,7 +30,6 @@ refuse() { # message
   printf 'Refused: %s\n' "$(esc "$1")" >>"$GITHUB_STEP_SUMMARY"
   exit 2
 }
-is_lane() { [[ $1 =~ $LANE && ! ${1#claude/} =~ ^\.+$ ]]; }
 
 STATE=${STATE:-} PRS=${PRS:-}
 [[ $STATE == draft || $STATE == ready ]] || refuse "the state '$STATE' isn't draft or ready"

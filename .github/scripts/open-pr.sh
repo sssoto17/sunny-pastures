@@ -22,9 +22,9 @@ set -euo pipefail
 
 R=repos/$GITHUB_REPOSITORY
 OWNER=${GITHUB_REPOSITORY%%/*}
-# The lanes' branch names (ADR-0002, area 1, "Branch names"): <N>-<slug>, or the cloud
-# harness's claude/<name>.
-LANE='^([0-9]+-[a-z0-9]+(-[a-z0-9]+)*|claude/[A-Za-z0-9._-]+)$'
+# The lane rules: branch and label names, title and body limits (#544).
+# shellcheck source=.github/scripts/lib/lane-rules.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/lane-rules.sh"
 
 # A message may quote the payload: escaped as workflow commands require, so a newline in it can't
 # start a command of its own (::stop-commands::, ::add-mask:: …).
@@ -35,21 +35,14 @@ refuse() { # message
   exit 2
 }
 warn() { echo "::warning title=open-pr::$(esc "$1")"; }
-# A name of dots only is a path step (`..`), never a name: refused for branches and labels.
-dots_only() { [[ $1 =~ ^\.+$ ]]; }
-is_lane() { [[ $1 =~ $LANE ]] && ! dots_only "${1#claude/}"; }
 on_origin() { gh api "$R/branches/$1" --jq .name >/dev/null 2>&1; }
 open_pr() { gh api "$R/pulls?head=$OWNER:$1&state=open" --jq '.[0].number // empty'; }
 
 BASE=${BASE:-main} READY=${READY:-true}
 [[ $READY == true || $READY == false ]] || refuse "READY is '$READY', not true or false"
-[[ $BRANCH != main ]] || refuse "never opens a PR from main"
-is_lane "$BRANCH" || refuse "the branch '$BRANCH' isn't a lane branch (<N>-<slug> or claude/<name>)"
-[[ $BASE == main ]] || is_lane "$BASE" || refuse "the base $BASE isn't main or a lane branch"
-[[ $BASE != "$BRANCH" ]] || refuse "a PR can't go onto itself"
-[[ -n ${TITLE//[[:space:]]/} ]] || refuse "no title"
-((${#TITLE} <= 256)) || refuse "the title is over 256 characters"
-((${#BODY} <= 65536)) || refuse "the body is over 65536 characters, GitHub's limit"
+# Labels are checked one by one below: a bad one is skipped with a warning, not a refusal.
+problem=$(lane_request_problem "$BRANCH" "$BASE" "$TITLE" "$BODY")
+[[ -z $problem ]] || refuse "$problem"
 
 on_origin "$BRANCH" || refuse "no branch $BRANCH on origin: push it first"
 on_origin "$BASE" || refuse "no branch $BASE on origin"
@@ -76,7 +69,7 @@ IFS=, read -r -a wanted <<<"${LABELS:-}"
 for l in ${wanted[@]+"${wanted[@]}"}; do
   l=${l#"${l%%[![:space:]]*}"} l=${l%"${l##*[![:space:]]}"} # trimmed
   [[ -n $l ]] || continue
-  if [[ ! $l =~ ^[A-Za-z0-9:._-]+$ ]] || dots_only "$l"; then warn "label $l: not a label name here, skipped"; continue; fi
+  if ! lane_label_ok "$l"; then warn "label $l: not a label name here, skipped"; continue; fi
   if gh api "$R/labels/$l" --jq .name >/dev/null 2>&1; then
     add+=(-f "labels[]=$l")
   else
