@@ -1,7 +1,7 @@
 {
 	"type": "object",
 	"additionalProperties": false,
-	"required": ["summary", "findings", "escalation_rows", "escalation_path", "resolve_threads"],
+	"required": ["summary", "findings", "escalation_rows", "resolve_threads"],
 	"properties": {
 		"summary": {
 			"type": "string",
@@ -25,10 +25,6 @@
 			"type": "array",
 			"description": "Names of the CONSTRAINTS.md escalation rows the PR meets; empty when none",
 			"items": { "type": "string", "minLength": 1, "pattern": "\\S" }
-		},
-		"escalation_path": {
-			"type": "string",
-			"description": "A changed file that triggered the first row; empty when no row applies"
 		},
 		"resolve_threads": {
 			"type": "array",
