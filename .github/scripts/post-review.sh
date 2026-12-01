@@ -4,8 +4,9 @@
 # approves on the code alone (#566): it approves when the verdict has no Required finding and none
 # of its earlier finding threads is still open, whoever opened the PR, escalated or not. The admin's
 # gate is `guard / code-owned` plus review:admin, never a withheld approval ("Solo-admin approvals",
-# #495). A finding about the PR body alone (path `PR body`) is never Required (#825). Escalation is a label: when a row of CONSTRAINTS.md "Escalation criteria" applies and the
-# PR doesn't carry review:admin, it adds the label, then one plain PR comment `escalated: <rows>`,
+# #495). A finding about the PR body alone (path `PR body`) is never Required (#825). Escalation
+# is a label: when a row of CONSTRAINTS.md "Escalation criteria" applies and the PR doesn't carry
+# review:admin, it adds the label, then one plain PR comment `escalated: <rows>`,
 # before it posts any review. No review thread, no finding and no withheld approval for a missed
 # row, and its escalation threads from before #566 are neither memory nor reopened. After an
 # approval it turns on auto-merge (squash) for the reviewed head, and when it doesn't approve it
