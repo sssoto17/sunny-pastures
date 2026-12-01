@@ -9,7 +9,7 @@
 		},
 		"findings": {
 			"type": "array",
-			"description": "Required findings only. line 0 means no line (for example a split request)",
+			"description": "Required findings only. line 0 means no line (for example a split request). A finding with path `PR body` is listed as Optional and never requests changes (#825)",
 			"items": {
 				"type": "object",
 				"additionalProperties": false,

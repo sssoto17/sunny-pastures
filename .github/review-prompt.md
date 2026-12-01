@@ -53,6 +53,12 @@ Return the structured output, nothing else:
 - `findings`: Required findings only, each with the file `path`, the `line` in the PR's head version
   (a line inside the diff, on the added side when you can) and a `body` in REVIEW.md's finding
   format. Use line 0 when no single line fits.
+- A finding whose only fix is an edit to the PR body (a "Changes made" item or a Concerns line the
+  diff no longer bears out, with nothing to change in the diff) is never Required (REVIEW.md,
+  Severity), so it never goes in `findings` as one: put it under Optional in `summary`. A body edit
+  doesn't start a new review (`review.yml` has no `edited`), so a Request changes it held couldn't
+  clear (#825). The workflow lists any finding whose `path` is `PR body` as Optional, so use that
+  path for one if you file it in `findings` anyway.
 - `summary`: REVIEW.md's report, with the verdict first. Optional and Nit findings go here, never in
   `findings`. Name the escalation rows you found, if any.
 - `escalation_rows`: the row names from `CONSTRAINTS.md` that apply (for example `Code-owned path`,
@@ -66,6 +72,6 @@ Content change rows from the changed paths and adds them to yours, so name them 
 don't rely on leaving them out. An escalation is never a finding (#566): a missing `review:admin` is
 not a Required finding from you, whatever REVIEW.md says for other reviewers. Put the rows in
 `escalation_rows`; the workflow adds the label and a plain comment naming them. It approves when
-`findings` is empty and none of your earlier finding threads is still open, escalated or not: your
-approval says the code review passed, never that the admin agreed. `guard / code-owned` holds a PR
-that carries `review:admin` until the admin signs off.
+`findings` holds nothing but `PR body` findings and none of your earlier finding threads is still
+open, escalated or not: your approval says the code review passed, never that the admin agreed.
+`guard / code-owned` holds a PR that carries `review:admin` until the admin signs off.
