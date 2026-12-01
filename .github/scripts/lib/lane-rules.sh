@@ -23,21 +23,21 @@ lane_label_ok() { [[ $1 =~ ^[A-Za-z0-9:._-]+$ ]] && ! lane_dots_only "$1"; }
 # branch base title body [label...] -> nothing when the request passes, else the first refusal,
 # on stdout.
 lane_request_problem() {
-  local branch=$1 base=$2 title=$3 body=$4 l
+  local head_ref=$1 base_ref=$2 pr_title=$3 pr_body=$4 l
   shift 4
-  if [[ $branch == main ]]; then
+  if [[ $head_ref == main ]]; then
     printf '%s' "never from main: the workflow never opens a PR from main"
-  elif ! is_lane "$branch"; then
-    printf '%s' "the branch '$branch' isn't a lane branch (<N>-<slug> or claude/<name>)"
-  elif [[ $base != main ]] && ! is_lane "$base"; then
-    printf '%s' "the base $base isn't main or a lane branch"
-  elif [[ $base == "$branch" ]]; then
+  elif ! is_lane "$head_ref"; then
+    printf '%s' "the branch '$head_ref' isn't a lane branch (<N>-<slug> or claude/<name>)"
+  elif [[ $base_ref != main ]] && ! is_lane "$base_ref"; then
+    printf '%s' "the base $base_ref isn't main or a lane branch"
+  elif [[ $base_ref == "$head_ref" ]]; then
     printf '%s' "a PR can't go onto itself"
-  elif [[ -z ${title//[[:space:]]/} ]]; then
+  elif [[ -z ${pr_title//[[:space:]]/} ]]; then
     printf '%s' "no title"
-  elif ((${#title} > PR_TITLE_MAX)); then
+  elif ((${#pr_title} > PR_TITLE_MAX)); then
     printf '%s' "the title is over $PR_TITLE_MAX characters"
-  elif ((${#body} > PR_BODY_MAX)); then
+  elif ((${#pr_body} > PR_BODY_MAX)); then
     printf '%s' "the body is over $PR_BODY_MAX characters, GitHub's limit"
   else
     for l in "$@"; do
