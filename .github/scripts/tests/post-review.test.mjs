@@ -408,6 +408,32 @@ describe("post-review.sh", () => {
 		expect(fallback.calls).toContain("-f path=a.ts -f subject_type=file -f body=Line 3: bug");
 	});
 
+	// A body edit doesn't start a new review (review.yml has no `edited`), so a finding whose only
+	// fix is the PR body never withholds the approval (#825): it is listed, never a line comment.
+	it("approves over a finding about the PR body alone, and lists it", () => {
+		const body = { path: "PR body", line: 0, body: "Changes made names the wrong row" };
+		const r = run(verdict({ findings: [body] }));
+		expect(r.code).toBe(0);
+		expect(r.calls).toMatch(/event=APPROVE -f body=merge.*PR body only.*Changes made names/);
+		expect(r.calls).not.toContain("/pulls/7/comments");
+		expect(r.out).toContain("RESULT event=APPROVE findings=0 body_notes=1");
+
+		const loud = run(verdict({ findings: [{ ...body, path: " pr BODY " }] }));
+		expect(loud.calls).toContain("-f event=APPROVE");
+	});
+
+	it("still requests changes for a code finding next to a body finding", () => {
+		const findings = [
+			{ path: "PR body", line: 0, body: "stale Concerns line" },
+			{ path: "a.ts", line: 3, body: "bug" },
+		];
+		const r = run(verdict({ findings }));
+		expect(r.calls).toContain("-f path=a.ts -F line=3 -f side=RIGHT -f body=bug");
+		expect(r.calls).not.toContain("path=PR body");
+		expect(r.calls).toMatch(/event=REQUEST_CHANGES -f body=merge.*PR body only.*stale Concerns/);
+		expect(r.out).toContain("RESULT event=REQUEST_CHANGES findings=1 body_notes=1");
+	});
+
 	// A verdict missing a field, or with a field of the wrong type, posts nothing and fails the
 	// job: a missing or null escalation_rows must never read as "no rows" (#240 review, 12 Nov).
 	const without = (key) => JSON.stringify({ ...JSON.parse(verdict()), [key]: undefined });
