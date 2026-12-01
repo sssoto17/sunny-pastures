@@ -112,5 +112,5 @@ only the table above. `ci-check.sh` holds the two shared helpers, `our_pr` and `
 | `ci-check-68.sh` (`start 68`) | `gh pr create --draft --label throwaway` | `POST repos/{o}/{r}/pulls` with `base`, `head`, `draft: true`, `title`, `body`, then `POST repos/{o}/{r}/issues/{n}/labels` with `labels[]` | Pulls, "Create a pull request"; Issues → Labels, "Add labels to an issue" |
 | `ci-check.sh` (`--help`), `README.md` (#68's step 8) | `gh issue comment --body-file` (a printed command) | `gh api repos/{o}/{r}/issues/{n}/comments --silent -F body=@<file>` | Issues → Comments, "Create an issue comment" |
 
-Whether the GitHub MCP server covers the calls left on GraphQL is #374's question; they are rechecked
-once it has an outcome.
+Whether the GitHub MCP server covers the calls left on GraphQL is #374's question; they are
+rechecked once it has an outcome.
