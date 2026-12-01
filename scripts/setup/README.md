@@ -61,16 +61,16 @@ stale-review dismissal and thread resolution (on since 12 Nov); `start 68` check
   merges once its checks are green. Keep the window short, and open no other PRs during it.
 - **Follow the reviews** with `gh run list --repo sssoto17/sunny-pastures --workflow review.yml`. A
   row reads "not yet run" until its review has landed.
-- **Escalation is a label (#566).** (e) and (f) meet escalation rows by their paths, so the App
-  adds `review:admin` and one plain `escalated:` comment naming the rows, posts no escalation thread,
-  and approves on the code alone. (e1) reads the label, the comment and no thread; (e2) reads the
-  App's approval with `review:admin` holding the merge through `guard / code-owned` (`APPROVED`,
+- **Escalation is a label (#566).** (e) and (f) meet escalation rows by their paths, so the App adds
+  `review:admin` and one plain `escalated:` comment naming the rows, posts no escalation thread, and
+  approves on the code alone. (e1) reads the label, the comment and no thread; (e2) reads the App's
+  approval with `review:admin` holding the merge through `guard / code-owned` (`APPROVED`,
   `BLOCKED`).
 - **"Not exercised" is never a pass.** Your account opened (e) and (f), so you can't approve them.
   (e2) reads "not exercised" once the label is off, and (f) when the App withholds its approval, so
   the code-owner hold behind an App approval isn't reached. (f)'s code-owner hold rests on the
-  ruleset's `require_code_owner_review`
-  (`gh api repos/sssoto17/sunny-pastures/rules/branches/main`: `true`).
+  ruleset's `require_code_owner_review` (`gh api repos/sssoto17/sunny-pastures/rules/branches/main`:
+  `true`).
 - **To run one test again,** fix the cause, then `cleanup 68` and start over from step 1.
-- **`check-68-factory-resolve.yml`** tested the escalation thread, which #566 retired:
-  `ci-check.sh` no longer dispatches it. Remove it from `main` in a PR of its own (code-owned).
+- **`check-68-factory-resolve.yml`** tested the escalation thread, which #566 retired: `ci-check.sh`
+  no longer dispatches it. Remove it from `main` in a PR of its own (code-owned).
