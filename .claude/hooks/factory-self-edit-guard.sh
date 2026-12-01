@@ -6,17 +6,19 @@
 # - .claude/commands/factory.md, .claude/commands/factory/**, scripts/factory/**;
 # - any file named factory-route.mjs;
 # - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
-# - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts).
+# - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts, .github,
+#   .github/scripts; #748).
 # It also keeps a run out of tests/acceptance/** (#773; ADR-0012, D14), by the same path rules
 # 1 and 3 below (tests/ counts as a folder that holds it), and names D14 when it refuses one.
 # Rule 2 isn't extended to it: reading and running the acceptance tests stay allowed.
 # In a factory run (FACTORY_RUN=1) it refuses exactly:
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
-#    .claude/commands/factory, scripts/factory or factory-route.mjs, anywhere in it (quoted, in a
-#    message, in a script string), unless every simple command in it is a pure read: cat, head,
-#    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
-#    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
+#    .claude/commands/factory, scripts/factory (but not in .github/scripts/factory-sweep.mjs and
+#    its siblings) or factory-route.mjs, anywhere in it (quoted, in a message, in a script
+#    string), unless every simple command in it is a pure read: cat, head, tail, grep, ls, wc,
+#    diff, less (no options), rg (not --pre), git diff|log|show|status|blame (not -c,
+#    --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
 #    scripts/factory/ run by its path (stack-up.sh only with a route file, `-`, or route flags by
 #    the rule below, since it passes them to the route CLI), none run through `env` (GIT_PAGER,
 #    LESSOPEN and the like run commands). Such a command is refused outright when it holds
@@ -34,7 +36,12 @@
 #    through wrappers, xargs and `bash -c`), whose target resolves to a protected path: relative
 #    to the command's folder after `cd`, `..` and symlinks; `~`, $HOME, $PWD and
 #    $CLAUDE_PROJECT_DIR expanded. Also refused: a relative target after a `cd` that may not have
-#    run; a target behind another variable whose text names a protected path; a brace pattern; a
+#    run; a target behind any other variable or a substitution (`$D/hooks/x`, `$(…)`, backticks;
+#    #748), except `$TMPDIR` followed by plain path characters with no `..`, when the command's
+#    text, quotes removed and `$TMPDIR` taken out, holds only plain text (letters, digits,
+#    `_./=:,+%@-`, `<>&|;`, spaces: no `$`, backtick, brace, glob, `(`, `~`, `#`), never names
+#    TMPDIR, and runs no builtin that sets variables or runs code by name (`eval`, `declare`,
+#    `export`, `read`, `printf -v`, `.`, `trap` …); a brace pattern; a
 #    glob with `**`; a glob whose fixed folder is or holds a protected path, or that matches one on
 #    disk now (each match, and each new name in a folder it matches); `sed -i`/`perl -i` under
 #    xargs; a hard link of a protected file (`ln` without -s, `cp -l`, `link`); a write to a file
@@ -44,7 +51,10 @@
 # - a path built at run time from pieces, or read from a file, a variable set in an earlier
 #   command, or a program's output, when the command's text never names a protected path (a script
 #   written to /tmp, or with the Write tool under apps/, and run in a later call; `python3 x.py`;
-#   `cd .claude && …` writes it can't follow);
+#   `cd .claude && …` writes it can't follow; TMPDIR set in an earlier call, or in this one
+#   by a means the text doesn't name (a function or alias from an earlier call); a variable
+#   path in the same command given to a write lib/shell-writes.sh doesn't detect:
+#   `dd of=$D/hooks/a`, `git rm`, `find $D -delete`, `rsync`, an interpreter);
 # - `git checkout <rev> -- .` or a top-level folder (`-- .claude`), `git restore --source=<rev> .`:
 #   the text names no protected path;
 # - a symlink or hard link the text doesn't name, used by a program (`python3 -c` on
@@ -55,7 +65,7 @@
 # - a recursive copy whose tree lands on an existing hard link below the target folder;
 # - for tests/acceptance/ only, since rule 2 doesn't cover it: a write that lib/shell-writes.sh
 #   doesn't detect (`git checkout`/`restore`/`rm`/`mv`, `find -delete`, `rsync`, an interpreter,
-#   `vitest -u`, `prettier --write`), and a target behind a variable set in the same command
+#   `vitest -u`, `prettier --write`); a target behind a variable is refused as above, naming D13
 #   (`X=tests/acceptance; rm $X/a`). scripts/factory/finish.sh refuses a branch whose diff touches
 #   the path, and `guard / acceptance` fails its PR.
 # Only FACTORY_RUN=1 turns it on: today's factory.yml may edit .claude/ and holds the PR for the
@@ -129,6 +139,7 @@ protected() {
   rule=D13
   case $1 in
     '' | .claude | .claude/commands | .claude/worktrees | scripts) return 0 ;;
+    .github | .github/scripts) return 0 ;; # they hold factory-route.mjs (#748)
     .claude/commands/factory.md | .claude/commands/factory | .claude/commands/factory/*) return 0 ;;
     scripts/factory | scripts/factory/*) return 0 ;;
     .claude/hooks | .claude/hooks/* | .claude/agents | .claude/agents/*) return 0 ;;
@@ -162,6 +173,14 @@ repo_rel() {
   REPLY=$p
 }
 
+# Print the path of each work tree of the repo, one per line.
+work_trees() {
+  local m
+  while IFS= read -r m; do
+    [[ $m == 'worktree '* ]] && printf '%s\n' "${m#worktree }"
+  done < <(git -C "$root" worktree list --porcelain 2>/dev/null)
+}
+
 # Refuse a write by $2 to existing file $1 when it has another name that is protected: a hard
 # link made before the run, or by a write this hook doesn't see, edits the protected file in place.
 # Only a file with more than one name costs the search, over every work tree of the repo on the
@@ -172,10 +191,8 @@ hard_link_alias() {
   read -r n ino dev <<<"$st"
   ((n > 1)) || return 0
   while IFS= read -r m; do
-    [[ $m == 'worktree '* ]] || continue
-    m=${m#worktree }
     [[ $(stat -c %d -- "$m" 2>/dev/null) == "$dev" ]] && trees+=("$m")
-  done < <(git -C "$root" worktree list --porcelain 2>/dev/null)
+  done < <(work_trees)
   [[ $(stat -c %d -- "$root" 2>/dev/null) == "$dev" ]] && trees+=("$root")
   ((${#trees[@]})) || return 0
   while IFS= read -r m; do
@@ -220,9 +237,15 @@ check_write() {
     esac
     [[ -n $w && $w != '?' ]] || deny "$2" "$1, a path it can't read"
     w+=${BASH_REMATCH[3]}
-  elif [[ $w == *'$'* || $w == *'`'* ]]; then
-    # Behind a variable or a substitution: refused only when its text names a protected path.
-    [[ $w =~ (^|/)(\.claude|scripts/factory|factory-route\.mjs|tests/acceptance)(/|$) ]] && deny "$2" "$1"
+  fi
+  if [[ $w == *'$'* || $w == *'`'* ]]; then
+    # Behind a variable or a substitution, after any leading one above (`$PWD/$D/hooks/a`): its
+    # value may be any path (`D=.claude; rm $D/hooks/x`), so refused unless it is plainly
+    # elsewhere (#748).
+    [[ $w =~ (^|/)(\.claude|scripts/factory|factory-route\.mjs|tests/acceptance)(/|$) ]] &&
+      deny "$2" "$1"
+    variable_elsewhere "$w" || deny "$2" \
+      "$1, a path behind a variable or substitution (write under \$TMPDIR, or name the path)"
     return 0
   fi
   # A brace list or sequence expands to paths the hook doesn't work out: refused.
@@ -234,6 +257,36 @@ check_write() {
   [[ ${4:-} == rm && $w != */ ]] && nofollow=1
   [[ $abs == *[][*?]* ]] && check_pattern "$abs" "$2" "$nofollow"
   check_abs "$abs" "$2" "$nofollow"
+}
+
+# Is word $1, a write target behind a variable or a substitution, plainly outside every work tree
+# of the repo (#748)? Only `$TMPDIR` (or `${TMPDIR}`) followed by plain path text with no `..`, in
+# a command whose whole text, every `$TMPDIR` taken out and quotes removed, holds only plain text
+# (so nothing in it is built at run time: no name, no command, no value), never names TMPDIR (`T""MPDIR=x` names it once quotes go) and runs no builtin that sets variables or
+# runs code by name (`declare`, `read`, `printf -v`, `.`, `trap` …), child shells' text included. A
+# fixed folder outside the repo before a variable isn't enough: the value can climb out of it with
+# a `..` the text never shows (`x=.; … /var/tmp/$x$x/…`). Each condition answers a bypass the
+# security reviews of #748 found; together they fail closed.
+variable_elsewhere() {
+  local w=$1 rest
+  [[ $w =~ ^\$(TMPDIR|\{TMPDIR\})(/[A-Za-z0-9_.,:@+=/-]*)?$ && $w != *..* ]] || return 1
+  local braced='${TMPDIR}' plain='$TMPDIR'
+  # A backslash-newline joins two lines into one word (`TMP\<newline>DIR=x`).
+  rest=${command//$'\\\n'/}
+  rest=${rest//"$braced"/}
+  rest=${rest//"$plain"/}
+  rest=${rest//[\"\'\\]/}
+  # Plain text only, by an allowlist: a glob, an extglob, a brace, `~` or another `$` can spell a
+  # name the text doesn't show (`ev?l`, `@(eval)`).
+  local plain_re='^[A-Za-z0-9_./=:,+%@<>&|;[:space:]-]*$'
+  [[ $rest =~ $plain_re && $rest != *TMPDIR* ]] || return 1
+  local setters='eval|declare|typeset|export|local|readonly|read|mapfile|readarray|source|trap|let'
+  setters+='|alias|enable|getopts|wait|builtin|command'
+  [[ ! $rest =~ (^|[^A-Za-z0-9_.-])($setters)([^A-Za-z0-9_.-]|$) ]] || return 1
+  [[ ! $rest =~ printf[[:space:]]+-v ]] || return 1
+  # `.` as a command: it sources a file.
+  local dot_re='(^|[;&|(!]|[[:space:]])\.([[:space:]]|$)'
+  [[ ! $rest =~ $dot_re ]]
 }
 
 # Refuse a write by $2 through glob pattern $1 (absolute) when the shell may expand it to a
@@ -335,6 +388,22 @@ stack_up_args() {
   [[ $flags =~ ^$route_flags$ && $flags != *..* ]]
 }
 
+# Set REPLY to text $1 with each `.github/scripts/factory-<name>` spelled `f@ctory-`, so it no
+# longer reads as scripts/factory, unless <name> (its file-name characters) could still become
+# route.mjs: empty or a start of it, as in `factory-'+'route.mjs`, `factory-rou*` or `factory-*`
+# (#748 review). Only then does the text rule leave the folder's name to factory-route.mjs's.
+mask_github_factory() {
+  local rest=$1 out='' name stem=.github/scripts/factory-
+  while [[ $rest == *"$stem"* ]]; do
+    out+=${rest%%"$stem"*}
+    rest=${rest#*"$stem"}
+    [[ $rest =~ ^[A-Za-z0-9_.-]* ]]
+    name=${BASH_REMATCH[0]}
+    if [[ route.mjs == "$name"* ]]; then out+=$stem; else out+=.github/scripts/f@ctory-; fi
+  done
+  REPLY=$out$rest
+}
+
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
 named_re='\.claude/(hooks|settings|agents|commands/factory)|scripts/factory|factory-route\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
@@ -360,7 +429,11 @@ case $tool in
       text=${text//\/\//\/}
       text=${text//\/.\//\/}
     done
-    if [[ $text =~ $named_re ]]; then
+    # `.github/scripts/factory-sweep.mjs` and its siblings are no protected path (#781's run).
+    # factory-route.mjs is still read in the unmasked text, and any other `scripts/factory`, a `..`
+    # back into it included, still counts.
+    mask_github_factory "$text"
+    if [[ $REPLY =~ $named_re || $text =~ factory-route\.mjs ]]; then
       named=${BASH_REMATCH[0]}
       # A substitution's output is a path or a command the hook can't read from the text.
       [[ $command == *'$('* || $command == *'`'* || $command == *'<('* || $command == *'>('* ]] &&

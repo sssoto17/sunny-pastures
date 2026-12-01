@@ -191,43 +191,54 @@ the runtime and go ahead either way, as the build tickets under #58.
   (silent in every other session, as under `factory.yml` until #715). The protected paths, in the
   repo and in any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
   `scripts/factory/**`, any `factory-route.mjs`, `.claude/hooks/**`, `.claude/agents/**`,
-  `.claude/settings.json`, `.claude/settings.local.json`, and a folder that holds any of them. It
-  refuses exactly (the hook's header is the full list):
+  `.claude/settings.json`, `.claude/settings.local.json`, and a folder that holds any of them
+  (`.github` and `.github/scripts` too, which hold `factory-route.mjs`; #748). It refuses exactly
+  (the hook's header is the full list):
   1. the file tools on a protected path, after symlinks and `..`;
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
-     `.claude/commands/factory`, `scripts/factory` or `factory-route.mjs` anywhere, unless every
-     simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`, `less`
-     with no options, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
-     `--output`, `--ext-diff`, `--textconv` or `--exec-path`, or a `scripts/factory/` script run by
-     its path; none through `env`, since `GIT_PAGER`, `LESSOPEN` and the like run commands), and
-     outright when such a command holds `$( … )`, backticks, `<( … )`, or an assignment or `env` in
-     any statement as the lexer reads it, keywords such as `then` included (#742 review:
-     interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
-     `git checkout`/`restore`, `eval`, `| bash` and the like); and any command with a `$'…'` string
-     holding a character escape (`\x68`, `\150`), which spells a path the text doesn't show (the
-     shared lexer reads `$'…'` with its `\'` escape, for both hooks); except exactly
-     `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain words, from the top
-     of a work tree of the repo, so a run records its steps (#766);
+     `.claude/commands/factory`, `scripts/factory` (but not in `.github/scripts/factory-sweep.mjs`
+     and its siblings) or `factory-route.mjs` anywhere, unless every simple command in it is a pure
+     read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`, `less` with no options, `rg` without
+     `--pre`, `git diff|log|show|status|blame` without `-c`, `--output`, `--ext-diff`, `--textconv`
+     or `--exec-path`, or a `scripts/factory/` script run by its path; none through `env`, since
+     `GIT_PAGER`, `LESSOPEN` and the like run commands), and outright when such a command holds
+     `$( … )`, backticks, `<( … )`, or an assignment or `env` in any statement as the lexer reads
+     it, keywords such as `then` included (#742 review: interpreters, `dd`, `awk`, `find -delete`,
+     `rsync`, `tar -C`, `curl -o`, `git checkout`/`restore`, `eval`, `| bash` and the like); and any
+     command with a `$'…'` string holding a character escape (`\x68`, `\150`), which spells a path
+     the text doesn't show (the shared lexer reads `$'…'` with its `\'` escape, for both hooks);
+     except exactly `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain
+     words, from the top of a work tree of the repo, so a run records its steps (#766);
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
-     have run, a brace pattern, a `**` glob, a glob that is or may match one, `sed -i` under xargs,
-     a hard link of a protected file (`check_link_source`, an optional callback the coordinator
-     guard doesn't define), and a write to any other hard-linked name of one.
+     have run, a target behind a variable or substitution (`D=.claude; rm $D/hooks/x`) unless it is
+     `$TMPDIR` followed by plain path characters with no `..`, when the command's text, quotes
+     removed and `$TMPDIR` taken out, holds only plain text (no other `$`, backtick, brace, glob,
+     `(`, `~` or `#`), never names `TMPDIR` and runs no builtin that sets variables or runs code by
+     name (`eval`, `declare`, `export`, `read`, `printf -v`, `.`, `trap` and the like) (#748; a
+     folder outside the repo before a variable isn't enough, since the value can climb out with a
+     `..` built from pieces), a brace pattern, a `**` glob, a glob that is or may match one,
+     `sed -i` under xargs, a hard link of a protected file (`check_link_source`, an optional
+     callback the coordinator guard doesn't define), and a write to any other hard-linked name of
+     one.
 
   It can't see a path built at run time when the command's text never names one (a script written in
   one call and run in the next, such as a file written with the Write tool under `apps/` and then
-  run; a variable set in an earlier call), a link the text doesn't name used by a program, git
-  commands that change protected files without naming them (`switch`, `merge`, `reset`, `stash pop`,
-  `git checkout <rev> -- .` or `-- .claude`, `git restore --source=<rev> .`), git config set in an
-  earlier call that a later read runs, and a recursive copy onto an existing hard link. The guard
-  catches slips; it is not the boundary. **Code-owner review of the PR is the real boundary**: every
-  change to these paths reaches the admin there, whatever a run did. Pattern: a **path denylist
-  guard** over a shared write detector, a callback seam (`check_writes` calls each hook's
-  `check_write`), so the coordinator guard and this one name only which paths they refuse.
-  Alternatives considered: `permissions.deny` rules in `.claude/settings.json` (they apply to every
-  session, not only a factory run, and match a shell write only by its command text); a copy of the
-  coordinator hook's write matching (two copies drift, `code-style.md`, "Shared logic"); and waiting
-  for ADR-0008's parser (the factory would run unguarded until it lands).
+  run; a variable set in an earlier call, `TMPDIR` included; `TMPDIR` set in the same call by a
+  means the text doesn't name; a variable path given to a write the shared detector doesn't see,
+  such as `dd of=`, `git rm`, `find -delete`, `rsync` or an interpreter), a link the text doesn't
+  name used by a program, git commands that change protected files without naming them (`switch`,
+  `merge`, `reset`, `stash pop`, `git checkout <rev> -- .` or `-- .claude`,
+  `git restore --source=<rev> .`), git config set in an earlier call that a later read runs, and a
+  recursive copy onto an existing hard link. The guard catches slips; it is not the boundary.
+  **Code-owner review of the PR is the real boundary**: every change to these paths reaches the
+  admin there, whatever a run did. Pattern: a **path denylist guard** over a shared write detector,
+  a callback seam (`check_writes` calls each hook's `check_write`), so the coordinator guard and
+  this one name only which paths they refuse. Alternatives considered: `permissions.deny` rules in
+  `.claude/settings.json` (they apply to every session, not only a factory run, and match a shell
+  write only by its command text); a copy of the coordinator hook's write matching (two copies
+  drift, `code-style.md`, "Shared logic"); and waiting for ADR-0008's parser (the factory would run
+  unguarded until it lands).
 
 - The metric: admin touches per merged factory PR.
 

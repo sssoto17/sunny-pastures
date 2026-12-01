@@ -229,6 +229,131 @@ bash_tool deny 'git diff --ext-diff -- .claude/hooks' '`git`'
 bash_tool deny 'git log -p --textconv -- .claude/settings.json' '`git`'
 bash_tool allow 'git log --format=%h -- .claude/hooks && grep -e a=b .claude/settings.json'
 
+# A write target behind a variable or a substitution whose text names no protected path (#748):
+# refused unless it is $TMPDIR followed by fixed text.
+bash_tool deny 'D=.claude; rm $D/hooks/x' 'behind a variable'
+bash_tool deny 'D=.claude; echo x > "$D/hooks/a"' 'behind a variable'
+bash_tool deny 'c=.claude && echo x > $c/hooks/a' 'behind a variable'
+bash_tool deny 'f=hooks; cp /tmp/x .claude/$f/a.sh' '`cp`'
+bash_tool deny 'echo x > apps/web/$f' 'behind a variable'
+bash_tool deny "echo x > $R/apps/\$f" 'behind a variable'
+bash_tool deny 'echo x > "$(echo .cl)aude/settings.json"' 'behind a variable'
+bash_tool deny 'touch `printf .claude`/hooks/x' 'behind a variable'
+bash_tool deny 'echo x > ${D}' 'behind a variable'
+bash_tool deny 'T=.claude; TMPDIR=$T; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'export TMPDIR=.claude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'echo x > "$TMPDIR/../x"' 'behind a variable'
+bash_tool deny 'echo x > ${TMPDIR:-.claude}/hooks/a' 'behind a variable'
+bash_tool deny 'echo x > /$f' 'behind a variable'
+bash_tool deny "echo x > $work/\$f" 'behind a variable'
+bash_tool deny "echo x > $work/wt-out/\$f" 'behind a variable'
+bash_tool deny 'f=../../x; echo x > /var/tmp/$f' 'behind a variable'
+bash_tool deny 'f=../x; echo x > "$TMPDIR/$f"' 'behind a variable'
+bash_tool deny 'echo x > /tmp/factory-$f.log' 'behind a variable'
+# Only $TMPDIR followed by fixed text passes: a variable after a folder outside the repo can climb
+# out of it with a `..` built from pieces (#748 security review).
+bash_tool deny 'x=.; echo x > /var/tmp/$x$x/x' 'behind a variable'
+bash_tool deny 'f=.; echo x > "$TMPDIR/$f$f/x"' 'behind a variable'
+bash_tool deny 'echo x > "$TMPDIR/$f"' 'behind a variable'
+bash_tool deny 'f=605; echo x > "$TMPDIR/plan-$f.md"' 'behind a variable'
+bash_tool deny 'echo x > /var/tmp/factory-$f.log' 'behind a variable'
+bash_tool deny "echo x > $work/scratch/\$f.md" 'behind a variable'
+bash_tool deny 'for f in a b; do echo "$f" > /var/tmp/out-$f; done' 'behind a variable'
+bash_tool deny 'echo x > "$TMPDIR/x$(echo y)"' 'behind a variable'
+bash_tool allow 'echo x > "$TMPDIR/x"'
+bash_tool allow 'echo x > ${TMPDIR}/plan/x.md'
+bash_tool allow 'cp apps/web/src/page.tsx "$TMPDIR/"'
+bash_tool deny 'f=605; echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-$f.md"' 'behind a variable'
+bash_tool allow 'echo x > "$TMPDIR/plan-605.md" && cat "$TMPDIR/plan-605.md"'
+bash_tool allow 'echo x > /var/tmp/factory-605.log'
+# After a leading variable the guard expands (#748 spec review).
+bash_tool deny 'D=.claude; echo x > $PWD/$D/hooks/a' 'behind a variable'
+bash_tool deny 'D=.claude; echo x > "$CLAUDE_PROJECT_DIR/$D/hooks/a"' 'behind a variable'
+bash_tool deny 'D=hooks; echo x > ${PWD}/.claude/$D/a' 'a redirect'
+bash_tool deny "D=.claude; rm -r \$HOME/../..$R/\$D" 'behind a variable'
+bash_tool deny "D=.claude; rm -r \$PWD/\$D" 'behind a variable'
+bash_tool deny 'echo x > ~/$f' 'behind a variable'
+bash_tool deny 'echo x > $HOME/notes-$f.md' 'behind a variable'
+bash_tool allow 'echo x > $HOME/notes.md'
+# `eval` can set TMPDIR from pieces the text doesn't show (#748 standards review).
+bash_tool deny 'eval TMP""DIR=.cl""aude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'x=/; d=$x..$x..; echo x > "$TMPDIR$d/x"' 'behind a variable'
+# A brace, a glob or a quoted name could still spell `..` or set TMPDIR (#748 security review).
+bash_tool deny 'echo x > $TMPDIR/{.,.}./x' 'behind a variable'
+bash_tool deny 'echo x > $TMPDIR/.?/x' 'behind a variable'
+bash_tool deny 'T""MPDIR=.claude; echo x > "$TMPDIR/hooks/a"' 'behind a variable'
+bash_tool deny 'TMP\DIR=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'x=TMP; declare "${x}DIR=.claude"; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'read -r TMP"DIR" < /tmp/x; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'printf -v "TMP""DIR" .claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool allow 'printf x > "$TMPDIR/plan-605.md"'
+# Nor in a command with anything else built at run time (another `$`, a backtick, a brace), or a
+# builtin that sets variables or runs code by name, child shells' text included, wherever it
+# stands (a loop runs a later statement first; #748 security reviews).
+bash_tool deny 'c=decl; ${c}are TMP=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'for i in 1 2; do echo x > $TMPDIR/hooks/a; $c TMP=1; done' 'behind a variable'
+bash_tool deny '`echo decl`are TMP=x; echo x > $TMPDIR/a' 'behind a variable'
+bash_tool deny '{dec,}lare TMP{DIR,}=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'echo $"x" > $TMPDIR/a' 'behind a variable'
+bash_tool deny '. /tmp/set-tmpdir.sh; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'trap : EXIT; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny "bash -c 'source /tmp/x; echo x > \$TMPDIR/hooks/a'" 'behind a variable'
+bash_tool deny "sh -c 'export TMP\"DIR\"=.claude'; echo x > \$TMPDIR/a" 'behind a variable'
+bash_tool deny $'TMP\\\nDIR=.claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'ev?l TMP=1; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'ls apps/*.ts > "$TMPDIR/ls.txt"' 'behind a variable'
+bash_tool deny 'shopt -s extglob; @(eval) TMP=1; echo x > $TMPDIR/hooks/a' 'behind a variable'
+bash_tool deny 'echo x > $TMPDIR/a # (note)' 'behind a variable'
+bash_tool allow 'pnpm test 2>&1 | tail -5 > "$TMPDIR/tail.txt"'
+bash_tool allow 'x=1; echo x > $TMPDIR/a'
+bash_tool allow 'pnpm test > "$TMPDIR/test.log" 2>&1'
+bash_tool allow 'ls ./apps > "$TMPDIR/ls.txt"'
+# A `..` elsewhere in the command is no part of the target: it passes.
+bash_tool allow 'git log origin/main..HEAD > "$TMPDIR/log.txt"'
+bash_tool allow 'echo x > "$TMPDIR/x"; ls ..'
+# Outside a factory run: silent.
+bash_tool allow 'D=.claude; rm $D/hooks/x' '' "$R" CLAUDE_CODE_REMOTE=true
+
+# The folders that hold factory-route.mjs: .github and .github/scripts (#748). Other files in
+# .github/scripts stay writable.
+bash_tool deny 'rm -r .github/scripts' '`rm`'
+bash_tool deny 'rm -rf .github' '`rm`'
+bash_tool deny 'mv .github/scripts /tmp/s' '`mv`'
+bash_tool deny 'mv .github /tmp/g' '`mv`'
+bash_tool deny 'cp -r /tmp/scripts .github/' '`cp`'
+bash_tool deny 'cp -r /tmp/github .github' '`cp`'
+bash_tool deny 'rm .github/scripts/*.mjs' '`rm`'
+bash_tool deny 'ln -s /tmp/x .github/scripts' '`ln`'
+bash_tool allow 'echo x > .github/scripts/new-check.mjs'
+bash_tool allow 'sed -i s/a/b/ .github/scripts/diff-notes.md'
+bash_tool allow 'rm .github/scripts/old.mjs'
+bash_tool allow 'cp /tmp/x .github/scripts/x.mjs'
+bash_tool allow 'mkdir -p .github/workflows && echo x > .github/workflows/new.yml'
+file_tool allow Write "$R/.github/scripts/new-check.mjs"
+file_tool allow Edit "$R/.github/labeler.yml"
+
+# `scripts/factory` names the folder only as a whole name: .github/scripts/factory-*.{sh,mjs} are
+# other files (#781's run had reads of them refused).
+bash_tool deny 'rm scripts/factory/finish.sh' '`rm`'
+bash_tool deny "python3 -c 'open(\"scripts/factory\", \"w\")'" '`python3`'
+bash_tool deny 'node -e 1 # ./scripts/factory/x' '`node`'
+# Only .github/scripts/factory-… is let off: a `..` back into scripts/factory is still named
+# (#748 security review).
+bash_tool deny "python3 -c 'open(\"scripts/factory-x/../factory/finish.sh\", \"w\")'" '`python3`'
+bash_tool deny "python3 -c 'open(\"apps/scripts/factory-x/../../../scripts/factory/a\", \"w\")'" '`python3`'
+bash_tool deny "python3 -c 'open(\".github/scripts/factory-x/../../../scripts/factory/a\", \"w\")'" '`python3`'
+bash_tool deny "python3 -c 'open(\".github/scripts/factory-route.mjs\", \"w\")'" '`python3`'
+# The route's name in pieces or a pattern still counts (#748 standards review).
+bash_tool deny "python3 -c \"open('.github/scripts/factory-rou'+'te.mjs','w')\"" '`python3`'
+bash_tool deny "python3 -c \"import glob; open(glob.glob('.github/scripts/factory-route.mj?')[0],'w')\"" '`python3`'
+bash_tool deny "python3 -c \"import glob; open(glob.glob('.github/scripts/factory-*')[0],'w')\"" '`python3`'
+bash_tool deny "python3 -c \"open('.github/scripts/factory-'+'route.mjs','w')\"" '`python3`'
+bash_tool allow "sed -n '1p' .github/scripts/factory-rules.mjs"
+bash_tool allow "sed -n '1p' .github/scripts/factory-sweep-gather.sh"
+bash_tool allow 'git diff -- .github/scripts/factory-sweep.mjs'
+bash_tool allow 'pnpm vitest run .github/scripts/tests/factory-sweep.test.mjs'
+bash_tool allow 'echo x > .github/scripts/factory-notes.md'
+
 # --- any command whose text names a protected path, unless a pure read (#742 review) ----------
 # The ways around a write list the review found; each is refused by the text rule.
 bash_tool deny 'git checkout -- .claude/hooks/factory-stop-check.mjs' '`git`'
