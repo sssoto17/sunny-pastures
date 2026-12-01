@@ -34,7 +34,7 @@ cat >"$work/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
 dir=$(dirname "$0")/..
 printf '%s\n' "$*" >>"$dir/calls"
-jqp="" key="" head="" pr=""
+jqp="" key="" head="" rest_head="" pr=""
 args=("$@")
 for ((i = 0; i < $#; i++)); do
   [[ ${args[i]} == --jq ]] && jqp=${args[i + 1]}
@@ -51,6 +51,13 @@ case "$*" in
   "run list --repo "*" --branch "* | "run list --repo "*" --workflow "*) key=runs ;;
   "run view "*" --json jobs"*) key=jobs ;;
   "run view "*" --log") cat "$dir/fx/log"; exit 0 ;;
+  # REST pulls (#375): a PR opens as the next number from 71; a list filters on head=<owner>:<branch>.
+  "api -X POST repos/sssoto17/sunny-pastures/pulls -f "*)
+    n=$(($(grep -c '^api -X POST repos/sssoto17/sunny-pastures/pulls -f ' "$dir/calls") + 70))
+    echo "https://github.com/sssoto17/sunny-pastures/pull/$n"; exit 0 ;;
+  "api repos/sssoto17/sunny-pastures/pulls?"*)
+    key=pulls; [[ $2 == *head=* ]] && { rest_head=${2#*head=}; rest_head=${rest_head%%&*}; } ;;
+  "api -X POST repos/"*"/labels "* | "api -X PATCH repos/"*"/pulls/"*) exit 0 ;;
   "api repos/"*"/pulls/"*"/reviews"*)
     n=${2#repos/*/pulls/}; n=${n%%/*}; key=reviews; [[ -f $dir/fx/reviews-$n.json ]] && key=reviews-$n ;;
   "api repos/sssoto17/sunny-pastures --jq .allow_auto_merge")
@@ -65,13 +72,14 @@ case "$*" in
   "run list --repo "*" --commit "*) key=commit-runs ;;
   "api repos/"*"/git/ref/"*)
     ref=${2#repos/*/git/ref/}; grep -qxF "$ref" "$dir/fx/refs" 2>/dev/null; exit ;;
-  "pr create "*) n=$(($(grep -c '^pr create' "$dir/calls") + 70)); echo "https://github.com/sssoto17/sunny-pastures/pull/$n"; exit 0 ;;
-  "pr close "* | "api -X DELETE "* | "workflow run "*) exit 0 ;;
+  "api -X DELETE "* | "workflow run "*) exit 0 ;;
   *) echo "fake: unexpected gh call: $*" >&2; exit 99 ;;
 esac
 fx=$(cat "$dir/fx/$key.json")
 # --head filters PRs on GitHub's side; here against a fixture PR's headRefName.
 [[ -n $head ]] && fx=$(jq --arg h "$head" 'map(select(.headRefName == $h))' <<<"$fx")
+# REST's head=<owner>:<branch> matches a PR's head.label, so a fork's PR never matches ours.
+[[ -n $rest_head ]] && fx=$(jq --arg h "$rest_head" 'map(select(.head.label == $h))' <<<"$fx")
 if [[ -n $jqp ]]; then jq -r "$jqp" <<<"$fx"; else printf '%s\n' "$fx"; fi
 FAKE
 chmod +x "$work/bin/gh"
@@ -94,6 +102,7 @@ reset() {
   mkdir -p "$work/fx"
   printf 'X-Oauth-Scopes: gist, read:org, repo, workflow\r\n' >"$work/fx/scopes"
   echo '[]' >"$work/fx/reviews.json"
+  echo '[]' >"$work/fx/pulls.json"
   echo '[{"type":"pull_request","parameters":{"required_review_thread_resolution":true,
     "required_approving_review_count":1,"dismiss_stale_reviews_on_push":true}}]' >"$work/fx/rules.json"
   git init -q --bare "$work/origin.git"
@@ -287,7 +296,7 @@ for issue in 101 102; do
     test -z "$(git -C "$work/origin.git" for-each-ref refs/heads/throwaway)"
   assert "expected no foreign URL printed ($issue)" lacks "$out$err" "$work/other.git"
   assert "expected no GitHub URL printed ($issue)" lacks "$out$err" "github.com/sssoto17"
-  assert "expected no PR opened ($issue)" lacks "$calls" "pr create"
+  assert "expected no PR opened ($issue)" lacks "$calls" "/pulls "
   assert "expected no leftover worktree ($issue)" test "$(git -C "$work/clone" worktree list | grep -c .)" -eq 1
 done
 
@@ -309,13 +318,13 @@ assert "expected the 101 workflow pushed" \
 # --- start 101 and 102 push only: no PR from the admin's gh ----------------------------------
 reset
 run start 101
-assert "expected no PR opened by start 101" lacks "$calls" "pr create"
+assert "expected no PR opened by start 101" lacks "$calls" "/pulls "
 
 # --- start 102: its own branch and workflow ----------------------------------------------------
 reset
 run start 102
 expect_code 0
-assert "expected no PR opened by start 102" lacks "$calls" "pr create"
+assert "expected no PR opened by start 102" lacks "$calls" "/pulls "
 assert "expected the 102 workflow pushed" \
   git -C "$work/origin.git" cat-file -e throwaway/102-project:.github/workflows/check-102-project.yml
 
@@ -420,15 +429,23 @@ assert "expected the fallback named" contains "$out" "ci-project.sh --fine-grain
 assert "expected the stop rule" contains "$out" "Bring the alternatives back to the admin"
 assert "expected repo only as a never" contains "$out" "Never widen a classic token to the repo scope"
 
-pr101='{"number":42,"headRefName":"throwaway/101-factory-pr","isCrossRepository":false}' # #101's PR, open in the cleanup tests
+rest_prs() { # number:branch[:owner]...: fx/pulls.json, each open PR as REST lists it (#375)
+  local p n b o out=""
+  for p in "$@"; do
+    IFS=: read -r n b o <<<"$p"
+    out+="{\"number\":$n,\"head\":{\"label\":\"${o:-sssoto17}:$b\",\"ref\":\"$b\"}},"
+  done
+  echo "[${out%,}]" >"$work/fx/pulls.json"
+}
+pr101=42:throwaway/101-factory-pr # #101's PR, open in the cleanup tests
 
 # --- cleanup 101: closes the PR unmerged, deletes the three branches ---------------------------
 reset
-echo "[$pr101]" >"$work/fx/prs.json"
+rest_prs "$pr101"
 printf '%s\n' heads/throwaway/101-identities heads/throwaway/101-factory-pr >"$work/fx/refs"
 run cleanup 101
 expect_code 0
-assert "expected the PR closed" contains "$calls" "pr close 42 --repo sssoto17/sunny-pastures"
+assert "expected the PR closed" contains "$calls" "api -X PATCH repos/sssoto17/sunny-pastures/pulls/42 --silent -f state=closed"
 assert "expected no merge" lacks "$calls" "pr merge"
 assert "expected the check branch deleted" contains "$calls" "api -X DELETE repos/sssoto17/sunny-pastures/git/refs/heads/throwaway/101-identities"
 assert "expected the PR branch deleted" contains "$calls" "git/refs/heads/throwaway/101-factory-pr"
@@ -446,38 +463,42 @@ all_branches() {
 }
 # A fork's PR with the same head name, newer: never ours to close.
 reset
-echo "[{\"number\":43,\"headRefName\":\"throwaway/101-factory-pr\",\"isCrossRepository\":true}, $pr101]" \
-  >"$work/fx/prs.json"
+rest_prs 43:throwaway/101-factory-pr:someone "$pr101"
 all_branches
 run cleanup 101
 expect_code 0
-assert "expected the PR looked up by its head" contains "$calls" "pr list --repo sssoto17/sunny-pastures --head throwaway/101-factory-pr --state open"
-assert "expected our PR closed with a comment" contains "$calls" "pr close 42 --repo sssoto17/sunny-pastures --comment"
-assert "expected a fork's PR with the same head name left alone" lacks "$calls" "pr close 43"
+assert "expected the PR looked up over REST by owner and branch" \
+  contains "$calls" "api repos/sssoto17/sunny-pastures/pulls?state=open&head=sssoto17:throwaway/101-factory-pr"
+assert "expected our PR commented on" \
+  contains "$calls" "api -X POST repos/sssoto17/sunny-pastures/issues/42/comments --silent -f body=Throwaway for #101's checks: closed unmerged."
+assert "expected the comment before the close" \
+  test "$(grep -n 'issues/42/comments' <<<"$calls" | cut -d: -f1)" -lt "$(grep -n 'PATCH .*pulls/42 ' <<<"$calls" | cut -d: -f1)"
+assert "expected a fork's PR with the same head name left alone" lacks "$calls" "/43"
 assert "expected the PR closed before any branch is deleted" \
-  test "$(grep -n 'pr close' <<<"$calls" | cut -d: -f1)" -lt "$(grep -n 'DELETE' <<<"$calls" | head -n1 | cut -d: -f1)"
+  test "$(grep -n 'PATCH' <<<"$calls" | cut -d: -f1)" -lt "$(grep -n 'DELETE' <<<"$calls" | head -n1 | cut -d: -f1)"
+assert "expected no GraphQL pr call" test "$(grep -c '^pr ' <<<"$calls")" -eq 0
 assert "expected the closed PR reported" contains "$out" "closed PR #42 unmerged"
 assert "expected 102's branch left alone" lacks "$calls" "throwaway/102-project"
 
 # No PR (closed already): still deletes the branches.
 reset
-echo '[]' >"$work/fx/prs.json"
+rest_prs
 all_branches
 run cleanup 101
 expect_code 0
-assert "expected no PR closed" lacks "$calls" "pr close"
+assert "expected no PR closed" lacks "$calls" "PATCH"
 assert "expected the three branches deleted" test "$(grep -c 'api -X DELETE' <<<"$calls")" -eq 3
 
 # cleanup 102 likewise deletes only throwaway/102-project.
 reset
-echo "[$pr101]" >"$work/fx/prs.json"
+rest_prs "$pr101"
 all_branches
 run cleanup 102
 expect_code 0
 assert "expected 102's branch deleted" contains "$calls" "git/refs/heads/throwaway/102-project"
 assert "expected one deletion only" test "$(grep -c 'api -X DELETE' <<<"$calls")" -eq 1
-assert "expected #101's PR left open" lacks "$calls" "pr close"
-assert "expected no PR looked up" lacks "$calls" "pr list"
+assert "expected #101's PR left open" lacks "$calls" "PATCH"
+assert "expected no PR looked up" lacks "$calls" "/pulls?"
 
 # === #68: the reviewer App's tests (a)-(f) ======================================================
 for args in "push 68" "push 68 b" "push 101 a" "resolve 101" "start 68 a" "results 68 a"; do
@@ -492,7 +513,8 @@ done
 reset
 run start 68
 expect_code 0
-assert "expected the PRs opened with the setting off" test "$(grep -c '^pr create' <<<"$calls")" -eq 4
+assert "expected the PRs opened with the setting off" \
+  test "$(grep -c '^api -X POST repos/sssoto17/sunny-pastures/pulls -f ' <<<"$calls")" -eq 4
 assert "expected the next step named" contains "$out" "once (a) reads APPROVED"
 assert "expected the setting never changed" lacks "$calls" "PATCH"
 
@@ -504,7 +526,7 @@ run start 68
 expect_code 2
 assert "expected main's rules named" contains "$err" "main's rules lack thread resolution"
 assert "expected nothing pushed" test -z "$(git -C "$work/origin.git" for-each-ref refs/heads/throwaway)"
-assert "expected no PR opened" lacks "$calls" "pr create"
+assert "expected no PR opened" lacks "$calls" "/pulls "
 
 # --- start 68: one branch and one draft PR per test, held, then marked ready -------------------
 reset
@@ -519,13 +541,14 @@ for l in a c e f; do
   assert "expected $b pushed" git -C "$work/origin.git" show-ref -q --verify "refs/heads/$b"
   assert "expected only ${!want} changed on $b" \
     test "$(git -C "$work/origin.git" diff --name-only main "$b")" == "${!want}"
-  assert "expected a PR from $b onto main, as a draft" contains "$calls" "--base main --head $b --draft"
-  assert "expected the title of ($l)" contains "$calls" "--title THROWAWAY #68 ($l):"
+  assert "expected a PR from $b onto main, as a draft, over REST" \
+    contains "$calls" "api -X POST repos/sssoto17/sunny-pastures/pulls -f base=main -f head=$b -F draft=true"
+  assert "expected the title of ($l)" contains "$calls" "-f title=THROWAWAY #68 ($l):"
 done
 assert "expected never merge in the body" contains "$calls" "**Never merge**"
 assert "expected the PR linked to #68" contains "$calls" "Part of #68"
 assert "expected the body to say it's a throwaway test PR" contains "$calls" "a throwaway test PR for #68 step 4"
-assert "expected no label when throwaway doesn't exist" lacks "$calls" "--label"
+assert "expected no label when throwaway doesn't exist" lacks "$calls" "/labels "
 assert "expected a one-line change in AGENTS.md" \
   test "$(git -C "$work/origin.git" diff --numstat main throwaway/68-f | cut -f1,2)" == $'1\t1'
 assert "expected one added comment line in the content" \
@@ -556,13 +579,16 @@ assert "expected no merge" lacks "$calls" "pr merge"
 run start 68
 expect_code 2
 assert "expected the cleanup hint" contains "$err" "cleanup 68 first"
-assert "expected no PR opened" lacks "$calls" "pr create"
+assert "expected no PR opened" lacks "$calls" "/pulls "
 
 # An existing throwaway label is added; a wrong origin is refused.
 reset
 : >"$work/fx/label"
 run start 68
-assert "expected the existing label added" contains "$calls" "--draft --label throwaway --title"
+assert "expected the existing label added to each PR" \
+  test "$(grep -c '^api -X POST repos/sssoto17/sunny-pastures/issues/7[1-4]/labels --silent -f labels\[\]=throwaway$' <<<"$calls")" -eq 4
+assert "expected (a) labelled before it is ready" \
+  test "$(grep -n 'issues/71/labels' <<<"$calls" | cut -d: -f1)" -lt "$(grep -n 'pr ready 71' <<<"$calls" | cut -d: -f1)"
 reset
 git -C "$work/clone" remote set-url origin "https://x-access-token:FAKE_SECRET_68@github.com/sssoto17/sunny-pastures.git"
 run start 68
@@ -574,7 +600,7 @@ assert "expected nothing pushed" test -z "$(git -C "$work/origin.git" for-each-r
 # --- push 68 a (test d) and push 68 e: one more commit each ------------------------------------
 reset
 run start 68
-echo '[{"number":71,"headRefName":"throwaway/68-a","isCrossRepository":false}]' >"$work/fx/prs.json"
+rest_prs 71:throwaway/68-a
 echo '{"reviewDecision":"REVIEW_REQUIRED"}' >"$work/fx/view-71.json"
 export CI_CHECK_WAIT_SECONDS=0
 # (b) runs on the fresh approval after this push: refused while allow_auto_merge is off.
@@ -610,14 +636,14 @@ assert "expected no decision read for (e)" lacks "$out" "reviewDecision"
 # workflow_dispatch, which needs actions: write: the admin's gh has it, a lane's token doesn't.
 wf68="$src/../../.github/workflows/check-68-factory-resolve.yml"
 reset
-echo '[{"number":73,"headRefName":"throwaway/68-e","isCrossRepository":false}]' >"$work/fx/prs.json"
+rest_prs 73:throwaway/68-e
 run resolve 68
 expect_code 0
 assert "expected main's workflow dispatched on main" \
   contains "$calls" "workflow run check-68-factory-resolve.yml --repo sssoto17/sunny-pastures --ref main"
-assert "expected (e)'s PR looked up first" contains "$calls" "--head throwaway/68-e --state open"
+assert "expected (e)'s PR looked up first" contains "$calls" "pulls?state=open&head=sssoto17:throwaway/68-e"
 assert "expected no branch pushed" test -z "$(git -C "$work/origin.git" branch --list 'throwaway/*')"
-assert "expected no PR opened" lacks "$calls" "pr create"
+assert "expected no PR opened" lacks "$calls" "/pulls "
 assert "expected how to follow the run" contains "$out" "gh run list --repo sssoto17/sunny-pastures --workflow check-68-factory-resolve.yml"
 assert "expected the draft gone from scripts/setup/workflows" test ! -e "$src/workflows/check-68-factory-resolve.yml"
 assert "expected the workflow on main" test -f "$wf68"
@@ -632,7 +658,7 @@ assert "expected it to fail unless the reviewer reopened the thread" \
 
 # No open (e) PR: refused before anything is dispatched.
 reset
-echo '[]' >"$work/fx/prs.json"
+rest_prs 73:throwaway/68-e:someone # a fork's (e): not ours
 run resolve 68
 expect_code 2
 assert "expected the reason" contains "$err" "run start 68 first"
@@ -661,7 +687,6 @@ fx_threads() { # pr [resolved resolvedBy]: the admin's hold thread, and the App'
 }
 row() { contains "$out" "| ($1) $2 | $3 |"; }
 reset
-echo '[]' >"$work/fx/prs.json"
 echo '[]' >"$work/fx/runs.json"
 run results 68
 expect_code 0
@@ -670,12 +695,7 @@ assert "expected nine test rows" test "$(grep -c '^| (' <<<"$out")" -eq 9
 
 # Everything passed: (a) approved after (d)'s push, auto-merge by the App, (c) blocked, (e)'s
 # thread resolved by the admin after the factory's run, (f) blocked.
-cat >"$work/fx/prs.json" <<'J'
-[{"number":71,"headRefName":"throwaway/68-a","isCrossRepository":false},
- {"number":72,"headRefName":"throwaway/68-c","isCrossRepository":false},
- {"number":73,"headRefName":"throwaway/68-e","isCrossRepository":false},
- {"number":74,"headRefName":"throwaway/68-f","isCrossRepository":false}]
-J
+rest_prs 71:throwaway/68-a 72:throwaway/68-c 73:throwaway/68-e 74:throwaway/68-f
 fx_view 71 APPROVED BLOCKED '{"enabledBy":{"login":"sunny-reviewer"},"mergeMethod":"SQUASH","authorEmail":"x@example.com"}' 2
 fx_reviews 71 DISMISSED:h0 APPROVED:h71
 fx_threads 71
@@ -774,7 +794,11 @@ printf 'heads/throwaway/68-%s\n' a c e f >"$work/fx/refs"
 echo true >"$work/fx/auto"
 run cleanup 68
 expect_code 0
-for pr in 71 72 73 74; do assert "expected PR #$pr closed" contains "$calls" "pr close $pr --repo sssoto17/sunny-pastures --comment"; done
+for pr in 71 72 73 74; do
+  assert "expected PR #$pr commented on" \
+    contains "$calls" "api -X POST repos/sssoto17/sunny-pastures/issues/$pr/comments --silent -f body=Throwaway for #68's reviewer tests: closed unmerged."
+  assert "expected PR #$pr closed" contains "$calls" "api -X PATCH repos/sssoto17/sunny-pastures/pulls/$pr --silent -f state=closed"
+done
 for l in a c e f; do
   assert "expected throwaway/68-$l deleted" contains "$calls" "DELETE repos/sssoto17/sunny-pastures/git/refs/heads/throwaway/68-$l"
 done

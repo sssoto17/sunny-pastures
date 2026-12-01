@@ -37,7 +37,9 @@ usage: scripts/setup/ci-check.sh start|results|cleanup 101|102|68
                App resolves (e)'s escalation thread, pushes, and reads the reviewer's answer
   results N    print the latest run of N's workflow as Markdown, for a comment on issue N:
                  scripts/setup/ci-check.sh results 101 > .scratch/101-results.md
-               then read it and post it: gh issue comment 101 --body-file .scratch/101-results.md
+               then read it and post it:
+                 gh api repos/sssoto17/sunny-pastures/issues/101/comments --silent \
+                   -F body=@.scratch/101-results.md
   cleanup N    close N's throwaway PRs unmerged (101, 68) and delete N's throwaway branches
                (asks first); for 68, says whether to turn allow_auto_merge back off
 
@@ -56,6 +58,18 @@ EOF
 die() { # code message
   printf 'ci-check: %s\n' "$2" >&2
   exit "$1"
+}
+
+# The PR calls go over REST where REST has the operation (#375; docs/agents/github-rest.md lists
+# the ones left on GraphQL: gh pr ready, reviewDecision and review threads).
+our_pr() { # branch state: the number of our newest PR from that branch, or nothing
+  # head=<owner>:<branch> matches only a branch in the owner's repo, so a fork's PR with the same
+  # branch name never does.
+  gh api "repos/$REPO/pulls?state=$2&head=${REPO%%/*}:$1" --jq '.[0].number // empty'
+}
+close_pr() { # number comment: comment on the PR, then close it unmerged (what gh pr close --comment does)
+  gh api -X POST "repos/$REPO/issues/$1/comments" --silent -f body="$2" &&
+    gh api -X PATCH "repos/$REPO/pulls/$1" --silent -f state=closed
 }
 
 [[ ${1-} == -h || ${1-} == --help ]] && { usage; exit 0; }
@@ -213,12 +227,9 @@ cleanup() {
   [[ $reply =~ ^[Yy] ]] || die 2 "nothing changed"
   # The PR first, so it closes with the comment.
   if [[ -n $pr_head ]]; then
-    # --head matches the branch name only, so a fork's PR could match it too: only ours.
-    pr=$(gh pr list --repo "$REPO" --head "$pr_head" --state open --json number,isCrossRepository \
-      --jq 'map(select(.isCrossRepository | not)) | .[0].number // empty')
+    pr=$(our_pr "$pr_head" open) || die 1 "listing the PRs from $pr_head failed"
     if [[ -n $pr ]]; then
-      gh pr close "$pr" --repo "$REPO" --comment "Throwaway for #$issue's checks: closed unmerged." >/dev/null ||
-        die 1 "closing PR #$pr failed"
+      close_pr "$pr" "Throwaway for #$issue's checks: closed unmerged." || die 1 "closing PR #$pr failed"
       printf 'closed PR #%s unmerged\n' "$pr"
     fi
   fi

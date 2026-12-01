@@ -58,7 +58,7 @@ them.
 | 5 | `scripts/setup/ci-check.sh resolve 68` (once (e1) reads pass) | | up to 20 min, usually 3-5 | (e2) |
 | 6 | Resolve (e)'s `escalated:` thread in the PR's UI | yes | | |
 | 7 | `scripts/setup/ci-check.sh push 68 e` | | 2-3 min | (e3) |
-| 8 | `scripts/setup/ci-check.sh results 68 > .scratch/68-results.md`, add step 4's line, then `gh issue comment 68 --body-file .scratch/68-results.md` | | | all |
+| 8 | `scripts/setup/ci-check.sh results 68 > .scratch/68-results.md`, add step 4's line, then `gh api repos/sssoto17/sunny-pastures/issues/68/comments --silent -F body=@.scratch/68-results.md` | | | all |
 | 9 | `scripts/setup/ci-check.sh cleanup 68` | | | closes the PRs unmerged |
 | 10 | `gh api -X PATCH repos/sssoto17/sunny-pastures --silent -F allow_auto_merge=false`, unless Q16 holds | yes | | |
 
