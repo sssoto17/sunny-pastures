@@ -3,7 +3,10 @@
 // that expires soon turns red on that date with no code change. This scans those tests: in every
 // test case that passes a CI flag, each YYYY-MM-DD literal must already have passed when this check
 // was written (so it stays expired) or lie at FAR_FROM or later (so it never expires), and every
-// `row(`/`rowFor(` call must name its expiry, since a helper's default is out of sight.
+// `row(`/`rowFor(` call must name its expiry as a date literal or `FAR`, since a helper's default
+// or another constant is out of sight. Any value of either flag but "false", "0" or "" counts as CI,
+// as in the guard. Limits: it reads one case's own text, so a CI env or a fixture row built outside
+// the case, or by a helper other than row/rowFor, isn't seen; keep those in the case.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -13,8 +16,9 @@ const SELF = "floor-guard-clock.test.mjs";
 const PASSED_BEFORE = "2026-12-01"; // the day #830 found the date bomb
 const FAR_FROM = "2099-01-01";
 
-const CASE = /^\s*it(?:\.each\([\s\S]*?\))?\(/gm;
-const CI_FLAG = /\b(?:GITHUB_ACTIONS|CI): "true"/;
+const CASE = /^\s*(?:it|test)(?:\.(?:skip|only|concurrent|fails))*(?:\.each\([\s\S]*?\))?\(/gm;
+const CI_FLAG = /\b(?:GITHUB_ACTIONS|CI):\s*(?!\s|"(?:false|0|)")/;
+const EXPIRY = /^(?:(["'`])\d{4}-\d{2}-\d{2}\1|FAR)$/;
 
 // The arguments of a call whose "(" is at `open`, split at top-level commas; strings and template
 // literals are skipped, so their commas and brackets don't count.
@@ -51,7 +55,8 @@ export const clockProblems = (src) => {
 				problems.push(`${name}: ${date} can expire while the guard reads the real date`);
 		for (const m of body.matchAll(/\b(row|rowFor)\(/g)) {
 			const args = argsAt(body, m.index + m[1].length);
-			if (args[2] === undefined) problems.push(`${name}: ${m[1]}() without an expiry`);
+			if (!EXPIRY.test(args[2] ?? ""))
+				problems.push(`${name}: ${m[1]}() without a date or FAR as its expiry`);
 		}
 	});
 	return problems;
@@ -78,10 +83,15 @@ describe("floor-guard tests under CI don't depend on the real date (#830)", () =
 	it("under CI, waives", () => {
 		setup([rowFor("silenced-checker", "x", "2027-01-15")]);
 		guard({ CI: "true" });
+	});
+	test.concurrent("under Actions, from a constant", () => {
+		setup([row("E1", "x", SOON)]);
+		guard({ GITHUB_ACTIONS: "1" });
 	});`;
 		expect(clockProblems(bomb)).toEqual([
-			"under Actions, warns: row() without an expiry",
+			"under Actions, warns: row() without a date or FAR as its expiry",
 			"under CI, waives: 2027-01-15 can expire while the guard reads the real date",
+			"under Actions, from a constant: row() without a date or FAR as its expiry",
 		]);
 	});
 
@@ -93,7 +103,7 @@ describe("floor-guard tests under CI don't depend on the real date (#830)", () =
 	});
 	it.each([["a", 1]])("pinned %s", () => {
 		setup([row("E1", "x")], "2026-12-15");
-		guard({ FLOOR_GUARD_TODAY: "2026-11-10" });
+		guard({ FLOOR_GUARD_TODAY: "2026-11-10", GITHUB_ACTIONS: "false" });
 	});`;
 		expect(clockProblems(fine)).toEqual([]);
 	});
