@@ -12,6 +12,9 @@ const TODAY = { FLOOR_GUARD_TODAY: "2026-11-10" };
 const NONE = "| _none_ | | | | | |";
 const constraints = (rows) =>
 	`# Constraints\n\n## Floor\n\n- Secrets in source: blocked.\n\n## Exceptions\n\n| ID | Rule | Path | Reason | Owner | Expires |\n|---|---|---|---|---|---|\n${rows.join("\n") || NONE}\n`;
+// Under Actions the guard ignores FLOOR_GUARD_TODAY and reads the real date (#99), so a row a test
+// runs there must not expire on its own: it uses FAR, never a date near the project's (#830).
+const FAR = "2099-12-31";
 const row = (id, path, expires = "2026-11-30") =>
 	`| ${id} | silenced-checker | \`${path}\` | reason | Soto | ${expires} |`;
 
@@ -163,10 +166,8 @@ describe("spent Exceptions rows (#271)", () => {
 		expect(named(guard().out)).toEqual(["E2"]);
 	});
 
-	// Under Actions the guard reads the real date and ignores FLOOR_GUARD_TODAY (#99), so the row
-	// must outlive the clock: a fixed date expires and fails the test (#654).
 	it("under Actions, adds one warning annotation on the row and a job summary section", () => {
-		setup([row("E1", "packages/sim/src/a.ts", "2999-12-31")], ["packages/sim/src/a.ts"]);
+		setup([row("E1", "packages/sim/src/a.ts", FAR)], ["packages/sim/src/a.ts"]);
 		const summary = `${repo.dir}/summary.md`;
 		const r = guard({ ...TODAY, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary });
 		expect(r.code).toBe(0);
@@ -178,7 +179,7 @@ describe("spent Exceptions rows (#271)", () => {
 
 	it("keeps GitHub's 10 annotations when the change report fills them", () => {
 		const rules = Array.from({ length: 12 }, (_, i) => `- Rule ${i}: at least ${i + 1}.`);
-		const text = constraints([row("E1", "packages/sim/src/a.ts")]).replace(
+		const text = constraints([row("E1", "packages/sim/src/a.ts", FAR)]).replace(
 			"- Secrets in source: blocked.",
 			rules.join("\n"),
 		);
