@@ -34,12 +34,11 @@ cat >"$work/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
 dir=$(dirname "$0")/..
 printf '%s\n' "$*" >>"$dir/calls"
-jqp="" key="" head="" rest_head="" pr=""
+jqp="" key="" head="" rest_head=""
 args=("$@")
 for ((i = 0; i < $#; i++)); do
   [[ ${args[i]} == --jq ]] && jqp=${args[i + 1]}
   [[ ${args[i]} == --head ]] && head=${args[i + 1]}
-  [[ ${args[i]} == pr=* ]] && pr=${args[i]#pr=}
 done
 case "$*" in
   # Exit codes to answer with, one a call, from fx/auth (then 0): a passing failure, or a real one.
