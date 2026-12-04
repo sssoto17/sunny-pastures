@@ -4,8 +4,9 @@
 # approves on the code alone (#566): it approves when the verdict has no Required finding and none
 # of its earlier finding threads is still open, whoever opened the PR, escalated or not. The admin's
 # gate is `guard / code-owned` plus review:admin, never a withheld approval ("Solo-admin approvals",
-# #495). Escalation is a label: when a row of CONSTRAINTS.md "Escalation criteria" applies and the
-# PR doesn't carry review:admin, it adds the label, then one plain PR comment `escalated: <rows>`,
+# #495). A finding about the PR body alone (path `PR body`) is never Required (#825). Escalation
+# is a label: when a row of CONSTRAINTS.md "Escalation criteria" applies and the PR doesn't carry
+# review:admin, it adds the label, then one plain PR comment `escalated: <rows>`,
 # before it posts any review. No review thread, no finding and no withheld approval for a missed
 # row, and its escalation threads from before #566 are neither memory nor reopened. After an
 # approval it turns on auto-merge (squash) for the reviewed head, and when it doesn't approve it
@@ -145,6 +146,12 @@ path_rows=$(jq -rn --rawfile co "${CODEOWNERS:-.github/CODEOWNERS}" --slurpfile 
   | (if any($paths[]; . as $p | any($owned[]; . as $r | $p | test($r))) then "Code-owned path" else empty end),
     (if any($paths[]; test("^packages/sim/src/content/") and (test("/tests/") | not)) then "Content change" else empty end)')
 rows=$({ jq -r '.escalation_rows[]' "$v"; printf '%s\n' "$path_rows"; } | awk 'NF && !seen[$0]++' | paste -sd, - | sed 's/,/, /g')
+# A finding whose path is `PR body` is fixed by a body edit alone, which starts no new review
+# (review.yml has no `edited`), so it never blocks (#825): listed in the body, never a thread.
+body_only='(.path | ascii_downcase | gsub("^\\s+|\\s+$"; "")) == "pr body"'
+body_notes=$(jq -r ".findings[] | select($body_only) | \"- \" + .body" "$v")
+nbody=$(jq "[.findings[] | select($body_only)] | length" "$v")
+jq "del(.findings[] | select($body_only))" "$v" >"$v.tmp" && mv "$v.tmp" "$v"
 nfind=$(jq '.findings | length' "$v")
 
 threads
@@ -210,6 +217,7 @@ if [[ $event != APPROVE ]]; then
 fi
 body=$(jq -r .summary "$v")
 [[ -z $unplaced ]] || body+=$'\n\nRequired findings without a place in the diff:\n'"$unplaced"
+[[ -z $body_notes ]] || body+=$'\n\nOptional, PR body only (fix the body; no new review needed):\n'"$body_notes"
 ((still_open == 0)) || body+=$'\n\n'"$still_open earlier finding thread(s) still open."
 [[ -z $rows ]] || body+=$'\n\n'"Escalation rows (CONSTRAINTS.md): $rows. \`review:admin\` holds the PR."
 gh api -X POST "$r/pulls/$PR/reviews" --silent -f commit_id="$HEAD" -f event="$event" -f body="$body"
@@ -235,4 +243,4 @@ elif [[ $event == APPROVE ]]; then
   # Refused while allow_auto_merge is off (or the PR merges as it is): the approval stands.
   if [[ $auto_on == true ]] || set_auto enable 2>/dev/null; then auto=on; else auto=refused; fi
 fi
-echo "RESULT event=$event findings=$nfind still_open=$still_open escalated=$escalated label_added=$added auto_merge=$auto stack=${stack//[^0-9a-z]/%}"
+echo "RESULT event=$event findings=$nfind body_notes=$nbody still_open=$still_open escalated=$escalated label_added=$added auto_merge=$auto stack=${stack//[^0-9a-z]/%}"
