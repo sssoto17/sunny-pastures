@@ -163,8 +163,9 @@ function describeJobs(
 	const amounts = new Map<string, number>();
 	for (const job of jobs) {
 		const output = content.facilities[facility]?.recipes[job.recipe]?.output;
-		if (output !== undefined)
+		if (output !== undefined) {
 			amounts.set(output.good, (amounts.get(output.good) ?? 0) + output.amount);
+		}
 	}
 	return [...amounts].map(([good, amount]) => ({ at, kind, facility, good, amount }));
 }
