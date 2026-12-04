@@ -8,10 +8,12 @@
 # or, when one is unset or a <placeholder>, from SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.
 #
 # Pattern: the same .env reader as build:stack (scripts/lib/stack-env.sh), and the values travel
-# in the environment only, never in a command's arguments, which `ps` shows. It prints names, never
-# a value (CLAUDE.md, "Never print secret values"). Rejected: a `$VAR` line in apps/web/.env.local,
-# which @next/env expands before the root .env is loaded (#880), and loading the root .env from a
-# next.config, which would reach `next build` and `next start` too.
+# in the environment only, never in a command's arguments, which `ps` shows. This script prints
+# names, never a value (CLAUDE.md, "Never print secret values"). The dev server's own output isn't
+# masked, as build:stack masks the build's: `next dev` needs the terminal (colours, Ctrl+C), and
+# it logs no variable's value. Rejected: a `$VAR` line in apps/web/.env.local, which @next/env
+# expands before the root .env is loaded (#880), and loading the root .env from a next.config,
+# which would reach `next build` and `next start` too.
 # Tests: scripts/dev.test.sh
 set -uo pipefail
 
@@ -34,11 +36,10 @@ key_entry=$(first_set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_PUBLISHABLE_
 while IFS= read -r name; do
   value=$(read_env "$name")
   [[ -n $value ]] && export "$name=$value"
-done < <(tr -d '\r' <.env | sed -n -E 's/^([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' | sort -u)
+done < <(env_names)
 
 export NEXT_PUBLIC_SUPABASE_URL=${url_entry#*$'\t'}
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${key_entry#*$'\t'}
 
 echo "Starting the dev server with the variables in .env: NEXT_PUBLIC_SUPABASE_URL from ${url_entry%%$'\t'*}, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY from ${key_entry%%$'\t'*}. Open http://localhost:3000."
-unset name value url_entry key_entry
 exec pnpm --filter @sunny-pastures/web dev

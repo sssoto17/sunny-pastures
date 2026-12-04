@@ -15,7 +15,7 @@
 # Tests: scripts/build-for-stack.test.sh
 set -uo pipefail
 
-# read_env and first_set, shared with scripts/dev.sh (`pnpm dev`).
+# read_env and first_set, shared with scripts/dev.sh (`pnpm dev`, #880).
 # shellcheck source=scripts/lib/stack-env.sh
 . "$(dirname "$0")/lib/stack-env.sh"
 
