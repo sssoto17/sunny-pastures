@@ -38,6 +38,7 @@ flowchart LR
     api --> sims
     api --> db
     ui --> auth
+    api -- "verifies the player" --> auth
 ```
 
 - **`packages/sim`** holds the game rules: plain TypeScript with no dependencies, given the time and
@@ -68,8 +69,8 @@ is in progress and when each is due.
 - **pnpm**, the version pinned in `package.json`'s `packageManager`, through Corepack:
   `corepack enable`.
 - **Docker**, running, for the local Supabase stack.
-- **Supabase CLI 2.122.0**, the standalone binary. `pnpm supabase:check` (after the install below)
-  confirms the version.
+- **Supabase CLI**, the standalone binary, at the version `pnpm supabase:check` asks for (run it
+  after the install below; [`supabase/README.md`](supabase/README.md) has the details).
 
 ### Install
 
@@ -89,9 +90,10 @@ pnpm db:env     # writes the connection settings to .env, without printing them
 pnpm db:status  # lists the stack's URLs again, with every key hidden
 ```
 
-Use these wrappers rather than the Supabase CLI's own `start` and `status`, which print the local
-keys. To start again from an empty database, run `pnpm db:reset` and then `pnpm db:env`. Stopping
-the stack, ports and migrations are covered in [`supabase/README.md`](supabase/README.md).
+Use these wrappers rather than the Supabase CLI's own `start`, `status` and `db reset`, which can
+print the local keys. To start again from an empty database, run `pnpm db:reset` and then
+`pnpm db:env`. Stopping the stack, ports and migrations are covered in
+[`supabase/README.md`](supabase/README.md).
 
 ### Run the game
 
@@ -103,7 +105,7 @@ the dev server from the root like this:
 ```
 
 It loads the root `.env` into that one command and gives the browser the two public Supabase
-settings it needs; nothing is printed. Open <http://localhost:3000>: a new player is signed in and
+settings it needs; no value is printed. Open <http://localhost:3000>: a new player is signed in and
 gets a fresh farm. A single repo command for this is planned in
 [#880](https://github.com/sssoto17/sunny-pastures/issues/880).
 
@@ -115,7 +117,7 @@ it before committing, or `pnpm format:md` fails (also #880).
 ```bash
 pnpm check:fast        # typecheck, lint, formatting and the other quick guards
 pnpm test              # unit, UI and database tests, with coverage (needs the stack)
-pnpm test:acceptance   # builds the app and runs the black-box API tests against it
+pnpm test:acceptance   # builds the app and runs the black-box API tests (needs the stack)
 ```
 
 Which checks run at which stage, and what CI adds, is in [`CONSTRAINTS.md`](CONSTRAINTS.md),
@@ -123,14 +125,15 @@ Which checks run at which stage, and what CI adds, is in [`CONSTRAINTS.md`](CONS
 
 ## Repository map
 
-| Path                                    | What is there                                                        |
-| --------------------------------------- | -------------------------------------------------------------------- |
-| [`packages/sim`](packages/sim/)         | The game rules and content, shared by browser and server             |
-| [`apps/web`](apps/web/)                 | The Next.js app: UI, game API and persistence                        |
-| [`tests/acceptance`](tests/acceptance/) | Black-box tests of the game API over HTTP                            |
-| [`tools/`](tools/)                      | Python tools: the Locust load tests, and later the data analysis     |
-| [`supabase/`](supabase/)                | The local Supabase stack's config, migrations and wrapper script     |
-| [`docs/`](docs/)                        | Requirements, decision records, diagrams, spikes, reviews and retros |
+<!-- prettier-ignore -->
+| Path | What is there |
+|---|---|
+| [`packages/sim`](packages/sim/) | The game rules and content, shared by browser and server |
+| [`apps/web`](apps/web/) | The Next.js app: UI, game API and persistence |
+| [`tests/acceptance`](tests/acceptance/) | Black-box tests of the game API over HTTP |
+| [`tools/`](tools/) | Python tools: the Locust load tests, and later the data analysis |
+| [`supabase/`](supabase/) | The local Supabase stack's config, migrations and wrapper script |
+| [`docs/`](docs/) | Requirements, decision records, diagrams, spikes, reviews and retros |
 
 ## Read next
 
