@@ -159,6 +159,15 @@ describe("Meter", () => {
 		expect(meter.getAttribute("aria-valuemax")).toBe("50");
 	});
 
+	it("fills its track to the value's share of the maximum", () => {
+		render(<Meter label="Barn" value={30} max={50} />);
+
+		const fill = screen
+			.getByRole("meter", { name: "Barn" })
+			.querySelector<HTMLElement>("[data-meter-fill]");
+		expect(fill?.style.width).toBe("60%");
+	});
+
 	it("shows and announces its valueLabel in place of the percentage", () => {
 		render(<Meter label="Barn" value={30} max={50} valueLabel="30 of 50 goods" />);
 
