@@ -40,9 +40,12 @@ function layOutMap() {
 	);
 }
 
-/** Answers the lot's own `matches(":focus-visible")`, the one check its focus handler makes. */
+/** Answers the lot's `matches(":focus-visible")` with `answer`, and every other selector as jsdom. */
 function answerFocusVisible(lot: HTMLElement, answer: () => boolean) {
-	vi.spyOn(lot, "matches").mockImplementation(answer);
+	const matchesAsJsdom = Element.prototype.matches.bind(lot);
+	vi.spyOn(lot, "matches").mockImplementation((selector) =>
+		selector === ":focus-visible" ? answer() : matchesAsJsdom(selector),
+	);
 }
 
 function readScale(map: HTMLElement): number {
