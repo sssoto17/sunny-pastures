@@ -81,8 +81,8 @@ describe("IconButton", () => {
 	});
 });
 
-/** Three pulses of 1200 ms (ADR-0010). */
-const threeCyclesMs = 3600;
+/** Three pulses of 1600 ms, `--duration-cue` (ADR-0010; admin, 4 Dec, #611). */
+const threeCyclesMs = 4800;
 
 describe("Badge", () => {
 	it("shows its text with the neutral tone by default", () => {
@@ -159,6 +159,15 @@ describe("Meter", () => {
 		expect(meter.getAttribute("aria-valuemax")).toBe("50");
 	});
 
+	it("fills its track to the value's share of the maximum", () => {
+		render(<Meter label="Barn" value={30} max={50} />);
+
+		const fill = screen
+			.getByRole("meter", { name: "Barn" })
+			.querySelector<HTMLElement>("[data-meter-fill]");
+		expect(fill?.style.width).toBe("60%");
+	});
+
 	it("shows and announces its valueLabel in place of the percentage", () => {
 		render(<Meter label="Barn" value={30} max={50} valueLabel="30 of 50 goods" />);
 
@@ -195,6 +204,20 @@ describe("Dialog", () => {
 			await user.tab();
 			expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
 		}
+	});
+
+	it("asks to close from its close button, named for the dialog", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<Dialog title="Sell goods" isOpen onOpenChange={onOpenChange}>
+				<p>Three eggs.</p>
+			</Dialog>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Close Sell goods" }));
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 
 	it("asks to close on Escape", async () => {
