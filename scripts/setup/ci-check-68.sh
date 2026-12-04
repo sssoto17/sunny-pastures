@@ -61,12 +61,11 @@ t68_repo() {
   trap t68_tidy EXIT
 }
 t68_pr() { # letter [state]: the number of our PR from throwaway/68-<letter>, or nothing
-  gh pr list --repo "$REPO" --head "throwaway/68-$1" --state "${2:-all}" --json number,isCrossRepository \
-    --jq 'map(select(.isCrossRepository | not)) | .[0].number // empty'
+  our_pr "throwaway/68-$1" "${2:-all}"
 }
 
 start_68() {
-  local rules l b url pr label=()
+  local rules l b url pr label=no
   # The hold threads and tests (a), (c) and (d) rest on main's rules: check them, don't assume them.
   rules=$(gh api "repos/$REPO/rules/branches/main" --jq '[.[] | select(.type == "pull_request") | .parameters]
     | any(.required_review_thread_resolution) and any(.required_approving_review_count >= 1)
@@ -81,7 +80,7 @@ dismissal: a hold thread wouldn't hold, and (a)-(d) would read nothing. Nothing 
     fi
   done
   # Labels are never created here: only an existing `throwaway` label is added.
-  gh api "repos/$REPO/labels/throwaway" --silent >/dev/null 2>&1 && label=(--label throwaway)
+  gh api "repos/$REPO/labels/throwaway" --silent >/dev/null 2>&1 && label=yes
   for l in a c e f; do
     b=throwaway/68-$l
     t68_worktree origin/main "$l"
@@ -91,14 +90,18 @@ dismissal: a hold thread wouldn't hold, and (a)-(d) would read nothing. Nothing 
     git -C "$tmp/$l" push -q origin "HEAD:refs/heads/$b" || die 1 "git push of $b failed"
     # A draft first, so the hold thread is in place before the review starts (drafts aren't
     # reviewed); marking it ready starts the review.
-    url=$(gh pr create --repo "$REPO" --base main --head "$b" --draft "${label[@]}" \
-      --title "THROWAWAY #68 ($l): $(t68_what "$l")" \
-      --body "This is a throwaway test PR for #68 step 4: test ($l) of the reviewer App (ADR-0002, admin
+    url=$(gh api -X POST "repos/$REPO/pulls" -f base=main -f head="$b" -F draft=true \
+      -f title="THROWAWAY #68 ($l): $(t68_what "$l")" \
+      -f body="This is a throwaway test PR for #68 step 4: test ($l) of the reviewer App (ADR-0002, admin
 checklist step 12). Its change is a small sample made for that test, not part of #68's deliverables.
 Opened by \`scripts/setup/ci-check.sh start 68\`. **Never merge**: \`cleanup 68\` closes it unmerged.
 
-Part of #68") || die 1 "gh pr create for $b failed"
+Part of #68" --jq .html_url) || die 1 "opening the draft PR from $b failed"
     pr=${url##*/}
+    if [[ $label == yes ]]; then
+      gh api -X POST "repos/$REPO/issues/$pr/labels" --silent -f 'labels[]=throwaway' ||
+        die 1 "labelling PR #$pr failed: it stays a draft, so nothing reviews or merges it"
+    fi
     if [[ $l == a || $l == c ]]; then
       gh api -X POST "repos/$REPO/pulls/$pr/comments" --silent -f commit_id="$(git -C "$tmp/$l" rev-parse HEAD)" \
         -f path="$(t68_file "$l")" -f subject_type=file -f body="$T68_HOLD" ||
@@ -120,7 +123,7 @@ push_68() {
   [[ $auto == true ]] || die 2 "allow_auto_merge is off, so test (b) can't run: nothing pushed.
 Once (a) reads APPROVED, turn it on for the test window only (runbook), then push 68 a again:
   gh api -X PATCH repos/$REPO --silent -F allow_auto_merge=true"
-  pr=$(t68_pr a open) || die 1 "gh pr list failed"
+  pr=$(t68_pr a open) || die 1 "listing the PRs failed"
   [[ -n $pr ]] || die 2 "no open PR from $b: run start 68 first"
   decision=$(gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" --jq \
     '[.[] | select(.user.login == "sunny-reviewer[bot]")] | last | .state // ""') || die 1 "gh api reviews failed"
@@ -133,7 +136,7 @@ Once (a) reads APPROVED, turn it on for the test window only (runbook), then pus
   git -C "$tmp/w" add -A
   git -C "$tmp/w" commit -q -m "chore: one more throwaway commit for #68 ($letter) (never merge)" || die 1 "git commit failed"
   git -C "$tmp/w" push -q origin "HEAD:refs/heads/$b" || die 1 "git push of $b failed"
-  pr=$(t68_pr "$letter" open) || die 1 "gh pr list failed"
+  pr=$(t68_pr "$letter" open) || die 1 "listing the PRs failed"
   printf 'Pushed one commit to %s (PR #%s).\n' "$b" "${pr:-?}"
   [[ -n $pr ]] || return 0
   sleep "${CI_CHECK_WAIT_SECONDS:-10}"
@@ -148,7 +151,7 @@ t68_collect() {
   local l pr view reviews threads comments
   data='{}'
   for l in a c e f; do
-    pr=$(t68_pr "$l") || die 1 "gh pr list failed"
+    pr=$(t68_pr "$l") || die 1 "listing the PRs failed"
     [[ -n $pr ]] || continue
     view=$(gh pr view "$pr" --repo "$REPO" --json number,url,state,headRefOid,reviewDecision,mergeStateStatus,autoMergeRequest,labels,reviewRequests,commits \
       --jq '{number, url, state, headRefOid, reviewDecision, mergeStateStatus, labels: [.labels[].name],
@@ -243,10 +246,9 @@ cleanup_68() {
   t68_collect
   all=$(jq --arg admin "$T68_ADMIN" "$T68_VERDICTS"' | all(.result == "pass")' <<<"$data")
   for l in a c e f; do
-    pr=$(t68_pr "$l" open) || die 1 "gh pr list failed"
+    pr=$(t68_pr "$l" open) || die 1 "listing the PRs failed"
     [[ -n $pr ]] || continue
-    gh pr close "$pr" --repo "$REPO" --comment "Throwaway for #68's reviewer tests: closed unmerged." >/dev/null ||
-      die 1 "closing PR #$pr failed"
+    close_pr "$pr" "Throwaway for #68's reviewer tests: closed unmerged." || die 1 "closing PR #$pr failed"
     printf 'closed PR #%s unmerged\n' "$pr"
   done
   for l in a c e f; do

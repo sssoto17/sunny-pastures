@@ -53,7 +53,7 @@ stale-review dismissal and thread resolution (on since 12 Nov); `start 68` check
 | 2 | `scripts/setup/ci-check.sh results 68`: (a) must read `APPROVED` | | | read them |
 | 3 | `gh api -X PATCH repos/sssoto17/sunny-pastures --silent -F allow_auto_merge=true` | yes | | (b) needs it |
 | 4 | `scripts/setup/ci-check.sh push 68 a > .scratch/68-push-a.md`; it refuses unless 3 is done and (a) is approved | | 2-3 min | (b), (d) |
-| 5 | `scripts/setup/ci-check.sh results 68 > .scratch/68-results.md`, add step 4's line, then `gh issue comment 68 --body-file .scratch/68-results.md` | | | all |
+| 5 | `scripts/setup/ci-check.sh results 68 > .scratch/68-results.md`, add step 4's line, then `gh api repos/sssoto17/sunny-pastures/issues/68/comments --silent -F body=@.scratch/68-results.md` | | | all |
 | 6 | `scripts/setup/ci-check.sh cleanup 68` | | | closes the PRs unmerged |
 | 7 | `gh api -X PATCH repos/sssoto17/sunny-pastures --silent -F allow_auto_merge=false`, unless Q16 holds | yes | | |
 

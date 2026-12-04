@@ -91,10 +91,26 @@ These run outside cloud lanes, and each needs at least one call that REST doesn'
 | Where | Call | Why it stays |
 | --- | --- | --- |
 | `scripts/setup/ci-check-68.sh` | `gh pr ready` | no REST equivalent: the REST description has no ready-for-review operation (the cloud proxy offers its own route, `POST .../pulls/{n}/ccr/ready_for_review`, which isn't GitHub's REST) |
-| `scripts/setup/ci-check-68.sh`, `ci-check.sh` (`results 101`) | `gh pr view --json reviewDecision` | no REST equivalent: the REST pull request has no review decision ("Get a pull request" lists `mergeable_state`, `auto_merge`, `requested_reviewers`, not it) |
+| `scripts/setup/ci-check-68.sh` (`push 68 a`, `results 68`), `ci-check.sh` (`results 101`, `gh pr list`), `scripts/setup/workflows/check-101-identities.yml` | `gh pr view` / `gh pr list` with `--json reviewDecision` | no REST equivalent: the REST pull request has no review decision ("Get a pull request" lists `mergeable_state`, `auto_merge`, `requested_reviewers`, not it) |
 | `scripts/setup/ci-check-68.sh`, `scripts/setup/workflows/check-101-identities.yml`, `.github/workflows/check-68-factory-resolve.yml` | `reviewThreads`, `resolveReviewThread` | no REST equivalent for review threads or resolving one |
 | `scripts/setup/workflows/check-102-project.yml` | `projectV2` read with `GITHUB_TOKEN` | the check exists to test that GraphQL read from Actions (#102) |
-| `scripts/setup/ci-check.sh`, `ci-check-68.sh` | `gh pr list`, `gh pr create --draft`, `gh pr close --comment`, `gh issue comment` | REST equivalents exist ("List pull requests", "Create a pull request" with `draft`, "Update a pull request" with `state: closed`, "Create an issue comment"), but the scripts also need the calls above, so they can't run in the cloud either way |
 
 The setup scripts are the admin's runbooks, run from the admin's own clone outside the sandbox
 (`scripts/setup/README.md`), and the workflows run in Actions, where GraphQL works.
+
+### Moved to REST in #375
+
+The setup scripts' calls that do have a REST equivalent use `gh api`, so the GraphQL left in them is
+only the table above. `ci-check.sh` holds the two shared helpers, `our_pr` and `close_pr`, which
+`ci-check-68.sh` uses as well.
+
+<!-- prettier-ignore -->
+| Script | GraphQL call (before #375) | REST now | REST reference |
+| --- | --- | --- | --- |
+| `ci-check.sh` (`cleanup 101`), `ci-check-68.sh` (`t68_pr`) | `gh pr list --head <branch> --json number,isCrossRepository`, forks dropped | `GET repos/{o}/{r}/pulls?state=<state>&head={o}:<branch>`: the owner prefix matches only a branch in this repo, so a fork's PR never matches | Pulls, "List pull requests" |
+| `ci-check.sh` (`cleanup 101`), `ci-check-68.sh` (`cleanup 68`) | `gh pr close --comment` | `POST repos/{o}/{r}/issues/{n}/comments` with `body`, then `PATCH repos/{o}/{r}/pulls/{n}` with `state: closed` | Issues → Comments, "Create an issue comment"; Pulls, "Update a pull request" |
+| `ci-check-68.sh` (`start 68`) | `gh pr create --draft --label throwaway` | `POST repos/{o}/{r}/pulls` with `base`, `head`, `draft: true`, `title`, `body`, then `POST repos/{o}/{r}/issues/{n}/labels` with `labels[]` | Pulls, "Create a pull request"; Issues → Labels, "Add labels to an issue" |
+| `ci-check.sh` (`--help`), `README.md` (#68's step 5) | `gh issue comment --body-file` (a printed command) | `gh api repos/{o}/{r}/issues/{n}/comments --silent -F body=@<file>` | Issues → Comments, "Create an issue comment" |
+
+Whether the GitHub MCP server covers the calls left on GraphQL is #374's question; they are
+rechecked once it has an outcome.
