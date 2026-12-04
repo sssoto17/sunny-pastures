@@ -197,6 +197,20 @@ describe("Dialog", () => {
 		}
 	});
 
+	it("asks to close from its close button, named for the dialog", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<Dialog title="Sell goods" isOpen onOpenChange={onOpenChange}>
+				<p>Three eggs.</p>
+			</Dialog>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Close Sell goods" }));
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
 	it("asks to close on Escape", async () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();

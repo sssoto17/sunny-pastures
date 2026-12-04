@@ -224,9 +224,19 @@ export function Dialog({ title, children, isOpen, onOpenChange }: DialogProps) {
 		>
 			<Modal className={dialog.modal}>
 				<AriaDialog className={dialog.dialog}>
-					<Heading slot="title" className={dialog.heading}>
-						{title}
-					</Heading>
+					{/* A visible close, since Escape doesn't exist on touch (#611 critique). */}
+					<div className={dialog.header}>
+						<Heading slot="title" className={dialog.heading}>
+							{title}
+						</Heading>
+						<AriaButton
+							slot="close"
+							aria-label={`Close ${title}`}
+							className={iconButton({ variant: "quiet", size: "md" })}
+						>
+							<X size={20} aria-hidden="true" />
+						</AriaButton>
+					</div>
 					{children}
 				</AriaDialog>
 			</Modal>

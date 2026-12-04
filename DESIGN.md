@@ -251,12 +251,14 @@ never pass classes (ADR-0010, section 6; #611).
 - **Size:** `sm` is 32 px tall and wide at least, `md` 44 px; both clear WCAG 2.5.8's 24 px, and
   `md` is the touch size. IconButton is a square of the same sizes.
 - **Primary:** barn red with white text and the flat edge; one per screen (The One Red Rule).
-- **Secondary:** linen on the flat edge, for the ordinary actions on the map and the HUD.
+- **Secondary:** oatmeal on the flat edge, for ordinary actions. Oatmeal rather than linen, so it
+  still reads as a button inside a linen card.
 - **Quiet:** no fill until hovered, for actions inside a card (close, more).
 - **Danger:** brick with white text, for selling or discarding.
-- **States:** hover and press darken the fill (accent to accent-ink, linen to oatmeal); a press also
-  shrinks to 97% when motion is allowed. Keyboard focus is a 3 px slate-blue ring 2 px out. Disabled
-  is half opacity with a not-allowed cursor.
+- **States:** hover and press darken the fill (accent to accent-ink, oatmeal 8% toward walnut, quiet
+  to oatmeal); a press also shrinks to 97% when motion is allowed. Keyboard focus is a solid 3 px
+  slate-blue ring 2 px out, with a 2 px linen halo in the gap so it holds 6.16:1 over any map
+  colour. Disabled is half opacity with a not-allowed cursor.
 
 ### Badges
 
@@ -270,7 +272,8 @@ motion. A badge always carries its words; the colour is never the only signal.
 - **Popover:** linen, 22 px corners, float shadow, with an arrow toward its trigger 12 px away. It
   fades in, and slides 4 px only when motion is allowed.
 - **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim. It
-  fades in, and scales up from 95% only when motion is allowed. The title is a headline.
+  fades in, and scales up from 95% only when motion is allowed. The title is a headline, with a
+  quiet 44 px close button in the top corner, because Escape doesn't exist on touch.
 - **Toast:** a raised linen card at the bottom centre, with a quiet close button; up to three stack.
 
 ### Meter

@@ -34,7 +34,9 @@ const pressable = [
 const pressableVariants = {
 	primary:
 		"bg-accent text-on-accent shadow-flat data-hovered:bg-accent-ink data-pressed:bg-accent-ink",
-	secondary: "bg-card text-ink shadow-flat data-hovered:bg-inset data-pressed:bg-inset",
+	// Oatmeal, not linen, so a secondary button still reads as one on a card (#611 critique).
+	secondary:
+		"bg-inset text-ink shadow-flat data-hovered:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)] data-pressed:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)]",
 	quiet: "bg-transparent text-ink data-hovered:bg-inset data-pressed:bg-inset",
 	danger:
 		"bg-danger text-on-accent shadow-flat data-hovered:bg-[color-mix(in_oklab,var(--color-danger),var(--color-ink)_20%)] data-pressed:bg-[color-mix(in_oklab,var(--color-danger),var(--color-ink)_20%)]",
@@ -103,7 +105,9 @@ export const dialog = {
 		"fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0",
 	modal: `${raised} w-full max-w-md rounded-xl shadow-float transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95`,
 	dialog: "grid max-h-[calc(100dvh-2rem)] gap-4 overflow-auto p-6 outline-none",
-	heading: "text-xl",
+	// The close button sits in the top corner, pulled into the padding so the title keeps its line.
+	header: "-mt-2 -mr-2 flex items-start justify-between gap-3",
+	heading: "pt-2 text-xl",
 };
 
 export const toast = {
