@@ -55,8 +55,9 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 	const collected = sim.apply(farm, { type: "collect", facility: index }, farm.time);
 	return (
 		<>
-			<h3>Recipes</h3>
-			<ul aria-label="Recipes">
+			<h3 className="text-lg">Recipes</h3>
+			<ul aria-label="Recipes" className="-mt-2 divide-y divide-edge">
+				{/* Rows are ruled, not boxed: a well holding oatmeal buttons would hide them. */}
 				{Object.entries(recipes).map(([id, recipe]) => {
 					const action: Action = { type: "startJob", facility: index, recipe: id };
 					const tried = sim.apply(farm, action, farm.time);
@@ -75,7 +76,7 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 					);
 				})}
 			</ul>
-			<h3>Queue</h3>
+			<h3 className="text-lg">Queue</h3>
 			<FacilityQueue
 				facility={facility}
 				index={index}
@@ -102,24 +103,30 @@ function RecipeRow({ recipe, storage, seconds, reason, onStart }: RecipeRowProps
 	const output = nameGood(recipe.output.good, recipe.output.amount);
 	const needs = listNeeds({ goods: recipe.inputs }, storage);
 	return (
-		<li>
-			<h4>{capitalise(output)}</h4>
-			<ul aria-label={`${output} needs`}>
-				{needs.map((need) => (
-					<li key={need.good}>
-						{capitalise(nameGood(need.good, need.amount))}: have {String(need.have)}, need{" "}
-						{String(need.amount)}
-					</li>
-				))}
-			</ul>
-			<p>Takes {formatTimeLeft(seconds * 1000, 0)}</p>
-			<p>
-				Makes {String(recipe.output.amount)} {output}
-			</p>
-			<Button variant="primary" isDisabled={reason !== null} onPress={onStart}>
+		<li className="grid items-start gap-x-3 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+			<div className="grid gap-1">
+				<h4 className="text-base">{capitalise(output)}</h4>
+				<ul aria-label={`${output} needs`} className="text-sm tabular-nums">
+					{needs.map((need) => (
+						<li key={need.good}>
+							{capitalise(nameGood(need.good, need.amount))}: have {String(need.have)}, need{" "}
+							{String(need.amount)}
+						</li>
+					))}
+				</ul>
+				<p className="flex flex-wrap gap-x-2 text-sm text-muted tabular-nums">
+					<span>Takes {formatTimeLeft(seconds * 1000, 0)}</span>
+					<span aria-hidden="true">·</span>
+					<span>
+						Makes {String(recipe.output.amount)} {output}
+					</span>
+				</p>
+			</div>
+			{/* A choice among recipes, so oatmeal; the dialog's one red is Collect (One Red Rule). */}
+			<Button isDisabled={reason !== null} onPress={onStart}>
 				Start {output}
 			</Button>
-			{reason !== null && <p>{reason}</p>}
+			{reason !== null && <p className="text-sm text-muted sm:col-span-2">{reason}</p>}
 		</li>
 	);
 }

@@ -29,6 +29,8 @@ export function OrderBoard({ store }: OrderBoardProps) {
 	const board = useStore(store, selectOrders);
 	const storage = useStore(store, selectStorage);
 	const deliverable = countDeliverable(board, storage);
+	// The first order the farm can deliver gets the board's one barn-red Deliver (One Red Rule).
+	const nextIndex = board.findIndex((slot) => countDeliverable([slot], storage) > 0);
 
 	const handleOpen = () => {
 		setIsOpen(true);
@@ -43,15 +45,23 @@ export function OrderBoard({ store }: OrderBoardProps) {
 				Orders {deliverable > 0 && <Badge tone="attention">{deliverable} to deliver</Badge>}
 			</Button>
 			<Dialog title="Orders" isOpen={isOpen} onOpenChange={setIsOpen}>
-				<ul aria-label="Order slots">
+				<ul aria-label="Order slots" className="-mt-2 divide-y divide-edge">
 					{board.map((slot, index) => (
 						// A slot's place on the board is its identity: slots never move (MUST-04.1).
-						<OrderSlotView key={index} store={store} slot={slot} index={index} />
+						<OrderSlotView
+							key={index}
+							store={store}
+							slot={slot}
+							index={index}
+							isNext={index === nextIndex}
+						/>
 					))}
 				</ul>
-				<Button variant="quiet" onPress={handleClose}>
-					Close
-				</Button>
+				<div className="flex justify-end">
+					<Button variant="quiet" onPress={handleClose}>
+						Close
+					</Button>
+				</div>
 			</Dialog>
 		</>
 	);

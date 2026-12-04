@@ -137,6 +137,16 @@ describe("PlotPopover", () => {
 		flushFrames();
 		expect(document.activeElement).toBe(lot);
 	});
+
+	it("keeps every Plant secondary, since a list of crops has no one next action (the One Red Rule)", async () => {
+		const { user } = await renderFarm();
+		const dialog = await openPlot(user, 1);
+
+		const plants = within(dialog).getAllByRole("button", { name: /^Plant / });
+		expect(plants.map((plant) => plant.getAttribute("data-variant"))).toEqual(
+			plants.map(() => "secondary"),
+		);
+	});
 });
 
 describe("formatTimeLeft", () => {

@@ -81,6 +81,15 @@ function getSlot(board: HTMLElement, number: number): HTMLElement {
 	return within(board).getByRole("listitem", { name: `Order ${String(number)}` });
 }
 
+/** Each order's Deliver `data-variant`, in board order. */
+function readDeliverVariants(board: HTMLElement): (string | null)[] {
+	return [1, 2, 3].map((number) =>
+		within(getSlot(board, number))
+			.getByRole("button", { name: "Deliver" })
+			.getAttribute("data-variant"),
+	);
+}
+
 describe("OrderBoard", () => {
 	it("counts the orders the farm can deliver on the Orders button", async () => {
 		await setup();
@@ -164,5 +173,19 @@ describe("OrderBoard", () => {
 		await user.click(within(board).getByRole("button", { name: "Close" }));
 
 		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
+	});
+
+	it("makes Deliver primary on the first order the farm can deliver only (the One Red Rule)", async () => {
+		const user = await setup();
+		const board = await openBoard(user);
+
+		expect(readDeliverVariants(board)).toEqual(["primary", "secondary", "secondary"]);
+	});
+
+	it("makes no Deliver primary when the farm can deliver no order", async () => {
+		const user = await setup(sim.advance(sim.newFarm("farm-test"), start));
+		const board = await openBoard(user);
+
+		expect(readDeliverVariants(board)).toEqual(["secondary", "secondary", "secondary"]);
 	});
 });

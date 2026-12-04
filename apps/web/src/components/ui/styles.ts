@@ -64,6 +64,13 @@ export const iconButton = tv({
 });
 
 /**
+ * Text that takes focus only after the button that held it went away (a plot's status, an order's
+ * heading): no ring for a pointer, but a keyboard player still sees where focus landed (#612 audit).
+ */
+export const focusTarget =
+	"rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]";
+
+/**
  * A lot on the map (#612): the sprite is the button, so it has no fill, padding or minimum size;
  * its hit area is the tile inside it. Hover brightens it and, when motion is allowed, lifts it 2 px,
  * like a piece picked up off the board.
