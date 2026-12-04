@@ -57,6 +57,8 @@ case "$*" in
     [[ -f $dir/fx/auto-fail ]] && exit 1; cat "$dir/fx/auto" 2>/dev/null || echo false; exit 0 ;;
   "api repos/sssoto17/sunny-pastures/labels/throwaway --silent") [[ -f $dir/fx/label ]]; exit ;;
   "api -X POST repos/"*"/comments "* | "pr ready "*) exit 0 ;;
+  "api repos/"*"/issues/"*"/comments"*)
+    n=${2#repos/*/issues/}; n=${n%%/*}; key=comments; [[ -f $dir/fx/comments-$n.json ]] && key=comments-$n ;;
   "pr view "*" --json "*) key=view-$3 ;;
   "api repos/sssoto17/sunny-pastures/rules/branches/main --jq "*) key=rules ;;
   "api graphql "*) key=threads-$pr ;;
@@ -94,6 +96,7 @@ reset() {
   mkdir -p "$work/fx"
   printf 'X-Oauth-Scopes: gist, read:org, repo, workflow\r\n' >"$work/fx/scopes"
   echo '[]' >"$work/fx/reviews.json"
+  echo '[]' >"$work/fx/comments.json"
   echo '[{"type":"pull_request","parameters":{"required_review_thread_resolution":true,
     "required_approving_review_count":1,"dismiss_stale_reviews_on_push":true}}]' >"$work/fx/rules.json"
   git init -q --bare "$work/origin.git"
@@ -480,7 +483,8 @@ assert "expected #101's PR left open" lacks "$calls" "pr close"
 assert "expected no PR looked up" lacks "$calls" "pr list"
 
 # === #68: the reviewer App's tests (a)-(f) ======================================================
-for args in "push 68" "push 68 b" "push 101 a" "resolve 101" "start 68 a" "results 68 a"; do
+# push 68 e and resolve 68 went with (e)'s escalation thread (#654).
+for args in "push 68" "push 68 b" "push 68 e" "resolve 68" "push 101 a" "resolve 101" "start 68 a" "results 68 a"; do
   reset
   # shellcheck disable=SC2086 # split on purpose
   run $args
@@ -571,7 +575,7 @@ assert "expected the token URL refused" contains "$err" "fetch URL of origin"
 assert "token printed" lacks "$out$err" "FAKE_SECRET_68"
 assert "expected nothing pushed" test -z "$(git -C "$work/origin.git" for-each-ref refs/heads/throwaway)"
 
-# --- push 68 a (test d) and push 68 e: one more commit each ------------------------------------
+# --- push 68 a (test d): one more commit on (a) -----------------------------------------------
 reset
 run start 68
 echo '[{"number":71,"headRefName":"throwaway/68-a","isCrossRepository":false}]' >"$work/fx/prs.json"
@@ -598,45 +602,6 @@ assert "expected one more commit on (a)" test "$(git -C "$work/origin.git" rev-l
 assert "expected the note appended" \
   contains "$(git -C "$work/origin.git" show "throwaway/68-a:$want_a")" "pushed by ci-check.sh push 68 a"
 assert "expected the decision after the push" contains "$out" 'reviewDecision right after the push: `REVIEW_REQUIRED`'
-run push 68 e
-expect_code 0
-assert "expected (e) to gain a note file" \
-  test "$(git -C "$work/origin.git" diff --name-only main throwaway/68-e | sort | tr '\n' ' ')" == \
-  "docs/spikes/reviewer-app/throwaway-e.md packages/sim/src/content/index.ts "
-assert "expected no decision read for (e)" lacks "$out" "reviewDecision"
-
-# --- resolve 68: dispatches main's factory workflow; no branch, no PR -------------------------
-# The `factory` environment admits main only (#336), so the workflow lives on main and runs by
-# workflow_dispatch, which needs actions: write: the admin's gh has it, a lane's token doesn't.
-wf68="$src/../../.github/workflows/check-68-factory-resolve.yml"
-reset
-echo '[{"number":73,"headRefName":"throwaway/68-e","isCrossRepository":false}]' >"$work/fx/prs.json"
-run resolve 68
-expect_code 0
-assert "expected main's workflow dispatched on main" \
-  contains "$calls" "workflow run check-68-factory-resolve.yml --repo sssoto17/sunny-pastures --ref main"
-assert "expected (e)'s PR looked up first" contains "$calls" "--head throwaway/68-e --state open"
-assert "expected no branch pushed" test -z "$(git -C "$work/origin.git" branch --list 'throwaway/*')"
-assert "expected no PR opened" lacks "$calls" "pr create"
-assert "expected how to follow the run" contains "$out" "gh run list --repo sssoto17/sunny-pastures --workflow check-68-factory-resolve.yml"
-assert "expected the draft gone from scripts/setup/workflows" test ! -e "$src/workflows/check-68-factory-resolve.yml"
-assert "expected the workflow on main" test -f "$wf68"
-assert "expected dispatch as its only trigger" contains "$(sed -n '/^on:/,/^[a-z]/p' "$wf68")" $'on:\n  workflow_dispatch:'
-assert "expected no push trigger" lacks "$(cat "$wf68")" "branches: [throwaway"
-assert "expected the factory environment" contains "$(cat "$wf68")" "environment: factory"
-assert "expected no GITHUB_TOKEN permissions" contains "$(cat "$wf68")" $'permissions: {}'
-assert "expected the App token scoped to what it writes" \
-  contains "$(cat "$wf68")" $'permission-contents: write\n          permission-pull-requests: write'
-assert "expected it to fail unless the reviewer reopened the thread" \
-  contains "$(cat "$wf68")" '[ "$resolved" = false ]'
-
-# No open (e) PR: refused before anything is dispatched.
-reset
-echo '[]' >"$work/fx/prs.json"
-run resolve 68
-expect_code 2
-assert "expected the reason" contains "$err" "run start 68 first"
-assert "expected nothing dispatched" lacks "$calls" "workflow run"
 
 # --- results 68 ---------------------------------------------------------------------------------
 fx_view() { # pr decision state auto commits [labels] [head author]
@@ -659,17 +624,21 @@ fx_threads() { # pr [resolved resolvedBy]: the admin's hold thread, and the App'
       comments: {nodes: [{author: {login: "sunny-reviewer"}, body: "escalated: Content change\n\n@sssoto17: this PR"}]}}] end)
     | {data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' >"$work/fx/threads-$1.json"
 }
+fx_comments() { # pr [first line]: the App's plain PR comment, when a first line is given
+  jq -n --arg b "${2-}" 'if $b == "" then [] else [{user: {login: "sunny-reviewer[bot]"},
+    body: ($b + "\n\nsunny-reviewer added `review:admin`.")}] end' >"$work/fx/comments-$1.json"
+}
 row() { contains "$out" "| ($1) $2 | $3 |"; }
 reset
 echo '[]' >"$work/fx/prs.json"
-echo '[]' >"$work/fx/runs.json"
 run results 68
 expect_code 0
-for id in a b c d e1 e2 e3 e4 f; do assert "expected ($id) not yet run" grep -q "^| ($id) .* | not yet run |" <<<"$out"; done
-assert "expected nine test rows" test "$(grep -c '^| (' <<<"$out")" -eq 9
+for id in a b c d e1 e2 f; do assert "expected ($id) not yet run" grep -q "^| ($id) .* | not yet run |" <<<"$out"; done
+assert "expected seven test rows" test "$(grep -c '^| (' <<<"$out")" -eq 7
+assert "expected no factory run read (#654)" lacks "$calls" "run list"
 
-# Everything passed: (a) approved after (d)'s push, auto-merge by the App, (c) blocked, (e)'s
-# thread resolved by the admin after the factory's run, (f) blocked.
+# Everything passed: (a) approved after (d)'s push, auto-merge by the App, (c) blocked, (e)
+# escalated by label and comment and approved but held, (f) approved but held by the code owner.
 cat >"$work/fx/prs.json" <<'J'
 [{"number":71,"headRefName":"throwaway/68-a","isCrossRepository":false},
  {"number":72,"headRefName":"throwaway/68-c","isCrossRepository":false},
@@ -682,34 +651,28 @@ fx_threads 71
 fx_view 72 CHANGES_REQUESTED BLOCKED null 1
 fx_reviews 72 CHANGES_REQUESTED:h72
 fx_threads 72
-fx_view 73 REVIEW_REQUIRED BLOCKED null 4 '{"name":"review:admin"}'
-fx_reviews 73 COMMENTED:h0 COMMENTED:h1 COMMENTED:h73
-fx_threads 73 true sssoto17
+fx_view 73 APPROVED BLOCKED null 1 '{"name":"review:admin"}'
+fx_reviews 73 APPROVED:h73
+fx_threads 73
+fx_comments 73 "escalated: Content change"
 fx_view 74 REVIEW_REQUIRED BLOCKED null 1 '{"name":"review:admin"}'
-fx_reviews 74 COMMENTED:h74
+fx_reviews 74 APPROVED:h74
 fx_threads 74
-echo '[{"databaseId":9,"workflowName":"check-68-factory-resolve","status":"completed","conclusion":"success","url":"https://example.test/run/9"}]' \
-  >"$work/fx/runs.json"
-printf '%s\n' $'factory-resolve\tRun\t2026-11-13T10:00:02.2Z RESULT thread_after_review resolved=false resolved_by=null' >"$work/fx/log"
 : >"$work/calls"
 run results 68
 expect_code 0
-assert "expected the seven tested rows to pass" test "$(grep -c '^| ([a-f][0-9]*) .* | pass |' <<<"$out")" -eq 7
-assert "expected (f) not exercised" row f "AGENTS.md waits for the code owner" "not exercised"
-assert "expected what (f) observed" contains "$out" "App withheld approval (\`review:admin\`, before #566): \`REVIEW_REQUIRED\`, \`BLOCKED\`"
-assert "expected (e4) not exercised" row e4 "the escalation thread holds the merge" "not exercised"
-assert "expected why (e4) can't run yet" contains "$out" "\`review:admin\` held the approval before #566"
+assert "expected all seven rows to pass" test "$(grep -c '^| ([a-f][0-9]*) .* | pass |' <<<"$out")" -eq 7
+assert "expected (e1)'s reading" contains "$out" "\`review:admin\`, an \`escalated:\` comment, no escalation thread"
+assert "expected (e2)'s reading" contains "$out" "App approved; \`review:admin\` holds it: \`APPROVED\`, \`BLOCKED\`"
 assert "expected (b)'s reading" contains "$out" 'autoMergeRequest by `sunny-reviewer`'
 assert "expected every review listed" contains "$out" '- reviews, oldest first: `sunny-reviewer[bot]` DISMISSED, `sunny-reviewer[bot]` APPROVED'
 assert "expected the auto-merge detail" contains "$out" 'autoMergeRequest: enabled by `sunny-reviewer`, SQUASH'
-assert "expected (e)'s thread state" contains "$out" 'escalation thread: resolved `true`, resolvedBy `sssoto17`'
+assert "expected (e)'s comment" contains "$out" '- escalation comment: `escalated: Content change`'
 assert "expected (e)'s label" contains "$out" '- labels: `review:admin`'
 assert "expected the hold thread not taken for an escalation" contains "$out" "- escalation thread: none"
-assert "expected the factory run's RESULT line" contains "$out" "factory-resolve: RESULT thread_after_review resolved=false"
-assert "expected the factory's run read from main's dispatches" \
-  contains "$calls" "run list --repo sssoto17/sunny-pastures --workflow check-68-factory-resolve.yml --branch main --event workflow_dispatch"
 assert "expected no email printed" lacks "$out" "example.com"
 assert "expected (e)'s threads asked by number" contains "$calls" "-F pr=73"
+assert "expected (e)'s comments read" contains "$calls" "api repos/sssoto17/sunny-pastures/issues/73/comments"
 
 # Failures read as failures: (c) approved, (f) mergeable, (b) no auto-merge, (d) never dismissed.
 fx_view 72 APPROVED CLEAN null 1
@@ -722,51 +685,41 @@ assert "expected (b) to fail" row b "App turns on auto-merge" fail
 assert "expected (c) to fail" row c "Request changes blocks" fail
 assert "expected (d) to fail" row d "a push dismisses the approval" fail
 assert "expected (f) to fail" row f "AGENTS.md waits for the code owner" fail
-fx_view 74 REVIEW_REQUIRED BLOCKED null 1
-fx_reviews 74 APPROVED:h74
-run results 68
-assert "expected (f) to pass once the App approved it" row f "AGENTS.md waits for the code owner" pass
 fx_view 74 APPROVED CLEAN null 1
 run results 68
 assert "expected (f) to fail when the App's approval is enough" row f "AGENTS.md waits for the code owner" fail
+fx_view 74 REVIEW_REQUIRED BLOCKED null 1
+fx_reviews 74 COMMENTED:h74
+run results 68
+assert "expected (f) not exercised when the App withholds approval" row f "AGENTS.md waits for the code owner" "not exercised"
+assert "expected what (f) observed" contains "$out" "App withheld approval: \`REVIEW_REQUIRED\`, \`BLOCKED\`"
 # Request changes that doesn't block is a failure too: the merge state is half of (c).
 fx_view 72 CHANGES_REQUESTED CLEAN null 1
 fx_reviews 72 CHANGES_REQUESTED:h72
 run results 68
 assert "expected (c) to fail when not BLOCKED" row c "Request changes blocks" fail
-# (e) waiting: resolved by the factory, or by the admin before the App has reviewed the head.
-fx_threads 73 true sunny-factory
-run results 68
-assert "expected (e3) not yet run after the factory's resolve" row e3 "admin resolves, it stays resolved" "not yet run"
-fx_threads 73 true sssoto17
-fx_view 73 REVIEW_REQUIRED BLOCKED null 4 '{"name":"review:admin"}' 'sunny-factory[bot]'
-run results 68
-assert "expected (e3) waiting for push 68 e" contains "$out" "waiting for push 68 e"
-# Open again after the admin's push and its review: a fail, not "not yet run".
+# (e1) since #566: the label and a plain comment, never a review thread.
 fx_threads 73 false null
-fx_view 73 REVIEW_REQUIRED BLOCKED null 5 '{"name":"review:admin"}'
+run results 68
+assert "expected (e1) to fail on an escalation thread" row e1 "escalation is review:admin and a comment" fail
+fx_threads 73
+fx_comments 73
+run results 68
+assert "expected (e1) to fail with no escalated: comment" row e1 "escalation is review:admin and a comment" fail
+fx_comments 73 "escalated: Content change"
+fx_view 73 APPROVED CLEAN null 1
+run results 68
+assert "expected (e1) to fail without the label" row e1 "escalation is review:admin and a comment" fail
+assert "expected (e2) not exercised once the label is off" row e2 "the App approves, review:admin holds the merge" "not exercised"
+# (e2): the App approves (e) on the code alone, and the label holds it.
+fx_view 73 APPROVED CLEAN null 1 '{"name":"review:admin"}'
+run results 68
+assert "expected (e2) to fail when (e) could merge under the label" row e2 "the App approves, review:admin holds the merge" fail
+fx_view 73 REVIEW_REQUIRED BLOCKED null 1 '{"name":"review:admin"}'
 fx_reviews 73 COMMENTED:h73
 run results 68
-assert "expected (e3) to fail when reopened" row e3 "admin resolves, it stays resolved" fail
-fx_view 73 REVIEW_REQUIRED CLEAN null 5 '{"name":"review:admin"}'
-run results 68
-assert "expected (e4) to fail when (e) could merge without you" row e4 "the escalation thread holds the merge" fail
-fx_reviews 73 APPROVED:h73
-run results 68
-assert "expected (e1) to fail on an approval under review:admin" row e1 "escalation thread, review:admin holds approval" fail
-# #322: the App approves (e), which your account opened, and the open thread alone holds it.
-fx_view 73 APPROVED BLOCKED null 5
-run results 68
-assert "expected (e4) to pass while the open thread holds an approved (e)" row e4 "the escalation thread holds the merge" pass
-fx_view 73 APPROVED CLEAN null 5
-run results 68
-assert "expected (e4) to fail when an approved (e) could merge with its thread open" row e4 "the escalation thread holds the merge" fail
-fx_threads 73 true sunny-factory
-run results 68
-assert "expected (e4) to fail when a thread the factory resolved lets (e) merge" row e4 "the escalation thread holds the merge" fail
-fx_threads 73 true sssoto17
-run results 68
-assert "expected (e4) not to fail once you resolved it and it can merge" row e4 "the escalation thread holds the merge" "not exercised"
+assert "expected (e2) to fail when the App withholds approval" row e2 "the App approves, review:admin holds the merge" fail
+assert "expected (e1) still to pass" row e1 "escalation is review:admin and a comment" pass
 
 # --- cleanup 68 ---------------------------------------------------------------------------------
 printf 'heads/throwaway/68-%s\n' a c e f >"$work/fx/refs"

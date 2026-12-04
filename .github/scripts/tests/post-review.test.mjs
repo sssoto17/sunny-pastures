@@ -63,7 +63,6 @@ const verdict = (v = {}) =>
 		summary: "merge",
 		findings: [],
 		escalation_rows: [],
-		escalation_path: "",
 		resolve_threads: [],
 		...v,
 	});
@@ -154,7 +153,7 @@ describe("post-review.sh", () => {
 	// a finding or a withheld approval. The bot reviews and approves on the code alone; the label
 	// and `guard / code-owned` hold the PR for the admin (ADR-0002 area 2, "Solo-admin approvals").
 	describe("escalation is a label (#566)", () => {
-		const escRows = { escalation_rows: ["Feature slice"], escalation_path: "a.ts" };
+		const escRows = { escalation_rows: ["Feature slice"] };
 		const ownChangesRequested = [
 			{ id: 55, user: { login: "sunny-reviewer[bot]" }, state: "CHANGES_REQUESTED" },
 		];

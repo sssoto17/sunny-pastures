@@ -64,7 +64,6 @@ Return the structured output, nothing else:
 - `escalation_rows`: the row names from `CONSTRAINTS.md` that apply (for example `Code-owned path`,
   `Interface change`), plus any reason of your own judgement, in a few words. Empty when none
   applies.
-- `escalation_path`: one changed file that triggered the first row; empty when none applies.
 - `resolve_threads`: as in step 4.
 
 The workflow, not you, turns this into GitHub writes. It also works out the Code-owned path and
