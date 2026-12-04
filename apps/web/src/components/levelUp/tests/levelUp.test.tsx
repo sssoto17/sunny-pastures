@@ -101,6 +101,17 @@ describe("LevelUp", () => {
 		expect(localStorage.getItem(shownKey)).toBe("2");
 	});
 
+	it("closes on Escape and stores the Level shown, as Continue does", async () => {
+		const farm = farmAt(9);
+		await setup(farm, "1");
+		await harvestConfirmed(farm);
+
+		await userEvent.keyboard("{Escape}");
+
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(localStorage.getItem(shownKey)).toBe("2");
+	});
+
 	it("opens on load when the Level is higher than the one last shown, listing each Level", async () => {
 		await setup(farmAt(35), "1");
 

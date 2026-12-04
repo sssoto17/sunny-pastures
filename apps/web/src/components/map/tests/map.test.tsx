@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createSim, sliceContent } from "@sunny-pastures/sim";
 
@@ -16,6 +16,10 @@ beforeAll(() => {
 	HTMLElement.prototype.setPointerCapture = vi.fn();
 });
 
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 function renderMap(state = farm) {
 	render(<FarmMap farm={state} level={1} onBuy={vi.fn()} onOpen={vi.fn()} />);
 	return screen.getByRole("group", { name: "Farm map" });
@@ -24,6 +28,24 @@ function renderMap(state = farm) {
 /** The moving content: the container's only child that isn't the controls. */
 function readTransform(map: HTMLElement): string {
 	return (map.firstElementChild as HTMLElement).style.transform;
+}
+
+/**
+ * Gives every element a 100 px box, as a laid-out map has; jsdom lays out nothing. Smaller than a
+ * tile and its margin, so no lot counts as in view and a pan to one always moves the camera.
+ */
+function layOutMap() {
+	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+		DOMRect.fromRect({ width: 100, height: 100 }),
+	);
+}
+
+/** Answers the lot's `matches(":focus-visible")` with `answer`, and every other selector as jsdom. */
+function answerFocusVisible(lot: HTMLElement, answer: () => boolean) {
+	const matchesAsJsdom = Element.prototype.matches.bind(lot);
+	vi.spyOn(lot, "matches").mockImplementation((selector) =>
+		selector === ":focus-visible" ? answer() : matchesAsJsdom(selector),
+	);
 }
 
 function readScale(map: HTMLElement): number {
@@ -101,6 +123,73 @@ describe("FarmMap camera", () => {
 
 		fireEvent.keyDown(map, { key: "ArrowDown" });
 		await userEvent.click(screen.getByRole("button", { name: "Recentre" }));
+		expect(readTransform(map)).toBe(start);
+	});
+
+	it("pans each way with its arrow key, and back again with the opposite one", () => {
+		const map = renderMap();
+		const readOffset = () => {
+			const [x, y] =
+				/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(readTransform(map))?.slice(1) ?? [];
+			return { x: Number(x), y: Number(y) };
+		};
+		const start = readOffset();
+
+		fireEvent.keyDown(map, { key: "ArrowLeft" });
+		const left = readOffset();
+		expect(left.x).toBeGreaterThan(start.x);
+		expect(left.y).toBe(start.y);
+		fireEvent.keyDown(map, { key: "ArrowRight" });
+		expect(readOffset()).toEqual(start);
+
+		fireEvent.keyDown(map, { key: "ArrowDown" });
+		const down = readOffset();
+		expect(down.y).toBeLessThan(start.y);
+		expect(down.x).toBe(start.x);
+		fireEvent.keyDown(map, { key: "ArrowUp" });
+		expect(readOffset()).toEqual(start);
+	});
+
+	it("stays put when the browser scrolls the container to show a focused lot", () => {
+		const map = renderMap();
+		const start = readTransform(map);
+
+		map.scrollTop = 120;
+		map.scrollLeft = 80;
+		fireEvent.scroll(map);
+
+		expect(map.scrollTop).toBe(0);
+		expect(map.scrollLeft).toBe(0);
+		expect(readTransform(map)).toBe(start);
+	});
+
+	it("pans to a lot that takes keyboard focus", () => {
+		layOutMap();
+		const map = renderMap();
+		const start = readTransform(map);
+		const lot = screen.getByRole("button", { name: "Bakery: for sale" });
+		answerFocusVisible(lot, () => true);
+
+		act(() => {
+			lot.focus();
+		});
+
+		expect(readTransform(map)).not.toBe(start);
+	});
+
+	it("doesn't pan to a focused lot when the browser can't tell keyboard focus", () => {
+		layOutMap();
+		const map = renderMap();
+		const start = readTransform(map);
+		const lot = screen.getByRole("button", { name: "Bakery: for sale" });
+		answerFocusVisible(lot, () => {
+			throw new SyntaxError("':focus-visible' is not a valid selector");
+		});
+
+		act(() => {
+			lot.focus();
+		});
+
 		expect(readTransform(map)).toBe(start);
 	});
 
