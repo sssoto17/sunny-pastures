@@ -4,6 +4,7 @@
 // fills the new entry.
 import { sliceContent, stateHash } from "../../index.js";
 import type { Content } from "../../index.js";
+import { fillFromContent } from "../index.js";
 import type { Registry } from "../index.js";
 
 const [feedMill] = sliceContent.facilities;
@@ -28,7 +29,7 @@ export const twoVersions: Registry = {
 			content: tunedContent,
 			contentHash: null,
 			// The default version upgrade (ADR-0006, section 6): the new facility, not yet bought.
-			upgrade: (farm) => ({ ...farm, facilities: [...farm.facilities, null] }),
+			upgrade: fillFromContent(tunedContent),
 			changes: [],
 		},
 	],
