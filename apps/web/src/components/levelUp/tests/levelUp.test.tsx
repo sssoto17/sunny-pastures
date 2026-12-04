@@ -2,7 +2,12 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSim, sliceContent, type FarmState } from "@sunny-pastures/sim";
+import {
+	createSim,
+	currentContent,
+	currentRulesVersion,
+	type FarmState,
+} from "@sunny-pastures/sim";
 
 import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
 import { accept, createFakeApi, failure, type FakeApi } from "@/client/store/tests/fakeApi";
@@ -10,17 +15,17 @@ import type { FarmEnvelope } from "@/contract";
 
 import { LevelUp } from "../index";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 const start = 1_000_000;
 const shownKey = "sunny-pastures:level-shown";
 const harvest = { type: "harvest", plot: 0 } as const;
 
-/** A farm at `xp`, its first plot holding ripe wheat: a harvest gives 1 XP (`sliceContent`). */
+/** A farm at `xp`, its first plot holding ripe wheat: a harvest gives 1 XP (`currentContent`). */
 function farmAt(xp: number): FarmEnvelope {
 	const farm = sim.advance(sim.newFarm("farm-test"), start);
 	const plots = farm.plots.map((plot, i) => (i === 0 ? { status: "ready", crop: "wheat" } : plot));
 	const state: FarmState = { ...farm, xp, plots: plots as FarmState["plots"] };
-	return { seq: 0, at: start, state, rulesVersion: 1 };
+	return { seq: 0, at: start, state, rulesVersion: currentRulesVersion };
 }
 
 let fake: FakeApi;

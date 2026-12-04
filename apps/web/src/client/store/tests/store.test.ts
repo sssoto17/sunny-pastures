@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Action } from "@sunny-pastures/sim";
+import { currentRulesVersion, type Action } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
@@ -137,7 +137,7 @@ describe("load", () => {
 	});
 
 	it("asks for a reload when the rules version differs", async () => {
-		await loadReady(newEnvelope(start, 2));
+		await loadReady(newEnvelope(start, currentRulesVersion + 1));
 		expect(state().status).toBe("error");
 		expect(state().error).toMatch(/reload to update/i);
 		expect(state().predicted).toBeNull();
@@ -313,7 +313,7 @@ describe("act", () => {
 	it("asks for a reload when an answer's rules version differs", async () => {
 		await loadReady();
 		state().act(plant0);
-		const answer = accept(newEnvelope(start, 2), plant0, start);
+		const answer = accept(newEnvelope(start, currentRulesVersion + 1), plant0, start);
 		await fake.sends[0]?.answer(answer);
 		expect(state().status).toBe("error");
 		expect(state().error).toMatch(/reload to update/i);

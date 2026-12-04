@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { sliceContent, type Content } from "@sunny-pastures/sim";
+import { currentContent, type Content } from "@sunny-pastures/sim";
 
 import { spriteManifest, spriteUrl } from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
 
 /** Every id the slice's content names: crops, goods (recipe outputs, feed, pen products), pens, facilities. */
-function listContentIds(content: Content = sliceContent): string[] {
+function listContentIds(content: Content = currentContent): string[] {
 	const ids = new Set<string>(Object.keys(content.crops));
 	for (const facility of content.facilities) {
 		ids.add(facility.id);

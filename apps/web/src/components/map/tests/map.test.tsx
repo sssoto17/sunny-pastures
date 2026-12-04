@@ -2,13 +2,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createSim, sliceContent } from "@sunny-pastures/sim";
+import { createSim, currentContent } from "@sunny-pastures/sim";
 
 import { FarmMap } from "../index";
 import { lots } from "../lots";
 import { zoomRange } from "../view";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-map");
 
 // jsdom has no pointer capture; the drag asks for it once a press becomes a drag.

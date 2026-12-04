@@ -2,7 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { sliceContent } from "@sunny-pastures/sim";
+import { currentContent } from "@sunny-pastures/sim";
 
 import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
@@ -13,7 +13,7 @@ import { getLotTile } from "../../map/tests/press";
 import { formatTimeLeft } from "../index";
 
 const start = 1_000_000;
-const growMs = sliceContent.crops.wheat.growSeconds * 1000;
+const growMs = currentContent.crops.wheat.growSeconds * 1000;
 
 const harness = useFarmHarness(start);
 

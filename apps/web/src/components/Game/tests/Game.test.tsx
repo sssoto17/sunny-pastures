@@ -2,17 +2,17 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createSim, sliceContent } from "@sunny-pastures/sim";
+import { createSim, currentContent, currentRulesVersion } from "@sunny-pastures/sim";
 
 import { createApi, type Api, type LoadResult } from "@/client/api";
 import { createFarmStore } from "@/client/store";
 
 import Game from "../index";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 const farm: LoadResult = {
 	ok: true,
-	farm: { seq: 0, at: 1_000, state: sim.newFarm("farm-game"), rulesVersion: 1 },
+	farm: { seq: 0, at: 1_000, state: sim.newFarm("farm-game"), rulesVersion: currentRulesVersion },
 };
 const failed: LoadResult = {
 	ok: false,

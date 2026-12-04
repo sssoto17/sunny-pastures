@@ -3,7 +3,7 @@
 import { Coins } from "lucide-react";
 import type { ReactElement } from "react";
 
-import { sliceContent, type Action, type FarmState, type LevelRow } from "@sunny-pastures/sim";
+import { currentContent, type Action, type FarmState, type LevelRow } from "@sunny-pastures/sim";
 
 import { Button, Popover } from "@/components/ui";
 
@@ -63,7 +63,7 @@ function findOffer(lot: Lot): Offer | null {
 	if (lot.kind === "plot") return null;
 
 	if (lot.kind === "pen") {
-		const pen = sliceContent.pens[lot.index];
+		const pen = currentContent.pens[lot.index];
 		if (pen === undefined) return null;
 
 		const level = unlockLevel(pen.id, "pens");
@@ -72,7 +72,7 @@ function findOffer(lot: Lot): Offer | null {
 		return { price: pen.price, level, action: { type: "buyPen", pen: lot.index } };
 	}
 
-	const facility = sliceContent.facilities[lot.index];
+	const facility = currentContent.facilities[lot.index];
 	if (facility === undefined) return null;
 
 	const level = unlockLevel(facility.id, "facilities");
@@ -83,7 +83,7 @@ function findOffer(lot: Lot): Offer | null {
 
 /** The Level whose row of the Level table first lists `id` under `unlocks` (MUST-05.3, 05.6). */
 function unlockLevel(id: string, unlocks: "pens" | "facilities"): number | null {
-	const { levels }: { levels: readonly LevelRow[] } = sliceContent;
+	const { levels }: { levels: readonly LevelRow[] } = currentContent;
 	const index = levels.findIndex((row) => row[unlocks].includes(id));
 	// A lot no Level unlocks has no offer: it can't be bought, so it has no popover.
 	return index === -1 ? null : index + 1;

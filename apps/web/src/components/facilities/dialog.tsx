@@ -3,7 +3,7 @@
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import { createSim, sliceContent, type Action, type Recipe } from "@sunny-pastures/sim";
+import { createSim, currentContent, type Action, type Recipe } from "@sunny-pastures/sim";
 
 import { selectFacility, selectStorage, type FarmStorage, type FarmStore } from "@/client/store";
 import { Button, Dialog } from "@/components/ui";
@@ -11,8 +11,8 @@ import { Button, Dialog } from "@/components/ui";
 import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
 import { FacilityQueue } from "./queue";
 
-// The client's rules are `sliceContent` (the store's `rulesVersion`), so the dry runs use them too.
-const sim = createSim(sliceContent);
+// The client's rules are `currentContent` (the store's `rulesVersion`), so the dry runs use them too.
+const sim = createSim(currentContent);
 
 export interface FacilityDialogProps {
 	readonly store: StoreApi<FarmStore>;
@@ -45,7 +45,7 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 	const farm = useStore(store, (s) => s.predicted);
 	const storage = useStore(store, selectStorage);
 	const now = useStore(store, (s) => s.now);
-	const content = sliceContent.facilities[index];
+	const content = currentContent.facilities[index];
 	const recipes: Readonly<Record<string, Recipe>> = content?.recipes ?? {};
 	if (facility === null || farm === null || storage === null || content === undefined) return null;
 
