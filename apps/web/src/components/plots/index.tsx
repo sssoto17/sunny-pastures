@@ -7,7 +7,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { createSim, sliceContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
 import { selectPlot, type FarmStore } from "@/client/store";
-import { Button, Popover } from "@/components/ui";
+import { Button, focusTargetClass, Popover } from "@/components/ui";
 
 /**
  * A plot's status popover (ADR-0010, "tap a lot for a status popover"; MUST-01): an empty plot
@@ -90,7 +90,7 @@ function PlotStatus({ store, index, label }: PlotStatusProps) {
 		store.getState().act(action);
 	};
 	const renderStatus = (text: string) => (
-		<p ref={statusRef} tabIndex={-1}>
+		<p ref={statusRef} tabIndex={-1} className={`font-bold ${focusTargetClass}`}>
 			{text}
 		</p>
 	);
@@ -99,7 +99,7 @@ function PlotStatus({ store, index, label }: PlotStatusProps) {
 		return (
 			<>
 				{renderStatus(`${label} is empty.`)}
-				<ul>
+				<ul className="grid gap-2">
 					{crops.map(({ id, price }) => (
 						<CropOption
 							key={id}
@@ -149,12 +149,12 @@ function CropOption({ id, price, farm, index, onAct }: CropOptionProps) {
 	const action: Action = { type: "plant", plot: index, crop: id };
 	const tried = sim.apply(farm, action, farm.time);
 	return (
-		<li>
-			<span>
+		<li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+			<span className="tabular-nums">
 				{formatCrop(id)}: {String(price)} coins
 			</span>
+			{/* A choice among crops, not the one next action, so it isn't barn red (One Red Rule). */}
 			<Button
-				variant="primary"
 				isDisabled={!tried.ok}
 				onPress={() => {
 					onAct(action);
@@ -162,7 +162,7 @@ function CropOption({ id, price, farm, index, onAct }: CropOptionProps) {
 			>
 				Plant {id}
 			</Button>
-			{!tried.ok && <p>{tried.reason}</p>}
+			{!tried.ok && <p className="col-span-2 text-sm text-muted">{tried.reason}</p>}
 		</li>
 	);
 }

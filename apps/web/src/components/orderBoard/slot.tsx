@@ -1,5 +1,6 @@
 "use client";
 
+import { Coins } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -7,7 +8,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { Order, OrderAction, OrderSlot } from "@sunny-pastures/sim";
 
 import { selectStorage, type FarmStore } from "@/client/store";
-import { Button, Dialog } from "@/components/ui";
+import { Button, Dialog, focusTargetClass } from "@/components/ui";
 
 import { findShortfall, formatTimeLeft, listNeeds, nameGood } from "./goods";
 
@@ -20,9 +21,11 @@ export interface OrderSlotViewProps {
 	readonly store: StoreApi<FarmStore>;
 	readonly slot: OrderSlot;
 	readonly index: number;
+	/** The order to deliver next: its Deliver is the board's one primary button. */
+	readonly isNext?: boolean;
 }
 
-export function OrderSlotView({ store, slot, index }: OrderSlotViewProps) {
+export function OrderSlotView({ store, slot, index, isNext = false }: OrderSlotViewProps) {
 	const headingId = useId();
 	const heading = useRef<HTMLHeadingElement>(null);
 	const [isFocusDue, setIsFocusDue] = useState(false);
@@ -41,13 +44,19 @@ export function OrderSlotView({ store, slot, index }: OrderSlotViewProps) {
 	};
 
 	return (
-		<li aria-labelledby={headingId}>
+		<li aria-labelledby={headingId} className="grid gap-2 py-3">
 			{/* Under the dialog's title, which React Aria's Heading renders as an h3. */}
-			<h4 id={headingId} ref={heading} tabIndex={-1}>
+			<h4 id={headingId} ref={heading} tabIndex={-1} className={`text-lg ${focusTargetClass}`}>
 				Order {number}
 			</h4>
 			{slot.status === "open" ? (
-				<OpenOrder store={store} order={slot.order} number={number} onAct={handleAct} />
+				<OpenOrder
+					store={store}
+					order={slot.order}
+					number={number}
+					isNext={isNext}
+					onAct={handleAct}
+				/>
 			) : (
 				<Refill store={store} refillAt={slot.refillAt} />
 			)}
@@ -59,10 +68,11 @@ interface OpenOrderProps {
 	readonly store: StoreApi<FarmStore>;
 	readonly order: Order;
 	readonly number: number;
+	readonly isNext: boolean;
 	readonly onAct: (type: OrderAction["type"]) => void;
 }
 
-function OpenOrder({ store, order, number, onAct }: OpenOrderProps) {
+function OpenOrder({ store, order, number, isNext, onAct }: OpenOrderProps) {
 	const storage = useStore(store, selectStorage);
 	const [isConfirming, setIsConfirming] = useState(false);
 	if (storage === null) return null;
@@ -86,34 +96,45 @@ function OpenOrder({ store, order, number, onAct }: OpenOrderProps) {
 
 	return (
 		<>
-			<ul aria-label="Goods">
+			<ul aria-label="Goods" className="text-sm tabular-nums">
 				{needs.map((need) => (
 					<li key={need.good}>
 						{capitalise(nameGood(need.good, need.amount))}: have {need.have}, need {need.amount}
 					</li>
 				))}
 			</ul>
-			<p>
-				Pays {order.coins} coins and {order.xp} XP
+			<p className="flex items-center gap-2 text-sm font-bold tabular-nums">
+				<Coins aria-hidden className="size-4 shrink-0 text-warning" />
+				<span>
+					Pays {order.coins} coins and {order.xp} XP
+				</span>
 			</p>
 			{/* A disabled button leaves the Tab order, so the reason is text beside it (BASE-03). */}
-			{shortfall !== null && <p>{shortfall}</p>}
-			<Button variant="primary" onPress={handleDeliver} isDisabled={shortfall !== null}>
-				Deliver
-			</Button>
-			<Button variant="quiet" onPress={handleDiscard}>
-				Discard
-			</Button>
+			{shortfall !== null && <p className="text-sm text-muted">{shortfall}</p>}
+			<div className="flex flex-wrap gap-2">
+				<Button
+					variant={isNext ? "primary" : "secondary"}
+					onPress={handleDeliver}
+					isDisabled={shortfall !== null}
+				>
+					Deliver
+				</Button>
+				<Button variant="quiet" onPress={handleDiscard}>
+					Discard
+				</Button>
+			</div>
 			<Dialog
 				title={`Discard order ${String(number)}?`}
 				isOpen={isConfirming}
 				onOpenChange={setIsConfirming}
 			>
 				<p>A new order takes its place after a wait.</p>
-				<Button variant="danger" onPress={handleConfirm}>
-					Discard order
-				</Button>
-				<Button onPress={handleKeep}>Keep it</Button>
+				<div className="flex flex-wrap justify-end gap-2">
+					<Button onPress={handleKeep}>Keep it</Button>
+					<Button variant="danger" onPress={handleConfirm}>
+						Discard order
+					</Button>
+				</div>
 			</Dialog>
 		</>
 	);
@@ -130,7 +151,9 @@ interface RefillProps {
  */
 function Refill({ store, refillAt }: RefillProps) {
 	const now = useStore(store, (s) => s.now);
-	return <p>New order in {formatTimeLeft(refillAt, now)}</p>;
+	return (
+		<p className="text-sm text-muted tabular-nums">New order in {formatTimeLeft(refillAt, now)}</p>
+	);
 }
 
 function capitalise(text: string): string {

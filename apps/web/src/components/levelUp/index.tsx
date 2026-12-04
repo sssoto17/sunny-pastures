@@ -37,12 +37,20 @@ export function LevelUp({ store }: LevelUpProps) {
 			{rewards.length === 1 ? (
 				<RewardDetails reward={top} />
 			) : (
-				rewards.map((reward) => (
-					<section key={reward.level} aria-labelledby={`level-up-${String(reward.level)}`}>
-						<h4 id={`level-up-${String(reward.level)}`}>Level {reward.level}</h4>
-						<RewardDetails reward={reward} />
-					</section>
-				))
+				<div className="grid divide-y divide-edge">
+					{rewards.map((reward) => (
+						<section
+							key={reward.level}
+							aria-labelledby={`level-up-${String(reward.level)}`}
+							className="grid gap-2 py-3 first:pt-0"
+						>
+							<h4 id={`level-up-${String(reward.level)}`} className="text-lg">
+								Level {reward.level}
+							</h4>
+							<RewardDetails reward={reward} />
+						</section>
+					))}
+				</div>
 			)}
 			<Button variant="primary" onPress={dismiss}>
 				Continue
@@ -58,11 +66,12 @@ interface RewardDetailsProps {
 function RewardDetails({ reward }: RewardDetailsProps) {
 	return (
 		<>
-			<p>
-				<Coins aria-hidden /> {reward.coins.toLocaleString("en")} level-up coins
+			<p className="flex items-center gap-2 font-bold tabular-nums">
+				<Coins aria-hidden className="size-5 shrink-0 text-warning" />{" "}
+				{reward.coins.toLocaleString("en")} level-up coins
 			</p>
 			{reward.unlocks.length > 0 && (
-				<ul>
+				<ul className="grid list-disc gap-1 pl-5 marker:text-success">
 					{reward.unlocks.map((line) => (
 						<li key={line}>{line}</li>
 					))}

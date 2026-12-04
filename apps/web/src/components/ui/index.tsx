@@ -25,6 +25,7 @@ import {
 	badge,
 	button,
 	dialog,
+	focusTarget,
 	iconButton,
 	meter,
 	panel,
@@ -39,6 +40,12 @@ import {
  * from its props and takes its styles from `styles.ts`, keyed on the same props (#611). Pattern:
  * Adapter over React Aria Components, with a closed set of variants.
  */
+
+/**
+ * The class for a heading or line a screen moves focus to with `tabIndex={-1}`: its ring shows for
+ * keyboard focus only. A class, not a component, since the element is the screen's own (#612).
+ */
+export const focusTargetClass = focusTarget;
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "sm" | "md";

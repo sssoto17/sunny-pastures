@@ -39,7 +39,7 @@ export function FacilityPopover({ store, index, label, trigger }: FacilityPopove
 			<Popover trigger={trigger} label={label}>
 				{(close) => (
 					<>
-						<h3>{label}</h3>
+						<h3 className="text-lg">{label}</h3>
 						<FacilityQueue facility={facility} index={index} now={now} />
 						<Button
 							variant="primary"

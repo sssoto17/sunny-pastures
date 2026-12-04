@@ -65,43 +65,53 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	const collectAction: Action = { type: "collectProducts", pen: index };
 	const feedTried = sim.apply(farm, feedAction, farm.time);
 	const collectTried = sim.apply(farm, collectAction, farm.time);
-	const next = findNextReadyAt(pen);
+	const nextEgg = findNextReadyAt(pen);
 	const waiting = pen.animals.filter((animal) => animal.status === "idle").length;
+	// One barn-red button, on the next thing to do: collect the eggs when there are some, else feed.
+	const isFeedNext = !collectTried.ok && feedTried.ok;
 	return (
 		<>
-			<h3>{label}</h3>
-			<p>
-				{String(pen.animals.length)} {pen.animals.length === 1 ? "chicken" : "chickens"},{" "}
-				{String(waiting)} waiting for feed
-			</p>
+			<div className="grid gap-0.5">
+				<h3 className="text-lg">{label}</h3>
+				<p className="text-sm text-muted tabular-nums">
+					{String(pen.animals.length)} {pen.animals.length === 1 ? "chicken" : "chickens"},{" "}
+					{String(waiting)} waiting for feed
+				</p>
+			</div>
 			<Meter
 				label="Trough"
 				value={pen.trough}
 				max={rule.troughCapacity}
 				valueLabel={`${String(pen.trough)} of ${String(rule.troughCapacity)} portions`}
 			/>
-			<p>{next === null ? "No egg is coming." : `Next egg in ${formatTimeLeft(next, now)}.`}</p>
-			<p>Eggs waiting: {String(pen.products)}</p>
-			<Button
-				variant="primary"
-				isDisabled={!feedTried.ok}
-				onPress={() => {
-					handleAct(feedAction);
-				}}
-			>
-				Feed
-			</Button>
-			{!feedTried.ok && <p>{feedTried.reason}</p>}
-			<Button
-				variant="primary"
-				isDisabled={!collectTried.ok}
-				onPress={() => {
-					handleAct(collectAction);
-				}}
-			>
-				Collect eggs
-			</Button>
-			{!collectTried.ok && <p>{collectTried.reason}</p>}
+			<div className="grid gap-0.5 text-sm tabular-nums">
+				<p>
+					{nextEgg === null ? "No egg is coming." : `Next egg in ${formatTimeLeft(nextEgg, now)}.`}
+				</p>
+				<p>Eggs waiting: {String(pen.products)}</p>
+			</div>
+			<div className="flex flex-wrap gap-2">
+				<Button
+					variant={isFeedNext ? "primary" : "secondary"}
+					isDisabled={!feedTried.ok}
+					onPress={() => {
+						handleAct(feedAction);
+					}}
+				>
+					Feed
+				</Button>
+				<Button
+					variant={collectTried.ok ? "primary" : "secondary"}
+					isDisabled={!collectTried.ok}
+					onPress={() => {
+						handleAct(collectAction);
+					}}
+				>
+					Collect eggs
+				</Button>
+			</div>
+			{!feedTried.ok && <p className="text-sm text-muted">{feedTried.reason}</p>}
+			{!collectTried.ok && <p className="text-sm text-muted">{collectTried.reason}</p>}
 		</>
 	);
 }

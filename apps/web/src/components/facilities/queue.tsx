@@ -31,13 +31,17 @@ export function FacilityQueue({
 }: FacilityQueueProps) {
 	const slots = findSlots(index, facility);
 	return (
-		<ul aria-label="Queue">
+		// Each slot is a recessed oatmeal well, like a space on a board waiting for a piece (#612).
+		<ul aria-label="Queue" className="grid gap-1.5 text-sm tabular-nums">
 			{Array.from({ length: slots }, (_, slot) => {
 				const job = facility.jobs[slot];
 				return (
-					<li key={slot}>
+					<li
+						key={slot}
+						className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-transparent bg-inset px-3 py-1.5 forced-colors:border-[CanvasText]"
+					>
 						{job === undefined ? (
-							<span>Slot {String(slot + 1)}: empty</span>
+							<span className="text-muted">Slot {String(slot + 1)}: empty</span>
 						) : (
 							<span>
 								Slot {String(slot + 1)}: {describeJob(job, facility.jobs[slot - 1], index, now)}
@@ -54,7 +58,7 @@ export function FacilityQueue({
 								>
 									Collect
 								</Button>
-								{collectReason !== null && <p>{collectReason}</p>}
+								{collectReason !== null && <p className="w-full text-muted">{collectReason}</p>}
 							</>
 						)}
 					</li>
