@@ -131,7 +131,11 @@ request.
 
 - `session/`: one browser `supabase-js` client (already a dependency, ADR-0007 section 4), default
   browser persistence (MUST-09.2), anonymous sign-in on first use (MUST-09.1). The token travels as
-  `Authorization: Bearer` (ADR-0007 section 4, Q1).
+  `Authorization: Bearer` (ADR-0007 section 4, Q1). First use means Auth has no session and no
+  error, and the tab has never held one: when `getSession()` reports an error, as an expired session
+  whose refresh failed does, the session retries 3 times (0.5, 1 and 2 s apart), then gives no token
+  and the player sees "try again". It never signs in over a stored session, since an anonymous
+  player has no way back to the old farm (#882).
 - `api/`: `loadFarm()` and `sendAction(...)` over native `fetch`, resolving to a result union keyed
   on ADR-0007's `ErrorCode`, never throwing on an HTTP error. A 401 refreshes the token and retries
   once; `busy`, `internal` and network failures retry with the same idempotency key, bounded; a
