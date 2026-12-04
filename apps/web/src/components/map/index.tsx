@@ -7,9 +7,11 @@ import {
 	useRef,
 	useState,
 	type CSSProperties,
+	type FocusEvent,
 	type KeyboardEvent,
 	type ReactElement,
 	type ReactNode,
+	type UIEvent,
 } from "react";
 
 import type { Action, FarmState } from "@sunny-pastures/sim";
@@ -21,7 +23,18 @@ import { FarmBoard } from "./board";
 import { useGestures } from "./gestures";
 import { describeLot, lotDepth, lotPosition, lots, mapCenter, tileSize, type Lot } from "./lots";
 import { LotSale } from "./sale";
-import { panBy, panStep, recentre, toTransform, zoomAt, zoomStep, type View } from "./view";
+import {
+	bringIntoView,
+	middleOf,
+	panBy,
+	panStep,
+	recentre,
+	toTransform,
+	zoomAt,
+	zoomStep,
+	type View,
+	type Visible,
+} from "./view";
 
 /**
  * The farm map (ADR-0010, "Rendering: DOM map"): one container that fills the viewport, in any
@@ -74,16 +87,34 @@ export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: 
 		return { x: (rect?.width ?? 0) / 2, y: (rect?.height ?? 0) / 2 };
 	}, []);
 	const handleRecentre = useCallback(() => {
-		const size = containerCenter();
-		setView(recentre({ x: size.x * 2, y: size.y * 2 }, mapCenter()));
-	}, [containerCenter]);
+		// Centred in the part of the map the HUD leaves visible, not on the whole screen (#612).
+		const middle = middleOf(readVisible(container.current));
+		setView(recentre({ x: middle.x * 2, y: middle.y * 2 }, mapCenter()));
+	}, []);
+	const handleLotFocus = useCallback((lot: Lot) => {
+		const { x, y } = lotPosition(lot);
+		const tile = { x: x + tileSize.width / 2, y: y + tileSize.width / 2 };
+		const visible = readVisible(container.current);
+		setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
+	}, []);
+	// The container hides its overflow, but the browser still scrolls it to show a focused lot
+	// past its edge; the camera alone moves the map, so that scroll is undone at once.
+	const handleScroll = (event: UIEvent<HTMLElement>) => {
+		event.currentTarget.scrollTop = 0;
+		event.currentTarget.scrollLeft = 0;
+	};
 	const handleZoom = (factor: number) => {
 		setView((v) => zoomAt(v, factor, containerCenter()));
 	};
 
-	// Once, before the first paint, so the farm opens in the middle of the screen.
+	// Once, before the first paint, so the farm opens in the middle of the screen; and once more
+	// when the HUD, mounted after the map, first publishes the box it covers (#612).
 	useLayoutEffect(() => {
 		handleRecentre();
+		window.addEventListener("hudinset", handleRecentre, { once: true });
+		return () => {
+			window.removeEventListener("hudinset", handleRecentre);
+		};
 	}, [handleRecentre]);
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -107,6 +138,7 @@ export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: 
 			tabIndex={0}
 			className={containerClass}
 			onKeyDown={handleKeyDown}
+			onScroll={handleScroll}
 			{...gestures}
 		>
 			<div style={{ ...contentStyle, transform: toTransform(view) }}>
@@ -119,6 +151,7 @@ export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: 
 						level={level}
 						onBuy={onBuy}
 						onOpen={onOpen}
+						onFocusVisible={handleLotFocus}
 						renderLot={renderLot}
 					/>
 				))}
@@ -146,6 +179,36 @@ export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: 
 			</div>
 		</div>
 	);
+}
+
+/**
+ * The part of the map the HUD leaves visible: the container less `--hud-inset-top` and
+ * `--hud-inset-left`, which the HUD publishes from its measured box (#612); none when unset.
+ */
+function readVisible(element: HTMLElement | null): Visible {
+	if (element === null) return { left: 0, top: 0, right: 0, bottom: 0 };
+
+	const style = getComputedStyle(element);
+	const readPx = (name: string) => {
+		const px = Number.parseFloat(style.getPropertyValue(name));
+		return Number.isFinite(px) ? px : 0;
+	};
+	const rect = element.getBoundingClientRect();
+	return {
+		left: readPx("--hud-inset-left"),
+		top: readPx("--hud-inset-top"),
+		right: rect.width,
+		bottom: rect.height,
+	};
+}
+
+/** Keyboard focus only: a tap already sees the lot, and panning would pull it from its popover. */
+function isFocusVisible(element: Element): boolean {
+	try {
+		return element.matches(":focus-visible");
+	} catch {
+		return false;
+	}
 }
 
 type KeyMove =
@@ -202,6 +265,7 @@ interface LotButtonProps {
 	readonly level: number;
 	readonly onBuy: (action: Action) => void;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
+	readonly onFocusVisible: (lot: Lot) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
 }
 
@@ -213,13 +277,16 @@ function showButton(_lot: Lot, button: ReactElement): ReactNode {
  * One lot: its sprite in a `Button` named for what stands there, stacked back to front. A lot for
  * sale opens its purchase popover; a bought one calls `onOpen`, wrapped by `renderLot`.
  */
-function LotButton({ lot, farm, level, onBuy, onOpen, renderLot }: LotButtonProps) {
+function LotButton({ lot, farm, level, onBuy, onOpen, onFocusVisible, renderLot }: LotButtonProps) {
 	const { name, sprite, isForSale, cue } = describeLot(lot, farm);
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
+	const handleFocus = (event: FocusEvent) => {
+		if (isFocusVisible(event.target)) onFocusVisible(lot);
+	};
 	const sign = (
-		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })}>
+		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
 			<span style={spriteBoxStyle}>
 				<img
 					src={spriteUrl(sprite)}

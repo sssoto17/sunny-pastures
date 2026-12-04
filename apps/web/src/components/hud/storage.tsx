@@ -9,17 +9,23 @@ export interface StorageProps {
 	readonly storage: FarmStorage;
 }
 
-/** The silo's and the barn's fill as meters, and the Storage button that lists what each holds. */
-export function Storage({ storage }: StorageProps) {
+/** The silo's and the barn's fill as meters, side by side. */
+export function StorageMeters({ storage }: StorageProps) {
 	return (
-		<>
+		<div className="grid grid-cols-2 gap-3">
 			<FillMeter label="Silo" stored={storage.silo} />
 			<FillMeter label="Barn" stored={storage.barn} />
-			<Popover trigger={<Button size="sm">Storage</Button>} label="Storage">
-				<GoodsList label="Silo" stored={storage.silo} />
-				<GoodsList label="Barn" stored={storage.barn} />
-			</Popover>
-		</>
+		</div>
+	);
+}
+
+/** The Storage button, whose popover lists what the silo and the barn hold. */
+export function StorageButton({ storage }: StorageProps) {
+	return (
+		<Popover trigger={<Button>Storage</Button>} label="Storage">
+			<GoodsList label="Silo" stored={storage.silo} />
+			<GoodsList label="Barn" stored={storage.barn} />
+		</Popover>
 	);
 }
 
@@ -42,16 +48,16 @@ function FillMeter({ label, stored }: StoredProps) {
 function GoodsList({ label, stored }: StoredProps) {
 	const goods = listGoods(stored.goods);
 	return (
-		<>
-			<h2>{label}</h2>
-			<ul aria-label={label}>
-				{goods.length === 0 && <li>Empty</li>}
+		<div className="grid gap-1">
+			<h2 className="text-lg">{label}</h2>
+			<ul aria-label={label} className="grid gap-0.5 text-sm tabular-nums">
+				{goods.length === 0 && <li className="text-muted">Empty</li>}
 				{goods.map((good) => (
 					<li key={good.id}>
 						{good.name}: {good.count}
 					</li>
 				))}
 			</ul>
-		</>
+		</div>
 	);
 }

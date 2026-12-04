@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
@@ -9,7 +9,7 @@ import type { Action } from "@sunny-pastures/sim";
 import { createApi } from "@/client/api";
 import { getBrowserSession } from "@/client/session";
 import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
-import { Button, ToastRegion } from "@/components/ui";
+import { Button, Panel, ToastRegion } from "@/components/ui";
 
 import { FacilityPopover } from "../facilities";
 import { Hud } from "../hud";
@@ -22,15 +22,15 @@ import { PlotPopover } from "../plots";
 /**
  * The game's client root (ADR-0010): it owns loading the farm through `src/client/` and shows the
  * loading and error states; once the farm is ready, the map fills the screen with the HUD over it
- * (#600), the order board's button (#606) and the toast region the HUD's refusals show in. A test
- * passes its own `store`; the app builds the real one.
+ * (#600), the order board's button in the HUD (#606, #612) and the toast region the HUD's refusals
+ * show in. A test passes its own `store`; the app builds the real one.
  */
 export interface GameProps {
 	readonly store?: StoreApi<FarmStore>;
 }
 
-/** Top right, over the map like the HUD at the top left (#600), until a HUD row hosts it. */
-const ordersStyle: CSSProperties = { position: "fixed", top: 16, right: 16, zIndex: 1000 };
+/** The loading and error states sit in the middle of the tablecloth, before the board is laid. */
+const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
 
 export default function Game({ store }: GameProps) {
 	const [farmStore] = useState(() => store ?? createBrowserStore());
@@ -57,15 +57,25 @@ export default function Game({ store }: GameProps) {
 
 	if (status === "error") {
 		return (
-			<div>
-				<p role="alert">{error}</p>
-				<Button onPress={handleRetry}>Try again</Button>
+			<div className={waitingClass}>
+				<div className="w-full max-w-sm">
+					<Panel label="Your farm">
+						<p role="alert">{error}</p>
+						<Button variant="primary" onPress={handleRetry}>
+							Try again
+						</Button>
+					</Panel>
+				</div>
 			</div>
 		);
 	}
 
 	if (status === "loading" || predicted === null || level === null) {
-		return <p role="status">Loading your farm…</p>;
+		return (
+			<div className={`${waitingClass} font-display text-xl text-muted`}>
+				<p role="status">Loading your farm…</p>
+			</div>
+		);
 	}
 
 	return (
@@ -97,12 +107,9 @@ export default function Game({ store }: GameProps) {
 					);
 				}}
 			/>
-			<Hud store={farmStore} />
+			<Hud store={farmStore} actions={<OrderBoard store={farmStore} />} />
 			<ToastRegion />
 			<LevelUp store={farmStore} />
-			<div style={ordersStyle}>
-				<OrderBoard store={farmStore} />
-			</div>
 		</>
 	);
 }

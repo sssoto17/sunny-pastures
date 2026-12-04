@@ -106,7 +106,9 @@ const enterExit =
 
 export const popover = {
 	root: `${raised} ${enterExit} max-w-[min(20rem,calc(100vw-2rem))] rounded-xl shadow-float motion-safe:data-[placement=bottom]:data-entering:-translate-y-1 motion-safe:data-[placement=top]:data-entering:translate-y-1`,
-	dialog: "grid gap-3 p-4 outline-none",
+	// React Aria caps the popover's height at the space beside its trigger; the content scrolls inside
+	// that cap, so a tall pen popover on a phone on its side keeps its buttons reachable (#612 audit).
+	dialog: "grid max-h-[inherit] gap-3 overflow-y-auto overscroll-contain p-4 outline-none",
 	arrow:
 		"block fill-card forced-colors:fill-[Canvas] forced-colors:stroke-[CanvasText] group-data-[placement=bottom]:rotate-180 group-data-[placement=left]:-rotate-90 group-data-[placement=right]:rotate-90",
 };

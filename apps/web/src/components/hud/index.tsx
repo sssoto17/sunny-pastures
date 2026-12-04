@@ -1,7 +1,7 @@
 "use client";
 
 import { Coins } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
@@ -15,21 +15,22 @@ import {
 import { Meter, Panel } from "@/components/ui";
 
 import { useRefusalToasts } from "./refusals";
-import { Storage } from "./storage";
+import { StorageButton, StorageMeters } from "./storage";
 
 /**
  * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and how
  * full the silo and the barn are, each read from the store through its selector so the clock tick
- * redraws only what changed. It also shows each refusal as a toast. It sits over the map, so its
- * place is inline `style` like the map's controls; its looks are the design-system strand's.
+ * redraws only what changed. It also shows each refusal as a toast. It is the player's own board
+ * over the map (#612): a linen card across the top of a phone, and in the top left corner from
+ * 640 px. Its z-index is under the dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
 	readonly store: StoreApi<FarmStore>;
+	/** More buttons beside "Storage": the game puts the order board's here (#606). */
+	readonly actions?: ReactNode;
 }
 
-const hudStyle: CSSProperties = { position: "fixed", top: 16, left: 16, zIndex: 1000 };
-
-export function Hud({ store }: HudProps) {
+export function Hud({ store, actions }: HudProps) {
 	const coins = useStore(store, selectCoins);
 	const progress = useStore(store, selectLevelProgress);
 	const storage = useStore(store, selectStorage);
@@ -38,16 +39,58 @@ export function Hud({ store }: HudProps) {
 	if (coins === null || progress === null || storage === null) return null;
 
 	return (
-		<div style={hudStyle}>
-			<Panel label="Farm status">
-				<p>
-					<Coins aria-hidden /> {coins.toLocaleString("en")} coins
-				</p>
-				<LevelMeter progress={progress} />
-				<Storage storage={storage} />
-			</Panel>
+		<div className="pointer-events-none fixed inset-x-0 top-0 z-40 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4">
+			{/* On a short screen (a phone on its side, 400% zoom) it scrolls rather than hiding its
+			    buttons below the fold (WCAG 1.4.10); taller, it shows its shadow unclipped. */}
+			<div
+				ref={publishInset}
+				className="pointer-events-auto sm:w-80 [@media(max-height:32rem)]:max-h-[calc(100dvh-1.5rem)] [@media(max-height:32rem)]:overflow-y-auto [@media(max-height:32rem)]:overscroll-contain"
+			>
+				<Panel label="Farm status">
+					<p className="flex items-center gap-2 font-display text-xl font-semibold tabular-nums">
+						<Coins aria-hidden className="size-6 shrink-0 text-warning" />{" "}
+						{coins.toLocaleString("en")} coins
+					</p>
+					<LevelMeter progress={progress} />
+					<StorageMeters storage={storage} />
+					<div className="flex flex-wrap items-center gap-2">
+						<StorageButton storage={storage} />
+						{actions}
+					</div>
+				</Panel>
+			</div>
 		</div>
 	);
+}
+
+/**
+ * Publishes the box the HUD covers on the root as `--hud-inset-top` or `--hud-inset-left`, in px,
+ * so the map centres the farm and keyboard-focused lots in what is left (#612; WCAG 2.4.11). A
+ * strip across the top insets the top; a corner card, beside the farm, insets the left. A ref
+ * callback, so it measures as the HUD mounts, in the same commit as the map; the map recentres
+ * once on the first `hudinset` event, before the first paint.
+ */
+function publishInset(element: HTMLElement | null): (() => void) | undefined {
+	if (element === null) return undefined;
+
+	const root = document.documentElement;
+	const publish = () => {
+		const box = element.getBoundingClientRect();
+		const isStrip = box.width > window.innerWidth * 0.6;
+		root.style.setProperty("--hud-inset-top", `${String(isStrip ? Math.ceil(box.bottom) : 0)}px`);
+		root.style.setProperty("--hud-inset-left", `${String(isStrip ? 0 : Math.ceil(box.right))}px`);
+		window.dispatchEvent(new Event("hudinset"));
+	};
+	publish();
+	const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
+	observer?.observe(element);
+	window.addEventListener("resize", publish);
+	return () => {
+		observer?.disconnect();
+		window.removeEventListener("resize", publish);
+		root.style.removeProperty("--hud-inset-top");
+		root.style.removeProperty("--hud-inset-left");
+	};
 }
 
 interface LevelMeterProps {
