@@ -19,7 +19,7 @@ export type AuthClient = Pick<
 /**
  * Wraps an auth client. An expected failure is a `null` token; nothing here throws. It signs in
  * anonymously only when Auth has no session and no error, and this tab has never seen the player's
- * session (#882): a sign-in saves a new user over the stored one, and an anonymous player has no
+ * session (#882): a sign-in saves a new player over the stored one, and an anonymous player has no
  * way back to the old farm.
  */
 export function createSession(auth: AuthClient): Session {
@@ -43,8 +43,7 @@ export function createSession(auth: AuthClient): Session {
 
 		if (hasPlayer) return null;
 
-		const created = await auth.signInAnonymously();
-		const token = created.data.session?.access_token ?? null;
+		const token = readAccessToken(await auth.signInAnonymously());
 		if (token !== null) hasPlayer = true;
 		return token;
 	};
@@ -59,8 +58,7 @@ export function createSession(auth: AuthClient): Session {
 			}
 		},
 		async refreshAccessToken() {
-			const refreshed = await auth.refreshSession();
-			return refreshed.data.session?.access_token ?? null;
+			return readAccessToken(await auth.refreshSession());
 		},
 	};
 }
@@ -105,8 +103,10 @@ type StoredSession =
 
 /**
  * Reads Auth's session, retrying a failure. `none` is auth-js's own word that storage holds no
- * session: in 2.119.2 `getSession` returns no session and no error only then (`__loadSession`); an
- * error means it holds one it couldn't refresh, which is `unreachable` once the retries run out.
+ * session: in 2.119.2 `getSession` returns no session and no error only then (`__loadSession`). An
+ * error comes from refreshing an expired stored session; after a 5xx or a network failure the
+ * session stays stored, so it is `unreachable` once the retries run out. After a 4xx, auth-js has
+ * already removed it, and the next reload finds `none`.
  */
 async function readStoredSession(auth: AuthClient): Promise<StoredSession> {
 	for (const delayMs of [0, ...retryDelaysMs]) {
@@ -125,4 +125,8 @@ async function readStoredSession(auth: AuthClient): Promise<StoredSession> {
 
 function wait(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function readAccessToken(result: { data: { session: { access_token: string } | null } }) {
+	return result.data.session?.access_token ?? null;
 }

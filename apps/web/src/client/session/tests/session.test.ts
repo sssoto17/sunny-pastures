@@ -53,7 +53,7 @@ describe("the session", () => {
 	});
 });
 
-describe("the session after a failed refresh (#882)", () => {
+describe("when the session signs in (#882)", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 	});
@@ -66,7 +66,7 @@ describe("the session after a failed refresh (#882)", () => {
 	const failedRefresh = { data: { session: null }, error: new Error("A fake refresh failure.") };
 
 	/** An auth client whose first `failures` reads of the session fail, then give `stored`. */
-	function failingAuth(stored: string | null, failures: number) {
+	function fakeFailingAuth(stored: string | null, failures: number) {
 		const fake = fakeAuth(stored);
 		for (let i = 0; i < failures; i += 1) {
 			fake.auth.getSession.mockResolvedValueOnce(failedRefresh as never);
@@ -82,7 +82,7 @@ describe("the session after a failed refresh (#882)", () => {
 	}
 
 	it("does not sign in anonymously when getSession reports an error", async () => {
-		const { auth, session } = failingAuth("stored", 0);
+		const { auth, session } = fakeFailingAuth("stored", 0);
 		auth.getSession.mockResolvedValue(failedRefresh as never);
 
 		expect(await readToken(session)).toBeNull();
@@ -90,7 +90,7 @@ describe("the session after a failed refresh (#882)", () => {
 	});
 
 	it("asks Auth 4 times, 3.5 s apart in all, before it gives up", async () => {
-		const { auth, session } = failingAuth("stored", 4);
+		const { auth, session } = fakeFailingAuth("stored", 4);
 
 		const token = session.getAccessToken();
 		await vi.advanceTimersByTimeAsync(3_499);
@@ -102,14 +102,14 @@ describe("the session after a failed refresh (#882)", () => {
 	});
 
 	it("gives the stored token when a retry's refresh works", async () => {
-		const { auth, session } = failingAuth("stored", 1);
+		const { auth, session } = fakeFailingAuth("stored", 1);
 
 		expect(await readToken(session)).toBe("stored");
 		expect(auth.signInAnonymously).not.toHaveBeenCalled();
 	});
 
 	it("gives the old player's token when a later refresh works", async () => {
-		const { auth, session } = failingAuth("old-player", 4);
+		const { auth, session } = fakeFailingAuth("old-player", 4);
 
 		expect(await readToken(session)).toBeNull();
 		expect(await readToken(session)).toBe("old-player");
@@ -117,7 +117,7 @@ describe("the session after a failed refresh (#882)", () => {
 	});
 
 	it("does not sign in once this tab has seen the player, even if Auth then has no session", async () => {
-		const { auth, session } = failingAuth(null, 4);
+		const { auth, session } = fakeFailingAuth(null, 4);
 
 		expect(await readToken(session)).toBeNull();
 		expect(await readToken(session)).toBeNull();
@@ -125,7 +125,7 @@ describe("the session after a failed refresh (#882)", () => {
 	});
 
 	it("signs in once when a first visit asks for two tokens at once", async () => {
-		const { auth, session } = failingAuth(null, 0);
+		const { auth, session } = fakeFailingAuth(null, 0);
 
 		const tokens = await Promise.all([session.getAccessToken(), session.getAccessToken()]);
 
@@ -134,7 +134,7 @@ describe("the session after a failed refresh (#882)", () => {
 	});
 
 	it("does not sign in again after its own sign-in, if Auth then has no session", async () => {
-		const { auth, session } = failingAuth(null, 0);
+		const { auth, session } = fakeFailingAuth(null, 0);
 
 		expect(await readToken(session)).toBe("anon-token");
 		expect(await readToken(session)).toBeNull();
