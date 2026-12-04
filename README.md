@@ -86,31 +86,34 @@ From the repo root:
 
 ```bash
 pnpm db:start   # starts the local Supabase stack; the first run pulls the Docker images
+pnpm db:reset   # applies the migrations and the seed to a fresh database
 pnpm db:env     # writes the connection settings to .env, without printing them
-pnpm db:status  # lists the stack's URLs again, with every key hidden
 ```
 
+Run them in this order: `pnpm db:env` sets the password of the role the game connects as, which the
+migrations create, so it has to follow `pnpm db:reset`. Without the reset, a database the stack kept
+from an earlier run can miss newer migrations, and `GET /api/farm` then answers 503. After every
+`pnpm db:reset`, run `pnpm db:env` again. `pnpm db:status` lists the stack's URLs, with every key
+hidden.
+
 Use these wrappers rather than the Supabase CLI's own `start`, `status` and `db reset`, which can
-print the local keys. To start again from an empty database, run `pnpm db:reset` and then
-`pnpm db:env`. Stopping the stack, ports and migrations are covered in
+print the local keys. Stopping the stack, ports and migrations are covered in
 [`supabase/README.md`](supabase/README.md).
 
 ### Run the game
 
-Next.js reads `.env` only from `apps/web`, while `pnpm db:env` writes it at the repo root, so start
-the dev server from the root like this:
+From the repo root:
 
 ```bash
-(set -a && . ./.env && NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY pnpm --filter @sunny-pastures/web dev)
+pnpm dev
 ```
 
-It loads the root `.env` into that one command and gives the browser the two public Supabase
-settings it needs; no value is printed. Open <http://localhost:3000>: a new player is signed in and
-gets a fresh farm. A single repo command for this is planned in
-[#880](https://github.com/sssoto17/sunny-pastures/issues/880).
-
-The dev server writes an untracked `apps/web/AGENTS.md` (Next.js's notes for coding agents); delete
-it before committing, or `pnpm format:md` fails (also #880).
+It hands the dev server the settings in the root `.env`, gives the browser the two public Supabase
+settings it needs under their `NEXT_PUBLIC_*` names, and prints no value
+([`scripts/dev.sh`](scripts/dev.sh)). Open <http://localhost:3000>: a new player is signed in and
+gets a fresh farm. `http://127.0.0.1:3000` works too; any other address, such as the "Network" one
+the dev server prints, stays on "Loading your farm…" unless you add it to `allowedDevOrigins` in
+[`apps/web/next.config.mjs`](apps/web/next.config.mjs). Stop the server with Ctrl+C.
 
 ### Run the checks
 

@@ -15,6 +15,7 @@
 		"db:generate": "pnpm --dir apps/web exec drizzle-kit generate --config drizzle.config.json",
 		"db:check": "supabase/drift.sh",
 		"build:stack": "scripts/build-for-stack.sh",
+		"dev": "scripts/dev.sh",
 		"typecheck": "tsc -b && node .github/scripts/typecheck-reach.mjs",
 		"lint": "eslint .",
 		"lint:changed": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
