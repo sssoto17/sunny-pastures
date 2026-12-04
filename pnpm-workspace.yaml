@@ -10,11 +10,13 @@ minimumReleaseAge: 10080
 allowBuilds:
   esbuild: false
 
-# Time-boxed for #836 and #839 (admin, 3 and 4 Dec 2026): GHSA-ghv9-86vm-4v8m and
-# GHSA-m6qr-m48x-3xhh, both cross-spawn <7.1.0, command and argument injection on Windows only,
-# reached only through dev tooling (Stryker, eslint); CI runs on Linux. The patched 7.1.x clears
-# minimumReleaseAge on 6 Dec, and #837 bumps it and removes both entries. Add nothing else here.
+# Time-boxed for #836, #839 and #888 (admin, 3 and 4 Dec 2026): GHSA-ghv9-86vm-4v8m,
+# GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f, all cross-spawn <7.1.1, command and argument
+# injection on Windows only, reached only through dev tooling (Stryker, eslint,
+# @vitest/eslint-plugin); CI runs on Linux. The patched 7.1.1 clears minimumReleaseAge on 6 Dec, and
+# #837 bumps it and removes all three entries. Add nothing else here.
 audit:
   ignore:
     - GHSA-ghv9-86vm-4v8m
     - GHSA-m6qr-m48x-3xhh
+    - GHSA-w3gc-668g-rf8f
