@@ -9,3 +9,10 @@ minimumReleaseAge: 10080
 # whose postinstall only checks its platform binary; denied explicitly so installs don't fail on it (#372).
 allowBuilds:
   esbuild: false
+
+# Time-boxed for #836 (admin, 3 Dec 2026): GHSA-ghv9-86vm-4v8m, cross-spawn <7.1.0, command injection
+# on Windows only, reached only through dev tooling; CI runs on Linux. The patched 7.1.x clears
+# minimumReleaseAge on 6 Dec, and #837 bumps it and removes this entry. Add nothing else here.
+audit:
+  ignore:
+    - GHSA-ghv9-86vm-4v8m
