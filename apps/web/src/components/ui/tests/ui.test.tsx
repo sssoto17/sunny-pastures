@@ -81,8 +81,8 @@ describe("IconButton", () => {
 	});
 });
 
-/** Three pulses of 1200 ms (ADR-0010). */
-const threeCyclesMs = 3600;
+/** Three pulses of 1600 ms, `--duration-cue` (ADR-0010; admin, 4 Dec, #611). */
+const threeCyclesMs = 4800;
 
 describe("Badge", () => {
 	it("shows its text with the neutral tone by default", () => {

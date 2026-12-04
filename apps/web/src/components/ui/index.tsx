@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import {
 	Button as AriaButton,
@@ -12,6 +13,7 @@ import {
 	Label,
 	Modal,
 	ModalOverlay,
+	OverlayArrow,
 	Text,
 	UNSTABLE_Toast as Toast,
 	UNSTABLE_ToastContent as ToastContent,
@@ -19,11 +21,13 @@ import {
 } from "react-aria-components";
 import type { PressEvent } from "react-aria-components";
 
+import { badge, button, dialog, iconButton, meter, panel, popover, toast } from "./styles";
+
 /**
- * The UI primitives (ADR-0010, section 6): thin React Aria wrappers every screen uses. They carry
- * no class names, colours or sizes; each sets `data-variant`, `data-size` or `data-tone` from its
- * props, and the design-system strand styles those attributes in place without changing a
- * signature. Pattern: Adapter over React Aria Components, with a closed set of variants.
+ * The UI primitives (ADR-0010, section 6): thin React Aria wrappers every screen uses. Callers pass
+ * no class names, colours or sizes; each primitive sets `data-variant`, `data-size` or `data-tone`
+ * from its props and takes its styles from `styles.ts`, keyed on the same props (#611). Pattern:
+ * Adapter over React Aria Components, with a closed set of variants.
  */
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
@@ -41,7 +45,14 @@ export interface ButtonProps {
 }
 
 export function Button({ variant = "secondary", size = "md", ...rest }: ButtonProps) {
-	return <AriaButton {...rest} data-variant={variant} data-size={size} />;
+	return (
+		<AriaButton
+			{...rest}
+			data-variant={variant}
+			data-size={size}
+			className={button({ variant, size })}
+		/>
+	);
 }
 
 export interface IconButtonProps {
@@ -58,7 +69,15 @@ export interface IconButtonProps {
 }
 
 export function IconButton({ label, variant = "quiet", size = "md", ...rest }: IconButtonProps) {
-	return <AriaButton {...rest} aria-label={label} data-variant={variant} data-size={size} />;
+	return (
+		<AriaButton
+			{...rest}
+			aria-label={label}
+			data-variant={variant}
+			data-size={size}
+			className={iconButton({ variant, size })}
+		/>
+	);
 }
 
 export interface BadgeProps {
@@ -67,8 +86,8 @@ export interface BadgeProps {
 	children: ReactNode;
 }
 
-/** One pulse of an attention cue, in ms: the design-system strand animates `[data-pulse]` over this long. */
-const pulseCycleMs = 1200;
+/** One pulse of an attention cue, in ms: `--duration-cue`, which animates `[data-pulse]` (admin, 4 Dec; #611). */
+const pulseCycleMs = 1600;
 /** An attention cue pulses this many cycles after it appears, then rests (ADR-0010). */
 const pulseCycles = 3;
 
@@ -79,7 +98,7 @@ const pulseCycles = 3;
 export function Badge({ tone = "neutral", children }: BadgeProps) {
 	const isPulsing = usePulse(tone === "attention");
 	return (
-		<span data-tone={tone} {...(isPulsing ? { "data-pulse": "" } : {})}>
+		<span data-tone={tone} {...(isPulsing ? { "data-pulse": "" } : {})} className={badge({ tone })}>
 			{children}
 		</span>
 	);
@@ -113,7 +132,7 @@ export interface PanelProps {
 
 export function Panel({ label, children }: PanelProps) {
 	return (
-		<section aria-label={label} data-panel="">
+		<section aria-label={label} data-panel="" className={panel}>
 			{children}
 		</section>
 	);
@@ -129,13 +148,23 @@ export interface MeterProps {
 
 export function Meter({ label, value, max, valueLabel }: MeterProps) {
 	return (
-		<AriaMeter value={value} minValue={0} maxValue={max} valueLabel={valueLabel}>
-			{({ valueText }) => (
+		<AriaMeter
+			value={value}
+			minValue={0}
+			maxValue={max}
+			valueLabel={valueLabel}
+			className={meter.root}
+		>
+			{({ valueText, percentage }) => (
 				<>
-					<Label>{label}</Label>
-					<span>{valueText}</span>
-					<div data-meter-track="">
-						<div data-meter-fill="" />
+					<Label className={meter.label}>{label}</Label>
+					<span className={meter.value}>{valueText}</span>
+					<div data-meter-track="" className={meter.track}>
+						<div
+							data-meter-fill=""
+							className={meter.fill}
+							style={{ width: `${String(percentage)}%` }}
+						/>
 					</div>
 				</>
 			)}
@@ -156,8 +185,19 @@ export function Popover({ trigger, label, children }: PopoverProps) {
 	return (
 		<DialogTrigger>
 			{trigger}
-			<AriaPopover>
-				<AriaDialog aria-label={label}>
+			<AriaPopover offset={12} className={popover.root}>
+				<OverlayArrow className="group">
+					<svg
+						width={16}
+						height={8}
+						viewBox="0 0 16 8"
+						aria-hidden="true"
+						className={popover.arrow}
+					>
+						<path d="M0 0 L8 8 L16 0" />
+					</svg>
+				</OverlayArrow>
+				<AriaDialog aria-label={label} className={popover.dialog}>
 					{typeof children === "function" ? ({ close }) => children(close) : children}
 				</AriaDialog>
 			</AriaPopover>
@@ -176,10 +216,17 @@ export interface DialogProps {
 /** A modal: focus stays inside while it is open, and Escape closes it. */
 export function Dialog({ title, children, isOpen, onOpenChange }: DialogProps) {
 	return (
-		<ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable>
-			<Modal>
-				<AriaDialog>
-					<Heading slot="title">{title}</Heading>
+		<ModalOverlay
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+			isDismissable
+			className={dialog.overlay}
+		>
+			<Modal className={dialog.modal}>
+				<AriaDialog className={dialog.dialog}>
+					<Heading slot="title" className={dialog.heading}>
+						{title}
+					</Heading>
 					{children}
 				</AriaDialog>
 			</Modal>
@@ -202,14 +249,18 @@ export function showToast(message: string): void {
 /** Mount once, near the root; `showToast` feeds it. */
 export function ToastRegion() {
 	return (
-		<AriaToastRegion queue={toastQueue} aria-label="Notifications">
-			{({ toast }) => (
-				<Toast toast={toast}>
-					<ToastContent>
-						<Text slot="title">{toast.content.message}</Text>
+		<AriaToastRegion queue={toastQueue} aria-label="Notifications" className={toast.region}>
+			{({ toast: item }) => (
+				<Toast toast={item} className={toast.toast}>
+					<ToastContent className={toast.content}>
+						<Text slot="title">{item.content.message}</Text>
 					</ToastContent>
-					<AriaButton slot="close" aria-label="Dismiss">
-						×
+					<AriaButton
+						slot="close"
+						aria-label="Dismiss"
+						className={iconButton({ variant: "quiet", size: "sm" })}
+					>
+						<X size={16} aria-hidden="true" />
 					</AriaButton>
 				</Toast>
 			)}

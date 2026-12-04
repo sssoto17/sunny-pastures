@@ -226,11 +226,57 @@ shadow. Shadows are warm brown (`rgb(60 40 20)`), never grey or coloured.
 **The Warm Shadow Rule.** A shadow always has an offset and a soft blur, in warm brown. No hard
 offset blocks and no zero-offset glows.
 
+**The Forced Colours Rule.** In forced colours (Windows high contrast), shadows and backgrounds
+vanish, so depth can't be what outlines a piece. Every raised primitive (Panel, Popover, Dialog,
+Toast, Button) carries a transparent 1 px border that becomes `CanvasText` (`ButtonText` on buttons)
+under `forced-colors: active`. The focus ring turns `Highlight`, and disabled controls turn
+`GrayText`. `forced-color-adjust: none` is used only where colour is the information, such as a
+meter's fill, which keeps `Highlight`; never just to keep the look (#842).
+
 ## Shapes
 
 Soft and rounded, like card stock and wooden tokens. Corners grow with the piece: 8 px (`sm`) for
 rows and small controls, 12 px (`md`) for buttons and job rows, 16 px (`lg`) for panels and cards,
 and 22 px (`xl`) for popovers. Coins, level tokens and badges are full circles or pills.
+
+## Components
+
+The primitives in `apps/web/src/components/ui/` wrap React Aria and take their styles from
+`styles.ts` through `tailwind-variants`, keyed on their props (`variant`, `size`, `tone`). Callers
+never pass classes (ADR-0010, section 6; #611).
+
+### Buttons
+
+- **Shape:** gently rounded (12 px), never pills; pills are for badges and tokens.
+- **Size:** `sm` is 32 px tall and wide at least, `md` 44 px; both clear WCAG 2.5.8's 24 px, and
+  `md` is the touch size. IconButton is a square of the same sizes.
+- **Primary:** barn red with white text and the flat edge; one per screen (The One Red Rule).
+- **Secondary:** linen on the flat edge, for the ordinary actions on the map and the HUD.
+- **Quiet:** no fill until hovered, for actions inside a card (close, more).
+- **Danger:** brick with white text, for selling or discarding.
+- **States:** hover and press darken the fill (accent to accent-ink, linen to oatmeal); a press also
+  shrinks to 97% when motion is allowed. Keyboard focus is a 3 px slate-blue ring 2 px out. Disabled
+  is half opacity with a not-allowed cursor.
+
+### Badges
+
+Small pills (12.8 px bold, tabular numerals). Neutral is oatmeal, success is hedge green, and
+attention is barn red, pulsing three times (1600 ms each) when it appears, never under reduced
+motion. A badge always carries its words; the colour is never the only signal.
+
+### Cards / Containers
+
+- **Panel:** linen, 16 px corners, raised shadow, 16 px padding, 12 px gaps.
+- **Popover:** linen, 22 px corners, float shadow, with an arrow toward its trigger 12 px away. It
+  fades in, and slides 4 px only when motion is allowed.
+- **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim. It
+  fades in, and scales up from 95% only when motion is allowed. The title is a headline.
+- **Toast:** a raised linen card at the bottom centre, with a quiet close button; up to three stack.
+
+### Meter
+
+The label (bold) and its value in words (muted, tabular) share a line above an 8 px oatmeal track.
+The fill is hedge green, which clears 3:1 on the track.
 
 ## Motion
 
@@ -241,7 +287,8 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Fast** (150 ms): hover, colour and focus changes.
 - **Base** (240 ms): a popover or panel coming in.
 - **Slow** (400 ms): dialogs, and goods flying to storage.
-- **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`).
+- **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`). An attention
+  Badge pulses three cycles of it, then rests.
 - **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).
 
 Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and `ease-in-out`
