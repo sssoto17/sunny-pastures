@@ -1,0 +1,148 @@
+/*
+ * Harvest linen design tokens (ADR-0010, section 6; #610). DESIGN.md records the roles and the
+ * contrast table. Tokens only: the primitives in components/ui are styled in #611.
+ */
+@import "tailwindcss";
+
+/* next/font sets --font-fredoka and --font-nunito on <html>; `inline` makes the utilities use
+   them directly instead of resolving them where @theme is declared. */
+@theme inline {
+	--font-*: initial;
+	--font-display: var(--font-fredoka), var(--font-nunito), ui-rounded, system-ui, sans-serif;
+	--font-body: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+}
+
+@theme {
+	/* COLOUR. Values from the 19 Nov mockups (#127); success, warning, danger and accent-ink
+	   added with the admin on 4 Dec so status text passes AA on every surface. */
+	--color-*: initial;
+
+	/* Surfaces, from back to front. */
+	--color-ground: #dfe5d3;
+	--color-card: #f7f2e7;
+	--color-inset: #ebe3d1;
+	--color-edge: #d9cfb9; /* decorative only: 1.39:1, never a component's only boundary */
+
+	/* Text. */
+	--color-ink: #3a332b;
+	--color-muted: #665b4d;
+
+	/* Accent: fills, borders and on-accent text. accent-ink is the accent as text. */
+	--color-accent: #a3502f;
+	--color-accent-ink: #8f4428;
+	--color-on-accent: #ffffff;
+	--color-focus: #2f5d8a;
+
+	/* Status: text on any surface, or a fill under on-accent text. Never colour alone. */
+	--color-success: #4f6b2e;
+	--color-warning: #8a5a12;
+	--color-danger: #a3322a;
+
+	/* Scene: placeholder art and map fills; not for text. */
+	--color-scene-grass: #b3c294;
+	--color-scene-grass-2: #9aac78;
+	--color-scene-grass-3: #86985f;
+	--color-scene-soil: #b8946c;
+	--color-scene-soil-2: #987553;
+	--color-scene-wheat: #d8b25a;
+	--color-scene-wall: #ece2cc;
+	--color-scene-wall-2: #d2c3a3;
+	--color-scene-roof: #a8553a;
+	--color-scene-roof-2: #8c4630;
+	--color-scene-gold: #d9a93a;
+
+	/* TYPE. Major third (1.25) from a 16 px base, in rem so the player's text size applies;
+	   sm sits off the ratio for dense secondary text. Line heights are unitless. */
+	--text-*: initial;
+	--text-xs: 0.8rem;
+	--text-xs--line-height: 1.5;
+	--text-sm: 0.875rem;
+	--text-sm--line-height: 1.45;
+	--text-base: 1rem;
+	--text-base--line-height: 1.5;
+	--text-lg: 1.25rem;
+	--text-lg--line-height: 1.4;
+	--text-xl: 1.5625rem;
+	--text-xl--line-height: 1.25;
+	--text-2xl: 1.953125rem;
+	--text-2xl--line-height: 1.2;
+
+	/* SPACING. Tailwind's 4 px step: p-2 is 8 px, p-4 is 16 px. */
+	--spacing: 0.25rem;
+
+	/* RADII. Soft, board-game pieces: rows, buttons, panels, popovers. */
+	--radius-*: initial;
+	--radius-sm: 0.5rem;
+	--radius-md: 0.75rem;
+	--radius-lg: 1rem;
+	--radius-xl: 1.375rem;
+
+	/* SHADOWS. A 1 px edge plus a warm, soft drop; raised items cast further. */
+	--shadow-*: initial;
+	--shadow-flat: 0 1px 0 var(--color-edge);
+	--shadow-raised: 0 1px 0 var(--color-edge), 0 6px 18px rgb(60 40 20 / 0.08);
+	--shadow-float: 0 1px 0 var(--color-edge), 0 10px 24px rgb(60 40 20 / 0.18);
+	--shadow-sheet: 0 -8px 24px rgb(60 40 20 / 0.12);
+
+	/* MOTION. Calm durations (admin, 4 Dec); use as duration-(--duration-base). */
+	--duration-instant: 80ms;
+	--duration-fast: 150ms;
+	--duration-base: 240ms;
+	--duration-slow: 400ms;
+	--duration-cue: 1600ms;
+	--duration-ambient: 2400ms;
+
+	--ease-*: initial;
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* The loops start only when the player hasn't asked for reduced motion, so under `reduce` they
+   never run and the element rests in its static state (#610). */
+@utility animate-cue {
+	@media (prefers-reduced-motion: no-preference) {
+		animation: cue-pulse var(--duration-cue) var(--ease-in-out) infinite;
+	}
+}
+
+@utility animate-ambient {
+	@media (prefers-reduced-motion: no-preference) {
+		animation: ambient-bob var(--duration-ambient) var(--ease-in-out) infinite;
+	}
+}
+
+@keyframes cue-pulse {
+	50% {
+		scale: 1.08;
+	}
+}
+
+@keyframes ambient-bob {
+	50% {
+		translate: 0 -3px;
+	}
+}
+
+@layer base {
+	html {
+		color-scheme: light;
+		background-color: var(--color-ground);
+		color: var(--color-ink);
+		font-family: var(--font-body);
+		caret-color: var(--color-accent);
+		accent-color: var(--color-accent);
+	}
+
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-display);
+		font-weight: 600;
+		text-wrap: balance;
+	}
+
+	::selection {
+		background-color: var(--color-scene-wheat);
+		color: var(--color-ink);
+	}
+}

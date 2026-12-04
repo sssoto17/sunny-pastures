@@ -98,9 +98,10 @@ Each item names where its rule lives. Read the rule there.
 11. **Knock-on edits** (retro 2026-11-15, #273): a PR that changes a rule greps the repo for the old
     wording and lists every hit it leaves; an Optional finding a lane defers goes into the closing
     part's body or a follow-up issue. Check that the list is in the PR body and rerun the grep
-    (`git grep -n '<old wording>'`); a hit neither fixed nor listed is a Required finding. On a
-    closing part, check that each Optional finding an earlier review left is fixed, in the body or
-    in a linked issue.
+    (`git grep -n '<old wording>'`); a hit neither fixed nor listed is a Required finding, unless
+    the only fix is to add it to the body's list: then it is Optional (Severity). On a closing part,
+    check that each Optional finding an earlier review left is fixed, in the body or in a linked
+    issue.
 
 ## Severity
 
@@ -108,10 +109,13 @@ Every finding gets one severity and one status.
 
 - **Required**: the PR shouldn't merge until it's fixed. A criterion not met; a rule from Always
   check broken; a bug that changes behaviour; a test that wouldn't catch the bug it exists for; a
-  missing `review:admin` (never from the CI reviewer App: Always check 5); a body that contradicts
-  the diff; a secret.
+  missing `review:admin` (never from the CI reviewer App: Always check 5); a secret.
 - **Optional**: worth doing, but the PR is correct without it. A clearer design, an edge case the
-  criteria don't name, a follow-up issue.
+  criteria don't name, a follow-up issue. A finding whose only fix is an edit to the PR body, such
+  as a body that contradicts the diff, is Optional for every reviewer, never Required: a body edit
+  doesn't start a new review (`review.yml` has no `edited`), so the Request changes it held couldn't
+  clear (#825). Report it, and say which line to fix. When the diff is what's wrong, the finding is
+  about the diff.
 - **Nit**: wording, naming or layout no tool checks.
 
 The smell baseline in the `code-review` skill yields Optional at most. For the CI reviewer App,

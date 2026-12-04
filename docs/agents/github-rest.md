@@ -110,7 +110,7 @@ only the table above. `ci-check.sh` holds the two shared helpers, `our_pr` and `
 | `ci-check.sh` (`cleanup 101`), `ci-check-68.sh` (`t68_pr`) | `gh pr list --head <branch> --json number,isCrossRepository`, forks dropped | `GET repos/{o}/{r}/pulls?state=<state>&head={o}:<branch>`: the owner prefix matches only a branch in this repo, so a fork's PR never matches | Pulls, "List pull requests" |
 | `ci-check.sh` (`cleanup 101`), `ci-check-68.sh` (`cleanup 68`) | `gh pr close --comment` | `POST repos/{o}/{r}/issues/{n}/comments` with `body`, then `PATCH repos/{o}/{r}/pulls/{n}` with `state: closed` | Issues → Comments, "Create an issue comment"; Pulls, "Update a pull request" |
 | `ci-check-68.sh` (`start 68`) | `gh pr create --draft --label throwaway` | `POST repos/{o}/{r}/pulls` with `base`, `head`, `draft: true`, `title`, `body`, then `POST repos/{o}/{r}/issues/{n}/labels` with `labels[]` | Pulls, "Create a pull request"; Issues → Labels, "Add labels to an issue" |
-| `ci-check.sh` (`--help`), `README.md` (#68's step 8) | `gh issue comment --body-file` (a printed command) | `gh api repos/{o}/{r}/issues/{n}/comments --silent -F body=@<file>` | Issues → Comments, "Create an issue comment" |
+| `ci-check.sh` (`--help`), `README.md` (#68's step 5) | `gh issue comment --body-file` (a printed command) | `gh api repos/{o}/{r}/issues/{n}/comments --silent -F body=@<file>` | Issues → Comments, "Create an issue comment" |
 
 Whether the GitHub MCP server covers the calls left on GraphQL is #374's question; they are
 rechecked once it has an outcome.

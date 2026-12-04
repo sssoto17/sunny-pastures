@@ -203,6 +203,57 @@ blocks 'route: the clean-tree check holds beside the steps' "$norec" "$(stop_inp
   'the tree is not clean' "${ROUTINE_ENV[@]}"
 silent 'route: outside a factory run, no output' "$r605" "$(stop_input "$skip" "$READY")"
 
+# --- a conflict run's FACTORY merged (#771): the branch exists, is clean and its pushed head is
+# the local one; the route's steps aren't checked (D12: a conflict run records none) --------------
+MERGED="Merged origin/main into the branch and pushed it.
+
+FACTORY merged: $BRANCH"
+mrg=$(fixture mrg)
+git -C "$mrg" switch -q -c "$BRANCH"
+commit_file "$mrg" pens.tsx
+blocks 'merged: a branch never pushed is refused' "$mrg" "$(stop_input "$mrg" "$MERGED")" \
+  "branch $BRANCH isn't pushed" "${ROUTINE_ENV[@]}"
+# A run can set its own remote-tracking ref; origin is asked (#771 review).
+git -C "$mrg" update-ref "refs/remotes/origin/$BRANCH" "refs/heads/$BRANCH"
+blocks 'merged: a faked origin/<branch> is refused' "$mrg" "$(stop_input "$mrg" "$MERGED")" \
+  "branch $BRANCH isn't pushed" "${ROUTINE_ENV[@]}"
+git -C "$mrg" push -q origin "$BRANCH" 2>/dev/null
+silent 'merged: pushed, clean, no step records' "$mrg" "$(stop_input "$mrg" "$MERGED")" "${ROUTINE_ENV[@]}"
+silent 'merged: same, in the retired factory workflow environment (#715)' "$mrg" "$(stop_input "$mrg" "$MERGED")" "${RETIRED_ENV[@]}"
+silent 'merged: same, outside a factory run' "$mrg" "$(stop_input "$mrg" "$MERGED")"
+commit_file "$mrg" plots.tsx
+blocks 'merged: a commit after the push is refused' "$mrg" "$(stop_input "$mrg" "$MERGED")" \
+  "origin's $BRANCH isn't the local one" "${ROUTINE_ENV[@]}"
+git -C "$mrg" push -q origin "$BRANCH" 2>/dev/null
+printf 'y\n' >>"$mrg/pens.tsx"
+blocks 'merged: an unclean tree is refused' "$mrg" "$(stop_input "$mrg" "$MERGED")" \
+  'the tree is not clean: 1 path' "${ROUTINE_ENV[@]}"
+git -C "$mrg" checkout -q -- pens.tsx
+silent 'merged: clean again' "$mrg" "$(stop_input "$mrg" "$MERGED")" "${ROUTINE_ENV[@]}"
+blocks 'merged: a branch that does not exist' "$mrg" "$(stop_input "$mrg" 'FACTORY merged: 711-no-such-branch')" \
+  "branch 711-no-such-branch doesn't exist" "${ROUTINE_ENV[@]}"
+blocks 'merged: no branch name' "$mrg" "$(stop_input "$mrg" 'FACTORY merged: main')" \
+  'names no branch' "${ROUTINE_ENV[@]}"
+blocks 'merged: the reason names the merged line' "$mrg" "$(stop_input "$mrg" 'FACTORY merged: main')" \
+  'FACTORY merged' "${ROUTINE_ENV[@]}"
+# main moved on and wasn't merged in, though the branch is pushed.
+mrg2=$work/mrg-main
+git clone -q "$work/mrg.git" "$mrg2" 2>/dev/null
+commit_file "$mrg2" main-only.tsx
+git -C "$mrg2" push -q origin main 2>/dev/null
+git -C "$mrg" fetch -q origin 2>/dev/null
+blocks 'merged: origin/main not merged in is refused' "$mrg" "$(stop_input "$mrg" "$MERGED")" \
+  "origin/main isn't merged into $BRANCH" "${ROUTINE_ENV[@]}"
+git -C "$mrg" merge -q --no-edit origin/main 2>/dev/null
+git -C "$mrg" push -q origin "$BRANCH" 2>/dev/null
+silent 'merged: merged in and pushed' "$mrg" "$(stop_input "$mrg" "$MERGED")" "${ROUTINE_ENV[@]}"
+silent 'merged: a failing claim outside a factory run, no output' "$mrg" \
+  "$(stop_input "$mrg" 'FACTORY merged: 711-no-such-branch')"
+# An origin it can't reach: refused (fail closed), not passed.
+git -C "$mrg" remote set-url origin "$work/no-such-origin.git"
+blocks "merged: origin can't be read" "$mrg" "$(stop_input "$mrg" "$MERGED")" \
+  "origin can't be read" "${ROUTINE_ENV[@]}"
+
 # --- not a claim: no output ----------------------------------------------------------------------
 silent 'FACTORY stopped' "$r605" "$(stop_input "$r605" 'FACTORY stopped: the Fallow gate refused the commit three times')" "${ROUTINE_ENV[@]}"
 silent 'a FACTORY line other than ready or stopped' "$r605" "$(stop_input "$r605" 'FACTORY fixed: PR #700')" "${ROUTINE_ENV[@]}"

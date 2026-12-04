@@ -1,7 +1,7 @@
 {
 	"type": "object",
 	"additionalProperties": false,
-	"required": ["summary", "findings", "escalation_rows", "escalation_path", "resolve_threads"],
+	"required": ["summary", "findings", "escalation_rows", "resolve_threads"],
 	"properties": {
 		"summary": {
 			"type": "string",
@@ -9,7 +9,7 @@
 		},
 		"findings": {
 			"type": "array",
-			"description": "Required findings only. line 0 means no line (for example a split request)",
+			"description": "Required findings only. line 0 means no line (for example a split request). A finding with path `PR body` is listed as Optional and never requests changes (#825)",
 			"items": {
 				"type": "object",
 				"additionalProperties": false,
@@ -25,10 +25,6 @@
 			"type": "array",
 			"description": "Names of the CONSTRAINTS.md escalation rows the PR meets; empty when none",
 			"items": { "type": "string", "minLength": 1, "pattern": "\\S" }
-		},
-		"escalation_path": {
-			"type": "string",
-			"description": "A changed file that triggered the first row; empty when no row applies"
 		},
 		"resolve_threads": {
 			"type": "array",
