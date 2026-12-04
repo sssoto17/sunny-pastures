@@ -144,6 +144,7 @@ map's fills. They carry no text and no state.
 Ratios are WCAG 2.x relative-luminance contrast, computed from the token values. Text needs 4.5:1,
 and UI parts (component boundaries, focus indicators, meter fills) need 3:1.
 
+<!-- prettier-ignore -->
 | Use  | Foreground               | On card | On inset | On ground | Needs | AA   |
 | ---- | ------------------------ | ------- | -------- | --------- | ----- | ---- |
 | Text | `ink`                    | 11.14   | 9.74     | 9.65      | 4.5:1 | Pass |
