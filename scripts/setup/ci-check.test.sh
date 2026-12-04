@@ -68,7 +68,6 @@ case "$*" in
     n=${2#repos/*/issues/}; n=${n%%/*}; key=comments; [[ -f $dir/fx/comments-$n.json ]] && key=comments-$n ;;
   "pr view "*" --json "*) key=view-$3 ;;
   "api repos/sssoto17/sunny-pastures/rules/branches/main --jq "*) key=rules ;;
-  "api graphql "*) key=threads-$pr ;;
   "pr list "*"--state all"*) key=prs ;;
   "pr list "*"--state open"*) key=prs ;;
   "run list --repo "*" --commit "*) key=commit-runs ;;
@@ -643,18 +642,12 @@ fx_reviews() { # pr state[:commit]... -> the App's reviews, oldest first
   for s in "$@"; do out+="{\"user\":{\"login\":\"sunny-reviewer[bot]\"},\"state\":\"${s%%:*}\",\"commit_id\":\"${s#*:}\"},"; done
   echo "[${out%,}]" >"$work/fx/reviews-$pr.json"
 }
-fx_threads() { # pr [resolved resolvedBy]: the admin's hold thread, and the App's escalation if given
-  jq -n --arg r "${2-}" --arg by "${3-}" '[{isResolved: false, resolvedBy: null,
-      comments: {nodes: [{author: {login: "sssoto17"}, body: "Hold (ci-check.sh start 68)"}]}}]
-    + (if $r == "" then [] else [{isResolved: ($r == "true"), resolvedBy: {login: $by},
-      comments: {nodes: [{author: {login: "sunny-reviewer"}, body: "escalated: Content change\n\n@sssoto17: this PR"}]}}] end)
-    | {data: {repository: {pullRequest: {reviewThreads: {nodes: .}}}}}' >"$work/fx/threads-$1.json"
-}
 fx_comments() { # pr [first line]: the App's plain PR comment, when a first line is given
   jq -n --arg b "${2-}" 'if $b == "" then [] else [{user: {login: "sunny-reviewer[bot]"},
     body: ($b + "\n\nsunny-reviewer added `review:admin`.")}] end' >"$work/fx/comments-$1.json"
 }
 row() { contains "$out" "| ($1) $2 | $3 |"; }
+E1="escalation: review:admin, a comment, App approves"
 reset
 run results 68
 expect_code 0
@@ -667,31 +660,27 @@ assert "expected no factory run read (#654)" lacks "$calls" "run list"
 rest_prs 71:throwaway/68-a 72:throwaway/68-c 73:throwaway/68-e 74:throwaway/68-f
 fx_view 71 APPROVED BLOCKED '{"enabledBy":{"login":"sunny-reviewer"},"mergeMethod":"SQUASH","authorEmail":"x@example.com"}' 2
 fx_reviews 71 DISMISSED:h0 APPROVED:h71
-fx_threads 71
 fx_view 72 CHANGES_REQUESTED BLOCKED null 1
 fx_reviews 72 CHANGES_REQUESTED:h72
-fx_threads 72
 fx_view 73 APPROVED BLOCKED null 1 '{"name":"review:admin"}'
 fx_reviews 73 APPROVED:h73
-fx_threads 73
 fx_comments 73 "escalated: Content change"
 fx_view 74 REVIEW_REQUIRED BLOCKED null 1 '{"name":"review:admin"}'
 fx_reviews 74 APPROVED:h74
-fx_threads 74
 : >"$work/calls"
 run results 68
 expect_code 0
 assert "expected all seven rows to pass" test "$(grep -c '^| ([a-f][0-9]*) .* | pass |' <<<"$out")" -eq 7
-assert "expected (e1)'s reading" contains "$out" "\`review:admin\`, an \`escalated:\` comment, no escalation thread"
+assert "expected (e1)'s reading" contains "$out" "\`review:admin\`, an \`escalated:\` comment, App \`APPROVED\`"
 assert "expected (e2)'s reading" contains "$out" "App approved; \`review:admin\` holds it: \`APPROVED\`, \`BLOCKED\`"
 assert "expected (b)'s reading" contains "$out" 'autoMergeRequest by `sunny-reviewer`'
 assert "expected every review listed" contains "$out" '- reviews, oldest first: `sunny-reviewer[bot]` DISMISSED, `sunny-reviewer[bot]` APPROVED'
 assert "expected the auto-merge detail" contains "$out" 'autoMergeRequest: enabled by `sunny-reviewer`, SQUASH'
 assert "expected (e)'s comment" contains "$out" '- escalation comment: `escalated: Content change`'
 assert "expected (e)'s label" contains "$out" '- labels: `review:admin`'
-assert "expected the hold thread not taken for an escalation" contains "$out" "- escalation thread: none"
+assert "expected no thread data since #566 (#796)" lacks "$out" "escalation thread"
 assert "expected no email printed" lacks "$out" "example.com"
-assert "expected (e)'s threads asked by number" contains "$calls" "-F pr=73"
+assert "expected no review threads read (#796)" lacks "$calls" "graphql"
 assert "expected (e)'s comments read" contains "$calls" "api repos/sssoto17/sunny-pastures/issues/73/comments"
 
 # Failures read as failures: (c) approved, (f) mergeable, (b) no auto-merge, (d) never dismissed.
@@ -718,28 +707,30 @@ fx_view 72 CHANGES_REQUESTED CLEAN null 1
 fx_reviews 72 CHANGES_REQUESTED:h72
 run results 68
 assert "expected (c) to fail when not BLOCKED" row c "Request changes blocks" fail
-# (e1) since #566: the label and a plain comment, never a review thread.
-fx_threads 73 false null
-run results 68
-assert "expected (e1) to fail on an escalation thread" row e1 "escalation is review:admin and a comment" fail
-fx_threads 73
+# (e1) since #566 (#796): the label, a plain `escalated:` comment and the App's approval. The old
+# shape, where review:admin held the approval (label, no comment, no APPROVED), fails.
 fx_comments 73
+fx_reviews 73 COMMENTED:h73
 run results 68
-assert "expected (e1) to fail with no escalated: comment" row e1 "escalation is review:admin and a comment" fail
+assert "expected (e1) to fail on the old shape" row e1 "$E1" fail
+fx_reviews 73 APPROVED:h73
+run results 68
+assert "expected (e1) to fail with no escalated: comment" row e1 "$E1" fail
 fx_comments 73 "escalated: Content change"
 fx_view 73 APPROVED CLEAN null 1
 run results 68
-assert "expected (e1) to fail without the label" row e1 "escalation is review:admin and a comment" fail
+assert "expected (e1) to fail without the label" row e1 "$E1" fail
 assert "expected (e2) not exercised once the label is off" row e2 "the App approves, review:admin holds the merge" "not exercised"
 # (e2): the App approves (e) on the code alone, and the label holds it.
 fx_view 73 APPROVED CLEAN null 1 '{"name":"review:admin"}'
 run results 68
 assert "expected (e2) to fail when (e) could merge under the label" row e2 "the App approves, review:admin holds the merge" fail
+assert "expected (e1) to pass on label, comment and approval" row e1 "$E1" pass
 fx_view 73 REVIEW_REQUIRED BLOCKED null 1 '{"name":"review:admin"}'
 fx_reviews 73 COMMENTED:h73
 run results 68
 assert "expected (e2) to fail when the App withholds approval" row e2 "the App approves, review:admin holds the merge" fail
-assert "expected (e1) still to pass" row e1 "escalation is review:admin and a comment" pass
+assert "expected (e1) to fail when the App withholds approval" row e1 "$E1" fail
 
 # --- cleanup 68 ---------------------------------------------------------------------------------
 printf 'heads/throwaway/68-%s\n' a c e f >"$work/fx/refs"

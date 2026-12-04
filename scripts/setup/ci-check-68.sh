@@ -6,9 +6,6 @@
 
 T68_ADMIN=sssoto17
 T68_NOTES=docs/spikes/reviewer-app
-T68_THREADS='query($owner: String!, $name: String!, $pr: Int!) { repository(owner: $owner, name: $name)
-  { pullRequest(number: $pr) { reviewThreads(first: 100) { nodes { isResolved resolvedBy { login }
-  comments(first: 1) { nodes { author { login } body } } } } } } }'
 # An open thread holds a PR through required conversation resolution, so the App's approval plus
 # auto-merge can't merge (a) or a wrongly approved (c). (e) and (f) need no hold: their rows come
 # from paths (post-review.sh), so the App adds review:admin and one plain `escalated:` comment, and
@@ -148,7 +145,7 @@ Once (a) reads APPROVED, turn it on for the test window only (runbook), then pus
 
 # Everything results 68 reads, as one JSON object: a PR per letter.
 t68_collect() {
-  local l pr view reviews threads comments
+  local l pr view reviews comments
   data='{}'
   for l in a c e f; do
     pr=$(t68_pr "$l") || die 1 "listing the PRs failed"
@@ -160,14 +157,12 @@ t68_collect() {
         head_author: (.commits[-1].authors[0].login // "")}') || die 1 "gh pr view $pr failed"
     reviews=$(gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" \
       --jq 'map({author: .user.login, state, commit: .commit_id})') || die 1 "gh api reviews of PR #$pr failed"
-    threads=$(gh api graphql -F owner="${REPO%/*}" -F name="${REPO#*/}" -F pr="$pr" -f query="$T68_THREADS" \
-      --jq '.data.repository.pullRequest.reviewThreads.nodes') || die 1 "gh api graphql (threads of PR #$pr) failed"
     # Plain PR comments, first line only: the App's `escalated:` comment (#566).
     comments=$(gh api "repos/$REPO/issues/$pr/comments?per_page=100" \
       --jq 'map({author: .user.login, line: ((.body // "") | split("\n")[0])})') ||
       die 1 "gh api comments of PR #$pr failed"
-    data=$(jq --arg l "$l" --argjson v "$view" --argjson r "$reviews" --argjson t "$threads" --argjson c "$comments" \
-      '.[$l] = $v + {reviews: $r, threads: $t, comments: $c}' <<<"$data")
+    data=$(jq --arg l "$l" --argjson v "$view" --argjson r "$reviews" --argjson c "$comments" \
+      '.[$l] = $v + {reviews: $r, comments: $c}' <<<"$data")
   done
 }
 
@@ -176,8 +171,6 @@ t68_collect() {
 T68_VERDICTS='
   def nobot: sub("\\[bot\\]$"; "");
   def bot: [.reviews[] | select((.author | nobot) == "sunny-reviewer")];
-  def esc: [.threads[] | select(((.comments.nodes[0].author.login // "") | nobot) == "sunny-reviewer"
-    and ((.comments.nodes[0].body // "") | startswith("escalated:")))] | .[0];
   def note: [.comments[] | select((.author | nobot) == "sunny-reviewer" and (.line | startswith("escalated:")))] | .[0];
   def labelled: .labels | index("review:admin") != null;
   def latest: bot | last | .state;
@@ -199,12 +192,13 @@ T68_VERDICTS='
    elif ($d.a | bot | map(.state) | index("DISMISSED")) == null then t("d"; "a push dismisses the approval"; "fail"; "no dismissed approval on (a)")
    elif ($d.a | latest) == "APPROVED" then t("d"; "a push dismisses the approval"; "pass"; "approval `DISMISSED`, then a fresh `APPROVED`")
    else t("d"; "a push dismisses the approval"; "not yet run"; "dismissed; waiting for the fresh review") end),
-  # Since #566 escalation is review:admin plus one plain `escalated:` comment, never a thread, and
-  # the App approves on the code alone: the label holds the merge through `guard / code-owned`.
-  (if seen($d.e) | not then t("e1"; "escalation is review:admin and a comment"; "not yet run"; "no review on (e)")
-   elif ($d.e | labelled) and ($d.e | note) != null and ($d.e | esc) == null
-   then t("e1"; "escalation is review:admin and a comment"; "pass"; "`review:admin`, an `escalated:` comment, no escalation thread")
-   else t("e1"; "escalation is review:admin and a comment"; "fail"; "see PR #\($d.e.number) below") end),
+  # Since #566 escalation is review:admin plus one plain `escalated:` comment, and the App approves
+  # on the code alone: the label holds the merge through `guard / code-owned`, never the approval.
+  # The old shape (the label and no APPROVED) fails (#796).
+  (if seen($d.e) | not then t("e1"; "escalation: review:admin, a comment, App approves"; "not yet run"; "no review on (e)")
+   elif ($d.e | labelled) and ($d.e | note) != null and ($d.e | latest) == "APPROVED"
+   then t("e1"; "escalation: review:admin, a comment, App approves"; "pass"; "`review:admin`, an `escalated:` comment, App `APPROVED`")
+   else t("e1"; "escalation: review:admin, a comment, App approves"; "fail"; "see PR #\($d.e.number) below") end),
   (if seen($d.e) | not then t("e2"; "the App approves, review:admin holds the merge"; "not yet run"; "no review on (e)")
    elif ($d.e | latest) != "APPROVED"
    then t("e2"; "the App approves, review:admin holds the merge"; "fail"; "App withheld approval: `\($d.e | latest)`")
@@ -232,9 +226,7 @@ results_68() {
     "- review requests: \(.requests | map("`\(.)`") | join(", ") | if . == "" then "none" else . end)",
     "- reviews, oldest first: \(.reviews | map("`\(.author)` \(.state)") | join(", ") | if . == "" then "none" else . end)",
     "- escalation comment: \([.comments[] | select(.line | startswith("escalated:"))][0]
-       | if . then "`\(.line)`" else "none" end)",
-    "- escalation thread: \([.threads[] | select((.comments.nodes[0].body // "") | startswith("escalated:"))][0]
-       | if . then "resolved `\(.isResolved)`, resolvedBy `\(.resolvedBy.login // "null")`" else "none" end)")' <<<"$data"
+       | if . then "`\(.line)`" else "none" end)")' <<<"$data"
 }
 
 cleanup_68() {
