@@ -1,5 +1,6 @@
 "use client";
 
+import { Coins } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { sliceContent, type Action, type FarmState, type LevelRow } from "@sunny-pastures/sim";
@@ -34,10 +35,15 @@ export function LotSale({ lot, farm, level, trigger, onBuy }: LotSaleProps) {
 	};
 	return (
 		<Popover trigger={trigger} label={lot.label}>
-			<h3>{lot.label}</h3>
-			<p>{offer.price.toLocaleString("en")} coins</p>
-			<p>Unlocks at Level {String(offer.level)}</p>
-			{reason !== null && <p>{reason}</p>}
+			<h3 className="text-lg">{lot.label}</h3>
+			<div className="grid gap-0.5">
+				<p className="flex items-center gap-2 font-bold tabular-nums">
+					<Coins aria-hidden className="size-5 shrink-0 text-warning" />{" "}
+					{offer.price.toLocaleString("en")} coins
+				</p>
+				<p className="text-sm text-muted">Unlocks at Level {String(offer.level)}</p>
+			</div>
+			{reason !== null && <p className="text-sm">{reason}</p>}
 			<Button variant="primary" isDisabled={reason !== null} onPress={handleBuy}>
 				Buy
 			</Button>
