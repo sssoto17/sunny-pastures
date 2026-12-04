@@ -1,0 +1,273 @@
+---
+name: Sunny Pastures
+description: A cosy farm and bakery idle game, laid out like goods on a Sunday market stall.
+colors:
+  ground: "#dfe5d3"
+  card: "#f7f2e7"
+  inset: "#ebe3d1"
+  edge: "#d9cfb9"
+  ink: "#3a332b"
+  muted: "#665b4d"
+  accent: "#a3502f"
+  accent-ink: "#8f4428"
+  on-accent: "#ffffff"
+  focus: "#2f5d8a"
+  success: "#4f6b2e"
+  warning: "#8a5a12"
+  danger: "#a3322a"
+  scene-grass: "#b3c294"
+  scene-grass-2: "#9aac78"
+  scene-grass-3: "#86985f"
+  scene-soil: "#b8946c"
+  scene-soil-2: "#987553"
+  scene-wheat: "#d8b25a"
+  scene-wall: "#ece2cc"
+  scene-wall-2: "#d2c3a3"
+  scene-roof: "#a8553a"
+  scene-roof-2: "#8c4630"
+  scene-gold: "#d9a93a"
+typography:
+  display:
+    fontFamily: "Fredoka, Nunito, ui-rounded, system-ui, sans-serif"
+    fontSize: "1.953125rem"
+    fontWeight: 600
+    lineHeight: 1.2
+  headline:
+    fontFamily: "Fredoka, Nunito, ui-rounded, system-ui, sans-serif"
+    fontSize: "1.5625rem"
+    fontWeight: 600
+    lineHeight: 1.25
+  title:
+    fontFamily: "Fredoka, Nunito, ui-rounded, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 600
+    lineHeight: 1.4
+  body:
+    fontFamily: "Nunito, ui-rounded, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Nunito, ui-rounded, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 700
+    lineHeight: 1.45
+  caption:
+    fontFamily: "Nunito, ui-rounded, system-ui, sans-serif"
+    fontSize: "0.8rem"
+    fontWeight: 600
+    lineHeight: 1.5
+rounded:
+  sm: "0.5rem"
+  md: "0.75rem"
+  lg: "1rem"
+  xl: "1.375rem"
+spacing:
+  base: "0.25rem"
+  sm: "0.5rem"
+  md: "1rem"
+  lg: "1.5rem"
+---
+
+# Design System: Sunny Pastures
+
+The tokens live in `apps/web/src/app/globals.css` (Tailwind CSS v4 `@theme`), which is the source of
+truth; this file names their roles and records the decisions behind them (ADR-0010, section 6;
+#610). The game's primitives are styled in #611 and the screens in #612.
+
+## Overview
+
+**Creative North Star: "The Sunday Market Stall"**
+
+The farm is laid out like a market stall on a slow Sunday: linen cards on a sage-green ground, goods
+set out beside whoever made them, waiting to be picked up. Nothing calls out or hurries the player.
+Colour is earthy and sun-faded; the one warm voice is a softened barn red, kept for the thing to do
+next. Type is rounded and friendly (Fredoka) over a sturdy, readable body (Nunito).
+
+The map is the stall itself and fills the screen; the interface sits on top of it as a few soft,
+raised cards that cast warm shadows. Motion is slow and quiet: a gentle bob on things at rest, a
+soft pulse where something is ready, and both stop entirely for a player who asks for reduced
+motion.
+
+The palette comes from the Harvest linen direction chosen on 18 Nov and confirmed on 19 Nov (#127).
+Success, warning, danger and accent-ink were added on 4 Dec so status text meets WCAG 2.2 AA on
+every surface.
+
+**Key Characteristics:**
+
+- Linen cards on a sage ground; the farm leads, the interface follows.
+- One warm accent (barn red) for the next action; everything else is earth and grain.
+- Rounded type and soft, rounded pieces, like a board game's cards and tokens.
+- Warm, soft shadows with a 1 px edge; no hard or coloured halos.
+- Slow motion that never loops for a player who prefers reduced motion.
+
+## Colors
+
+Sun-faded earth: sage, linen and grain, with a single softened barn-red accent.
+
+### Primary
+
+- **Barn Red** (`accent`): the next thing to do. Fills primary buttons, badges, the level token and
+  progress, always with on-accent text. As a fill or border it clears 3:1 on every surface, but as
+  text it is 4.39:1 on inset and ground, so it is never used as text.
+- **Barn Red Ink** (`accent-ink`): the accent as text, for links and accent labels on any surface.
+- **On Accent** (`on-accent`): text and icons on any accent or status fill.
+- **Slate Blue** (`focus`): the keyboard focus ring and nothing else, so focus never looks like an
+  action or a status.
+
+### Secondary
+
+- **Hedge Green** (`success`): done, collected, enough. Text on any surface, or a fill under
+  on-accent text.
+- **Honey Brown** (`warning`): running low, nearly full, needs attention soon.
+- **Brick** (`danger`): can't be done or something failed. Rare in a calm game; the message always
+  says what to do next.
+
+### Neutral
+
+- **Sage Field** (`ground`): the page and the open map behind everything.
+- **Linen** (`card`): cards, panels, popovers and the tab bar.
+- **Oatmeal** (`inset`): rows, tracks and wells inside a card: job rows, meter tracks, the segmented
+  control's well.
+- **Seam** (`edge`): the 1 px edge under a card. Decorative only (1.39:1 on card), so it is never a
+  component's only boundary.
+- **Walnut** (`ink`): body text and headings.
+- **Weathered Wood** (`muted`): secondary text, meta, timestamps and inactive tabs.
+
+### Scene
+
+The `scene-*` colours (grass, soil, wheat, wall, roof and gold) are for the placeholder art and the
+map's fills. They carry no text and no state.
+
+### Contrast (WCAG 2.2 AA)
+
+Ratios are WCAG 2.x relative-luminance contrast, computed from the token values. Text needs 4.5:1,
+and UI parts (component boundaries, focus indicators, meter fills) need 3:1.
+
+| Use  | Foreground               | On card | On inset | On ground | Needs | AA   |
+| ---- | ------------------------ | ------- | -------- | --------- | ----- | ---- |
+| Text | `ink`                    | 11.14   | 9.74     | 9.65      | 4.5:1 | Pass |
+| Text | `muted`                  | 5.94    | 5.19     | 5.14      | 4.5:1 | Pass |
+| Text | `accent-ink`             | 6.22    | 5.43     | 5.38      | 4.5:1 | Pass |
+| Text | `success`                | 5.41    | 4.73     | 4.69      | 4.5:1 | Pass |
+| Text | `warning`                | 5.30    | 4.63     | 4.59      | 4.5:1 | Pass |
+| Text | `danger`                 | 6.17    | 5.40     | 5.34      | 4.5:1 | Pass |
+| UI   | `accent`                 | 5.02    | 4.39     | 4.35      | 3:1   | Pass |
+| UI   | `focus`                  | 6.16    | 5.38     | 5.33      | 3:1   | Pass |
+| Text | `on-accent` on `accent`  | 5.61    |          |           | 4.5:1 | Pass |
+| Text | `on-accent` on `success` | 6.04    |          |           | 4.5:1 | Pass |
+| Text | `on-accent` on `warning` | 5.91    |          |           | 4.5:1 | Pass |
+| Text | `on-accent` on `danger`  | 6.89    |          |           | 4.5:1 | Pass |
+
+Not for text or state: `edge` (1.39:1 on card), and the scene colours (`scene-grass-2` is 2.20:1 and
+`scene-gold` 1.94:1 on card).
+
+### Named Rules
+
+**The One Red Rule.** The barn red marks the next action. If two things on a screen are red, one of
+them is wrong.
+
+**The Accent Is Not Ink Rule.** Red text is always `accent-ink`; `accent` is only a fill or border.
+
+**The Never Colour Alone Rule.** Status always comes with a word or an icon, never as colour alone
+(WCAG 1.4.1).
+
+## Typography
+
+**Display Font:** Fredoka (with Nunito, then the system's rounded sans) **Body Font:** Nunito (with
+the system's rounded sans)
+
+**Character:** Fredoka's soft, chunky rounds read like the lettering on a hand-painted stall sign;
+Nunito keeps the numbers and labels steady and legible at small sizes. Both load through `next/font`
+and are self-hosted at build time.
+
+### Hierarchy
+
+The scale is a major third (1.25) from a 16 px base, in rem so the player's browser text size
+applies. Label sits off the ratio, at 14 px, for dense secondary text.
+
+- **Display** (Fredoka 600, 1.953rem / 31.25 px, 1.2): the level-up dialog's heading.
+- **Headline** (Fredoka 600, 1.5625rem / 25 px, 1.25): dialog titles.
+- **Title** (Fredoka 600, 1.25rem / 20 px, 1.4): panel, popover and card titles.
+- **Body** (Nunito 400, 1rem / 16 px, 1.5): running text, rows and descriptions.
+- **Label** (Nunito 700, 0.875rem / 14 px, 1.45): buttons, tabs, chips and HUD values.
+- **Caption** (Nunito 600, 0.8rem / 12.8 px, 1.5): meta, timestamps and badges.
+
+### Named Rules
+
+**The Tabular Numbers Rule.** Every count, price, timer and coin total uses tabular numerals
+(`tabular-nums`), so values don't shift as they tick.
+
+**The Weight Not Caps Rule.** Emphasis is weight or size, never all-caps.
+
+## Layout
+
+The map fills the viewport and the interface floats over it: a HUD along the top, a tab bar at the
+bottom on a phone, and panels and popovers on demand. Spacing follows Tailwind's 4 px step
+(`--spacing: 0.25rem`): 8 px inside tight groups, 12 to 16 px inside cards, and 16 px or more
+between cards and the screen's edge. Sizes are in rem, so text can grow to 200% without breaking.
+
+## Elevation & Depth
+
+Layered and lifted: cards sit on the map like pieces on a table. Every raised piece has a 1 px
+`edge` line under it plus a soft, warm drop shadow; the further it floats, the softer and wider the
+shadow. Shadows are warm brown (`rgb(60 40 20)`), never grey or coloured.
+
+### Shadow Vocabulary
+
+- **Flat** (`0 1px 0 edge`): chips, HUD values and buttons resting on a card.
+- **Raised** (`0 1px 0 edge, 0 6px 18px rgb(60 40 20 / 0.08)`): panels and the away banner.
+- **Float** (`0 1px 0 edge, 0 10px 24px rgb(60 40 20 / 0.18)`): popovers over the map.
+- **Sheet** (`0 -8px 24px rgb(60 40 20 / 0.12)`): the phone's bottom sheet, casting upward.
+
+### Named Rules
+
+**The Warm Shadow Rule.** A shadow always has an offset and a soft blur, in warm brown. No hard
+offset blocks and no zero-offset glows.
+
+## Shapes
+
+Soft and rounded, like card stock and wooden tokens. Corners grow with the piece: 8 px (`sm`) for
+rows and small controls, 12 px (`md`) for buttons and job rows, 16 px (`lg`) for panels and cards,
+and 22 px (`xl`) for popovers. Coins, level tokens and badges are full circles or pills.
+
+## Motion
+
+Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used as
+`duration-(--duration-base)`:
+
+- **Instant** (80 ms): press feedback.
+- **Fast** (150 ms): hover, colour and focus changes.
+- **Base** (240 ms): a popover or panel coming in.
+- **Slow** (400 ms): dialogs, and goods flying to storage.
+- **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`).
+- **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).
+
+Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and `ease-in-out`
+(`cubic-bezier(0.65, 0, 0.35, 1)`) for loops.
+
+### Named Rules
+
+**The Still Stall Rule.** The cue and ambient loops run only under
+`prefers-reduced-motion: no-preference`. Under `reduce` they never start, and the element rests in
+its static state. Colour and opacity transitions stay; movement and scaling in a primitive are
+turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** use the token utilities (`bg-card`, `text-muted`, `rounded-lg`, `shadow-raised`) and never
+  a raw hex in a component.
+- **Do** put on-accent text on every accent or status fill.
+- **Do** use `accent-ink`, not `accent`, for red text.
+- **Do** pair every status colour with a word or an icon.
+- **Do** use tabular numerals for every number that changes.
+
+### Don't:
+
+- **Don't** use `edge` or a scene colour as text, or as a component's only boundary.
+- **Don't** put a second barn-red element on a screen that already has one.
+- **Don't** start a loop without `animate-cue` or `animate-ambient`, which respect reduced motion.
+- **Don't** use grey or coloured shadows, or a zero-offset glow.
+- **Don't** use all-caps for emphasis.

@@ -110,7 +110,10 @@
       { "name": "load", "patterns": ["tools/load/**"] },
       // The browser tests (#673; ADR-0011): black-box through a browser against the built app, like
       // the acceptance suite over HTTP, so they and their Playwright config import no zone.
-      { "name": "e2e", "patterns": ["apps/web/e2e/**", "apps/web/playwright.config.mts"] }
+      { "name": "e2e", "patterns": ["apps/web/e2e/**", "apps/web/playwright.config.mts"] },
+      // The build's config files (#610; ADR-0010, section 6): the PostCSS config names its plugin
+      // by string and imports no zone.
+      { "name": "buildConfig", "patterns": ["apps/web/postcss.config.mjs"] }
     ],
     "rules": [
       { "from": "routes", "allow": ["api"] },
@@ -178,6 +181,7 @@
       { "from": "acceptance", "allow": [] },
       { "from": "load", "allow": [] },
       { "from": "e2e", "allow": [] },
+      { "from": "buildConfig", "allow": [] },
       // Each test zone: its module's own rule, plus the module itself and the db tests' helpers.
       { "from": "dbTests", "allow": ["db"], "allowTypeOnly": ["config"] },
       {
