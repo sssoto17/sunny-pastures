@@ -29,6 +29,10 @@ function isOff(popover: HTMLElement, name: string): boolean {
 	return within(popover).getByRole("button", { name }).hasAttribute("disabled");
 }
 
+function readVariant(popover: HTMLElement, name: string): string | null {
+	return within(popover).getByRole("button", { name }).getAttribute("data-variant");
+}
+
 async function openPopover(user: ReturnType<typeof userEvent.setup>) {
 	await user.click(getLotTile(/^Chicken pen/));
 	return screen.getByRole("dialog", { name: "Chicken pen" });
@@ -108,5 +112,30 @@ describe("PenPopover", () => {
 		expect(selectStorage(harness.store.getState())?.barn.goods["egg"]).toBe(1);
 		expect(within(popover).getByText("Eggs waiting: 0")).toBeTruthy();
 		expect(screen.queryByText("1 egg waiting")).toBeNull();
+	});
+
+	it("makes Collect eggs primary while eggs wait, and Feed secondary (the One Red Rule)", async () => {
+		const laid: OwnedPen = { ...emptyPen, products: 2 };
+		const user = await renderFarm({ pens: [laid], barn: { chickenFeed: 1 } });
+		const popover = await openPopover(user);
+
+		expect(readVariant(popover, "Collect eggs")).toBe("primary");
+		expect(readVariant(popover, "Feed")).toBe("secondary");
+	});
+
+	it("makes Feed primary when no eggs wait and the barn holds feed", async () => {
+		const user = await renderFarm({ barn: { chickenFeed: 1 } });
+		const popover = await openPopover(user);
+
+		expect(readVariant(popover, "Feed")).toBe("primary");
+		expect(readVariant(popover, "Collect eggs")).toBe("secondary");
+	});
+
+	it("makes neither button primary when there are no eggs and no feed", async () => {
+		const user = await renderFarm({});
+		const popover = await openPopover(user);
+
+		expect(readVariant(popover, "Feed")).toBe("secondary");
+		expect(readVariant(popover, "Collect eggs")).toBe("secondary");
 	});
 });

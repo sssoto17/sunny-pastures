@@ -140,4 +140,17 @@ describe("FacilityPopover", () => {
 		expect(within(dialog).getByText(/barn/i)).toBeTruthy();
 		expect(harness.fake.sends).toHaveLength(0);
 	});
+
+	it("keeps every Start secondary, since a list of recipes has no one next action (the One Red Rule)", async () => {
+		const user = await renderFarm({ barn: { egg: 2 } });
+
+		for (const name of ["Feed mill", "Bakery"]) {
+			const dialog = await openDialog(user, name);
+			const starts = within(dialog).getAllByRole("button", { name: /^Start / });
+			expect(starts.map((start) => start.getAttribute("data-variant"))).toEqual(
+				starts.map(() => "secondary"),
+			);
+			await user.keyboard("{Escape}");
+		}
+	});
 });
