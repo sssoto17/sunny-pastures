@@ -83,6 +83,36 @@ describe("Game", () => {
 		await expect(store.getState().load()).resolves.toBeUndefined();
 	});
 
+	it("says the farm can't be reached, not an empty farm, when the session has no token (#882)", async () => {
+		let token: string | null = null;
+		const requests: string[] = [];
+		const store = createFarmStore({
+			api: createApi({
+				fetch: (path) => {
+					requests.push(path);
+					return Promise.resolve(Response.json(farm));
+				},
+				session: {
+					getAccessToken: () => Promise.resolve(token),
+					refreshAccessToken: () => Promise.resolve(token),
+				},
+			}),
+		});
+		render(<Game store={store} />);
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Your farm could not be reached. Wait a moment, then try again.",
+		);
+		expect(screen.queryByRole("group", { name: "Farm map" })).toBeNull();
+		expect(requests).toEqual([]);
+
+		token = "old-player";
+		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+		expect(await screen.findByRole("group", { name: "Farm map" })).toBeTruthy();
+		expect(requests).toEqual(["/api/farm"]);
+	});
+
 	it("loads again when the player presses Try again, and shows the farm if it works", async () => {
 		const calls = setup(failed, farm);
 

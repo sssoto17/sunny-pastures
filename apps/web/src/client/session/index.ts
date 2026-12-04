@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // The browser's session (ADR-0010, "Sync module"; ADR-0007, section 4): the only code that talks
 // to Supabase Auth. The default browser persistence keeps the session across reloads (MUST-09.2),
-// and a first visit signs in anonymously (MUST-09.1).
+// and a first visit signs in anonymously (MUST-09.1), never a failed refresh (#882).
 
 /** The player's access token. Both calls return `null` when Auth can't give one (offline, say). */
 export interface Session {
@@ -16,16 +16,47 @@ export type AuthClient = Pick<
 	"getSession" | "refreshSession" | "signInAnonymously"
 >;
 
-/** Wraps an auth client. An expected failure is a `null` token; nothing here throws. */
+/**
+ * Wraps an auth client. An expected failure is a `null` token; nothing here throws. It signs in
+ * anonymously only when Auth has no session and no error, and this tab has never seen the player's
+ * session (#882): a sign-in saves a new user over the stored one, and an anonymous player has no
+ * way back to the old farm.
+ */
 export function createSession(auth: AuthClient): Session {
+	// Once this tab has held the player's session, or Auth reported one it couldn't refresh, a
+	// missing session means Auth dropped it here; a reload decides whether to start a new farm.
+	let hasPlayer = false;
+	// Two callers at once share one read, so a first visit can't sign in twice.
+	let inFlight: Promise<string | null> | null = null;
+
+	const readToken = async (): Promise<string | null> => {
+		const stored = await readStoredSession(auth);
+		if (stored.kind === "session") {
+			hasPlayer = true;
+			return stored.token;
+		}
+
+		if (stored.kind === "unreachable") {
+			hasPlayer = true;
+			return null;
+		}
+
+		if (hasPlayer) return null;
+
+		const created = await auth.signInAnonymously();
+		const token = created.data.session?.access_token ?? null;
+		if (token !== null) hasPlayer = true;
+		return token;
+	};
+
 	return {
 		async getAccessToken() {
-			const existing = await auth.getSession();
-			const token = existing.data.session?.access_token;
-			if (token !== undefined) return token;
-
-			const created = await auth.signInAnonymously();
-			return created.data.session?.access_token ?? null;
+			inFlight ??= readToken();
+			try {
+				return await inFlight;
+			} finally {
+				inFlight = null;
+			}
 		},
 		async refreshAccessToken() {
 			const refreshed = await auth.refreshSession();
@@ -60,4 +91,38 @@ export function getBrowserSession(): Session {
 
 	browserSession = createSession(createClient(url, key).auth);
 	return browserSession;
+}
+
+// The waits before each retry of a `getSession` that failed, in ms (#882): 3.5 s at most before the
+// player sees "try again". auth-js answers a failed refresh of the same token from a 60 s cache,
+// so these catch a refresh another tab won or a blip, and Try again catches the rest.
+const retryDelaysMs = [500, 1_000, 2_000] as const;
+
+type StoredSession =
+	| { readonly kind: "session"; readonly token: string }
+	| { readonly kind: "none" }
+	| { readonly kind: "unreachable" };
+
+/**
+ * Reads Auth's session, retrying a failure. `none` is auth-js's own word that storage holds no
+ * session: in 2.119.2 `getSession` returns no session and no error only then (`__loadSession`); an
+ * error means it holds one it couldn't refresh, which is `unreachable` once the retries run out.
+ */
+async function readStoredSession(auth: AuthClient): Promise<StoredSession> {
+	for (const delayMs of [0, ...retryDelaysMs]) {
+		if (delayMs > 0) await wait(delayMs);
+
+		const { data, error } = await auth.getSession();
+		if (error !== null) continue;
+
+		return data.session === null
+			? { kind: "none" }
+			: { kind: "session", token: data.session.access_token };
+	}
+
+	return { kind: "unreachable" };
+}
+
+function wait(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
 }

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSession, getBrowserSession, type AuthClient } from "../index";
+import { createSession, getBrowserSession, type AuthClient, type Session } from "../index";
 
 type Auth = AuthClient;
 
@@ -11,6 +11,7 @@ function fakeAuth(
 ) {
 	const wrap = (token: string | null) => ({
 		data: { session: token === null ? null : { access_token: token } },
+		error: null,
 	});
 	const auth = {
 		getSession: vi.fn(() => Promise.resolve(wrap(stored))),
@@ -49,6 +50,95 @@ describe("the session", () => {
 	it("returns null when the refresh gives no session", async () => {
 		const { typed } = fakeAuth("stored", "x", null);
 		expect(await createSession(typed).refreshAccessToken()).toBeNull();
+	});
+});
+
+describe("the session after a failed refresh (#882)", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** What `getSession` gives when the stored session expired and its refresh failed. */
+	const failedRefresh = { data: { session: null }, error: new Error("A fake refresh failure.") };
+
+	/** An auth client whose first `failures` reads of the session fail, then give `stored`. */
+	function failingAuth(stored: string | null, failures: number) {
+		const fake = fakeAuth(stored);
+		for (let i = 0; i < failures; i += 1) {
+			fake.auth.getSession.mockResolvedValueOnce(failedRefresh as never);
+		}
+		return { ...fake, session: createSession(fake.typed) };
+	}
+
+	/** Asks for a token and lets every retry's wait pass. */
+	async function readToken(session: Session): Promise<string | null> {
+		const token = session.getAccessToken();
+		await vi.runAllTimersAsync();
+		return await token;
+	}
+
+	it("does not sign in anonymously when getSession reports an error", async () => {
+		const { auth, session } = failingAuth("stored", 0);
+		auth.getSession.mockResolvedValue(failedRefresh as never);
+
+		expect(await readToken(session)).toBeNull();
+		expect(auth.signInAnonymously).not.toHaveBeenCalled();
+	});
+
+	it("asks Auth 4 times, 3.5 s apart in all, before it gives up", async () => {
+		const { auth, session } = failingAuth("stored", 4);
+
+		const token = session.getAccessToken();
+		await vi.advanceTimersByTimeAsync(3_499);
+		expect(auth.getSession).toHaveBeenCalledTimes(3);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(await token).toBeNull();
+		expect(auth.getSession).toHaveBeenCalledTimes(4);
+	});
+
+	it("gives the stored token when a retry's refresh works", async () => {
+		const { auth, session } = failingAuth("stored", 1);
+
+		expect(await readToken(session)).toBe("stored");
+		expect(auth.signInAnonymously).not.toHaveBeenCalled();
+	});
+
+	it("gives the old player's token when a later refresh works", async () => {
+		const { auth, session } = failingAuth("old-player", 4);
+
+		expect(await readToken(session)).toBeNull();
+		expect(await readToken(session)).toBe("old-player");
+		expect(auth.signInAnonymously).not.toHaveBeenCalled();
+	});
+
+	it("does not sign in once this tab has seen the player, even if Auth then has no session", async () => {
+		const { auth, session } = failingAuth(null, 4);
+
+		expect(await readToken(session)).toBeNull();
+		expect(await readToken(session)).toBeNull();
+		expect(auth.signInAnonymously).not.toHaveBeenCalled();
+	});
+
+	it("signs in once when a first visit asks for two tokens at once", async () => {
+		const { auth, session } = failingAuth(null, 0);
+
+		const tokens = await Promise.all([session.getAccessToken(), session.getAccessToken()]);
+
+		expect(tokens).toEqual(["anon-token", "anon-token"]);
+		expect(auth.signInAnonymously).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not sign in again after its own sign-in, if Auth then has no session", async () => {
+		const { auth, session } = failingAuth(null, 0);
+
+		expect(await readToken(session)).toBe("anon-token");
+		expect(await readToken(session)).toBeNull();
+		expect(auth.signInAnonymously).toHaveBeenCalledTimes(1);
 	});
 });
 

@@ -111,9 +111,16 @@ async function callOnce(
 	init: RequestInit,
 	getToken: () => Promise<string | null>,
 ): Promise<Outcome> {
+	// No token: Auth couldn't be reached, or couldn't refresh the player's session. The session never
+	// starts a new farm over it (#882), so the player waits and tries again.
 	const token = await getToken();
 	if (token === null) {
-		return fail(401, "unauthorized", "The player could not be signed in.", null);
+		return fail(
+			401,
+			"unauthorized",
+			"Your farm could not be reached. Wait a moment, then try again.",
+			null,
+		);
 	}
 
 	const headers = new Headers(init.headers);
