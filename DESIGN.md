@@ -166,7 +166,10 @@ Not for text or state: `edge` (1.39:1 on card), and the scene colours (`scene-gr
 ### Named Rules
 
 **The One Red Rule.** The barn red marks the next action. If two things on a screen are red, one of
-them is wrong.
+them is wrong. A list of choices (crops, recipes) has no single next action, so its buttons are
+secondary; where one row is the next action (the first order the farm can deliver, eggs to collect
+before feeding), only that row's button is primary (#612). The attention badges on the map are the
+exception: each marks a different thing that is ready.
 
 **The Accent Is Not Ink Rule.** Red text is always `accent-ink`; `accent` is only a fill or border.
 
@@ -203,10 +206,24 @@ applies. Label sits off the ratio, at 14 px, for dense secondary text.
 
 ## Layout
 
-The map fills the viewport and the interface floats over it: a HUD along the top, a tab bar at the
-bottom on a phone, and panels and popovers on demand. Spacing follows Tailwind's 4 px step
-(`--spacing: 0.25rem`): 8 px inside tight groups, 12 to 16 px inside cards, and 16 px or more
-between cards and the screen's edge. Sizes are in rem, so text can grow to 200% without breaking.
+The map fills the viewport and the interface floats over it (#612):
+
+- **HUD:** the player's own board, a linen Panel across the top of a phone and 20 rem wide in the
+  top left corner from 640 px. It holds the coins, the Level meter, the silo and barn meters side by
+  side, and a row with the Storage and Orders buttons.
+- **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
+  clear of the home bar (`env(safe-area-inset-bottom)`).
+- **Toasts:** bottom centre, 5 rem up, so they clear the map controls at 360 px.
+- **Popovers and dialogs** on demand; the HUD sits at `z-40`, under the dialogs' scrim (`z-50`).
+- **What the HUD covers:** the HUD measures its own box and publishes it as `--hud-inset-top` (a
+  strip across the top) or `--hud-inset-left` (a corner card). The map centres the farm in what is
+  left, and pans a lot that gets keyboard focus out from under the HUD (WCAG 2.4.11). On a short
+  screen (under 32 rem tall) the HUD scrolls, and popovers scroll inside the height React Aria gives
+  them, so no button falls off the screen (WCAG 1.4.10).
+
+Spacing follows Tailwind's 4 px step (`--spacing: 0.25rem`): 8 px inside tight groups, 12 to 16 px
+inside cards, and 16 px or more between cards and the screen's edge. Sizes are in rem, so text can
+grow to 200% without breaking.
 
 ## Elevation & Depth
 
@@ -281,6 +298,21 @@ motion. A badge always carries its words; the colour is never the only signal.
 The label (bold) and its value in words (muted, tabular) share a line above an 8 px oatmeal track.
 The fill is hedge green, which clears 3:1 on the track.
 
+### The map (#612)
+
+- **Tablecloth:** the screen behind the board is a sage gingham (`bg-tablecloth`): two bands of
+  white at 20% crossing over `ground`. The loading and error states sit on it too.
+- **Board:** a thick isometric slab of `scene-grass` one tile wider than the lots on every side,
+  with `scene-soil` sides, faint `scene-grass-2` tile lines like a board game's squares, and the
+  float shadow. It is drawn in SVG from the lot table, so it grows with the lots.
+- **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
+  motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699).
+- **Cue:** the attention Badge stands over the middle of its tile, like a flag on the piece, with
+  its words.
+- **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
+  their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
+  piece. Reasons a button is off are small muted text under it.
+
 ## Motion
 
 Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used as
@@ -292,7 +324,8 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Slow** (400 ms): dialogs, and goods flying to storage.
 - **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`). An attention
   Badge pulses three cycles of it, then rests.
-- **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).
+- **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`). On the map,
+  the tufts of grass in the board's margin bob out of step (#612).
 
 Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and `ease-in-out`
 (`cubic-bezier(0.65, 0, 0.35, 1)`) for loops.

@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useState, type FocusEvent, type ReactElement, type ReactNode } from "react";
 import {
 	Button as AriaButton,
 	Dialog as AriaDialog,
@@ -94,6 +94,7 @@ export interface SpriteButtonProps {
 	/** The sprite, whose `alt` names the button, and its hit area. */
 	children: ReactNode;
 	onPress?: (event: PressEvent) => void;
+	onFocus?: (event: FocusEvent) => void;
 }
 
 /** A piece on the map: a button that is only its picture, with the shared focus ring (#612). */
