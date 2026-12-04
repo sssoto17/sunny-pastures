@@ -2,9 +2,9 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {
 	createSim,
+	currentContent,
 	currentRulesVersion,
 	levelOf,
-	sliceContent,
 	type Action,
 	type FarmState,
 	type OrderSlot,
@@ -69,7 +69,7 @@ const reconnectingMessage = "The game is reconnecting to the server. Please wait
 const tickMs = 1000;
 
 export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
-	const sim = createSim(sliceContent);
+	const sim = createSim(currentContent);
 	let tick: ReturnType<typeof setInterval> | null = null;
 	let isSending = false;
 
@@ -84,7 +84,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 
 		/**
 		 * Takes the server's farm, or reports a rules version this client doesn't run. The client runs
-		 * the current version (ADR-0006, "The client"), whose content is `sliceContent`: an envelope
+		 * the current version (ADR-0006, "The client"), whose content is `currentContent`: an envelope
 		 * under another means the server's rules changed, so it reloads instead of predicting under the
 		 * wrong rules (MUST-12).
 		 */
@@ -217,14 +217,14 @@ export const selectCoins = (store: FarmStore): number | null => store.predicted?
 
 /** The Level from 1, derived from XP through the Level table (MUST-05.3). */
 export const selectLevel = (store: FarmStore): number | null =>
-	store.predicted === null ? null : levelOf(store.predicted.xp, sliceContent);
+	store.predicted === null ? null : levelOf(store.predicted.xp, currentContent);
 
 /**
  * The Level of the last confirmed farm (MUST-05.3): what the server accepted, so a prediction that
  * rolls back never raises it (#607). Null until the farm loads.
  */
 export const selectConfirmedLevel = (store: FarmStore): number | null =>
-	store.confirmed === null ? null : levelOf(store.confirmed.state.xp, sliceContent);
+	store.confirmed === null ? null : levelOf(store.confirmed.state.xp, currentContent);
 
 export interface LevelProgress {
 	/** From 1 (MUST-05.3). */
@@ -248,12 +248,12 @@ export const selectLevelProgress = (store: FarmStore): LevelProgress | null => {
 	const { xp } = store.predicted;
 	if (lastProgress?.xp === xp) return lastProgress;
 
-	const level = levelOf(xp, sliceContent);
+	const level = levelOf(xp, currentContent);
 	lastProgress = {
 		level,
 		xp,
-		levelXp: sliceContent.levels[level - 1]?.xp ?? 0,
-		nextLevelXp: sliceContent.levels[level]?.xp ?? null,
+		levelXp: currentContent.levels[level - 1]?.xp ?? 0,
+		nextLevelXp: currentContent.levels[level]?.xp ?? null,
 	};
 	return lastProgress;
 };
@@ -281,8 +281,8 @@ export const selectStorage = (store: FarmStore): FarmStorage | null => {
 	if (cached !== undefined) return cached;
 
 	const storage = {
-		silo: { goods: farm.silo, used: countGoods(farm.silo), capacity: sliceContent.silo.capacity },
-		barn: { goods: farm.barn, used: countGoods(farm.barn), capacity: sliceContent.barn.capacity },
+		silo: { goods: farm.silo, used: countGoods(farm.silo), capacity: currentContent.silo.capacity },
+		barn: { goods: farm.barn, used: countGoods(farm.barn), capacity: currentContent.barn.capacity },
 	};
 	storageByFarm.set(farm, storage);
 	return storage;

@@ -13,7 +13,7 @@ const budgetMs = 100;
 // CONSTRAINTS.md, "Timing checks": taps discarded first, then taps per measured set.
 const warmUpTaps = 3;
 const measuredTaps = 10;
-// A new farm starts with six plots (sliceContent's `start`), so each farm gives six taps.
+// A new farm starts with six plots (currentContent's `start`), so each farm gives six taps.
 const plotsPerFarm = 6;
 /** How long the probe may wait for a prediction before the tap fails, in ms: 20× the budget. */
 const probeTimeoutMs = 2_000;

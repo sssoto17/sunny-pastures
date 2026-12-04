@@ -3,12 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { createSim, sliceContent, type Action, type FarmState } from "@sunny-pastures/sim";
+import { createSim, currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
 import { FarmMap } from "../index";
 import { getLotTile } from "./press";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 
 /** A farm map over the real sim: "Buy" applies the action it sends, as the store would. */
 function SaleMap({
@@ -38,7 +38,7 @@ describe("FarmMap lots for sale", () => {
 
 		await userEvent.click(getLotTile("Feed mill: for sale"));
 		const popover = screen.getByRole("dialog", { name: "Feed mill" });
-		expect(popover.textContent).toContain(`${String(sliceContent.facilities[0].price)} coins`);
+		expect(popover.textContent).toContain(`${String(currentContent.facilities[0].price)} coins`);
 		expect(popover.textContent).toContain("Unlocks at Level 2");
 
 		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
@@ -58,7 +58,7 @@ describe("FarmMap lots for sale", () => {
 	});
 
 	it("disables Buy when the coins fall short and says how many are missing", async () => {
-		const { price } = sliceContent.pens[0];
+		const { price } = currentContent.pens[0];
 		render(<SaleMap start={{ ...newFarm(price - 1), xp: 10 }} level={2} onOpen={vi.fn()} />);
 
 		await userEvent.click(getLotTile("Chicken pen: for sale"));

@@ -1,4 +1,4 @@
-import { sliceContent, type AddOn, type LevelRow } from "@sunny-pastures/sim";
+import { currentContent, type AddOn, type LevelRow } from "@sunny-pastures/sim";
 
 // What reaching a Level gives, as the level-up dialog says it (#607; MUST-05.4): its row of the
 // Level table read into sentences. Content holds ids only, so the names are copy and live with the
@@ -13,7 +13,7 @@ export interface LevelReward {
 
 /** The rewards of Levels `from` through `to`, in order; empty when `to` is below `from`. */
 export function listRewards(from: number, to: number): readonly LevelReward[] {
-	return sliceContent.levels.flatMap((row, i) => {
+	return currentContent.levels.flatMap((row, i) => {
 		const level = i + 1;
 		return level >= from && level <= to ? [describeLevel(level, row)] : [];
 	});
@@ -24,14 +24,14 @@ const addOnNames = {
 	collector: "Collector",
 } as const satisfies Record<AddOn, string>;
 
-/** The slice's facilities and pens (`sliceContent`), by id. */
+/** The current content's facilities and pens (`currentContent`), by id. */
 const buildingNames = {
 	feedMill: "Feed mill",
 	bakery: "Bakery",
 	chickenPen: "Chicken pen",
 } as const satisfies Record<string, string>;
 
-/** The slice's goods (`sliceContent`) as a list names them, in lower case. */
+/** The current content's goods (`currentContent`) as a list names them, in lower case. */
 const goodNames = {
 	wheat: "wheat",
 	chickenFeed: "chicken feed",
