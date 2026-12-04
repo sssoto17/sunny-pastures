@@ -267,13 +267,6 @@ const contentChecks: readonly ((content: Content) => readonly ContentFailure[])[
 	checkPlotPrices,
 ];
 
-/**
- * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
- * is `sliceContent`. The client reads it from the package entry, since the registry is server-only;
- * the registry's tests hold the two equal (#667).
- */
-export const currentRulesVersion = 1;
-
 /** The M4 slice's content, wheat only for now (#72, D1). */
 export const sliceContent = {
 	start: { coins: 50, plots: 6 },
@@ -428,3 +421,20 @@ export const sliceContent = {
 		{ good: "bread", min: 1, max: 2, coins: 15, xp: 4 },
 	],
 } as const satisfies Content;
+
+/**
+ * Rules version 2's content (ADR-0006, section 2): a new value, equal to version 1's
+ * (`sliceContent`, frozen since playtest 1 persists farms, #856) until #857 tunes it. Content
+ * changes land here, never in `sliceContent`.
+ */
+export const v2Content = { ...sliceContent } satisfies Content;
+
+/**
+ * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
+ * is `currentContent`. The client reads both from the package entry, since the registry is
+ * server-only; the registry's tests hold them equal to its highest version's (#667).
+ */
+export const currentRulesVersion = 2;
+
+/** The current rules version's content: the rules the client predicts with and shows. */
+export const currentContent = v2Content;

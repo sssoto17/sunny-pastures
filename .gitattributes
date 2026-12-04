@@ -1,6 +1,9 @@
 # Written by tools, not by hand, so not counted toward the split size (CONSTRAINTS.md, "Split size").
 # The determinism gate's recorded script (#48): `node .github/scripts/determinism-gate.mjs --record`.
 packages/sim/src/sim/tests/determinismScript.json linguist-generated=true
+# The rules-version check's recorded logs (ADR-0006, section 10; #856), one file per released
+# version: `node .github/scripts/record-rules-version.mjs <N>`.
+packages/sim/src/versions/tests/rulesVersion[0-9]*.ts linguist-generated=true
 # drizzle-kit's output (#372): its snapshots and journal, and the migrations it generates from
 # apps/web/src/server/store/schema.ts (`pnpm db:generate`). A custom migration is written by hand
 # and counts.
