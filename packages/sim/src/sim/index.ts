@@ -36,6 +36,8 @@ import { streamSeed } from "../random/index.js";
 import { refuse } from "../state/index.js";
 import type { Action, ApplyResult, FarmState } from "../state/index.js";
 import { prepareStorageRules } from "../storage/index.js";
+import { summarizeAdvance } from "../summary/index.js";
+import type { Summarized } from "../summary/index.js";
 
 /** The simulation for one content. Pure: time arrives as an argument (ADR-0003, "The interface"). */
 export interface Sim {
@@ -53,6 +55,13 @@ export interface Sim {
 	 * before its time (D7). Throws a RangeError if `to` isn't a safe integer.
 	 */
 	advance(state: FarmState, to: number): FarmState;
+	/**
+	 * Advances as `advance` does and says what it did: the away summary (MUST-07.3), in the order
+	 * the steps ran (MUST-10.6). Its farm is the one `advance` returns, so summarizing to `t1` and
+	 * then from that farm to `t2` gives the summary to `t2`, split in two (MUST-14.1). An empty
+	 * summary for a `to` before the farm's time. Throws a RangeError if `to` isn't a safe integer.
+	 */
+	summarize(state: FarmState, to: number): Summarized;
 }
 
 export function createSim(content: Content): Sim {
@@ -108,6 +117,7 @@ export function createSim(content: Content): Sim {
 			return result.ok ? { ok: true, state: advance(result.state, at) } : result;
 		},
 		advance,
+		summarize: (state, to) => summarizeAdvance(state, to, sources, content),
 	};
 
 	function applyAction(farm: FarmState, action: Action): ApplyResult {
