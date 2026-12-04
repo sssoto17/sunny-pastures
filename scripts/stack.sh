@@ -10,8 +10,9 @@
 # stack's own part branches, each with a lease (update, refresh), never main or the stack's base.
 # One CI run per head (#358, #809; ADR-0002, area 2, "Stacks"): open opens every part as a draft,
 # links the stack, waits until each part's `opened` runs of the draft-gated workflows have finished
-# (their gate read draft=true and skipped), then marks the parts ready; update and refresh turn the parts they move into drafts, push,
-# wait until GitHub shows the pushed heads and bases, then mark them ready, so the two `synchronize`
+# (their gate read draft=true and skipped), then marks the parts ready; update and refresh turn
+# the parts they move into drafts, push, wait until GitHub shows the pushed heads and bases, then
+# mark them ready, so the two `synchronize`
 # events a stacked push fires land on drafts and the ready mark starts one run. scripts/pr-draft.sh
 # switches them: the App's parts as the App, the admin's (--as-admin) with the session's own
 # credentials, since GitHub refuses the App on them (#739). STACK_WAIT_TIMEOUT (seconds, default
