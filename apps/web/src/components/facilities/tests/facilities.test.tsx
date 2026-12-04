@@ -2,7 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { sliceContent, type FarmState, type OwnedFacility } from "@sunny-pastures/sim";
+import { currentContent, type FarmState, type OwnedFacility } from "@sunny-pastures/sim";
 
 import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
@@ -127,7 +127,7 @@ describe("FacilityPopover", () => {
 	it("refuses to collect into a full barn, says why, and shows the done goods on the map", async () => {
 		const done = { status: "done", recipe: "chickenFeed" } as const;
 		const user = await renderFarm({
-			barn: { bread: sliceContent.barn.capacity - 1 },
+			barn: { bread: currentContent.barn.capacity - 1 },
 			facilities: [owned(1, [done]), owned(2)],
 		});
 		expect(screen.getByText("1 ready")).toBeTruthy();

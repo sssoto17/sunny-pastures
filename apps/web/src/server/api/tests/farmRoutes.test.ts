@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sliceContent, stateHash, type Action } from "@sunny-pastures/sim";
+import { currentContent, currentRulesVersion, stateHash, type Action } from "@sunny-pastures/sim";
 import { registry, type Registry } from "@sunny-pastures/sim/versions";
 
 import type { PlayerId, PlayerResult } from "@/server/auth";
@@ -24,7 +24,7 @@ describe("GET /api/farm (getFarm)", () => {
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
-			farm: { seq: 0, at: 0, state: rules.newFarm(playerId), rulesVersion: 1 },
+			farm: { seq: 0, at: 0, state: rules.newFarm(playerId), rulesVersion: currentRulesVersion },
 		});
 		expectContractHeaders(response, ["load", "total"]);
 	});
@@ -55,7 +55,7 @@ describe("GET /api/farm (getFarm)", () => {
 	});
 
 	it("answers 503 busy and logs the cause when the store throws (ADR-0006, section 8)", async () => {
-		const error = new Error("Store error: rules version 2 is unknown.");
+		const error = new Error("Store error: rules version 3 is unknown.");
 		const { routes, store, logged } = setUp();
 		vi.spyOn(store, "load").mockRejectedValue(error);
 
@@ -102,11 +102,11 @@ describe("GET /api/farm (getFarm)", () => {
 
 		expect([farm.status, action.status]).toEqual([503, 503]);
 		expect(await farm.json()).toMatchObject({ error: "busy" });
-		expect(farm.headers.get("Rules-Version")).toBe("1");
+		expect(farm.headers.get("Rules-Version")).toBe(String(currentRulesVersion));
 		// Logged once per request: the load's store error, naming the version it doesn't know.
 		expect(logged.map(String)).toEqual([
-			expect.stringContaining("rules version 2 is unknown here"),
-			expect.stringContaining("rules version 2 is unknown here"),
+			expect.stringContaining("rules version 3 is unknown here"),
+			expect.stringContaining("rules version 3 is unknown here"),
 		]);
 	});
 
@@ -155,7 +155,7 @@ describe("POST /api/farm/actions (postAction)", () => {
 
 		expect(await response.json()).toEqual({
 			answer: { seq: 1, hash: stateHash(applied.state), rebased: false, retries: 0 },
-			farm: { seq: 1, at: serverTime, state: applied.state, rulesVersion: 1 },
+			farm: { seq: 1, at: serverTime, state: applied.state, rulesVersion: currentRulesVersion },
 		});
 		expectContractHeaders(response, ["load", "sim", "commit", "total"]);
 	});
@@ -363,7 +363,10 @@ function buildGetRequest(query = ""): Request {
 /** The game's registry with a next version, as the deploy after this one would hold it. */
 const nextVersion: Registry = {
 	first: registry.first,
-	later: [{ content: sliceContent, contentHash: null, upgrade: (farm) => farm, changes: [] }],
+	later: [
+		...registry.later,
+		{ content: currentContent, contentHash: null, upgrade: (farm) => farm, changes: [] },
+	],
 };
 
 /** What a store takes from the rules, as the composition root hands it (`connectFromEnv`). */
@@ -408,6 +411,6 @@ function expectContractHeaders(response: Response, phases: readonly string[]): v
 	const timing = response.headers.get("Server-Timing") ?? "";
 	expect(timing.split(", ").map((metric) => metric.split(";")[0])).toEqual(phases);
 	expect(timing).toMatch(/^(\w+;dur=\d+(\.\d+)?)(, \w+;dur=\d+(\.\d+)?)*$/);
-	expect(response.headers.get("Rules-Version")).toBe("1");
+	expect(response.headers.get("Rules-Version")).toBe(String(currentRulesVersion));
 	expect(response.headers.get("Cache-Control")).toBe("no-store");
 }
