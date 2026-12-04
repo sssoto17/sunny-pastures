@@ -15,8 +15,9 @@ import {
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
 import { spriteUrl } from "@/client/sprites";
-import { Badge, Button, IconButton } from "@/components/ui";
+import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
+import { FarmBoard } from "./board";
 import { useGestures } from "./gestures";
 import { describeLot, lotDepth, lotPosition, lots, mapCenter, tileSize, type Lot } from "./lots";
 import { LotSale } from "./sale";
@@ -47,13 +48,14 @@ export interface FarmMapProps {
 	readonly onOpen?: (lot: Lot) => void;
 }
 
-const containerStyle: CSSProperties = {
-	position: "fixed",
-	inset: 0,
-	overflow: "hidden",
-	// The map handles every touch gesture itself, so the browser doesn't scroll or zoom the page.
-	touchAction: "none",
-};
+// The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
+// the page. It fills the screen, so its keyboard focus ring sits inside its edge (#612).
+const containerClass =
+	"fixed inset-0 touch-none overflow-hidden bg-tablecloth outline-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]";
+
+/** The zoom and recentre buttons, on a linen tray in the bottom corner, clear of the home bar. */
+const controlsClass =
+	"absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex gap-1 rounded-lg border border-transparent bg-card p-1 shadow-raised forced-colors:border-[CanvasText] sm:right-4 sm:bottom-4";
 
 const contentStyle: CSSProperties = {
 	position: "absolute",
@@ -103,11 +105,12 @@ export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: 
 			aria-label="Farm map"
 			// Focusable, so the keys work before the player has tabbed to a lot (ADR-0010, accessibility bar).
 			tabIndex={0}
-			style={containerStyle}
+			className={containerClass}
 			onKeyDown={handleKeyDown}
 			{...gestures}
 		>
 			<div style={{ ...contentStyle, transform: toTransform(view) }}>
+				<FarmBoard />
 				{lots.map((lot) => (
 					<LotButton
 						key={`${lot.kind}-${String(lot.index)}`}
@@ -120,7 +123,7 @@ export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: 
 					/>
 				))}
 			</div>
-			<div style={{ position: "absolute", right: 16, bottom: 16, zIndex: 1000 }}>
+			<div className={controlsClass}>
 				<IconButton
 					label="Zoom in"
 					onPress={() => {
@@ -216,12 +219,19 @@ function LotButton({ lot, farm, level, onBuy, onOpen, renderLot }: LotButtonProp
 		onOpen?.(lot);
 	};
 	const sign = (
-		<Button variant="quiet" {...(isForSale ? {} : { onPress: handleOpen })}>
+		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })}>
 			<span style={spriteBoxStyle}>
-				<img src={spriteUrl(sprite)} alt={name} width={tileSize.width} draggable={false} />
+				<img
+					src={spriteUrl(sprite)}
+					alt={name}
+					width={tileSize.width}
+					height={tileSize.width}
+					draggable={false}
+					className="block"
+				/>
 				<span aria-hidden data-lot-tile="" style={tileHitStyle} />
 			</span>
-		</Button>
+		</SpriteButton>
 	);
 	const { x, y } = lotPosition(lot);
 	return (
@@ -242,7 +252,9 @@ function LotButton({ lot, farm, level, onBuy, onOpen, renderLot }: LotButtonProp
 				renderLot(lot, sign)
 			)}
 			{cue !== null && (
-				<span style={{ position: "absolute", top: 0, right: 0, pointerEvents: "none" }}>
+				// Over the middle of the tile, like a flag on the piece, with its words (DESIGN.md, Never
+				// Colour Alone).
+				<span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]">
 					<Badge tone="attention">{cue}</Badge>
 				</span>
 			)}

@@ -21,7 +21,17 @@ import {
 } from "react-aria-components";
 import type { PressEvent } from "react-aria-components";
 
-import { badge, button, dialog, iconButton, meter, panel, popover, toast } from "./styles";
+import {
+	badge,
+	button,
+	dialog,
+	iconButton,
+	meter,
+	panel,
+	popover,
+	spriteButton,
+	toast,
+} from "./styles";
 
 /**
  * The UI primitives (ADR-0010, section 6): thin React Aria wrappers every screen uses. Callers pass
@@ -78,6 +88,17 @@ export function IconButton({ label, variant = "quiet", size = "md", ...rest }: I
 			className={iconButton({ variant, size })}
 		/>
 	);
+}
+
+export interface SpriteButtonProps {
+	/** The sprite, whose `alt` names the button, and its hit area. */
+	children: ReactNode;
+	onPress?: (event: PressEvent) => void;
+}
+
+/** A piece on the map: a button that is only its picture, with the shared focus ring (#612). */
+export function SpriteButton(props: SpriteButtonProps) {
+	return <AriaButton {...props} className={spriteButton} />;
 }
 
 export interface BadgeProps {

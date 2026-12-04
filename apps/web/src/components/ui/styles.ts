@@ -63,6 +63,17 @@ export const iconButton = tv({
 	},
 });
 
+/**
+ * A lot on the map (#612): the sprite is the button, so it has no fill, padding or minimum size;
+ * its hit area is the tile inside it. Hover brightens it and, when motion is allowed, lifts it 2 px,
+ * like a piece picked up off the board.
+ */
+export const spriteButton = [
+	"relative block cursor-pointer rounded-lg select-none",
+	"transition-[translate,filter] duration-(--duration-fast) ease-out data-hovered:brightness-105 motion-safe:data-hovered:-translate-y-0.5 motion-safe:data-pressed:translate-y-0",
+	focusRing,
+].join(" ");
+
 /** The attention pulse runs only while data-pulse is set, and only without reduced motion. */
 export const badge = tv({
 	base: "inline-flex min-w-6 items-center justify-center rounded-full border border-transparent px-2 py-0.5 text-xs leading-normal font-bold tabular-nums forced-colors:border-[CanvasText]",
@@ -112,7 +123,8 @@ export const dialog = {
 
 export const toast = {
 	// Above the dialog scrim (z-50), so a toast raised while a dialog is open stays readable.
-	region: `fixed bottom-4 left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg ${focusRing}`,
+	// 5 rem up, so it clears the map's controls in the bottom corner at 360 px (#612).
+	region: `fixed bottom-20 left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg ${focusRing}`,
 	// React Aria 1.22's Toast sets no data-entering or data-exiting, so it takes no enter or exit styles.
 	toast: `${raised} flex items-center gap-3 rounded-lg py-2 pr-2 pl-4 shadow-raised ${focusRing}`,
 	content: "min-w-0 flex-1 text-sm",

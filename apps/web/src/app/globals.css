@@ -123,6 +123,15 @@
 	}
 }
 
+/* The kitchen table the farm board sits on (#612): a sage gingham, two bands of linen-white at a
+   low alpha that cross into lighter squares. Forced colours drop it with every other background. */
+@utility bg-tablecloth {
+	background-color: var(--color-ground);
+	background-image:
+		repeating-linear-gradient(0deg, rgb(255 255 255 / 0.2) 0 24px, transparent 24px 48px),
+		repeating-linear-gradient(90deg, rgb(255 255 255 / 0.2) 0 24px, transparent 24px 48px);
+}
+
 @layer base {
 	html {
 		color-scheme: light;
@@ -135,10 +144,16 @@
 
 	h1,
 	h2,
-	h3 {
+	h3,
+	h4 {
 		font-family: var(--font-display);
 		font-weight: 600;
 		text-wrap: balance;
+	}
+
+	p,
+	li {
+		text-wrap: pretty;
 	}
 
 	::selection {
