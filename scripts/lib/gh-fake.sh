@@ -23,6 +23,11 @@
 # events logs, in order, "opened <n> draft=<bool>", each pr-draft request "<state> <prs>" and each
 # mutation "marked <n> draft|ready". no_workflow makes the event start nothing; run_pending leaves
 # the run in progress.
+# The draft-gated workflows (#460, #809: those under .github/workflows beside $FAKE_WORKFLOW_SCRIPT
+# that run draft-gate.sh) get a `pull_request` run each, under pr_runs/, when a PR opens and when it
+# is marked ready. A run is queued until it is read: GET actions/runs for its head starts it, and
+# its gate then reads the PR's live draft state into .gate_draft, as the real gate job does when it
+# starts. runs_hold keeps them queued.
 st=$(cd "$(dirname "$0")/../gh" && pwd)
 for a in "$@"; do printf '%s\n' "$a"; done >>"$st/calls"
 printf -- '--\n' >>"$st/calls"
@@ -110,6 +115,35 @@ workflow() { # name payload -> runs its step script as the App and records the r
       workflow: $w, event: "repository_dispatch", html_url: "https://github.com/runs/\($id)"}' \
     >"$st/runs/$id.json"
 }
+gated() { # the draft-gated workflows' file names
+  local d=${FAKE_WORKFLOW_SCRIPT:-}
+  [[ -n $d ]] || return 0
+  d=${d%/scripts/*}/workflows
+  [[ -d $d ]] && (cd "$d" && grep -l 'draft-gate.sh' -- *.yml)
+  return 0
+}
+pr_event() { # action n -> queues one run per gated workflow on the PR's head
+  local w id sha
+  sha=$(pr "$2" | jq -r .head.sha)
+  mkdir -p "$st/pr_runs"
+  for w in $(gated); do
+    id=$(($(cat "$st/pr_run_next" 2>/dev/null || echo 7000) + 1))
+    echo "$id" >"$st/pr_run_next"
+    jq -n --argjson id "$id" --arg w "$w" --arg a "$1" --argjson n "$2" --arg sha "$sha" \
+      '{id: $id, path: ".github/workflows/\($w)", event: "pull_request", action: $a, pr: $n,
+        head_sha: $sha, status: "queued", conclusion: null}' >"$st/pr_runs/$id.json"
+  done
+}
+start_runs() { # sha -> starts its queued runs, each gate reading its PR's live draft state
+  local f d
+  [[ ! -f $st/runs_hold ]] || return 0
+  for f in "$st"/pr_runs/*.json; do
+    [[ -f $f && $(jq -r '"\(.head_sha) \(.status)"' "$f") == "$1 queued" ]] || continue
+    d=$(jq .draft "$st/pulls/$(jq .pr "$f").json")
+    jq --argjson d "$d" '.status = "completed" | .conclusion = "success" | .gate_draft = $d' "$f" >"$st/tmp" &&
+      mv "$st/tmp" "$f"
+  done
+}
 out=""
 case "$method $path" in
   "GET $P/pulls")
@@ -125,6 +159,7 @@ case "$method $path" in
       base: {ref: .base}, stack: null}' \
       <<<"$input" >"$st/pulls/$n.json"
     echo "opened $n draft=$(jq .draft "$st/pulls/$n.json")" >>"$st/events"
+    pr_event opened "$n"
     out=$(pr "$n") ;;
   "GET $P/pulls/"*/reviews)
     n=${path#"$P"/pulls/}; n=${n%/reviews}
@@ -174,6 +209,12 @@ case "$method $path" in
     [[ ($ev == open-pr || $ev == pr-draft) && ! -f $st/no_workflow ]] &&
       workflow "$ev" "$(jq -c .client_payload <<<"$input")"
     silent=1 ;;
+  "GET $P/actions/runs")
+    sha=$(sed -n 's/.*head_sha=\([^&]*\).*/\1/p' <<<"$query")
+    start_runs "$sha"
+    out=$(for f in "$st"/pr_runs/*.json; do [[ -f $f ]] && cat "$f"; done |
+      jq -s --arg sha "$sha" '[.[] | select(.head_sha == $sha)]
+        | {total_count: length, workflow_runs: (sort_by(.id) | reverse)}') ;;
   "GET $P/actions/workflows/"*.yml/runs)
     w=${path#"$P"/actions/workflows/}; w=${w%.yml/runs}
     out=$(for f in "$st"/runs/*.json; do [[ -f $f ]] && cat "$f"; done |
@@ -191,6 +232,7 @@ case "$method $path" in
     d=$([[ $m == convertPullRequestToDraft ]] && echo true || echo false)
     jq --argjson d "$d" '.draft = $d' "$st/pulls/$n.json" >"$st/tmp" && mv "$st/tmp" "$st/pulls/$n.json"
     echo "marked $n $([[ $d == true ]] && echo draft || echo ready)" >>"$st/events"
+    [[ $d == true ]] || pr_event ready_for_review "$n"
     out=$(jq -n --arg m "$m" --argjson n "$n" --argjson d "$d" '{data: {($m): {pullRequest: {number: $n, isDraft: $d}}}}') ;;
   *) echo "fake: unexpected endpoint $method $endpoint" >&2; exit 97 ;;
 esac

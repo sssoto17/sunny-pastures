@@ -8,13 +8,14 @@
 # links every part with the lane's token. It never merges, never takes a part out of
 # a stack and never moves a base by hand: merging stays with the admin. It force-pushes only a
 # stack's own part branches, each with a lease (update, refresh), never main or the stack's base.
-# One CI run per head (#358; ADR-0002, area 2, "Stacks"): part 1 opens as a draft and is marked
-# ready once the stack is linked; update and refresh turn the parts they move into drafts, push,
+# One CI run per head (#358, #809; ADR-0002, area 2, "Stacks"): open opens every part as a draft,
+# links the stack, waits until each part's `opened` runs of the draft-gated workflows have finished
+# (their gate read draft=true and skipped), then marks the parts ready; update and refresh turn the parts they move into drafts, push,
 # wait until GitHub shows the pushed heads and bases, then mark them ready, so the two `synchronize`
 # events a stacked push fires land on drafts and the ready mark starts one run. scripts/pr-draft.sh
 # switches them: the App's parts as the App, the admin's (--as-admin) with the session's own
 # credentials, since GitHub refuses the App on them (#739). STACK_WAIT_TIMEOUT (seconds, default
-# 120) bounds the wait.
+# 120) bounds each wait.
 # Tests: scripts/stack.test.sh. Needs bash 4+, git and an authenticated gh.
 set -euo pipefail
 shopt -s inherit_errexit # a failed gh inside $( … ) stops the script too
@@ -26,6 +27,9 @@ PR_DRAFT=${OPEN_PR%/*}/pr-draft.sh
 # shellcheck source=scripts/lib/pr-title.sh
 . "${OPEN_PR%/*}/lib/pr-title.sh"
 WAIT=${STACK_WAIT_TIMEOUT:-120} POLL=${STACK_WAIT_POLL:-3}
+# The workflows whose `gate` job reads the PR's live draft state (#460): this checkout's copy of
+# .github/workflows, which names the same draft-gate.sh as main's. None found: open doesn't wait.
+GATED=$(cd "${OPEN_PR%/*}/../.github/workflows" 2>/dev/null && grep -l 'draft-gate.sh' -- *.yml) || GATED=""
 # A failed mark on a part the admin opened isn't fixed by running again from the same session.
 ADMIN_FIX="; for a part opened as the admin, run the gh pr ready that pr-draft names above"
 
@@ -37,8 +41,9 @@ usage: scripts/stack.sh <command> ...
       Push the parts, open each PR on the part below (part 1 on --base, default main), and link
       them as one native stack. Each part must be built on the one below and add commits of its
       own. A body file's first line is the PR title, with a conventional type such as
-      `feat(ci): ` (scripts/open-pr.sh --help); the rest is the body. Part 1 stays a draft
-      until the stack is linked, then every part is marked ready. Run it again after a failure:
+      `feat(ci): ` (scripts/open-pr.sh --help); the rest is the body. Every part stays a draft
+      until the stack is linked and its `opened` runs have finished, then every part is marked
+      ready, so each head gets one run per workflow (#809). Run it again after a failure:
       it reuses the PRs and the stack it finds. It refuses a reused PR below the top part that has
       auto-merge on, as add refuses any open part with it on (#720).
   add <pr> [--as-admin] [--label <name>]... <branch>=<body-file>
@@ -188,6 +193,32 @@ or mark them by hand: scripts/pr-draft.sh ready ${left[*]//#/}"
   done
 }
 
+# Until each draft's `pull_request` runs of the gated workflows on its head have finished, at least
+# one per workflow (#809): its `opened` runs' gates have then read draft=true and skipped, so the
+# ready mark starts the head's one run. Marked sooner, an `opened` run that starts after the mark
+# reads draft=false and runs beside the `ready_for_review` run: two runs on one head.
+wait_opened_runs() { # pr...
+  local start=$SECONDS n sha done_ w left
+  [[ -n $GATED ]] || return 0
+  while :; do
+    left=()
+    for n in "$@"; do
+      sha=$(gh api "$P/pulls/$n" --jq 'if .draft then .head.sha else "" end') || sha=unread # waits
+      [[ -n $sha ]] || continue # ready already: its run has started
+      done_=$(gh api "$P/actions/runs?head_sha=$sha&event=pull_request&per_page=100" --jq '
+        [.workflow_runs[] | {w: (.path | sub("@.*$"; "") | sub("^.*/"; "")), done: (.status == "completed")}]
+        | group_by(.w) | map(select(all(.done)) | .[0].w) | join(" ")') || done_=""
+      for w in $GATED; do
+        [[ " $done_ " == *" $w "* ]] || { left+=("#$n"); break; }
+      done
+    done
+    ((${#left[@]})) || return 0
+    ((SECONDS - start < WAIT)) || die 1 "after $WAIT s the opened runs on ${left[*]} haven't finished: \
+they stay drafts, so marking them ready can't start a second run beside them: run the same command again"
+    sleep "$POLL"
+  done
+}
+
 ready_parts() { # head... : wait for GitHub, then mark the drafts among them ready
   (($#)) || return 0
   wait_github "$@"
@@ -332,16 +363,15 @@ cmd_open() {
   ((whole || !in_stack)) || die 2 "a part's PR is already in a stack: add a part with 'scripts/stack.sh add', or unlink it in the UI"
 
   git push -q origin "${branches[@]}"
-  local got draft
+  local got
   for i in "${!branches[@]}"; do
-    # Part 1 waits as a draft for the stack, as every part opened with no run to link it does.
-    draft=""
-    ((i == 0 || ${#open_pr_flags[@]})) && draft=--draft
-    got=$(ensure_pr "${branches[i]}" "${bases[i]}" "${bodies[i]}" $draft)
+    # Every part waits as a draft: for the stack, and for its `opened` runs to finish (#809).
+    got=$(ensure_pr "${branches[i]}" "${bases[i]}" "${bodies[i]}" --draft)
     nums+=("${got%% *}")
     [[ $got == *reused ]] && add_labels "${nums[i]}"
   done
   ((whole)) || link_stack "${nums[@]}"
+  wait_opened_runs "${nums[@]}"
   "$PR_DRAFT" ready "${nums[@]}" ||
     die 1 "PRs $(printf '#%s ' "${nums[@]}")are open and stacked, but not all are ready: run the same command again$ADMIN_FIX"
   cmd_status "${nums[0]}"

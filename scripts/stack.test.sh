@@ -106,6 +106,20 @@ expect_out() { assert "expected stdout to contain: $1" contains "$out" "$1"; }
 expect_eq() { # message actual expected
   if [[ $2 == "$3" ]]; then ok; else bad "$1: expected '$3', got '$2'"; fi
 }
+# One run per head (#809): each PR's `pull_request` runs of the draft-gated workflows, read through
+# the fake, which starts the runs still queued as GitHub would after the command ends. Prints
+# "<pr>:<runs whose gate read draft=false, per workflow>" for each, and "opened-ran" after a PR
+# whose `opened` run read draft=false (the draft gate, #460, didn't hold).
+gated_runs() { # pr...
+  local n sha
+  for n in "$@"; do
+    sha=$(remote_sha "$(pr_field "$n" .head.ref)")
+    PATH="$work/bin:$PATH" gh api "repos/sssoto17/sunny-pastures/actions/runs?head_sha=$sha&event=pull_request" >/dev/null
+    cat "$work"/gh/pr_runs/*.json | jq -rs --argjson n "$n" '[.[] | select(.pr == $n)]
+      | "\($n):" + ([group_by(.path)[] | map(select(.gate_draft == false)) | length | tostring] | join(","))
+        + (if any(.action == "opened" and .gate_draft != true) then " opened-ran" else "" end)'
+  done | paste -sd' ' -
+}
 call_lines() { awk '$0 == "--" { print line; line = ""; next } { line = line (line == "" ? "" : " ") $0 }' <<<"$calls"; }
 has_call() { local lines; lines=$(call_lines); grep -qF -- "$1" <<<"$lines"; }
 expect_no_call() { if has_call "$1"; then bad "expected no gh call containing: $1"; else ok; fi; }
@@ -143,14 +157,17 @@ expect_call "api -X POST repos/sssoto17/sunny-pastures/issues/403/labels --silen
 expect_eq "opened by the App" "$(pr_field 400 .user.login) $(pr_field 403 .user.login)" "sunny-factory[bot] sunny-factory[bot]"
 expect_no_call "api -X POST repos/sssoto17/sunny-pastures/stacks/402/add -F pull_requests[]=403 --jq"
 expect_eq "the App's parts marked ready through the pr-draft workflow" \
-  "$(jq -r 'select(.event_type == "pr-draft") | .client_payload.prs' "$work/gh/dispatches")" 400
+  "$(jq -r 'select(.event_type == "pr-draft") | .client_payload.prs' "$work/gh/dispatches")" "400,401,403"
 expect_out "stack #402"
-# #358: each part opens as a draft. The run marks parts 2 and 3 ready after linking them; part 1
-# waits as a draft until the stack exists, then pr-draft marks it ready. A push to open is no update.
+# #358, #809: each part opens as a draft, and the run links parts 2 and 3 but leaves them drafts;
+# once the stack exists and the opened runs have finished, pr-draft marks every part ready. A push
+# to open is no update.
 expect_eq "every part opened as a draft" "$(grep -c 'draft=true' "$work/gh/events")" 3
-expect_eq "part 1 kept a draft, then marked ready after the links" "$(events)" \
-  $'push drafts=\nmarked 401 ready\nmarked 403 ready\nready 400\nmarked 400 ready'
+expect_eq "every part kept a draft, then marked ready after the links" "$(events)" \
+  $'push drafts=\nready 400,401,403\nmarked 400 ready\nmarked 401 ready\nmarked 403 ready'
 expect_eq "no draft left" "$(drafts)" ""
+expect_eq "one run per gated workflow on each head, the opened runs skipped" "$(gated_runs 400 401 403)" \
+  "400:1,1,1 401:1,1,1 403:1,1,1"
 # the push never forces and never sets an upstream
 assert "pushed" test -s "$work/pushes"
 assert "no forced push" bash -c "! grep -qE -- ' (-f|--force[^ ]*|\+[^ ]+)( |$)' '$work/pushes'"
@@ -161,6 +178,23 @@ case_ open 7-p1="$work/bodies/7-p1.md" 7-p2="$work/bodies/7-p2.md" 7-p3="$work/b
 expect_code 0
 expect_eq "no new PR or stack" "$(cat "$work/gh/next")" 404
 expect_out "stack #402"
+
+# the opened runs haven't finished when the wait ends: the parts stay drafts, so the ready mark
+# can't start a run beside them, and running open again marks them ready with one run each (#809)
+reset
+three_parts
+touch "$work/gh/runs_hold"
+STACK_WAIT_TIMEOUT=0 case_ open 7-p1="$(body 7-p1 'feat: one')" 7-p2="$(body 7-p2 'feat: two')"
+expect_code 1
+expect_err "#400 #401"
+expect_err "run the same command again"
+expect_eq "both still drafts" "$(drafts)" 400,401
+expect_eq "nothing asked of the pr-draft workflow" "$(pr_draft_sends)" 0
+rm "$work/gh/runs_hold"
+case_ open 7-p1="$work/bodies/7-p1.md" 7-p2="$work/bodies/7-p2.md"
+expect_code 0
+expect_eq "ready on the second run" "$(drafts)" ""
+expect_eq "one run per gated workflow on each head" "$(gated_runs 400 401)" "400:1,1,1 401:1,1,1"
 
 # part 1 built on an older main still opens: GitHub diffs it from the merge base
 reset
