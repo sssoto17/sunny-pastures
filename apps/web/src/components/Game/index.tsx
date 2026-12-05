@@ -24,8 +24,8 @@ import { PlotPopover } from "../plots";
 /**
  * The game's client root (ADR-0010): it owns loading the farm through `src/client/` and shows the
  * loading and error states; once the farm is ready, the map fills the screen with the HUD over it
- * (#600), the order board's button in the HUD (#606, #612), the away summary's banner (#867) and the
- * toast region the HUD's refusals show in. A test passes its own `store`; the app builds the real one.
+ * (#600), the order board's button and the away summary's banner in the HUD (#606, #612, #867) and
+ * the toast region the HUD's refusals show in. A test passes its own `store`; the app builds the real one.
  */
 export interface GameProps {
 	readonly store?: StoreApi<FarmStore>;
@@ -117,8 +117,11 @@ export default function Game({ store }: GameProps) {
 					);
 				}}
 			/>
-			<Hud store={farmStore} actions={<OrderBoard store={farmStore} />} />
-			<AwaySummaryBanner store={farmStore} />
+			<Hud
+				store={farmStore}
+				actions={<OrderBoard store={farmStore} />}
+				notice={<AwaySummaryBanner store={farmStore} />}
+			/>
 			<ToastRegion />
 			{/* Always in the page, so a screen reader hears the text arrive (MUST-12.5, BASE-03). React
 			    Aria hides what is outside an open popover from assistive tech; its top-layer mark,

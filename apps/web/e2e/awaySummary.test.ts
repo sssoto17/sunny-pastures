@@ -49,10 +49,17 @@ test.describe("the away summary", () => {
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await expect(banner).toBeInViewport({ ratio: 1 });
 
-		// Reached by Tab and dismissed from the keyboard (BASE-03).
+		// Reached by Tab and dismissed from the keyboard (BASE-03); no lot Tab reaches on the way is
+		// hidden under it (WCAG 2.4.11).
 		const dismiss = banner.getByRole("button", { name: "Dismiss" });
 		for (let i = 0; i < 60 && !(await dismiss.evaluate((e) => e === document.activeElement)); i++) {
 			await page.keyboard.press("Tab");
+			const isHidden = await banner.evaluate((b) => {
+				const [f, r] = [document.activeElement?.getBoundingClientRect(), b.getBoundingClientRect()];
+				const isInside = f && f.top >= r.top && f.bottom <= r.bottom && f.left >= r.left;
+				return !b.contains(document.activeElement) && isInside && f.right <= r.right;
+			});
+			expect(isHidden).toBe(false);
 		}
 		await expect(dismiss).toBeFocused();
 		await page.keyboard.press("Enter");

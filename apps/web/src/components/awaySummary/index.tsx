@@ -17,12 +17,8 @@ export interface AwaySummaryBannerProps {
 	readonly store: StoreApi<FarmStore>;
 }
 
-/**
- * At the toasts' width and place (ui/styles), above the map controls and below the HUD at 360 px;
- * a long timeline scrolls inside it. The short-lived toasts sit over it.
- */
-const bannerClass =
-	"fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] left-1/2 z-50 max-h-[50dvh] w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg";
+/** Under the HUD's card, in its box (hud/); a long timeline scrolls inside it. */
+const bannerClass = "mt-3 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-lg";
 
 export function AwaySummaryBanner({ store }: AwaySummaryBannerProps) {
 	const summary = useStore(store, (s) => s.awaySummary);
@@ -43,22 +39,19 @@ export function AwaySummaryBanner({ store }: AwaySummaryBannerProps) {
 						What happened when
 					</summary>
 					<ol className="mt-2 grid gap-1">
-						{summary.timeline.map((entry) => {
-							// A step runs once per time and key (MUST-10.6), and its sentence names the lot
-							// and the good, so the time and the sentence tell the entries apart.
-							const line = describeEntry(entry);
-							return (
-								<li key={`${String(entry.at)} ${line}`}>
-									<time
-										className="font-bold tabular-nums"
-										dateTime={new Date(entry.at).toISOString()}
-									>
-										{formatTime(entry.at)}
-									</time>{" "}
-									{line}
-								</li>
-							);
-						})}
+						{/* Keyed by position: the timeline never changes once read, and two refills at one
+						    time read the same. */}
+						{summary.timeline.map((entry, i) => (
+							<li key={i}>
+								<time
+									className="font-bold tabular-nums"
+									dateTime={new Date(entry.at).toISOString()}
+								>
+									{formatTime(entry.at)}
+								</time>{" "}
+								{describeEntry(entry)}
+							</li>
+						))}
 					</ol>
 				</details>
 				<Button onPress={handleDismiss}>Dismiss</Button>
