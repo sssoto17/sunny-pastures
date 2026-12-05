@@ -54,7 +54,7 @@ describe("R27 orderGoodProduced", () => {
 		content.orderGoods.push({ good: "milk", min: 1, max: 2, coins: 10, xp: 3 });
 		findLevel(content, 4).orderGoods.push("milk");
 
-		expect(listFailures(content)).toEqual([["orderGoodProduced", "orderGoods[4].good"]]);
+		expect(listFailures(content)).toEqual([["orderGoodProduced", "orderGoods[6].good"]]);
 	});
 });
 

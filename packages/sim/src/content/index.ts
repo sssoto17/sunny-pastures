@@ -422,12 +422,56 @@ export const sliceContent = {
 	],
 } as const satisfies Content;
 
+const [level1, level2, level3, ...levelsAbove3] = sliceContent.levels;
+const [feedMill, ...facilitiesAfterFeedMill] = sliceContent.facilities;
+
 /**
- * Rules version 2's content (ADR-0006, section 2): a new value, equal to version 1's
- * (`sliceContent`, frozen since playtest 1 persists farms, #856) until #857 tunes it. Content
- * changes land here, never in `sliceContent`.
+ * Rules version 2's content (ADR-0006, section 2): version 1's (`sliceContent`, frozen since
+ * playtest 1 persists farms, #856) with M6's additions. Content changes land here, never in
+ * `sliceContent`. Corn and cow feed (#857, the factory's proposal for the admin): corn unlocks at
+ * Level 3 with feed mill tier 2, so cow feed's input is producible when the recipe is (R14).
  */
-export const v2Content = { ...sliceContent } satisfies Content;
+export const v2Content = {
+	...sliceContent,
+	crops: {
+		...sliceContent.crops,
+		corn: {
+			seedPrice: 4,
+			growSeconds: 300,
+			baseYield: 2,
+			bonusPerMille: 100,
+			bonusYield: 1,
+			xp: 2,
+		},
+	},
+	levels: [
+		level1,
+		level2,
+		{ ...level3, crops: ["corn"], orderGoods: [...level3.orderGoods, "corn", "cowFeed"] },
+		...levelsAbove3,
+	],
+	facilities: [
+		{
+			...feedMill,
+			recipes: {
+				...feedMill.recipes,
+				cowFeed: {
+					tier: 2,
+					inputs: [{ good: "corn", amount: 2 }],
+					output: { good: "cowFeed", amount: 2 },
+					seconds: 120,
+					xp: 2,
+				},
+			},
+		},
+		...facilitiesAfterFeedMill,
+	],
+	orderGoods: [
+		...sliceContent.orderGoods,
+		{ good: "corn", min: 2, max: 5, coins: 6, xp: 1 },
+		{ good: "cowFeed", min: 2, max: 4, coins: 9, xp: 1 },
+	],
+} as const satisfies Content;
 
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content

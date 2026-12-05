@@ -3,7 +3,9 @@
 // copy and live with the screens.
 const goodNames: ReadonlyMap<string, string> = new Map([
 	["wheat", "Wheat"],
+	["corn", "Corn"],
 	["chickenFeed", "Chicken feed"],
+	["cowFeed", "Cow feed"],
 	["egg", "Eggs"],
 	["bread", "Bread"],
 	["cookies", "Cookies"],

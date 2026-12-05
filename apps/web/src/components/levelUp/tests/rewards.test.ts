@@ -35,6 +35,17 @@ describe("listRewards", () => {
 		]);
 	});
 
+	it("names corn and cow feed, as Level 3 unlocks them (#857)", () => {
+		expect(listRewards(3, 3)[0]?.unlocks).toEqual([
+			"Corn, unlocked to plant",
+			"Bakery, unlocked to buy",
+			"Feed mill tier 2, unlocked to buy",
+			"2 more plots to buy",
+			"1 more order slot on the order board",
+			"Orders may now ask for bread, corn, and cow feed",
+		]);
+	});
+
 	it("names crops, as Level 1 unlocks wheat", () => {
 		expect(listRewards(1, 1)[0]?.unlocks).toEqual([
 			"Wheat, unlocked to plant",

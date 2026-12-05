@@ -146,6 +146,21 @@ describe("Hud", () => {
 		).toEqual(["Chicken feed: 4", "Eggs: 3"]);
 	});
 
+	it("names corn in the silo and cow feed in the barn (#857)", async () => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		render(<Hud store={store} />);
+		changeFarm(store, { silo: { corn: 2, wheat: 1 }, barn: { cowFeed: 4, chickenFeed: 1 } });
+
+		await user.click(screen.getByRole("button", { name: "Storage" }));
+
+		const popover = screen.getByRole("dialog", { name: "Storage" });
+		const items = within(popover)
+			.getAllByRole("listitem")
+			.map((item) => item.textContent);
+		expect(items).toEqual(["Wheat: 1", "Corn: 2", "Chicken feed: 1", "Cow feed: 4"]);
+	});
+
 	it("names a good the HUD has no name for by its id", async () => {
 		const user = userEvent.setup();
 		const store = await loadStore();

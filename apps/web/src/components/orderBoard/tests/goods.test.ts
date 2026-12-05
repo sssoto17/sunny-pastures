@@ -40,6 +40,11 @@ describe("nameGood", () => {
 		expect(nameGood("egg", 1)).toBe("egg");
 		expect(nameGood("truffle", 2)).toBe("truffle");
 	});
+
+	it("names corn and cow feed (#857)", () => {
+		expect(nameGood("corn", 2)).toBe("corn");
+		expect(nameGood("cowFeed", 1)).toBe("cow feed");
+	});
 });
 
 describe("listNeeds", () => {

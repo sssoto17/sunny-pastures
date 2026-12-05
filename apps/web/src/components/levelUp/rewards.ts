@@ -34,7 +34,9 @@ const buildingNames = {
 /** The current content's goods (`currentContent`) as a list names them, in lower case. */
 const goodNames = {
 	wheat: "wheat",
+	corn: "corn",
 	chickenFeed: "chicken feed",
+	cowFeed: "cow feed",
 	egg: "eggs",
 	bread: "bread",
 	cookies: "cookies",

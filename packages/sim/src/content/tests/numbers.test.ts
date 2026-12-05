@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, sliceContent } from "../index.js";
+import { checkContent, sliceContent, v2Content } from "../index.js";
 import { draftSlice, findCrop, findLevel, findPen, findRecipe, listFailures } from "./draft.js";
 
-describe("checkContent on the slice", () => {
-	it("finds no failure in the slice content (MUST-10.4, #89)", () => {
+describe("checkContent on each version's content", () => {
+	it("finds no failure in rules version 2's content (MUST-10.4, #89, #857)", () => {
+		expect(checkContent(v2Content)).toEqual([]);
+	});
+
+	it("finds no failure in version 1's content, frozen before cow feed (ADR-0006, #857)", () => {
 		expect(checkContent(sliceContent)).toEqual([]);
 	});
 
