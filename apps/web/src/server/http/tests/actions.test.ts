@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { Action } from "@sunny-pastures/sim";
+import type { Action, GiftAction } from "@sunny-pastures/sim";
 
 import { readAction } from "../actions";
 
-// One good action per sim variant, written out by hand. Keyed by type, so this file stops
-// compiling when the sim adds a variant (packages/sim/src/state, `Action`).
+// One good action per sim variant but the gifts (#874's routes), written out by hand. Keyed by
+// type, so this file stops compiling when the sim adds a variant (packages/sim/src/state, `Action`).
 const goodActions = {
 	plant: { type: "plant", plot: 0, crop: "wheat" },
 	harvest: { type: "harvest", plot: 3 },
@@ -20,7 +20,9 @@ const goodActions = {
 	collectProducts: { type: "collectProducts", pen: 1 },
 	deliver: { type: "deliver", slot: 4 },
 	discard: { type: "discard", slot: 0 },
-} as const satisfies { [T in Action["type"]]: Extract<Action, { type: T }> };
+} as const satisfies {
+	[T in Exclude<Action["type"], GiftAction["type"]>]: Extract<Action, { type: T }>;
+};
 
 const variants = Object.values(goodActions).map((action: Action) => [action.type, action] as const);
 
@@ -106,6 +108,11 @@ describe("readAction", () => {
 		["a string", "harvest"],
 	])("refuses %s", (_, value) => {
 		expect(readAction(value)).toBeNull();
+	});
+
+	// ADR-0001: the API fills a claim's goods from the inbox; a client never sends goods (T2, #865).
+	it.each(["sendGift", "claimGift"])("refuses a %s action: gifts have their own routes", (type) => {
+		expect(readAction({ type, goods: [{ good: "wheat", amount: 1 }] })).toBeNull();
 	});
 
 	it("refuses an own __proto__ key as an extra key", () => {

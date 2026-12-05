@@ -75,10 +75,31 @@ const tier = fc.oneof(
 );
 
 /**
+ * A gift's goods (#865): mostly a good or two the farms store, in small amounts; sometimes no goods,
+ * coins or a good not in content, an amount of 0 or below, or more than a store holds, so claims are
+ * refused for room (MUST-08.3, 08.4).
+ */
+const giftGoods = fc.array(
+	fc.record({
+		good: fc.oneof(
+			{ weight: 6, arbitrary: fc.constant("wheat") },
+			{ weight: 3, arbitrary: fc.constantFrom("chickenFeed", "egg", "bread", "cookies") },
+			{ weight: 1, arbitrary: fc.constantFrom("coins", "rye") },
+		),
+		amount: fc.oneof(
+			{ weight: 4, arbitrary: fc.integer({ min: 1, max: 3 }) },
+			{ weight: 2, arbitrary: fc.constant(100_001) },
+			{ weight: 1, arbitrary: fc.constantFrom(0, -1) },
+		),
+	}),
+	{ maxLength: 2 },
+);
+
+/**
  * Plant, harvest, buy, start jobs, buy tiers, collect and buy add-ons, on plots and facilities in
  * and out of range, mostly wheat, sometimes a crop not in content; buy, feed and collect from pens
- * in and out of range; deliver and discard orders in slots in and out of range. A generated buy
- * rarely names the next plot, so it mostly reaches the refusals.
+ * in and out of range; deliver and discard orders in slots in and out of range; send and claim
+ * gifts. A generated buy rarely names the next plot, so it mostly reaches the refusals.
  */
 const action: fc.Arbitrary<Action> = fc.oneof(
 	fc.record({
@@ -105,6 +126,8 @@ const action: fc.Arbitrary<Action> = fc.oneof(
 	fc.record({ type: fc.constant("collectProducts" as const), pen: penIndex }),
 	fc.record({ type: fc.constant("deliver" as const), slot: slotIndex }),
 	fc.record({ type: fc.constant("discard" as const), slot: slotIndex }),
+	fc.record({ type: fc.constant("sendGift" as const), goods: giftGoods }),
+	fc.record({ type: fc.constant("claimGift" as const), goods: giftGoods }),
 );
 
 /**
@@ -345,6 +368,15 @@ const trade = fc.tuple(delay, slotIndex).map(([wait, slot]): TimedAction[] => {
 	];
 });
 
+/**
+ * Passing a gift on (#865): claim it, then send the same goods, so a send is accepted whenever the
+ * claim was, and both are refused together for a good or amount that is no gift.
+ */
+const passGiftOn = giftGoods.map((goods): TimedAction[] => [
+	{ action: { type: "claimGift", goods }, delay: 0 },
+	{ action: { type: "sendGift", goods }, delay: 0 },
+]);
+
 const chunk = fc.oneof(
 	{ weight: 2, arbitrary: fc.array(fc.record({ action, delay }), { maxLength: 12 }) },
 	{ weight: 2, arbitrary: tend },
@@ -355,6 +387,7 @@ const chunk = fc.oneof(
 	{ weight: 2, arbitrary: buyTiers },
 	{ weight: 2, arbitrary: bake },
 	{ weight: 1, arbitrary: trade },
+	{ weight: 1, arbitrary: passGiftOn },
 );
 
 /**
