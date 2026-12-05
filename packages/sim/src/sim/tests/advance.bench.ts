@@ -12,11 +12,12 @@
 import { expect, it } from "vitest";
 import type { BenchRegistration } from "vitest";
 
-import { createSim, sliceContent } from "../../index.js";
+import { createSim, currentContent } from "../../index.js";
 import type { Action, AddOn, Content, FarmState } from "../../index.js";
 import { expectAccepted } from "./expectAccepted.js";
 
-const content: Content = sliceContent;
+// The current rules version's content, the largest the game plays (version 2's cows and dairy, #859).
+const content: Content = currentContent;
 const sim = createSim(content);
 const thirtyDays = 30 * 24 * 60 * 60 * 1000;
 

@@ -450,7 +450,12 @@ export const v2Content = {
 		level1,
 		level2,
 		{ ...level3, crops: ["corn"], orderGoods: [...level3.orderGoods, "corn", "cowFeed"] },
-		{ ...level4, facilities: ["dairy"], pens: ["cowPen"], orderGoods: ["milk", "cream"] },
+		{
+			...level4,
+			facilities: [...level4.facilities, "dairy"],
+			pens: [...level4.pens, "cowPen"],
+			orderGoods: [...level4.orderGoods, "milk", "cream"],
+		},
 		level5,
 	],
 	facilities: [

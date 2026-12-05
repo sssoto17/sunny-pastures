@@ -214,6 +214,20 @@ describe("R16 sliceRecipes", () => {
 			["sliceRecipes", "facilities"],
 		]);
 	});
+
+	// Milk alone asks for the dairy: with cream named nowhere, only the dairy and its milk input fail.
+	it("rejects milk with no dairy when no order names cream (MUST-03.1)", () => {
+		const content = draftSlice();
+		content.facilities = content.facilities.filter(({ id }) => id !== "dairy");
+		content.orderGoods = content.orderGoods.filter(({ good }) => good !== "cream");
+		findLevel(content, 4).facilities = [];
+		findLevel(content, 4).orderGoods = ["milk"];
+
+		expect(listFailures(content)).toEqual([
+			["goodUsed", "pens[1].product"],
+			["sliceRecipes", "facilities"],
+		]);
+	});
 });
 
 describe("R16 sliceRecipes, without a bakery", () => {
