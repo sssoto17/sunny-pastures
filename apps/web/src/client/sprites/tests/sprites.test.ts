@@ -6,6 +6,17 @@ import { sliceContent, type Content } from "@sunny-pastures/sim";
 import { spriteManifest, spriteUrl } from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
+const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
+
+/**
+ * The colours a placeholder may use (#843): the `scene-*`, `ink` and `card` values in DESIGN.md's
+ * front matter, read from the file so the design system stays the one source of the values.
+ */
+function readPlaceholderPalette(): Set<string> {
+	const design = readFileSync(designFile, "utf8");
+	const entries = design.matchAll(/^ {2}(scene-[a-z0-9-]+|ink|card): "(#[0-9a-f]{6})"$/gimu);
+	return new Set([...entries].map(([, , hex]) => (hex ?? "").toLowerCase()));
+}
 
 /** Every id the slice's content names: crops, goods (recipe outputs, feed, pen products), pens, facilities. */
 function listContentIds(content: Content = sliceContent): string[] {
@@ -38,6 +49,27 @@ describe("the sprite manifest", () => {
 			const url = new URL(file, placeholderDir);
 			expect(existsSync(url), file).toBe(true);
 			expect(readFileSync(url, "utf8"), file).toMatch(/<title>[^<]+<\/title>/);
+		}
+	});
+
+	it("draws every placeholder only in the scene, ink and card colours", () => {
+		const palette = readPlaceholderPalette();
+		// 11 scene colours plus ink and card: guards against the pattern silently matching none.
+		expect(palette.size).toBe(13);
+		expect(palette).toContain("#d8b25a");
+		for (const file of Object.values(spriteManifest)) {
+			const svg = readFileSync(new URL(file, placeholderDir), "utf8");
+			// Every paint attribute, so a named colour can't slip past, and every hex, wherever it sits.
+			const paints = [...svg.matchAll(/\b(?:fill|stroke)="([^"]+)"/gu)].map(
+				([, paint]) => paint ?? "",
+			);
+			const hexes = [...svg.matchAll(/#[0-9a-f]{3,8}\b/giu)].map(([hex]) => hex);
+			expect(paints.length, file).toBeGreaterThan(0);
+			for (const colour of [...paints, ...hexes]) {
+				if (colour === "none") continue;
+
+				expect(palette, `${file}: ${colour}`).toContain(colour.toLowerCase());
+			}
 		}
 	});
 
