@@ -27,11 +27,12 @@ for f in .claude/hooks/factory-stop-check.mjs .claude/hooks/lib/shell-lexer.sh .
 done
 # The rules a run reads (#829), and the rule files left writable. A run's skills live in .agents/
 # and .claude/skills/<name> links to them, as the `skills` installer lays them out.
-mkdir -p "$R/docs/adr" "$R/docs/agents" "$R/.agents/skills/code-review-and-quality" "$R/.agents/skills/code-review/agents"
+mkdir -p "$R/docs/adr" "$R/docs/agents" "$R/.agents/skills/code-review-and-quality" \
+  "$R/.agents/skills/code-review/agents" "$R/.agents/references"
 for f in .github/factory-prompt.md .github/pull_request_template.md .github/CODEOWNERS .github/review-prompt.md \
   docs/adr/0012-factory-as-a-routed-routine.md docs/adr/0001-x.md docs/agents/code-style.md AGENTS.md \
   CONSTRAINTS.md REVIEW.md .agents/skills/code-review-and-quality/SKILL.md .agents/skills/code-review/SKILL.md \
-  .agents/skills/code-review/agents/spec.md; do
+  .agents/skills/code-review/agents/spec.md .agents/references/definition-of-done.md; do
   printf 'x\n' >"$R/$f"
 done
 ln -s ../../.agents/skills/code-review-and-quality "$R/.claude/skills/code-review-and-quality"
@@ -157,6 +158,7 @@ file_tool deny Edit "$R/.claude/skills/code-review-and-quality/SKILL.md"
 file_tool deny Write "$R/.agents/skills/code-review/agents/spec.md"
 file_tool deny Write "$R/.agents/skills/planning-and-task-breakdown/SKILL.md"
 file_tool deny Write "$R/.claude/skills/test-driven-development/SKILL.md"
+file_tool deny Edit "$R/.agents/references/definition-of-done.md"
 # Left writable (the PR of #829 says why): the lane rules an issue may change, held for the admin
 # by code-owner review, and the rest of .github, docs/adr and the skills.
 file_tool allow Edit "$R/AGENTS.md"
@@ -167,6 +169,7 @@ file_tool allow Edit "$R/docs/adr/0001-x.md"
 file_tool allow Write "$R/docs/adr/0042-new.md"
 file_tool allow Edit "$R/.github/review-prompt.md"
 file_tool allow Write "$R/.agents/skills/tdd/SKILL.md"
+file_tool allow Write "$R/.claude/skills/impeccable/scripts/impeccable"
 
 # --- allowed: elsewhere in the repo, and outside it --------------------------------------------
 file_tool allow Edit "$R/apps/web/src/page.tsx"
@@ -612,14 +615,17 @@ loaded_modules() {
   ' "$1"
 }
 top=$(git -C "$(dirname "$hook")" rev-parse --show-toplevel)
+write_real() { # path -> run the Write tool on $top/path, in a factory run on the real repo
+  run_raw "{\"session_id\":\"t\",\"cwd\":$(json_str "$top"),\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":$(json_str "$top/$1"),\"content\":\"x\"}}" \
+    "${FACTORY[@]}" CLAUDE_PROJECT_DIR="$top"
+}
 mapfile -t loaded < <(loaded_modules "$top")
 graph=" ${loaded[*]} "
 for m in .github/scripts/factory-route.mjs .github/scripts/diff.mjs .github/scripts/factory-review.mjs; do
   [[ $graph == *" $m "* ]] && record "import graph: reaches $m" ok || record "import graph: reaches $m ($graph)" no
 done
 for m in "${loaded[@]}"; do
-  run_raw "{\"session_id\":\"t\",\"cwd\":$(json_str "$top"),\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":$(json_str "$top/$m"),\"content\":\"x\"}}" \
-    "${FACTORY[@]}" CLAUDE_PROJECT_DIR="$top"
+  write_real "$m"
   expect deny "import graph: $m, which the run's code loads, is protected (add it to protected())" "${m##*/}"
 done
 # The check catches a new import: in the fixture repo, a route that imports a new module.
@@ -713,6 +719,11 @@ bash_tool deny 'sed -i s/a/b/ .claude/skills/code-review-and-quality/SKILL.md' '
 bash_tool deny 'echo x > .agents/skills/test-driven-development/SKILL.md' 'a redirect'
 bash_tool deny 'rm .claude/skills/code-review' '`rm`'
 bash_tool deny 'rm -rf .agents' '`rm`'
+bash_tool deny 'echo x >> .agents/references/definition-of-done.md' 'a redirect'
+bash_tool deny "python3 -c 'open(\".agents/references/definition-of-done.md\", \"w\")'" '`python3`'
+bash_tool deny "python3 -c 'open(\".claude/skills/code-review/SKILL.md\", \"w\")'" '`python3`'
+bash_tool allow 'cat .agents/references/definition-of-done.md'
+bash_tool allow '.claude/skills/impeccable/scripts/impeccable context'
 bash_tool allow 'cat .github/factory-prompt.md'
 bash_tool allow 'grep -n Rules .github/factory-prompt.md .github/pull_request_template.md'
 bash_tool allow 'git diff origin/main -- .github/factory-prompt.md'
@@ -741,7 +752,7 @@ rule_files() { # top -> each existing file named in a code span of factory.md or
   done | sort -u
 }
 run_skills() { # top -> each skill the run invokes: named by /factory, its rules, /plan and /build,
-  # as `agent-skills:<name>` or "the `<name>` skill", and by those skills in turn
+  # as `agent-skills:<name>` or `<name>` in backticks, and by those skills in turn
   local top=$1 f s i=0 queue=("$1/.claude/commands/factory.md" "$1/.github/factory-prompt.md" \
     "$1/.claude/commands/plan.md" "$1/.claude/commands/build.md")
   local -A seen=()
@@ -753,12 +764,8 @@ run_skills() { # top -> each skill the run invokes: named by /factory, its rules
       seen[$s]=1
       printf '%s\n' "$s"
       while IFS= read -r f; do queue+=("$f"); done < <(find -L "$top/.claude/skills/$s" -name '*.md')
-    done < <(grep -ohE 'agent-skills:[a-z0-9-]+|`[a-z0-9-]+` skill' "$f" | sed -E 's/agent-skills://; s/`([a-z0-9-]+)` skill/\1/')
+    done < <(grep -ohE 'agent-skills:[a-z0-9-]+|`[a-z0-9-]+`' "$f" | sed -E 's/agent-skills://; s/`//g')
   done
-}
-write_real() { # path -> run the Write tool on $top/path, in a factory run on the real repo
-  run_raw "{\"session_id\":\"t\",\"cwd\":$(json_str "$top"),\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":$(json_str "$top/$1"),\"content\":\"x\"}}" \
-    "${FACTORY[@]}" CLAUDE_PROJECT_DIR="$top"
 }
 mapfile -t named < <(rule_files "$top")
 [[ " ${named[*]} " == *' .github/factory-prompt.md '* ]] &&
@@ -778,6 +785,10 @@ mapfile -t skills < <(run_skills "$top")
 for s in "${skills[@]}"; do
   write_real ".claude/skills/$s/SKILL.md"
   expect deny "run skills: $s, which a run invokes, is protected (add it to run_skills)" SKILL.md
+done
+for m in "$top"/.agents/references/*; do
+  write_real "${m#"$top"/}"
+  expect deny "run skills: ${m#"$top"/}, a checklist the skills share, is protected" "${m##*/}"
 done
 
 # --- outside a factory run: no output, whatever the write --------------------------------------

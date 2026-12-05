@@ -10,11 +10,15 @@
 # - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
 # - the rules a run reads (#829): .github/factory-prompt.md, and what /factory and it name as rules,
 #   .github/pull_request_template.md, .github/CODEOWNERS and
-#   docs/adr/0012-factory-as-a-routed-routine.md; and the skills the run invokes (run_skills below:
+#   docs/adr/0012-factory-as-a-routed-routine.md; the skills the run invokes (run_skills below:
 #   those /factory, factory-prompt.md, /plan and /build name, and those they name in turn), under
-#   .claude/skills/<name>/** and .agents/skills/<name>/**, where the links lead. Left writable, as
-#   rules an issue may change and code-owner review holds: AGENTS.md, CONSTRAINTS.md, REVIEW.md,
-#   docs/agents/code-style.md (the test lists them, and fails on a named file in neither list);
+#   .claude/skills/<name>/** and .agents/skills/<name>/**, where the links lead; and the checklists
+#   those skills share, .agents/references/**. Left writable (the test lists them, and fails on a
+#   file /factory or factory-prompt.md names that is in neither list): AGENTS.md, CONSTRAINTS.md,
+#   REVIEW.md and docs/agents/code-style.md, lane rules an issue may change, which code-owner
+#   review holds for the admin; package.json, pnpm-lock.yaml, pnpm-workspace.yaml and
+#   .fallowrc.jsonc, which a run's work changes; scripts/open-pr.sh, code finish.sh runs, not
+#   rules. Skills no run names stay writable (impeccable, whose scripts write next to it, fallow);
 # - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts, .github,
 #   .github/scripts; #748; docs, docs/adr, .claude/skills, .agents, .agents/skills; #829).
 # It also keeps a run out of tests/acceptance/** (#773; ADR-0012, D14), by the same path rules
@@ -27,7 +31,7 @@
 #    .github/scripts/factory-sweep.mjs and its siblings), factory-route.mjs, factory-review.mjs,
 #    .github/scripts/diff.mjs, or a rule file above (.github/factory-prompt.md,
 #    .github/pull_request_template.md, .github/CODEOWNERS, docs/adr/0012-, a run skill under
-#    .claude/skills/ or .agents/skills/), anywhere in it (quoted, in a
+#    .claude/skills/ or .agents/skills/, .agents/references), anywhere in it (quoted, in a
 #    message, in a script string), unless every simple command in it is a pure read: cat, head,
 #    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
@@ -143,12 +147,16 @@ EOF
 }
 
 # The skills a run invokes, read as rules (#829): named by /factory, factory-prompt.md, /plan and
-# /build (`agent-skills:<name>`, "the `<name>` skill"), and by those skills in turn. The test walks
-# the names and fails on one this list misses.
-run_skills='code-review|code-review-and-quality|planning-and-task-breakdown|incremental-implementation'
-run_skills+='|test-driven-development|debugging-and-error-recovery|doubt-driven-development'
-run_skills+='|security-and-hardening|observability-and-instrumentation|performance-optimization'
-run_skills+='|shipping-and-launch'
+# /build (`agent-skills:<name>`, or `<name>` in backticks), and by those skills in turn. The test
+# walks the names and fails on one this list misses.
+run_skills='api-and-interface-design|browser-testing-with-devtools|ci-cd-and-automation'
+run_skills+='|code-review|code-review-and-quality|constraint-driven-development|context-engineering'
+run_skills+='|debugging-and-error-recovery|deprecation-and-migration|doubt-driven-development'
+run_skills+='|git-workflow-and-versioning|idea-refine|incremental-implementation|interview-me'
+run_skills+='|observability-and-instrumentation|performance-optimization'
+run_skills+='|planning-and-task-breakdown'
+run_skills+='|security-and-hardening|shipping-and-launch|source-driven-development'
+run_skills+='|spec-driven-development|test-driven-development'
 run_skills_re="^\\.(claude|agents)/skills/($run_skills)(/|\$)"
 
 # Is repo-relative path $1 protected, or a directory that holds a protected path? Sets rule to
@@ -175,6 +183,7 @@ protected() {
     .github/factory-prompt.md | .github/pull_request_template.md | .github/CODEOWNERS) return 0 ;;
     docs | docs/adr | docs/adr/0012-factory-as-a-routed-routine.md) return 0 ;;
     .claude/skills | .agents | .agents/skills) return 0 ;;
+    .agents/references | .agents/references/*) return 0 ;;
   esac
   [[ $1 =~ $run_skills_re ]]
 }
@@ -443,7 +452,7 @@ named_re='\.claude/(hooks|settings|agents|commands/factory|commands/plan\.md|com
 named_re+='|scripts/factory|\.github/scripts/diff\.mjs'
 # The rules a run reads (#829).
 named_re+='|\.github/(factory-prompt\.md|pull_request_template\.md|CODEOWNERS)|docs/adr/0012-'
-named_re+="|\\.(claude|agents)/skills/($run_skills)"
+named_re+="|\\.(claude|agents)/skills/($run_skills)([^a-z0-9-]|\$)|\\.agents/references"
 # The protected names that start `factory-`, read in the unmasked text (below).
 named_factory_re='factory-route\.mjs|factory-review\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),

@@ -196,17 +196,18 @@ the runtime and go ahead either way, as the build tickets under #58.
   #771), the vendored `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`,
   `.claude/agents/**`, `.claude/settings.json`, `.claude/settings.local.json`, the rules a run reads
   (#829: `.github/factory-prompt.md`, which `/factory` reads as rules, and what `/factory` and it
-  name as rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; and the
-  skills the run invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those
-  they name in turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`; a test walks the
-  names and fails on a file or skill that is neither protected nor listed as left writable), and a
-  folder that holds any of them (`.github` and `.github/scripts` too, which hold
-  `factory-route.mjs`; #748; `docs`, `docs/adr`, `.claude/skills`, `.agents` and `.agents/skills`;
-  #829). Left writable: `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md` and `docs/agents/code-style.md`,
-  the lane rules a run's issue may change (a retro's new standard), which code-owner review holds
-  for the admin, and the files a run's work changes (`package.json`, `pnpm-lock.yaml`,
-  `pnpm-workspace.yaml`, `.fallowrc.jsonc`). It refuses exactly (the hook's header is the full
-  list):
+  name as rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; the skills
+  the run invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those they
+  name in turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`, and the checklists they
+  share in `.agents/references/`; a test walks the names and fails on a file or skill that is
+  neither protected nor listed as left writable), and a folder that holds any of them (`.github` and
+  `.github/scripts` too, which hold `factory-route.mjs`; #748; `docs`, `docs/adr`, `.claude/skills`,
+  `.agents` and `.agents/skills`; #829). Left writable: `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md`
+  and `docs/agents/code-style.md`, the lane rules a run's issue may change (a retro's new standard),
+  which code-owner review holds for the admin; the files a run's work changes (`package.json`,
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.fallowrc.jsonc`); `scripts/open-pr.sh`, code
+  `finish.sh` runs, not rules; and the skills no run names (Impeccable's scripts write next to it).
+  It refuses exactly (the hook's header is the full list):
   1. the file tools on a protected path, after symlinks and `..`;
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` (but not in `.github/scripts/factory-sweep.mjs`
