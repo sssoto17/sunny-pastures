@@ -208,12 +208,17 @@ applies. Label sits off the ratio, at 14 px, for dense secondary text.
 
 The map fills the viewport and the interface floats over it (#612):
 
-- **HUD:** the player's own board along the top edge (#907). The Level and the coins are meters of
-  their own: linen pills with a round piece over the left end, a hedge-green Level token with the XP
-  bar and `n / m XP` beside it, and a drawn gold coin with the total. On a phone they share the top
-  row over a linen Panel across the screen; from 640 px the Level sits over the Panel, 20 rem wide
-  in the top left corner, and the coins in the top right. The Panel holds the silo and barn meters
-  side by side and a row with the Storage and Orders buttons.
+- **HUD:** the player's own board along the top edge, in pieces rather than one card. On the left,
+  the Level meter (#907): a linen pill with a hedge-green Level token over its left end, the XP bar
+  and `n / m XP`; under it, the note that the farm is saved in this browser only (MUST-09.3). On the
+  right: the coin meter (a drawn gold coin on a pill), then the Orders and Storage tiles, Storage at
+  the edge (#911). The away summary (#867) sits under the note when there is one. On a phone the
+  Level and the coins share the first row, the note and the tiles the second.
+- **Storage dialog (#911):** the Storage tile opens a TabbedDialog with a folder tab per store, Barn
+  first. Each tab holds a grid of oatmeal tiles, one per good (picture, name, `×n` in the corner),
+  and an oatmeal sidebar the sheet's full height on the right (a band across the top on a phone)
+  with the store's picture and its meter. The store's level and upgrade button will join the sidebar
+  with #866.
 - **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
   clear of the home bar (`env(safe-area-inset-bottom)`).
 - **Toasts:** bottom centre, 4.25 rem above where the map controls' tray sits
@@ -310,6 +315,23 @@ motion. A badge always carries its words; the colour is never the only signal.
   - **Forced colours:** the edges and icons turn `CanvasText`, so the icon's shape and the edge tell
     the tones apart: neutral keeps a 1 px border, success a 4 px left edge, and danger also thickens
     to 2 px all round. React Aria pauses a toast's timer while the region is hovered or focused.
+
+### TileButton
+
+A HUD button (#911): a 56 px linen tile showing only its picture, raised; its name is for assistive
+tech. An attention count sits on the top corner as a badge, and the name reads it in words ("Orders
+2 to deliver"). Hover grows it to 108% over the base duration and lifts its shadow to float;
+pressing settles it to 97%. The scale also runs under reduced motion: it is small, follows the
+pointer and never loops (admin, 5 Dec).
+
+### TabbedDialog
+
+A modal of tabs (#911), modelled on a game inventory. Folder tabs stand on the sheet's top edge,
+with no heading above them: the tabs are the title, and the dialog is named for assistive tech. An
+unselected tab is oatmeal, shorter and shows only its picture; the selected one is linen, taller,
+joins the sheet and shows its name in Fredoka beside its picture. The close button, a linen circle,
+ends the tab row on the right. The sheet is a linen card with the float shadow, and its content
+scrolls inside it.
 
 ### Meter
 

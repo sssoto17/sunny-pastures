@@ -110,40 +110,54 @@ describe("Hud", () => {
 		expect(meter.getAttribute("aria-valuenow")).toBe(meter.getAttribute("aria-valuemax"));
 	});
 
-	it("shows how full the silo and the barn are as meters", async () => {
+	it("keeps the silo and the barn behind the Storage button, not on the HUD (#911)", async () => {
 		const store = await loadStore();
 		render(<Hud store={store} />);
 
-		changeFarm(store, { silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
-
-		const silo = screen.getByRole("meter", { name: "Silo" });
-		expect(silo.getAttribute("aria-valuetext")).toBe("12 of 50");
-		const barn = screen.getByRole("meter", { name: "Barn" });
-		expect(barn.getAttribute("aria-valuetext")).toBe("7 of 50");
-		expect(barn.getAttribute("aria-valuenow")).toBe("7");
+		expect(screen.queryByRole("meter", { name: "Silo" })).toBeNull();
+		expect(screen.queryByRole("meter", { name: "Barn" })).toBeNull();
 	});
 
-	it("lists what the silo and the barn hold in a popover from the Storage button", async () => {
+	it("opens the storage dialog on the barn, with its goods and how full it is", async () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
 		render(<Hud store={store} />);
-		changeFarm(store, { silo: {}, barn: { egg: 3, chickenFeed: 4 } });
+		changeFarm(store, { silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
 
-		const popover = screen.getByRole("dialog", { name: "Storage" });
-		const silo = within(popover).getByRole("list", { name: "Silo" });
-		expect(
-			within(silo)
-				.getAllByRole("listitem")
-				.map((item) => item.textContent),
-		).toEqual(["Empty"]);
-		const barn = within(popover).getByRole("list", { name: "Barn" });
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		expect(within(dialog).getByRole("tab", { name: "Barn" }).getAttribute("aria-selected")).toBe(
+			"true",
+		);
+		const barn = within(dialog).getByRole("list", { name: "Barn" });
 		expect(
 			within(barn)
 				.getAllByRole("listitem")
 				.map((item) => item.textContent),
 		).toEqual(["Chicken feed: 4", "Eggs: 3"]);
+		const meter = within(dialog).getByRole("meter", { name: "Barn" });
+		expect(meter.getAttribute("aria-valuetext")).toBe("7 of 50");
+		expect(meter.getAttribute("aria-valuenow")).toBe("7");
+	});
+
+	it("shows the silo's goods and fill on its tab, and says when a store is empty", async () => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		render(<Hud store={store} />);
+		changeFarm(store, { silo: { wheat: 50 }, barn: {} });
+
+		await user.click(screen.getByRole("button", { name: "Storage" }));
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		const barn = within(dialog).getByRole("list", { name: "Barn" });
+		expect(within(barn).getByRole("listitem").textContent).toBe("Empty");
+
+		await user.click(within(dialog).getByRole("tab", { name: "Silo" }));
+
+		const silo = within(dialog).getByRole("list", { name: "Silo" });
+		expect(within(silo).getByRole("listitem").textContent).toBe("Wheat: 50");
+		const meter = within(dialog).getByRole("meter", { name: "Silo" });
+		expect(meter.getAttribute("aria-valuetext")).toBe("50 of 50");
 	});
 
 	it("names corn in the silo and cow feed in the barn (#857)", async () => {
@@ -153,12 +167,16 @@ describe("Hud", () => {
 		changeFarm(store, { silo: { corn: 2, wheat: 1 }, barn: { cowFeed: 4, chickenFeed: 1 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		const readItems = (label: string) =>
+			within(within(dialog).getByRole("list", { name: label }))
+				.getAllByRole("listitem")
+				.map((item) => item.textContent);
 
-		const popover = screen.getByRole("dialog", { name: "Storage" });
-		const items = within(popover)
-			.getAllByRole("listitem")
-			.map((item) => item.textContent);
-		expect(items).toEqual(["Wheat: 1", "Corn: 2", "Chicken feed: 1", "Cow feed: 4"]);
+		// Each store on its own tab (#911): the barn first, then the silo.
+		expect(readItems("Barn")).toEqual(["Chicken feed: 1", "Cow feed: 4"]);
+		await user.click(within(dialog).getByRole("tab", { name: "Silo" }));
+		expect(readItems("Silo")).toEqual(["Wheat: 1", "Corn: 2"]);
 	});
 
 	it("names a good the HUD has no name for by its id", async () => {

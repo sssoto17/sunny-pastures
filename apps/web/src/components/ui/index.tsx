@@ -21,6 +21,10 @@ import {
 	Modal,
 	ModalOverlay,
 	OverlayArrow,
+	Tab,
+	TabList,
+	TabPanel,
+	Tabs,
 	Text,
 	UNSTABLE_Toast as Toast,
 	UNSTABLE_ToastContent as ToastContent,
@@ -38,6 +42,8 @@ import {
 	panel,
 	popover,
 	spriteButton,
+	tabbedDialog,
+	tileButton,
 	toast,
 } from "./styles";
 
@@ -115,6 +121,37 @@ export interface SpriteButtonProps {
 /** A piece on the map: a button that is only its picture, with the shared focus ring (#612). */
 export function SpriteButton(props: SpriteButtonProps) {
 	return <AriaButton {...props} className={spriteButton} />;
+}
+
+export interface TileButtonProps {
+	/** The button's name, for assistive tech: the tile shows only its picture. */
+	label: string;
+	/** The picture on the tile: a sprite or an icon, hidden from assistive tech. */
+	icon: ReactNode;
+	/** A count waiting on the player, as an attention badge, and the words it stands for. */
+	attention?: { count: number; words: string } | null;
+	onPress?: (event: PressEvent) => void;
+}
+
+/**
+ * A HUD button (#911): a picture on a linen tile. With `attention` the badge shows the count, and
+ * the name reads it in words ("Orders 2 to deliver").
+ */
+export function TileButton({ label, icon, attention = null, ...rest }: TileButtonProps) {
+	const name =
+		attention === null ? label : `${label} ${String(attention.count)} ${attention.words}`;
+	return (
+		<AriaButton {...rest} aria-label={name} className={tileButton.root}>
+			<span aria-hidden className={tileButton.tile}>
+				{icon}
+			</span>
+			{attention !== null && (
+				<span aria-hidden className={tileButton.badge}>
+					<Badge tone="attention">{attention.count}</Badge>
+				</span>
+			)}
+		</AriaButton>
+	);
 }
 
 export interface BadgeProps {
@@ -275,6 +312,82 @@ export function Dialog({ title, children, isOpen, onOpenChange }: DialogProps) {
 						</AriaButton>
 					</div>
 					{children}
+				</AriaDialog>
+			</Modal>
+		</ModalOverlay>
+	);
+}
+
+export interface DialogTab {
+	id: string;
+	/** The tab's name: always its accessible name, shown only while the tab is selected. */
+	label: string;
+	/** The tab's picture, hidden from assistive tech. */
+	icon: ReactNode;
+	content: ReactNode;
+}
+
+export interface TabbedDialogProps {
+	/** The dialog's accessible name; it has no visible heading, the tabs are its title. */
+	title: string;
+	/** The tab list's name, apart from the dialog's so it isn't said twice ("Stores"). */
+	tabsLabel: string;
+	tabs: readonly DialogTab[];
+	/** The tab it opens on. */
+	defaultTab: string;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+}
+
+/**
+ * A modal of tabs (#911): folder tabs on the sheet's top edge and a visible close at the end of
+ * their row. React Aria's Tabs give the arrow keys and the tab and panel roles.
+ */
+export function TabbedDialog({
+	title,
+	tabsLabel,
+	tabs,
+	defaultTab,
+	isOpen,
+	onOpenChange,
+}: TabbedDialogProps) {
+	return (
+		<ModalOverlay
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+			isDismissable
+			className={dialog.overlay}
+		>
+			<Modal className={tabbedDialog.modal}>
+				<AriaDialog aria-label={title} className={tabbedDialog.dialog}>
+					<Tabs defaultSelectedKey={defaultTab} className={tabbedDialog.tabs}>
+						<div className={tabbedDialog.bar}>
+							<TabList aria-label={tabsLabel} className={tabbedDialog.list}>
+								{tabs.map((tab) => (
+									<Tab key={tab.id} id={tab.id} aria-label={tab.label} className={tabbedDialog.tab}>
+										{({ isSelected }) => (
+											<>
+												<span aria-hidden className="contents">
+													{tab.icon}
+												</span>
+												{isSelected && <span aria-hidden>{tab.label}</span>}
+											</>
+										)}
+									</Tab>
+								))}
+							</TabList>
+							<AriaButton slot="close" aria-label={`Close ${title}`} className={tabbedDialog.close}>
+								<X size={20} aria-hidden="true" />
+							</AriaButton>
+						</div>
+						<div className={tabbedDialog.sheet}>
+							{tabs.map((tab) => (
+								<TabPanel key={tab.id} id={tab.id} className={tabbedDialog.panel}>
+									{tab.content}
+								</TabPanel>
+							))}
+						</div>
+					</Tabs>
 				</AriaDialog>
 			</Modal>
 		</ModalOverlay>
