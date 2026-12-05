@@ -171,7 +171,7 @@ describe("route: the browser steps bring the local stack", () => {
 		]);
 	});
 
-	it("a route without browser steps, the sim or the server gets no db:start", () => {
+	it("a route with no browser step and no sim or server path gets no db:start", () => {
 		for (const mode of ["issue", "revise", "conflict"]) {
 			for (const paths of [["tools/a.py"], ["docs/x.md"], ["scripts/x.sh"]]) {
 				expect(route({ mode, paths }).steps).not.toContain("db:start");
@@ -188,7 +188,7 @@ describe("route: a sim diff brings the local stack for test:related", () => {
 		"%s mode: a sim-only diff gets db:start before test:related",
 		(mode) => {
 			const { steps } = route({ mode, paths: ["packages/sim/src/orders/index.ts"] });
-			expect(steps).toEqual(["db:start", "check:fast", "test:related", "check:task"]);
+			expect(steps).toEqual(["db:start", ...CODE, "check:task"]);
 			expect(steps.indexOf("db:start")).toBeLessThan(steps.indexOf("test:related"));
 		},
 	);
@@ -196,8 +196,7 @@ describe("route: a sim diff brings the local stack for test:related", () => {
 	it("area:sim alone, before the build, gets db:start too", () => {
 		expect(route({ mode: "issue", labels: ["area:sim"] }).steps).toEqual([
 			"db:start",
-			"check:fast",
-			"test:related",
+			...CODE,
 			"check:task",
 		]);
 	});
