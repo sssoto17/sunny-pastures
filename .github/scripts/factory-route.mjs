@@ -6,8 +6,8 @@
 // a record of a required step at its tip, routing the branch's own diff again, so the route is
 // re-run after the build whatever the agent did.
 //
-// The rows add up (D15), and a route with a browser step gets `db:start` (NEEDS_STACK, #820); the
-// sim and server rows add it themselves (#899).
+// The rows add up (D15), and a route with a browser step gets `db:start` (NEEDS_STACK, #820). The
+// server row adds it itself, and so does the sim row, for test:related's `db` project (#899).
 // Each row applies when a touched path matches it, or when the issue carries its area label, so a
 // route taken before the build (no paths yet) already holds the labels' rows. Globs, written as
 // regexes below:
