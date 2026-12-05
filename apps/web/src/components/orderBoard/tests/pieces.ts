@@ -1,13 +1,19 @@
 import { act } from "@testing-library/react";
 
-import { createSim, sliceContent, type FarmState, type OrderSlot } from "@sunny-pastures/sim";
+import {
+	createSim,
+	currentContent,
+	currentRulesVersion,
+	type FarmState,
+	type OrderSlot,
+} from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
 import { createFarmStore } from "@/client/store";
 
 // The board's pieces on a loaded farm (#914), for the tile's and the panel's tests.
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 const start = 1_000_000;
 
 // The seed "farm-test" draws three wheat orders: 3, 4 and 6 wheat. With 4 wheat in the silo, the
@@ -21,7 +27,10 @@ export const emptySlot: OrderSlot = { status: "empty", refillAt: start + 120_000
 export async function loadStore() {
 	const api: Api = {
 		loadFarm: () =>
-			Promise.resolve({ ok: true, farm: { seq: 0, at: start, state: seeded, rulesVersion: 1 } }),
+			Promise.resolve({
+				ok: true,
+				farm: { seq: 0, at: start, state: seeded, rulesVersion: currentRulesVersion },
+			}),
 		sendAction: () => Promise.reject(new Error("The pieces send nothing.")),
 	};
 	const store = createFarmStore({ api });
