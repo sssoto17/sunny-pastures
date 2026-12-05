@@ -37,10 +37,10 @@ describe("route: each D15 row", () => {
 		});
 	});
 
-	it("UI: + Playwright Chromium and a screenshot; + accessibility and web-performance auditors", () => {
+	it("UI: + db:start, Playwright Chromium and a screenshot; + accessibility and web-performance auditors", () => {
 		expect(at(["apps/web/src/components/pens/Pen.tsx"])).toEqual({
 			rows: ["code", "ui"],
-			steps: [...CODE, "playwright", "screenshot"],
+			steps: ["db:start", ...CODE, "playwright", "screenshot"],
 			personas: ["code-reviewer", "accessibility-auditor", "web-performance-auditor"],
 		});
 	});
@@ -143,6 +143,45 @@ describe("route: the rows add up", () => {
 			expect(route({ mode, paths: ["scripts/x.sh"] }).rows).toEqual(["code", "ci"]);
 		}
 		expect(() => route({ mode: "fix", paths: [] })).toThrow(/unknown mode: fix/);
+	});
+});
+
+// The browser steps run against `next start` on the local stack (#820): any route that holds
+// `playwright` or `screenshot` holds `db:start` before the first of them, whatever the mode.
+describe("route: the browser steps bring the local stack", () => {
+	const ui = ["apps/web/src/components/pens/Pen.tsx"];
+	const browserFirst = (steps) =>
+		Math.min(...["playwright", "screenshot"].map((s) => steps.indexOf(s)).filter((i) => i >= 0));
+
+	it.each(["issue", "revise", "conflict"])(
+		"%s mode: a UI diff gets db:start before playwright",
+		(mode) => {
+			const { steps } = route({ mode, paths: ui });
+			expect(steps).toEqual(["db:start", ...CODE, "playwright", "screenshot"]);
+			expect(steps.indexOf("db:start")).toBeLessThan(browserFirst(steps));
+		},
+	);
+
+	it("area:ui alone, before the build, gets db:start too", () => {
+		expect(route({ mode: "revise", labels: ["area:ui"] }).steps).toEqual([
+			"db:start",
+			...CODE,
+			"playwright",
+			"screenshot",
+		]);
+	});
+
+	it("a route without browser steps gets no db:start", () => {
+		for (const mode of ["issue", "revise", "conflict"]) {
+			for (const paths of [
+				["tools/a.py"],
+				["docs/x.md"],
+				["packages/sim/src/x.ts"],
+				["scripts/x.sh"],
+			]) {
+				expect(route({ mode, paths }).steps).not.toContain("db:start");
+			}
+		}
 	});
 });
 
