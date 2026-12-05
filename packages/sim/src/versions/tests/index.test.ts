@@ -41,8 +41,16 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("gives version 2 a copy of version 1's content until #857 tunes it", () => {
-		expect(v2?.content).toEqual(sliceContent);
+	it("gives version 2 version 1's content with only the pen upgrades added (#862)", () => {
+		const content = v2?.content;
+		// toEqual skips a property whose value is undefined, as if it were absent.
+		const withoutUpgrades = {
+			...content,
+			levels: content?.levels.map((row) => ({ ...row, penUpgrades: undefined })),
+			pens: content?.pens.map((pen) => ({ ...pen, upgrades: undefined })),
+		};
+
+		expect(withoutUpgrades).toEqual(sliceContent);
 		expect(v2?.content).not.toBe(sliceContent);
 	});
 

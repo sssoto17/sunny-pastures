@@ -1,4 +1,4 @@
-import { checkContent, sliceContent } from "../index.js";
+import { checkContent, sliceContent, v2Content } from "../index.js";
 import type { Content, ContentRule } from "../index.js";
 
 /** Content with every field writable, so a test changes the fewest values that break one rule. */
@@ -11,6 +11,11 @@ export type Draft<T> = T extends readonly (infer U)[]
 /** A fresh, writable copy of the slice content: a JSON copy, since content is plain data. */
 export function draftSlice(): Draft<Content> {
 	return JSON.parse(JSON.stringify(sliceContent)) as Draft<Content>;
+}
+
+/** A fresh, writable copy of rules version 2's content, which has the pen upgrades (#862). */
+export function draftV2(): Draft<Content> {
+	return JSON.parse(JSON.stringify(v2Content)) as Draft<Content>;
 }
 
 /** Level `level` of the draft's Level table, counted from 1. */

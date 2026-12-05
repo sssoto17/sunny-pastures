@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { draftSlice, findFacility, findLevel, findPen, findRecipe, listFailures } from "./draft.js";
+import { v2Content } from "../index.js";
+import {
+	draftSlice,
+	draftV2,
+	findFacility,
+	findLevel,
+	findPen,
+	findRecipe,
+	listFailures,
+} from "./draft.js";
 
 describe("R21 penSize", () => {
 	it.each([
@@ -49,5 +58,49 @@ describe("R23 animals", () => {
 		findPen(content, "chickenPen").feed = "mash";
 
 		expect(listFailures(content)).toEqual([["animals", "pens[0].feed"]]);
+	});
+});
+
+describe("pen upgrades (MUST-05.5, 06.3; #862)", () => {
+	it("finds no failure in rules version 2's content", () => {
+		expect(listFailures(v2Content)).toEqual([]);
+	});
+
+	it("rejects a trough step that doesn't raise the capacity (penSize)", () => {
+		const content = draftV2();
+		const trough = findPen(content, "chickenPen").upgrades?.trough ?? [];
+		trough[1] = { price: 80, capacity: 2 };
+
+		expect(listFailures(content)).toEqual([["penSize", "pens[0].upgrades.trough[1].capacity"]]);
+	});
+
+	it("rejects a step no Level lists, which is never reachable (listedSomewhere)", () => {
+		const content = draftV2();
+		findLevel(content, 5).penUpgrades = [{ pen: "chickenPen", upgrade: "trough", step: 2 }];
+
+		expect(listFailures(content)).toEqual([["listedSomewhere", "pens[0].upgrades.animals[1]"]]);
+	});
+
+	it("rejects a Level listing a step content doesn't have (unlockExists)", () => {
+		const content = draftV2();
+		findLevel(content, 5).penUpgrades?.push({ pen: "chickenPen", upgrade: "animals", step: 3 });
+
+		expect(listFailures(content)).toEqual([["unlockExists", "levels[4].penUpgrades[2]"]]);
+	});
+
+	it("rejects step 2 unlocked before step 1 (penUpgradeOrder)", () => {
+		const content = draftV2();
+		findLevel(content, 3).penUpgrades?.push({ pen: "chickenPen", upgrade: "animals", step: 2 });
+		findLevel(content, 5).penUpgrades = [{ pen: "chickenPen", upgrade: "trough", step: 2 }];
+
+		expect(listFailures(content)).toEqual([["penUpgradeOrder", "levels[2].penUpgrades[1]"]]);
+	});
+
+	it("rejects a step unlocked before its pen (penUpgradeOrder)", () => {
+		const content = draftV2();
+		findLevel(content, 3).penUpgrades = [];
+		findLevel(content, 1).penUpgrades = [{ pen: "chickenPen", upgrade: "trough", step: 1 }];
+
+		expect(listFailures(content)).toEqual([["penUpgradeOrder", "levels[0].penUpgrades[0]"]]);
 	});
 });

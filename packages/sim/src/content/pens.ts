@@ -11,8 +11,9 @@ const chickens = {
 
 /**
  * R21 (MUST-02.5; #86): a pen holds at least one animal, and its trough holds one portion at the
- * start (larger troughs are MUST-06.3, M6). R22 (#86): its feed and product aren't crops, which
- * `storage/` would send to the silo. R23 (MUST-02.1): chickens eat chicken feed and lay eggs.
+ * start, and each trough upgrade step raises it (MUST-06.3; #862). R22 (#86): its feed and product
+ * aren't crops, which `storage/` would send to the silo. R23 (MUST-02.1): chickens eat chicken
+ * feed and lay eggs.
  */
 export function checkPens(content: Content): ContentFailure[] {
 	const isCrop = (good: string): boolean => Object.hasOwn(content.crops, good);
@@ -32,6 +33,18 @@ export function checkPens(content: Content): ContentFailure[] {
 							"a trough holds one portion at the start (MUST-02.5).",
 						),
 					]),
+			...(pen.upgrades?.trough ?? []).flatMap((step, j, steps) =>
+				step.capacity > (steps[j - 1]?.capacity ?? pen.troughCapacity)
+					? []
+					: [
+							fail(
+								"penSize",
+								`${at}.upgrades.trough[${String(j)}].capacity`,
+								step.capacity,
+								"each trough upgrade raises the trough's capacity (MUST-06.3).",
+							),
+						],
+			),
 			...(["feed", "product"] as const).flatMap((field) =>
 				isCrop(pen[field])
 					? [

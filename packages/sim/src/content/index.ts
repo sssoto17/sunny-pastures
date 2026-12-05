@@ -81,6 +81,11 @@ export interface LevelRow {
 	/** Goods it unlocks for orders, by the ids in `orderGoods` (MUST-04.2; `GLOSSARY.md`, "Unlocked"). */
 	readonly orderGoods: readonly string[];
 	/**
+	 * Pen upgrade steps it unlocks for buying (MUST-05.5, 06.3). Absent in rules version 1, which
+	 * has no pen upgrades: a missing switch means the old behaviour (ADR-0006, section 8).
+	 */
+	readonly penUpgrades?: readonly PenUpgradeStep[];
+	/**
 	 * Whole seconds an order slot waits at this Level before it refills, after a delivery and after a
 	 * discard (MUST-04.5, MUST-10.4); createSim converts them to ms once (D7).
 	 */
@@ -97,6 +102,18 @@ export interface FacilityTier {
 	/** From 2: tier 1 comes with the facility. */
 	readonly tier: number;
 }
+
+/** One step of one pen's upgrades, as the Level table names it. */
+export interface PenUpgradeStep {
+	/** A pen's id. */
+	readonly pen: string;
+	readonly upgrade: PenUpgrade;
+	/** From 1: the pen's first step of this upgrade is 1, and each is bought after the one before. */
+	readonly step: number;
+}
+
+/** The two upgrades a bought pen can have (MUST-06.3): a larger trough, or one more animal. */
+export type PenUpgrade = "trough" | "animals";
 
 /** A facility the farm can buy once a Level unlocks it (MUST-03, MUST-05.6). */
 export interface Facility {
@@ -153,7 +170,7 @@ export interface Pen {
 	readonly animals: number;
 	/** The good the animals eat, one portion per product (MUST-02.1). */
 	readonly feed: string;
-	/** Portions the trough holds: 1 at the start (MUST-02.5); larger troughs are M6 (MUST-06.3). */
+	/** Portions the trough holds: 1 at the start (MUST-02.5); a larger trough is an upgrade. */
 	readonly troughCapacity: number;
 	/** The good each portion becomes (MUST-02.1). */
 	readonly product: string;
@@ -161,6 +178,16 @@ export interface Pen {
 	readonly seconds: number;
 	/** XP each product collected gives (MUST-02.4, 05.2). */
 	readonly xp: number;
+	/**
+	 * Its upgrade steps, each bought once a Level unlocks it, in order (MUST-06.3): the last step is
+	 * the pen's maximum. Absent in rules version 1, which has none (ADR-0006, section 8).
+	 */
+	readonly upgrades?: {
+		/** Each step's price and the trough's capacity after it, rising from `troughCapacity`. */
+		readonly trough: readonly { readonly price: number; readonly capacity: number }[];
+		/** Each step's price: each adds one animal, idle until it eats (MUST-02.3). */
+		readonly animals: readonly { readonly price: number }[];
+	};
 }
 
 /** A good orders may ask for, once a Level unlocks it for orders (MUST-04.2). */
@@ -217,6 +244,7 @@ export type ContentRule =
 	| "sliceRecipes"
 	| "penSize"
 	| "penGoods"
+	| "penUpgradeOrder"
 	| "animals"
 	| "startBarn"
 	| "orderFits"
@@ -422,12 +450,42 @@ export const sliceContent = {
 	],
 } as const satisfies Content;
 
+const [level1, level2, level3, level4, level5] = sliceContent.levels;
+const [chickenPen] = sliceContent.pens;
+
 /**
- * Rules version 2's content (ADR-0006, section 2): a new value, equal to version 1's
- * (`sliceContent`, frozen since playtest 1 persists farms, #856) until #857 tunes it. Content
- * changes land here, never in `sliceContent`.
+ * Rules version 2's content (ADR-0006, section 2): a new value, version 1's (`sliceContent`,
+ * frozen since playtest 1 persists farms, #856) with the chicken pen's upgrades (#862) until #857
+ * tunes the rest. Content changes land here, never in `sliceContent`.
  */
-export const v2Content = { ...sliceContent } satisfies Content;
+export const v2Content = {
+	...sliceContent,
+	levels: [
+		level1,
+		level2,
+		{ ...level3, penUpgrades: [{ pen: "chickenPen", upgrade: "trough", step: 1 }] },
+		{ ...level4, penUpgrades: [{ pen: "chickenPen", upgrade: "animals", step: 1 }] },
+		{
+			...level5,
+			penUpgrades: [
+				{ pen: "chickenPen", upgrade: "trough", step: 2 },
+				{ pen: "chickenPen", upgrade: "animals", step: 2 },
+			],
+		},
+	],
+	pens: [
+		{
+			...chickenPen,
+			upgrades: {
+				trough: [
+					{ price: 40, capacity: 2 },
+					{ price: 80, capacity: 3 },
+				],
+				animals: [{ price: 50 }, { price: 100 }],
+			},
+		},
+	],
+} as const satisfies Content;
 
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
