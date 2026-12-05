@@ -19,6 +19,8 @@ export interface FacilityQueueProps {
 	readonly onCollect?: (action: Action) => void;
 	/** Why "Collect" is off, or null when it works. */
 	readonly collectReason?: string | null;
+	/** True while the game reconnects, which disables "Collect" (MUST-12.5). */
+	readonly isReconnecting?: boolean;
 }
 
 /** The queue slots, in the order the jobs started: running, waiting or done, with time left. */
@@ -28,6 +30,7 @@ export function FacilityQueue({
 	now,
 	onCollect,
 	collectReason = null,
+	isReconnecting = false,
 }: FacilityQueueProps) {
 	const slots = findSlots(index, facility);
 	return (
@@ -51,7 +54,7 @@ export function FacilityQueue({
 							<>
 								<Button
 									variant="primary"
-									isDisabled={collectReason !== null}
+									isDisabled={collectReason !== null || isReconnecting}
 									onPress={() => {
 										onCollect({ type: "collect", facility: index });
 									}}

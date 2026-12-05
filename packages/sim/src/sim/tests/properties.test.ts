@@ -366,6 +366,30 @@ const changeGood = (goods: FarmState["barn"], good: string, change: number): Far
 	return Object.fromEntries(count > 0 ? [...others, [good, count]] : others);
 };
 
+/**
+ * The silo and the barn of `farm` with each of `goods` moved in (`sign` 1) or out (-1): wheat is
+ * the one crop, so every other good is the barn's (MUST-06.4).
+ */
+const moveGoods = (
+	farm: FarmState,
+	goods: readonly { readonly good: string; readonly amount: number }[],
+	sign: 1 | -1,
+): [FarmState["silo"], FarmState["barn"]] => {
+	let [silo, barn] = [farm.silo, farm.barn];
+	for (const { good, amount } of goods) {
+		if (good === "wheat") silo = changeGood(silo, good, sign * amount);
+		else barn = changeGood(barn, good, sign * amount);
+	}
+	return [silo, barn];
+};
+
+/** 1 for a claim, which moves a gift's goods in; -1 for a send, which moves them out. */
+function findGiftSign(action: Action): 1 | -1 | null {
+	if (action.type === "claimGift") return 1;
+
+	return action.type === "sendGift" ? -1 : null;
+}
+
 /** Each content, with its recipes and the XP an egg gives, written out (#84, #86). */
 const contents = [
 	["the slice", sliceContent, sliceRecipes, 1],
@@ -755,6 +779,41 @@ const countOrderCases = (content: Content): ReadonlyMap<string, number> => {
 	return counts;
 };
 
+describe("the generated farms' gifts", () => {
+	it("send and claim, and are refused when short, for no room and for a good that isn't one, so the gift properties aren't vacuous (#865)", () => {
+		const counts = new Map<string, number>();
+		const count = (key: string): void => {
+			counts.set(key, (counts.get(key) ?? 0) + 1);
+		};
+		for (const content of [sliceContent, richContent]) {
+			const giftSim = createSim(content);
+			fc.assert(
+				fc.property(farmId, timedActions, (id, played) => {
+					const { transitions, refusals } = play(giftSim, id, played);
+					for (const { action } of transitions) count(action.type);
+					// The gifts' refusals, by the words that start them (gifts/).
+					for (const reason of refusals) {
+						for (const start of ["The gift needs", "the gift needs room", "A gift holds"]) {
+							if (reason.includes(start)) count(start);
+						}
+					}
+				}),
+				params,
+			);
+		}
+
+		for (const key of [
+			"sendGift",
+			"claimGift",
+			"The gift needs",
+			"the gift needs room",
+			"A gift holds",
+		]) {
+			expect(counts.get(key) ?? 0, key).toBeGreaterThanOrEqual(reachMargin(params.numRuns));
+		}
+	});
+});
+
 describe("the generated farms on the order board", () => {
 	it("deliver, are refused, discard, refill and cross Levels by delivering, so the order properties aren't vacuous (#87)", () => {
 		const counts = countOrderCases(sliceContent);
@@ -851,14 +910,16 @@ describe.each([
 					expectAutomated(after, transition.after, recipes);
 					expectRestarts(after, transition.after, recipes);
 					const gained = wheatIn(after) - wheatIn(before);
-					// Feeding, collecting eggs, starting a job that takes eggs and delivering change the
-					// barn too; their branches below check it exactly.
+					// Feeding, collecting eggs, starting a job that takes eggs, delivering and gifts change
+					// the barn too; their branches below check it exactly.
 					const isBarnChanged = [
 						"collect",
 						"feed",
 						"collectProducts",
 						"startJob",
 						"deliver",
+						"sendGift",
+						"claimGift",
 					].includes(action.type);
 					if (!isBarnChanged) expect(after.barn).toEqual(before.barn);
 					const advanced = levelSim.advance(before, at);
@@ -872,12 +933,7 @@ describe.each([
 						// Level reached (MUST-04.4, 04.5, 05.4).
 						const order = findOrder(advanced, action.slot);
 						expect(order).not.toBeNull();
-						let [silo, barn] = [advanced.silo, advanced.barn];
-						for (const { good, amount } of order?.goods ?? []) {
-							if (good === "wheat") silo = changeGood(silo, good, -amount);
-							else barn = changeGood(barn, good, -amount);
-						}
-						expect([after.silo, after.barn]).toEqual([silo, barn]);
+						expect([after.silo, after.barn]).toEqual(moveGoods(advanced, order?.goods ?? [], -1));
 						expect(after.xp).toBe(before.xp + (order?.xp ?? NaN));
 						expect(after.coins).toBe(
 							before.coins + (order?.coins ?? NaN) + paidAt(after.xp) - paidAt(before.xp),
@@ -897,6 +953,15 @@ describe.each([
 							...advanced,
 							board: advanced.board.map((slot, i) => (i === action.slot ? emptied : slot)),
 						});
+					} else if (action.type === "sendGift" || action.type === "claimGift") {
+						// A gift moves exactly its goods, out as it is sent and in as it is claimed, and
+						// nothing else: no coins, no XP (MUST-08.3, 08.4, #865).
+						const [silo, barn] = moveGoods(
+							before,
+							action.goods,
+							action.type === "claimGift" ? 1 : -1,
+						);
+						expect(after).toEqual({ ...before, silo, barn });
 					} else if (action.type === "feed") {
 						// A one-portion trough takes one portion a feeding (MUST-02.2, 02.5).
 						expect(after.barn).toEqual(changeGood(before.barn, "chickenFeed", -1));
@@ -1034,6 +1099,13 @@ describe.each([
 					if (action.type === "collect") {
 						const [job] = advanced.facilities[action.facility]?.jobs ?? [];
 						if (job?.recipe === "chickenFeed") made += feedJob;
+					}
+					// A gift's feed and eggs leave as it is sent and arrive as it is claimed (#865).
+					const sign = findGiftSign(action);
+					if (sign !== null && "goods" in action) {
+						for (const { good, amount } of action.goods) {
+							if (good === "chickenFeed" || good === "egg") made += sign * amount;
+						}
 					}
 					// Cookies take their eggs from the barn as the job starts (#85).
 					if (action.type === "startJob") made -= recipes.get(action.recipe)?.eggs ?? NaN;

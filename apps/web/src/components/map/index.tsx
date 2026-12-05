@@ -54,6 +54,8 @@ export interface FarmMapProps {
 	readonly level: number;
 	/** Called with the action a lot's "Buy" sends (`buyPen`, `buyFacility`). */
 	readonly onBuy: (action: Action) => void;
+	/** False while the game reconnects, which disables "Buy" (MUST-12.5); true by default. */
+	readonly canAct?: boolean;
 	/**
 	 * Called when a bought lot is pressed, to open the building's own UI (F10, F11); left out
 	 * until those exist.
@@ -77,7 +79,14 @@ const contentStyle: CSSProperties = {
 	transformOrigin: "0 0",
 };
 
-export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: FarmMapProps) {
+export function FarmMap({
+	farm,
+	level,
+	onBuy,
+	canAct = true,
+	onOpen,
+	renderLot = showButton,
+}: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
 	const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
 	const gestures = useGestures(container, setView);
@@ -150,6 +159,7 @@ export function FarmMap({ farm, level, onBuy, onOpen, renderLot = showButton }: 
 						farm={farm}
 						level={level}
 						onBuy={onBuy}
+						canAct={canAct}
 						onOpen={onOpen}
 						onFocusVisible={handleLotFocus}
 						renderLot={renderLot}
@@ -264,6 +274,7 @@ interface LotButtonProps {
 	readonly farm: FarmState;
 	readonly level: number;
 	readonly onBuy: (action: Action) => void;
+	readonly canAct: boolean;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
 	readonly onFocusVisible: (lot: Lot) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
@@ -277,7 +288,16 @@ function showButton(_lot: Lot, button: ReactElement): ReactNode {
  * One lot: its sprite in a `Button` named for what stands there, stacked back to front. A lot for
  * sale opens its purchase popover; a bought one calls `onOpen`, wrapped by `renderLot`.
  */
-function LotButton({ lot, farm, level, onBuy, onOpen, onFocusVisible, renderLot }: LotButtonProps) {
+function LotButton({
+	lot,
+	farm,
+	level,
+	onBuy,
+	canAct,
+	onOpen,
+	onFocusVisible,
+	renderLot,
+}: LotButtonProps) {
 	const { name, sprite, isForSale, cue } = describeLot(lot, farm);
 	const handleOpen = () => {
 		onOpen?.(lot);
@@ -314,7 +334,7 @@ function LotButton({ lot, farm, level, onBuy, onOpen, onFocusVisible, renderLot 
 			}}
 		>
 			{isForSale ? (
-				<LotSale lot={lot} farm={farm} level={level} trigger={sign} onBuy={onBuy} />
+				<LotSale lot={lot} farm={farm} level={level} trigger={sign} onBuy={onBuy} canAct={canAct} />
 			) : (
 				renderLot(lot, sign)
 			)}

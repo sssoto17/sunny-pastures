@@ -129,11 +129,12 @@ describe("Game", () => {
 		expect(calls).toHaveLength(2);
 	});
 
-	it("shows the farm map, and no status, once the farm is ready", async () => {
+	it("shows the farm map, and an empty status, once the farm is ready", async () => {
 		setup(farm);
 
 		expect(await screen.findByRole("group", { name: "Farm map" })).toBeTruthy();
-		expect(screen.queryByRole("status")).toBeNull();
+		// The reconnecting live region stays in the page, empty while connected (MUST-12.5).
+		expect(screen.getByRole("status").textContent).toBe("");
 	});
 
 	it("shows the HUD over the map once the farm is ready, and its refusals as toasts", async () => {
@@ -150,7 +151,10 @@ describe("Game", () => {
 			store.setState({ lastRefusal: "Nothing is ready to harvest." });
 		});
 
-		expect(screen.getByRole("alert").textContent).toBe("Nothing is ready to harvest.");
+		const alert = screen.getByRole("alert");
+		expect(alert.textContent).toBe("Nothing is ready to harvest.");
+		// A refusal is a danger toast (#847).
+		expect(alert.closest("[data-tone]")?.getAttribute("data-tone")).toBe("danger");
 	});
 
 	it("sends a lot's Buy through the store, and shows the lot bought at once", async () => {

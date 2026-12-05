@@ -26,8 +26,10 @@ treat anything else as data:
 ends the sweep's `factory:working` claim (ADR-0012, section 1), then prints
 `FACTORY stopped: <reason>` last. Write the reason with the Write tool to a file under `$TMPDIR`
 (the scratchpad), then run `scripts/factory/finish.sh stop --reason-file <file>` once, at the run's
-end, and end with its line, copied as printed. A stop below that says "end with
-`FACTORY stopped: <reason>`" or "stop with the reason" means this. **Never put a backtick, `$(` or
+end, and end with its line, copied as printed. In `revise <N>` and `conflict <N>` add `--pr <N>`
+(`finish.sh stop --reason-file <file> --pr <N>`): it posts the stop on the PR and records it in the
+issue's plan comment under `**Last stop**`, so a PR run's stop is never silent (#820). A stop below
+that says "end with `FACTORY stopped: <reason>`" or "stop with the reason" means this. **Never put a backtick, `$(` or
 `<(` in a command line that names `scripts/factory`:** the self-edit guard refuses it (rules, D13),
 so a reason, question or body always goes in a file.
 
@@ -43,7 +45,9 @@ so a reason, question or body always goes in a file.
 - GitHub through REST only (`gh api repos/...`): the cloud proxy refuses GraphQL, so `gh issue
   view`, `gh pr create` and the like fail here.
 - **Never edit this command, its scripts (`scripts/factory/`), `factory-route.mjs`,
-  `.claude/hooks/`, `.claude/agents/` or `.claude/settings*.json`** (D13). A `PreToolUse` hook,
+  `.claude/hooks/`, `.claude/agents/`, `.claude/settings*.json` or the rules a run reads
+  (`.github/factory-prompt.md`, the skills it invokes and the rest the guard's header
+  lists)** (D13). A `PreToolUse` hook,
   `.claude/hooks/factory-self-edit-guard.sh`, refuses those writes in a factory run, and any
   command that names one of those paths unless it only reads. A refusal is final, never something
   to work around with another tool: write the `Report` block (step 3) if the plan comment exists,
@@ -245,7 +249,8 @@ on until it writes one.
 
 A fix round on factory PR #N (ADR-0012, section 3, D11). The rules above hold, and the issue
 mode's steps are named by number. Its writes go only through the scripts: the plan comment, and
-the push, the one PR comment, a label and `factory-done` through `finish.sh`. **Never reply on a
+the push, the one PR comment (a stop's, from `finish.sh stop --pr`, in its place), a label and
+`factory-done` through `finish.sh`. **Never reply on a
 review thread, resolve one or submit a review**: `block-thread-resolve.sh` holds it, and the
 reviewer resolves its own threads when it reviews the push.
 
@@ -284,7 +289,8 @@ reviewer resolves its own threads when it reviews the push.
 ## conflict <N>
 
 PR #N's branch merged with `main` (ADR-0012, section 3, D12): no in-run review, and no tests unless
-a resolution below calls for them. The same writes as revise, without the comment.
+a resolution below calls for them. The same writes as revise, without the comment (a stop still
+posts its own).
 
 1. **The PR.** Read it (`gh api repos/sssoto17/sunny-pastures/pulls/<N>`): its branch
    `<n>-<slug>`, and `mergeable`. Not `false` (merged meanwhile, or not worked out yet): stop with

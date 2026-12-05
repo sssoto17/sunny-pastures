@@ -6,9 +6,11 @@
 // a record of a required step at its tip, routing the branch's own diff again, so the route is
 // re-run after the build whatever the agent did.
 //
-// The rows add up (D15). Each row applies when a touched path matches it, or when the issue
-// carries its area label, so a route taken before the build (no paths yet) already holds the
-// labels' rows. Globs, written as regexes below:
+// The rows add up (D15), and a route with a browser step gets `db:start` (NEEDS_STACK, #820). The
+// server row adds it itself, and so does the sim row, for test:related's `db` project (#899).
+// Each row applies when a touched path matches it, or when the issue carries its area label, so a
+// route taken before the build (no paths yet) already holds the labels' rows. Globs, written as
+// regexes below:
 // - code: any path that isn't docs; no path and no label at all also routes here (more steps
 //   rather than fewer)
 // - docs: `**/*.md`. Any Markdown, not only a docs-only diff, adds `format:md` (check:fast's
@@ -57,7 +59,8 @@ const HOW = {
 	"format:md": "`pnpm format:md`",
 	"db:check": "`pnpm db:check`",
 	"test:acceptance": "`pnpm test:acceptance`, read-only: never edit tests/acceptance/",
-	playwright: "`pnpm --filter @sunny-pastures/web exec playwright test` in Chromium",
+	playwright:
+		"`pnpm db:reset`, `pnpm db:env` and `pnpm build:stack` on the stack `db:start` started, then `pnpm --filter @sunny-pastures/web exec playwright test` in Chromium (apps/web/playwright.config.mts)",
 	screenshot: "a Playwright Chromium screenshot of the changed UI, as visual proof in the PR",
 	"workflow-lint": "actionlint 1.7.12 with shellcheck over .github/, as `ci / workflows` runs it",
 	"scripts-tests":
@@ -71,6 +74,11 @@ const PERSONAS = [
 	"accessibility-auditor",
 	"web-performance-auditor",
 ];
+// The browser steps run against `next start` on the local stack, so a route holding either one
+// holds `db:start` too, ordered before them by STEPS, in every mode (#820: a UI revise run stopped
+// at `playwright` with no stack). One rule over the steps rather than a row edit, so a later row
+// that adds a browser step gets the stack as well.
+const NEEDS_STACK = ["playwright", "screenshot"];
 // A step another step runs in full (package.json): check:task runs these three.
 const COVERS = { "check:task": ["check:fast", "test:related", "format:md"] };
 
@@ -78,7 +86,9 @@ const COVERS = { "check:task": ["check:fast", "test:related", "format:md"] };
 const ROWS = {
 	code: { steps: ["check:fast", "test:related"], personas: ["code-reviewer"] },
 	docs: { steps: ["format:md"], personas: ["code-reviewer"] },
-	sim: { steps: ["check:task"], personas: ["test-engineer"] },
+	// `test:related` runs the `db` project, which needs the stack, and a `*.db.test.ts` imports the
+	// sim, so a sim-only diff starts it too (#899; the narrower check would weaken a required one).
+	sim: { steps: ["db:start", "check:task"], personas: ["test-engineer"] },
 	ui: {
 		steps: ["playwright", "screenshot"],
 		personas: ["accessibility-auditor", "web-performance-auditor"],
@@ -131,6 +141,7 @@ export function route({ mode = "issue", labels = [], paths = [] }) {
 
 	const picked = Object.keys(ROWS).filter((r) => rows.has(r));
 	const steps = new Set(picked.flatMap((r) => ROWS[r].steps));
+	if (NEEDS_STACK.some((s) => steps.has(s))) steps.add("db:start");
 	const personas = new Set(picked.flatMap((r) => ROWS[r].personas));
 	return {
 		rows: picked,

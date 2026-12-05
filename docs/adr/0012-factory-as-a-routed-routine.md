@@ -113,7 +113,11 @@ the runtime and go ahead either way, as the build tickets under #58.
   `.github/scripts/factory-route.mjs`: a pure `route({ mode, labels, paths })` (a lookup table,
   rather than a rules engine or a model), and a CLI whose `done <step>` records a step at `HEAD` in
   the git folder (`factory-route.json`). The Stop hook (section 7) routes the branch's own diff
-  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip.
+  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip. A route whose
+  steps hold `playwright` or `screenshot` holds `db:start` too, before them, in every mode: the
+  browser steps run against `next start` on the local stack (#820, after a UI revise run stopped at
+  `playwright` with no stack). One rule over the steps, not an edit to the UI row alone, so any row
+  that adds a browser step gets the stack.
 - **Issue mode, triage (D3):** only an issue whose decisions are made enters. First the labels: the
   issue is open, at `factory:working` (the sweep's claim, section 1) or `factory:ready` (a manual
   fire), with no `blocked:*` label; any other state stops the run with nothing written (#775). An
@@ -153,7 +157,7 @@ the runtime and go ahead either way, as the build tickets under #58.
 | any code | `check:fast`, `test:related` | code-reviewer |
 | docs only | `format:md` | code-reviewer |
 | `packages/sim/**` | `check:task` | + test-engineer |
-| UI | + Playwright Chromium, a screenshot as visual proof | + accessibility-auditor, web-performance-auditor |
+| UI | + `db:start`, Playwright Chromium, a screenshot as visual proof | + accessibility-auditor, web-performance-auditor |
 | server, db, api, `supabase/` | + `db:start`, `db:check`, `test:acceptance` (read-only) | + security-auditor, test-engineer |
 | `.github/**`, `scripts/**` | + workflow lint, `.github/scripts/tests` | + security-auditor |
 
@@ -184,35 +188,59 @@ the runtime and go ahead either way, as the build tickets under #58.
 
 - Every run writes a `Report` block in the plan comment: mode, route, steps, added steps, rounds,
   caps, denials with their reasons, stop reason, wall time.
+- **A PR run's stop is said on the PR (#820).** A revise or conflict run ends a stop with
+  `finish.sh stop --reason-file <file> --pr <N>`, which posts `FACTORY stopped: <reason>` on the PR
+  as one plain comment and records it in the issue's plan comment under `**Last stop**`
+  (`plan-comment.sh --stop`, which keeps the plan and its Report). Both quote the reason as text in
+  a fence, cut at 500 characters, with secret-shaped text masked (the patterns are in `finish.sh`'s
+  header). A revise or conflict push that fails every try posts its stop the same way. When the
+  sweep's loop guard then skips the PR ("a run was claimed on #<n> … after its head"), its line says
+  where the stop is, that PR comment, rather than quoting it: the sweep's gather reads labels,
+  commits and reviews, never comments. Pattern: the stop rides the one exit every run already takes
+  (`finish.sh`), as the push and the PR do. Alternatives considered: the gather reading each factory
+  PR's newest stop comment for the line (one more read per PR on every sweep, and an author check on
+  a public repo's comments, for text the admin reaches from the PR anyway); a label per stop (a
+  label carries no reason).
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
-- The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`
-  hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`
-  (silent in every other session, as under `factory.yml` until #715). The protected paths, in the
-  repo and in any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
-  `scripts/factory/**`, any `factory-route.mjs`, what the run's code loads from `.github/scripts/`
-  (`diff.mjs`, the route CLI's import, and `factory-review.mjs`, `review-merge.sh`'s parser; a test
-  walks the import graph and fails on a module the list misses; #771), the vendored
-  `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`, `.claude/agents/**`,
-  `.claude/settings.json`, `.claude/settings.local.json`, and a folder that holds any of them
-  (`.github` and `.github/scripts` too, which hold `factory-route.mjs`; #748). It refuses exactly
-  (the hook's header is the full list):
+- The factory never edits its own command, rules, routes, hooks or personas during a run. A
+  `PreToolUse` hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when
+  `FACTORY_RUN=1` (silent in every other session, as under `factory.yml` until #715). The protected
+  paths, in the repo and in any worktree of it: `.claude/commands/factory.md`,
+  `.claude/commands/factory/**`, `scripts/factory/**`, any `factory-route.mjs`, what the run's code
+  loads from `.github/scripts/` (`diff.mjs`, the route CLI's import, and `factory-review.mjs`,
+  `review-merge.sh`'s parser; a test walks the import graph and fails on a module the list misses;
+  #771), the vendored `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`,
+  `.claude/agents/**`, `.claude/settings.json`, `.claude/settings.local.json`, the rules a run reads
+  (#829: `.github/factory-prompt.md`, which `/factory` reads as rules, and what `/factory` and it
+  name as rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; the skills
+  the run invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those they
+  name in turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`, and the checklists they
+  share in `.agents/references/`; a test walks the names and fails on a file or skill that is
+  neither protected nor listed as left writable), and a folder that holds any of them (`.github` and
+  `.github/scripts` too, which hold `factory-route.mjs`; #748; `docs`, `docs/adr`, `.claude/skills`,
+  `.agents` and `.agents/skills`; #829). Left writable: `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md`
+  and `docs/agents/code-style.md`, the lane rules a run's issue may change (a retro's new standard),
+  which code-owner review holds for the admin; the files a run's work changes (`package.json`,
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.fallowrc.jsonc`); `scripts/open-pr.sh`, code
+  `finish.sh` runs, not rules; and the skills no run names (Impeccable's scripts write next to it).
+  It refuses exactly (the hook's header is the full list):
   1. the file tools on a protected path, after symlinks and `..`;
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` (but not in `.github/scripts/factory-sweep.mjs`
-     and its siblings), `factory-route.mjs` or one of the files #771 added above anywhere, unless
-     every simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`,
-     `less` with no options, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
-     `--output`, `--ext-diff`, `--textconv` or `--exec-path`, or a `scripts/factory/` script run by
-     its path; none through `env`, since `GIT_PAGER`, `LESSOPEN` and the like run commands), and
-     outright when such a command holds `$( … )`, backticks, `<( … )`, or an assignment or `env` in
-     any statement as the lexer reads it, keywords such as `then` included (#742 review:
-     interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
-     `git checkout`/`restore`, `eval`, `| bash` and the like); and any command with a `$'…'` string
-     holding a character escape (`\x68`, `\150`), which spells a path the text doesn't show (the
-     shared lexer reads `$'…'` with its `\'` escape, for both hooks); except exactly
-     `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain words, from the top
-     of a work tree of the repo, so a run records its steps (#766);
+     and its siblings), `factory-route.mjs`, one of the files #771 added above or a rule file #829
+     added anywhere, unless every simple command in it is a pure read (`cat`, `head`, `tail`,
+     `grep`, `ls`, `wc`, `diff`, `less` with no options, `rg` without `--pre`,
+     `git diff|log|show|status|blame` without `-c`, `--output`, `--ext-diff`, `--textconv` or
+     `--exec-path`, or a `scripts/factory/` script run by its path; none through `env`, since
+     `GIT_PAGER`, `LESSOPEN` and the like run commands), and outright when such a command holds
+     `$( … )`, backticks, `<( … )`, or an assignment or `env` in any statement as the lexer reads
+     it, keywords such as `then` included (#742 review: interpreters, `dd`, `awk`, `find -delete`,
+     `rsync`, `tar -C`, `curl -o`, `git checkout`/`restore`, `eval`, `| bash` and the like); and any
+     command with a `$'…'` string holding a character escape (`\x68`, `\150`), which spells a path
+     the text doesn't show (the shared lexer reads `$'…'` with its `\'` escape, for both hooks);
+     except exactly `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain
+     words, from the top of a work tree of the repo, so a run records its steps (#766);
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a target behind a variable or substitution (`D=.claude; rm $D/hooks/x`) unless it is

@@ -15,6 +15,7 @@ export type {
 	TierRow,
 } from "./content/index.js";
 export type { FacilityAction, Job, OwnedFacility } from "./facilities/index.js";
+export type { GiftAction } from "./gifts/index.js";
 export { stateHash } from "./hash/index.js";
 export type { Order, OrderAction, OrderSlot } from "./orders/index.js";
 export { createSim } from "./sim/index.js";

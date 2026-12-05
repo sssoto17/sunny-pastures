@@ -29,18 +29,18 @@ describe("route: each D15 row", () => {
 		});
 	});
 
-	it("packages/sim/**: + check:task; + test-engineer", () => {
+	it("packages/sim/**: + db:start, check:task; + test-engineer", () => {
 		expect(at(["packages/sim/src/plots/index.ts"])).toEqual({
 			rows: ["code", "sim"],
-			steps: [...CODE, "check:task"],
+			steps: ["db:start", ...CODE, "check:task"],
 			personas: ["code-reviewer", "test-engineer"],
 		});
 	});
 
-	it("UI: + Playwright Chromium and a screenshot; + accessibility and web-performance auditors", () => {
+	it("UI: + db:start, Playwright Chromium and a screenshot; + accessibility and web-performance auditors", () => {
 		expect(at(["apps/web/src/components/pens/Pen.tsx"])).toEqual({
 			rows: ["code", "ui"],
-			steps: [...CODE, "playwright", "screenshot"],
+			steps: ["db:start", ...CODE, "playwright", "screenshot"],
 			personas: ["code-reviewer", "accessibility-auditor", "web-performance-auditor"],
 		});
 	});
@@ -146,6 +146,62 @@ describe("route: the rows add up", () => {
 	});
 });
 
+// The browser steps run against `next start` on the local stack (#820): any route that holds
+// `playwright` or `screenshot` holds `db:start` before the first of them, whatever the mode.
+describe("route: the browser steps bring the local stack", () => {
+	const ui = ["apps/web/src/components/pens/Pen.tsx"];
+	const browserFirst = (steps) =>
+		Math.min(...["playwright", "screenshot"].map((s) => steps.indexOf(s)).filter((i) => i >= 0));
+
+	it.each(["issue", "revise", "conflict"])(
+		"%s mode: a UI diff gets db:start before playwright",
+		(mode) => {
+			const { steps } = route({ mode, paths: ui });
+			expect(steps).toEqual(["db:start", ...CODE, "playwright", "screenshot"]);
+			expect(steps.indexOf("db:start")).toBeLessThan(browserFirst(steps));
+		},
+	);
+
+	it("area:ui alone, before the build, gets db:start too", () => {
+		expect(route({ mode: "revise", labels: ["area:ui"] }).steps).toEqual([
+			"db:start",
+			...CODE,
+			"playwright",
+			"screenshot",
+		]);
+	});
+
+	it("a route with no browser step and no sim or server path gets no db:start", () => {
+		for (const mode of ["issue", "revise", "conflict"]) {
+			for (const paths of [["tools/a.py"], ["docs/x.md"], ["scripts/x.sh"]]) {
+				expect(route({ mode, paths }).steps).not.toContain("db:start");
+			}
+		}
+	});
+});
+
+// `test:related` runs the `db` project too, whose global setup fails without the stack, and a
+// `*.db.test.ts` imports the sim, so any packages/sim change pulls it in (#899, the diagnosis on
+// #863). The sim row starts the stack rather than narrowing the check.
+describe("route: a sim diff brings the local stack for test:related", () => {
+	it.each(["issue", "revise", "conflict"])(
+		"%s mode: a sim-only diff gets db:start before test:related",
+		(mode) => {
+			const { steps } = route({ mode, paths: ["packages/sim/src/orders/index.ts"] });
+			expect(steps).toEqual(["db:start", ...CODE, "check:task"]);
+			expect(steps.indexOf("db:start")).toBeLessThan(steps.indexOf("test:related"));
+		},
+	);
+
+	it("area:sim alone, before the build, gets db:start too", () => {
+		expect(route({ mode: "issue", labels: ["area:sim"] }).steps).toEqual([
+			"db:start",
+			...CODE,
+			"check:task",
+		]);
+	});
+});
+
 describe("missingSteps", () => {
 	it("lists the required steps not done, and check:task covers the steps it runs", () => {
 		expect(missingSteps(["check:fast", "test:related", "check:task"], ["check:fast"])).toEqual([
@@ -199,7 +255,13 @@ describe("the CLI: route and done", () => {
 		commit("packages/sim/src/x.ts");
 		const after = JSON.parse(cli("route").stdout);
 		expect(after.rows).toEqual(["code", "docs", "sim"]);
-		expect(after.missing).toEqual(["check:fast", "test:related", "check:task", "format:md"]);
+		expect(after.missing).toEqual([
+			"db:start",
+			"check:fast",
+			"test:related",
+			"check:task",
+			"format:md",
+		]);
 		expect(after.how["check:task"]).toBe("`pnpm check:task`");
 	});
 

@@ -5,7 +5,13 @@ import type { StoreApi } from "zustand/vanilla";
 
 import { createSim, sliceContent, type Action, type Recipe } from "@sunny-pastures/sim";
 
-import { selectFacility, selectStorage, type FarmStorage, type FarmStore } from "@/client/store";
+import {
+	selectFacility,
+	selectIsReconnecting,
+	selectStorage,
+	type FarmStorage,
+	type FarmStore,
+} from "@/client/store";
 import { Button, Dialog } from "@/components/ui";
 
 import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
@@ -45,6 +51,7 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 	const farm = useStore(store, (s) => s.predicted);
 	const storage = useStore(store, selectStorage);
 	const now = useStore(store, (s) => s.now);
+	const isReconnecting = useStore(store, selectIsReconnecting);
 	const content = sliceContent.facilities[index];
 	const recipes: Readonly<Record<string, Recipe>> = content?.recipes ?? {};
 	if (facility === null || farm === null || storage === null || content === undefined) return null;
@@ -69,6 +76,7 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 							storage={storage}
 							seconds={Math.floor((recipe.seconds * perMille) / 1000)}
 							reason={tried.ok ? null : tried.reason}
+							isReconnecting={isReconnecting}
 							onStart={() => {
 								handleAct(action);
 							}}
@@ -82,6 +90,7 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 				index={index}
 				now={now}
 				onCollect={handleAct}
+				isReconnecting={isReconnecting}
 				collectReason={collected.ok ? null : collected.reason}
 			/>
 		</>
@@ -95,11 +104,12 @@ interface RecipeRowProps {
 	readonly seconds: number;
 	/** The sim's reason "Start" is off, or null when it works. */
 	readonly reason: string | null;
+	readonly isReconnecting: boolean;
 	readonly onStart: () => void;
 }
 
 /** One recipe: inputs (have / need), duration, output, and "Start" with the reason it is off. */
-function RecipeRow({ recipe, storage, seconds, reason, onStart }: RecipeRowProps) {
+function RecipeRow({ recipe, storage, seconds, reason, isReconnecting, onStart }: RecipeRowProps) {
 	const output = nameGood(recipe.output.good, recipe.output.amount);
 	const needs = listNeeds({ goods: recipe.inputs }, storage);
 	return (
@@ -123,7 +133,7 @@ function RecipeRow({ recipe, storage, seconds, reason, onStart }: RecipeRowProps
 				</p>
 			</div>
 			{/* A choice among recipes, so oatmeal; the dialog's one red is Collect (One Red Rule). */}
-			<Button isDisabled={reason !== null} onPress={onStart}>
+			<Button isDisabled={reason !== null || isReconnecting} onPress={onStart}>
 				Start {output}
 			</Button>
 			{reason !== null && <p className="text-sm text-muted sm:col-span-2">{reason}</p>}

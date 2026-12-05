@@ -15,6 +15,7 @@ import {
 	prepareFacilityRules,
 	startJob,
 } from "../facilities/index.js";
+import { claimGift, prepareGiftRules, sendGift } from "../gifts/index.js";
 import {
 	createRefilling,
 	deliver,
@@ -71,6 +72,7 @@ export function createSim(content: Content): Sim {
 	const facilityRules = prepareFacilityRules(content, progress, storage);
 	const penRules = preparePenRules(content, progress, storage);
 	const orderRules = prepareOrderRules(content, progress, storage);
+	const giftRules = prepareGiftRules(content, storage);
 	// Every feature's automated steps. advance/'s tie key orders them, and this list's order never
 	// matters: two steps with the same key are a programmer error, which advanceFarm throws on as a
 	// RangeError. Each new kind must keep its keys unique (MUST-10.6).
@@ -148,6 +150,10 @@ export function createSim(content: Content): Sim {
 				return deliver(farm, action.slot, orderRules);
 			case "discard":
 				return discard(farm, action.slot, orderRules);
+			case "sendGift":
+				return sendGift(farm, action.goods, giftRules);
+			case "claimGift":
+				return claimGift(farm, action.goods, giftRules);
 		}
 	}
 }
