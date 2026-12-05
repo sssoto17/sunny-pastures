@@ -1,4 +1,4 @@
-import type { Action, AddOn } from "@sunny-pastures/sim";
+import type { Action, AddOn, GiftAction } from "@sunny-pastures/sim";
 
 /** A parsed JSON object. */
 export type JsonObject = Readonly<Record<string, unknown>>;
@@ -41,7 +41,11 @@ type Field = "whole" | "id" | "addOn";
 
 type FieldValue<F extends Field> = F extends "whole" ? number : F extends "addOn" ? AddOn : string;
 
-type Guard<T extends Action["type"]> = (value: JsonObject) => Extract<Action, { type: T }> | null;
+// The gift actions are no variant here: they come only through the gift routes (#874), which fill
+// a claim's goods from the inbox, so a client never sends goods or amounts (ADR-0001, T2).
+type RoutedType = Exclude<Action["type"], GiftAction["type"]>;
+
+type Guard<T extends RoutedType> = (value: JsonObject) => Extract<Action, { type: T }> | null;
 
 // One guard per variant, keyed by `type` (#330): the `satisfies` fails the build when the sim adds
 // a variant without a guard here, or a guard returns the wrong variant.
@@ -59,14 +63,14 @@ const guards = {
 	collectProducts: guard("collectProducts", { pen: "whole" }),
 	deliver: guard("deliver", { slot: "whole" }),
 	discard: guard("discard", { slot: "whole" }),
-} as const satisfies { readonly [T in Action["type"]]: Guard<T> };
+} as const satisfies { readonly [T in RoutedType]: Guard<T> };
 
 // Object.hasOwn, not `in`, so `toString` or `__proto__` is no action type.
-function isActionType(type: unknown): type is Action["type"] {
+function isActionType(type: unknown): type is RoutedType {
 	return typeof type === "string" && Object.hasOwn(guards, type);
 }
 
-function guard<const T extends Action["type"], const S extends Readonly<Record<string, Field>>>(
+function guard<const T extends RoutedType, const S extends Readonly<Record<string, Field>>>(
 	type: T,
 	shape: S,
 ) {
