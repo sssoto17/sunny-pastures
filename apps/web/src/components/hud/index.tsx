@@ -57,6 +57,12 @@ export function Hud({ store, actions }: HudProps) {
 						<StorageButton storage={storage} />
 						{actions}
 					</div>
+					{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
+					    (SHOULD-04) exists, so this names only what is true now. */}
+					<p className="text-sm text-muted">
+						Your farm is saved in this browser only, so clearing its data or using another browser
+						starts a new farm.
+					</p>
 				</Panel>
 			</div>
 		</div>
