@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sliceContent, type Content } from "@sunny-pastures/sim";
@@ -15,7 +15,9 @@ const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
 function readPlaceholderPalette(): Set<string> {
 	const design = readFileSync(designFile, "utf8");
 	const entries = design.matchAll(/^ {2}(scene-[a-z0-9-]+|ink|card): "(#[0-9a-f]{6})"$/gimu);
-	return new Set([...entries].map(([, , hex]) => (hex ?? "").toLowerCase()));
+	return new Set(
+		[...entries].flatMap(([, , hex]) => (hex === undefined ? [] : [hex.toLowerCase()])),
+	);
 }
 
 /** Every id the slice's content names: crops, goods (recipe outputs, feed, pen products), pens, facilities. */
@@ -52,17 +54,20 @@ describe("the sprite manifest", () => {
 		}
 	});
 
-	it("draws every placeholder only in the scene, ink and card colours", () => {
+	it("draws every placeholder file only in the scene, ink and card colours", () => {
 		const palette = readPlaceholderPalette();
-		// 11 scene colours plus ink and card: guards against the pattern silently matching none.
-		expect(palette.size).toBe(13);
-		expect(palette).toContain("#d8b25a");
-		for (const file of Object.values(spriteManifest)) {
+		// ink, card and a scene colour: guards against the pattern silently matching none.
+		for (const token of ["#3a332b", "#f7f2e7", "#d8b25a"]) expect(palette).toContain(token);
+		const files = readdirSync(placeholderDir).filter((file) => file.endsWith(".svg"));
+		expect(files.length).toBeGreaterThan(0);
+		for (const file of files) {
 			const svg = readFileSync(new URL(file, placeholderDir), "utf8");
+			// A style sheet or style attribute could paint around the attribute check below.
+			expect(svg, file).not.toMatch(/<style|\bstyle=/u);
 			// Every paint attribute, so a named colour can't slip past, and every hex, wherever it sits.
-			const paints = [...svg.matchAll(/\b(?:fill|stroke)="([^"]+)"/gu)].map(
-				([, paint]) => paint ?? "",
-			);
+			const paints = [
+				...svg.matchAll(/\b(?:fill|stroke|stop-color|flood-color|color)=["']([^"']+)["']/gu),
+			].map(([, paint]) => paint ?? "");
 			const hexes = [...svg.matchAll(/#[0-9a-f]{3,8}\b/giu)].map(([hex]) => hex);
 			expect(paints.length, file).toBeGreaterThan(0);
 			for (const colour of [...paints, ...hexes]) {
