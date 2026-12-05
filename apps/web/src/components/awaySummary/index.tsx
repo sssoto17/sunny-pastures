@@ -9,20 +9,17 @@ import { Button, focusTargetClass, Panel } from "@/components/ui";
 import { describeEntry, formatTime, listProduced } from "./lines";
 
 /**
- * The away summary on return (MUST-07.3, #867): when the farm loads after something happened since
- * its last accepted action, a banner says what the farm made, with the timeline at its server
- * times behind a disclosure, until the player dismisses it. A banner, not a dialog: the return has
- * attention cues on the map and no pop-up (ADR-0010, "Return"; #613), so it never takes focus and
- * the map stays in reach. With nothing to say, it isn't in the page.
+ * The away summary on return (MUST-07.3, #867): what the farm made since its last accepted action,
+ * with the timeline at server times behind a disclosure, until dismissed. A banner, not a dialog:
+ * the return shows no pop-up (ADR-0010, "Return"; #613), so it never takes focus.
  */
 export interface AwaySummaryBannerProps {
 	readonly store: StoreApi<FarmStore>;
 }
 
 /**
- * Above the map controls and the reconnecting notice, at the toasts' width and centre (ui/styles),
- * so it covers neither the HUD's coins at 360 px nor a control; a long timeline scrolls inside it.
- * Below the toasts, which are short-lived and sit over it.
+ * At the toasts' width and place (ui/styles), above the map controls and below the HUD at 360 px;
+ * a long timeline scrolls inside it. The short-lived toasts sit over it.
  */
 const bannerClass =
 	"fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] left-1/2 z-50 max-h-[50dvh] w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg";

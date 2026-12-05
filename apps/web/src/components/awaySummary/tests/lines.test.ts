@@ -38,8 +38,7 @@ describe("describeEntry", () => {
 
 describe("formatTime", () => {
 	it("shows a server time as hours and minutes on the 24-hour clock", () => {
-		expect(formatTime(at)).toBe("03:12");
-		expect(formatTime(at + 12 * 3_600_000)).toBe("15:12");
+		expect([formatTime(at), formatTime(at + 12 * 3_600_000)]).toEqual(["03:12", "15:12"]);
 	});
 });
 

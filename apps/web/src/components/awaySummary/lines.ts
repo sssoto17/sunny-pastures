@@ -24,7 +24,7 @@ export function describeEntry(entry: TimelineEntry): string {
 	}
 }
 
-const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const timeFormat = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
 
 /** A server time, in ms, as "03:12" on the 24-hour clock, in the player's own time zone. */
 export function formatTime(at: number): string {

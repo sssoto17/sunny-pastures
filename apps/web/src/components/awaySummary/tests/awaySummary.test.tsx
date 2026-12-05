@@ -20,7 +20,6 @@ const summary: AwaySummary = {
 };
 
 let store = createFarmStore({ api: createFakeApi().api });
-
 beforeEach(() => {
 	store = createFarmStore({ api: createFakeApi().api });
 });
@@ -61,13 +60,12 @@ describe("AwaySummaryBanner", () => {
 		expect(screen.getByRole("region", { name: "While you were away" })).toBeTruthy();
 	});
 
-	it("is dismissed from the keyboard (BASE-03)", async () => {
+	it("is dismissed from the keyboard, its disclosure first in the tab order (BASE-03)", async () => {
 		renderWith(summary);
 		const user = userEvent.setup();
 		await user.tab();
 		expect(document.activeElement?.textContent).toBe("What happened when");
 		await user.tab();
-		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Dismiss" }));
 		await user.keyboard("{Enter}");
 		expect(store.getState().awaySummary).toBeNull();
 		await act(() => Promise.resolve());

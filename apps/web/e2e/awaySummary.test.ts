@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 // The away summary on return (#867; MUST-07.3) in the six engine projects, each test with a fresh
 // browser context, so a new anonymous player and farm (e2e/farm.test.ts). Times show in the
@@ -8,11 +8,7 @@ test.use({ timezoneId: "UTC" });
 const minute = 60_000;
 // The feed mill's chicken feed recipe: 60 s for 2 chicken feed (sliceContent).
 const recipeMs = minute;
-const timeFormat = new Intl.DateTimeFormat("en-GB", {
-	hour: "2-digit",
-	minute: "2-digit",
-	timeZone: "UTC",
-});
+const timeFormat = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "UTC" });
 
 test.describe("the away summary", () => {
 	test("shows a job that finished while the page was closed, with its count and time", async ({
@@ -27,7 +23,8 @@ test.describe("the away summary", () => {
 			(url) => url.pathname === "/api/farm",
 			async (route) => {
 				const response = await route.fetch();
-				const json = (await response.json()) as { farm: { at: number; state: FarmJson } };
+				type Farm = { at: number; state: { time: number; facilities: unknown[] } };
+				const json = (await response.json()) as { farm: Farm };
 				json.farm.at = startedAt;
 				json.farm.state.time = startedAt;
 				json.farm.state.facilities[0] = {
@@ -49,11 +46,14 @@ test.describe("the away summary", () => {
 		]);
 		// It sits on the map, not over it as a pop-up, and fits the width (BASE-02).
 		await expect(page.getByRole("dialog")).toHaveCount(0);
-		await expectInViewport(page, banner);
+		await expect(banner).toBeInViewport({ ratio: 1 });
 
-		// Reached and dismissed from the keyboard (BASE-03).
+		// Reached by Tab and dismissed from the keyboard (BASE-03).
 		const dismiss = banner.getByRole("button", { name: "Dismiss" });
-		await tabTo(page, dismiss);
+		for (let i = 0; i < 60 && !(await dismiss.evaluate((e) => e === document.activeElement)); i++) {
+			await page.keyboard.press("Tab");
+		}
+		await expect(dismiss).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(banner).toHaveCount(0);
 	});
@@ -78,27 +78,3 @@ test.describe("the away summary", () => {
 		await expect(page.getByRole("region", { name: "While you were away" })).toHaveCount(0);
 	});
 });
-
-/** The parts of the farm's JSON the first test rewrites. */
-interface FarmJson {
-	time: number;
-	facilities: unknown[];
-}
-
-/** Presses Tab until `target` has focus, as a keyboard player reaches it; fails if it never does. */
-async function tabTo(page: Page, target: ReturnType<Page["getByRole"]>): Promise<void> {
-	for (let i = 0; i < 60; i++) {
-		if (await target.evaluate((element) => element === document.activeElement)) return;
-
-		await page.keyboard.press("Tab");
-	}
-	await expect(target).toBeFocused();
-}
-
-async function expectInViewport(page: Page, target: ReturnType<Page["getByRole"]>) {
-	const box = await target.boundingBox();
-	const width = page.viewportSize()?.width ?? 0;
-	expect(box).not.toBeNull();
-	expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
-	expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
-}
