@@ -6,6 +6,7 @@ import {
 	levelOf,
 	sliceContent,
 	type Action,
+	type AwaySummary,
 	type FarmState,
 	type OrderSlot,
 	type OwnedFacility,
@@ -47,7 +48,12 @@ export interface FarmStore {
 	 * refuses meanwhile (MUST-12.5, WONT-07: no play without a connection).
 	 */
 	readonly isReconnecting: boolean;
-	/** Loads the farm and starts the 1-second clock tick. */
+	/**
+	 * What advancing the loaded farm to `now` did since its last accepted action (MUST-07.3), read
+	 * on load; null when nothing happened, until it loads, and once dismissed.
+	 */
+	readonly awaySummary: AwaySummary | null;
+	/** Loads the farm, reads its away summary and starts the 1-second clock tick. */
 	load(): Promise<void>;
 	/**
 	 * Applies `action` to the prediction at once, as a plain state update and never inside a
@@ -56,6 +62,8 @@ export interface FarmStore {
 	act(action: Action): void;
 	/** Stops the clock tick, when the game unmounts. */
 	stop(): void;
+	/** Drops the away summary: the player has read it. */
+	dismissAwaySummary(): void;
 }
 
 /** The rest of the client the store reaches: the game API (ADR-0010, section 5). */
@@ -161,11 +169,12 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			error: null,
 			lastRefusal: null,
 			isReconnecting: false,
+			awaySummary: null,
 			load: async () => {
 				stop();
 				if (!(await loadConfirmed())) return;
 
-				set({ status: "ready", error: null });
+				set({ status: "ready", error: null, awaySummary: readAwaySummary(get()) });
 				// A second load, or a stop while this one was in flight, leaves one tick, never two.
 				stop();
 				tick = setInterval(() => {
@@ -203,8 +212,22 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 				void drain();
 			},
 			stop,
+			dismissAwaySummary: () => {
+				set({ awaySummary: null });
+			},
 		};
 	});
+
+	/**
+	 * The away summary from the confirmed farm, at its last accepted action, to `now`: the same run
+	 * the prediction made (#863), so it never disagrees with the map. Null when it did nothing.
+	 */
+	function readAwaySummary({ confirmed, now }: FarmStore): AwaySummary | null {
+		if (confirmed === null) return null;
+
+		const { summary } = sim.summarize(confirmed.state, now);
+		return summary.timeline.length === 0 ? null : summary;
+	}
 }
 
 // SELECTORS: what the screens read, from the predicted farm. Each returns a value already in the
