@@ -43,7 +43,9 @@ so a reason, question or body always goes in a file.
 - GitHub through REST only (`gh api repos/...`): the cloud proxy refuses GraphQL, so `gh issue
   view`, `gh pr create` and the like fail here.
 - **Never edit this command, its scripts (`scripts/factory/`), `factory-route.mjs`,
-  `.claude/hooks/`, `.claude/agents/` or `.claude/settings*.json`** (D13). A `PreToolUse` hook,
+  `.claude/hooks/`, `.claude/agents/`, `.claude/settings*.json` or the rules a run reads
+  (`.github/factory-prompt.md`, the skills it invokes and the rest the guard's header
+  lists)** (D13). A `PreToolUse` hook,
   `.claude/hooks/factory-self-edit-guard.sh`, refuses those writes in a factory run, and any
   command that names one of those paths unless it only reads. A refusal is final, never something
   to work around with another tool: write the `Report` block (step 3) if the plan comment exists,

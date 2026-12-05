@@ -186,33 +186,44 @@ the runtime and go ahead either way, as the build tickets under #58.
   caps, denials with their reasons, stop reason, wall time.
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
-- The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`
-  hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when `FACTORY_RUN=1`
-  (silent in every other session, as under `factory.yml` until #715). The protected paths, in the
-  repo and in any worktree of it: `.claude/commands/factory.md`, `.claude/commands/factory/**`,
-  `scripts/factory/**`, any `factory-route.mjs`, what the run's code loads from `.github/scripts/`
-  (`diff.mjs`, the route CLI's import, and `factory-review.mjs`, `review-merge.sh`'s parser; a test
-  walks the import graph and fails on a module the list misses; #771), the vendored
-  `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`, `.claude/agents/**`,
-  `.claude/settings.json`, `.claude/settings.local.json`, and a folder that holds any of them
-  (`.github` and `.github/scripts` too, which hold `factory-route.mjs`; #748). It refuses exactly
-  (the hook's header is the full list):
+- The factory never edits its own command, rules, routes, hooks or personas during a run. A
+  `PreToolUse` hook holds it (#707): `.claude/hooks/factory-self-edit-guard.sh`, on only when
+  `FACTORY_RUN=1` (silent in every other session, as under `factory.yml` until #715). The protected
+  paths, in the repo and in any worktree of it: `.claude/commands/factory.md`,
+  `.claude/commands/factory/**`, `scripts/factory/**`, any `factory-route.mjs`, what the run's code
+  loads from `.github/scripts/` (`diff.mjs`, the route CLI's import, and `factory-review.mjs`,
+  `review-merge.sh`'s parser; a test walks the import graph and fails on a module the list misses;
+  #771), the vendored `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`,
+  `.claude/agents/**`, `.claude/settings.json`, `.claude/settings.local.json`, the rules a run reads
+  (#829: `.github/factory-prompt.md`, which `/factory` reads as rules, and what `/factory` and it
+  name as rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; the skills
+  the run invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those they
+  name in turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`, and the checklists they
+  share in `.agents/references/`; a test walks the names and fails on a file or skill that is
+  neither protected nor listed as left writable), and a folder that holds any of them (`.github` and
+  `.github/scripts` too, which hold `factory-route.mjs`; #748; `docs`, `docs/adr`, `.claude/skills`,
+  `.agents` and `.agents/skills`; #829). Left writable: `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md`
+  and `docs/agents/code-style.md`, the lane rules a run's issue may change (a retro's new standard),
+  which code-owner review holds for the admin; the files a run's work changes (`package.json`,
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.fallowrc.jsonc`); `scripts/open-pr.sh`, code
+  `finish.sh` runs, not rules; and the skills no run names (Impeccable's scripts write next to it).
+  It refuses exactly (the hook's header is the full list):
   1. the file tools on a protected path, after symlinks and `..`;
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` (but not in `.github/scripts/factory-sweep.mjs`
-     and its siblings), `factory-route.mjs` or one of the files #771 added above anywhere, unless
-     every simple command in it is a pure read (`cat`, `head`, `tail`, `grep`, `ls`, `wc`, `diff`,
-     `less` with no options, `rg` without `--pre`, `git diff|log|show|status|blame` without `-c`,
-     `--output`, `--ext-diff`, `--textconv` or `--exec-path`, or a `scripts/factory/` script run by
-     its path; none through `env`, since `GIT_PAGER`, `LESSOPEN` and the like run commands), and
-     outright when such a command holds `$( … )`, backticks, `<( … )`, or an assignment or `env` in
-     any statement as the lexer reads it, keywords such as `then` included (#742 review:
-     interpreters, `dd`, `awk`, `find -delete`, `rsync`, `tar -C`, `curl -o`,
-     `git checkout`/`restore`, `eval`, `| bash` and the like); and any command with a `$'…'` string
-     holding a character escape (`\x68`, `\150`), which spells a path the text doesn't show (the
-     shared lexer reads `$'…'` with its `\'` escape, for both hooks); except exactly
-     `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain words, from the top
-     of a work tree of the repo, so a run records its steps (#766);
+     and its siblings), `factory-route.mjs`, one of the files #771 added above or a rule file #829
+     added anywhere, unless every simple command in it is a pure read (`cat`, `head`, `tail`,
+     `grep`, `ls`, `wc`, `diff`, `less` with no options, `rg` without `--pre`,
+     `git diff|log|show|status|blame` without `-c`, `--output`, `--ext-diff`, `--textconv` or
+     `--exec-path`, or a `scripts/factory/` script run by its path; none through `env`, since
+     `GIT_PAGER`, `LESSOPEN` and the like run commands), and outright when such a command holds
+     `$( … )`, backticks, `<( … )`, or an assignment or `env` in any statement as the lexer reads
+     it, keywords such as `then` included (#742 review: interpreters, `dd`, `awk`, `find -delete`,
+     `rsync`, `tar -C`, `curl -o`, `git checkout`/`restore`, `eval`, `| bash` and the like); and any
+     command with a `$'…'` string holding a character escape (`\x68`, `\150`), which spells a path
+     the text doesn't show (the shared lexer reads `$'…'` with its `\'` escape, for both hooks);
+     except exactly `node .github/scripts/factory-route.mjs route …` or `… done <step>`, plain
+     words, from the top of a work tree of the repo, so a run records its steps (#766);
   3. a shell write as the shared `lib/shell-writes.sh` finds it (as `block-coordinator-work.sh`
      does) whose target resolves to a protected path, including a target after a `cd` that may not
      have run, a target behind a variable or substitution (`D=.claude; rm $D/hooks/x`) unless it is
