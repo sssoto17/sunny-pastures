@@ -72,7 +72,9 @@ export function formatTimeLeft(at: number, now: number): string {
 /** The current content's goods (`currentContent`); content holds ids only, so the names live with the copy. */
 const goodNames = {
 	wheat: { one: "wheat", other: "wheat" },
+	corn: { one: "corn", other: "corn" },
 	chickenFeed: { one: "chicken feed", other: "chicken feed" },
+	cowFeed: { one: "cow feed", other: "cow feed" },
 	egg: { one: "egg", other: "eggs" },
 	bread: { one: "bread", other: "bread" },
 	cookies: { one: "cookies", other: "cookies" },

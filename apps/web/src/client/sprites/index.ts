@@ -8,7 +8,9 @@ export type SpriteId =
 	| "plotGrowing"
 	| "plotReady"
 	| "wheat"
+	| "corn"
 	| "chickenFeed"
+	| "cowFeed"
 	| "egg"
 	| "bread"
 	| "cookies"
@@ -26,7 +28,9 @@ export const spriteManifest = {
 	plotGrowing: "plot-growing.svg",
 	plotReady: "plot-ready.svg",
 	wheat: "wheat.svg",
+	corn: "corn.svg",
 	chickenFeed: "chicken-feed.svg",
+	cowFeed: "cow-feed.svg",
 	egg: "egg.svg",
 	bread: "bread.svg",
 	cookies: "cookies.svg",
