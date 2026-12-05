@@ -5,13 +5,17 @@ import type { Content, ContentFailure } from "./index.js";
 import { mapEarliestLevels, readUnlockLevels } from "./routes.js";
 
 /**
- * MUST-03.1's recipes as far as the slice goes, as content names them (#72 D4: the slice ends in
- * cookies). The dairy, cow feed and strawberry cake are M6's.
+ * MUST-03.1's recipes as far as content goes, as it names them (#72 D4: the slice ends in cookies).
+ * The slice's are always required. A later one is required once content names its good, as an
+ * order good, a recipe input or a pen's feed: version 1's content, frozen before cow feed (#856),
+ * still passes, as the check must on every version (ADR-0006, "Consequences"; #857). The dairy and
+ * strawberry cake are M6's.
  */
 const specRecipes = [
-	{ facility: "feedMill", recipe: "chickenFeed", tier: 1 },
-	{ facility: "bakery", recipe: "bread", tier: 1 },
-	{ facility: "bakery", recipe: "cookies", tier: 2 },
+	{ facility: "feedMill", recipe: "chickenFeed", tier: 1, isSlice: true },
+	{ facility: "feedMill", recipe: "cowFeed", tier: 2, isSlice: false },
+	{ facility: "bakery", recipe: "bread", tier: 1, isSlice: true },
+	{ facility: "bakery", recipe: "cookies", tier: 2, isSlice: true },
 ] as const;
 
 /** The slice's facilities (#72 D1). */
@@ -115,11 +119,13 @@ export function checkGoodsUsed(content: Content): ContentFailure[] {
 
 /**
  * R16 (MUST-03.1; #72 D4): each facility makes the spec's recipes at the spec's tiers, as far as
- * the slice goes: the feed mill chicken feed at tier 1, the bakery bread at tier 1 and cookies at
- * tier 2. A recipe makes the good it is named for.
+ * content goes: the feed mill chicken feed at tier 1 and cow feed at tier 2 once content names cow
+ * feed (#857), the bakery bread at tier 1 and cookies at tier 2. A recipe makes the good it is
+ * named for.
  */
 export function checkSliceRecipes(content: Content): ContentFailure[] {
 	const ids = content.facilities.map(({ id }) => id);
+	const named = listNamedGoods(content);
 	const missing = sliceFacilities.flatMap((id) =>
 		ids.includes(id)
 			? []
@@ -128,7 +134,7 @@ export function checkSliceRecipes(content: Content): ContentFailure[] {
 	const recipes = specRecipes.flatMap((spec) => {
 		const i = ids.indexOf(spec.facility);
 		const facility = content.facilities[i];
-		if (facility === undefined) return [];
+		if (facility === undefined || !(spec.isSlice || named.has(spec.recipe))) return [];
 
 		const at = `facilities[${String(i)}].recipes`;
 		const recipe = facility.recipes[spec.recipe];
@@ -167,4 +173,14 @@ export function checkSliceRecipes(content: Content): ContentFailure[] {
 		];
 	});
 	return [...missing, ...recipes];
+}
+
+/** The goods content asks for somewhere other than a recipe's output: orders, inputs, feed. */
+function listNamedGoods(content: Content): ReadonlySet<string> {
+	const recipes = content.facilities.flatMap((facility) => Object.values(facility.recipes));
+	return new Set([
+		...content.orderGoods.map(({ good }) => good),
+		...recipes.flatMap(({ inputs }) => inputs.map(({ good }) => good)),
+		...content.pens.map(({ feed }) => feed),
+	]);
 }

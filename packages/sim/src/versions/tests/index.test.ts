@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { createSim, currentRulesVersion, sliceContent, stateHash } from "../../index.js";
-import type { Action, FarmState } from "../../index.js";
-import { createVersions, listVersions, registry } from "../index.js";
+import { checkContent } from "../../content/index.js";
+import {
+	createSim,
+	currentContent,
+	currentRulesVersion,
+	sliceContent,
+	stateHash,
+} from "../../index.js";
+import type { Action, Content, FarmState } from "../../index.js";
+import { createVersions, fillFromContent, listVersions, registry } from "../index.js";
 import type { LoggedRow } from "../index.js";
 import { tunedContent, twoVersions } from "./twoVersions.js";
 
@@ -20,14 +27,84 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	it("holds version 1, unreleased, with the content the client imports from the package entry", () => {
-		expect(registry.first).toEqual({ content: sliceContent, contentHash: null });
-		expect(createVersions(registry).current).toBe(1);
+	const [v2] = registry.later;
+
+	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
+		expect(registry.first).toEqual({
+			content: sliceContent,
+			contentHash: stateHash(sliceContent),
+		});
 	});
 
-	it("has the current version the package entry exports for the client (#667)", () => {
+	it("holds version 2, unreleased, with no change to version 1's facts (#856)", () => {
+		expect(registry.later).toHaveLength(1);
+		expect(v2?.contentHash).toBeNull();
+		expect(v2?.changes).toEqual([]);
+	});
+
+	it("gives version 2 version 1's content with corn and cow feed added (#857)", () => {
+		expect(v2?.content).toBe(currentContent);
+		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
+		expect(v2?.content.start).toEqual(sliceContent.start);
+	});
+
+	// ADR-0006, "Consequences": #89's content check runs on every version, not only the current one.
+	it("holds every version's content to the content check", () => {
+		for (const { content } of listVersions(registry)) expect(checkContent(content)).toEqual([]);
+	});
+
+	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(listVersions(registry).at(-1)?.content).toBe(sliceContent);
+		expect(currentRulesVersion).toBe(2);
+		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
+	});
+
+	it("upgrades a version 1 farm to version 2 unchanged, since version 2 adds no plot, facility or pen", () => {
+		const versions = createVersions(registry);
+		const farm = applied(versions.getSim(1), versions.getSim(1).newFarm(farmId), plant, 1_000);
+
+		expect(versions.upgradeTo({ state: farm, rulesVersion: 1 }, 2)).toEqual({
+			state: farm,
+			rulesVersion: 2,
+		});
+	});
+});
+
+describe("fillFromContent", () => {
+	const [feedMill] = sliceContent.facilities;
+	const [chickenPen] = sliceContent.pens;
+	const grown: Content = {
+		...sliceContent,
+		start: { ...sliceContent.start, plots: sliceContent.start.plots + 2 },
+		facilities: [...sliceContent.facilities, { ...feedMill, id: "secondMill" }],
+		pens: [...sliceContent.pens, { ...chickenPen, id: "secondPen" }],
+	};
+	const sim = createSim(sliceContent);
+	const farm = applied(sim, sim.newFarm(farmId), plant, 1_000);
+
+	it("adds the start plots a farm lacks, empty, and an unbought entry for each new facility and pen", () => {
+		const upgraded = fillFromContent(grown)(farm);
+
+		expect(upgraded).toEqual({
+			...farm,
+			plots: [...farm.plots, { status: "empty" }, { status: "empty" }],
+			facilities: [...farm.facilities, null],
+			pens: [...farm.pens, null],
+		});
+	});
+
+	it("keeps every plot of a farm that has more than the start, and changes nothing else", () => {
+		const bought = { ...farm, plots: [...farm.plots, ...farm.plots] };
+
+		expect(fillFromContent(grown)(bought)).toEqual({
+			...bought,
+			facilities: [...farm.facilities, null],
+			pens: [...farm.pens, null],
+		});
+	});
+
+	it("returns an equal farm under the same content", () => {
+		expect(fillFromContent(sliceContent)(farm)).toEqual(farm);
 	});
 });
 

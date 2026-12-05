@@ -15,7 +15,7 @@ describe("POST /api/farm/actions", () => {
 		expect(posted.status).toBe(200);
 		expect(posted.body).toMatchObject({
 			answer: { seq: 1, hash: expect.any(String) as unknown, rebased: false, retries: 0 },
-			farm: { seq: 1, rulesVersion: 1, state: { coins: 48 } },
+			farm: { seq: 1, rulesVersion: 2, state: { coins: 48 } },
 		});
 		expect(posted.body).toHaveProperty(["farm", "state", "plots", 0], {
 			status: "growing",

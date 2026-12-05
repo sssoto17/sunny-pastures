@@ -6,7 +6,7 @@ import { describe, expect, inject, it, vi } from "vitest";
 import { sliceContent, stateHash } from "../../index.js";
 import type { FarmState } from "../../index.js";
 import { requireProvided } from "../../state/tests/provided.js";
-import { createVersions } from "../index.js";
+import { createVersions, registry } from "../index.js";
 import type { LaterVersion, Registry } from "../index.js";
 import {
 	listBoundaryFaults,
@@ -39,6 +39,19 @@ describe("listFrozenFaults", () => {
 			first: { content: tunedContent, contentHash: stateHash(sliceContent) },
 		};
 
+		expect(listFrozenFaults(edited)).toEqual([
+			"version 1's content no longer hashes to its recorded hash",
+		]);
+	});
+
+	it("finds any change to the game's version 1 content, released for playtest 1 (#856)", () => {
+		const silo = { capacity: sliceContent.silo.capacity + 1 };
+		const edited = {
+			...registry,
+			first: { ...registry.first, content: { ...sliceContent, silo } },
+		};
+
+		expect(listFrozenFaults(registry)).toEqual([]);
 		expect(listFrozenFaults(edited)).toEqual([
 			"version 1's content no longer hashes to its recorded hash",
 		]);

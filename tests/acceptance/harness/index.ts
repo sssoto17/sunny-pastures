@@ -112,13 +112,13 @@ export type Phase = "load" | "sim" | "commit";
 
 /**
  * Checks the headers every game API response carries, errors included (ADR-0007 section 3,
- * "Headers"): `Rules-Version: 1` (M3's one rules version, ADR-0006), `Cache-Control: no-store`, and
- * a `Server-Timing` of exactly `phases` and `total`, each with a duration. A phase that never ran
+ * "Headers"): `Rules-Version: 2` (the current rules version since #856, ADR-0006),
+ * `Cache-Control: no-store`, and a `Server-Timing` of exactly `phases` and `total`, each with a duration. A phase that never ran
  * is left out, so a GET that timed `sim` or `commit`, or a refused request that timed a phase it
  * never reached, fails here.
  */
 export function expectContractHeaders(response: ApiResponse, phases: readonly Phase[] = []): void {
-	expect(response.headers.get("Rules-Version")).toBe("1");
+	expect(response.headers.get("Rules-Version")).toBe("2");
 	expect(response.headers.get("Cache-Control")).toBe("no-store");
 
 	const timing = response.headers.get("Server-Timing") ?? "";

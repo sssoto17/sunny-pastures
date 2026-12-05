@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Action } from "@sunny-pastures/sim";
+import { currentRulesVersion, type Action } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
@@ -74,6 +74,26 @@ describe("load", () => {
 		expect(fake.sends).toHaveLength(0);
 	});
 
+	it("holds the away summary of a farm loaded after time away (MUST-07.3)", async () => {
+		const plantedAt = start - 600_000;
+		const planted = accept(newEnvelope(plantedAt), plant0, plantedAt);
+		if (!planted.ok) throw new Error("unreachable");
+
+		await loadReady(planted.farm);
+		expect(state().awaySummary).toEqual({
+			produced: {},
+			timeline: [{ at: plantedAt + 120_000, kind: "ripen", plot: 0, crop: "wheat" }],
+		});
+	});
+
+	it("holds no away summary when nothing happened since the last action", async () => {
+		const planted = accept(newEnvelope(start - 60_000), plant0, start - 60_000);
+		if (!planted.ok) throw new Error("unreachable");
+
+		await loadReady(planted.farm);
+		expect(state().awaySummary).toBeNull();
+	});
+
 	it("never sets now before the farm's time (MUST-11.3)", async () => {
 		await loadReady(newEnvelope(start + 5_000));
 		expect(state().now).toBe(start + 5_000);
@@ -137,7 +157,7 @@ describe("load", () => {
 	});
 
 	it("asks for a reload when the rules version differs", async () => {
-		await loadReady(newEnvelope(start, 2));
+		await loadReady(newEnvelope(start, currentRulesVersion + 1));
 		expect(state().status).toBe("error");
 		expect(state().error).toMatch(/reload to update/i);
 		expect(state().predicted).toBeNull();
@@ -350,7 +370,7 @@ describe("act", () => {
 	it("asks for a reload when an answer's rules version differs", async () => {
 		await loadReady();
 		state().act(plant0);
-		const answer = accept(newEnvelope(start, 2), plant0, start);
+		const answer = accept(newEnvelope(start, currentRulesVersion + 1), plant0, start);
 		await fake.sends[0]?.answer(answer);
 		expect(state().status).toBe("error");
 		expect(state().error).toMatch(/reload to update/i);

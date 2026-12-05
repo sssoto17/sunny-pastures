@@ -7,7 +7,7 @@ describe("R32 uniqueIds", () => {
 		const content = draftSlice();
 		content.orderGoods.push({ ...findOrderGood(content, "egg") });
 
-		expect(listFailures(content)).toEqual([["uniqueIds", "orderGoods[4]"]]);
+		expect(listFailures(content)).toEqual([["uniqueIds", "orderGoods[6]"]]);
 	});
 
 	it("rejects a second pen with a pen's id", () => {
@@ -21,7 +21,7 @@ describe("R32 uniqueIds", () => {
 describe("R4 unlockExists", () => {
 	it("rejects a Level listing a crop content doesn't have (MUST-10.4)", () => {
 		const content = draftSlice();
-		findLevel(content, 2).crops.push("corn");
+		findLevel(content, 2).crops.push("rye");
 
 		expect(listFailures(content)).toEqual([["unlockExists", "levels[1].crops[0]"]]);
 	});
@@ -50,7 +50,7 @@ describe("R5 listedOnce", () => {
 		const content = draftSlice();
 		findLevel(content, 3).crops.push("wheat");
 
-		expect(listFailures(content)).toEqual([["listedOnce", "levels[2].crops[0]"]]);
+		expect(listFailures(content)).toEqual([["listedOnce", "levels[2].crops[1]"]]);
 	});
 
 	it("rejects the later listing when the new one is at an earlier Level (#177)", () => {
@@ -92,7 +92,7 @@ describe("R6 listedSomewhere", () => {
 
 	it("rejects an order good no Level lists (#87, O3)", () => {
 		const content = draftSlice();
-		findLevel(content, 3).orderGoods = [];
+		findLevel(content, 3).orderGoods = ["corn", "cowFeed"];
 
 		expect(listFailures(content)).toEqual([["listedSomewhere", "orderGoods[3]"]]);
 	});

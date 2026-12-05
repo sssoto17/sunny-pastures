@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { createSim, sliceContent } from "@sunny-pastures/sim";
+import { createSim, currentContent } from "@sunny-pastures/sim";
 
 import { FarmMap } from "../index";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-board");
 
 function renderBoard(): SVGSVGElement {

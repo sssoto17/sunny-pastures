@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { currentRulesVersion } from "@sunny-pastures/sim";
+
 import { makeEnv } from "../../config/tests/env";
 import { connectFromEnv, createApi, getApi } from "../index";
 import { buildGetRequest, buildPlantRequest, expectContract500, spyOnLog } from "./helpers";
@@ -41,7 +43,7 @@ describe("connectFromEnv", () => {
 			expect(response.status).toBe(401);
 			expect(await response.json()).toMatchObject({ error: "unauthorized" });
 			expect(response.headers.get("Retry-After")).toBeNull();
-			expect(response.headers.get("Rules-Version")).toBe("1");
+			expect(response.headers.get("Rules-Version")).toBe(String(currentRulesVersion));
 			expect(response.headers.get("Cache-Control")).toBe("no-store");
 			expect(response.headers.get("Server-Timing")).toMatch(/^total;dur=/);
 		}

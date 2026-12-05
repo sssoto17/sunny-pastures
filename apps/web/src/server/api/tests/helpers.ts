@@ -1,5 +1,7 @@
 import { expect, vi } from "vitest";
 
+import { currentRulesVersion } from "@sunny-pastures/sim";
+
 /**
  * The contract's 500 (#470): the fixed body and the headers every response carries, errors
  * included, and none of `hidden`, the detail that the server's log has and a response never does.
@@ -11,7 +13,7 @@ export async function expectContract500(response: Response, hidden: string): Pro
 		message: "Something went wrong on the server. Try again.",
 	});
 	expect(body).not.toContain(hidden);
-	expect(response.headers.get("Rules-Version")).toBe("1");
+	expect(response.headers.get("Rules-Version")).toBe(String(currentRulesVersion));
 	expect(response.headers.get("Cache-Control")).toBe("no-store");
 	expect(response.headers.get("Server-Timing")).toMatch(/^total;dur=[\d.]+$/);
 }

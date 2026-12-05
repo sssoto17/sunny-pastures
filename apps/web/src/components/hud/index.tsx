@@ -23,9 +23,14 @@ export interface HudProps {
 	readonly store: StoreApi<FarmStore>;
 	/** More buttons beside "Storage": the game puts the order board's here (#606). */
 	readonly actions?: ReactNode;
+	/**
+	 * A notice under the card, inside the box the HUD publishes, so the map keeps keyboard-focused
+	 * lots clear of it too (WCAG 2.4.11): the game puts the away summary here (#867).
+	 */
+	readonly notice?: ReactNode;
 }
 
-export function Hud({ store, actions }: HudProps) {
+export function Hud({ store, actions, notice }: HudProps) {
 	const coins = useStore(store, selectCoins);
 	const progress = useStore(store, selectLevelProgress);
 	const storage = useStore(store, selectStorage);
@@ -67,6 +72,9 @@ export function Hud({ store, actions }: HudProps) {
 						</p>
 					</Panel>
 				</div>
+				{/* The away summary (#867), under the card and inside the measured box; empty:hidden keeps
+				    the grid's gap away while there is nothing to show. */}
+				<div className="col-span-2 empty:hidden sm:col-span-1">{notice}</div>
 			</div>
 		</section>
 	);

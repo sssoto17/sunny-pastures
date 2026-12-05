@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stateHash, type Action } from "@sunny-pastures/sim";
+import { currentRulesVersion, stateHash, type Action } from "@sunny-pastures/sim";
 import { registry } from "@sunny-pastures/sim/versions";
 
 import type { Answer, FarmEnvelope } from "@/contract";
@@ -28,7 +28,7 @@ describe("loadFarm", () => {
 
 		expect(await loadFarm(makeDeps(), playerId)).toEqual({
 			kind: "loaded",
-			farm: { seq: 0, at: 0, state: rules.newFarm(playerId), rulesVersion: 1 },
+			farm: { seq: 0, at: 0, state: rules.newFarm(playerId), rulesVersion: currentRulesVersion },
 		});
 	});
 
@@ -91,7 +91,7 @@ describe("submitAction", () => {
 		expect(result).toStrictEqual({
 			kind: "answered",
 			answer: { seq: 1, hash: stateHash(stored.state), rebased: false, retries: 0 },
-			farm: { seq: 1, at: 1_000, state: stored.state, rulesVersion: 1 },
+			farm: { seq: 1, at: 1_000, state: stored.state, rulesVersion: currentRulesVersion },
 		});
 	});
 
@@ -175,7 +175,7 @@ describe("submitAction", () => {
 		expect(result).toStrictEqual({
 			kind: "answered",
 			answer: { seq: 2, hash: stateHash(stored.state), rebased: true, retries: 0 },
-			farm: { seq: 2, at: 5_000, state: stored.state, rulesVersion: 1 },
+			farm: { seq: 2, at: 5_000, state: stored.state, rulesVersion: currentRulesVersion },
 		});
 	});
 

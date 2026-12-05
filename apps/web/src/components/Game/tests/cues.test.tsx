@@ -2,14 +2,20 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createSim, sliceContent, type Action, type FarmState } from "@sunny-pastures/sim";
+import {
+	createSim,
+	currentContent,
+	currentRulesVersion,
+	type Action,
+	type FarmState,
+} from "@sunny-pastures/sim";
 
 import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 const hour = 3_600_000;
 const away = 8 * hour;
 const confirmedAt = 1_000_000;
@@ -45,7 +51,7 @@ async function loadFarmConfirmedAt(at: number) {
 	await act(() =>
 		harness.fake.loads[0]?.answer({
 			ok: true,
-			farm: { seq: 0, at, state, rulesVersion: 1 },
+			farm: { seq: 0, at, state, rulesVersion: currentRulesVersion },
 		}),
 	);
 }
@@ -82,6 +88,7 @@ describe("attention cues", () => {
 
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(screen.getByRole("region", { name: "While you were away" })).toBeTruthy();
 	});
 
 	it("removes a cue once it is collected", async () => {

@@ -5,7 +5,7 @@
 // at a time (section 6), Event Sourcing replay with a version step (section 5). Rejected: keeping
 // old sim builds side by side (section 8) and tolerant reading without a version upgrade (section
 // 6).
-import { sliceContent } from "../content/index.js";
+import { sliceContent, v2Content } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
@@ -95,15 +95,34 @@ export interface Versions {
 }
 
 /**
- * The game's registry. Version 1 is the slice content, unreleased until the first deploy whose
- * farms persist (M4's, ADR-0007 section 1): releasing it records its hash here, and the recording
- * script then records its logs (`.github/scripts/record-rules-version.mjs`). A tuning after that
- * adds a version; it never edits a released one.
+ * The game's registry. Version 1 is the slice content, released for playtest 1, whose staging farms
+ * persist (#856): its hash is recorded here, and its logs by the recording script
+ * (`.github/scripts/record-rules-version.mjs`). Version 2 is open: tunings land in its content
+ * until it is released, and never in a released version's.
  */
 export const registry: Registry = {
-	first: { content: sliceContent, contentHash: null },
-	later: [],
+	first: {
+		content: sliceContent,
+		contentHash: "4977eba6b592efb20578f0f9286925883f874b7bde3e5de241e4649dd5ffcaef",
+	},
+	later: [
+		{ content: v2Content, contentHash: null, upgrade: fillFromContent(v2Content), changes: [] },
+	],
 };
+
+/**
+ * The default version upgrade into `content` (section 6): a farm gets the start plots it lacks,
+ * empty, and an unbought entry for each facility and pen content added after its own. Nothing else
+ * changes, so the version that uses it declares no `changes`. Total: it never throws.
+ */
+export function fillFromContent(content: Content): (farm: FarmState) => FarmState {
+	return (farm) => ({
+		...farm,
+		plots: fillTo(farm.plots, content.start.plots, { status: "empty" }),
+		facilities: fillTo(farm.facilities, content.facilities.length, null),
+		pens: fillTo(farm.pens, content.pens.length, null),
+	});
+}
 
 export function createVersions(registry: Registry): Versions {
 	const { later } = registry;
@@ -214,4 +233,9 @@ function findNewest(snapshots: readonly VersionedSnapshot[]): VersionedSnapshot 
 		if (isNewer) newest = snapshot;
 	}
 	return newest;
+}
+
+/** `list` with `entry` added until it is `length` long; a longer list keeps every entry. */
+function fillTo<T>(list: readonly T[], length: number, entry: T): readonly T[] {
+	return [...list, ...Array.from({ length: Math.max(0, length - list.length) }, () => entry)];
 }

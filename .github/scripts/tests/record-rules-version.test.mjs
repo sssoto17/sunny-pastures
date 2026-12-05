@@ -21,9 +21,13 @@ describe("record-rules-version", () => {
 	});
 
 	it("refuses an unreleased version, naming the hash to record in the registry first", () => {
-		const { code, err } = run("1");
+		const { code, err } = run("2");
 
 		expect(code).toBe(1);
-		expect(err).toMatch(/version 1 isn't released: its content hashes to [0-9a-f]{64}/);
+		expect(err).toMatch(/version 2 isn't released: its content hashes to [0-9a-f]{64}/);
+	});
+
+	it("refuses to record a released version again (#856)", () => {
+		expect(run("1")).toEqual({ code: 1, err: expect.stringContaining("is recorded already") });
 	});
 });
