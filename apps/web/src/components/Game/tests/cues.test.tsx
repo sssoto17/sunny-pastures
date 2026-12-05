@@ -82,6 +82,8 @@ describe("attention cues", () => {
 
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
+		// The away summary is a banner beside the cues, not a pop-up (#867).
+		expect(screen.getByRole("region", { name: "While you were away" })).toBeTruthy();
 	});
 
 	it("removes a cue once it is collected", async () => {

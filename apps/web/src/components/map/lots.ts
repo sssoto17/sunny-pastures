@@ -41,6 +41,15 @@ export const lots = [
 	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 4, row: 2 },
 ] as const satisfies readonly Lot[];
 
+/**
+ * The name of lot `index` of `kind`, in content order, as the map labels it ("Feed mill"). A lot
+ * past the table's, such as a plot bought beyond the start, is numbered from its index.
+ */
+export function nameLot(kind: LotKind, index: number): string {
+	const lot = lots.find((l) => l.kind === kind && l.index === index);
+	return lot?.label ?? `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${String(index + 1)}`;
+}
+
 /** A tile's drawn size, in px: the isometric diamond is twice as wide as it is tall. */
 export const tileSize = { width: 128, height: 64 } as const;
 
