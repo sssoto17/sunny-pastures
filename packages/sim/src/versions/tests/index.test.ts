@@ -42,9 +42,11 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("gives version 2 version 1's content with corn and cow feed added (#857)", () => {
+	it("gives version 2 version 1's content with corn, cow feed, cows and the dairy added", () => {
 		expect(v2?.content).toBe(currentContent);
 		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
+		expect(v2?.content.pens.map(({ id }) => id)).toEqual(["chickenPen", "cowPen"]);
+		expect(v2?.content.facilities.map(({ id }) => id)).toEqual(["feedMill", "bakery", "dairy"]);
 		expect(v2?.content.start).toEqual(sliceContent.start);
 	});
 
@@ -59,12 +61,12 @@ describe("registry", () => {
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 
-	it("upgrades a version 1 farm to version 2 unchanged, since version 2 adds no plot, facility or pen", () => {
+	it("upgrades a version 1 farm to version 2 with the dairy and the cow pen unbought (#859)", () => {
 		const versions = createVersions(registry);
 		const farm = applied(versions.getSim(1), versions.getSim(1).newFarm(farmId), plant, 1_000);
 
 		expect(versions.upgradeTo({ state: farm, rulesVersion: 1 }, 2)).toEqual({
-			state: farm,
+			state: { ...farm, facilities: [...farm.facilities, null], pens: [...farm.pens, null] },
 			rulesVersion: 2,
 		});
 	});
