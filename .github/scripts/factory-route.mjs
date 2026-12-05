@@ -6,7 +6,8 @@
 // a record of a required step at its tip, routing the branch's own diff again, so the route is
 // re-run after the build whatever the agent did.
 //
-// The rows add up (D15), and a route with a browser step gets `db:start` (NEEDS_STACK, #820).
+// The rows add up (D15), and a route with a browser step gets `db:start` (NEEDS_STACK, #820); the
+// sim and server rows add it themselves (#899).
 // Each row applies when a touched path matches it, or when the issue carries its area label, so a
 // route taken before the build (no paths yet) already holds the labels' rows. Globs, written as
 // regexes below:
@@ -85,7 +86,9 @@ const COVERS = { "check:task": ["check:fast", "test:related", "format:md"] };
 const ROWS = {
 	code: { steps: ["check:fast", "test:related"], personas: ["code-reviewer"] },
 	docs: { steps: ["format:md"], personas: ["code-reviewer"] },
-	sim: { steps: ["check:task"], personas: ["test-engineer"] },
+	// `test:related` runs the `db` project, which needs the stack, and a `*.db.test.ts` imports the
+	// sim, so a sim-only diff starts it too (#899; the narrower check would weaken a required one).
+	sim: { steps: ["db:start", "check:task"], personas: ["test-engineer"] },
 	ui: {
 		steps: ["playwright", "screenshot"],
 		personas: ["accessibility-auditor", "web-performance-auditor"],

@@ -29,10 +29,10 @@ describe("route: each D15 row", () => {
 		});
 	});
 
-	it("packages/sim/**: + check:task; + test-engineer", () => {
+	it("packages/sim/**: + db:start, check:task; + test-engineer", () => {
 		expect(at(["packages/sim/src/plots/index.ts"])).toEqual({
 			rows: ["code", "sim"],
-			steps: [...CODE, "check:task"],
+			steps: ["db:start", ...CODE, "check:task"],
 			personas: ["code-reviewer", "test-engineer"],
 		});
 	});
@@ -171,17 +171,35 @@ describe("route: the browser steps bring the local stack", () => {
 		]);
 	});
 
-	it("a route without browser steps gets no db:start", () => {
+	it("a route without browser steps, the sim or the server gets no db:start", () => {
 		for (const mode of ["issue", "revise", "conflict"]) {
-			for (const paths of [
-				["tools/a.py"],
-				["docs/x.md"],
-				["packages/sim/src/x.ts"],
-				["scripts/x.sh"],
-			]) {
+			for (const paths of [["tools/a.py"], ["docs/x.md"], ["scripts/x.sh"]]) {
 				expect(route({ mode, paths }).steps).not.toContain("db:start");
 			}
 		}
+	});
+});
+
+// `test:related` runs the `db` project too, whose global setup fails without the stack, and a
+// `*.db.test.ts` imports the sim, so any packages/sim change pulls it in (#899, the diagnosis on
+// #863). The sim row starts the stack rather than narrowing the check.
+describe("route: a sim diff brings the local stack for test:related", () => {
+	it.each(["issue", "revise", "conflict"])(
+		"%s mode: a sim-only diff gets db:start before test:related",
+		(mode) => {
+			const { steps } = route({ mode, paths: ["packages/sim/src/orders/index.ts"] });
+			expect(steps).toEqual(["db:start", "check:fast", "test:related", "check:task"]);
+			expect(steps.indexOf("db:start")).toBeLessThan(steps.indexOf("test:related"));
+		},
+	);
+
+	it("area:sim alone, before the build, gets db:start too", () => {
+		expect(route({ mode: "issue", labels: ["area:sim"] }).steps).toEqual([
+			"db:start",
+			"check:fast",
+			"test:related",
+			"check:task",
+		]);
 	});
 });
 
@@ -238,7 +256,13 @@ describe("the CLI: route and done", () => {
 		commit("packages/sim/src/x.ts");
 		const after = JSON.parse(cli("route").stdout);
 		expect(after.rows).toEqual(["code", "docs", "sim"]);
-		expect(after.missing).toEqual(["check:fast", "test:related", "check:task", "format:md"]);
+		expect(after.missing).toEqual([
+			"db:start",
+			"check:fast",
+			"test:related",
+			"check:task",
+			"format:md",
+		]);
 		expect(after.how["check:task"]).toBe("`pnpm check:task`");
 	});
 
