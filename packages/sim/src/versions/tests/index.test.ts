@@ -41,9 +41,9 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("gives version 2 a copy of version 1's content until #857 tunes it", () => {
-		expect(v2?.content).toEqual(sliceContent);
-		expect(v2?.content).not.toBe(sliceContent);
+	it("gives version 2 version 1's content with corn and cow feed added (#857)", () => {
+		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
+		expect(v2?.content.start).toEqual(sliceContent.start);
 	});
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
@@ -52,7 +52,7 @@ describe("registry", () => {
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 
-	it("upgrades a version 1 farm to version 2 unchanged, since the content is the same", () => {
+	it("upgrades a version 1 farm to version 2 unchanged, since version 2 adds no plot, facility or pen", () => {
 		const versions = createVersions(registry);
 		const farm = applied(versions.getSim(1), versions.getSim(1).newFarm(farmId), plant, 1_000);
 

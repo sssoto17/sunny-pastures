@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, sliceContent } from "../index.js";
+import { checkContent, v2Content } from "../index.js";
 import { draftSlice, findCrop, findLevel, findPen, findRecipe, listFailures } from "./draft.js";
 
-describe("checkContent on the slice", () => {
-	it("finds no failure in the slice content (MUST-10.4, #89)", () => {
-		expect(checkContent(sliceContent)).toEqual([]);
+describe("checkContent on the current content", () => {
+	it("finds no failure in rules version 2's content (MUST-10.4, #89, #857)", () => {
+		expect(checkContent(v2Content)).toEqual([]);
 	});
 
 	it("names the rule, the path and the value in each failure", () => {

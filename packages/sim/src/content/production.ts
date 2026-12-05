@@ -5,11 +5,13 @@ import type { Content, ContentFailure } from "./index.js";
 import { mapEarliestLevels, readUnlockLevels } from "./routes.js";
 
 /**
- * MUST-03.1's recipes as far as the slice goes, as content names them (#72 D4: the slice ends in
- * cookies). The dairy, cow feed and strawberry cake are M6's.
+ * MUST-03.1's recipes as far as content goes, as it names them (#72 D4: the slice ended in
+ * cookies; #857 adds cow feed). The dairy and strawberry cake are M6's. Version 1's content, frozen
+ * before cow feed (#856), no longer passes this rule.
  */
 const specRecipes = [
 	{ facility: "feedMill", recipe: "chickenFeed", tier: 1 },
+	{ facility: "feedMill", recipe: "cowFeed", tier: 2 },
 	{ facility: "bakery", recipe: "bread", tier: 1 },
 	{ facility: "bakery", recipe: "cookies", tier: 2 },
 ] as const;
@@ -115,8 +117,8 @@ export function checkGoodsUsed(content: Content): ContentFailure[] {
 
 /**
  * R16 (MUST-03.1; #72 D4): each facility makes the spec's recipes at the spec's tiers, as far as
- * the slice goes: the feed mill chicken feed at tier 1, the bakery bread at tier 1 and cookies at
- * tier 2. A recipe makes the good it is named for.
+ * content goes: the feed mill chicken feed at tier 1 and cow feed at tier 2 (#857), the bakery
+ * bread at tier 1 and cookies at tier 2. A recipe makes the good it is named for.
  */
 export function checkSliceRecipes(content: Content): ContentFailure[] {
 	const ids = content.facilities.map(({ id }) => id);
