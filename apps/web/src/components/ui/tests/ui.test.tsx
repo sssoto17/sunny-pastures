@@ -11,6 +11,8 @@ import {
 	Panel,
 	Popover,
 	showToast,
+	TabbedDialog,
+	TileButton,
 	ToastRegion,
 } from "../index";
 
@@ -78,6 +80,33 @@ describe("IconButton", () => {
 		await user.keyboard(" ");
 
 		expect(onPress).toHaveBeenCalledTimes(3);
+	});
+});
+
+describe("TileButton", () => {
+	it("is a button named by its label, with only its picture shown", async () => {
+		const user = userEvent.setup();
+		const onPress = vi.fn();
+		render(<TileButton label="Storage" icon={<svg aria-hidden="true" />} onPress={onPress} />);
+
+		const button = screen.getByRole("button", { name: "Storage" });
+		await user.click(button);
+		await user.keyboard("{Enter}");
+
+		expect(onPress).toHaveBeenCalledTimes(2);
+	});
+
+	it("shows an attention count as a badge and reads it in its name", () => {
+		render(
+			<TileButton
+				label="Orders"
+				icon={<svg aria-hidden="true" />}
+				attention={{ count: 2, words: "to deliver" }}
+			/>,
+		);
+
+		const button = screen.getByRole("button", { name: "Orders 2 to deliver" });
+		expect(button.querySelector("[data-tone='attention']")?.textContent).toBe("2");
 	});
 });
 
@@ -230,6 +259,57 @@ describe("Dialog", () => {
 		);
 
 		await user.keyboard("{Escape}");
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+});
+
+describe("TabbedDialog", () => {
+	const tabs = [
+		{ id: "barn", label: "Barn", icon: <svg />, content: <p>Eggs</p> },
+		{ id: "silo", label: "Silo", icon: <svg />, content: <p>Wheat</p> },
+	];
+
+	it("is a modal named by its title that opens on its default tab", () => {
+		render(
+			<TabbedDialog title="Storage" tabs={tabs} defaultTab="barn" isOpen onOpenChange={vi.fn()} />,
+		);
+
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		expect(dialog.querySelector("h2")).toBeNull();
+		expect(screen.getByRole("tab", { name: "Barn" }).getAttribute("aria-selected")).toBe("true");
+		expect(screen.getByRole("tabpanel").textContent).toBe("Eggs");
+	});
+
+	it("shows a tab's name only while it is selected", async () => {
+		const user = userEvent.setup();
+		render(
+			<TabbedDialog title="Storage" tabs={tabs} defaultTab="barn" isOpen onOpenChange={vi.fn()} />,
+		);
+
+		expect(screen.getByRole("tab", { name: "Silo" }).textContent).toBe("");
+
+		await user.click(screen.getByRole("tab", { name: "Silo" }));
+
+		expect(screen.getByRole("tab", { name: "Silo" }).textContent).toBe("Silo");
+		expect(screen.getByRole("tab", { name: "Barn" }).textContent).toBe("");
+		expect(screen.getByRole("tabpanel").textContent).toBe("Wheat");
+	});
+
+	it("asks to close from its close button", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<TabbedDialog
+				title="Storage"
+				tabs={tabs}
+				defaultTab="barn"
+				isOpen
+				onOpenChange={onOpenChange}
+			/>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Close Storage" }));
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});

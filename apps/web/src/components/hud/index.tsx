@@ -5,23 +5,22 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
 import { selectCoins, selectLevelProgress, selectStorage, type FarmStore } from "@/client/store";
-import { Panel } from "@/components/ui";
 
 import { CoinMeter, LevelMeter } from "./meters";
 import { useRefusalToasts } from "./refusals";
-import { StorageButton, StorageMeters } from "./storage";
+import { StorageButton } from "./storage";
 
 /**
- * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and how
- * full the silo and the barn are, each read from the store through its selector so the clock tick
- * redraws only what changed. It also shows each refusal as a toast. It is the player's own board
- * over the map (#612). The Level and the coins are meters of their own, pinned to the top edge
- * (#907): side by side on a phone, the Level over the card in the top left corner and the coins in
- * the top right from 640 px. Its z-index is under the dialogs' scrim (z-50), so a dialog covers it.
+ * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and its
+ * storage, each read from the store through its selector so the clock tick redraws only what
+ * changed. It also shows each refusal as a toast. It is the player's own board over the map
+ * (#612), pieces along the top edge rather than one card: the Level meter and the saved-here note
+ * on the left (#907), and on the right the coin meter with the order board and Storage buttons
+ * after it (#911). Its z-index is under the dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
 	readonly store: StoreApi<FarmStore>;
-	/** More buttons beside "Storage": the game puts the order board's here (#606). */
+	/** More buttons left of "Storage": the game puts the order board's here (#606). */
 	readonly actions?: ReactNode;
 }
 
@@ -38,34 +37,36 @@ export function Hud({ store, actions }: HudProps) {
 			aria-label="Farm status"
 			className="pointer-events-none fixed inset-x-0 top-0 z-40 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
 		>
-			{/* The measured box (publishInset): on a phone the meters' row and the card, across the
-			    top; from 640 px the Level and the card in the corner, since the coins leave the flow.
-			    On a short screen (a phone on its side, 400% zoom) it scrolls rather than hiding its
-			    buttons below the fold (WCAG 1.4.10); taller, it shows its shadow unclipped. */}
+			{/* The measured box (publishInset), a strip across the top at every width. Only its pieces
+			    take the pointer, so the map between them stays playable. On a phone the two sides
+			    dissolve (`contents`) into one grid: the Level and the coins on the first row, the note
+			    and the buttons on the second. On a short screen (a phone on its side, 400% zoom) it
+			    scrolls rather than hiding its buttons below the fold (WCAG 1.4.10). */}
 			<div
 				ref={publishInset}
-				className="pointer-events-auto grid grid-cols-[minmax(0,1fr)_auto] gap-3 sm:w-80 sm:grid-cols-1 [@media(max-height:32rem)]:max-h-[calc(100dvh-1.5rem)] [@media(max-height:32rem)]:overflow-y-auto [@media(max-height:32rem)]:overscroll-contain"
+				className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 sm:flex sm:justify-between [@media(max-height:32rem)]:max-h-[calc(100dvh-1.5rem)] [@media(max-height:32rem)]:overflow-y-auto [@media(max-height:32rem)]:overscroll-contain"
 			>
-				<div className="min-w-0">
-					<LevelMeter progress={progress} />
+				<div className="contents sm:grid sm:w-80 sm:gap-2">
+					<div className="pointer-events-auto col-start-1 row-start-1 min-w-0 sm:grid sm:h-14 sm:items-center">
+						<LevelMeter progress={progress} />
+					</div>
+					{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
+					    (SHOULD-04) exists, so this names only what is true now. */}
+					<p className="pointer-events-auto col-start-1 row-start-2 self-start rounded-md border border-transparent bg-card/90 px-3 py-1.5 text-xs text-muted shadow-flat forced-colors:border-[CanvasText]">
+						Your farm is saved in this browser only, so clearing its data or using another browser
+						starts a new farm.
+					</p>
 				</div>
-				<div className="sm:fixed sm:top-4 sm:right-4">
-					<CoinMeter coins={coins} />
-				</div>
-				<div className="col-span-2 sm:col-span-1">
-					<Panel label="Storage and orders">
-						<StorageMeters storage={storage} />
-						<div className="flex flex-wrap items-center gap-2">
-							<StorageButton storage={storage} />
-							{actions}
-						</div>
-						{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
-						    (SHOULD-04) exists, so this names only what is true now. */}
-						<p className="text-sm text-muted">
-							Your farm is saved in this browser only, so clearing its data or using another browser
-							starts a new farm.
-						</p>
-					</Panel>
+				<div className="contents sm:flex sm:items-center sm:gap-3">
+					{/* The coins, then the order board and the barn at the edge (#911). From 640 px the meters
+					    centre on the tiles' 56 px row, the Level through its own row of that height. */}
+					<div className="pointer-events-auto col-start-2 row-start-1 justify-self-end">
+						<CoinMeter coins={coins} />
+					</div>
+					<div className="pointer-events-auto col-start-2 row-start-2 flex gap-2 justify-self-end">
+						{actions}
+						<StorageButton storage={storage} />
+					</div>
 				</div>
 			</div>
 		</section>

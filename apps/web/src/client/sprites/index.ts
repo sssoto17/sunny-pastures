@@ -18,7 +18,10 @@ export type SpriteId =
 	| "bakery"
 	| "lotForSale"
 	| "coins"
-	| "xp";
+	| "xp"
+	| "barn"
+	| "silo"
+	| "orderBoard";
 
 /** Each sprite's file name, relative to the art base URL or to `/sprites/placeholder/`. */
 export const spriteManifest = {
@@ -37,6 +40,9 @@ export const spriteManifest = {
 	lotForSale: "lot-for-sale.svg",
 	coins: "coins.svg",
 	xp: "xp.svg",
+	barn: "barn.svg",
+	silo: "silo.svg",
+	orderBoard: "order-board.svg",
 } as const satisfies Record<SpriteId, `${string}.svg`>;
 
 /**

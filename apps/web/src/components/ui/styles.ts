@@ -94,6 +94,18 @@ export const badge = tv({
 	},
 });
 
+/**
+ * A HUD button (#911): a picture on a 56 px linen tile, named for assistive tech only, with an
+ * optional badge on the top corner. Hover grows it a little, over the calm base duration, and
+ * pressing settles it back (admin, 5 Dec). The scale runs under reduced motion too: it is small,
+ * follows the pointer and never loops, which is what the Still Stall Rule guards against.
+ */
+export const tileButton = {
+	root: `group relative grid size-14 shrink-0 cursor-pointer place-items-center rounded-xl select-none ${focusRing}`,
+	tile: "grid size-14 place-items-center rounded-xl border border-transparent bg-card shadow-raised transition-[scale,box-shadow] duration-(--duration-base) ease-out group-data-hovered:scale-108 group-data-hovered:shadow-float group-data-pressed:scale-97 group-data-pressed:duration-(--duration-instant) forced-colors:border-[ButtonText]",
+	badge: "absolute -top-1.5 -right-1.5",
+};
+
 export const panel = `${raised} grid content-start gap-3 rounded-lg p-4 shadow-raised`;
 
 export const meter = {
@@ -128,6 +140,36 @@ export const dialog = {
 	// The close button sits in the top corner, pulled into the padding so the title keeps its line.
 	header: "-mt-2 -mr-2 flex items-start justify-between gap-3",
 	heading: "pt-2 text-xl",
+};
+
+/**
+ * A dialog of tabs (#911), modelled on a game's inventory: folder tabs stand on the sheet's top
+ * edge, with the close button at the far end of their row. The modal itself is bare; the sheet
+ * under the tabs is the card. An unselected tab is oatmeal, sits a little lower and shows only its
+ * picture; the selected one is linen, taller, joins the sheet and shows its name too.
+ */
+export const tabbedDialog = {
+	modal:
+		"w-full max-w-2xl transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95",
+	dialog: "grid max-h-[calc(100dvh-2rem)] outline-none",
+	tabs: "grid min-h-0 grid-rows-[auto_minmax(0,1fr)]",
+	// A fixed height, the selected tab's: while one tab shrinks and the other grows, the row and the
+	// sheet under it stay put (#911).
+	bar: "flex h-14 items-end justify-between gap-2 px-4",
+	list: "flex items-end gap-1.5",
+	tab: [
+		"relative flex h-11 min-w-14 cursor-pointer items-center justify-center gap-2 rounded-t-lg border border-b-0 border-transparent bg-inset px-3 font-display text-lg font-semibold text-muted select-none",
+		"transition-[height,background-color,color] duration-(--duration-base) ease-out data-hovered:text-ink",
+		"data-selected:z-10 data-selected:-mb-px data-selected:h-14 data-selected:bg-card data-selected:px-4 data-selected:text-ink",
+		"forced-colors:border-[CanvasText] forced-colors:data-selected:border-[Highlight]",
+		focusRing,
+	].join(" "),
+	sheet: `${raised} relative min-h-0 overflow-hidden rounded-xl shadow-float`,
+	// One height for every tab, so switching tabs never resizes the sheet and the centred dialog
+	// never moves; the tab's content scrolls inside it.
+	panel: "h-[min(28rem,calc(100dvh-6.5rem))] overflow-auto overscroll-contain outline-none",
+	// Its own classes, not iconButton's quiet ones, whose transparent fill would fight bg-card (no class merger).
+	close: `mb-1.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-transparent bg-card text-ink shadow-raised transition-[background-color,scale] duration-(--duration-fast) ease-out data-hovered:bg-inset motion-safe:data-pressed:scale-[0.97] forced-colors:border-[ButtonText] ${focusRing}`,
 };
 
 export const toast = {

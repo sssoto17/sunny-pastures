@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
+import { spriteUrl } from "@/client/sprites";
 import { selectOrders, selectStorage, type FarmStore } from "@/client/store";
-import { Badge, Button, Dialog } from "@/components/ui";
+import { Button, Dialog, TileButton } from "@/components/ui";
 
 import { countDeliverable } from "./goods";
 import { OrderSlotView } from "./slot";
@@ -14,8 +15,8 @@ import { OrderSlotView } from "./slot";
 export { formatTimeLeft, listNeeds, nameGood } from "./goods";
 
 /**
- * The order board (MUST-04; ADR-0010): an "Orders" button, counting the orders the farm can
- * deliver, that opens the board as a dialog with one entry per slot. It reads the predicted farm
+ * The order board (MUST-04; ADR-0010): an "Orders" HUD tile (#911), its badge counting the orders
+ * the farm can deliver, that opens the board as a dialog with one entry per slot. It reads the predicted farm
  * through the store's selectors and sends `deliver` and `discard` through `act`, so the board
  * changes at once and rolls back if the server refuses (MUST-12). The HUD (#600) hosts the button
  * once it lands; until then the game mounts it.
@@ -41,9 +42,12 @@ export function OrderBoard({ store }: OrderBoardProps) {
 
 	return (
 		<>
-			<Button onPress={handleOpen}>
-				Orders {deliverable > 0 && <Badge tone="attention">{deliverable} to deliver</Badge>}
-			</Button>
+			<TileButton
+				label="Orders"
+				icon={<img src={spriteUrl("orderBoard")} alt="" className="size-11" />}
+				attention={deliverable > 0 ? { count: deliverable, words: "to deliver" } : null}
+				onPress={handleOpen}
+			/>
 			<Dialog title="Orders" isOpen={isOpen} onOpenChange={setIsOpen}>
 				<ul aria-label="Order slots" className="-mt-2 divide-y divide-edge">
 					{board.map((slot, index) => (
