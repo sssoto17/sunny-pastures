@@ -23,8 +23,9 @@ test.describe("the away summary", () => {
 			(url) => url.pathname === "/api/farm",
 			async (route) => {
 				const response = await route.fetch();
-				type Farm = { at: number; state: { time: number; facilities: unknown[] } };
-				const json = (await response.json()) as { farm: Farm };
+				const json = (await response.json()) as {
+					farm: { at: number; state: { time: number; facilities: unknown[] } };
+				};
 				json.farm.at = startedAt;
 				json.farm.state.time = startedAt;
 				json.farm.state.facilities[0] = {
