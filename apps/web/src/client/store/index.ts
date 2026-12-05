@@ -142,8 +142,9 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 					get,
 					confirm,
 					undo,
+					// Only a change is written, so an answer adds no store update (BASE-05).
 					setReconnecting: (isReconnecting) => {
-						set({ isReconnecting });
+						if (get().isReconnecting !== isReconnecting) set({ isReconnecting });
 					},
 				});
 			} finally {

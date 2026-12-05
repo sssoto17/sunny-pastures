@@ -131,7 +131,7 @@ export default function Game({ store }: GameProps) {
 					{isReconnecting ? "Reconnecting…" : ""}
 				</p>,
 				document.body,
-			)}{" "}
+			)}
 			<LevelUp store={farmStore} />
 		</>
 	);

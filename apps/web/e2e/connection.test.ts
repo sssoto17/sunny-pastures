@@ -43,10 +43,19 @@ test.describe("the connection", () => {
 		const other = await openPlot(page, 5);
 		await expect(other.getByRole("button", { name: "Plant wheat" })).toBeDisabled();
 
+		// The retry after reconnecting is the one answered: the client didn't give up and undo it.
+		const landed = page.waitForResponse(
+			(response) => isActionUrl(response.url()) && response.status() === 200,
+		);
 		isOffline = false;
 		await context.setOffline(false);
+		await landed;
 		await expect(status).toHaveText("");
 		await expect(other.getByRole("button", { name: "Plant wheat" })).toBeEnabled();
+		// No "the action was undone" toast: the retries didn't give up (store/sync.ts).
+		await expect(page.getByText("The game server did not answer", { exact: false })).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("button", { name: "Plot 6: wheat, growing" })).toBeVisible();
 		expect(keys.length).toBeGreaterThan(1);
 		expect(new Set(keys).size).toBe(1);
 
