@@ -4,9 +4,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createSim, sliceContent } from "@sunny-pastures/sim";
 
-import { createApi, type Api, type LoadResult } from "@/client/api";
+import {
+	createApi,
+	type ActionRequest,
+	type ActionResult,
+	type Api,
+	type LoadResult,
+} from "@/client/api";
 import { createFarmStore } from "@/client/store";
 
+import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
 
 const sim = createSim(sliceContent);
@@ -83,6 +90,36 @@ describe("Game", () => {
 		await expect(store.getState().load()).resolves.toBeUndefined();
 	});
 
+	it("says the farm can't be reached, not an empty farm, when the session has no token (#882)", async () => {
+		let token: string | null = null;
+		const requests: string[] = [];
+		const store = createFarmStore({
+			api: createApi({
+				fetch: (path) => {
+					requests.push(path);
+					return Promise.resolve(Response.json(farm));
+				},
+				session: {
+					getAccessToken: () => Promise.resolve(token),
+					refreshAccessToken: () => Promise.resolve(token),
+				},
+			}),
+		});
+		render(<Game store={store} />);
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Your farm could not be reached. Wait a moment, then try again.",
+		);
+		expect(screen.queryByRole("group", { name: "Farm map" })).toBeNull();
+		expect(requests).toEqual([]);
+
+		token = "old-player";
+		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+		expect(await screen.findByRole("group", { name: "Farm map" })).toBeTruthy();
+		expect(requests).toEqual(["/api/farm"]);
+	});
+
 	it("loads again when the player presses Try again, and shows the farm if it works", async () => {
 		const calls = setup(failed, farm);
 
@@ -114,6 +151,34 @@ describe("Game", () => {
 		});
 
 		expect(screen.getByRole("alert").textContent).toBe("Nothing is ready to harvest.");
+	});
+
+	it("sends a lot's Buy through the store, and shows the lot bought at once", async () => {
+		// A first visit: a Level shown by an earlier test would open the level-up dialog over the map.
+		localStorage.clear();
+		const ready = { ...sim.newFarm("farm-buy"), coins: 500, xp: 10 };
+		const sent: ActionRequest[] = [];
+		const unanswered: ((result: ActionResult) => void)[] = [];
+		const api: Api = {
+			loadFarm: () =>
+				Promise.resolve({ ok: true, farm: { seq: 0, at: 1_000, state: ready, rulesVersion: 1 } }),
+			sendAction: (request) => {
+				sent.push(request);
+				// Left unanswered: the predicted farm shows the buy before the server confirms it.
+				return new Promise((resolve) => {
+					unanswered.push(resolve);
+				});
+			},
+		};
+		render(<Game store={createFarmStore({ api })} />);
+
+		await screen.findByRole("group", { name: "Farm map" });
+		await userEvent.click(getLotTile("Chicken pen: for sale"));
+		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+
+		expect(sent.map((request) => request.action)).toEqual([{ type: "buyPen", pen: 0 }]);
+		expect(screen.getByRole("button", { name: "Chicken pen" })).toBeTruthy();
+		expect(unanswered).toHaveLength(1);
 	});
 
 	it("shows the Orders button over the map once the farm is ready", async () => {

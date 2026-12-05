@@ -21,15 +21,23 @@
 #   clean. Its new commits, past the PR's head on origin, each carry `Factory-Run: revise <PR>` or
 #   `Factory-Run: conflict <PR>`, and that head is an ancestor of the new one: a PR run never
 #   rewrites history, so it never rebases and never force-pushes, and the push is a plain one.
-#   finish.sh stop <reason> | finish.sh stop --reason-file <path>   [--push <N>-<slug>]
+#   finish.sh stop <reason> | finish.sh stop --reason-file <path>   [--push <N>-<slug> | --pr <PR>]
 #     sends factory-done and prints `FACTORY stopped: <reason>`: the triage stop and every other.
 #     --push first checks the branch as open does and pushes it, with no PR, for an attended
 #     split (#783); a failed push still ends stopped, exit 1, the line saying so.
+#     --pr, a revise or conflict run's stop (#820): first posts the stop on PR <PR> as one plain
+#     comment and records it in the plan comment of the PR branch's issue (plan-comment.sh --stop),
+#     so a stop is never silent on the PR. Both quote the reason as text in a fence, cut at 500
+#     characters, with token-shaped strings (GitHub, Supabase, JWT, `sk-`, a Bearer value),
+#     `<name>key=`-style values and passwords in URLs masked. A revise or conflict push that fails
+#     posts its stop the same way. A PR that isn't the factory's open one (merged meanwhile) gets nothing; a failed
+#     read or post still ends stopped, exit 1, the line saying what wasn't posted.
 #     The file form is the one /factory uses: in a factory run the self-edit guard refuses a
 #     command line that names scripts/factory and holds a backtick or `$(` (#767 review), and a
 #     reason may hold either; read from a file, it passes through untouched.
-# Exit codes: 0 ready, merged, or stopped as asked; 1 a push or the PR failed (the line says
-# `FACTORY stopped: …` and why), or the line is true but factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
+# Exit codes: 0 ready, merged, or stopped as asked; 1 a push or the PR failed, or a stop's PR
+# comment or plan edit did (the line says `FACTORY stopped: …` and why), or the line is true but
+# factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
 # the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again;
 # over the split size, the fix is no second open but `stop --push` (the refusal names it).
 # Before anything leaves, `open` checks what the Stop hook (.claude/hooks/factory-stop-check.mjs)
@@ -51,7 +59,7 @@ usage() {
   echo "       scripts/factory/finish.sh revise <PR> <N>-<slug> <comment-file> [--label <name>]..." >&2
   echo "       scripts/factory/finish.sh conflict <PR> <N>-<slug>" >&2
   echo "       scripts/factory/finish.sh cap <PR> <comment-file>" >&2
-  echo "       scripts/factory/finish.sh stop <reason> | stop --reason-file <path>  [--push <N>-<slug>]" >&2
+  echo "       scripts/factory/finish.sh stop <reason> | stop --reason-file <path>  [--push <N>-<slug> | --pr <PR>]" >&2
   exit 2
 }
 refuse() { # message
@@ -131,6 +139,52 @@ comment() { # pr file -> 0 posted
   gh api "$P/issues/$1/comments" -f body="$text" --silent
 }
 
+# The stop's reason as the comments quote it (#820): text in a fence longer than any backtick run
+# in it, so no Markdown, link or mention renders; cut at 500 characters; and what looks like a
+# secret masked, since a reason may quote a command or its output. The FACTORY line keeps it whole.
+quote_reason() { # reason -> the fenced block
+  local r fence='```'
+  r=$(sed -E -e 's/(gh[pousr]_|github_pat_)[A-Za-z0-9_]{16,}/<hidden>/g' \
+    -e 's/sk-[A-Za-z0-9_-]{16,}/<hidden>/g' \
+    -e 's/sb_(secret|publishable)_[A-Za-z0-9_-]{8,}/<hidden>/g' \
+    -e 's/([Bb]earer) [^[:space:]]+/\1 <hidden>/g' \
+    -e 's/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/<hidden>/g' \
+    -e 's#://[^/@[:space:]]+@#://<hidden>@#g' \
+    -e 's/([A-Za-z0-9_]*([Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd])?|PAT))=[^[:space:]]+/\1=<hidden>/g' <<<"$1")
+  ((${#r} <= 500)) || r="${r:0:500}…"
+  while [[ $r == *"$fence"* ]]; do fence+='`'; done
+  printf '%s\n%s\n%s\n' "${fence}text" "FACTORY stopped: $r" "$fence"
+}
+
+# stop --pr: the stop on the PR, then in its issue's plan comment. Sets `unposted` to what failed.
+post_stop() { # pr reason -> 0 posted, or nothing to post on; 1 with `unposted` set
+  local pr=$1 pull n block file
+  local re='^open ([1-9][0-9]*)-[a-z0-9]+(-[a-z0-9]+)* sunny-factory\[bot\]$'
+  pull=$(gh api "$P/pulls/$pr" --jq '[.state, .head.ref, .user.login] | join(" ")') || {
+    unposted="PR #$pr couldn't be read, so nothing was posted"
+    return 1
+  }
+  if [[ ! $pull =~ $re ]]; then
+    echo "finish: PR #$pr isn't an open sunny-factory[bot] PR from a <N>-<slug> branch (read: $pull): nothing posted" >&2
+    return 0
+  fi
+  n=${BASH_REMATCH[1]}
+  block=$(quote_reason "$2")
+  file=$(mktemp "${TMPDIR:-/tmp}/finish-stop.XXXXXX") || {
+    unposted="no temp file, so nothing was posted"
+    return 1
+  }
+  printf '%s\n\n%s\n\n%s\n' "The factory's run on PR #$pr stopped and pushed nothing. Its reason, as text:" \
+    "$block" "The plan comment on #$n records it under **Last stop**." >"$file"
+  comment "$pr" "$file" || unposted="the comment on PR #$pr failed"
+  if [[ -z $unposted ]]; then
+    printf '%s\n\n%s\n' "**Last stop** (PR #$pr):" "$block" >"$file"
+    "$here/plan-comment.sh" "$n" --stop "$file" >&2 || unposted="the plan comment on #$n failed"
+  fi
+  rm -f "$file"
+  [[ -z $unposted ]]
+}
+
 push() { # branch -> 0 pushed, 1 every try failed
   local wait=${FACTORY_PUSH_WAIT:-2} try
   for try in 1 2 3 4; do
@@ -151,10 +205,14 @@ if [[ ${1:-} == stop ]]; then
     reason=$2
     shift 2
   fi
-  keep=''
+  keep='' on=''
   if (($#)); then
-    (($# == 2)) && [[ $1 == --push ]] || usage
-    keep=$2
+    (($# == 2)) || usage
+    case $1 in
+      --push) keep=$2 ;;
+      --pr) [[ $2 =~ ^[1-9][0-9]*$ ]] || usage; on=$2 ;;
+      *) usage ;;
+    esac
   fi
   reason=$(tr -s '[:space:]' ' ' <<<"$reason")
   reason=${reason# } reason=${reason% }
@@ -165,6 +223,8 @@ if [[ ${1:-} == stop ]]; then
     push "$keep" || end "FACTORY stopped: $reason (and git push of $keep failed after 4 tries)" 1
     echo "finish: $keep is pushed, with no PR, for an attended split" >&2
   fi
+  unposted=''
+  [[ -n $on ]] && ! post_stop "$on" "$reason" && end "FACTORY stopped: $reason (and $unposted)" 1
   end "FACTORY stopped: $reason"
 fi
 
@@ -201,7 +261,11 @@ if [[ ${1:-} == revise || ${1:-} == conflict ]]; then
     done
     ((marked)) || refuse "no commit of this round carries 'Factory-Run: revise $pr'"
   fi
-  push "$branch" || end "FACTORY stopped: git push of $branch failed after 4 tries" 1
+  if ! push "$branch"; then
+    why="git push of $branch failed after 4 tries" unposted=''
+    post_stop "$pr" "$why" || why="$why (and $unposted)"
+    end "FACTORY stopped: $why" 1
+  fi
   [[ $mode == conflict ]] && end "FACTORY merged: $branch"
   # The labels before the comment, so a run again after a failed label posts no second comment.
   for l in ${labels[@]+"${labels[@]}"}; do

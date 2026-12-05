@@ -503,7 +503,7 @@ describe("decideSweep", () => {
 			expect(d.fixSkipped).toEqual([
 				{
 					pr: 590,
-					why: "a run was claimed on #590 at 2026-11-28T10:30:00Z, after its head f6cd23e",
+					why: "a run was claimed on #590 at 2026-11-28T10:30:00Z, after its head f6cd23e; its stop, if it recorded one, is PR #590's newest `FACTORY stopped` comment",
 				},
 			]);
 		});
@@ -805,7 +805,8 @@ describe("factory-sweep.mjs", () => {
 		expect(r.code).toBe(0);
 		const labels = '[{"issue":587,"from":"review","to":"working","why":"fix round on PR #587"}]';
 		expect(r.out).toBe(`issue=\npr=587\nhead=${HEAD}\nmode=revise\nlabels=${labels}\n`);
-		const skipped = "a run was claimed on #586 at 2026-11-28T10:30:00Z, after its head f6cd23e";
+		const skipped =
+			"a run was claimed on #586 at 2026-11-28T10:30:00Z, after its head f6cd23e; its stop, if it recorded one, is PR #586's newest `FACTORY stopped` comment";
 		expect(r.log.split("\n").find((l) => l.startsWith("SWEEP "))).toBe(
 			`SWEEP revise PR #587 at f6cd23e factory=2 cap=4 lanes=0 (not counted); skipped PR #586: ${skipped}`,
 		);

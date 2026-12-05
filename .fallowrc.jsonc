@@ -112,8 +112,11 @@
       // the acceptance suite over HTTP, so they and their Playwright config import no zone.
       { "name": "e2e", "patterns": ["apps/web/e2e/**", "apps/web/playwright.config.mts"] },
       // The build's config files (#610; ADR-0010, section 6): the PostCSS config names its plugin
-      // by string and imports no zone.
-      { "name": "buildConfig", "patterns": ["apps/web/postcss.config.mjs"] }
+      // by string and imports no zone; Next's config (#880) holds dev settings only.
+      {
+        "name": "buildConfig",
+        "patterns": ["apps/web/postcss.config.mjs", "apps/web/next.config.mjs"]
+      }
     ],
     "rules": [
       { "from": "routes", "allow": ["api"] },
