@@ -74,18 +74,27 @@ async function openBoard(user: ReturnType<typeof userEvent.setup>) {
 	return screen.getByRole("dialog", { name: "Orders" });
 }
 
-/** Opens the board, picks the short third order and presses Discard in the panel. */
-async function askToDiscardThird() {
-	const user = await setup();
-	const board = await openBoard(user);
-	await user.click(within(board).getByRole("button", { name: /^Order 3:/ }));
-	await user.click(within(getSlot(board, 3)).getByRole("button", { name: "Discard" }));
-	return { user, board, confirm: screen.getByRole("dialog", { name: "Discard order 3?" }) };
+/** The panel with the picked slot's detail, named by its heading. */
+function getPanel(board: HTMLElement, number: number): HTMLElement {
+	return within(board).getByRole("region", { name: `Order ${String(number)}` });
 }
 
-/** The panel for the picked slot, named by its heading (#914). */
-function getSlot(board: HTMLElement, number: number): HTMLElement {
-	return within(board).getByRole("region", { name: `Order ${String(number)}` });
+/** A slot's tile on the grid, named for its slot and what it holds. */
+function getTile(board: HTMLElement, number: number): HTMLElement {
+	return within(board).getByRole("button", { name: new RegExp(`^Order ${String(number)}:`) });
+}
+
+/** Opens the board and asks to discard the short third order from the panel or from its tile. */
+async function askToDiscardThird(from: "panel" | "tile") {
+	const user = await setup();
+	const board = await openBoard(user);
+	if (from === "tile") {
+		await user.click(within(board).getByRole("button", { name: "Discard order 3" }));
+	} else {
+		await user.click(getTile(board, 3));
+		await user.click(within(getPanel(board, 3)).getByRole("button", { name: "Discard" }));
+	}
+	return { user, board, confirm: screen.getByRole("dialog", { name: "Discard order 3?" }) };
 }
 
 describe("OrderBoard", () => {
@@ -101,25 +110,52 @@ describe("OrderBoard", () => {
 		expect(screen.getByRole("button", { name: "Orders" })).toBeTruthy();
 	});
 
-	it("shows each open order's goods with have and need, and what it pays", async () => {
+	it("shows a tile per slot, each naming only the goods its order asks for (#914)", async () => {
 		const user = await setup();
 		const board = await openBoard(user);
 
-		const slot = getSlot(board, 1);
-		expect(within(slot).getByText("Wheat: have 4, need 3")).toBeTruthy();
-		expect(within(slot).getByText("Pays 9 coins and 3 XP")).toBeTruthy();
-		expect(within(board).getAllByRole("button", { name: /^Order \d:/ })).toHaveLength(3);
+		const slots = within(board).getByRole("list", { name: "Order slots" });
+		expect(
+			within(slots)
+				.getAllByRole("button", { name: /^Order \d/ })
+				.map((tile) => tile.getAttribute("aria-label")),
+		).toEqual(["Order 1: wheat", "Order 2: wheat", "Order 3: wheat"]);
+		expect(within(slots).queryByText(/need|Pays/)).toBeNull();
 	});
 
-	it("delivers a deliverable order: it pays, and the slot shows its refill time", async () => {
+	it("opens on the first order the farm can deliver, with its goods, pay and Deliver", async () => {
 		const user = await setup();
 		const board = await openBoard(user);
 
-		await user.click(within(getSlot(board, 1)).getByRole("button", { name: "Deliver" }));
+		expect(getTile(board, 1).getAttribute("aria-pressed")).toBe("true");
+		const panel = getPanel(board, 1);
+		expect(within(panel).getByText("Wheat: have 4, need 3")).toBeTruthy();
+		expect(within(panel).getByText("Pays 9 coins and 3 XP")).toBeTruthy();
+		const deliver = within(panel).getByRole("button", { name: "Deliver" });
+		expect(deliver.getAttribute("data-variant")).toBe("primary");
+	});
+
+	it("shows the order the player picks in the panel", async () => {
+		const user = await setup();
+		const board = await openBoard(user);
+
+		await user.click(getTile(board, 2));
+
+		expect(getTile(board, 1).getAttribute("aria-pressed")).toBe("false");
+		expect(getTile(board, 2).getAttribute("aria-pressed")).toBe("true");
+		expect(within(getPanel(board, 2)).getByText("Wheat: have 4, need 4")).toBeTruthy();
+	});
+
+	it("delivers the picked order: it pays, and the slot shows its refill time", async () => {
+		const user = await setup();
+		const board = await openBoard(user);
+
+		await user.click(within(getPanel(board, 1)).getByRole("button", { name: "Deliver" }));
 
 		expect(selectCoins(state())).toBe(50 + 9);
 		expect(state().predicted?.silo).toEqual({ wheat: 1 });
-		expect(within(getSlot(board, 1)).getByText("New order in 2 min")).toBeTruthy();
+		expect(within(getPanel(board, 1)).getByText("New order in 2 min")).toBeTruthy();
+		expect(getTile(board, 1).getAttribute("aria-label")).toBe("Order 1: new order in 2 min");
 		expect(document.activeElement).toBe(within(board).getByRole("heading", { name: "Order 1" }));
 		// The open dialog hides the page behind it from the accessibility tree.
 		expect(screen.getByRole("button", { name: "Orders", hidden: true })).toBeTruthy();
@@ -128,62 +164,74 @@ describe("OrderBoard", () => {
 		expect(state().confirmed?.state.coins).toBe(50 + 9);
 	});
 
-	it("disables Deliver on a short order and says what is missing", async () => {
+	it("disables Deliver on a short order, keeps it out of barn red and says what is missing", async () => {
 		const user = await setup();
 		const board = await openBoard(user);
-		await user.click(within(board).getByRole("button", { name: /^Order 3:/ }));
-		const slot = getSlot(board, 3);
+		await user.click(getTile(board, 3));
+		const panel = getPanel(board, 3);
 
-		const deliver = within(slot).getByRole("button", { name: "Deliver" });
+		const deliver = within(panel).getByRole("button", { name: "Deliver" });
 		expect(deliver.hasAttribute("disabled")).toBe(true);
-		expect(within(slot).getByText("You need 2 more wheat to deliver this order.")).toBeTruthy();
+		expect(deliver.getAttribute("data-variant")).toBe("secondary");
+		expect(within(panel).getByText("You need 2 more wheat to deliver this order.")).toBeTruthy();
 		await user.click(deliver);
 		expect(state().pending).toEqual([]);
 	});
 
-	it("asks before discarding, and keeps the order when the player says no", async () => {
-		const { user, board, confirm } = await askToDiscardThird();
-		await user.click(within(confirm).getByRole("button", { name: "Keep it" }));
+	it("opens on the first open order, with no barn red, when the farm can deliver none", async () => {
+		const user = await setup(sim.advance(sim.newFarm("farm-test"), start));
+		const board = await openBoard(user);
 
-		expect(screen.queryByRole("dialog", { name: "Discard order 3?" })).toBeNull();
-		expect(state().pending).toEqual([]);
-		expect(within(getSlot(board, 3)).getByText("Wheat: have 4, need 6")).toBeTruthy();
+		const deliver = within(getPanel(board, 1)).getByRole("button", { name: "Deliver" });
+		expect(deliver.getAttribute("data-variant")).toBe("secondary");
 	});
 
-	it("discards on confirm: the slot shows its refill time, and the clock refills it", async () => {
-		const { user, board, confirm } = await askToDiscardThird();
-		await user.click(within(confirm).getByRole("button", { name: "Discard order" }));
+	it("draws the panel's Discard in brick, not as a second barn-red button", async () => {
+		const user = await setup();
+		const board = await openBoard(user);
 
-		expect(within(getSlot(board, 3)).getByText("New order in 5 min")).toBeTruthy();
-		await vi.waitFor(() => {
-			expect(document.activeElement).toBe(within(board).getByRole("heading", { name: "Order 3" }));
-		});
-		await act(() => vi.advanceTimersByTimeAsync(61_000));
-		expect(within(getSlot(board, 3)).getByText("New order in 3 min 59 s")).toBeTruthy();
-		await act(() => vi.advanceTimersByTimeAsync(239_000));
-		expect(within(getSlot(board, 3)).queryByText(/New order in/)).toBeNull();
-		expect(within(getSlot(board, 3)).getByRole("button", { name: "Deliver" })).toBeTruthy();
+		const discard = within(getPanel(board, 1)).getByRole("button", { name: "Discard" });
+		expect(discard.getAttribute("data-variant")).toBe("dangerQuiet");
 	});
 
-	it("closes with the Close button", async () => {
+	it.each(["panel", "tile"] as const)(
+		"asks before discarding from the %s, and keeps the order when the player says no",
+		async (from) => {
+			const { user, board, confirm } = await askToDiscardThird(from);
+			await user.click(within(confirm).getByRole("button", { name: "Keep it" }));
+
+			expect(screen.queryByRole("dialog", { name: "Discard order 3?" })).toBeNull();
+			expect(state().pending).toEqual([]);
+			expect(getTile(board, 3).getAttribute("aria-label")).toBe("Order 3: wheat");
+		},
+	);
+
+	it.each(["panel", "tile"] as const)(
+		"discards from the %s on confirm: the panel shows the refill, and the clock refills it",
+		async (from) => {
+			const { user, board, confirm } = await askToDiscardThird(from);
+			await user.click(within(confirm).getByRole("button", { name: "Discard order" }));
+
+			expect(within(getPanel(board, 3)).getByText("New order in 5 min")).toBeTruthy();
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(
+					within(board).getByRole("heading", { name: "Order 3" }),
+				);
+			});
+			await act(() => vi.advanceTimersByTimeAsync(61_000));
+			expect(within(getPanel(board, 3)).getByText("New order in 3 min 59 s")).toBeTruthy();
+			await act(() => vi.advanceTimersByTimeAsync(239_000));
+			expect(within(getPanel(board, 3)).queryByText(/New order in/)).toBeNull();
+			expect(within(getPanel(board, 3)).getByRole("button", { name: "Deliver" })).toBeTruthy();
+		},
+	);
+
+	it("closes with its close button", async () => {
 		const user = await setup();
 		const board = await openBoard(user);
 
 		await user.click(within(board).getByRole("button", { name: "Close Orders" }));
 
 		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
-	});
-
-	it("makes Deliver primary only on an order the farm can deliver (the One Red Rule)", async () => {
-		const user = await setup();
-		const board = await openBoard(user);
-		const readVariant = (number: number) =>
-			within(getSlot(board, number))
-				.getByRole("button", { name: "Deliver" })
-				.getAttribute("data-variant");
-
-		expect(readVariant(1)).toBe("primary");
-		await user.click(within(board).getByRole("button", { name: /^Order 3:/ }));
-		expect(readVariant(3)).toBe("secondary");
 	});
 });
