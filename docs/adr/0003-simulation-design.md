@@ -33,6 +33,7 @@ function createSim(content: Content): {
 	newFarm(farmId: string): FarmState;
 	apply(state: FarmState, action: Action, at: number): ApplyResult;
 	advance(state: FarmState, to: number): FarmState;
+	summarize(state: FarmState, to: number): { state: FarmState; summary: AwaySummary }; // section 19
 };
 
 function stateHash(value: unknown): string; // 64 lowercase hex digits; the same for every content
@@ -715,6 +716,25 @@ Alternatives considered:
 - One `Catalogue` type shared by `FacilityRules` and `PenRules`: couples their rule shapes, which
   share only an `id`.
 
+## 19. The away summary (#863)
+
+`summarize(state, to)` advances as `advance` does and returns the farm with an `AwaySummary`
+(MUST-07.3): counts per good made (finished jobs' outputs and animals' products; a ripened crop's
+yield is drawn at harvest, MUST-01.3, so it is only in the timeline) and a timeline of the automated
+steps that changed the farm, each with its server time. `advanceFarm` takes an optional
+`StepObserver`, called with the farm before and after each step it runs, and `summary/` describes
+each step from that pair. The summary is read from the loop `advance` runs, so it follows
+MUST-10.6's order, the client and the server read the same one, and its farm is `advance`'s.
+
+Pattern: Observer on the step loop, a read-only projection of the run; one describer per step kind
+in a table checked against `StepKind`.
+
+Alternatives considered:
+
+- Steps that return what they did: every `StepSource.run` changes signature for a read-only concern.
+- Diffing the farm before and after the whole advance: it loses times and order, and a Collector's
+  moves are gone once a Loop refills the slot.
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no
@@ -748,6 +768,7 @@ action behind it. Code and tickets say _automated step_, never "event", "tick" o
 | Discriminated union per slot, stored end time | the order board | Each slot is open or refilling at a time fixed when it emptied (section 15). |
 | Seeded draw from a pool filtered first | drawing an order | MUST-04.3 holds at every draw in a fixed number of draws (section 15). |
 | Notification, table-driven validation | `checkContent` | Every broken rule comes back as data in one run, and each rule is one function a test can break alone (section 17). |
+| Observer on the step loop | `advanceFarm`'s `StepObserver`, `summary/` | The away summary is read from the steps `advance` runs, in their order, without changing any step source (section 19). |
 
 ## Consequences
 
