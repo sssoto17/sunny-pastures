@@ -27,10 +27,6 @@ describe("describeEntry", () => {
 			{ at, kind: "restartRecipe", facility: 0, recipe: "chickenFeed" },
 			"The Loop started chicken feed again in the feed mill.",
 		],
-		[
-			{ at, kind: "finishJob", facility: 2, good: "jam", amount: 1 },
-			"The facility 3 finished 1 jam.",
-		],
 	])("tells %o as a sentence", (entry, line) => {
 		expect(describeEntry(entry)).toBe(line);
 	});

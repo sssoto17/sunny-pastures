@@ -45,12 +45,11 @@ test.describe("the away summary", () => {
 		await expect(banner.getByRole("listitem")).toHaveText([
 			`${timeFormat.format(startedAt + recipeMs)} The feed mill finished 2 chicken feed.`,
 		]);
-		// It sits on the map, not over it as a pop-up, and fits the width (BASE-02).
+		// It sits under the HUD's card, not over the map as a pop-up, and fits the width (BASE-02).
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await expect(banner).toBeInViewport({ ratio: 1 });
 
-		// Reached by Tab and dismissed from the keyboard (BASE-03); no lot Tab reaches on the way is
-		// hidden under it (WCAG 2.4.11).
+		// Reached by Tab and dismissed (BASE-03); no lot on the way is hidden under it (WCAG 2.4.11).
 		const dismiss = banner.getByRole("button", { name: "Dismiss" });
 		for (let i = 0; i < 60 && !(await dismiss.evaluate((e) => e === document.activeElement)); i++) {
 			await page.keyboard.press("Tab");
