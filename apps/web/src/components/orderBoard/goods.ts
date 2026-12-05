@@ -84,7 +84,8 @@ function isNamed(good: string): good is keyof typeof goodNames {
 	return Object.hasOwn(goodNames, good);
 }
 
-function joinWords(words: readonly string[]): string {
+/** Words joined as a sentence lists them: "a, b and c". */
+export function joinWords(words: readonly string[]): string {
 	if (words.length <= 1) return words.join("");
 
 	return `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
