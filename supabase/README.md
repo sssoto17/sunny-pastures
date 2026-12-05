@@ -56,11 +56,12 @@ custom migration: `pnpm db:generate --custom --name <name>`, then write the SQL.
 Tests that need the stack are `*.db.test.ts` files, Vitest's `db` project (vitest.config.mts; #382,
 ADR-0007 section 6): grants, RLS, the transaction round trip, real anonymous sign-ups. `pnpm test`
 runs them with the `unit` project in one coverage run, and `pnpm test --project db` runs them alone.
-They need `pnpm db:start`, `pnpm db:reset` and `pnpm db:env` first. With no stack, the project's
-global setup fails the run and says so; a `db` test never skips. Each test makes its own player with
-`createPlayer` (`apps/web/src/server/db/tests/stack.ts`), so nothing is truncated. `ci / test`
-starts a stack (`.github/actions/supabase-stack`) when a PR touches `apps/web/src/server/`,
-`supabase/`, that action or `vitest.config.mts`, and on every push to `main`; other PRs run
+They need `pnpm db:start` first, and `pnpm db:env` once per worktree; `pnpm db:reset` is optional,
+for a new migration (#895). With no stack, the project's global setup fails the run and says so; a
+`db` test never skips. Each test makes its own player with `createPlayer`
+(`apps/web/src/server/db/tests/stack.ts`), so nothing is truncated. `ci / test` starts a stack
+(`.github/actions/supabase-stack`) when a PR touches `apps/web/src/server/`, `supabase/`, that
+action or `vitest.config.mts`, and on every push to `main`; other PRs run
 `--project unit --project ui`.
 
 **Without Docker** (a cloud lane, say), there is no stack, so `pnpm test` and `pnpm check:task` fail
