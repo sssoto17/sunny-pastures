@@ -32,9 +32,12 @@ export interface GameProps {
 
 /** The loading and error states sit in the middle of the tablecloth, before the board is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
-/** The reconnecting notice: a card at the top, clear of the HUD's corners and the toasts below. */
+/**
+ * The reconnecting notice: a card in the bottom-left corner, level with the map controls' tray in
+ * the other (map/index.tsx), so it covers neither the HUD's coins at 360 px nor the toasts.
+ */
 const reconnectingClass =
-	"fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-60 -translate-x-1/2 rounded-full border border-transparent bg-card px-4 py-2 font-bold text-ink shadow-raised forced-colors:border-[CanvasText]";
+	"fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-60 rounded-full border border-transparent bg-card px-4 py-2 font-bold text-ink shadow-raised forced-colors:border-[CanvasText]";
 
 export default function Game({ store }: GameProps) {
 	const [farmStore] = useState(() => store ?? createBrowserStore());

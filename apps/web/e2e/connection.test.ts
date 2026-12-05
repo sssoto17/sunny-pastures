@@ -1,0 +1,113 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The connection specs (#868; MUST-12.5, MUST-12.6): a lost connection shows "Reconnecting…" and
+// blocks new actions until the same key gets its answer, and two tabs on one farm each show the
+// server's farm after their next answer. Both run in the six engine projects, each test with a
+// fresh browser context, so a new anonymous player and farm (e2e/farm.test.ts).
+
+// A new farm starts with 50 coins, and a wheat seed costs 2 (sliceContent).
+const startCoins = 50;
+const seedPrice = 2;
+
+test.describe("the connection", () => {
+	test("shows Reconnecting… and blocks actions while it is lost, then lands the action once", async ({
+		page,
+		context,
+	}) => {
+		const keys: string[] = [];
+		let isOffline = false;
+		await page.route(
+			(url) => url.pathname === "/api/farm/actions",
+			async (route) => {
+				keys.push((await route.request().headerValue("idempotency-key")) ?? "");
+				if (keys.length === 1) {
+					// The first send reaches the server, then the network drops before its answer.
+					await route.fetch();
+					isOffline = true;
+					await context.setOffline(true);
+					await route.abort("internetdisconnected");
+					return;
+				}
+
+				if (isOffline) await route.abort("internetdisconnected");
+				else await route.continue();
+			},
+		);
+		await page.goto("/");
+
+		await plantWheat(page, 6);
+		const status = page.getByRole("status");
+		await expect(status).toHaveText("Reconnecting…");
+		// The client gives up after 3 retries, 1 s apart (ADR-0010, section 5), so the checks
+		// while offline stay short.
+		const other = await openPlot(page, 5);
+		await expect(other.getByRole("button", { name: "Plant wheat" })).toBeDisabled();
+
+		isOffline = false;
+		await context.setOffline(false);
+		await expect(status).toHaveText("");
+		await expect(other.getByRole("button", { name: "Plant wheat" })).toBeEnabled();
+		expect(keys.length).toBeGreaterThan(1);
+		expect(new Set(keys).size).toBe(1);
+
+		// The server's farm holds the planting once: one seed paid, Plot 6 growing.
+		await page.reload();
+		await expect(page.getByText(`${String(startCoins - seedPrice)} coins`)).toBeVisible();
+		await expect(page.getByRole("button", { name: "Plot 6: wheat, growing" })).toBeVisible();
+	});
+
+	test("two pages on one farm each show the server's farm after their next answer", async ({
+		context,
+	}) => {
+		// The session lives in the context's `localStorage`, so the second page opens the same farm
+		// once the first has signed in.
+		const first = await context.newPage();
+		await first.goto("/");
+		await expect(first.getByRole("button", { name: "Plot 6: empty" })).toBeVisible();
+		const second = await context.newPage();
+		await second.goto("/");
+		await expect(second.getByRole("button", { name: "Plot 5: empty" })).toBeVisible();
+
+		await plantWheatAnswered(first, 6);
+		await plantWheatAnswered(second, 5);
+		// The second page's answer is the server's farm, which holds the first page's planting.
+		await expect(second.getByRole("button", { name: "Plot 6: wheat, growing" })).toBeVisible();
+		await expect(second.getByText(`${String(startCoins - 2 * seedPrice)} coins`)).toBeVisible();
+
+		await plantWheatAnswered(first, 4);
+		await expect(first.getByRole("button", { name: "Plot 5: wheat, growing" })).toBeVisible();
+		await expect(first.getByText(`${String(startCoins - 3 * seedPrice)} coins`)).toBeVisible();
+	});
+});
+
+/**
+ * Opens Plot `n`'s popover with the keyboard: a tap on a lot's middle can land on the lot in front
+ * of it (e2e/farm.test.ts), so the lot is focused instead.
+ */
+async function openPlot(page: Page, n: number) {
+	const label = `Plot ${String(n)}`;
+	await page.getByRole("button", { name: `${label}: empty` }).focus();
+	await page.keyboard.press("Enter");
+	const dialog = page.getByRole("dialog", { name: label });
+	await expect(dialog).toBeVisible();
+	return dialog;
+}
+
+/** Plants wheat on empty Plot `n` from its popover; the prediction shows before any answer. */
+async function plantWheat(page: Page, n: number): Promise<void> {
+	const dialog = await openPlot(page, n);
+	await dialog.getByRole("button", { name: "Plant wheat" }).press("Enter");
+	await expect(dialog.getByText("Wheat is growing", { exact: false })).toBeVisible();
+	await page.keyboard.press("Escape");
+}
+
+/** `plantWheat`, then waits for the server's answer to it. */
+async function plantWheatAnswered(page: Page, n: number): Promise<void> {
+	const answered = page.waitForResponse((response) => isActionUrl(response.url()));
+	await plantWheat(page, n);
+	await answered;
+}
+
+function isActionUrl(url: string): boolean {
+	return new URL(url).pathname === "/api/farm/actions";
+}
