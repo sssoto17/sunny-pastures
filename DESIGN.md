@@ -208,9 +208,12 @@ applies. Label sits off the ratio, at 14 px, for dense secondary text.
 
 The map fills the viewport and the interface floats over it (#612):
 
-- **HUD:** the player's own board, a linen Panel across the top of a phone and 20 rem wide in the
-  top left corner from 640 px. It holds the coins, the Level meter, the silo and barn meters side by
-  side, and a row with the Storage and Orders buttons.
+- **HUD:** the player's own board along the top edge (#907). The Level and the coins are meters of
+  their own: linen pills with a round piece over the left end, a hedge-green Level token with the XP
+  bar and `n / m XP` beside it, and a drawn gold coin with the total. On a phone they share the top
+  row over a linen Panel across the screen; from 640 px the Level sits over the Panel, 20 rem wide
+  in the top left corner, and the coins in the top right. The Panel holds the silo and barn meters
+  side by side and a row with the Storage and Orders buttons.
 - **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
   clear of the home bar (`env(safe-area-inset-bottom)`).
 - **Toasts:** bottom centre, 4.25 rem above where the map controls' tray sits
