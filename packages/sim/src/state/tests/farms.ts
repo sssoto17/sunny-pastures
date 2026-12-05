@@ -98,8 +98,9 @@ const giftGoods = fc.array(
 /**
  * Plant, harvest, buy, start jobs, buy tiers, collect and buy add-ons, on plots and facilities in
  * and out of range, mostly wheat, sometimes a crop not in content; buy, feed, collect from and
- * upgrade pens in and out of range (#862); deliver and discard orders in slots in and out of range; send and claim
- * gifts. A generated buy rarely names the next plot, so it mostly reaches the refusals.
+ * upgrade pens in and out of range (#862); deliver and discard orders in slots in and out of range;
+ * send and claim gifts. A generated buy rarely names the next plot, so it mostly reaches the
+ * refusals.
  */
 const action: fc.Arbitrary<Action> = fc.oneof(
 	fc.record({
@@ -265,11 +266,10 @@ const makeFeed = (wait: number): TimedAction[] => [
  * Keeping chickens: buy the feed mill and the pen, make feed, feed once per chicken and once more
  * for the trough, then make feed again before collecting the eggs, so the barn is often too full
  * for them; upgrade the trough and add an animal while chickens lay, then feed and collect again
- * (MUST-06.3, 06.7; #862). Chickens lay, eat the next portion at the time they
- * lay, fill the barn and, with test content's egg XP, cross Levels (MUST-02, 05.4, 14.4). Refused
- * and skipped while the mill or pen is locked or unaffordable, the silo lacks wheat, the trough is
- * full or the barn has no feed or no room, and an upgrade while it is locked, unaffordable or at its
- * maximum.
+ * (MUST-06.3, 06.7; #862). Chickens lay, eat the next portion at the time they lay, fill the barn
+ * and, with test content's egg XP, cross Levels (MUST-02, 05.4, 14.4). Refused and skipped while
+ * the mill or pen is locked or unaffordable, the silo lacks wheat, the trough is full or the barn
+ * has no feed or no room, and an upgrade while it is locked, unaffordable or at its maximum.
  */
 const keepChickens = fc
 	.tuple(delay, delay, delay)

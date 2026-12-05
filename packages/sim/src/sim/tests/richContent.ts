@@ -7,8 +7,9 @@ export const richJobXp = 51;
 export const richFeedSeconds = 61;
 
 /**
- * Test content with the current rules version's Level table, plot prices and pen upgrades (#862), but room and coins to reach every
- * Level and plot: wheat isn't sold yet (#87), so the slice's silo keeps a farm near Level 2.
+ * Test content with the current rules version's Level table, plot prices and pen upgrades (#862),
+ * but room and coins to reach every Level and plot: wheat isn't sold yet (#87), so the slice's silo
+ * keeps a farm near Level 2.
  * 9 XP a harvest keeps a farm that has bought a facility below Level 5 for a while, so collects
  * reach Levels (#85: at 31 a harvest, one tending reached Level 5 before any collect), and 51 XP
  * a collect from 18 or 27 XP crosses Levels 3 and 4 in one gain. A small barn fills after a few
