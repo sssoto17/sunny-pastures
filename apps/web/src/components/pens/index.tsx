@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import { createSim, sliceContent, type Action, type OwnedPen } from "@sunny-pastures/sim";
+import { createSim, currentContent, type Action, type OwnedPen } from "@sunny-pastures/sim";
 
 import { selectIsReconnecting, selectPen, type FarmStore } from "@/client/store";
 import { Button, Meter, Popover } from "@/components/ui";
@@ -31,8 +31,8 @@ export interface PenPopoverProps {
 	readonly trigger: ReactElement;
 }
 
-// The client's rules are `sliceContent` (the store's `rulesVersion`), so the dry run uses them too.
-const sim = createSim(sliceContent);
+// The client's rules are `currentContent` (the store's `rulesVersion`), so the dry run uses them too.
+const sim = createSim(currentContent);
 
 export function PenPopover({ store, index, label, trigger }: PenPopoverProps) {
 	const pen = useStore(store, selectPen(index));
@@ -56,7 +56,7 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	const farm = useStore(store, (s) => s.predicted);
 	const now = useStore(store, (s) => s.now);
 	const isReconnecting = useStore(store, selectIsReconnecting);
-	const rule = sliceContent.pens[index];
+	const rule = currentContent.pens[index];
 	if (farm === null || rule === undefined) return null;
 
 	const handleAct = (action: Action) => {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import { createSim, sliceContent, type Action, type FarmState } from "@sunny-pastures/sim";
+import { createSim, currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
 import { selectIsReconnecting, selectPlot, type FarmStore } from "@/client/store";
 import { Button, focusTargetClass, Popover } from "@/components/ui";
@@ -59,9 +59,9 @@ export function formatTimeLeft(ms: number): string {
 		.join(" ");
 }
 
-// The client's rules are `sliceContent` (the store's `rulesVersion`), so the dry run uses them too.
-const sim = createSim(sliceContent);
-const crops = Object.entries(sliceContent.crops).map(([id, crop]) => ({
+// The client's rules are `currentContent` (the store's `rulesVersion`), so the dry run uses them too.
+const sim = createSim(currentContent);
+const crops = Object.entries(currentContent.crops).map(([id, crop]) => ({
 	id,
 	price: crop.seedPrice,
 }));

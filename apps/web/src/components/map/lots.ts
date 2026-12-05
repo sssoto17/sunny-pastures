@@ -1,4 +1,4 @@
-import { sliceContent, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 
@@ -27,7 +27,7 @@ export interface Lot extends LotPlace {
 
 /**
  * The 6 starting plots in two rows of three, with the chicken pen, the feed mill and the bakery
- * in a column beside them (the slice's content, `sliceContent`).
+ * in a column beside them (the current content, `currentContent`).
  */
 export const lots = [
 	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0 },
@@ -101,7 +101,7 @@ function describeCue(lot: Lot, farm: FarmState): string | null {
 		const waiting = farm.pens[lot.index]?.products ?? 0;
 		if (waiting === 0) return null;
 
-		const product = sliceContent.pens[lot.index]?.product ?? "";
+		const product = currentContent.pens[lot.index]?.product ?? "";
 		return `${String(waiting)} ${nameGood(product, waiting)} waiting`;
 	}
 

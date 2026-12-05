@@ -1,5 +1,5 @@
 import {
-	sliceContent,
+	currentContent,
 	type Action,
 	type Job,
 	type OwnedFacility,
@@ -73,7 +73,7 @@ export function FacilityQueue({
 
 /** The queue's slots at the facility's tier now (MUST-03.5); tier 1 comes with the facility. */
 function findSlots(index: number, facility: OwnedFacility): number {
-	const content = sliceContent.facilities[index];
+	const content = currentContent.facilities[index];
 	if (content === undefined) return facility.jobs.length;
 
 	return facility.tier <= 1 ? content.slots : (content.tiers[facility.tier - 2]?.slots ?? 0);
@@ -82,7 +82,7 @@ function findSlots(index: number, facility: OwnedFacility): number {
 /** A job's line: what it makes and its state; a running one lists the time left from `now`. */
 function describeJob(job: Job, before: Job | undefined, index: number, now: number): string {
 	const recipes: Readonly<Record<string, Recipe | undefined>> | undefined =
-		sliceContent.facilities[index]?.recipes;
+		currentContent.facilities[index]?.recipes;
 	const output = recipes?.[job.recipe]?.output;
 	const name = output === undefined ? job.recipe : nameGood(output.good, output.amount);
 	if (job.status === "done") return `${name}, done`;

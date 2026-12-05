@@ -1,4 +1,4 @@
-import { sliceContent, type GoodCount, type Order, type OrderSlot } from "@sunny-pastures/sim";
+import { currentContent, type GoodCount, type Order, type OrderSlot } from "@sunny-pastures/sim";
 
 import type { FarmStorage } from "@/client/store";
 
@@ -16,7 +16,7 @@ export interface GoodNeed extends GoodCount {
  */
 export function listNeeds(order: Pick<Order, "goods">, storage: FarmStorage): readonly GoodNeed[] {
 	return order.goods.map((good) => {
-		const store = Object.hasOwn(sliceContent.crops, good.good) ? storage.silo : storage.barn;
+		const store = Object.hasOwn(currentContent.crops, good.good) ? storage.silo : storage.barn;
 		return { ...good, have: store.goods[good.good] ?? 0 };
 	});
 }
@@ -69,7 +69,7 @@ export function formatTimeLeft(at: number, now: number): string {
 	return shown.length === 0 ? "0 s" : shown.join(" ");
 }
 
-/** The slice's goods (`sliceContent`); content holds ids only, so the names live with the copy. */
+/** The current content's goods (`currentContent`); content holds ids only, so the names live with the copy. */
 const goodNames = {
 	wheat: { one: "wheat", other: "wheat" },
 	chickenFeed: { one: "chicken feed", other: "chicken feed" },
