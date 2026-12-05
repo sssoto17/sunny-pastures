@@ -113,7 +113,11 @@ the runtime and go ahead either way, as the build tickets under #58.
   `.github/scripts/factory-route.mjs`: a pure `route({ mode, labels, paths })` (a lookup table,
   rather than a rules engine or a model), and a CLI whose `done <step>` records a step at `HEAD` in
   the git folder (`factory-route.json`). The Stop hook (section 7) routes the branch's own diff
-  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip.
+  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip. A route whose
+  steps hold `playwright` or `screenshot` holds `db:start` too, before them, in every mode: the
+  browser steps run against `next start` on the local stack (#820, after a UI revise run stopped at
+  `playwright` with no stack). One rule over the steps, not an edit to the UI row alone, so any row
+  that adds a browser step gets the stack.
 - **Issue mode, triage (D3):** only an issue whose decisions are made enters. First the labels: the
   issue is open, at `factory:working` (the sweep's claim, section 1) or `factory:ready` (a manual
   fire), with no `blocked:*` label; any other state stops the run with nothing written (#775). An
@@ -153,7 +157,7 @@ the runtime and go ahead either way, as the build tickets under #58.
 | any code | `check:fast`, `test:related` | code-reviewer |
 | docs only | `format:md` | code-reviewer |
 | `packages/sim/**` | `check:task` | + test-engineer |
-| UI | + Playwright Chromium, a screenshot as visual proof | + accessibility-auditor, web-performance-auditor |
+| UI | + `db:start`, Playwright Chromium, a screenshot as visual proof | + accessibility-auditor, web-performance-auditor |
 | server, db, api, `supabase/` | + `db:start`, `db:check`, `test:acceptance` (read-only) | + security-auditor, test-engineer |
 | `.github/**`, `scripts/**` | + workflow lint, `.github/scripts/tests` | + security-auditor |
 
@@ -184,6 +188,19 @@ the runtime and go ahead either way, as the build tickets under #58.
 
 - Every run writes a `Report` block in the plan comment: mode, route, steps, added steps, rounds,
   caps, denials with their reasons, stop reason, wall time.
+- **A PR run's stop is said on the PR (#820).** A revise or conflict run ends a stop with
+  `finish.sh stop --reason-file <file> --pr <N>`, which posts `FACTORY stopped: <reason>` on the PR
+  as one plain comment and records it in the issue's plan comment under `**Last stop**`
+  (`plan-comment.sh --stop`, which keeps the plan and its Report). Both quote the reason as text in
+  a fence, cut at 500 characters, with secret-shaped text masked (the patterns are in `finish.sh`'s
+  header). A revise or conflict push that fails every try posts its stop the same way. When the
+  sweep's loop guard then skips the PR ("a run was claimed on #<n> … after its head"), its line says
+  where the stop is, that PR comment, rather than quoting it: the sweep's gather reads labels,
+  commits and reviews, never comments. Pattern: the stop rides the one exit every run already takes
+  (`finish.sh`), as the push and the PR do. Alternatives considered: the gather reading each factory
+  PR's newest stop comment for the line (one more read per PR on every sweep, and an author check on
+  a public repo's comments, for text the admin reaches from the PR anyway); a label per stop (a
+  label carries no reason).
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
 - The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`

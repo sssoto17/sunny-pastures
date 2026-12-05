@@ -27,7 +27,8 @@
 //    a lane or the admin pushed a fix to. The loop guard, stateless like the rest: the sweep's
 //    own claim is the record: a PR whose issue was last claimed (factory:working) after its head
 //    commit, or with no open labelled issue to claim, or no head date, is skipped, and the SWEEP
-//    line says why; the rounds limit is the routine's (D7);
+//    line says why (for a claimed run, where its recorded stop is: the PR's comment, #820); the
+//    rounds limit is the routine's (D7);
 // 5. backpressure on the review queue: as many open factory PRs (drafts included) as the cap, or
 //    more, fires no new issue. A PR that merges or closes lowers the count, and the next sweep
 //    goes on. A factory PR, the same marker as 4 widened to mixed commits (#657): opened by
@@ -341,8 +342,13 @@ function routineRun(pr, mode, issues, states) {
 	const pushed = Date.parse(pr.head_date ?? "");
 	if (Number.isNaN(pushed)) return { why: "its head's date wasn't read" };
 	const since = issues.find((i) => i.number === n && !i.pull_request)?.working_since;
+	// The sweep reads no comments, so the line names where a stopped run's reason is rather than
+	// quoting it: `finish.sh stop --pr` posts it on the PR (#820; ADR-0012, section 5).
 	if (since && Date.parse(since) >= pushed) {
-		return { why: `a run was claimed on #${n} at ${since}, after its head ${short(head)}` };
+		const stop = `its stop, if it recorded one, is PR #${pr.number}'s newest \`FACTORY stopped\` comment`;
+		return {
+			why: `a run was claimed on #${n} at ${since}, after its head ${short(head)}; ${stop}`,
+		};
 	}
 	return { fix: { pr: pr.number, head, mode } };
 }
