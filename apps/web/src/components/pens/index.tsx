@@ -6,7 +6,7 @@ import type { StoreApi } from "zustand/vanilla";
 
 import { createSim, sliceContent, type Action, type OwnedPen } from "@sunny-pastures/sim";
 
-import { selectPen, type FarmStore } from "@/client/store";
+import { selectIsReconnecting, selectPen, type FarmStore } from "@/client/store";
 import { Button, Meter, Popover } from "@/components/ui";
 
 import { formatTimeLeft } from "../orderBoard";
@@ -55,6 +55,7 @@ interface PenStatusProps {
 function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	const farm = useStore(store, (s) => s.predicted);
 	const now = useStore(store, (s) => s.now);
+	const isReconnecting = useStore(store, selectIsReconnecting);
 	const rule = sliceContent.pens[index];
 	if (farm === null || rule === undefined) return null;
 
@@ -93,7 +94,7 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 			<div className="flex flex-wrap gap-2">
 				<Button
 					variant={isFeedNext ? "primary" : "secondary"}
-					isDisabled={!feedTried.ok}
+					isDisabled={!feedTried.ok || isReconnecting}
 					onPress={() => {
 						handleAct(feedAction);
 					}}
@@ -102,7 +103,7 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 				</Button>
 				<Button
 					variant={collectTried.ok ? "primary" : "secondary"}
-					isDisabled={!collectTried.ok}
+					isDisabled={!collectTried.ok || isReconnecting}
 					onPress={() => {
 						handleAct(collectAction);
 					}}

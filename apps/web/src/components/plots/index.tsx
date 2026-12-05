@@ -6,7 +6,7 @@ import type { StoreApi } from "zustand/vanilla";
 
 import { createSim, sliceContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
-import { selectPlot, type FarmStore } from "@/client/store";
+import { selectIsReconnecting, selectPlot, type FarmStore } from "@/client/store";
 import { Button, focusTargetClass, Popover } from "@/components/ui";
 
 /**
@@ -73,6 +73,7 @@ function PlotStatus({ store, index, label }: PlotStatusProps) {
 	const plot = useStore(store, selectPlot(index));
 	const farm = useStore(store, (s) => s.predicted);
 	const now = useStore(store, (s) => s.now);
+	const isReconnecting = useStore(store, selectIsReconnecting);
 	const [hasActed, setHasActed] = useState(false);
 	const statusRef = useRef<HTMLParagraphElement>(null);
 	const status = plot?.status ?? null;
@@ -107,6 +108,7 @@ function PlotStatus({ store, index, label }: PlotStatusProps) {
 							price={price}
 							farm={farm}
 							index={index}
+							isReconnecting={isReconnecting}
 							onAct={handleAct}
 						/>
 					))}
@@ -125,6 +127,7 @@ function PlotStatus({ store, index, label }: PlotStatusProps) {
 			{renderStatus(`${crop} is ready.`)}
 			<Button
 				variant="primary"
+				isDisabled={isReconnecting}
 				onPress={() => {
 					handleAct({ type: "harvest", plot: index });
 				}}
@@ -141,11 +144,12 @@ interface CropOptionProps {
 	readonly price: number;
 	readonly farm: FarmState;
 	readonly index: number;
+	readonly isReconnecting: boolean;
 	readonly onAct: (action: Action) => void;
 }
 
 /** One crop to plant: its seed price and Plant button, disabled with the sim's reason. */
-function CropOption({ id, price, farm, index, onAct }: CropOptionProps) {
+function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptionProps) {
 	const action: Action = { type: "plant", plot: index, crop: id };
 	const tried = sim.apply(farm, action, farm.time);
 	return (
@@ -155,7 +159,7 @@ function CropOption({ id, price, farm, index, onAct }: CropOptionProps) {
 			</span>
 			{/* A choice among crops, not the one next action, so it isn't barn red (One Red Rule). */}
 			<Button
-				isDisabled={!tried.ok}
+				isDisabled={!tried.ok || isReconnecting}
 				onPress={() => {
 					onAct(action);
 				}}

@@ -209,6 +209,9 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 // SELECTORS: what the screens read, from the predicted farm. Each returns a value already in the
 // state, or one memoized per farm, so a subscriber re-renders only when its slice changes.
 
+/** True while the game reconnects: every action button is off meanwhile (MUST-12.5). */
+export const selectIsReconnecting = (store: FarmStore): boolean => store.isReconnecting;
+
 export const selectCoins = (store: FarmStore): number | null => store.predicted?.coins ?? null;
 
 /** The Level from 1, derived from XP through the Level table (MUST-05.3). */

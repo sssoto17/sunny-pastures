@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -97,6 +97,33 @@ describe("PlotPopover", () => {
 		expect(screen.getByRole("button", { name: "Plot 2: empty" })).toBeTruthy();
 		// The HUD is the one reader of `lastRefusal` (#600): it shows the reason as a toast.
 		expect(screen.getByRole("alert").textContent).toBe("The server said refused.");
+	});
+
+	it("announces Reconnecting… and disables Plant while a lost connection retries (MUST-12.5)", async () => {
+		const { user, envelope } = await renderFarm();
+		expect(screen.getByRole("status").textContent).toBe("");
+		const dialog = await openPlot(user, 1);
+		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
+		// The farm clock is fake, but the retry's wait is a real timer: 1 ms here.
+		await act(() => harness.fake.sends[0]?.answer(failure("network", 1)));
+
+		expect(screen.getByRole("status").textContent).toBe("Reconnecting…");
+		await user.keyboard("{Escape}");
+		const other = await openPlot(user, 2);
+		expect(
+			within(other).getByRole("button", { name: "Plant wheat" }).hasAttribute("disabled"),
+		).toBe(true);
+
+		await waitFor(() => {
+			expect(harness.fake.sends).toHaveLength(2);
+		});
+		const plant = { type: "plant", plot: 0, crop: "wheat" } as const;
+		await act(() => harness.fake.sends[1]?.answer(accept(envelope, plant, start)));
+		expect(screen.getByRole("status").textContent).toBe("");
+		expect(
+			within(other).getByRole("button", { name: "Plant wheat" }).hasAttribute("disabled"),
+		).toBe(false);
+		await user.keyboard("{Escape}");
 	});
 
 	it("disables a crop the farm can't afford, says why, and never sends it", async () => {

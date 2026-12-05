@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
@@ -8,7 +9,7 @@ import type { Action } from "@sunny-pastures/sim";
 
 import { createApi } from "@/client/api";
 import { getBrowserSession } from "@/client/session";
-import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
+import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
 import { Button, Panel, ToastRegion } from "@/components/ui";
 
 import { FacilityPopover } from "../facilities";
@@ -31,6 +32,9 @@ export interface GameProps {
 
 /** The loading and error states sit in the middle of the tablecloth, before the board is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
+/** The reconnecting notice: a card at the top, clear of the HUD's corners and the toasts below. */
+const reconnectingClass =
+	"fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-60 -translate-x-1/2 rounded-full border border-transparent bg-card px-4 py-2 font-bold text-ink shadow-raised forced-colors:border-[CanvasText]";
 
 export default function Game({ store }: GameProps) {
 	const [farmStore] = useState(() => store ?? createBrowserStore());
@@ -38,6 +42,7 @@ export default function Game({ store }: GameProps) {
 	const error = useStore(farmStore, (s) => s.error);
 	const predicted = useStore(farmStore, (s) => s.predicted);
 	const level = useStore(farmStore, selectLevel);
+	const isReconnecting = useStore(farmStore, selectIsReconnecting);
 
 	useEffect(() => {
 		void farmStore.getState().load();
@@ -83,6 +88,7 @@ export default function Game({ store }: GameProps) {
 			<FarmMap
 				farm={predicted}
 				level={level}
+				canAct={!isReconnecting}
 				onBuy={handleBuy}
 				renderLot={(lot, button) => {
 					if (lot.kind === "plot") {
@@ -109,6 +115,20 @@ export default function Game({ store }: GameProps) {
 			/>
 			<Hud store={farmStore} actions={<OrderBoard store={farmStore} />} />
 			<ToastRegion />
+			{/* Always in the page, so a screen reader hears the text arrive (MUST-12.5, BASE-03). React
+			    Aria hides what is outside an open popover from assistive tech; its top-layer mark,
+			    which its toast region carries too, keeps this live region heard. On the body, beside
+			    the toasts, so the rest of the game is hidden as one. */}
+			{createPortal(
+				<p
+					role="status"
+					data-react-aria-top-layer="true"
+					className={isReconnecting ? reconnectingClass : undefined}
+				>
+					{isReconnecting ? "Reconnecting…" : ""}
+				</p>,
+				document.body,
+			)}{" "}
 			<LevelUp store={farmStore} />
 		</>
 	);
