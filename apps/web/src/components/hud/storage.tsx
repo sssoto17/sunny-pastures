@@ -45,6 +45,7 @@ export function StorageButton({ storage }: StorageProps) {
 			/>
 			<TabbedDialog
 				title="Storage"
+				tabsLabel="Stores"
 				defaultTab="barn"
 				isOpen={isOpen}
 				onOpenChange={setIsOpen}

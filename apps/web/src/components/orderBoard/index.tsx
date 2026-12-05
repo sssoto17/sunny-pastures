@@ -16,10 +16,10 @@ export { formatTimeLeft, joinWords, listNeeds, nameGood } from "./goods";
 
 /**
  * The order board (MUST-04; ADR-0010): an "Orders" HUD tile (#911), its badge counting the orders
- * the farm can deliver, that opens the board as a dialog with one entry per slot. It reads the predicted farm
- * through the store's selectors and sends `deliver` and `discard` through `act`, so the board
- * changes at once and rolls back if the server refuses (MUST-12). The HUD (#600) hosts the button
- * once it lands; until then the game mounts it.
+ * the farm can deliver, that opens the board as a dialog with one entry per slot. It reads the
+ * predicted farm through the store's selectors and sends `deliver` and `discard` through `act`, so
+ * the board changes at once and rolls back if the server refuses (MUST-12). The HUD (#600) hosts
+ * the button once it lands; until then the game mounts it.
  */
 export interface OrderBoardProps {
 	readonly store: StoreApi<FarmStore>;

@@ -330,6 +330,8 @@ export interface DialogTab {
 export interface TabbedDialogProps {
 	/** The dialog's accessible name; it has no visible heading, the tabs are its title. */
 	title: string;
+	/** The tab list's name, apart from the dialog's so it isn't said twice ("Stores"). */
+	tabsLabel: string;
 	tabs: readonly DialogTab[];
 	/** The tab it opens on. */
 	defaultTab: string;
@@ -341,7 +343,14 @@ export interface TabbedDialogProps {
  * A modal of tabs (#911): folder tabs on the sheet's top edge and a visible close at the end of
  * their row. React Aria's Tabs give the arrow keys and the tab and panel roles.
  */
-export function TabbedDialog({ title, tabs, defaultTab, isOpen, onOpenChange }: TabbedDialogProps) {
+export function TabbedDialog({
+	title,
+	tabsLabel,
+	tabs,
+	defaultTab,
+	isOpen,
+	onOpenChange,
+}: TabbedDialogProps) {
 	return (
 		<ModalOverlay
 			isOpen={isOpen}
@@ -353,7 +362,7 @@ export function TabbedDialog({ title, tabs, defaultTab, isOpen, onOpenChange }: 
 				<AriaDialog aria-label={title} className={tabbedDialog.dialog}>
 					<Tabs defaultSelectedKey={defaultTab} className={tabbedDialog.tabs}>
 						<div className={tabbedDialog.bar}>
-							<TabList aria-label={title} className={tabbedDialog.list}>
+							<TabList aria-label={tabsLabel} className={tabbedDialog.list}>
 								{tabs.map((tab) => (
 									<Tab key={tab.id} id={tab.id} aria-label={tab.label} className={tabbedDialog.tab}>
 										{({ isSelected }) => (

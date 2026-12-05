@@ -272,19 +272,35 @@ describe("TabbedDialog", () => {
 
 	it("is a modal named by its title that opens on its default tab", () => {
 		render(
-			<TabbedDialog title="Storage" tabs={tabs} defaultTab="barn" isOpen onOpenChange={vi.fn()} />,
+			<TabbedDialog
+				title="Storage"
+				tabsLabel="Stores"
+				tabs={tabs}
+				defaultTab="barn"
+				isOpen
+				onOpenChange={vi.fn()}
+			/>,
 		);
 
 		const dialog = screen.getByRole("dialog", { name: "Storage" });
 		expect(dialog.querySelector("h2")).toBeNull();
 		expect(screen.getByRole("tab", { name: "Barn" }).getAttribute("aria-selected")).toBe("true");
 		expect(screen.getByRole("tabpanel").textContent).toBe("Eggs");
+		// Named apart from the dialog, so "Storage" isn't announced twice.
+		expect(screen.getByRole("tablist", { name: "Stores" })).toBeTruthy();
 	});
 
 	it("shows a tab's name only while it is selected", async () => {
 		const user = userEvent.setup();
 		render(
-			<TabbedDialog title="Storage" tabs={tabs} defaultTab="barn" isOpen onOpenChange={vi.fn()} />,
+			<TabbedDialog
+				title="Storage"
+				tabsLabel="Stores"
+				tabs={tabs}
+				defaultTab="barn"
+				isOpen
+				onOpenChange={vi.fn()}
+			/>,
 		);
 
 		expect(screen.getByRole("tab", { name: "Silo" }).textContent).toBe("");
@@ -302,6 +318,7 @@ describe("TabbedDialog", () => {
 		render(
 			<TabbedDialog
 				title="Storage"
+				tabsLabel="Stores"
 				tabs={tabs}
 				defaultTab="barn"
 				isOpen
