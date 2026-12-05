@@ -49,17 +49,24 @@ test.describe("the away summary", () => {
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await expect(banner).toBeInViewport({ ratio: 1 });
 
-		// Reached by Tab and dismissed (BASE-03); no lot on the way is hidden under it (WCAG 2.4.11).
+		// Reached by Tab from the map, past its lots, and dismissed (BASE-03); no lot on the way is
+		// hidden under it (WCAG 2.4.11).
 		const dismiss = banner.getByRole("button", { name: "Dismiss" });
-		for (let i = 0; i < 60 && !(await dismiss.evaluate((e) => e === document.activeElement)); i++) {
+		await page.getByRole("group", { name: "Farm map" }).focus();
+		let lots = 0;
+		for (let i = 0; i < 99 && !(await dismiss.evaluate((e) => e === document.activeElement)); i++) {
 			await page.keyboard.press("Tab");
-			const isHidden = await banner.evaluate((b) => {
-				const [f, r] = [document.activeElement?.getBoundingClientRect(), b.getBoundingClientRect()];
+			const focus = await banner.evaluate((b) => {
+				const a = document.activeElement;
+				const [f, r] = [a?.getBoundingClientRect(), b.getBoundingClientRect()];
 				const isInside = f && f.top >= r.top && f.bottom <= r.bottom && f.left >= r.left;
-				return !b.contains(document.activeElement) && isInside && f.right <= r.right;
+				const isHidden = !b.contains(a) && isInside && f.right <= r.right;
+				return { isLot: a?.querySelector("[data-lot-tile]") != null, isHidden };
 			});
-			expect(isHidden).toBe(false);
+			if (focus.isLot) lots++;
+			expect(focus.isHidden).toBe(false);
 		}
+		expect(lots).toBeGreaterThan(0);
 		await expect(dismiss).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(banner).toHaveCount(0);
