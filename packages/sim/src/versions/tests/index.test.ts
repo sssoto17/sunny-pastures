@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { checkContent } from "../../content/index.js";
 import {
 	createSim,
 	currentContent,
@@ -42,8 +43,14 @@ describe("registry", () => {
 	});
 
 	it("gives version 2 version 1's content with corn and cow feed added (#857)", () => {
+		expect(v2?.content).toBe(currentContent);
 		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
 		expect(v2?.content.start).toEqual(sliceContent.start);
+	});
+
+	// ADR-0006, "Consequences": #89's content check runs on every version, not only the current one.
+	it("holds every version's content to the content check", () => {
+		for (const { content } of listVersions(registry)) expect(checkContent(content)).toEqual([]);
 	});
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {

@@ -157,6 +157,16 @@ describe("R16 sliceRecipes", () => {
 			["sliceRecipes", "facilities[0].recipes"],
 		]);
 	});
+
+	// Version 1's case (#856): no order or recipe asks for cow feed, so only the unused corn fails.
+	it("asks for no cow feed from content that never names it (#857)", () => {
+		const content = draftSlice();
+		delete findFacility(content, "feedMill").recipes["cowFeed"];
+		content.orderGoods = content.orderGoods.filter(({ good }) => good !== "cowFeed");
+		findLevel(content, 3).orderGoods = ["bread", "corn"];
+
+		expect(listFailures(content)).toEqual([["goodUsed", "crops.corn"]]);
+	});
 });
 
 describe("R16 sliceRecipes, without a bakery", () => {

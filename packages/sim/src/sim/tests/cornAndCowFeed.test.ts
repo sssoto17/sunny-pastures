@@ -64,9 +64,12 @@ describe("making cow feed", () => {
 
 	it("takes 2 corn at tier 2 and puts 2 cow feed in the barn when collected (MUST-03.1, 03.4)", () => {
 		const started = expectAccepted(sim.apply(farmWithMill(2), startCowFeed, 0));
-		const farm = expectAccepted(
-			sim.apply(started, { type: "collect", facility: feedMill }, cowFeedMs),
-		);
+		const collect = { type: "collect", facility: feedMill } as const;
+		expect(sim.apply(started, collect, cowFeedMs - 1)).toEqual({
+			ok: false,
+			reason: "The feedMill has no finished job to collect.",
+		});
+		const farm = expectAccepted(sim.apply(started, collect, cowFeedMs));
 
 		expect(started.silo).toEqual({ corn: 1 });
 		expect(farm.barn).toEqual({ cowFeed: 2 });

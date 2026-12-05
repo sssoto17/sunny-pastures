@@ -53,6 +53,11 @@ describe("PlotPopover", () => {
 		expect(
 			within(dialog).getByRole("button", { name: "Plant corn" }).hasAttribute("disabled"),
 		).toBe(true);
+		expect(
+			within(dialog).getByText(
+				"The crop corn isn't unlocked: it unlocks at Level 3, and you're at Level 1.",
+			),
+		).toBeTruthy();
 		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
 
 		// The prediction shows at once, before the server answers (MUST-12).
