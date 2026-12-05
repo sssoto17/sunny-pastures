@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sliceContent, type Content } from "@sunny-pastures/sim";
@@ -6,6 +6,19 @@ import { sliceContent, type Content } from "@sunny-pastures/sim";
 import { spriteManifest, spriteUrl } from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
+const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
+
+/**
+ * The colours a placeholder may use (#843): the `scene-*`, `ink` and `card` values in DESIGN.md's
+ * front matter, read from the file so the design system stays the one source of the values.
+ */
+function readPlaceholderPalette(): Set<string> {
+	const design = readFileSync(designFile, "utf8");
+	const entries = design.matchAll(/^ {2}(scene-[a-z0-9-]+|ink|card): "(#[0-9a-f]{6})"$/gimu);
+	return new Set(
+		[...entries].flatMap(([, , hex]) => (hex === undefined ? [] : [hex.toLowerCase()])),
+	);
+}
 
 /** Every id the slice's content names: crops, goods (recipe outputs, feed, pen products), pens, facilities. */
 function listContentIds(content: Content = sliceContent): string[] {
@@ -38,6 +51,30 @@ describe("the sprite manifest", () => {
 			const url = new URL(file, placeholderDir);
 			expect(existsSync(url), file).toBe(true);
 			expect(readFileSync(url, "utf8"), file).toMatch(/<title>[^<]+<\/title>/);
+		}
+	});
+
+	it("draws every placeholder file only in the scene, ink and card colours", () => {
+		const palette = readPlaceholderPalette();
+		// ink, card and a scene colour: guards against the pattern silently matching none.
+		for (const token of ["#3a332b", "#f7f2e7", "#d8b25a"]) expect(palette).toContain(token);
+		const files = readdirSync(placeholderDir).filter((file) => file.endsWith(".svg"));
+		expect(files.length).toBeGreaterThan(0);
+		for (const file of files) {
+			const svg = readFileSync(new URL(file, placeholderDir), "utf8");
+			// A style sheet or style attribute could paint around the attribute check below.
+			expect(svg, file).not.toMatch(/<style|\bstyle=/u);
+			// Every paint attribute, so a named colour can't slip past, and every hex, wherever it sits.
+			const paints = [
+				...svg.matchAll(/\b(?:fill|stroke|stop-color|flood-color|color)=["']([^"']+)["']/gu),
+			].map(([, paint]) => paint ?? "");
+			const hexes = [...svg.matchAll(/#[0-9a-f]{3,8}\b/giu)].map(([hex]) => hex);
+			expect(paints.length, file).toBeGreaterThan(0);
+			for (const colour of [...paints, ...hexes]) {
+				if (colour === "none") continue;
+
+				expect(palette, `${file}: ${colour}`).toContain(colour.toLowerCase());
+			}
 		}
 	});
 
