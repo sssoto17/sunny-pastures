@@ -113,7 +113,11 @@ the runtime and go ahead either way, as the build tickets under #58.
   `.github/scripts/factory-route.mjs`: a pure `route({ mode, labels, paths })` (a lookup table,
   rather than a rules engine or a model), and a CLI whose `done <step>` records a step at `HEAD` in
   the git folder (`factory-route.json`). The Stop hook (section 7) routes the branch's own diff
-  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip.
+  again and refuses a `FACTORY ready` that lacks a required step at the branch's tip. A route whose
+  steps hold `playwright` or `screenshot` holds `db:start` too, before them, in every mode: the
+  browser steps run against `next start` on the local stack (#820, after a UI revise run stopped at
+  `playwright` with no stack). One rule over the steps, not an edit to the UI row alone, so any row
+  that adds a browser step gets the stack.
 - **Issue mode, triage (D3):** only an issue whose decisions are made enters. First the labels: the
   issue is open, at `factory:working` (the sweep's claim, section 1) or `factory:ready` (a manual
   fire), with no `blocked:*` label; any other state stops the run with nothing written (#775). An
@@ -153,7 +157,7 @@ the runtime and go ahead either way, as the build tickets under #58.
 | any code | `check:fast`, `test:related` | code-reviewer |
 | docs only | `format:md` | code-reviewer |
 | `packages/sim/**` | `check:task` | + test-engineer |
-| UI | + Playwright Chromium, a screenshot as visual proof | + accessibility-auditor, web-performance-auditor |
+| UI | + `db:start`, Playwright Chromium, a screenshot as visual proof | + accessibility-auditor, web-performance-auditor |
 | server, db, api, `supabase/` | + `db:start`, `db:check`, `test:acceptance` (read-only) | + security-auditor, test-engineer |
 | `.github/**`, `scripts/**` | + workflow lint, `.github/scripts/tests` | + security-auditor |
 

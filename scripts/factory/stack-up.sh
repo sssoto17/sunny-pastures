@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts the Docker daemon and the local Supabase stack for a `/factory` run, only when the run's
-# route requires `db:start` (#723; ADR-0012, section 3, D15: the server row). The routine's setup
+# route requires `db:start` (#723; ADR-0012, section 3, D15: the server row, and any route with a
+# browser step, #820). The routine's setup
 # script can't leave a daemon running (its cache keeps files, not processes; admin-setup.md,
 # step 2), so the run starts one here, before the build, and again after the build's second route
 # if that one adds `db:start`. Idempotent: a daemon that answers isn't started twice, and
