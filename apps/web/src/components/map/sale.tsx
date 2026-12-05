@@ -23,9 +23,11 @@ export interface LotSaleProps {
 	/** The lot's sign: the `Button` the popover opens from. */
 	readonly trigger: ReactElement;
 	readonly onBuy: (action: Action) => void;
+	/** False while the game reconnects, which disables "Buy" (MUST-12.5); true by default. */
+	readonly canAct?: boolean;
 }
 
-export function LotSale({ lot, farm, level, trigger, onBuy }: LotSaleProps) {
+export function LotSale({ lot, farm, level, trigger, onBuy, canAct = true }: LotSaleProps) {
 	const offer = findOffer(lot);
 	if (offer === null) return trigger;
 
@@ -44,7 +46,7 @@ export function LotSale({ lot, farm, level, trigger, onBuy }: LotSaleProps) {
 				<p className="text-sm text-muted">Unlocks at Level {String(offer.level)}</p>
 			</div>
 			{reason !== null && <p className="text-sm">{reason}</p>}
-			<Button variant="primary" isDisabled={reason !== null} onPress={handleBuy}>
+			<Button variant="primary" isDisabled={reason !== null || !canAct} onPress={handleBuy}>
 				Buy
 			</Button>
 		</Popover>

@@ -265,6 +265,43 @@ describe("act", () => {
 		expect(state().lastRefusal).toMatch(/^The game server .+\.$/);
 	});
 
+	it("reconnects while a lost connection retries, and refuses new actions meanwhile (MUST-12.5)", async () => {
+		const envelope = await loadReady();
+		state().act(plant0);
+		expect(state().isReconnecting).toBe(false);
+		await fake.sends[0]?.answer(failure("network"));
+		expect(state().isReconnecting).toBe(true);
+
+		state().act(plant1);
+		expect(state().pending.map((pending) => pending.action)).toEqual([plant0]);
+		expect(state().lastRefusal).toMatch(/^.*reconnecting.*\.$/i);
+
+		await vi.advanceTimersByTimeAsync(1_000);
+		await fake.sends[1]?.answer(accept(envelope, plant0, start));
+		expect(state().isReconnecting).toBe(false);
+		expect(fake.sends[1]?.request.idempotencyKey).toBe(fake.sends[0]?.request.idempotencyKey);
+		state().act(plant1);
+		expect(state().pending.map((pending) => pending.action)).toEqual([plant1]);
+	});
+
+	it("stops reconnecting when the retries give up", async () => {
+		await loadReady();
+		state().act(plant0);
+		for (let i = 0; i < 4; i++) {
+			await fake.sends[i]?.answer(failure("network"));
+			await vi.advanceTimersByTimeAsync(1_000);
+		}
+		expect(state().isReconnecting).toBe(false);
+		expect(state().pending).toEqual([]);
+	});
+
+	it("doesn't reconnect when the server answers busy", async () => {
+		await loadReady();
+		state().act(plant0);
+		await fake.sends[0]?.answer(failure("busy"));
+		expect(state().isReconnecting).toBe(false);
+	});
+
 	it("drops an action the server can't take, with the server's message", async () => {
 		await loadReady();
 		state().act(plant0);

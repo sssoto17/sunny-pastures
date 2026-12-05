@@ -7,7 +7,7 @@ import type { StoreApi } from "zustand/vanilla";
 
 import type { Order, OrderAction, OrderSlot } from "@sunny-pastures/sim";
 
-import { selectStorage, type FarmStore } from "@/client/store";
+import { selectIsReconnecting, selectStorage, type FarmStore } from "@/client/store";
 import { Button, Dialog, focusTargetClass } from "@/components/ui";
 
 import { findShortfall, formatTimeLeft, listNeeds, nameGood } from "./goods";
@@ -74,6 +74,7 @@ interface OpenOrderProps {
 
 function OpenOrder({ store, order, number, isNext, onAct }: OpenOrderProps) {
 	const storage = useStore(store, selectStorage);
+	const isReconnecting = useStore(store, selectIsReconnecting);
 	const [isConfirming, setIsConfirming] = useState(false);
 	if (storage === null) return null;
 
@@ -115,11 +116,11 @@ function OpenOrder({ store, order, number, isNext, onAct }: OpenOrderProps) {
 				<Button
 					variant={isNext ? "primary" : "secondary"}
 					onPress={handleDeliver}
-					isDisabled={shortfall !== null}
+					isDisabled={shortfall !== null || isReconnecting}
 				>
 					Deliver
 				</Button>
-				<Button variant="quiet" onPress={handleDiscard}>
+				<Button variant="quiet" isDisabled={isReconnecting} onPress={handleDiscard}>
 					Discard
 				</Button>
 			</div>
@@ -131,7 +132,7 @@ function OpenOrder({ store, order, number, isNext, onAct }: OpenOrderProps) {
 				<p>A new order takes its place after a wait.</p>
 				<div className="flex flex-wrap justify-end gap-2">
 					<Button onPress={handleKeep}>Keep it</Button>
-					<Button variant="danger" onPress={handleConfirm}>
+					<Button variant="danger" isDisabled={isReconnecting} onPress={handleConfirm}>
 						Discard order
 					</Button>
 				</div>
