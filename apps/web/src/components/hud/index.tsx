@@ -1,19 +1,13 @@
 "use client";
 
-import { Coins } from "lucide-react";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import {
-	selectCoins,
-	selectLevelProgress,
-	selectStorage,
-	type FarmStore,
-	type LevelProgress,
-} from "@/client/store";
-import { Meter, Panel } from "@/components/ui";
+import { selectCoins, selectLevelProgress, selectStorage, type FarmStore } from "@/client/store";
+import { Panel } from "@/components/ui";
 
+import { CoinMeter, LevelMeter } from "./meters";
 import { useRefusalToasts } from "./refusals";
 import { StorageButton, StorageMeters } from "./storage";
 
@@ -21,8 +15,9 @@ import { StorageButton, StorageMeters } from "./storage";
  * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and how
  * full the silo and the barn are, each read from the store through its selector so the clock tick
  * redraws only what changed. It also shows each refusal as a toast. It is the player's own board
- * over the map (#612): a linen card across the top of a phone, and in the top left corner from
- * 640 px. Its z-index is under the dialogs' scrim (z-50), so a dialog covers it.
+ * over the map (#612). The Level and the coins are meters of their own, pinned to the top edge
+ * (#907): side by side on a phone, the Level over the card in the top left corner and the coins in
+ * the top right from 640 px. Its z-index is under the dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
 	readonly store: StoreApi<FarmStore>;
@@ -44,34 +39,44 @@ export function Hud({ store, actions, notice }: HudProps) {
 	if (coins === null || progress === null || storage === null) return null;
 
 	return (
-		<div className="pointer-events-none fixed inset-x-0 top-0 z-40 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4">
-			{/* On a short screen (a phone on its side, 400% zoom) it scrolls rather than hiding its
+		<section
+			aria-label="Farm status"
+			className="pointer-events-none fixed inset-x-0 top-0 z-40 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
+		>
+			{/* The measured box (publishInset): on a phone the meters' row and the card, across the
+			    top; from 640 px the Level and the card in the corner, since the coins leave the flow.
+			    On a short screen (a phone on its side, 400% zoom) it scrolls rather than hiding its
 			    buttons below the fold (WCAG 1.4.10); taller, it shows its shadow unclipped. */}
 			<div
 				ref={publishInset}
-				className="pointer-events-auto sm:w-80 [@media(max-height:32rem)]:max-h-[calc(100dvh-1.5rem)] [@media(max-height:32rem)]:overflow-y-auto [@media(max-height:32rem)]:overscroll-contain"
+				className="pointer-events-auto grid grid-cols-[minmax(0,1fr)_auto] gap-3 sm:w-80 sm:grid-cols-1 [@media(max-height:32rem)]:max-h-[calc(100dvh-1.5rem)] [@media(max-height:32rem)]:overflow-y-auto [@media(max-height:32rem)]:overscroll-contain"
 			>
-				<Panel label="Farm status">
-					<p className="flex items-center gap-2 font-display text-xl font-semibold tabular-nums">
-						<Coins aria-hidden className="size-6 shrink-0 text-warning" />{" "}
-						{coins.toLocaleString("en")} coins
-					</p>
+				<div className="min-w-0">
 					<LevelMeter progress={progress} />
-					<StorageMeters storage={storage} />
-					<div className="flex flex-wrap items-center gap-2">
-						<StorageButton storage={storage} />
-						{actions}
-					</div>
-					{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
-					    (SHOULD-04) exists, so this names only what is true now. */}
-					<p className="text-sm text-muted">
-						Your farm is saved in this browser only, so clearing its data or using another browser
-						starts a new farm.
-					</p>
-				</Panel>
-				{notice}
+				</div>
+				<div className="sm:fixed sm:top-4 sm:right-4">
+					<CoinMeter coins={coins} />
+				</div>
+				<div className="col-span-2 sm:col-span-1">
+					<Panel label="Storage and orders">
+						<StorageMeters storage={storage} />
+						<div className="flex flex-wrap items-center gap-2">
+							<StorageButton storage={storage} />
+							{actions}
+						</div>
+						{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
+						    (SHOULD-04) exists, so this names only what is true now. */}
+						<p className="text-sm text-muted">
+							Your farm is saved in this browser only, so clearing its data or using another browser
+							starts a new farm.
+						</p>
+					</Panel>
+				</div>
+				{/* The away summary (#867), under the card and inside the measured box; empty:hidden keeps
+				    the grid's gap away while there is nothing to show. */}
+				<div className="col-span-2 empty:hidden sm:col-span-1">{notice}</div>
 			</div>
-		</div>
+		</section>
 	);
 }
 
@@ -103,28 +108,4 @@ function publishInset(element: HTMLElement | null): (() => void) | undefined {
 		root.style.removeProperty("--hud-inset-top");
 		root.style.removeProperty("--hud-inset-left");
 	};
-}
-
-interface LevelMeterProps {
-	readonly progress: LevelProgress;
-}
-
-/** The XP gained since this Level's threshold, toward the next one; full at the top Level. */
-function LevelMeter({ progress }: LevelMeterProps) {
-	const { level, xp, levelXp, nextLevelXp } = progress;
-	const label = `Level ${String(level)}`;
-	if (nextLevelXp === null) {
-		return <Meter label={label} value={1} max={1} valueLabel={`${String(xp)} XP, the top Level`} />;
-	}
-
-	const gained = xp - levelXp;
-	const needed = nextLevelXp - levelXp;
-	return (
-		<Meter
-			label={label}
-			value={gained}
-			max={needed}
-			valueLabel={`${String(gained)} of ${String(needed)} XP to Level ${String(level + 1)}`}
-		/>
-	);
 }
