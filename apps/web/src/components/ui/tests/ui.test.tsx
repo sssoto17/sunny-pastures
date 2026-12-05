@@ -257,6 +257,15 @@ describe("Popover", () => {
 });
 
 describe("showToast", () => {
+	// The queue outlives a render, so each test dismisses its toasts before Testing Library unmounts
+	// the region (`afterEach` hooks run in reverse, so this one runs first).
+	afterEach(async () => {
+		const user = userEvent.setup();
+		for (const dismiss of screen.queryAllByRole("button", { name: "Dismiss" })) {
+			await user.click(dismiss);
+		}
+	});
+
 	it("announces the message in a live region", () => {
 		render(<ToastRegion />);
 
@@ -268,5 +277,79 @@ describe("showToast", () => {
 		const alert = screen.getByRole("alert");
 		expect(alert.textContent).toBe("Wheat planted.");
 		expect(region.contains(alert)).toBe(true);
+	});
+
+	it("is neutral by default, with a hidden leading icon before its words (#847)", () => {
+		render(<ToastRegion />);
+
+		act(() => {
+			showToast("Order delivered.");
+		});
+
+		const toast = screen.getByRole("alert").closest("[data-tone]");
+		expect(toast?.getAttribute("data-tone")).toBe("neutral");
+		// The first child is the leading icon: Lucide names it in its class.
+		const icon = toast?.firstElementChild;
+		expect(icon?.tagName).toBe("svg");
+		expect(icon?.getAttribute("aria-hidden")).toBe("true");
+		expect(icon?.classList.contains("lucide-info")).toBe(true);
+	});
+
+	it.each([
+		["neutral", "info", "Order delivered."],
+		["success", "circle-check", "Wheat collected."],
+		["danger", "circle-alert", "The silo is full. Sell some crops first."],
+	] as const)("shows a %s toast with its own icon beside its words", (tone, iconName, message) => {
+		render(<ToastRegion />);
+
+		act(() => {
+			showToast(message, { tone });
+		});
+
+		const alert = screen.getByRole("alert");
+		expect(alert.textContent).toBe(message);
+		const toast = alert.closest("[data-tone]");
+		expect(toast?.getAttribute("data-tone")).toBe(tone);
+		const icon = toast?.firstElementChild;
+		expect(icon?.tagName).toBe("svg");
+		expect(icon?.classList.contains(`lucide-${iconName}`)).toBe(true);
+		expect(icon?.getAttribute("aria-hidden")).toBe("true");
+	});
+
+	it("keeps a danger toast up longer than a neutral one", () => {
+		vi.useFakeTimers();
+		try {
+			render(<ToastRegion />);
+			act(() => {
+				showToast("Saved.");
+				showToast("That plot is busy. Wait for the harvest.", { tone: "danger" });
+			});
+
+			act(() => {
+				vi.advanceTimersByTime(6000);
+			});
+			expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+				"That plot is busy. Wait for the harvest.",
+			]);
+
+			act(() => {
+				vi.advanceTimersByTime(3000);
+			});
+			expect(screen.queryAllByRole("alert")).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("sits above the map controls and the home bar's inset (#847)", () => {
+		render(<ToastRegion />);
+		act(() => {
+			showToast("Wheat planted.");
+		});
+
+		const region = screen.getByRole("region", { name: "Notifications" });
+		expect(region.className).toContain(
+			"bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)]",
+		);
 	});
 });

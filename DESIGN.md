@@ -213,7 +213,8 @@ The map fills the viewport and the interface floats over it (#612):
   side, and a row with the Storage and Orders buttons.
 - **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
   clear of the home bar (`env(safe-area-inset-bottom)`).
-- **Toasts:** bottom centre, 5 rem up, so they clear the map controls at 360 px.
+- **Toasts:** bottom centre, 5 rem up plus the home bar's inset (`env(safe-area-inset-bottom)`, as
+  the map controls take it), so they clear the map controls' tray at 360 px (#847).
 - **Popovers and dialogs** on demand; the HUD sits at `z-40`, under the dialogs' scrim (`z-50`).
 - **What the HUD covers:** the HUD measures its own box and publishes it as `--hud-inset-top` (a
   strip across the top) or `--hud-inset-left` (a corner card). The map centres the farm in what is
@@ -292,6 +293,19 @@ motion. A badge always carries its words; the colour is never the only signal.
   fades in, and scales up from 95% only when motion is allowed. The title is a headline, with a
   quiet 44 px close button in the top corner, because Escape doesn't exist on touch.
 - **Toast:** a raised linen card at the bottom centre, with a quiet close button; up to three stack.
+  `showToast(message, { tone })` takes one of three tones, `neutral` by default (#847). Each pairs
+  its colour with a leading 20 px icon and the message's words (The Never Colour Alone Rule); the
+  icon is hidden from screen readers, since the words carry the meaning.
+  - **Neutral:** Lucide `Info` in `muted` (5.94:1 on card), on the plain card. News that needs
+    nothing from the player. Stays 5 s.
+  - **Success:** Lucide `CircleCheck` in `success` (5.41:1), with a 4 px `success` edge on the left.
+    Done, collected, delivered. Stays 5 s.
+  - **Danger:** Lucide `CircleAlert` in `danger` (6.17:1), with a 4 px `danger` edge on the left.
+    The server refused or undid an action; the words say what to do next. Stays 8 s, longer to read.
+    The game's refusals use it.
+  - **Forced colours:** the edges and icons turn `CanvasText`, so the icon's shape and the edge tell
+    the tones apart: neutral keeps a 1 px border, success a 4 px left edge, and danger also thickens
+    to 2 px all round. React Aria pauses a toast's timer while the region is hovered or focused.
 
 ### Meter
 

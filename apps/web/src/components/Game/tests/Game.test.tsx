@@ -150,7 +150,10 @@ describe("Game", () => {
 			store.setState({ lastRefusal: "Nothing is ready to harvest." });
 		});
 
-		expect(screen.getByRole("alert").textContent).toBe("Nothing is ready to harvest.");
+		const alert = screen.getByRole("alert");
+		expect(alert.textContent).toBe("Nothing is ready to harvest.");
+		// A refusal is a danger toast (#847).
+		expect(alert.closest("[data-tone]")?.getAttribute("data-tone")).toBe("danger");
 	});
 
 	it("sends a lot's Buy through the store, and shows the lot bought at once", async () => {

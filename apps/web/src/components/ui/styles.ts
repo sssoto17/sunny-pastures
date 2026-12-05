@@ -1,6 +1,6 @@
 import { tv } from "tailwind-variants/lite";
 
-import type { BadgeTone, ButtonSize, ButtonVariant } from "./index";
+import type { BadgeTone, ButtonSize, ButtonVariant, ToastTone } from "./index";
 
 /*
  * The primitives' styles (ADR-0010, section 6; #611), keyed on their existing props through
@@ -132,9 +132,36 @@ export const dialog = {
 
 export const toast = {
 	// Above the dialog scrim (z-50), so a toast raised while a dialog is open stays readable.
-	// 5 rem up, so it clears the map's controls in the bottom corner at 360 px (#612).
-	region: `fixed bottom-20 left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg ${focusRing}`,
+	// 5 rem up plus the home bar's inset, so it clears the map controls' tray at 360 px (#612, #847):
+	// the tray sits max(0.75rem, inset) up and is 3.25 rem tall (map/index.tsx), and 1 rem more
+	// keeps a gap. With no inset that is the 5 rem DESIGN.md names.
+	region: `fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg ${focusRing}`,
 	// React Aria 1.22's Toast sets no data-entering or data-exiting, so it takes no enter or exit styles.
-	toast: `${raised} flex items-center gap-3 rounded-lg py-2 pr-2 pl-4 shadow-raised ${focusRing}`,
+	// A tone is a 4 px left edge and its icon's colour, on the same linen card (#847); the padding
+	// is per tone, so the icons line up whatever the edge. In forced colours every edge turns
+	// CanvasText: the icon's shape and the edges tell the tones apart (neutral 1 px, success a 4 px
+	// left edge, danger also 2 px all round).
+	toast: tv({
+		base: `${raised} flex items-center gap-3 rounded-lg py-2 pr-2 shadow-raised ${focusRing}`,
+		variants: {
+			tone: {
+				neutral: "pl-4",
+				success: "border-l-4 border-l-success pl-3",
+				danger: "border-l-4 border-l-danger pl-3 forced-colors:border-2 forced-colors:border-l-4",
+			} satisfies Record<ToastTone, string>,
+		},
+	}),
+	// Icons are UI parts, so each needs 3:1 on linen: muted 5.94, success 5.41, danger 6.17
+	// (DESIGN.md, "Contrast"). In forced colours they take the text colour.
+	icon: tv({
+		base: "shrink-0 forced-colors:text-[CanvasText]",
+		variants: {
+			tone: {
+				neutral: "text-muted",
+				success: "text-success",
+				danger: "text-danger",
+			} satisfies Record<ToastTone, string>,
+		},
+	}),
 	content: "min-w-0 flex-1 text-sm",
 };

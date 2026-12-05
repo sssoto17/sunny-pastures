@@ -1,7 +1,14 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useEffect, useState, type FocusEvent, type ReactElement, type ReactNode } from "react";
+import { CircleAlert, CircleCheck, Info, X, type LucideIcon } from "lucide-react";
+import {
+	createElement,
+	useEffect,
+	useState,
+	type FocusEvent,
+	type ReactElement,
+	type ReactNode,
+} from "react";
 import {
 	Button as AriaButton,
 	Dialog as AriaDialog,
@@ -50,6 +57,7 @@ export const focusTargetClass = focusTarget;
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "sm" | "md";
 export type BadgeTone = "neutral" | "attention" | "success";
+export type ToastTone = "neutral" | "success" | "danger";
 
 export interface ButtonProps {
 	/** @default "secondary" */
@@ -275,34 +283,68 @@ export function Dialog({ title, children, isOpen, onOpenChange }: DialogProps) {
 
 interface ToastContentValue {
 	message: string;
+	tone: ToastTone;
 }
 
-const toastTimeoutMs = 5000;
+interface ShowToastOptions {
+	/** @default "neutral" */
+	tone?: ToastTone;
+}
+
+/**
+ * Each tone's leading icon: the shape tells the tones apart where colour can't, in forced colours
+ * or for a player who doesn't see the hue (DESIGN.md, "The Never Colour Alone Rule"; #847).
+ */
+const toastIcons = {
+	neutral: Info,
+	success: CircleCheck,
+	danger: CircleAlert,
+} as const satisfies Record<ToastTone, LucideIcon>;
+
+/**
+ * How long each tone stays, in ms. A danger toast says what to do next (DESIGN.md, "Brick"), so it
+ * stays longer to be read (#847). React Aria pauses the timer while the region is hovered or focused.
+ */
+const toastTimeoutsMs = {
+	neutral: 5000,
+	success: 5000,
+	danger: 8000,
+} as const satisfies Record<ToastTone, number>;
+
 const toastQueue = new ToastQueue<ToastContentValue>({ maxVisibleToasts: 3 });
 
 /** Queues a message for the `ToastRegion`, which announces it in a live region. */
-export function showToast(message: string): void {
-	toastQueue.add({ message }, { timeout: toastTimeoutMs });
+export function showToast(message: string, { tone = "neutral" }: ShowToastOptions = {}): void {
+	toastQueue.add({ message, tone }, { timeout: toastTimeoutsMs[tone] });
 }
 
 /** Mount once, near the root; `showToast` feeds it. */
 export function ToastRegion() {
 	return (
 		<AriaToastRegion queue={toastQueue} aria-label="Notifications" className={toast.region}>
-			{({ toast: item }) => (
-				<Toast toast={item} className={toast.toast}>
-					<ToastContent className={toast.content}>
-						<Text slot="title">{item.content.message}</Text>
-					</ToastContent>
-					<AriaButton
-						slot="close"
-						aria-label="Dismiss"
-						className={iconButton({ variant: "quiet", size: "sm" })}
-					>
-						<X size={16} aria-hidden="true" />
-					</AriaButton>
-				</Toast>
-			)}
+			{({ toast: item }) => {
+				const { message, tone } = item.content;
+				return (
+					<Toast toast={item} data-tone={tone} className={toast.toast({ tone })}>
+						{/* The message's words carry the meaning, so the icon is hidden (#847). */}
+						{createElement(toastIcons[tone], {
+							size: 20,
+							"aria-hidden": true,
+							className: toast.icon({ tone }),
+						})}
+						<ToastContent className={toast.content}>
+							<Text slot="title">{message}</Text>
+						</ToastContent>
+						<AriaButton
+							slot="close"
+							aria-label="Dismiss"
+							className={iconButton({ variant: "quiet", size: "sm" })}
+						>
+							<X size={16} aria-hidden="true" />
+						</AriaButton>
+					</Toast>
+				);
+			}}
 		</AriaToastRegion>
 	);
 }
