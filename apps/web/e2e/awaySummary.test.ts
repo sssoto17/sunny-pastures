@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// The away summary on return (#867; MUST-07.3) in the six engine projects, each test with a fresh
-// browser context, so a new anonymous player and farm (e2e/farm.test.ts). Times show in the
-// browser's own time zone, pinned here so the test can name the time it expects.
+// The away summary on return (#867; MUST-07.3), each test a fresh context, so a new player and farm
+// (e2e/farm.test.ts). Times show in the browser's time zone, pinned so the test can name them.
 test.use({ timezoneId: "UTC" });
 
 const minute = 60_000;
@@ -16,8 +15,7 @@ test.describe("the away summary", () => {
 	}) => {
 		await page.goto("/");
 		await expect(page.getByRole("button", { name: "Plot 1: empty" })).toBeVisible();
-		// A feed mill takes Level 2, minutes of real play, so the farm the reload gets is the server's
-		// with a job started two hours ago, the page closed since. Its last action is then.
+		// A feed mill takes Level 2, so the reload gets the server's farm with a job started 2 h ago.
 		const startedAt = Math.floor((Date.now() - 120 * minute) / minute) * minute;
 		await page.route(
 			(url) => url.pathname === "/api/farm",
@@ -49,22 +47,19 @@ test.describe("the away summary", () => {
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await expect(banner).toBeInViewport({ ratio: 1 });
 
-		// Reached by Tab from the map, past its lots, and dismissed (BASE-03); no lot on the way is
-		// hidden under it (WCAG 2.4.11).
+		// Tab past the map's lots to Dismiss (BASE-03); no lot is hidden under the banner (WCAG 2.4.11).
 		const dismiss = banner.getByRole("button", { name: "Dismiss" });
 		await page.getByRole("group", { name: "Farm map" }).focus();
 		let lots = 0;
 		for (let i = 0; i < 99 && !(await dismiss.evaluate((e) => e === document.activeElement)); i++) {
 			await page.keyboard.press("Tab");
-			const focus = await banner.evaluate((b) => {
-				const a = document.activeElement;
-				const [f, r] = [a?.getBoundingClientRect(), b.getBoundingClientRect()];
+			const isHidden = await banner.evaluate((b) => {
+				const [f, r] = [document.activeElement?.getBoundingClientRect(), b.getBoundingClientRect()];
 				const isInside = f && f.top >= r.top && f.bottom <= r.bottom && f.left >= r.left;
-				const isHidden = !b.contains(a) && isInside && f.right <= r.right;
-				return { isLot: a?.querySelector("[data-lot-tile]") != null, isHidden };
+				return !b.contains(document.activeElement) && isInside && f.right <= r.right;
 			});
-			if (focus.isLot) lots++;
-			expect(focus.isHidden).toBe(false);
+			expect(isHidden).toBe(false);
+			lots += await page.locator(":focus [data-lot-tile]").count();
 		}
 		expect(lots).toBeGreaterThan(0);
 		await expect(dismiss).toBeFocused();
