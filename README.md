@@ -82,19 +82,20 @@ pnpm install
 
 ### Start the database
 
-From the repo root:
+From the repo root, once:
 
 ```bash
-pnpm db:start   # starts the local Supabase stack; the first run pulls the Docker images
-pnpm db:reset   # applies the migrations and the seed to a fresh database
-pnpm db:env     # writes the connection settings to .env, without printing them
+pnpm db:start   # starts the local Supabase stack; the first run pulls the Docker images and applies the migrations
+pnpm db:env     # sets the game role's password and writes the connection settings to .env, without printing them
 ```
 
-Run them in this order: `pnpm db:env` sets the password of the role the game connects as, which the
-migrations create, so it has to follow `pnpm db:reset`. Without the reset, a database the stack kept
-from an earlier run can miss newer migrations, and `GET /api/farm` then answers 503. After every
-`pnpm db:reset`, run `pnpm db:env` again. `pnpm db:status` lists the stack's URLs, with every key
-hidden.
+After that, `pnpm db:start` alone brings the stack back, after a restart of the machine or of
+Docker: the database, its role's password and `.env` all keep. Run `pnpm db:env` once in each
+worktree; every worktree shares the one stack and gets the same password, so no folder's run breaks
+another's `.env`. `pnpm db:reset` wipes the database and applies the migrations and the seed again;
+run it when `main` brings a new migration (a database the stack kept can miss it, and
+`GET /api/farm` then answers 503). It sets the role's password again itself, so `.env` stays valid.
+`pnpm db:status` lists the stack's URLs, with every key hidden.
 
 Use these wrappers rather than the Supabase CLI's own `start`, `status` and `db reset`, which can
 print the local keys. Stopping the stack, ports and migrations are covered in
@@ -102,14 +103,16 @@ print the local keys. Stopping the stack, ports and migrations are covered in
 
 ### Run the game
 
-From the repo root:
+From the repo root, with the stack running (`pnpm db:start`):
 
 ```bash
 pnpm dev
 ```
 
-It hands the dev server the settings in the root `.env`, gives the browser the two public Supabase
-settings it needs under their `NEXT_PUBLIC_*` names, and prints no value
+It first checks that the stack is running and that `.env`'s `DATABASE_URL` signs in; when either is
+missing, it names the step to run (`pnpm db:start` or `pnpm db:env`) and starts nothing. It hands
+the dev server the settings in the root `.env`, gives the browser the two public Supabase settings
+it needs under their `NEXT_PUBLIC_*` names, and prints no value
 ([`scripts/dev.sh`](scripts/dev.sh)). Open <http://localhost:3000>: a new player is signed in and
 gets a fresh farm. `http://127.0.0.1:3000` works too; any other address, such as the "Network" one
 the dev server prints, stays on "Loading your farm…" unless you add it to `allowedDevOrigins` in

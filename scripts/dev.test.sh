@@ -4,7 +4,8 @@
 # exits 3 when $work/fail-dev exists. What's checked: the web app's dev script gets every variable
 # of a fixture .env with dummy values, plus the stack's URL and publishable key under the
 # NEXT_PUBLIC_* names the browser reads, and no value appears in the script's output or in any
-# command's arguments.
+# command's arguments. `supabase` and `psql` are fakes too, for the stack check (#895): a stopped
+# stack or a DATABASE_URL that can't sign in names the step to run and starts nothing.
 # Run: bash scripts/dev.test.sh
 set -uo pipefail
 
@@ -27,7 +28,23 @@ if [[ -f $dir/fail-dev ]]; then
   exit 3
 fi
 FAKE
-chmod +x "$work/bin/pnpm"
+# The stack check (`supabase/db.sh check`, #895): supabase status fails when $work/stack-stopped
+# exists; psql fails, as a wrong password does, when $work/fail-psql exists.
+cat >"$work/bin/supabase" <<'FAKE'
+#!/usr/bin/env bash
+[[ -f $(dirname "$0")/../stack-stopped ]] && exit 1
+exit 0
+FAKE
+cat >"$work/bin/psql" <<'FAKE'
+#!/usr/bin/env bash
+dir=$(dirname "$0")/..
+cat >/dev/null
+if [[ -f $dir/fail-psql ]]; then
+  echo 'psql: error: FATAL:  password authentication failed for user "game_api"' >&2
+  exit 2
+fi
+FAKE
+chmod +x "$work/bin/pnpm" "$work/bin/supabase" "$work/bin/psql"
 export PATH="$work/bin:$PATH"
 
 check() {
@@ -78,8 +95,8 @@ check "names where each NEXT_PUBLIC_* value came from" \
   "$(grep -q 'NEXT_PUBLIC_SUPABASE_URL from SUPABASE_URL' "$work/out" && grep -q 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY from SUPABASE_PUBLISHABLE_KEY' "$work/out" && echo ok)"
 
 # --- the NEXT_PUBLIC_* names in .env win; quotes stripped; an empty value stays empty ------------
-printf 'SUPABASE_URL="%s"\nSUPABASE_PUBLISHABLE_KEY=%s\nNEXT_PUBLIC_SUPABASE_URL="%s"\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\nNEXT_PUBLIC_ART_BASE_URL=\n' \
-  "$url" "$pub" "$next_url" "$next_pub" >"$work/repo/.env"
+printf 'DATABASE_URL=%s\nSUPABASE_URL="%s"\nSUPABASE_PUBLISHABLE_KEY=%s\nNEXT_PUBLIC_SUPABASE_URL="%s"\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\nNEXT_PUBLIC_ART_BASE_URL=\n' \
+  "$db" "$url" "$pub" "$next_url" "$next_pub" >"$work/repo/.env"
 run_dev
 check "prefers NEXT_PUBLIC_* in .env, quotes stripped" \
   "$(got NEXT_PUBLIC_SUPABASE_URL "$next_url" && got NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY "$next_pub" && got SUPABASE_URL "$url" && echo ok)"
@@ -87,8 +104,8 @@ check "passes an empty optional variable as unset" "$(got NEXT_PUBLIC_ART_BASE_U
 check "shows none of the four values" "$(hidden "$url" "$pub" "$next_url" "$next_pub" && echo ok)"
 
 # --- placeholders from .env.example and CRLF line ends -------------------------------------------
-printf 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>\r\nSUPABASE_URL=%s\r\nSUPABASE_PUBLISHABLE_KEY=%s\r\n' \
-  "$url" "$pub" >"$work/repo/.env"
+printf 'DATABASE_URL=%s\r\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>\r\nSUPABASE_URL=%s\r\nSUPABASE_PUBLISHABLE_KEY=%s\r\n' \
+  "$db" "$url" "$pub" >"$work/repo/.env"
 run_dev
 check "falls back past a <placeholder> to SUPABASE_PUBLISHABLE_KEY, without carriage returns" \
   "$([[ $status -eq 0 ]] && got NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY "$pub" && got SUPABASE_URL "$url" && echo ok)"
@@ -111,6 +128,27 @@ check "names the missing key and db:env, without a value" \
 rm -f "$work/repo/.env"
 run_dev
 check "fails without a .env, and starts nothing" \
+  "$([[ $status -ne 0 && ! -f $work/pnpm-args ]] && grep -q 'pnpm db:env' "$work/out" && echo ok)"
+
+# --- the stack check (#895): name the missing step instead of a farm that won't load -------------
+printf 'DATABASE_URL=%s\nSUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n' "$db" "$url" "$pub" >"$work/repo/.env"
+touch "$work/stack-stopped"
+run_dev
+rm -f "$work/stack-stopped"
+check "with the stack stopped, names pnpm db:start and starts nothing" \
+  "$([[ $status -ne 0 && ! -f $work/pnpm-args ]] && grep -q 'pnpm db:start' "$work/out" && hidden "$db" "$url" "$pub" && echo ok)"
+
+touch "$work/fail-psql"
+run_dev
+rm -f "$work/fail-psql"
+check "when .env's DATABASE_URL can't sign in (a reset, another folder's password), names pnpm db:env and starts nothing" \
+  "$([[ $status -ne 0 && ! -f $work/pnpm-args ]] && grep -q 'pnpm db:env' "$work/out" && echo ok)"
+check "shows neither psql's error nor any value" \
+  "$(! grep -q 'FATAL' "$work/out" && hidden "$db" "$url" "$pub" && echo ok)"
+
+printf 'SUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n' "$url" "$pub" >"$work/repo/.env"
+run_dev
+check "with no game_api DATABASE_URL in .env, names pnpm db:env and starts nothing" \
   "$([[ $status -ne 0 && ! -f $work/pnpm-args ]] && grep -q 'pnpm db:env' "$work/out" && echo ok)"
 
 echo "dev: $pass passed, $fail failed"

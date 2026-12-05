@@ -3,7 +3,7 @@
 # folder under $TMPDIR. `supabase` and `psql` are fakes on PATH: supabase answers `status -o env`
 # with a local DB_URL, and psql records its stdin and arguments, or fails when $work/fail-psql
 # exists. What's checked: the game_api password reaches psql on stdin only, lands in .env inside
-# DATABASE_URL, is kept from an existing game_api DATABASE_URL (one stack, many worktrees), and
+# DATABASE_URL, is the same in every folder that shares the stack, a stale one replaced (#895), and
 # never appears in the script's output, even when psql fails.
 # Run: bash scripts/db-env.test.sh
 set -uo pipefail
@@ -24,6 +24,7 @@ if [[ $* == "status -o env" ]]; then
   echo 'API_URL="http://127.0.0.1:55321"'
   echo 'PUBLISHABLE_KEY="sb_publishable_xyz"'
   echo 'SECRET_KEY="sb_secret_abc"'
+  echo 'JWT_SECRET="dummy-jwt-secret"'
   exit 0
 fi
 echo "fake: unexpected supabase call: $*" >&2
@@ -100,13 +101,21 @@ check "a second run leaves one line per variable" \
   "$(for v in DATABASE_URL ADMIN_DATABASE_URL SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do [[ $(grep -c "^$v=" "$work/repo/.env") -eq 1 ]] || exit; done; echo ok)"
 check "a second run prints no password either" "$(grep -q "$pw1" "$work/out" || echo ok)"
 
-# --- no .env at all: a new password ---------------------------------------------------------------
+# --- another folder on the same stack (#895) ------------------------------------------------------
+# A lane's worktree with no .env, or one whose .env holds a password an older db:env made at random:
+# a new password there broke the DATABASE_URL in every other folder's .env.
 mv "$work/repo/.env" "$work/env-kept"
 run_env
 pw3=$(password_in_env)
-check "with no game_api URL in .env, makes a new 48-hex-digit password" \
-  "$([[ ${#pw3} -eq 48 && $pw3 != "$pw1" ]] && grep -qx "alter role game_api with password '$pw3';" "$work/psql-stdin" && echo ok)"
+check "with no .env, sets the same password as every other folder" \
+  "$([[ $pw3 == "$pw1" ]] && grep -qx "alter role game_api with password '$pw3';" "$work/psql-stdin" && echo ok)"
 check "with no .env, prints no password" "$(grep -q "$pw3" "$work/out" || echo ok)"
+printf 'DATABASE_URL=postgresql://game_api:%s@127.0.0.1:55322/postgres\n' "$(printf 'ab%.0s' {1..24})" >"$work/repo/.env"
+run_env
+check "replaces a stale game_api password with the shared one" \
+  "$([[ $(password_in_env) == "$pw1" ]] && echo ok)"
+check "derives it from the stack's JWT secret, which never reaches an argument or the output" \
+  "$([[ $pw1 == $(printf 'sunny-pastures game_api dummy-jwt-secret' | openssl dgst -sha256 -r | head -c 48) ]] && ! grep -q dummy-jwt-secret "$work/argv" "$work/psql-args" "$work/out" && echo ok)"
 mv "$work/env-kept" "$work/repo/.env"
 
 # --- psql fails ---------------------------------------------------------------------------------
