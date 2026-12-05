@@ -8,8 +8,9 @@ import { farmAt, xpOfLevel } from "./farmAt.js";
 import { ownedFacility } from "./ownedFacility.js";
 
 // Rules version 2's corn and cow feed (#857). Its Level thresholds, plots, facilities and pens are
-// version 1's, so `farmAt` builds a version 2 farm too; farm-1's first yield draw has no bonus. Corn: seed price 4, 300 s to grow, yields 2 for 2 XP, unlocked at
-// Level 3. Cow feed: 2 corn make 2 at feed mill tier 2, in 120 s at tier 1's rate, so 96 s.
+// version 1's, so `farmAt` builds a version 2 farm too; farm-1's first yield draw has no bonus.
+// Corn: seed price 4, 300 s to grow, yields 2 for 2 XP, unlocked at Level 3. Cow feed: 2 corn make
+// 2 at feed mill tier 2, in 120 s at tier 1's rate, so 96 s.
 const sim = createSim(v2Content);
 const { corn } = v2Content.crops;
 const growMs = corn.growSeconds * 1000;
