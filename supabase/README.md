@@ -23,7 +23,7 @@ Run them from the repo root (or a worktree's root).
 | Info   | `pnpm db:status`            | Same list again.                                                       |
 | `.env` | `pnpm db:env`               | Sets `game_api`'s password; writes `DATABASE_URL`, `ADMIN_DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to `./.env` without printing them. |
 | Stop   | `supabase stop`             | Keeps the data in Docker volumes.                                      |
-| Reset  | `pnpm db:reset`             | `supabase db reset`: recreates the local database and reruns migrations and seed. Shows its output, redacted, only on failure. Then `pnpm db:env`. |
+| Reset  | `pnpm db:reset`             | `supabase db reset`: recreates the local database and reruns migrations and seed, then sets `game_api`'s password again, so every `.env` keeps working (#895). Shows its output, redacted, only on failure. |
 | Wipe   | `supabase stop --no-backup` | Stops and deletes the local data.                                      |
 
 **Don't run `supabase start`, `supabase status` or `supabase db reset` directly.** The first two
@@ -73,13 +73,13 @@ locally, leaves the `db` tests to `ci / test`'s stack run, and says so in its PR
 
 Code reads the connection string from `DATABASE_URL` only, never from a literal in the repo. The app
 connects as `game_api`, which may only read and append to the `game` tables. The migration creates
-it with no password, so run `pnpm db:env` once after `pnpm db:reset`, then copy `.env` into other
-worktrees: every worktree shares one local stack and one `game_api` password. It sets the password
-(`alter role`, over `psql`'s stdin): the one in `.env`'s `game_api` `DATABASE_URL` if there is one,
-otherwise a new random one. It writes `DATABASE_URL` (`game_api`) and `ADMIN_DATABASE_URL`
-(`postgres`, for the `db` tests only) to `.env` (ignored by git), replacing earlier values. It
-prints neither. `.env.example` shows the shape. It uses a local `psql` if there is one, or the one
-in the stack's Postgres image.
+it with no password, so run `pnpm db:env` once in each worktree: every worktree shares one local
+stack and one `game_api` password. It sets the password (`alter role`, over `psql`'s stdin), derived
+from the stack's JWT secret, so every worktree derives the same one, and a run in one folder never
+breaks the `DATABASE_URL` in another's `.env` (#895). `pnpm db:reset` sets it again on its own. It
+writes `DATABASE_URL` (`game_api`) and `ADMIN_DATABASE_URL` (`postgres`, for the `db` tests only) to
+`.env` (ignored by git), replacing earlier values. It prints neither. `.env.example` shows the
+shape. It uses a local `psql` if there is one, or the one in the stack's Postgres image.
 
 Check it is reachable:
 

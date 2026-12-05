@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts the game's dev server on the local Supabase stack (#880): `pnpm dev`, run from the repo
-# root after `pnpm db:start`, `pnpm db:reset` and `pnpm db:env`. `pnpm db:env` writes ./.env at the
+# root after `pnpm db:start` and `pnpm db:env` (once per folder). It first checks the stack runs
+# and .env's DATABASE_URL signs in (`supabase/db.sh check`, #895). `pnpm db:env` writes ./.env at the
 # root, but `next dev` runs in apps/web and Next reads .env files from there only, so this hands
 # the dev server every variable in ./.env through its environment. The browser's Supabase client
 # reads NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ADR-0010, section 5),
@@ -25,7 +26,13 @@ fail() {
   exit 1
 }
 
-[[ -f .env ]] || fail "no .env here; run it from the repo root after pnpm db:start, pnpm db:reset and pnpm db:env."
+[[ -f .env ]] || fail "no .env here; run it from the repo root after pnpm db:start and pnpm db:env."
+
+# A stopped stack or a DATABASE_URL that can't sign in used to show up only in the browser, as a
+# farm that wouldn't load (#895): name the step instead, before the server starts.
+if ! problem=$(bash "$(dirname "$0")/../supabase/db.sh" check 2>&1); then
+  fail "$problem"
+fi
 
 url_entry=$(first_set NEXT_PUBLIC_SUPABASE_URL SUPABASE_URL)
 key_entry=$(first_set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_PUBLISHABLE_KEY)
