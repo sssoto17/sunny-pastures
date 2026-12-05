@@ -60,6 +60,7 @@ if [[ -n $stop && -n $id ]]; then
     echo "plan-comment: couldn't read comment $id on #$n; wrote nothing" >&2
     exit 1
   }
+  old=${old//$'\r'/}
   old=$'\n'"${old%"$FOOTER"}"
   old=${old%%$'\n'"$STOP"*}
   old=$(printf '%s' "${old#$'\n'}")

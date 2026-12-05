@@ -28,14 +28,16 @@
 #     --pr, a revise or conflict run's stop (#820): first posts the stop on PR <PR> as one plain
 #     comment and records it in the plan comment of the PR branch's issue (plan-comment.sh --stop),
 #     so a stop is never silent on the PR. Both quote the reason as text in a fence, cut at 500
-#     characters, with token-shaped strings, `<NAME>_KEY=`-style values and passwords in URLs
-#     masked. A PR that isn't the factory's open one (merged meanwhile) gets nothing; a failed
+#     characters, with token-shaped strings (GitHub, Supabase, JWT, `sk-`, a Bearer value),
+#     `<name>key=`-style values and passwords in URLs masked. A revise or conflict push that fails
+#     posts its stop the same way. A PR that isn't the factory's open one (merged meanwhile) gets nothing; a failed
 #     read or post still ends stopped, exit 1, the line saying what wasn't posted.
 #     The file form is the one /factory uses: in a factory run the self-edit guard refuses a
 #     command line that names scripts/factory and holds a backtick or `$(` (#767 review), and a
 #     reason may hold either; read from a file, it passes through untouched.
-# Exit codes: 0 ready, merged, or stopped as asked; 1 a push or the PR failed (the line says
-# `FACTORY stopped: …` and why), or the line is true but factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
+# Exit codes: 0 ready, merged, or stopped as asked; 1 a push or the PR failed, or a stop's PR
+# comment or plan edit did (the line says `FACTORY stopped: …` and why), or the line is true but
+# factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
 # the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again;
 # over the split size, the fix is no second open but `stop --push` (the refusal names it).
 # Before anything leaves, `open` checks what the Stop hook (.claude/hooks/factory-stop-check.mjs)
@@ -144,9 +146,11 @@ quote_reason() { # reason -> the fenced block
   local r fence='```'
   r=$(sed -E -e 's/(gh[pousr]_|github_pat_)[A-Za-z0-9_]{16,}/<hidden>/g' \
     -e 's/sk-[A-Za-z0-9_-]{16,}/<hidden>/g' \
+    -e 's/sb_(secret|publishable)_[A-Za-z0-9_-]{8,}/<hidden>/g' \
+    -e 's/([Bb]earer) [^[:space:]]+/\1 <hidden>/g' \
     -e 's/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/<hidden>/g' \
     -e 's#://[^/@[:space:]]+@#://<hidden>@#g' \
-    -e 's/([A-Z][A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASS|PAT))=[^[:space:]]+/\1=<hidden>/g' <<<"$1")
+    -e 's/([A-Za-z0-9_]*([Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd])?|PAT))=[^[:space:]]+/\1=<hidden>/g' <<<"$1")
   ((${#r} <= 500)) || r="${r:0:500}…"
   while [[ $r == *"$fence"* ]]; do fence+='`'; done
   printf '%s\n%s\n%s\n' "${fence}text" "FACTORY stopped: $r" "$fence"
@@ -257,7 +261,11 @@ if [[ ${1:-} == revise || ${1:-} == conflict ]]; then
     done
     ((marked)) || refuse "no commit of this round carries 'Factory-Run: revise $pr'"
   fi
-  push "$branch" || end "FACTORY stopped: git push of $branch failed after 4 tries" 1
+  if ! push "$branch"; then
+    why="git push of $branch failed after 4 tries" unposted=''
+    post_stop "$pr" "$why" || why="$why (and $unposted)"
+    end "FACTORY stopped: $why" 1
+  fi
   [[ $mode == conflict ]] && end "FACTORY merged: $branch"
   # The labels before the comment, so a run again after a failed label posts no second comment.
   for l in ${labels[@]+"${labels[@]}"}; do

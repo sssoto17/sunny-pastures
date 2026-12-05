@@ -192,14 +192,15 @@ the runtime and go ahead either way, as the build tickets under #58.
   `finish.sh stop --reason-file <file> --pr <N>`, which posts `FACTORY stopped: <reason>` on the PR
   as one plain comment and records it in the issue's plan comment under `**Last stop**`
   (`plan-comment.sh --stop`, which keeps the plan and its Report). Both quote the reason as text in
-  a fence, cut at 500 characters, with token-shaped strings, `<NAME>_KEY=`-style values and
-  passwords in URLs masked. When the sweep's loop guard then skips the PR ("a run was claimed
-  on #<n> … after its head"), its line says where the stop is, that PR comment, rather than quoting
-  it: the sweep's gather reads labels, commits and reviews, never comments. Pattern: the stop rides
-  the one exit every run already takes (`finish.sh`), as the push and the PR do. Alternatives
-  considered: the gather reading each factory PR's newest stop comment for the line (one more read
-  per PR on every sweep, and an author check on a public repo's comments, for text the admin reaches
-  from the PR anyway); a label per stop (a label carries no reason).
+  a fence, cut at 500 characters, with secret-shaped text masked (the patterns are in `finish.sh`'s
+  header). A revise or conflict push that fails every try posts its stop the same way. When the
+  sweep's loop guard then skips the PR ("a run was claimed on #<n> … after its head"), its line says
+  where the stop is, that PR comment, rather than quoting it: the sweep's gather reads labels,
+  commits and reviews, never comments. Pattern: the stop rides the one exit every run already takes
+  (`finish.sh`), as the push and the PR do. Alternatives considered: the gather reading each factory
+  PR's newest stop comment for the line (one more read per PR on every sweep, and an author check on
+  a public repo's comments, for text the admin reaches from the PR anyway); a label per stop (a
+  label carries no reason).
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
 - The factory never edits its own command, routes, hooks or personas during a run. A `PreToolUse`
