@@ -154,3 +154,25 @@ describe("FacilityPopover", () => {
 		}
 	});
 });
+
+describe("FacilityPopover, the dairy (#859)", () => {
+	it("makes cream from milk at tier 1, and collect moves it to the barn", async () => {
+		const user = await renderFarm({ barn: { milk: 2 }, facilities: [null, null, owned(1)] });
+		const dialog = await openDialog(user, "Dairy");
+		expect(within(dialog).getByText("Milk: have 2, need 2")).toBeTruthy();
+
+		await user.click(within(dialog).getByRole("button", { name: "Start cream" }));
+		expect(harness.fake.sends[0]?.request.action).toEqual({
+			type: "startJob",
+			facility: 2,
+			recipe: "cream",
+		});
+
+		act(() => {
+			vi.advanceTimersByTime(180_000);
+		});
+		await user.click(within(dialog).getByRole("button", { name: "Collect" }));
+
+		expect(selectStorage(harness.store.getState())?.barn.goods["cream"]).toBe(1);
+	});
+});

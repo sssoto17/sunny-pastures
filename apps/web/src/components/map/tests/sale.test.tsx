@@ -77,4 +77,19 @@ describe("FarmMap lots for sale", () => {
 
 		expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: "pen", index: 0 }));
 	});
+
+	it.each([
+		["Cow pen", "pen", 1],
+		["Dairy", "facility", 2],
+	] as const)("buys the %s at Level 4 (#859)", async (name, kind, index) => {
+		const onOpen = vi.fn();
+		render(<SaleMap start={{ ...newFarm(500), xp: 60 }} level={4} onOpen={onOpen} />);
+
+		await userEvent.click(getLotTile(`${name}: for sale`));
+		expect(screen.getByRole("dialog", { name }).textContent).toContain("Unlocks at Level 4");
+		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+		await userEvent.click(getLotTile(name));
+
+		expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind, index }));
+	});
 });

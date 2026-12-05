@@ -12,10 +12,10 @@ import { Button, Meter, Popover } from "@/components/ui";
 import { formatTimeLeft } from "../orderBoard";
 
 /**
- * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its chickens, the
- * trough as a `Meter`, the next egg's time left from the store's `now`, the eggs waiting, and the
- * "Feed" and "Collect eggs" buttons. Waiting eggs show beside the pen as the map's attention
- * cue (#608).
+ * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
+ * trough as a `Meter`, the next product's time left from the store's `now`, the products waiting,
+ * and the "Feed" and "Collect" buttons, named for each pen's animals and product (`penWords`).
+ * Waiting products show beside the pen as the map's attention cue (#608).
  * Pattern: a container component over the store's selectors and `act`. Whether a button is off is
  * asked of the shared sim by a dry run of the same action, so the reason shown is the sim's own
  * sentence and the client never restates a rule (MUST-12), as in the plot popover. Rejected:
@@ -33,6 +33,32 @@ export interface PenPopoverProps {
 
 // The client's rules are `currentContent` (the store's `rulesVersion`), so the dry run uses them too.
 const sim = createSim(currentContent);
+
+/** What a pen's popover calls its animals and its product. */
+interface PenWords {
+	readonly animal: { readonly one: string; readonly other: string };
+	readonly product: { readonly one: string; readonly title: string };
+}
+
+/** The current content's pens (`currentContent`), by id; content holds ids only (#859). */
+const penWords = {
+	chickenPen: {
+		animal: { one: "chicken", other: "chickens" },
+		product: { one: "egg", title: "Eggs" },
+	},
+	cowPen: { animal: { one: "cow", other: "cows" }, product: { one: "milk", title: "Milk" } },
+} as const satisfies Record<string, PenWords>;
+
+/** A pen's words; a pen with none reads as animals and its product's id, so new content shows. */
+function findPenWords(id: string, product: string): PenWords {
+	if (isWorded(id)) return penWords[id];
+
+	return { animal: { one: "animal", other: "animals" }, product: { one: product, title: product } };
+}
+
+function isWorded(id: string): id is keyof typeof penWords {
+	return Object.hasOwn(penWords, id);
+}
 
 export function PenPopover({ store, index, label, trigger }: PenPopoverProps) {
 	const pen = useStore(store, selectPen(index));
@@ -66,16 +92,18 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	const collectAction: Action = { type: "collectProducts", pen: index };
 	const feedTried = sim.apply(farm, feedAction, farm.time);
 	const collectTried = sim.apply(farm, collectAction, farm.time);
-	const nextEgg = findNextReadyAt(pen);
+	const nextProduct = findNextReadyAt(pen);
 	const waiting = pen.animals.filter((animal) => animal.status === "idle").length;
-	// One barn-red button, on the next thing to do: collect the eggs when there are some, else feed.
+	const { animal, product } = findPenWords(rule.id, rule.product);
+	// One barn-red button, on the next thing to do: collect the products when there are some, else
+	// feed.
 	const isFeedNext = !collectTried.ok && feedTried.ok;
 	return (
 		<>
 			<div className="grid gap-0.5">
 				<h3 className="text-lg">{label}</h3>
 				<p className="text-sm text-muted tabular-nums">
-					{String(pen.animals.length)} {pen.animals.length === 1 ? "chicken" : "chickens"},{" "}
+					{String(pen.animals.length)} {pen.animals.length === 1 ? animal.one : animal.other},{" "}
 					{String(waiting)} waiting for feed
 				</p>
 			</div>
@@ -87,9 +115,13 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 			/>
 			<div className="grid gap-0.5 text-sm tabular-nums">
 				<p>
-					{nextEgg === null ? "No egg is coming." : `Next egg in ${formatTimeLeft(nextEgg, now)}.`}
+					{nextProduct === null
+						? `No ${product.one} is coming.`
+						: `Next ${product.one} in ${formatTimeLeft(nextProduct, now)}.`}
 				</p>
-				<p>Eggs waiting: {String(pen.products)}</p>
+				<p>
+					{product.title} waiting: {String(pen.products)}
+				</p>
 			</div>
 			<div className="flex flex-wrap gap-2">
 				<Button
@@ -108,7 +140,7 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 						handleAct(collectAction);
 					}}
 				>
-					Collect eggs
+					Collect {product.title.toLowerCase()}
 				</Button>
 			</div>
 			{!feedTried.ok && <p className="text-sm text-muted">{feedTried.reason}</p>}
@@ -117,7 +149,7 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	);
 }
 
-/** The soonest time a chicken lays, in ms; null when none is producing. */
+/** The soonest time an animal produces, in ms; null when none is producing. */
 function findNextReadyAt(pen: OwnedPen): number | null {
 	const times = pen.animals.flatMap((animal) =>
 		animal.status === "producing" ? [animal.readyAt] : [],
