@@ -13,9 +13,11 @@ skills-lock.json
 # The remember plugin's scratch folder: it ignores itself with a nested .gitignore, which Prettier
 # doesn't read (#288).
 .remember/
-# Impeccable's hook cache: .git/info/exclude hides it from git, but Prettier doesn't read that.
+# Impeccable's hook cache: .git/info/exclude hides it from git, but Prettier doesn't read
+# that (#848).
 .impeccable/hook.cache.json
-# Impeccable's critique snapshots: a nested .gitignore hides them, which Prettier doesn't read.
+# Impeccable's critique snapshots: a nested .gitignore hides them, which Prettier
+# doesn't read (#848).
 .impeccable/critique/
 # Local tool config, not the repo's code (in the sandbox it is an unreadable placeholder).
 .mcp.json

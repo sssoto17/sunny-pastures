@@ -470,6 +470,7 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 |---|---|---|---|---|---|
 | E31 | assertion-removed | .github/scripts/tests/** | #715 part 1: the sweep's tests lose the assertions on what only factory.yml had (its runs, the dispatch job, fix rounds counted by run-name, the factory chain wake, bot-user commits as factory commits); what the routine keeps is asserted on its fixtures. Remove this row once the PR has merged | Soto | 2026-12-20 |
 | E32 | test-deleted, assertion-removed | .github/scripts/tests/** | #715 part 2: the tests of factory.yml and the scripts only it ran (gate, gather, fix gate, publish, outcome, deps broker) go with that code; factory-prompt.md's test moves to factory-prompt.test.mjs. Remove this row once the PR has merged | Soto | 2026-12-20 |
+| E33 | config-loosened | .prettierignore | #848: Prettier skips Impeccable's local hook cache (`.impeccable/hook.cache.json`) and critique snapshots (`.impeccable/critique/`), because it reads neither `.git/info/exclude` nor a nested `.gitignore`. #892 retires these two entries. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 
