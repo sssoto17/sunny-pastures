@@ -18,6 +18,8 @@ export interface SyncDeps {
 	readonly confirm: (farm: FarmEnvelope, pending: readonly PendingAction[]) => boolean;
 	/** Drops the pending action with `key` and shows `reason`. */
 	readonly undo: (key: string, reason: string) => void;
+	/** Shows or clears "Reconnecting…" (MUST-12.5). */
+	readonly setReconnecting: (isReconnecting: boolean) => void;
 }
 
 /** At most 3 retries after the first send (MUST-12.5). */
@@ -45,6 +47,9 @@ export async function sendPending(deps: SyncDeps): Promise<void> {
 async function sendWithRetries(deps: SyncDeps, entry: PendingAction): Promise<boolean> {
 	for (let attempt = 0; ; attempt++) {
 		const result = await send(deps, entry);
+		// MUST-12.5: a lost connection shows "Reconnecting…" while the same key is retried, and any
+		// answer, or giving up, clears it.
+		deps.setReconnecting(!result.ok && result.error === "network" && attempt < maxRetries);
 		if (result.ok) return settle(deps, entry, result.farm);
 
 		if (!retried.has(result.error)) {

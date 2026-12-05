@@ -42,6 +42,11 @@ export interface FarmStore {
 	readonly error: string | null;
 	/** Why the last action was refused or undone, as a sentence a player reads; null otherwise. */
 	readonly lastRefusal: string | null;
+	/**
+	 * True while the action in flight lost its connection and is retried with the same key; `act`
+	 * refuses meanwhile (MUST-12.5, WONT-07: no play without a connection).
+	 */
+	readonly isReconnecting: boolean;
 	/** Loads the farm and starts the 1-second clock tick. */
 	load(): Promise<void>;
 	/**
@@ -60,6 +65,7 @@ export interface FarmStoreDeps {
 
 const reloadMessage = "The game has been updated. Please reload to update.";
 const loadFailedMessage = "Your farm could not be loaded. Please try again.";
+const reconnectingMessage = "The game is reconnecting to the server. Please wait a moment.";
 const tickMs = 1000;
 
 export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
@@ -131,7 +137,15 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 
 			isSending = true;
 			try {
-				await sendPending({ api: deps.api, get, confirm, undo });
+				await sendPending({
+					api: deps.api,
+					get,
+					confirm,
+					undo,
+					setReconnecting: (isReconnecting) => {
+						set({ isReconnecting });
+					},
+				});
 			} finally {
 				isSending = false;
 			}
@@ -145,6 +159,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			status: "loading",
 			error: null,
 			lastRefusal: null,
+			isReconnecting: false,
 			load: async () => {
 				stop();
 				if (!(await loadConfirmed())) return;
@@ -159,9 +174,14 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 				}, tickMs);
 			},
 			act: (action) => {
-				const { predicted, status, error } = get();
+				const { predicted, status, error, isReconnecting } = get();
 				if (predicted === null || status !== "ready") {
 					set({ lastRefusal: error ?? "The farm is still loading." });
+					return;
+				}
+
+				if (isReconnecting) {
+					set({ lastRefusal: reconnectingMessage });
 					return;
 				}
 
