@@ -93,10 +93,28 @@ describe("a refused pen upgrade", () => {
 			"The chickenPen's trough upgrade 1 isn't unlocked: it unlocks at Level 3, and you're at Level 2.",
 		],
 		[
+			"for an animal before its Level",
+			() => withPen(level[3], 100),
+			addAnimal,
+			"The chickenPen's animal 4 isn't unlocked: it unlocks at Level 4, and you're at Level 3.",
+		],
+		[
+			"for trough step 2 before its Level",
+			() => applyAll(withPen(level[4], 140), [upgradeTrough], 0),
+			upgradeTrough,
+			"The chickenPen's trough upgrade 2 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
+		],
+		[
 			"with too few coins",
 			() => withPen(level[4], 49),
 			addAnimal,
 			"The chickenPen's animal 4 costs 50 coins, and the farm has 49.",
+		],
+		[
+			"for a trough with too few coins",
+			() => withPen(level[3], 39),
+			upgradeTrough,
+			"The chickenPen's trough upgrade 1 costs 40 coins, and the farm has 39.",
 		],
 		[
 			"at its largest trough",
