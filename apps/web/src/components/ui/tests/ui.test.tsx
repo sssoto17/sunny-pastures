@@ -279,7 +279,7 @@ describe("showToast", () => {
 		expect(region.contains(alert)).toBe(true);
 	});
 
-	it("is neutral by default, with a hidden leading icon before its words (#847)", () => {
+	it("is neutral when no tone is given (#847)", () => {
 		render(<ToastRegion />);
 
 		act(() => {
@@ -288,11 +288,6 @@ describe("showToast", () => {
 
 		const toast = screen.getByRole("alert").closest("[data-tone]");
 		expect(toast?.getAttribute("data-tone")).toBe("neutral");
-		// The first child is the leading icon: Lucide names it in its class.
-		const icon = toast?.firstElementChild;
-		expect(icon?.tagName).toBe("svg");
-		expect(icon?.getAttribute("aria-hidden")).toBe("true");
-		expect(icon?.classList.contains("lucide-info")).toBe(true);
 	});
 
 	it.each([

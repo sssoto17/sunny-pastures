@@ -292,30 +292,21 @@ interface ShowToastOptions {
 }
 
 /**
- * Each tone's leading icon: the shape tells the tones apart where colour can't, in forced colours
- * or for a player who doesn't see the hue (DESIGN.md, "The Never Colour Alone Rule"; #847).
+ * Each tone's leading icon, whose shape tells the tones apart where colour can't, and how long it
+ * stays in ms; a danger toast says what to do next, so it stays longer. DESIGN.md, Components,
+ * "Toast" has the reasons (#847).
  */
-const toastIcons = {
-	neutral: Info,
-	success: CircleCheck,
-	danger: CircleAlert,
-} as const satisfies Record<ToastTone, LucideIcon>;
-
-/**
- * How long each tone stays, in ms. A danger toast says what to do next (DESIGN.md, "Brick"), so it
- * stays longer to be read (#847). React Aria pauses the timer while the region is hovered or focused.
- */
-const toastTimeoutsMs = {
-	neutral: 5000,
-	success: 5000,
-	danger: 8000,
-} as const satisfies Record<ToastTone, number>;
+const toastTones = {
+	neutral: { icon: Info, timeoutMs: 5000 },
+	success: { icon: CircleCheck, timeoutMs: 5000 },
+	danger: { icon: CircleAlert, timeoutMs: 8000 },
+} as const satisfies Record<ToastTone, { icon: LucideIcon; timeoutMs: number }>;
 
 const toastQueue = new ToastQueue<ToastContentValue>({ maxVisibleToasts: 3 });
 
 /** Queues a message for the `ToastRegion`, which announces it in a live region. */
 export function showToast(message: string, { tone = "neutral" }: ShowToastOptions = {}): void {
-	toastQueue.add({ message, tone }, { timeout: toastTimeoutsMs[tone] });
+	toastQueue.add({ message, tone }, { timeout: toastTones[tone].timeoutMs });
 }
 
 /** Mount once, near the root; `showToast` feeds it. */
@@ -326,8 +317,9 @@ export function ToastRegion() {
 				const { message, tone } = item.content;
 				return (
 					<Toast toast={item} data-tone={tone} className={toast.toast({ tone })}>
-						{/* The message's words carry the meaning, so the icon is hidden (#847). */}
-						{createElement(toastIcons[tone], {
+						{/* The words carry the meaning, so the icon is hidden (#847). createElement,
+						    since naming-convention lint refuses a PascalCase local to render as JSX. */}
+						{createElement(toastTones[tone].icon, {
 							size: 20,
 							"aria-hidden": true,
 							className: toast.icon({ tone }),

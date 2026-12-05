@@ -132,15 +132,14 @@ export const dialog = {
 
 export const toast = {
 	// Above the dialog scrim (z-50), so a toast raised while a dialog is open stays readable.
-	// 5 rem up plus the home bar's inset, so it clears the map controls' tray at 360 px (#612, #847):
-	// the tray sits max(0.75rem, inset) up and is 3.25 rem tall (map/index.tsx), and 1 rem more
-	// keeps a gap. With no inset that is the 5 rem DESIGN.md names.
+	// 4.25 rem above where the map controls' tray sits, max(0.75rem, inset) (map/index.tsx), so it
+	// clears the tray (about 3.4 rem tall) with a 0.875 rem gap at 360 px (#612, #847). With no
+	// home-bar inset that is 5 rem up.
 	region: `fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg ${focusRing}`,
 	// React Aria 1.22's Toast sets no data-entering or data-exiting, so it takes no enter or exit styles.
-	// A tone is a 4 px left edge and its icon's colour, on the same linen card (#847); the padding
-	// is per tone, so the icons line up whatever the edge. In forced colours every edge turns
-	// CanvasText: the icon's shape and the edges tell the tones apart (neutral 1 px, success a 4 px
-	// left edge, danger also 2 px all round).
+	// The tones (DESIGN.md, Components, "Toast"; #847). The padding is per tone, so the icons line up
+	// whatever the edge. The per-side border utilities follow `raised`'s shorthand in Tailwind's
+	// output, so they refine its border rather than fight it.
 	toast: tv({
 		base: `${raised} flex items-center gap-3 rounded-lg py-2 pr-2 shadow-raised ${focusRing}`,
 		variants: {
@@ -151,8 +150,7 @@ export const toast = {
 			} satisfies Record<ToastTone, string>,
 		},
 	}),
-	// Icons are UI parts, so each needs 3:1 on linen: muted 5.94, success 5.41, danger 6.17
-	// (DESIGN.md, "Contrast"). In forced colours they take the text colour.
+	// Each clears 3:1 on linen (DESIGN.md, "Contrast"); in forced colours they turn CanvasText.
 	icon: tv({
 		base: "shrink-0 forced-colors:text-[CanvasText]",
 		variants: {

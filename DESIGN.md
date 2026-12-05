@@ -213,8 +213,9 @@ The map fills the viewport and the interface floats over it (#612):
   side, and a row with the Storage and Orders buttons.
 - **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
   clear of the home bar (`env(safe-area-inset-bottom)`).
-- **Toasts:** bottom centre, 5 rem up plus the home bar's inset (`env(safe-area-inset-bottom)`, as
-  the map controls take it), so they clear the map controls' tray at 360 px (#847).
+- **Toasts:** bottom centre, 4.25 rem above where the map controls' tray sits
+  (`max(0.75rem, env(safe-area-inset-bottom))`), so they clear the tray at 360 px: 5 rem up with no
+  home bar, and higher with one (#847).
 - **Popovers and dialogs** on demand; the HUD sits at `z-40`, under the dialogs' scrim (`z-50`).
 - **What the HUD covers:** the HUD measures its own box and publishes it as `--hud-inset-top` (a
   strip across the top) or `--hud-inset-left` (a corner card). The map centres the farm in what is
