@@ -10,7 +10,8 @@ import type { Order, OrderAction, OrderSlot } from "@sunny-pastures/sim";
 import { selectIsReconnecting, selectStorage, type FarmStore } from "@/client/store";
 import { Button, Dialog, focusTargetClass } from "@/components/ui";
 
-import { findShortfall, formatTimeLeft, listNeeds, nameGood } from "./goods";
+import { capitalise, Refill } from "./detail";
+import { findShortfall, listNeeds, nameGood } from "./goods";
 
 /**
  * One slot of the board: its open order, or the time left until it refills. After a delivery or a
@@ -139,24 +140,4 @@ function OpenOrder({ store, order, number, isNext, onAct }: OpenOrderProps) {
 			</Dialog>
 		</>
 	);
-}
-
-interface RefillProps {
-	readonly store: StoreApi<FarmStore>;
-	readonly refillAt: number;
-}
-
-/**
- * Only this subscribes to the clock, so the rest of the board doesn't redraw every second
- * (ADR-0010, section 4: components subscribe to the slice they show).
- */
-function Refill({ store, refillAt }: RefillProps) {
-	const now = useStore(store, (s) => s.now);
-	return (
-		<p className="text-sm text-muted tabular-nums">New order in {formatTimeLeft(refillAt, now)}</p>
-	);
-}
-
-function capitalise(text: string): string {
-	return text.charAt(0).toUpperCase() + text.slice(1);
 }
