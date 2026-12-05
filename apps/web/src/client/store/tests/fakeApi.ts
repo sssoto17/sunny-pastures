@@ -1,4 +1,4 @@
-import { createSim, sliceContent, type Action } from "@sunny-pastures/sim";
+import { createSim, currentContent, currentRulesVersion, type Action } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
@@ -7,7 +7,7 @@ import type { ActionRequest, ActionResult, Api, ApiFailure, LoadResult } from ".
 // A fake `api/` for the store's tests: every call waits until the test answers it, so a test can
 // look at the store while a request is in flight.
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 
 /** One call the store made, answered by the test with `answer`. */
 interface Call<Request, Result> {
@@ -52,7 +52,7 @@ async function flush(): Promise<void> {
 }
 
 /** A new farm's envelope, at `at` ms with `seq` 0. */
-export function newEnvelope(at: number, rulesVersion = 1): FarmEnvelope {
+export function newEnvelope(at: number, rulesVersion = currentRulesVersion): FarmEnvelope {
 	return { seq: 0, at, state: sim.advance(sim.newFarm("farm-test"), at), rulesVersion };
 }
 

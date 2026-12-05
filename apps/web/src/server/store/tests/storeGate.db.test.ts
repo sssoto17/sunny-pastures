@@ -42,7 +42,9 @@ afterAll(async () => {
 	await db.$client.end();
 });
 
-const rules = createRules(registry);
+// Version 1 alone: the recorded hash is the sim gate's, which plays the script under version 1's
+// content (playScript.ts), and version 2's order draws differ since corn and cow feed (#857).
+const rules = createRules({ first: registry.first, later: [] });
 
 /** B100's snapshot interval (ADR-0001), where `load` starts from a snapshot instead of seq 0. */
 const snapshotEvery = 100;

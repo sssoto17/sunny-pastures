@@ -16,15 +16,21 @@ import { StorageButton } from "./storage";
  * changed. It also shows each refusal as a toast. It is the player's own board over the map
  * (#612), pieces along the top edge rather than one card: the Level meter and the saved-here note
  * on the left (#907), and on the right the coin meter with the order board and Storage buttons
- * after it (#911). Its z-index is under the dialogs' scrim (z-50), so a dialog covers it.
+ * after it (#911), with the away summary under the note (#867). Its z-index is under the
+ * dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
 	readonly store: StoreApi<FarmStore>;
 	/** More buttons left of "Storage": the game puts the order board's here (#606). */
 	readonly actions?: ReactNode;
+	/**
+	 * A notice under the card, inside the box the HUD publishes, so the map keeps keyboard-focused
+	 * lots clear of it too (WCAG 2.4.11): the game puts the away summary here (#867).
+	 */
+	readonly notice?: ReactNode;
 }
 
-export function Hud({ store, actions }: HudProps) {
+export function Hud({ store, actions, notice }: HudProps) {
 	const coins = useStore(store, selectCoins);
 	const progress = useStore(store, selectLevelProgress);
 	const storage = useStore(store, selectStorage);
@@ -56,6 +62,11 @@ export function Hud({ store, actions }: HudProps) {
 						Your farm is saved in this browser only, so clearing its data or using another browser
 						starts a new farm.
 					</p>
+					{/* The away summary (#867), under the note and inside the measured box, so the map keeps
+					    focused lots clear of it too; empty:hidden drops its row while there is nothing. */}
+					<div className="pointer-events-auto col-span-2 row-start-3 empty:hidden sm:col-span-1">
+						{notice}
+					</div>
 				</div>
 				<div className="contents sm:flex sm:items-center sm:gap-3">
 					{/* The coins, then the order board and the barn at the edge (#911). From 640 px the meters

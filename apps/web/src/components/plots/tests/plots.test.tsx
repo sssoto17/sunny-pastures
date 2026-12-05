@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { sliceContent } from "@sunny-pastures/sim";
+import { currentContent } from "@sunny-pastures/sim";
 
 import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
@@ -13,7 +13,7 @@ import { getLotTile } from "../../map/tests/press";
 import { formatTimeLeft } from "../index";
 
 const start = 1_000_000;
-const growMs = sliceContent.crops.wheat.growSeconds * 1000;
+const growMs = currentContent.crops.wheat.growSeconds * 1000;
 
 const harness = useFarmHarness(start);
 
@@ -48,6 +48,16 @@ describe("PlotPopover", () => {
 
 		let dialog = await openPlot(user, 1);
 		expect(within(dialog).getByText("Wheat: 2 coins")).toBeTruthy();
+		// Corn is listed by name, locked until Level 3 with the sim's reason (#857).
+		expect(within(dialog).getByText("Corn: 4 coins")).toBeTruthy();
+		expect(
+			within(dialog).getByRole("button", { name: "Plant corn" }).hasAttribute("disabled"),
+		).toBe(true);
+		expect(
+			within(dialog).getByText(
+				"The crop corn isn't unlocked: it unlocks at Level 3, and you're at Level 1.",
+			),
+		).toBeTruthy();
 		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
 
 		// The prediction shows at once, before the server answers (MUST-12).

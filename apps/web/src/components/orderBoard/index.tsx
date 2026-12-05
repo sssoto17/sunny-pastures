@@ -12,7 +12,7 @@ import { countDeliverable } from "./goods";
 import { OrderSlotView } from "./slot";
 
 // The goods' copy and counts, for the facility dialog (#603), which reads the same silo and barn.
-export { formatTimeLeft, listNeeds, nameGood } from "./goods";
+export { formatTimeLeft, joinWords, listNeeds, nameGood } from "./goods";
 
 /**
  * The order board (MUST-04; ADR-0010): an "Orders" HUD tile (#911), its badge counting the orders

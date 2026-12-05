@@ -212,8 +212,8 @@ The map fills the viewport and the interface floats over it (#612):
   the Level meter (#907): a linen pill with a hedge-green Level token over its left end, the XP bar
   and `n / m XP`; under it, the note that the farm is saved in this browser only (MUST-09.3). On the
   right: the coin meter (a drawn gold coin on a pill), then the Orders and Storage tiles, Storage at
-  the edge (#911). On a phone the Level and the coins share the first row, the note and the tiles
-  the second.
+  the edge (#911). The away summary (#867) sits under the note when there is one. On a phone the
+  Level and the coins share the first row, the note and the tiles the second.
 - **Storage dialog (#911):** the Storage tile opens a TabbedDialog with a folder tab per store, Barn
   first. Each tab holds a grid of oatmeal tiles, one per good (picture, name, `×n` in the corner),
   and an oatmeal sidebar the sheet's full height on the right (a band across the top on a phone)

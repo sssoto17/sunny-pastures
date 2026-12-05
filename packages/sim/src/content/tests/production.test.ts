@@ -109,10 +109,10 @@ describe("R15 goodUsed", () => {
 
 	it("rejects a crop no recipe takes (MUST-03.6)", () => {
 		const content = draftSlice();
-		content.crops["corn"] = { ...findCrop(content, "wheat") };
-		findLevel(content, 3).crops.push("corn");
+		content.crops["rye"] = { ...findCrop(content, "wheat") };
+		findLevel(content, 3).crops.push("rye");
 
-		expect(listFailures(content)).toEqual([["goodUsed", "crops.corn"]]);
+		expect(listFailures(content)).toEqual([["goodUsed", "crops.rye"]]);
 	});
 });
 
@@ -133,6 +133,39 @@ describe("R16 sliceRecipes", () => {
 			["orderGoodProduced", "orderGoods[3].good"],
 			["sliceRecipes", "facilities[1].recipes"],
 		]);
+	});
+
+	// At tier 1 the recipe unlocks at Level 2, before corn at Level 3 (R14).
+	it("rejects cow feed at feed mill tier 1 (MUST-03.1)", () => {
+		const content = draftSlice();
+		findRecipe(content, "feedMill", "cowFeed").tier = 1;
+
+		expect(listFailures(content)).toEqual([
+			["inputProduced", "facilities[0].recipes.cowFeed.inputs[0].good"],
+			["sliceRecipes", "facilities[0].recipes.cowFeed.tier"],
+		]);
+	});
+
+	// Without the recipe, no route makes cow feed for its orders and no recipe takes corn.
+	it("rejects a feed mill with no cow feed (MUST-03.1)", () => {
+		const content = draftSlice();
+		delete findFacility(content, "feedMill").recipes["cowFeed"];
+
+		expect(listFailures(content)).toEqual([
+			["orderGoodProduced", "orderGoods[5].good"],
+			["goodUsed", "crops.corn"],
+			["sliceRecipes", "facilities[0].recipes"],
+		]);
+	});
+
+	// Version 1's case (#856): no order or recipe asks for cow feed, so only the unused corn fails.
+	it("asks for no cow feed from content that never names it (#857)", () => {
+		const content = draftSlice();
+		delete findFacility(content, "feedMill").recipes["cowFeed"];
+		content.orderGoods = content.orderGoods.filter(({ good }) => good !== "cowFeed");
+		findLevel(content, 3).orderGoods = ["bread", "corn"];
+
+		expect(listFailures(content)).toEqual([["goodUsed", "crops.corn"]]);
 	});
 });
 

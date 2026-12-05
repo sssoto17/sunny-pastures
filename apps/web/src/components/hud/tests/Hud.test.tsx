@@ -2,7 +2,12 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { createSim, sliceContent, type FarmState } from "@sunny-pastures/sim";
+import {
+	createSim,
+	currentContent,
+	currentRulesVersion,
+	type FarmState,
+} from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
 import { createFarmStore } from "@/client/store";
@@ -10,13 +15,18 @@ import { ToastRegion } from "@/components/ui";
 
 import { Hud } from "../index";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 
 const api: Api = {
 	loadFarm: () =>
 		Promise.resolve({
 			ok: true,
-			farm: { seq: 0, at: 1_000, state: sim.newFarm("farm-hud"), rulesVersion: 1 },
+			farm: {
+				seq: 0,
+				at: 1_000,
+				state: sim.newFarm("farm-hud"),
+				rulesVersion: currentRulesVersion,
+			},
 		}),
 	sendAction: () => Promise.reject(new Error("The HUD sends nothing.")),
 };
@@ -148,6 +158,25 @@ describe("Hud", () => {
 		expect(within(silo).getByRole("listitem").textContent).toBe("Wheat: 50");
 		const meter = within(dialog).getByRole("meter", { name: "Silo" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("50 of 50");
+	});
+
+	it("names corn in the silo and cow feed in the barn (#857)", async () => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		render(<Hud store={store} />);
+		changeFarm(store, { silo: { corn: 2, wheat: 1 }, barn: { cowFeed: 4, chickenFeed: 1 } });
+
+		await user.click(screen.getByRole("button", { name: "Storage" }));
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		const readItems = (label: string) =>
+			within(within(dialog).getByRole("list", { name: label }))
+				.getAllByRole("listitem")
+				.map((item) => item.textContent);
+
+		// Each store on its own tab (#911): the barn first, then the silo.
+		expect(readItems("Barn")).toEqual(["Chicken feed: 1", "Cow feed: 4"]);
+		await user.click(within(dialog).getByRole("tab", { name: "Silo" }));
+		expect(readItems("Silo")).toEqual(["Wheat: 1", "Corn: 2"]);
 	});
 
 	it("names a good the HUD has no name for by its id", async () => {

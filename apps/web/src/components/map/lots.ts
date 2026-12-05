@@ -1,4 +1,4 @@
-import { sliceContent, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 
@@ -27,7 +27,7 @@ export interface Lot extends LotPlace {
 
 /**
  * The 6 starting plots in two rows of three, with the chicken pen, the feed mill and the bakery
- * in a column beside them (the slice's content, `sliceContent`).
+ * in a column beside them (the current content, `currentContent`).
  */
 export const lots = [
 	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0 },
@@ -40,6 +40,15 @@ export const lots = [
 	{ kind: "facility", index: 0, label: "Feed mill", sprite: "feedMill", col: 4, row: 1 },
 	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 4, row: 2 },
 ] as const satisfies readonly Lot[];
+
+/**
+ * The name of lot `index` of `kind`, in content order, as the map labels it ("Feed mill"). A lot
+ * past the table's, such as a plot bought beyond the start, is numbered from its index.
+ */
+export function nameLot(kind: LotKind, index: number): string {
+	const lot = lots.find((l) => l.kind === kind && l.index === index);
+	return lot?.label ?? `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${String(index + 1)}`;
+}
 
 /** A tile's drawn size, in px: the isometric diamond is twice as wide as it is tall. */
 export const tileSize = { width: 128, height: 64 } as const;
@@ -101,7 +110,7 @@ function describeCue(lot: Lot, farm: FarmState): string | null {
 		const waiting = farm.pens[lot.index]?.products ?? 0;
 		if (waiting === 0) return null;
 
-		const product = sliceContent.pens[lot.index]?.product ?? "";
+		const product = currentContent.pens[lot.index]?.product ?? "";
 		return `${String(waiting)} ${nameGood(product, waiting)} waiting`;
 	}
 

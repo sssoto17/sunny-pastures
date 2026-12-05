@@ -2,5 +2,6 @@
 // version beside this one. Written by `node .github/scripts/record-rules-version.mjs <N>` when
 // version N is released, never edited by hand: the rules-version check replays each one.
 import type { Recording } from "./record.js";
+import { rulesVersion1 } from "./rulesVersion1.js";
 
-export const recordings: readonly Recording[] = [];
+export const recordings: readonly Recording[] = [rulesVersion1];

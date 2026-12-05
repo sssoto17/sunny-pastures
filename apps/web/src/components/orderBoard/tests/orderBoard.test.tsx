@@ -2,14 +2,19 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSim, sliceContent, type FarmState } from "@sunny-pastures/sim";
+import {
+	createSim,
+	currentContent,
+	currentRulesVersion,
+	type FarmState,
+} from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
 import { createFarmStore, selectCoins, type FarmStore } from "@/client/store";
 
 import { OrderBoard } from "../index";
 
-const sim = createSim(sliceContent);
+const sim = createSim(currentContent);
 const start = 1_000_000;
 
 // The seed "farm-test" draws three wheat orders: 3, 4 and 6 wheat. With 4 wheat in the silo, the
@@ -18,7 +23,7 @@ const seeded: FarmState = sim.advance({ ...sim.newFarm("farm-test"), silo: { whe
 
 /** A fake game API that answers every action as the server would, with the same sim. */
 function createFakeServer(state: FarmState): Api {
-	let farm = { seq: 0, at: start, state, rulesVersion: 1 };
+	let farm = { seq: 0, at: start, state, rulesVersion: currentRulesVersion };
 	return {
 		loadFarm: () => Promise.resolve({ ok: true, farm }),
 		sendAction: ({ action }) => {
@@ -33,7 +38,7 @@ function createFakeServer(state: FarmState): Api {
 				});
 			}
 
-			farm = { seq: farm.seq + 1, at, state: result.state, rulesVersion: 1 };
+			farm = { seq: farm.seq + 1, at, state: result.state, rulesVersion: currentRulesVersion };
 			return Promise.resolve({
 				ok: true,
 				answer: { seq: farm.seq, hash: "fake-hash", rebased: false, retries: 0 },

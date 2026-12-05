@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createSim, sliceContent, stateHash } from "@sunny-pastures/sim";
+import { createSim, currentContent, stateHash } from "@sunny-pastures/sim";
 import type { Content, FarmState } from "@sunny-pastures/sim";
 import { registry } from "@sunny-pastures/sim/versions";
 import type { LoggedRow, Registry } from "@sunny-pastures/sim/versions";
@@ -20,10 +20,13 @@ const log: readonly LoggedRow[] = [
 
 /** Version 2 of a test registry: wheat grows 30 s longer (150 s). */
 const slowWheat: Content = {
-	...sliceContent,
+	...currentContent,
 	crops: {
-		...sliceContent.crops,
-		wheat: { ...sliceContent.crops.wheat, growSeconds: sliceContent.crops.wheat.growSeconds + 30 },
+		...currentContent.crops,
+		wheat: {
+			...currentContent.crops.wheat,
+			growSeconds: currentContent.crops.wheat.growSeconds + 30,
+		},
 	},
 };
 
@@ -44,8 +47,8 @@ const twoVersions: Registry = {
 };
 
 describe("createRules", () => {
-	it("is the registry's current version: 1 for the game's registry (ADR-0006, section 2)", () => {
-		expect(createRules(registry).rulesVersion).toBe(1);
+	it("is the registry's current version: 2 for the game's registry (ADR-0006, section 2)", () => {
+		expect(createRules(registry).rulesVersion).toBe(2);
 		expect(createRules(twoVersions).rulesVersion).toBe(2);
 	});
 
@@ -61,7 +64,7 @@ describe("createRules", () => {
 	it("builds the sim's new farm for an id, seeded from it (MUST-10.3)", () => {
 		const { newFarm } = createRules(registry);
 
-		expect(newFarm(farmId)).toEqual(createSim(sliceContent).newFarm(farmId));
+		expect(newFarm(farmId)).toEqual(createSim(currentContent).newFarm(farmId));
 		expect(newFarm(farmId).streams).not.toEqual(newFarm("farm-2").streams);
 	});
 });
@@ -93,7 +96,7 @@ describe("replay", () => {
 	});
 
 	it("gives back a new farm for a farm with no snapshot and no row", () => {
-		expect(replay(farmId, null, [])).toEqual(createSim(sliceContent).newFarm(farmId));
+		expect(replay(farmId, null, [])).toEqual(createSim(currentContent).newFarm(farmId));
 	});
 
 	it("throws when the rules refuse a logged action, naming its seq and the reason", () => {
@@ -123,12 +126,12 @@ describe("replay", () => {
 	});
 
 	it("throws a store error for a row or a snapshot under a version it doesn't know (ADR-0006, section 8)", () => {
-		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 2 } : row));
+		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 3 } : row));
 		const state = playLive(log);
 
-		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 2 is unknown here");
-		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 2 }, [])).toThrow(
-			"rules version 2 is unknown here",
+		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 3 is unknown here");
+		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 3 }, [])).toThrow(
+			"rules version 3 is unknown here",
 		);
 	});
 });
@@ -189,7 +192,7 @@ function harvest(seq: number, at: number, plot: number) {
 
 /** Applies `rows` to a new farm one by one through the slice's sim, as the live loop does. */
 function playLive(rows: readonly LoggedRow[]): FarmState {
-	const sim = createSim(sliceContent);
+	const sim = createSim(currentContent);
 	return rows.reduce((farm, { action, at }) => {
 		const result = sim.apply(farm, action, at);
 		if (!result.ok) throw new Error(`The test log was refused: ${result.reason}`);
