@@ -48,6 +48,18 @@ describe("Hud", () => {
 		expect(screen.queryByRole("region", { name: "Farm status" })).toBeNull();
 	});
 
+	it("tells the player the farm is saved in this browser only (MUST-09.3)", async () => {
+		const store = await loadStore();
+		render(<Hud store={store} />);
+
+		const hud = screen.getByRole("region", { name: "Farm status" });
+		expect(
+			within(hud).getByText(
+				"Your farm is saved in this browser only, so clearing its data or using another browser starts a new farm.",
+			),
+		).toBeTruthy();
+	});
+
 	it("shows the farm's coins and updates them when the store changes", async () => {
 		const store = await loadStore();
 		render(<Hud store={store} />);
