@@ -38,6 +38,10 @@ const pressableVariants = {
 	secondary:
 		"bg-inset text-ink shadow-flat data-hovered:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)] data-pressed:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)]",
 	quiet: "bg-transparent text-ink data-hovered:bg-inset data-pressed:bg-inset",
+	// Brick ink on a brick edge, filled only under the pointer: a destructive action beside the
+	// screen's one barn-red button, which a brick fill would make a second red (#914).
+	dangerQuiet:
+		"border-danger! bg-transparent text-danger data-hovered:bg-[color-mix(in_oklab,var(--color-danger),transparent_90%)] data-pressed:bg-[color-mix(in_oklab,var(--color-danger),transparent_90%)]",
 	danger:
 		"bg-danger text-on-accent shadow-flat data-hovered:bg-[color-mix(in_oklab,var(--color-danger),var(--color-ink)_20%)] data-pressed:bg-[color-mix(in_oklab,var(--color-danger),var(--color-ink)_20%)]",
 } as const satisfies Record<ButtonVariant, string>;
@@ -142,6 +146,10 @@ export const dialog = {
 	heading: "pt-2 text-xl",
 };
 
+/** A folder tab: rounded on top, open at the bottom where it meets the sheet. */
+const folderTab =
+	"relative flex items-center justify-center gap-2 rounded-t-lg border border-b-0 border-transparent font-display text-lg font-semibold select-none";
+
 /**
  * A dialog of tabs (#911), modelled on a game's inventory: folder tabs stand on the sheet's top
  * edge, with the close button at the far end of their row. The modal itself is bare; the sheet
@@ -158,7 +166,7 @@ export const tabbedDialog = {
 	bar: "flex h-14 items-end justify-between gap-2 px-4",
 	list: "flex items-end gap-1.5",
 	tab: [
-		"relative flex h-11 min-w-14 cursor-pointer items-center justify-center gap-2 rounded-t-lg border border-b-0 border-transparent bg-inset px-3 font-display text-lg font-semibold text-muted select-none",
+		`${folderTab} h-11 min-w-14 cursor-pointer bg-inset px-3 text-muted`,
 		"transition-[height,background-color,color] duration-(--duration-base) ease-out data-hovered:text-ink",
 		"data-selected:z-10 data-selected:-mb-px data-selected:h-14 data-selected:bg-card data-selected:px-4 data-selected:text-ink",
 		"forced-colors:border-[CanvasText] forced-colors:data-selected:border-[Highlight]",
@@ -204,4 +212,38 @@ export const toast = {
 		},
 	}),
 	content: "min-w-0 flex-1 text-sm",
+};
+
+/**
+ * A sheet dialog (#914): TabbedDialog's frame with one folder tab, which is the dialog's heading,
+ * so the order board looks like the storage dialog without pretending to have tabs.
+ */
+export const sheetDialog = {
+	modal: tabbedDialog.modal,
+	dialog: tabbedDialog.dialog,
+	frame: "grid min-h-0 grid-rows-[auto_minmax(0,1fr)]",
+	bar: tabbedDialog.bar,
+	title: `${folderTab} z-10 -mb-px h-14 bg-card px-4 text-ink forced-colors:border-[CanvasText]`,
+	close: tabbedDialog.close,
+	sheet: tabbedDialog.sheet,
+	// A little taller than TabbedDialog's sheet: its side panel holds an order of up to three goods
+	// with both buttons (#914).
+	body: "h-[min(32rem,calc(100dvh-6.5rem))] max-sm:h-[min(38rem,calc(100dvh-6.5rem))] overflow-auto overscroll-contain outline-none",
+};
+
+/**
+ * A tile to pick from a set (#914): a square oatmeal button whose picked state is a barn-red edge
+ * on linen, raised, with `aria-pressed` saying it. An optional linen circle on the top corner acts
+ * on the tile's item without picking it (discard an order).
+ */
+export const pickTile = {
+	root: "relative",
+	button: [
+		"grid aspect-square w-full cursor-pointer place-items-center rounded-lg border-2 border-transparent bg-inset p-2 select-none",
+		"transition-[scale,background-color,box-shadow] duration-(--duration-base) ease-out data-hovered:scale-104 data-pressed:scale-97 data-pressed:duration-(--duration-instant)",
+		"aria-pressed:border-accent aria-pressed:bg-card aria-pressed:shadow-raised",
+		"forced-colors:border-[ButtonText] forced-colors:aria-pressed:border-4 forced-colors:aria-pressed:border-[Highlight]",
+		focusRing,
+	].join(" "),
+	dismiss: `absolute -top-2 -right-2 grid size-7 cursor-pointer place-items-center rounded-full border border-transparent bg-card text-ink shadow-raised transition-[background-color,color] duration-(--duration-fast) ease-out data-hovered:bg-danger data-hovered:text-on-accent forced-colors:border-[ButtonText] ${focusRing}`,
 };

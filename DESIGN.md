@@ -219,6 +219,14 @@ The map fills the viewport and the interface floats over it (#612):
   and an oatmeal sidebar the sheet's full height on the right (a band across the top on a phone)
   with the store's picture and its meter. The store's level and upgrade button will join the sidebar
   with #866.
+- **Order board (#914):** the Orders tile opens a SheetDialog, "Orders" on its one folder tab. A
+  grid of oatmeal slot tiles fills the sheet, with an oatmeal panel the sheet's full height on the
+  right (under the grid on a phone). An open order's tile shows only the pictures of the goods it
+  asks for, with a linen × on its corner to discard it; an empty slot's tile shows an hourglass and
+  the time to its next order. The picked tile is linen with a barn-red edge. The panel shows the
+  picked order: each good's picture with `have / need` and a hedge-green check once it is met, the
+  pay as the coin and XP sprites with their numbers, the shortfall sentence when it is short, and,
+  at its foot, Deliver and a brick Discard. Discarding, from the panel or a tile's ×, asks first.
 - **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
   clear of the home bar (`env(safe-area-inset-bottom)`).
 - **Toasts:** bottom centre, 4.25 rem above where the map controls' tray sits
@@ -282,6 +290,9 @@ never pass classes (ADR-0010, section 6; #611).
   still reads as a button inside a linen card.
 - **Quiet:** no fill until hovered, for actions inside a card (close, more).
 - **Danger:** brick with white text, for selling or discarding.
+- **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
+  action beside the screen's primary, where a brick fill would be a second red (the order board's
+  Discard, #914). Its confirm dialog then uses the full Danger button.
 - **States:** hover and press darken the fill (accent to accent-ink, oatmeal 8% toward walnut, quiet
   to oatmeal); a press also shrinks to 97% when motion is allowed. Keyboard focus is a solid 3 px
   slate-blue ring 2 px out, with a 2 px linen halo in the gap so it holds 6.16:1 over any map
@@ -332,6 +343,19 @@ unselected tab is oatmeal, shorter and shows only its picture; the selected one 
 joins the sheet and shows its name in Fredoka beside its picture. The close button, a linen circle,
 ends the tab row on the right. The sheet is a linen card with the float shadow, and its content
 scrolls inside it.
+
+### SheetDialog
+
+TabbedDialog's frame with a single folder tab (#914), which is the dialog's heading rather than a
+tab: the order board looks like the storage dialog without pretending to have tabs. Its sheet is a
+little taller (32 rem, 38 rem on a phone, never past the screen), and its content scrolls inside it.
+
+### PickTile
+
+A square oatmeal tile in a set the player picks one of (#914): the picked tile turns linen, raised,
+with a 2 px barn-red edge (a 4 px Highlight edge in forced colours), and `aria-pressed` says so.
+Hover grows it to 104%. A 28 px linen circle on its top corner can act on its item without picking
+it; under the pointer it turns brick. Its name is for assistive tech, since it shows only pictures.
 
 ### Meter
 

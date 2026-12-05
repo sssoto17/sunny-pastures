@@ -9,7 +9,9 @@ import {
 	IconButton,
 	Meter,
 	Panel,
+	PickTile,
 	Popover,
+	SheetDialog,
 	showToast,
 	TabbedDialog,
 	TileButton,
@@ -261,6 +263,76 @@ describe("Dialog", () => {
 		await user.keyboard("{Escape}");
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+});
+
+describe("SheetDialog", () => {
+	it("is a modal named by the heading on its one folder tab", () => {
+		render(
+			<SheetDialog title="Orders" icon={<svg />} isOpen onOpenChange={vi.fn()}>
+				<p>Wheat</p>
+			</SheetDialog>,
+		);
+
+		const dialog = screen.getByRole("dialog", { name: "Orders" });
+		expect(screen.getByRole("heading", { name: "Orders" })).toBeTruthy();
+		expect(screen.queryByRole("tab")).toBeNull();
+		expect(dialog.textContent).toContain("Wheat");
+	});
+
+	it("asks to close from its close button", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<SheetDialog title="Orders" icon={<svg />} isOpen onOpenChange={onOpenChange}>
+				<p>Wheat</p>
+			</SheetDialog>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Close Orders" }));
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+});
+
+describe("PickTile", () => {
+	it("is a button named by its label that says whether it is picked", async () => {
+		const user = userEvent.setup();
+		const onPress = vi.fn();
+		render(
+			<PickTile label="Order 1: wheat" isSelected={false} onPress={onPress}>
+				<svg />
+			</PickTile>,
+		);
+
+		const tile = screen.getByRole("button", { name: "Order 1: wheat" });
+		expect(tile.getAttribute("aria-pressed")).toBe("false");
+		await user.click(tile);
+		expect(onPress).toHaveBeenCalledOnce();
+	});
+
+	it("acts from its corner × without picking the tile", async () => {
+		const user = userEvent.setup();
+		const onPress = vi.fn();
+		const onDismiss = vi.fn();
+		render(
+			<PickTile
+				label="Order 1: wheat"
+				isSelected
+				onPress={onPress}
+				dismiss={{ label: "Discard order 1", onPress: onDismiss }}
+			>
+				<svg />
+			</PickTile>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Discard order 1" }));
+
+		expect(onDismiss).toHaveBeenCalledOnce();
+		expect(onPress).not.toHaveBeenCalled();
+		expect(
+			screen.getByRole("button", { name: "Order 1: wheat" }).getAttribute("aria-pressed"),
+		).toBe("true");
 	});
 });
 
