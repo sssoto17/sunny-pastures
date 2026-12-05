@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
 
 import { createSim, sliceContent, stateHash } from "../../index.js";
-import type { Action, Content, FarmState, Order, Sim } from "../../index.js";
+import type { Action, Content, FarmState, Order, OwnedPen, Sim } from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
 import { delay, farmId, play, reachMargin, replay, timedActions } from "../../state/tests/farms.js";
 import type { Transition } from "../../state/tests/farms.js";
@@ -67,6 +67,19 @@ const penLevel = 2;
 const penPrice = 30;
 const chickens = 3;
 const layMs = 180_000;
+// Rules version 2's chicken pen upgrades (#862), which the test content that reaches every Level
+// has: each step's price and unlock Level, and the trough's capacity after each trough step.
+const troughSteps = [
+	{ price: 40, level: 3, capacity: 2 },
+	{ price: 80, level: 5, capacity: 3 },
+];
+const animalSteps = [
+	{ price: 50, level: 4 },
+	{ price: 100, level: 5 },
+];
+/** The trough steps a pen has bought: those its stored capacity has reached. */
+const countTroughSteps = (pen: OwnedPen | null | undefined): number =>
+	troughSteps.filter(({ capacity }) => capacity <= (pen?.troughCapacity ?? 1)).length;
 // The slice's order board (#87's "Decided by the lane"): the slots and refill delays at each Level.
 const boardSlots = [3, 4, 5, 6, 7];
 const deliveredMs = [120_000, 120_000, 90_000, 90_000, 60_000];
@@ -656,6 +669,26 @@ describe("the generated farms", () => {
 		}
 	});
 
+	it("upgrade troughs and add animals, are refused at the maximum and feed an upgraded trough, so the pen upgrade properties aren't vacuous (#862)", () => {
+		const counts = countReached(
+			richContent,
+			({ action, before }) => [
+				...(action.type === "upgradeTrough" || action.type === "addAnimal" ? [action.type] : []),
+				...(action.type === "feed" && before.pens[0]?.troughCapacity !== undefined
+					? ["feed an upgraded trough"]
+					: []),
+			],
+			(reason) =>
+				reason.endsWith("as large as it gets.") || reason.endsWith("as many animals as it can.")
+					? ["at the maximum"]
+					: [],
+		);
+
+		for (const key of ["upgradeTrough", "addAnimal", "feed an upgraded trough", "at the maximum"]) {
+			expect(counts.get(key) ?? 0, key).toBeGreaterThanOrEqual(reachMargin(params.numRuns));
+		}
+	});
+
 	it("bake cookies with eggs at bakery tier 2, are refused at tier 1, and collect them across a Level, so the cookie branches aren't vacuous (#85, #197)", () => {
 		const cookieSim = createSim(cookieContent);
 		const counts = countReached(
@@ -879,10 +912,16 @@ describe.each([
 					if (levelAt(farm.xp) < penLevel) expect(pen).toBeNull();
 					if (pen === null || pen === undefined) continue;
 
+					// The trough's capacity is stored only once upgraded, and only at a step's (#862).
+					const capacity = pen.troughCapacity ?? 1;
+					if (pen.troughCapacity !== undefined) {
+						expect(troughSteps.map((step) => step.capacity)).toContain(capacity);
+					}
 					expect(pen.trough).toBeGreaterThanOrEqual(0);
-					expect(pen.trough).toBeLessThanOrEqual(1);
+					expect(pen.trough).toBeLessThanOrEqual(capacity);
 					expect(pen.products).toBeGreaterThanOrEqual(0);
-					expect(pen.animals).toHaveLength(chickens);
+					expect(pen.animals.length).toBeGreaterThanOrEqual(chickens);
+					expect(pen.animals.length).toBeLessThanOrEqual(chickens + animalSteps.length);
 					for (const animal of pen.animals) {
 						// MUST-02.3: no chicken waits while the trough holds feed, and none is overdue.
 						if (pen.trough > 0) expect(animal.status).toBe("producing");
@@ -963,8 +1002,12 @@ describe.each([
 						);
 						expect(after).toEqual({ ...before, silo, barn });
 					} else if (action.type === "feed") {
-						// A one-portion trough takes one portion a feeding (MUST-02.2, 02.5).
-						expect(after.barn).toEqual(changeGood(before.barn, "chickenFeed", -1));
+						// A feeding fills the trough as far as the barn's feed goes: one portion into a
+						// one-portion trough (MUST-02.2, 02.5), more into an upgraded one (MUST-06.3).
+						const pen = before.pens[0];
+						const room = (pen?.troughCapacity ?? 1) - (pen?.trough ?? NaN);
+						const filled = Math.min(room, before.barn["chickenFeed"] ?? 0);
+						expect(after.barn).toEqual(changeGood(before.barn, "chickenFeed", -filled));
 						expect([after.xp, after.coins]).toEqual([before.xp, before.coins]);
 						expect(gained).toBe(0);
 					} else if (action.type === "collectProducts") {
@@ -986,6 +1029,24 @@ describe.each([
 							animals: Array.from({ length: chickens }, () => ({ status: "idle" })),
 							products: 0,
 						});
+						expect(after.xp).toBe(before.xp);
+						expect(gained).toBe(0);
+					} else if (action.type === "upgradeTrough" || action.type === "addAnimal") {
+						// The next step, for its price, once its Level is reached: a larger trough or one
+						// more animal, and every product in progress keeps its finish (MUST-06.3, 06.7).
+						const pen = before.pens[0];
+						const isTrough = action.type === "upgradeTrough";
+						const bought = isTrough
+							? countTroughSteps(pen)
+							: (pen?.animals.length ?? NaN) - chickens;
+						const step = (isTrough ? troughSteps : animalSteps)[bought];
+						expect(after.coins).toBe(before.coins - (step?.price ?? NaN));
+						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(step?.level ?? NaN);
+						expect(after.pens[0]?.animals.slice(0, pen?.animals.length)).toEqual(pen?.animals);
+						if (isTrough) expect(after.pens[0]?.troughCapacity).toBe(troughSteps[bought]?.capacity);
+						expect(after.pens[0]?.animals).toHaveLength(
+							(pen?.animals.length ?? NaN) + (isTrough ? 0 : 1),
+						);
 						expect(after.xp).toBe(before.xp);
 						expect(gained).toBe(0);
 					} else if (action.type === "startJob") {
@@ -1174,12 +1235,20 @@ describe.each([
 					),
 				);
 				const pens = final.pens.filter((pen) => pen !== null).length;
+				const upgrades = final.pens.flatMap((pen) =>
+					pen === null
+						? []
+						: [
+								...troughSteps.slice(0, countTroughSteps(pen)),
+								...animalSteps.slice(0, pen.animals.length - chickens),
+							].map(({ price }) => price),
+				);
 				const tiers = final.facilities.flatMap((owned, i) =>
 					(tierPrices[i] ?? []).slice(0, (owned?.tier ?? 1) - 1),
 				);
 				const spent =
 					seeds * crop.seedPrice +
-					[...plotPrices.slice(0, plots), ...facilities, ...addOns, ...tiers].reduce(
+					[...plotPrices.slice(0, plots), ...facilities, ...addOns, ...tiers, ...upgrades].reduce(
 						(sum, p) => sum + p,
 						0,
 					) +

@@ -1,4 +1,4 @@
-import { sliceContent } from "../../index.js";
+import { currentContent } from "../../index.js";
 import type { Content } from "../../index.js";
 
 /** The test content's job XP: enough that a collect crosses two Levels in one gain (MUST-05.4). */
@@ -7,7 +7,7 @@ export const richJobXp = 51;
 export const richFeedSeconds = 61;
 
 /**
- * Test content with the slice's Level table and plot prices, but room and coins to reach every
+ * Test content with the current rules version's Level table, plot prices and pen upgrades (#862), but room and coins to reach every
  * Level and plot: wheat isn't sold yet (#87), so the slice's silo keeps a farm near Level 2.
  * 9 XP a harvest keeps a farm that has bought a facility below Level 5 for a while, so collects
  * reach Levels (#85: at 31 a harvest, one tending reached Level 5 before any collect), and 51 XP
@@ -16,12 +16,12 @@ export const richFeedSeconds = 61;
  * tiers' per mille, so a job time that isn't rounded down to whole seconds fails 14.5 (#85).
  */
 export const richContent: Content = {
-	...sliceContent,
-	start: { ...sliceContent.start, coins: 2_000 },
+	...currentContent,
+	start: { ...currentContent.start, coins: 2_000 },
 	silo: { capacity: 100_000 },
 	barn: { capacity: 4 },
-	crops: { wheat: { ...sliceContent.crops.wheat, xp: 9 } },
-	facilities: sliceContent.facilities.map((facility) => ({
+	crops: { wheat: { ...currentContent.crops.wheat, xp: 9 } },
+	facilities: currentContent.facilities.map((facility) => ({
 		...facility,
 		recipes: Object.fromEntries(
 			Object.entries(facility.recipes).map(([id, recipe]) => [
