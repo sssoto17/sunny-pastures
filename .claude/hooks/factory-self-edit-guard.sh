@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016 # backticks in single quotes are message text
-# PreToolUse hook (#707; ADR-0012, D13): a factory run never edits its own command, routes, hooks,
-# personas or settings. The protected paths, in the repo and in any worktree of it (under
+# PreToolUse hook (#707; ADR-0012, D13): a factory run never edits its own command, rules, routes,
+# hooks, personas or settings. The protected paths, in the repo and in any worktree of it (under
 # .claude/worktrees/<name>/ or elsewhere, `git worktree add ../x`):
 # - .claude/commands/factory.md, .claude/commands/factory/**, scripts/factory/**;
 # - any file named factory-route.mjs, and what the run's code loads from .github/scripts:
 #   diff.mjs (the route CLI's import) and factory-review.mjs (review-merge.sh's parser; #771);
 # - .claude/commands/plan.md and build.md, the vendored /plan and /build /factory runs (#771);
 # - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
+# - the rules a run reads (#829): .github/factory-prompt.md, and what /factory and it name as rules,
+#   .github/pull_request_template.md, .github/CODEOWNERS and
+#   docs/adr/0012-factory-as-a-routed-routine.md; and the skills the run invokes (run_skills below:
+#   those /factory, factory-prompt.md, /plan and /build name, and those they name in turn), under
+#   .claude/skills/<name>/** and .agents/skills/<name>/**, where the links lead. Left writable, as
+#   rules an issue may change and code-owner review holds: AGENTS.md, CONSTRAINTS.md, REVIEW.md,
+#   docs/agents/code-style.md (the test lists them, and fails on a named file in neither list);
 # - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts, .github,
-#   .github/scripts; #748).
+#   .github/scripts; #748; docs, docs/adr, .claude/skills, .agents, .agents/skills; #829).
 # It also keeps a run out of tests/acceptance/** (#773; ADR-0012, D14), by the same path rules
 # 1 and 3 below (tests/ counts as a folder that holds it), and names D14 when it refuses one.
 # Rule 2 isn't extended to it: reading and running the acceptance tests stay allowed.
@@ -17,8 +24,10 @@
 # 1. Edit, Write, MultiEdit and NotebookEdit on a protected path, after symlinks and `..`.
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
 #    .claude/commands/factory, .claude/commands/plan.md or build.md, scripts/factory (but not in
-#    .github/scripts/factory-sweep.mjs and its siblings), factory-route.mjs, factory-review.mjs
-#    or .github/scripts/diff.mjs, anywhere in it (quoted, in a
+#    .github/scripts/factory-sweep.mjs and its siblings), factory-route.mjs, factory-review.mjs,
+#    .github/scripts/diff.mjs, or a rule file above (.github/factory-prompt.md,
+#    .github/pull_request_template.md, .github/CODEOWNERS, docs/adr/0012-, a run skill under
+#    .claude/skills/ or .agents/skills/), anywhere in it (quoted, in a
 #    message, in a script string), unless every simple command in it is a pure read: cat, head,
 #    tail, grep, ls, wc, diff, less (no options), rg (not --pre), git diff|log|show|status|blame
 #    (not -c, --config-env, --output, --ext-diff, --textconv or --exec-path), or a script under
@@ -122,7 +131,7 @@ EOF
     exit 2
   fi
   cat >&2 <<EOF
-Blocked: a factory run never edits its own command, routes, hooks, personas or settings
+Blocked: a factory run never edits its own command, rules, routes, hooks, personas or settings
 (ADR-0012, D13): $1 on $2.${3:+
 $3}
 They change only in a PR made outside a run, which the admin reviews. Don't work around this
@@ -132,6 +141,15 @@ plan comment's \`Report\` block if it exists (/factory, step 3), then end with
 EOF
   exit 2
 }
+
+# The skills a run invokes, read as rules (#829): named by /factory, factory-prompt.md, /plan and
+# /build (`agent-skills:<name>`, "the `<name>` skill"), and by those skills in turn. The test walks
+# the names and fails on one this list misses.
+run_skills='code-review|code-review-and-quality|planning-and-task-breakdown|incremental-implementation'
+run_skills+='|test-driven-development|debugging-and-error-recovery|doubt-driven-development'
+run_skills+='|security-and-hardening|observability-and-instrumentation|performance-optimization'
+run_skills+='|shipping-and-launch'
+run_skills_re="^\\.(claude|agents)/skills/($run_skills)(/|\$)"
 
 # Is repo-relative path $1 protected, or a directory that holds a protected path? Sets rule to
 # the decision that protects it.
@@ -152,8 +170,13 @@ protected() {
     # (#771). The test walks the import graph and fails on a module this list misses.
     .github/scripts/diff.mjs | .github/scripts/factory-review.mjs) return 0 ;;
     .claude/commands/plan.md | .claude/commands/build.md) return 0 ;;
+    # The rules a run reads (#829): factory-prompt.md, what /factory and it name as rules, and the
+    # folders that hold them and the run's skills (run_skills_re).
+    .github/factory-prompt.md | .github/pull_request_template.md | .github/CODEOWNERS) return 0 ;;
+    docs | docs/adr | docs/adr/0012-factory-as-a-routed-routine.md) return 0 ;;
+    .claude/skills | .agents | .agents/skills) return 0 ;;
   esac
-  return 1
+  [[ $1 =~ $run_skills_re ]]
 }
 
 # Set REPLY to absolute path $1 relative to the work tree of this repo that holds it, with a
@@ -418,6 +441,9 @@ mask_github_factory() {
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
 named_re='\.claude/(hooks|settings|agents|commands/factory|commands/plan\.md|commands/build\.md)'
 named_re+='|scripts/factory|\.github/scripts/diff\.mjs'
+# The rules a run reads (#829).
+named_re+='|\.github/(factory-prompt\.md|pull_request_template\.md|CODEOWNERS)|docs/adr/0012-'
+named_re+="|\\.(claude|agents)/skills/($run_skills)"
 # The protected names that start `factory-`, read in the unmasked text (below).
 named_factory_re='factory-route\.mjs|factory-review\.mjs'
 # Where a statement starts (the start, a separator, `(`, `{`, a newline, or a keyword before it),
