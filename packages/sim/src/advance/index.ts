@@ -56,6 +56,12 @@ export interface StepSource<F> {
 	run(farm: F, step: AutomatedStep): F;
 }
 
+/**
+ * Sees each automated step `advanceFarm` runs, with the farm before it (already at `step.at`) and
+ * after it. Read-only: the away summary (MUST-07.3, #863) is read from the loop that advances.
+ */
+export type StepObserver<F> = (before: F, step: AutomatedStep, after: F) => void;
+
 /** MUST-10.6's key: time, then kind, then index, then slot. Never an object's key order. */
 export function compareSteps(a: AutomatedStep, b: AutomatedStep): number {
 	return (
@@ -74,11 +80,13 @@ export function compareSteps(a: AutomatedStep, b: AutomatedStep): number {
  * Throws a RangeError if `to` isn't a safe integer, and on a programmer error in a source or the
  * farm: a step before the farm's time, or a step that doesn't come after the one run before it in
  * MUST-10.6's order (a source whose run didn't remove its step would otherwise loop forever).
+ * `observe`, when given, sees every step run, in that order.
  */
 export function advanceFarm<F extends { readonly time: number }>(
 	farm: F,
 	to: number,
 	sources: readonly StepSource<F>[],
+	observe: StepObserver<F> | null = null,
 ): F {
 	assertTime(to);
 	if (to < farm.time) return farm;
@@ -92,7 +100,9 @@ export function advanceFarm<F extends { readonly time: number }>(
 	) {
 		const { source, step } = next;
 		assertInOrder(step, ran, current.time);
-		current = source.run({ ...current, time: step.at }, step);
+		const before = { ...current, time: step.at };
+		current = source.run(before, step);
+		observe?.(before, step, current);
 		ran = step;
 	}
 	return current.time === to ? current : { ...current, time: to };

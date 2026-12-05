@@ -138,6 +138,17 @@ describe("advanceFarm", () => {
 		]);
 	});
 
+	it("shows its observer each step it runs, in key order, with the farm before and after (#863)", () => {
+		const seen: string[] = [];
+		const toy = makeToy([makeStep(10, 1), makeStep(5, 0)]);
+		const farm = advanceFarm(toy, 20, [toySource], (before, step, after) => {
+			seen.push(`${String(step.at)}:${String(before.log.length)}->${String(after.log.length)}`);
+		});
+
+		expect(seen).toEqual(["5:0->1", "10:1->2", "15:2->3", "20:3->4"]);
+		expect(farm).toEqual(advanceFarm(toy, 20, [toySource]));
+	});
+
 	it("returns the farm unchanged for a time before its own (D7)", () => {
 		const farm = { ...makeToy([makeStep(5, 0)]), time: 8 };
 

@@ -22,5 +22,6 @@ export { createSim } from "./sim/index.js";
 export type { Sim } from "./sim/index.js";
 export type { Animal, OwnedPen, PenAction } from "./pens/index.js";
 export type { Plot, PlotAction } from "./plots/index.js";
+export type { AwaySummary, Summarized, TimelineEntry } from "./summary/index.js";
 export { levelOf } from "./progress/index.js";
 export type { Action, ApplyResult, FarmState } from "./state/index.js";
