@@ -78,7 +78,7 @@ const animalSteps = [
 	{ price: 100, level: 5 },
 ];
 /** The trough steps a pen has bought: those its stored capacity has reached. */
-const countTroughSteps = (pen: OwnedPen | null | undefined): number =>
+const countTroughSteps = (pen: OwnedPen | null): number =>
 	troughSteps.filter(({ capacity }) => capacity <= (pen?.troughCapacity ?? 1)).length;
 // The slice's order board (#87's "Decided by the lane"): the slots and refill delays at each Level.
 const boardSlots = [3, 4, 5, 6, 7];
@@ -1037,7 +1037,7 @@ describe.each([
 						const pen = before.pens[0];
 						const isTrough = action.type === "upgradeTrough";
 						const bought = isTrough
-							? countTroughSteps(pen)
+							? countTroughSteps(pen ?? null)
 							: (pen?.animals.length ?? NaN) - chickens;
 						const step = (isTrough ? troughSteps : animalSteps)[bought];
 						expect(after.coins).toBe(before.coins - (step?.price ?? NaN));

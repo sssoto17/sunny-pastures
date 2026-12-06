@@ -6,6 +6,9 @@ export const richJobXp = 51;
 /** The test content's chicken feed time: 61 s, so tiers 2 and 3 round down to 48 s and 36 s (D16). */
 export const richFeedSeconds = 61;
 
+// Widened to Content, so a Level or pen without upgrades reads as absent rather than a type error.
+const current: Content = currentContent;
+
 /**
  * Test content with the slice's Level table and plot prices, plus the current rules version's pen
  * upgrades (#862), but room and coins to reach every Level and plot: wheat isn't sold yet (#87), so
@@ -17,8 +20,6 @@ export const richFeedSeconds = 61;
  * collects, so collects and the Collector reach its bound and its refusal. Chicken feed's 61 s doesn't divide by the
  * tiers' per mille, so a job time that isn't rounded down to whole seconds fails 14.5 (#85).
  */
-const current: Content = currentContent;
-
 export const richContent: Content = {
 	...sliceContent,
 	start: { ...sliceContent.start, coins: 2_000 },
