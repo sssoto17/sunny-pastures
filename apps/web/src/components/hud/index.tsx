@@ -1,36 +1,39 @@
 "use client";
 
-import { Coins } from "lucide-react";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import {
-	selectCoins,
-	selectLevelProgress,
-	selectStorage,
-	type FarmStore,
-	type LevelProgress,
-} from "@/client/store";
-import { Meter, Panel } from "@/components/ui";
+import { selectCoins, selectLevelProgress, selectStorage, type FarmStore } from "@/client/store";
 
+import { CoinMeter, LevelMeter } from "./meters";
 import { useRefusalToasts } from "./refusals";
-import { StorageButton, StorageMeters } from "./storage";
+import { StorageButton } from "./storage";
+
+// A good's picture, for the order board (#914), which shows the same goods.
+export { GoodPicture } from "./storage";
 
 /**
- * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and how
- * full the silo and the barn are, each read from the store through its selector so the clock tick
- * redraws only what changed. It also shows each refusal as a toast. It is the player's own board
- * over the map (#612): a linen card across the top of a phone, and in the top left corner from
- * 640 px. Its z-index is under the dialogs' scrim (z-50), so a dialog covers it.
+ * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and its
+ * storage, each read from the store through its selector so the clock tick redraws only what
+ * changed. It also shows each refusal as a toast. It is the player's own board over the map
+ * (#612), pieces along the top edge rather than one card: the Level meter and the saved-here note
+ * on the left (#907), and on the right the coin meter with the order board and Storage buttons
+ * after it (#911), with the away summary under the note (#867). Its z-index is under the
+ * dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
 	readonly store: StoreApi<FarmStore>;
-	/** More buttons beside "Storage": the game puts the order board's here (#606). */
+	/** More buttons left of "Storage": the game puts the order board's here (#606). */
 	readonly actions?: ReactNode;
+	/**
+	 * A notice under the card, inside the box the HUD publishes, so the map keeps keyboard-focused
+	 * lots clear of it too (WCAG 2.4.11): the game puts the away summary here (#867).
+	 */
+	readonly notice?: ReactNode;
 }
 
-export function Hud({ store, actions }: HudProps) {
+export function Hud({ store, actions, notice }: HudProps) {
 	const coins = useStore(store, selectCoins);
 	const progress = useStore(store, selectLevelProgress);
 	const storage = useStore(store, selectStorage);
@@ -39,33 +42,48 @@ export function Hud({ store, actions }: HudProps) {
 	if (coins === null || progress === null || storage === null) return null;
 
 	return (
-		<div className="pointer-events-none fixed inset-x-0 top-0 z-40 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4">
-			{/* On a short screen (a phone on its side, 400% zoom) it scrolls rather than hiding its
-			    buttons below the fold (WCAG 1.4.10); taller, it shows its shadow unclipped. */}
+		<section
+			aria-label="Farm status"
+			className="pointer-events-none fixed inset-x-0 top-0 z-40 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
+		>
+			{/* The measured box (publishInset), a strip across the top at every width. Only its pieces
+			    take the pointer, so the map between them stays playable. On a phone the two sides
+			    dissolve (`contents`) into one grid: the Level and the coins on the first row, the note
+			    and the buttons on the second. On a short screen (a phone on its side, 400% zoom) it
+			    scrolls rather than hiding its buttons below the fold (WCAG 1.4.10). */}
 			<div
 				ref={publishInset}
-				className="pointer-events-auto sm:w-80 [@media(max-height:32rem)]:max-h-[calc(100dvh-1.5rem)] [@media(max-height:32rem)]:overflow-y-auto [@media(max-height:32rem)]:overscroll-contain"
+				className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 sm:flex sm:justify-between [@media(max-height:32rem)]:max-h-[calc(100dvh-1.5rem)] [@media(max-height:32rem)]:overflow-y-auto [@media(max-height:32rem)]:overscroll-contain"
 			>
-				<Panel label="Farm status">
-					<p className="flex items-center gap-2 font-display text-xl font-semibold tabular-nums">
-						<Coins aria-hidden className="size-6 shrink-0 text-warning" />{" "}
-						{coins.toLocaleString("en")} coins
-					</p>
-					<LevelMeter progress={progress} />
-					<StorageMeters storage={storage} />
-					<div className="flex flex-wrap items-center gap-2">
-						<StorageButton storage={storage} />
-						{actions}
+				<div className="contents sm:grid sm:w-80 sm:gap-2">
+					<div className="pointer-events-auto col-start-1 row-start-1 min-w-0 sm:grid sm:h-14 sm:items-center">
+						<LevelMeter progress={progress} />
 					</div>
 					{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
 					    (SHOULD-04) exists, so this names only what is true now. */}
-					<p className="text-sm text-muted">
+					<p className="pointer-events-auto col-start-1 row-start-2 self-start rounded-md border border-transparent bg-card/90 px-3 py-1.5 text-xs text-muted shadow-flat forced-colors:border-[CanvasText]">
 						Your farm is saved in this browser only, so clearing its data or using another browser
 						starts a new farm.
 					</p>
-				</Panel>
+					{/* The away summary (#867), under the note and inside the measured box, so the map keeps
+					    focused lots clear of it too; empty:hidden drops its row while there is nothing. */}
+					<div className="pointer-events-auto col-span-2 row-start-3 empty:hidden sm:col-span-1">
+						{notice}
+					</div>
+				</div>
+				<div className="contents sm:flex sm:items-center sm:gap-3">
+					{/* The coins, then the order board and the barn at the edge (#911). From 640 px the meters
+					    centre on the tiles' 56 px row, the Level through its own row of that height. */}
+					<div className="pointer-events-auto col-start-2 row-start-1 justify-self-end">
+						<CoinMeter coins={coins} />
+					</div>
+					<div className="pointer-events-auto col-start-2 row-start-2 flex gap-2 justify-self-end">
+						{actions}
+						<StorageButton storage={storage} />
+					</div>
+				</div>
 			</div>
-		</div>
+		</section>
 	);
 }
 
@@ -97,28 +115,4 @@ function publishInset(element: HTMLElement | null): (() => void) | undefined {
 		root.style.removeProperty("--hud-inset-top");
 		root.style.removeProperty("--hud-inset-left");
 	};
-}
-
-interface LevelMeterProps {
-	readonly progress: LevelProgress;
-}
-
-/** The XP gained since this Level's threshold, toward the next one; full at the top Level. */
-function LevelMeter({ progress }: LevelMeterProps) {
-	const { level, xp, levelXp, nextLevelXp } = progress;
-	const label = `Level ${String(level)}`;
-	if (nextLevelXp === null) {
-		return <Meter label={label} value={1} max={1} valueLabel={`${String(xp)} XP, the top Level`} />;
-	}
-
-	const gained = xp - levelXp;
-	const needed = nextLevelXp - levelXp;
-	return (
-		<Meter
-			label={label}
-			value={gained}
-			max={needed}
-			valueLabel={`${String(gained)} of ${String(needed)} XP to Level ${String(level + 1)}`}
-		/>
-	);
 }

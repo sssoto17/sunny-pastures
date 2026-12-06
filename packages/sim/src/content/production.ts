@@ -5,17 +5,19 @@ import type { Content, ContentFailure } from "./index.js";
 import { mapEarliestLevels, readUnlockLevels } from "./routes.js";
 
 /**
- * MUST-03.1's recipes as far as the slice goes, as content names them (#72 D4: the slice ends in
- * cookies). The dairy, cow feed and strawberry cake are M6's.
+ * MUST-03.1's recipes as far as content goes, as it names them (#72 D4: the slice ends in cookies).
+ * The slice's (`needs: null`) are always required. A later one is required once content names one
+ * of its `needs` goods (`listNamedGoods`): version 1's content, frozen before cows (#856), still
+ * passes, as the check must on every version (ADR-0006, "Consequences"; #857, #859). Butter,
+ * cheese and strawberry cake are M6's later tickets.
  */
 const specRecipes = [
-	{ facility: "feedMill", recipe: "chickenFeed", tier: 1 },
-	{ facility: "bakery", recipe: "bread", tier: 1 },
-	{ facility: "bakery", recipe: "cookies", tier: 2 },
+	{ facility: "feedMill", recipe: "chickenFeed", tier: 1, needs: null },
+	{ facility: "feedMill", recipe: "cowFeed", tier: 2, needs: ["cowFeed"] },
+	{ facility: "bakery", recipe: "bread", tier: 1, needs: null },
+	{ facility: "bakery", recipe: "cookies", tier: 2, needs: null },
+	{ facility: "dairy", recipe: "cream", tier: 1, needs: ["milk", "cream"] },
 ] as const;
-
-/** The slice's facilities (#72 D1). */
-const sliceFacilities = ["feedMill", "bakery"] as const;
 
 /** R11 (#152): a harvest yields at least 1, or it would store a silo key with count 0. */
 export function checkCrops(content: Content): ContentFailure[] {
@@ -115,17 +117,20 @@ export function checkGoodsUsed(content: Content): ContentFailure[] {
 
 /**
  * R16 (MUST-03.1; #72 D4): each facility makes the spec's recipes at the spec's tiers, as far as
- * the slice goes: the feed mill chicken feed at tier 1, the bakery bread at tier 1 and cookies at
- * tier 2. A recipe makes the good it is named for.
+ * content goes: the feed mill chicken feed at tier 1 and cow feed at tier 2 once content names cow
+ * feed (#857), the bakery bread at tier 1 and cookies at tier 2, and the dairy cream at tier 1 once
+ * content names milk or cream (#859). A facility one of those needs is there, and a recipe makes
+ * the good it is named for.
  */
 export function checkSliceRecipes(content: Content): ContentFailure[] {
 	const ids = content.facilities.map(({ id }) => id);
-	const missing = sliceFacilities.flatMap((id) =>
+	const required = filterRequired(specRecipes, content);
+	const missing = [...new Set(required.map(({ facility }) => facility))].flatMap((id) =>
 		ids.includes(id)
 			? []
-			: [fail("sliceRecipes", "facilities", ids, `the slice has a ${id} (#72 D1).`)],
+			: [fail("sliceRecipes", "facilities", ids, `content has a ${id} (MUST-03.1; #72 D1).`)],
 	);
-	const recipes = specRecipes.flatMap((spec) => {
+	const recipes = required.flatMap((spec) => {
 		const i = ids.indexOf(spec.facility);
 		const facility = content.facilities[i];
 		if (facility === undefined) return [];
@@ -167,4 +172,30 @@ export function checkSliceRecipes(content: Content): ContentFailure[] {
 		];
 	});
 	return [...missing, ...recipes];
+}
+
+/**
+ * The spec rows content requires (R16, R23): a row with `needs: null` always, and a later one once
+ * content names one of its `needs` goods (`listNamedGoods`), so every frozen version still passes
+ * (ADR-0006, "Consequences").
+ */
+export function filterRequired<Spec extends { readonly needs: readonly string[] | null }>(
+	specs: readonly Spec[],
+	content: Content,
+): Spec[] {
+	const named = listNamedGoods(content);
+	return specs.filter(({ needs }) => needs === null || needs.some((good) => named.has(good)));
+}
+
+/**
+ * The goods content asks for or makes somewhere other than a recipe's output: orders, recipe
+ * inputs, pens' feed and products. A spec rule that waits for its good keys on this (R16, R23).
+ */
+function listNamedGoods(content: Content): ReadonlySet<string> {
+	const recipes = content.facilities.flatMap((facility) => Object.values(facility.recipes));
+	return new Set([
+		...content.orderGoods.map(({ good }) => good),
+		...recipes.flatMap(({ inputs }) => inputs.map(({ good }) => good)),
+		...content.pens.flatMap(({ feed, product }) => [feed, product]),
+	]);
 }

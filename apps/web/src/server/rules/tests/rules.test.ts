@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createSim, currentContent, stateHash } from "@sunny-pastures/sim";
 import type { Content, FarmState } from "@sunny-pastures/sim";
-import { registry } from "@sunny-pastures/sim/versions";
+import { fillFromContent, registry } from "@sunny-pastures/sim/versions";
 import type { LoggedRow, Registry } from "@sunny-pastures/sim/versions";
 
 import { createRules } from "../index";
@@ -30,7 +30,10 @@ const slowWheat: Content = {
 	},
 };
 
-/** Version 2's upgrade gives 7 coins, so a test can see where it ran (ADR-0006, section 6). */
+/**
+ * Version 2's upgrade fills the cow pen and the dairy, unbought, as the game's does, and gives 7
+ * coins, so a test can see where it ran (ADR-0006, section 6).
+ */
 const upgradeCoins = 7;
 
 /** The slice as version 1 and a tuning as version 2, so replay has a version step to cross. */
@@ -40,7 +43,10 @@ const twoVersions: Registry = {
 		{
 			content: slowWheat,
 			contentHash: null,
-			upgrade: (farm) => ({ ...farm, coins: farm.coins + upgradeCoins }),
+			upgrade: (farm) => {
+				const filled = fillFromContent(slowWheat)(farm);
+				return { ...filled, coins: filled.coins + upgradeCoins };
+			},
 			changes: ["coins"],
 		},
 	],

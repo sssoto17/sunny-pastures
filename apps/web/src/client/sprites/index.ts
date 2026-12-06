@@ -8,17 +8,26 @@ export type SpriteId =
 	| "plotGrowing"
 	| "plotReady"
 	| "wheat"
+	| "corn"
 	| "chickenFeed"
+	| "cowFeed"
 	| "egg"
+	| "milk"
 	| "bread"
 	| "cookies"
+	| "cream"
 	| "chickenPen"
 	| "chicken"
+	| "cowPen"
 	| "feedMill"
 	| "bakery"
+	| "dairy"
 	| "lotForSale"
 	| "coins"
-	| "xp";
+	| "xp"
+	| "barn"
+	| "silo"
+	| "orderBoard";
 
 /** Each sprite's file name, relative to the art base URL or to `/sprites/placeholder/`. */
 export const spriteManifest = {
@@ -26,17 +35,26 @@ export const spriteManifest = {
 	plotGrowing: "plot-growing.svg",
 	plotReady: "plot-ready.svg",
 	wheat: "wheat.svg",
+	corn: "corn.svg",
 	chickenFeed: "chicken-feed.svg",
+	cowFeed: "cow-feed.svg",
 	egg: "egg.svg",
+	milk: "milk.svg",
 	bread: "bread.svg",
 	cookies: "cookies.svg",
+	cream: "cream.svg",
 	chickenPen: "chicken-pen.svg",
 	chicken: "chicken.svg",
+	cowPen: "cow-pen.svg",
 	feedMill: "feed-mill.svg",
 	bakery: "bakery.svg",
+	dairy: "dairy.svg",
 	lotForSale: "lot-for-sale.svg",
 	coins: "coins.svg",
 	xp: "xp.svg",
+	barn: "barn.svg",
+	silo: "silo.svg",
+	orderBoard: "order-board.svg",
 } as const satisfies Record<SpriteId, `${string}.svg`>;
 
 /**

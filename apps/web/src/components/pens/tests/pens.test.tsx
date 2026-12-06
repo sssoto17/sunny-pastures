@@ -180,10 +180,40 @@ describe("PenPopover", () => {
 			within(popover).getByText("The chickenPen holds as many animals as it can."),
 		).toBeTruthy();
 	});
+});
 
+describe("PenPopover, the cow pen (#859)", () => {
+	it("names the cows and their milk, feeds, and collects the milk into the barn", async () => {
+		const cows: OwnedPen = {
+			trough: 0,
+			animals: [{ status: "idle" }, { status: "idle" }],
+			products: 0,
+		};
+		const user = await renderFarm({ pens: [null, cows], barn: { cowFeed: 1 } });
+		await user.click(getLotTile(/^Cow pen/));
+		const popover = screen.getByRole("dialog", { name: "Cow pen" });
+		expect(within(popover).getByText("2 cows, 2 waiting for feed")).toBeTruthy();
+		expect(within(popover).getByText("No milk is coming.")).toBeTruthy();
+
+		await user.click(within(popover).getByRole("button", { name: "Feed" }));
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "feed", pen: 1 });
+		expect(within(popover).getByText("Next milk in 5 min.")).toBeTruthy();
+
+		act(() => {
+			vi.advanceTimersByTime(300_000);
+		});
+		expect(within(popover).getByText("Milk waiting: 1")).toBeTruthy();
+		expect(screen.getByText("1 milk waiting")).toBeTruthy();
+
+		await user.click(within(popover).getByRole("button", { name: "Collect milk" }));
+		expect(selectStorage(harness.store.getState())?.barn.goods["milk"]).toBe(1);
+	});
+});
+
+// Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
+// Level last shown is kept in localStorage (#607).
+describe("PenPopover, below the upgrades' Levels (#862)", () => {
 	it("shows both upgrades with their prices, off with the sim's reasons while locked (#862)", async () => {
-		// Last in the file: a farm below the others' Level 5 would show them the level-up dialog,
-		// since the Level last shown is kept in localStorage (#607).
 		const user = await renderFarm({ xp: 10 });
 		const popover = await openPopover(user);
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { checkContent } from "../../content/index.js";
 import {
 	createSim,
 	currentContent,
@@ -41,17 +42,42 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("gives version 2 version 1's content with only the pen upgrades added (#862)", () => {
-		const content = v2?.content;
-		// toEqual skips a property whose value is undefined, as if it were absent.
-		const withoutUpgrades = {
-			...content,
-			levels: content?.levels.map((row) => ({ ...row, penUpgrades: undefined })),
-			pens: content?.pens.map((pen) => ({ ...pen, upgrades: undefined })),
-		};
+	it("gives version 2 main's version 2 content plus the chicken pen's upgrades (#862)", () => {
+		expect(v2?.content).toBe(currentContent);
+		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
+		expect(v2?.content.pens.map(({ id }) => id)).toEqual(["chickenPen", "cowPen"]);
+		expect(v2?.content.facilities.map(({ id }) => id)).toEqual(["feedMill", "bakery", "dairy"]);
+		expect(v2?.content.start).toEqual(sliceContent.start);
+		expect(v2?.content.levels.map(({ penUpgrades }) => penUpgrades ?? [])).toEqual([
+			[],
+			[],
+			[{ pen: "chickenPen", upgrade: "trough", step: 1 }],
+			[{ pen: "chickenPen", upgrade: "animals", step: 1 }],
+			[
+				{ pen: "chickenPen", upgrade: "trough", step: 2 },
+				{ pen: "chickenPen", upgrade: "animals", step: 2 },
+			],
+		]);
+		expect(v2?.content.pens.map(({ upgrades }) => upgrades ?? null)).toEqual([
+			{
+				trough: [
+					{ price: 40, capacity: 2 },
+					{ price: 80, capacity: 3 },
+				],
+				animals: [{ price: 50 }, { price: 100 }],
+			},
+			null,
+		]);
+	});
 
-		expect(withoutUpgrades).toEqual(sliceContent);
-		expect(v2?.content).not.toBe(sliceContent);
+	it("gives version 1 no pen upgrades, as it was played (#856)", () => {
+		expect(sliceContent.levels.some((row) => "penUpgrades" in row)).toBe(false);
+		expect(sliceContent.pens.some((pen) => "upgrades" in pen)).toBe(false);
+	});
+
+	// ADR-0006, "Consequences": #89's content check runs on every version, not only the current one.
+	it("holds every version's content to the content check", () => {
+		for (const { content } of listVersions(registry)) expect(checkContent(content)).toEqual([]);
 	});
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
@@ -60,12 +86,12 @@ describe("registry", () => {
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 
-	it("upgrades a version 1 farm to version 2 unchanged, since the content is the same", () => {
+	it("upgrades a version 1 farm to version 2 with the dairy and the cow pen unbought (#859)", () => {
 		const versions = createVersions(registry);
 		const farm = applied(versions.getSim(1), versions.getSim(1).newFarm(farmId), plant, 1_000);
 
 		expect(versions.upgradeTo({ state: farm, rulesVersion: 1 }, 2)).toEqual({
-			state: farm,
+			state: { ...farm, facilities: [...farm.facilities, null], pens: [...farm.pens, null] },
 			rulesVersion: 2,
 		});
 	});

@@ -451,26 +451,84 @@ export const sliceContent = {
 } as const satisfies Content;
 
 const [level1, level2, level3, level4, level5] = sliceContent.levels;
+const [feedMill, ...facilitiesAfterFeedMill] = sliceContent.facilities;
 const [chickenPen] = sliceContent.pens;
 
 /**
- * Rules version 2's content (ADR-0006, section 2): a new value, version 1's (`sliceContent`,
- * frozen since playtest 1 persists farms, #856) with the chicken pen's upgrades (#862) until #857
- * tunes the rest. Content changes land here, never in `sliceContent`.
+ * Rules version 2's content (ADR-0006, section 2): version 1's (`sliceContent`, frozen since
+ * playtest 1 persists farms, #856) with M6's additions. Content changes land here, never in
+ * `sliceContent`. Corn and cow feed (#857, the factory's proposal for the admin): corn unlocks at
+ * Level 3 with feed mill tier 2, so cow feed's input is producible when the recipe is (R14). Cows
+ * and the dairy's cream (#859, the same): both unlock at Level 4, after cow feed, so the cow pen's
+ * feed and cream's milk are producible when they are (R14). The chicken pen's upgrades (#862, the
+ * same): trough steps at Levels 3 and 5, animal steps at Levels 4 and 5.
  */
 export const v2Content = {
 	...sliceContent,
+	crops: {
+		...sliceContent.crops,
+		corn: {
+			seedPrice: 4,
+			growSeconds: 300,
+			baseYield: 2,
+			bonusPerMille: 100,
+			bonusYield: 1,
+			xp: 2,
+		},
+	},
 	levels: [
 		level1,
 		level2,
-		{ ...level3, penUpgrades: [{ pen: "chickenPen", upgrade: "trough", step: 1 }] },
-		{ ...level4, penUpgrades: [{ pen: "chickenPen", upgrade: "animals", step: 1 }] },
+		{
+			...level3,
+			crops: ["corn"],
+			orderGoods: [...level3.orderGoods, "corn", "cowFeed"],
+			penUpgrades: [{ pen: "chickenPen", upgrade: "trough", step: 1 }],
+		},
+		{
+			...level4,
+			facilities: [...level4.facilities, "dairy"],
+			pens: [...level4.pens, "cowPen"],
+			orderGoods: [...level4.orderGoods, "milk", "cream"],
+			penUpgrades: [{ pen: "chickenPen", upgrade: "animals", step: 1 }],
+		},
 		{
 			...level5,
 			penUpgrades: [
 				{ pen: "chickenPen", upgrade: "trough", step: 2 },
 				{ pen: "chickenPen", upgrade: "animals", step: 2 },
 			],
+		},
+	],
+	facilities: [
+		{
+			...feedMill,
+			recipes: {
+				...feedMill.recipes,
+				cowFeed: {
+					tier: 2,
+					inputs: [{ good: "corn", amount: 2 }],
+					output: { good: "cowFeed", amount: 2 },
+					seconds: 120,
+					xp: 2,
+				},
+			},
+		},
+		...facilitiesAfterFeedMill,
+		{
+			id: "dairy",
+			price: 80,
+			slots: 2,
+			tiers: [],
+			recipes: {
+				cream: {
+					tier: 1,
+					inputs: [{ good: "milk", amount: 2 }],
+					output: { good: "cream", amount: 1 },
+					seconds: 180,
+					xp: 3,
+				},
+			},
 		},
 	],
 	pens: [
@@ -484,6 +542,23 @@ export const v2Content = {
 				animals: [{ price: 50 }, { price: 100 }],
 			},
 		},
+		{
+			id: "cowPen",
+			price: 80,
+			animals: 2,
+			feed: "cowFeed",
+			troughCapacity: 1,
+			product: "milk",
+			seconds: 300,
+			xp: 2,
+		},
+	],
+	orderGoods: [
+		...sliceContent.orderGoods,
+		{ good: "corn", min: 2, max: 5, coins: 6, xp: 1 },
+		{ good: "cowFeed", min: 2, max: 4, coins: 9, xp: 1 },
+		{ good: "milk", min: 1, max: 3, coins: 12, xp: 2 },
+		{ good: "cream", min: 1, max: 2, coins: 25, xp: 4 },
 	],
 } as const satisfies Content;
 

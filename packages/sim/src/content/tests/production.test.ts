@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { sliceContent } from "../index.js";
 import {
 	draftSlice,
+	dropPenUpgrades,
 	findCrop,
 	findFacility,
 	findLevel,
@@ -20,7 +22,7 @@ describe("R11 cropYield", () => {
 
 describe("R14 inputProduced", () => {
 	it("rejects cookies before the eggs they need: chickens at Level 5, bakery tier 2 at 4 (#189)", () => {
-		const content = draftSlice();
+		const content = dropPenUpgrades(draftSlice());
 		findLevel(content, 2).pens = [];
 		findLevel(content, 5).pens = ["chickenPen"];
 
@@ -38,9 +40,9 @@ describe("R14 inputProduced", () => {
 	});
 
 	it("accepts the route at the same Level as what needs it", () => {
-		const content = draftSlice();
+		const content = dropPenUpgrades(draftSlice());
 		findLevel(content, 2).pens = [];
-		findLevel(content, 4).pens = ["chickenPen"];
+		findLevel(content, 4).pens.push("chickenPen");
 
 		expect(listFailures(content)).toEqual([]);
 	});
@@ -109,10 +111,10 @@ describe("R15 goodUsed", () => {
 
 	it("rejects a crop no recipe takes (MUST-03.6)", () => {
 		const content = draftSlice();
-		content.crops["corn"] = { ...findCrop(content, "wheat") };
-		findLevel(content, 3).crops.push("corn");
+		content.crops["rye"] = { ...findCrop(content, "wheat") };
+		findLevel(content, 3).crops.push("rye");
 
-		expect(listFailures(content)).toEqual([["goodUsed", "crops.corn"]]);
+		expect(listFailures(content)).toEqual([["goodUsed", "crops.rye"]]);
 	});
 });
 
@@ -132,6 +134,99 @@ describe("R16 sliceRecipes", () => {
 		expect(listFailures(content)).toEqual([
 			["orderGoodProduced", "orderGoods[3].good"],
 			["sliceRecipes", "facilities[1].recipes"],
+		]);
+	});
+
+	// At tier 1 the recipe unlocks at Level 2, before corn at Level 3 (R14).
+	it("rejects cow feed at feed mill tier 1 (MUST-03.1)", () => {
+		const content = draftSlice();
+		findRecipe(content, "feedMill", "cowFeed").tier = 1;
+
+		expect(listFailures(content)).toEqual([
+			["inputProduced", "facilities[0].recipes.cowFeed.inputs[0].good"],
+			["sliceRecipes", "facilities[0].recipes.cowFeed.tier"],
+		]);
+	});
+
+	// Without the recipe, no route makes cow feed, so none makes the cows' milk or the dairy's
+	// cream either, and no recipe takes corn.
+	it("rejects a feed mill with no cow feed (MUST-03.1)", () => {
+		const content = draftSlice();
+		delete findFacility(content, "feedMill").recipes["cowFeed"];
+
+		expect(listFailures(content)).toEqual([
+			["orderGoodProduced", "orderGoods[5].good"],
+			["orderGoodProduced", "orderGoods[6].good"],
+			["orderGoodProduced", "orderGoods[7].good"],
+			["inputProduced", "facilities[2].recipes.cream.inputs[0].good"],
+			["inputProduced", "pens[1].feed"],
+			["goodUsed", "crops.corn"],
+			["sliceRecipes", "facilities[0].recipes"],
+		]);
+	});
+
+	// Version 1's case (#856): nothing names cow feed, milk or cream, so none of them is asked for.
+	it("asks for no cow feed and no dairy from version 1's content, which never names them", () => {
+		expect(listFailures(sliceContent)).toEqual([]);
+	});
+
+	// The dairy has no tier 2 yet, so the recipe never unlocks and no route makes cream.
+	it("rejects cream at dairy tier 2 (MUST-03.1)", () => {
+		const content = draftSlice();
+		findRecipe(content, "dairy", "cream").tier = 2;
+
+		expect(listFailures(content)).toEqual([
+			["tierCount", "facilities[2].recipes.cream.tier"],
+			["orderGoodProduced", "orderGoods[7].good"],
+			["sliceRecipes", "facilities[2].recipes.cream.tier"],
+		]);
+	});
+
+	it("rejects a cream recipe that makes butter (MUST-03.1)", () => {
+		const content = draftSlice();
+		findRecipe(content, "dairy", "cream").output.good = "butter";
+
+		expect(listFailures(content)).toEqual([
+			["orderGoodProduced", "orderGoods[7].good"],
+			["sliceRecipes", "facilities[2].recipes.cream.output.good"],
+		]);
+	});
+
+	// Without cream, no route makes it for its orders and no recipe takes milk.
+	it("rejects a dairy with no cream (MUST-03.1)", () => {
+		const content = draftSlice();
+		delete findFacility(content, "dairy").recipes["cream"];
+
+		expect(listFailures(content)).toEqual([
+			["orderGoodProduced", "orderGoods[7].good"],
+			["goodUsed", "pens[1].product"],
+			["sliceRecipes", "facilities[2].recipes"],
+		]);
+	});
+
+	it("rejects milk with no dairy (MUST-03.1)", () => {
+		const content = draftSlice();
+		content.facilities = content.facilities.filter(({ id }) => id !== "dairy");
+		findLevel(content, 4).facilities = [];
+
+		expect(listFailures(content)).toEqual([
+			["orderGoodProduced", "orderGoods[7].good"],
+			["goodUsed", "pens[1].product"],
+			["sliceRecipes", "facilities"],
+		]);
+	});
+
+	// Milk alone asks for the dairy: with cream named nowhere, only the dairy and its milk input fail.
+	it("rejects milk with no dairy when no order names cream (MUST-03.1)", () => {
+		const content = draftSlice();
+		content.facilities = content.facilities.filter(({ id }) => id !== "dairy");
+		content.orderGoods = content.orderGoods.filter(({ good }) => good !== "cream");
+		findLevel(content, 4).facilities = [];
+		findLevel(content, 4).orderGoods = ["milk"];
+
+		expect(listFailures(content)).toEqual([
+			["goodUsed", "pens[1].product"],
+			["sliceRecipes", "facilities"],
 		]);
 	});
 });

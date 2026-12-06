@@ -88,6 +88,7 @@ describe("attention cues", () => {
 
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(screen.getByRole("region", { name: "While you were away" })).toBeTruthy();
 	});
 
 	it("removes a cue once it is collected", async () => {

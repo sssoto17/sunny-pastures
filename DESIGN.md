@@ -208,9 +208,25 @@ applies. Label sits off the ratio, at 14 px, for dense secondary text.
 
 The map fills the viewport and the interface floats over it (#612):
 
-- **HUD:** the player's own board, a linen Panel across the top of a phone and 20 rem wide in the
-  top left corner from 640 px. It holds the coins, the Level meter, the silo and barn meters side by
-  side, and a row with the Storage and Orders buttons.
+- **HUD:** the player's own board along the top edge, in pieces rather than one card. On the left,
+  the Level meter (#907): a linen pill with a hedge-green Level token over its left end, the XP bar
+  and `n / m XP`; under it, the note that the farm is saved in this browser only (MUST-09.3). On the
+  right: the coin meter (a drawn gold coin on a pill), then the Orders and Storage tiles, Storage at
+  the edge (#911). The away summary (#867) sits under the note when there is one. On a phone the
+  Level and the coins share the first row, the note and the tiles the second.
+- **Storage dialog (#911):** the Storage tile opens a TabbedDialog with a folder tab per store, Barn
+  first. Each tab holds a grid of oatmeal tiles, one per good (picture, name, `×n` in the corner),
+  and an oatmeal sidebar the sheet's full height on the right (a band across the top on a phone)
+  with the store's picture and its meter. The store's level and upgrade button will join the sidebar
+  with #866.
+- **Order board (#914):** the Orders tile opens a SheetDialog, "Orders" on its one folder tab. A
+  grid of oatmeal slot tiles fills the sheet, with an oatmeal panel the sheet's full height on the
+  right (under the grid on a phone). An open order's tile shows only the pictures of the goods it
+  asks for, with a linen × on its corner to discard it; an empty slot's tile shows an hourglass and
+  the time to its next order. The picked tile is linen with a barn-red edge. The panel shows the
+  picked order: each good's picture with `have / need` and a hedge-green check once it is met, the
+  pay as the coin and XP sprites with their numbers, the shortfall sentence when it is short, and,
+  at its foot, Deliver and a brick Discard. Discarding, from the panel or a tile's ×, asks first.
 - **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
   clear of the home bar (`env(safe-area-inset-bottom)`).
 - **Toasts:** bottom centre, 4.25 rem above where the map controls' tray sits
@@ -274,6 +290,9 @@ never pass classes (ADR-0010, section 6; #611).
   still reads as a button inside a linen card.
 - **Quiet:** no fill until hovered, for actions inside a card (close, more).
 - **Danger:** brick with white text, for selling or discarding.
+- **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
+  action beside the screen's primary, where a brick fill would be a second red (the order board's
+  Discard, #914). Its confirm dialog then uses the full Danger button.
 - **States:** hover and press darken the fill (accent to accent-ink, oatmeal 8% toward walnut, quiet
   to oatmeal); a press also shrinks to 97% when motion is allowed. Keyboard focus is a solid 3 px
   slate-blue ring 2 px out, with a 2 px linen halo in the gap so it holds 6.16:1 over any map
@@ -307,6 +326,36 @@ motion. A badge always carries its words; the colour is never the only signal.
   - **Forced colours:** the edges and icons turn `CanvasText`, so the icon's shape and the edge tell
     the tones apart: neutral keeps a 1 px border, success a 4 px left edge, and danger also thickens
     to 2 px all round. React Aria pauses a toast's timer while the region is hovered or focused.
+
+### TileButton
+
+A HUD button (#911): a 56 px linen tile showing only its picture, raised; its name is for assistive
+tech. An attention count sits on the top corner as a badge, and the name reads it in words ("Orders
+2 to deliver"). Hover grows it to 108% over the base duration and lifts its shadow to float;
+pressing settles it to 97%. The scale also runs under reduced motion: it is small, follows the
+pointer and never loops (admin, 5 Dec).
+
+### TabbedDialog
+
+A modal of tabs (#911), modelled on a game inventory. Folder tabs stand on the sheet's top edge,
+with no heading above them: the tabs are the title, and the dialog is named for assistive tech. An
+unselected tab is oatmeal, shorter and shows only its picture; the selected one is linen, taller,
+joins the sheet and shows its name in Fredoka beside its picture. The close button, a linen circle,
+ends the tab row on the right. The sheet is a linen card with the float shadow, and its content
+scrolls inside it.
+
+### SheetDialog
+
+TabbedDialog's frame with a single folder tab (#914), which is the dialog's heading rather than a
+tab: the order board looks like the storage dialog without pretending to have tabs. Its sheet is a
+little taller (32 rem, 38 rem on a phone, never past the screen), and its content scrolls inside it.
+
+### PickTile
+
+A square oatmeal tile in a set the player picks one of (#914): the picked tile turns linen, raised,
+with a 2 px barn-red edge (a 4 px Highlight edge in forced colours), and `aria-pressed` says so.
+Hover grows it to 104%. A 28 px linen circle on its top corner can act on its item without picking
+it; under the pointer it turns brick. Its name is for assistive tech, since it shows only pictures.
 
 ### Meter
 

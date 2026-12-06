@@ -1,0 +1,54 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { OrderDetail } from "../detail";
+import { emptySlot, getSlot, loadStore } from "./pieces";
+
+describe("OrderDetail", () => {
+	const actions = () => ({ onFocused: vi.fn(), onDeliver: vi.fn(), onDiscard: vi.fn() });
+
+	it("shows an order's have and need and pay, and delivers or discards it", async () => {
+		const user = userEvent.setup();
+		const handlers = actions();
+		const store = await loadStore();
+		render(
+			<OrderDetail store={store} slot={getSlot(0)} index={0} isFocusDue={false} {...handlers} />,
+		);
+
+		expect(screen.getByRole("region", { name: "Order 1" })).toBeTruthy();
+		expect(screen.getByText("Wheat: have 4, need 3")).toBeTruthy();
+		expect(screen.getByText("Pays 9 coins and 3 XP")).toBeTruthy();
+		const deliver = screen.getByRole("button", { name: "Deliver" });
+		expect(deliver.getAttribute("data-variant")).toBe("primary");
+		const discard = screen.getByRole("button", { name: "Discard" });
+		expect(discard.getAttribute("data-variant")).toBe("dangerQuiet");
+		await user.click(deliver);
+		await user.click(discard);
+
+		expect(handlers.onDeliver).toHaveBeenCalledWith(0);
+		expect(handlers.onDiscard).toHaveBeenCalledWith(0);
+	});
+
+	it("disables a short order's Deliver, out of barn red, and says what is missing", async () => {
+		const store = await loadStore();
+		render(
+			<OrderDetail store={store} slot={getSlot(2)} index={2} isFocusDue={false} {...actions()} />,
+		);
+
+		const deliver = screen.getByRole("button", { name: "Deliver" });
+		expect(deliver.hasAttribute("disabled")).toBe(true);
+		expect(deliver.getAttribute("data-variant")).toBe("secondary");
+		expect(screen.getByText("You need 2 more wheat to deliver this order.")).toBeTruthy();
+	});
+
+	it("shows an empty slot's refill time and takes focus on its heading when asked", async () => {
+		const handlers = actions();
+		const store = await loadStore();
+		render(<OrderDetail store={store} slot={emptySlot} index={1} isFocusDue {...handlers} />);
+
+		expect(screen.getByText("New order in 2 min")).toBeTruthy();
+		expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Order 2" }));
+		expect(handlers.onFocused).toHaveBeenCalledOnce();
+	});
+});

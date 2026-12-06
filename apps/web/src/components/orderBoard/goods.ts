@@ -72,17 +72,22 @@ export function formatTimeLeft(at: number, now: number): string {
 /** The current content's goods (`currentContent`); content holds ids only, so the names live with the copy. */
 const goodNames = {
 	wheat: { one: "wheat", other: "wheat" },
+	corn: { one: "corn", other: "corn" },
 	chickenFeed: { one: "chicken feed", other: "chicken feed" },
+	cowFeed: { one: "cow feed", other: "cow feed" },
 	egg: { one: "egg", other: "eggs" },
+	milk: { one: "milk", other: "milk" },
 	bread: { one: "bread", other: "bread" },
 	cookies: { one: "cookies", other: "cookies" },
+	cream: { one: "cream", other: "cream" },
 } as const satisfies Record<string, { readonly one: string; readonly other: string }>;
 
 function isNamed(good: string): good is keyof typeof goodNames {
 	return Object.hasOwn(goodNames, good);
 }
 
-function joinWords(words: readonly string[]): string {
+/** Words joined as a sentence lists them: "a, b and c". */
+export function joinWords(words: readonly string[]): string {
 	if (words.length <= 1) return words.join("");
 
 	return `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;

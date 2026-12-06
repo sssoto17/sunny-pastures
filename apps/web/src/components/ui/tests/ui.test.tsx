@@ -9,8 +9,12 @@ import {
 	IconButton,
 	Meter,
 	Panel,
+	PickTile,
 	Popover,
+	SheetDialog,
 	showToast,
+	TabbedDialog,
+	TileButton,
 	ToastRegion,
 } from "../index";
 
@@ -78,6 +82,33 @@ describe("IconButton", () => {
 		await user.keyboard(" ");
 
 		expect(onPress).toHaveBeenCalledTimes(3);
+	});
+});
+
+describe("TileButton", () => {
+	it("is a button named by its label, with only its picture shown", async () => {
+		const user = userEvent.setup();
+		const onPress = vi.fn();
+		render(<TileButton label="Storage" icon={<svg aria-hidden="true" />} onPress={onPress} />);
+
+		const button = screen.getByRole("button", { name: "Storage" });
+		await user.click(button);
+		await user.keyboard("{Enter}");
+
+		expect(onPress).toHaveBeenCalledTimes(2);
+	});
+
+	it("shows an attention count as a badge and reads it in its name", () => {
+		render(
+			<TileButton
+				label="Orders"
+				icon={<svg aria-hidden="true" />}
+				attention={{ count: 2, words: "to deliver" }}
+			/>,
+		);
+
+		const button = screen.getByRole("button", { name: "Orders 2 to deliver" });
+		expect(button.querySelector("[data-tone='attention']")?.textContent).toBe("2");
 	});
 });
 
@@ -230,6 +261,144 @@ describe("Dialog", () => {
 		);
 
 		await user.keyboard("{Escape}");
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+});
+
+describe("SheetDialog", () => {
+	it("is a modal named by the heading on its one folder tab", () => {
+		render(
+			<SheetDialog title="Orders" icon={<svg />} isOpen onOpenChange={vi.fn()}>
+				<p>Wheat</p>
+			</SheetDialog>,
+		);
+
+		const dialog = screen.getByRole("dialog", { name: "Orders" });
+		expect(screen.getByRole("heading", { name: "Orders" })).toBeTruthy();
+		expect(screen.queryByRole("tab")).toBeNull();
+		expect(dialog.textContent).toContain("Wheat");
+	});
+
+	it("asks to close from its close button", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<SheetDialog title="Orders" icon={<svg />} isOpen onOpenChange={onOpenChange}>
+				<p>Wheat</p>
+			</SheetDialog>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Close Orders" }));
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+});
+
+describe("PickTile", () => {
+	it("is a button named by its label that says whether it is picked", async () => {
+		const user = userEvent.setup();
+		const onPress = vi.fn();
+		render(
+			<PickTile label="Order 1: wheat" isSelected={false} onPress={onPress}>
+				<svg />
+			</PickTile>,
+		);
+
+		const tile = screen.getByRole("button", { name: "Order 1: wheat" });
+		expect(tile.getAttribute("aria-pressed")).toBe("false");
+		await user.click(tile);
+		expect(onPress).toHaveBeenCalledOnce();
+	});
+
+	it("acts from its corner × without picking the tile", async () => {
+		const user = userEvent.setup();
+		const onPress = vi.fn();
+		const onDismiss = vi.fn();
+		render(
+			<PickTile
+				label="Order 1: wheat"
+				isSelected
+				onPress={onPress}
+				dismiss={{ label: "Discard order 1", onPress: onDismiss }}
+			>
+				<svg />
+			</PickTile>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Discard order 1" }));
+
+		expect(onDismiss).toHaveBeenCalledOnce();
+		expect(onPress).not.toHaveBeenCalled();
+		expect(
+			screen.getByRole("button", { name: "Order 1: wheat" }).getAttribute("aria-pressed"),
+		).toBe("true");
+	});
+});
+
+describe("TabbedDialog", () => {
+	const tabs = [
+		{ id: "barn", label: "Barn", icon: <svg />, content: <p>Eggs</p> },
+		{ id: "silo", label: "Silo", icon: <svg />, content: <p>Wheat</p> },
+	];
+
+	it("is a modal named by its title that opens on its default tab", () => {
+		render(
+			<TabbedDialog
+				title="Storage"
+				tabsLabel="Stores"
+				tabs={tabs}
+				defaultTab="barn"
+				isOpen
+				onOpenChange={vi.fn()}
+			/>,
+		);
+
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		expect(dialog.querySelector("h2")).toBeNull();
+		expect(screen.getByRole("tab", { name: "Barn" }).getAttribute("aria-selected")).toBe("true");
+		expect(screen.getByRole("tabpanel").textContent).toBe("Eggs");
+		// Named apart from the dialog, so "Storage" isn't announced twice.
+		expect(screen.getByRole("tablist", { name: "Stores" })).toBeTruthy();
+	});
+
+	it("shows a tab's name only while it is selected", async () => {
+		const user = userEvent.setup();
+		render(
+			<TabbedDialog
+				title="Storage"
+				tabsLabel="Stores"
+				tabs={tabs}
+				defaultTab="barn"
+				isOpen
+				onOpenChange={vi.fn()}
+			/>,
+		);
+
+		expect(screen.getByRole("tab", { name: "Silo" }).textContent).toBe("");
+
+		await user.click(screen.getByRole("tab", { name: "Silo" }));
+
+		expect(screen.getByRole("tab", { name: "Silo" }).textContent).toBe("Silo");
+		expect(screen.getByRole("tab", { name: "Barn" }).textContent).toBe("");
+		expect(screen.getByRole("tabpanel").textContent).toBe("Wheat");
+	});
+
+	it("asks to close from its close button", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<TabbedDialog
+				title="Storage"
+				tabsLabel="Stores"
+				tabs={tabs}
+				defaultTab="barn"
+				isOpen
+				onOpenChange={onOpenChange}
+			/>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Close Storage" }));
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});

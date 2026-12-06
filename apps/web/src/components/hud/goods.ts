@@ -3,10 +3,14 @@
 // copy and live with the screens.
 const goodNames: ReadonlyMap<string, string> = new Map([
 	["wheat", "Wheat"],
+	["corn", "Corn"],
 	["chickenFeed", "Chicken feed"],
+	["cowFeed", "Cow feed"],
 	["egg", "Eggs"],
+	["milk", "Milk"],
 	["bread", "Bread"],
 	["cookies", "Cookies"],
+	["cream", "Cream"],
 ]);
 
 const goodOrder: readonly string[] = [...goodNames.keys()];

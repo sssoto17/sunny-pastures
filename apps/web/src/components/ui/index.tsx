@@ -21,6 +21,10 @@ import {
 	Modal,
 	ModalOverlay,
 	OverlayArrow,
+	Tab,
+	TabList,
+	TabPanel,
+	Tabs,
 	Text,
 	UNSTABLE_Toast as Toast,
 	UNSTABLE_ToastContent as ToastContent,
@@ -36,8 +40,12 @@ import {
 	iconButton,
 	meter,
 	panel,
+	pickTile,
 	popover,
+	sheetDialog,
 	spriteButton,
+	tabbedDialog,
+	tileButton,
 	toast,
 } from "./styles";
 
@@ -54,7 +62,7 @@ import {
  */
 export const focusTargetClass = focusTarget;
 
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "dangerQuiet";
 export type ButtonSize = "sm" | "md";
 export type BadgeTone = "neutral" | "attention" | "success";
 export type ToastTone = "neutral" | "success" | "danger";
@@ -115,6 +123,37 @@ export interface SpriteButtonProps {
 /** A piece on the map: a button that is only its picture, with the shared focus ring (#612). */
 export function SpriteButton(props: SpriteButtonProps) {
 	return <AriaButton {...props} className={spriteButton} />;
+}
+
+export interface TileButtonProps {
+	/** The button's name, for assistive tech: the tile shows only its picture. */
+	label: string;
+	/** The picture on the tile: a sprite or an icon, hidden from assistive tech. */
+	icon: ReactNode;
+	/** A count waiting on the player, as an attention badge, and the words it stands for. */
+	attention?: { count: number; words: string } | null;
+	onPress?: (event: PressEvent) => void;
+}
+
+/**
+ * A HUD button (#911): a picture on a linen tile. With `attention` the badge shows the count, and
+ * the name reads it in words ("Orders 2 to deliver").
+ */
+export function TileButton({ label, icon, attention = null, ...rest }: TileButtonProps) {
+	const name =
+		attention === null ? label : `${label} ${String(attention.count)} ${attention.words}`;
+	return (
+		<AriaButton {...rest} aria-label={name} className={tileButton.root}>
+			<span aria-hidden className={tileButton.tile}>
+				{icon}
+			</span>
+			{attention !== null && (
+				<span aria-hidden className={tileButton.badge}>
+					<Badge tone="attention">{attention.count}</Badge>
+				</span>
+			)}
+		</AriaButton>
+	);
 }
 
 export interface BadgeProps {
@@ -278,6 +317,166 @@ export function Dialog({ title, children, isOpen, onOpenChange }: DialogProps) {
 				</AriaDialog>
 			</Modal>
 		</ModalOverlay>
+	);
+}
+
+export interface DialogTab {
+	id: string;
+	/** The tab's name: always its accessible name, shown only while the tab is selected. */
+	label: string;
+	/** The tab's picture, hidden from assistive tech. */
+	icon: ReactNode;
+	content: ReactNode;
+}
+
+export interface TabbedDialogProps {
+	/** The dialog's accessible name; it has no visible heading, the tabs are its title. */
+	title: string;
+	/** The tab list's name, apart from the dialog's so it isn't said twice ("Stores"). */
+	tabsLabel: string;
+	tabs: readonly DialogTab[];
+	/** The tab it opens on. */
+	defaultTab: string;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+}
+
+/**
+ * A modal of tabs (#911): folder tabs on the sheet's top edge and a visible close at the end of
+ * their row. React Aria's Tabs give the arrow keys and the tab and panel roles.
+ */
+export function TabbedDialog({
+	title,
+	tabsLabel,
+	tabs,
+	defaultTab,
+	isOpen,
+	onOpenChange,
+}: TabbedDialogProps) {
+	return (
+		<ModalOverlay
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+			isDismissable
+			className={dialog.overlay}
+		>
+			<Modal className={tabbedDialog.modal}>
+				<AriaDialog aria-label={title} className={tabbedDialog.dialog}>
+					<Tabs defaultSelectedKey={defaultTab} className={tabbedDialog.tabs}>
+						<div className={tabbedDialog.bar}>
+							<TabList aria-label={tabsLabel} className={tabbedDialog.list}>
+								{tabs.map((tab) => (
+									<Tab key={tab.id} id={tab.id} aria-label={tab.label} className={tabbedDialog.tab}>
+										{({ isSelected }) => (
+											<>
+												<span aria-hidden className="contents">
+													{tab.icon}
+												</span>
+												{isSelected && <span aria-hidden>{tab.label}</span>}
+											</>
+										)}
+									</Tab>
+								))}
+							</TabList>
+							<AriaButton slot="close" aria-label={`Close ${title}`} className={tabbedDialog.close}>
+								<X size={20} aria-hidden="true" />
+							</AriaButton>
+						</div>
+						<div className={tabbedDialog.sheet}>
+							{tabs.map((tab) => (
+								<TabPanel key={tab.id} id={tab.id} className={tabbedDialog.panel}>
+									{tab.content}
+								</TabPanel>
+							))}
+						</div>
+					</Tabs>
+				</AriaDialog>
+			</Modal>
+		</ModalOverlay>
+	);
+}
+
+export interface SheetDialogProps {
+	/** Shown on the dialog's one folder tab, as its heading and accessible name. */
+	title: string;
+	/** The tab's picture, hidden from assistive tech. */
+	icon: ReactNode;
+	children: ReactNode;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+}
+
+/**
+ * A modal in TabbedDialog's frame with a single folder tab, its heading (#914): one sheet height,
+ * whose content scrolls inside it, and the same visible close.
+ */
+export function SheetDialog({ title, icon, children, isOpen, onOpenChange }: SheetDialogProps) {
+	return (
+		<ModalOverlay
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+			isDismissable
+			className={dialog.overlay}
+		>
+			<Modal className={sheetDialog.modal}>
+				<AriaDialog className={sheetDialog.dialog}>
+					<div className={sheetDialog.frame}>
+						<div className={sheetDialog.bar}>
+							<div className={sheetDialog.title}>
+								<span aria-hidden className="contents">
+									{icon}
+								</span>
+								<Heading slot="title">{title}</Heading>
+							</div>
+							<AriaButton slot="close" aria-label={`Close ${title}`} className={sheetDialog.close}>
+								<X size={20} aria-hidden="true" />
+							</AriaButton>
+						</div>
+						<div className={sheetDialog.sheet}>
+							<div className={sheetDialog.body}>{children}</div>
+						</div>
+					</div>
+				</AriaDialog>
+			</Modal>
+		</ModalOverlay>
+	);
+}
+
+export interface PickTileProps {
+	/** The tile's accessible name: its picture is hidden. */
+	label: string;
+	isSelected: boolean;
+	onPress: () => void;
+	/** The tile's picture. */
+	children: ReactNode;
+	/** A small × on the top corner that acts on the tile's item without picking it. */
+	dismiss?: { label: string; onPress: () => void } | null;
+}
+
+/** A tile in a set the player picks one of (#914); `aria-pressed` says which one is picked. */
+export function PickTile({ label, isSelected, onPress, children, dismiss = null }: PickTileProps) {
+	return (
+		<div className={pickTile.root}>
+			<AriaButton
+				aria-label={label}
+				aria-pressed={isSelected}
+				onPress={onPress}
+				className={pickTile.button}
+			>
+				<span aria-hidden className="contents">
+					{children}
+				</span>
+			</AriaButton>
+			{dismiss !== null && (
+				<AriaButton
+					aria-label={dismiss.label}
+					onPress={dismiss.onPress}
+					className={pickTile.dismiss}
+				>
+					<X size={16} aria-hidden="true" />
+				</AriaButton>
+			)}
+		</div>
 	);
 }
 

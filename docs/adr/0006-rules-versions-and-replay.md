@@ -62,7 +62,22 @@ A version is **released** when it first reaches an environment whose farms persi
 M3's deploy, at the latest playtest 1). From then on, its content is **frozen**: the registry
 records `stateHash(content)` for every released version, and the rules-version check (section 10)
 fails if a released version's content no longer hashes to it. A tuning therefore adds a new version;
-it never edits a released one. Content that hasn't been released yet can change freely.
+it never edits a released one. Content that hasn't been released yet can change freely. (Amended 6
+Dec 2026: what "released" means, below.)
+
+**Amended 6 Dec 2026 (admin; #926):** a version is **released** when a farm first persists an action
+row or a snapshot under it, in any environment whose farms persist. Reaching such an environment is
+no longer enough. Staging has served version 2 since #906, and #912 then edited its content, but
+staging's `game.actions` held only `rules_version = 1` rows (2 farms) and `game.snapshots` had no
+rows, so no farm had run version 2 and the edit replayed nothing. The admin kept version 2 open.
+
+What this changes: a version can be the current one, and deployed, while it is still **open**, and
+an open version's content is edited in place. What stays: a released version is never edited, a
+tuning after its release adds a new version, and the registry's `contentHash` and the recorded logs
+(section 10) are taken for the content it was released with. Taking them is the admin's step, and it
+belongs before the first farm acts under the version: once one has, the version is released whether
+they are taken or not, and its content is frozen as it stands. When to take that step for version 2,
+ahead of its first farm or at M4's close-out, is the admin's call (#926).
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.
@@ -75,6 +90,12 @@ and the snapshot that store the state, not to the state.
   says nothing about order, and a reader can't tell versions apart.
 - **A hand-bumped integer with no hash check.** An edit to a released version's content in place
   would pass unnoticed, which is exactly the failure MUST-13.6 names.
+- **A check that the current version on `main` is released** (#926, criterion 3; amended 6 Dec
+  2026): a rules-version check case that fails when the registry's current version has no
+  `contentHash`, since `main` deploys to staging. Not chosen: the admin kept version 2 open after
+  the staging query showed no farm had run it, and the check would fail on every open current
+  version, so no version could be current, and deployed, while still open. The manual query in
+  [Consequences](#consequences) covers the risk instead.
 
 ## 3. The base snapshot is written lazily, by the first commit after the release (Q2)
 
@@ -307,9 +328,11 @@ client never replays an old log.
   `rules_version = 1` and never crosses a version; [ADR-0007](0007-apps-web-and-game-api.md),
   sections 1 and 2.)
 - **#89's content check runs on every version in the registry**, not only the current one.
-- **Content changes after the first release are new versions.** `CONSTRAINTS.md`'s "Content change"
-  row waited on this decision. Its reason now cites this ADR, and it still escalates every content
-  change (admin, 11 Nov). Narrowing it once the rules-version check exists is the admin's call.
+- **Content changes after the first release are new versions.** (Amended 6 Dec 2026, #926: after
+  that version's release. An open version's content is still edited in place, section 2.)
+  `CONSTRAINTS.md`'s "Content change" row waited on this decision. Its reason now cites this ADR,
+  and it still escalates every content change (admin, 11 Nov). Narrowing it once the rules-version
+  check exists is the admin's call.
 - **Accepted trade-off: rules code is frozen only by sampled logs.** A refactor can change an edge
   case no recorded log reaches. The rules-version check narrows that, and the production audit
   (MUST-16.3) flags a farm it hits. Fixing an exploit retroactively is not possible without breaking
@@ -325,3 +348,21 @@ client never replays an old log.
   its release gap** (section 9), so it can change with the next release until that farm acts.
 - **A rollback is a new version.** Withdrawing a released version would strand every farm that has
   acted under it.
+- **Accepted trade-off: nothing fails when `main` serves an open version** (section 2, amended 6 Dec
+  2026, #926). The frozen-content check covers only versions with a `contentHash`, so the guard
+  that's missing is one against a farm acting under an open version while its content still changes:
+  that farm's logged rows would then replay under different content, a logged action can be refused,
+  and the farm answers 503 on every load. A manual step covers it: before the admin takes an open
+  version's `contentHash` and logs, and before any edit to an open version's content once it is
+  current on staging, the admin queries staging for rows under that version. Staging is the only
+  environment whose farms persist today; once production is one, the query runs there too. For
+  version N, here version 2:
+
+  ```sql
+  select (select count(*) from game.actions where rules_version = 2) as actions,
+         (select count(*) from game.snapshots where rules_version = 2) as snapshots;
+  ```
+
+  Both 0: the version is still open and the edit replays nothing. Any row: the version is already
+  released, its `contentHash` and logs are taken for its content as it stands, and the edit goes
+  into a new version.

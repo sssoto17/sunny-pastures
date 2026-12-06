@@ -28,16 +28,22 @@ const addOnNames = {
 const buildingNames = {
 	feedMill: "Feed mill",
 	bakery: "Bakery",
+	dairy: "Dairy",
 	chickenPen: "Chicken pen",
+	cowPen: "Cow pen",
 } as const satisfies Record<string, string>;
 
 /** The current content's goods (`currentContent`) as a list names them, in lower case. */
 const goodNames = {
 	wheat: "wheat",
+	corn: "corn",
 	chickenFeed: "chicken feed",
+	cowFeed: "cow feed",
 	egg: "eggs",
+	milk: "milk",
 	bread: "bread",
 	cookies: "cookies",
+	cream: "cream",
 } as const satisfies Record<string, string>;
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });

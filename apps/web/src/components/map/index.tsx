@@ -36,6 +36,8 @@ import {
 	type Visible,
 } from "./view";
 
+export { nameLot } from "./lots";
+
 /**
  * The farm map (ADR-0010, "Rendering: DOM map"): one container that fills the viewport, in any
  * orientation, holding every lot as a `Button` placed by its isometric coordinates. The content

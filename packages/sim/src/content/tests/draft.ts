@@ -1,4 +1,4 @@
-import { checkContent, sliceContent, v2Content } from "../index.js";
+import { checkContent, v2Content } from "../index.js";
 import type { Content, ContentRule } from "../index.js";
 
 /** Content with every field writable, so a test changes the fewest values that break one rule. */
@@ -8,14 +8,23 @@ export type Draft<T> = T extends readonly (infer U)[]
 		? { -readonly [K in keyof T]: Draft<T[K]> }
 		: T;
 
-/** A fresh, writable copy of the slice content: a JSON copy, since content is plain data. */
+/**
+ * A fresh, writable copy of rules version 2's content, the slice grown by M6 (#857): a JSON copy,
+ * since content is plain data. Version 1's is frozen as played (#856), so the check's tests break
+ * the content that is still open.
+ */
 export function draftSlice(): Draft<Content> {
-	return JSON.parse(JSON.stringify(sliceContent)) as Draft<Content>;
+	return JSON.parse(JSON.stringify(v2Content)) as Draft<Content>;
 }
 
-/** A fresh, writable copy of rules version 2's content, which has the pen upgrades (#862). */
-export function draftV2(): Draft<Content> {
-	return JSON.parse(JSON.stringify(v2Content)) as Draft<Content>;
+/**
+ * The draft without the pen upgrades (#862), for a test that moves or copies a pen and checks
+ * another rule: the steps would follow the pen into failures of their own.
+ */
+export function dropPenUpgrades(content: Draft<Content>): Draft<Content> {
+	for (const pen of content.pens) delete pen.upgrades;
+	for (const level of content.levels) delete level.penUpgrades;
+	return content;
 }
 
 /** Level `level` of the draft's Level table, counted from 1. */
@@ -74,7 +83,7 @@ export function listFailures(content: Content): readonly (readonly [ContentRule,
 }
 
 function requireFound<T>(value: T | undefined, what: string): T {
-	if (value === undefined) throw new Error(`The slice content has no ${what}.`);
+	if (value === undefined) throw new Error(`Version 2's content has no ${what}.`);
 
 	return value;
 }
