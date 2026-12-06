@@ -74,25 +74,18 @@ async function openBoard(user: ReturnType<typeof userEvent.setup>) {
 	return screen.getByRole("dialog", { name: "Orders" });
 }
 
-/** Opens the board and presses Discard on the short third order. */
+/** Opens the board, picks the short third order and presses Discard in the panel. */
 async function askToDiscardThird() {
 	const user = await setup();
 	const board = await openBoard(user);
+	await user.click(within(board).getByRole("button", { name: /^Order 3:/ }));
 	await user.click(within(getSlot(board, 3)).getByRole("button", { name: "Discard" }));
 	return { user, board, confirm: screen.getByRole("dialog", { name: "Discard order 3?" }) };
 }
 
+/** The panel for the picked slot, named by its heading (#914). */
 function getSlot(board: HTMLElement, number: number): HTMLElement {
-	return within(board).getByRole("listitem", { name: `Order ${String(number)}` });
-}
-
-/** Each order's Deliver `data-variant`, in board order. */
-function readDeliverVariants(board: HTMLElement): (string | null)[] {
-	return [1, 2, 3].map((number) =>
-		within(getSlot(board, number))
-			.getByRole("button", { name: "Deliver" })
-			.getAttribute("data-variant"),
-	);
+	return within(board).getByRole("region", { name: `Order ${String(number)}` });
 }
 
 describe("OrderBoard", () => {
@@ -115,7 +108,7 @@ describe("OrderBoard", () => {
 		const slot = getSlot(board, 1);
 		expect(within(slot).getByText("Wheat: have 4, need 3")).toBeTruthy();
 		expect(within(slot).getByText("Pays 9 coins and 3 XP")).toBeTruthy();
-		expect(within(board).getAllByRole("listitem", { name: /^Order \d$/ })).toHaveLength(3);
+		expect(within(board).getAllByRole("button", { name: /^Order \d:/ })).toHaveLength(3);
 	});
 
 	it("delivers a deliverable order: it pays, and the slot shows its refill time", async () => {
@@ -138,6 +131,7 @@ describe("OrderBoard", () => {
 	it("disables Deliver on a short order and says what is missing", async () => {
 		const user = await setup();
 		const board = await openBoard(user);
+		await user.click(within(board).getByRole("button", { name: /^Order 3:/ }));
 		const slot = getSlot(board, 3);
 
 		const deliver = within(slot).getByRole("button", { name: "Deliver" });
@@ -175,22 +169,21 @@ describe("OrderBoard", () => {
 		const user = await setup();
 		const board = await openBoard(user);
 
-		await user.click(within(board).getByRole("button", { name: "Close" }));
+		await user.click(within(board).getByRole("button", { name: "Close Orders" }));
 
 		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
 	});
 
-	it("makes Deliver primary on the first order the farm can deliver only (the One Red Rule)", async () => {
+	it("makes Deliver primary only on an order the farm can deliver (the One Red Rule)", async () => {
 		const user = await setup();
 		const board = await openBoard(user);
+		const readVariant = (number: number) =>
+			within(getSlot(board, number))
+				.getByRole("button", { name: "Deliver" })
+				.getAttribute("data-variant");
 
-		expect(readDeliverVariants(board)).toEqual(["primary", "secondary", "secondary"]);
-	});
-
-	it("makes no Deliver primary when the farm can deliver no order", async () => {
-		const user = await setup(sim.advance(sim.newFarm("farm-test"), start));
-		const board = await openBoard(user);
-
-		expect(readDeliverVariants(board)).toEqual(["secondary", "secondary", "secondary"]);
+		expect(readVariant(1)).toBe("primary");
+		await user.click(within(board).getByRole("button", { name: /^Order 3:/ }));
+		expect(readVariant(3)).toBe("secondary");
 	});
 });

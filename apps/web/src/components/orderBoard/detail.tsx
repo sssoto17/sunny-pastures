@@ -162,8 +162,7 @@ interface RefillProps {
 }
 
 /** The time until the slot's next order; it subscribes to the clock, as the tile does. */
-// Exported for the list's slot view until the grid replaces it (#914).
-export function Refill({ store, refillAt }: RefillProps) {
+function Refill({ store, refillAt }: RefillProps) {
 	const now = useStore(store, (s) => s.now);
 	return (
 		<p className="flex items-center gap-2 text-muted tabular-nums">
@@ -173,6 +172,6 @@ export function Refill({ store, refillAt }: RefillProps) {
 	);
 }
 
-export function capitalise(text: string): string {
+function capitalise(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
