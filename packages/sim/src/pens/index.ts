@@ -2,7 +2,7 @@
 // (MUST-02, MUST-05.6; ADR-0005, section 3; ADR-0003, section 13).
 import { assertTime } from "../advance/index.js";
 import type { AutomatedStep, StepSource } from "../advance/index.js";
-import type { Content } from "../content/index.js";
+import type { Content, Pen, PenUpgrade } from "../content/index.js";
 import { findOwned, findUnowned, replaceOwned } from "../owned/index.js";
 import { firstListedLevels, gainXp, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
@@ -15,6 +15,12 @@ import type { StorageRules } from "../storage/index.js";
 export interface OwnedPen {
 	/** Portions of feed in the trough, from 0 to its capacity. Above 0, no animal is idle. */
 	readonly trough: number;
+	/**
+	 * The trough's capacity once a trough upgrade is bought, stored then (ADR-0006, section 7).
+	 * Absent until then: the pen's content `troughCapacity`, so a farm of rules version 1, which has
+	 * no pen upgrades, keeps its shape (ADR-0006, section 8). Read it with `troughCapacityOf`.
+	 */
+	readonly troughCapacity?: number;
 	/** One per animal, in slot order: an animal's slot is its position (MUST-10.6). */
 	readonly animals: readonly Animal[];
 	/** Products waiting in the pen until collected (MUST-02.4). */
@@ -38,7 +44,11 @@ export type PenAction =
 	/** Moves feed from the barn into the trough, up to its capacity (MUST-02.2). */
 	| { readonly type: "feed"; readonly pen: number }
 	/** Moves every waiting product to the barn (MUST-02.4). */
-	| { readonly type: "collectProducts"; readonly pen: number };
+	| { readonly type: "collectProducts"; readonly pen: number }
+	/** Buys the trough's next upgrade step, which raises its capacity (MUST-06.3). */
+	| { readonly type: "upgradeTrough"; readonly pen: number }
+	/** Buys the pen's next animal step, which adds one animal (MUST-06.3). */
+	| { readonly type: "addAnimal"; readonly pen: number };
 
 /** The pen rules for one content, prepared once in createSim. */
 export interface PenRules {
@@ -48,24 +58,42 @@ export interface PenRules {
 	readonly storage: StorageRules;
 }
 
-/** Copies what the rules read: each pen's unlock Level, and its production time in ms (D7). */
+/**
+ * Copies what the rules read: each pen's and upgrade step's unlock Level, and its production time
+ * in ms (D7).
+ */
 export function preparePenRules(
 	content: Content,
 	progress: ProgressRules,
 	storage: StorageRules,
 ): PenRules {
 	const levels = firstListedLevels(content, (level) => level.pens);
-	const pens = content.pens.map((pen): PenRule => ({
-		id: pen.id,
-		price: pen.price,
-		level: levels.get(pen.id) ?? null,
-		animals: pen.animals,
-		feed: pen.feed,
-		troughCapacity: pen.troughCapacity,
-		product: pen.product,
-		productionMs: pen.seconds * 1000,
-		xp: pen.xp,
-	}));
+	const pens = content.pens.map((pen): PenRule => {
+		const troughLevels = findStepLevels(content, pen.id, "trough");
+		const animalLevels = findStepLevels(content, pen.id, "animals");
+		return {
+			id: pen.id,
+			price: pen.price,
+			level: levels.get(pen.id) ?? null,
+			animals: pen.animals,
+			feed: pen.feed,
+			troughCapacity: pen.troughCapacity,
+			product: pen.product,
+			productionMs: pen.seconds * 1000,
+			xp: pen.xp,
+			upgrades: {
+				trough: (pen.upgrades?.trough ?? []).map(({ price, capacity }, j) => ({
+					price,
+					capacity,
+					level: troughLevels.get(String(j + 1)) ?? null,
+				})),
+				animals: (pen.upgrades?.animals ?? []).map(({ price }, j) => ({
+					price,
+					level: animalLevels.get(String(j + 1)) ?? null,
+				})),
+			},
+		};
+	});
 	return { pens, progress, storage };
 }
 
@@ -99,7 +127,7 @@ export function feed(farm: FarmState, index: number, rules: PenRules): ApplyResu
 	if (typeof found === "string") return refuse(found);
 
 	const { rule, pen } = found;
-	const room = rule.troughCapacity - pen.trough;
+	const room = troughCapacityOf(pen, rule) - pen.trough;
 	if (room <= 0) return refuse(`The ${rule.id}'s trough is full.`);
 
 	// As much as fits and the barn holds. With none held, ask for a full trough, so take's
@@ -130,6 +158,56 @@ export function collectProducts(farm: FarmState, index: number, rules: PenRules)
 
 	const collected = replacePen(stored.state, index, { ...pen, products: 0 });
 	return { ok: true, state: gainXp(collected, pen.products * rule.xp, rules.progress) };
+}
+
+/**
+ * Buys the trough's next upgrade step, once the farm's Level unlocks it, through the purchase rule
+ * (MUST-05.6, 06.3). The trough keeps its feed and every animal its stored finish time: only
+ * production started after it can use the larger trough (MUST-06.7).
+ */
+export function upgradeTrough(farm: FarmState, index: number, rules: PenRules): ApplyResult {
+	return buyUpgrade(farm, index, rules, "trough", (pen, rule, step) => ({
+		...pen,
+		troughCapacity: rule.upgrades.trough[step - 1]?.capacity ?? troughCapacityOf(pen, rule),
+	}));
+}
+
+/**
+ * Buys the pen's next animal step, once the farm's Level unlocks it, through the purchase rule
+ * (MUST-05.6, 06.3). The new animal eats at once if the trough holds feed (MUST-02.3); the others
+ * keep their stored finish times (MUST-06.7).
+ */
+export function addAnimal(farm: FarmState, index: number, rules: PenRules): ApplyResult {
+	return buyUpgrade(farm, index, rules, "animals", (pen, rule) =>
+		eat({ ...pen, animals: [...pen.animals, idle] }, rule, farm.time),
+	);
+}
+
+/**
+ * The step of `upgrade` a bought pen buys next, from 1, and its price, or null at the pen's maximum
+ * (MUST-06.3). It reads a content pen as the rules do, so the client shows the price the rules
+ * charge (MUST-12).
+ */
+export function findNextUpgrade(
+	pen: Pick<Pen, "troughCapacity" | "animals" | "upgrades">,
+	owned: OwnedPen,
+	upgrade: PenUpgrade,
+): { readonly step: number; readonly price: number } | null {
+	const steps = pen.upgrades?.[upgrade] ?? [];
+	// Trough steps raise the capacity strictly (the content check), so the steps bought are the
+	// ones at or below the stored capacity; each animal step added one animal.
+	const capacity = troughCapacityOf(owned, pen);
+	const bought =
+		upgrade === "trough"
+			? (pen.upgrades?.trough ?? []).filter((step) => step.capacity <= capacity).length
+			: owned.animals.length - pen.animals;
+	const next = steps[bought];
+	return next === undefined ? null : { step: bought + 1, price: next.price };
+}
+
+/** The portions a bought pen's trough holds: its stored capacity, or else its content's. */
+export function troughCapacityOf(owned: OwnedPen, pen: Pick<Pen, "troughCapacity">): number {
+	return owned.troughCapacity ?? pen.troughCapacity;
 }
 
 /**
@@ -171,6 +249,73 @@ interface PenRule {
 	readonly product: string;
 	readonly productionMs: number;
 	readonly xp: number;
+	/** Its upgrade steps, each with the Level that unlocks it (null: none does); none in version 1. */
+	readonly upgrades: {
+		readonly trough: readonly (UpgradeStepRule & { readonly capacity: number })[];
+		readonly animals: readonly UpgradeStepRule[];
+	};
+}
+
+interface UpgradeStepRule {
+	readonly price: number;
+	readonly level: number | null;
+}
+
+/** How a step is named in a refusal ("The chickenPen's animal 4"), and why there is no next one. */
+const upgradeNames = {
+	trough: {
+		step: (step: number) => `trough upgrade ${String(step)}`,
+		maximum: (id: string) => `The ${id}'s trough is as large as it gets.`,
+	},
+	animals: {
+		step: (step: number, rule: PenRule) => `animal ${String(rule.animals + step)}`,
+		maximum: (id: string) => `The ${id} holds as many animals as it can.`,
+	},
+} as const satisfies Record<
+	PenUpgrade,
+	{ step: (step: number, rule: PenRule) => string; maximum: (id: string) => string }
+>;
+
+/**
+ * Buys the next step of `upgrade` on a bought pen through the purchase rule, and sets the pen
+ * `upgraded` returns. Refused at the pen's maximum, which is every step in rules version 1.
+ */
+function buyUpgrade(
+	farm: FarmState,
+	index: number,
+	rules: PenRules,
+	upgrade: PenUpgrade,
+	upgraded: (pen: OwnedPen, rule: PenRule, step: number) => OwnedPen,
+): ApplyResult {
+	const found = findPen(farm, index, rules);
+	if (typeof found === "string") return refuse(found);
+
+	const { rule, pen } = found;
+	const next = findNextUpgrade(rule, pen, upgrade);
+	if (next === null) return refuse(upgradeNames[upgrade].maximum(rule.id));
+
+	const offer = {
+		what: `The ${rule.id}'s ${upgradeNames[upgrade].step(next.step, rule)}`,
+		level: rule.upgrades[upgrade][next.step - 1]?.level ?? null,
+		price: next.price,
+	};
+	const paid = purchase(farm, offer, rules.progress);
+	if (!paid.ok) return paid;
+
+	return { ok: true, state: replacePen(paid.state, index, upgraded(pen, rule, next.step)) };
+}
+
+/** The Level that first lists each step of one pen's `upgrade`, by its step number as a string. */
+function findStepLevels(
+	content: Content,
+	pen: string,
+	upgrade: PenUpgrade,
+): ReadonlyMap<string, number> {
+	return firstListedLevels(content, (level) =>
+		(level.penUpgrades ?? []).flatMap((listed) =>
+			listed.pen === pen && listed.upgrade === upgrade ? [String(listed.step)] : [],
+		),
+	);
 }
 
 const idle = { status: "idle" } as const;
