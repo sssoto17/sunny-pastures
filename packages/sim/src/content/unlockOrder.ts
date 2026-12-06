@@ -2,12 +2,19 @@
 // 16 and 17).
 import { fail } from "./failure.js";
 import type { Content, ContentFailure } from "./index.js";
-import { findUnlockLevel, formatTierId, mapListings } from "./unlocks.js";
+import {
+	findUnlockLevel,
+	formatPenUpgradeId,
+	formatTierId,
+	mapListings,
+	penUpgrades,
+} from "./unlocks.js";
 
 /**
  * R9 (#189; MUST-05.5, 06.2): a tier is never unlocked before its facility, and tier n + 1 never
  * at a lower Level than tier n. R10 (#88): an add-on, which every facility can have, is unlocked
- * no earlier than the first facility. Ids no Level lists are R6's.
+ * no earlier than the first facility. R33 (#862; MUST-05.5, 06.3): a pen upgrade step is never
+ * unlocked before its pen, nor step n + 1 before step n. Ids no Level lists are R6's.
  */
 export function checkUnlockOrder(content: Content): ContentFailure[] {
 	const facilities = mapListings(content, "facilities");
@@ -59,5 +66,37 @@ export function checkUnlockOrder(content: Content): ContentFailure[] {
 				]
 			: [];
 	});
-	return [...tierFailures, ...addOnFailures];
+	return [...tierFailures, ...addOnFailures, ...checkPenUpgradeOrder(content)];
+}
+
+/** R33: each pen upgrade step's listing, against its pen's and the step before's. */
+function checkPenUpgradeOrder(content: Content): ContentFailure[] {
+	const pens = mapListings(content, "pens");
+	const steps = mapListings(content, "penUpgrades");
+	return content.pens.flatMap((pen) =>
+		penUpgrades.flatMap((upgrade) =>
+			(pen.upgrades?.[upgrade] ?? []).flatMap((_step, j) => {
+				const listing = steps.get(formatPenUpgradeId(pen.id, upgrade, j + 1))?.[0];
+				if (listing === undefined) return [];
+
+				const before =
+					j === 0
+						? { what: `the ${pen.id}`, level: findUnlockLevel(pens, pen.id) }
+						: {
+								what: `step ${String(j)}`,
+								level: findUnlockLevel(steps, formatPenUpgradeId(pen.id, upgrade, j)),
+							};
+				return before.level !== null && listing.level < before.level
+					? [
+							fail(
+								"penUpgradeOrder",
+								listing.path,
+								listing.value,
+								`${before.what} unlocks at Level ${String(before.level)}, after this step.`,
+							),
+						]
+					: [];
+			}),
+		),
+	);
 }
