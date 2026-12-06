@@ -76,8 +76,10 @@ const goodNames = {
 	chickenFeed: { one: "chicken feed", other: "chicken feed" },
 	cowFeed: { one: "cow feed", other: "cow feed" },
 	egg: { one: "egg", other: "eggs" },
+	milk: { one: "milk", other: "milk" },
 	bread: { one: "bread", other: "bread" },
 	cookies: { one: "cookies", other: "cookies" },
+	cream: { one: "cream", other: "cream" },
 } as const satisfies Record<string, { readonly one: string; readonly other: string }>;
 
 function isNamed(good: string): good is keyof typeof goodNames {
