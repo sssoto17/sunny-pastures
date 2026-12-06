@@ -12,12 +12,16 @@ export type SpriteId =
 	| "chickenFeed"
 	| "cowFeed"
 	| "egg"
+	| "milk"
 	| "bread"
 	| "cookies"
+	| "cream"
 	| "chickenPen"
 	| "chicken"
+	| "cowPen"
 	| "feedMill"
 	| "bakery"
+	| "dairy"
 	| "lotForSale"
 	| "coins"
 	| "xp"
@@ -35,12 +39,16 @@ export const spriteManifest = {
 	chickenFeed: "chicken-feed.svg",
 	cowFeed: "cow-feed.svg",
 	egg: "egg.svg",
+	milk: "milk.svg",
 	bread: "bread.svg",
 	cookies: "cookies.svg",
+	cream: "cream.svg",
 	chickenPen: "chicken-pen.svg",
 	chicken: "chicken.svg",
+	cowPen: "cow-pen.svg",
 	feedMill: "feed-mill.svg",
 	bakery: "bakery.svg",
+	dairy: "dairy.svg",
 	lotForSale: "lot-for-sale.svg",
 	coins: "coins.svg",
 	xp: "xp.svg",
