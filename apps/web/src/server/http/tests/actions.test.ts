@@ -18,6 +18,8 @@ const goodActions = {
 	buyPen: { type: "buyPen", pen: 0 },
 	feed: { type: "feed", pen: 1 },
 	collectProducts: { type: "collectProducts", pen: 1 },
+	upgradeTrough: { type: "upgradeTrough", pen: 0 },
+	addAnimal: { type: "addAnimal", pen: 2 },
 	deliver: { type: "deliver", slot: 4 },
 	discard: { type: "discard", slot: 0 },
 } as const satisfies {

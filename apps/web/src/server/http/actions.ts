@@ -61,6 +61,8 @@ const guards = {
 	buyPen: guard("buyPen", { pen: "whole" }),
 	feed: guard("feed", { pen: "whole" }),
 	collectProducts: guard("collectProducts", { pen: "whole" }),
+	upgradeTrough: guard("upgradeTrough", { pen: "whole" }),
+	addAnimal: guard("addAnimal", { pen: "whole" }),
 	deliver: guard("deliver", { slot: "whole" }),
 	discard: guard("discard", { slot: "whole" }),
 } as const satisfies { readonly [T in RoutedType]: Guard<T> };
