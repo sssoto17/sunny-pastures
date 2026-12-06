@@ -24,12 +24,14 @@ import {
 	prepareOrderRules,
 } from "../orders/index.js";
 import {
+	addAnimal,
 	buyPen,
 	collectProducts,
 	createProducing,
 	feed,
 	newPens,
 	preparePenRules,
+	upgradeTrough,
 } from "../pens/index.js";
 import { buyPlot, harvest, plant, preparePlotRules, ripening } from "../plots/index.js";
 import { prepareProgressRules } from "../progress/index.js";
@@ -140,6 +142,10 @@ export function createSim(content: Content): Sim {
 				return feed(farm, action.pen, penRules);
 			case "collectProducts":
 				return collectProducts(farm, action.pen, penRules);
+			case "upgradeTrough":
+				return upgradeTrough(farm, action.pen, penRules);
+			case "addAnimal":
+				return addAnimal(farm, action.pen, penRules);
 			case "collect":
 				return collect(farm, action.facility, facilityRules);
 			case "buyAddOn":
