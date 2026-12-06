@@ -18,6 +18,8 @@ describe("R9 tierOrder", () => {
 		findLevel(content, 5).tiers = [
 			{ facility: "feedMill", tier: 3 },
 			{ facility: "bakery", tier: 2 },
+			{ facility: "dairy", tier: 2 },
+			{ facility: "dairy", tier: 3 },
 		];
 
 		expect(listFailures(content)).toEqual([["tierOrder", "levels[2].tiers[1]"]]);
@@ -31,7 +33,11 @@ describe("R9 tierOrder", () => {
 			{ facility: "bakery", tier: 3 },
 		];
 		findLevel(content, 4).tiers = [];
-		findLevel(content, 5).tiers = [{ facility: "feedMill", tier: 3 }];
+		findLevel(content, 5).tiers = [
+			{ facility: "feedMill", tier: 3 },
+			{ facility: "dairy", tier: 2 },
+			{ facility: "dairy", tier: 3 },
+		];
 
 		expect(listFailures(content)).toEqual([]);
 	});

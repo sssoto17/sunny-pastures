@@ -7,7 +7,7 @@ describe("R32 uniqueIds", () => {
 		const content = draftSlice();
 		content.orderGoods.push({ ...findOrderGood(content, "egg") });
 
-		expect(listFailures(content)).toEqual([["uniqueIds", "orderGoods[8]"]]);
+		expect(listFailures(content)).toEqual([["uniqueIds", "orderGoods[10]"]]);
 	});
 
 	it("rejects a second pen with a pen's id", () => {
@@ -71,7 +71,7 @@ describe("R5 listedOnce", () => {
 		const content = draftSlice();
 		findLevel(content, 5).tiers.push({ facility: "feedMill", tier: 2 });
 
-		expect(listFailures(content)).toEqual([["listedOnce", "levels[4].tiers[2]"]]);
+		expect(listFailures(content)).toEqual([["listedOnce", "levels[4].tiers[4]"]]);
 	});
 });
 
@@ -85,7 +85,11 @@ describe("R6 listedSomewhere", () => {
 
 	it("rejects a tier row no Level lists (#189)", () => {
 		const content = draftSlice();
-		findLevel(content, 5).tiers = [{ facility: "feedMill", tier: 3 }];
+		findLevel(content, 5).tiers = [
+			{ facility: "feedMill", tier: 3 },
+			{ facility: "dairy", tier: 2 },
+			{ facility: "dairy", tier: 3 },
+		];
 
 		expect(listFailures(content)).toEqual([["listedSomewhere", "facilities[1].tiers[1]"]]);
 	});

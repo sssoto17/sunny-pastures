@@ -431,7 +431,8 @@ const [feedMill, ...facilitiesAfterFeedMill] = sliceContent.facilities;
  * `sliceContent`. Corn and cow feed (#857, the factory's proposal for the admin): corn unlocks at
  * Level 3 with feed mill tier 2, so cow feed's input is producible when the recipe is (R14). Cows
  * and the dairy's cream (#859, the same): both unlock at Level 4, after cow feed, so the cow pen's
- * feed and cream's milk are producible when they are (R14).
+ * feed and cream's milk are producible when they are (R14). Butter at dairy tier 2 and cheese at
+ * tier 3 (#860, the same): both tiers unlock at Level 5, the Level table's last, after the dairy.
  */
 export const v2Content = {
 	...sliceContent,
@@ -456,7 +457,11 @@ export const v2Content = {
 			pens: [...level4.pens, "cowPen"],
 			orderGoods: [...level4.orderGoods, "milk", "cream"],
 		},
-		level5,
+		{
+			...level5,
+			tiers: [...level5.tiers, { facility: "dairy", tier: 2 }, { facility: "dairy", tier: 3 }],
+			orderGoods: [...level5.orderGoods, "butter", "cheese"],
+		},
 	],
 	facilities: [
 		{
@@ -477,7 +482,10 @@ export const v2Content = {
 			id: "dairy",
 			price: 80,
 			slots: 2,
-			tiers: [],
+			tiers: [
+				{ price: 160, slots: 3, timePerMille: 800 },
+				{ price: 320, slots: 3, timePerMille: 600 },
+			],
 			recipes: {
 				cream: {
 					tier: 1,
@@ -485,6 +493,20 @@ export const v2Content = {
 					output: { good: "cream", amount: 1 },
 					seconds: 180,
 					xp: 3,
+				},
+				butter: {
+					tier: 2,
+					inputs: [{ good: "cream", amount: 2 }],
+					output: { good: "butter", amount: 1 },
+					seconds: 240,
+					xp: 5,
+				},
+				cheese: {
+					tier: 3,
+					inputs: [{ good: "milk", amount: 3 }],
+					output: { good: "cheese", amount: 1 },
+					seconds: 600,
+					xp: 7,
 				},
 			},
 		},
@@ -508,6 +530,8 @@ export const v2Content = {
 		{ good: "cowFeed", min: 2, max: 4, coins: 9, xp: 1 },
 		{ good: "milk", min: 1, max: 3, coins: 12, xp: 2 },
 		{ good: "cream", min: 1, max: 2, coins: 25, xp: 4 },
+		{ good: "butter", min: 1, max: 2, coins: 55, xp: 7 },
+		{ good: "cheese", min: 1, max: 2, coins: 45, xp: 8 },
 	],
 } as const satisfies Content;
 
