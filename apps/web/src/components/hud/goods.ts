@@ -11,6 +11,8 @@ const goodNames: ReadonlyMap<string, string> = new Map([
 	["bread", "Bread"],
 	["cookies", "Cookies"],
 	["cream", "Cream"],
+	["butter", "Butter"],
+	["cheese", "Cheese"],
 ]);
 
 const goodOrder: readonly string[] = [...goodNames.keys()];

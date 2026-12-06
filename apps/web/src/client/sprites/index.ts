@@ -16,6 +16,8 @@ export type SpriteId =
 	| "bread"
 	| "cookies"
 	| "cream"
+	| "butter"
+	| "cheese"
 	| "chickenPen"
 	| "chicken"
 	| "cowPen"
@@ -43,6 +45,8 @@ export const spriteManifest = {
 	bread: "bread.svg",
 	cookies: "cookies.svg",
 	cream: "cream.svg",
+	butter: "butter.svg",
+	cheese: "cheese.svg",
 	chickenPen: "chicken-pen.svg",
 	chicken: "chicken.svg",
 	cowPen: "cow-pen.svg",

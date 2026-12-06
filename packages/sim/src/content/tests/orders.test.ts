@@ -51,10 +51,10 @@ describe("R26 refillDelays", () => {
 describe("R27 orderGoodProduced", () => {
 	it("rejects an order good no route produces (#87, O4)", () => {
 		const content = draftSlice();
-		content.orderGoods.push({ good: "butter", min: 1, max: 2, coins: 10, xp: 3 });
-		findLevel(content, 4).orderGoods.push("butter");
+		content.orderGoods.push({ good: "honey", min: 1, max: 2, coins: 10, xp: 3 });
+		findLevel(content, 4).orderGoods.push("honey");
 
-		expect(listFailures(content)).toEqual([["orderGoodProduced", "orderGoods[8].good"]]);
+		expect(listFailures(content)).toEqual([["orderGoodProduced", "orderGoods[10].good"]]);
 	});
 });
 

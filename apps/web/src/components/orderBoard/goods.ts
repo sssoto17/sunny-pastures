@@ -80,6 +80,8 @@ const goodNames = {
 	bread: { one: "bread", other: "bread" },
 	cookies: { one: "cookies", other: "cookies" },
 	cream: { one: "cream", other: "cream" },
+	butter: { one: "butter", other: "butter" },
+	cheese: { one: "cheese", other: "cheese" },
 } as const satisfies Record<string, { readonly one: string; readonly other: string }>;
 
 function isNamed(good: string): good is keyof typeof goodNames {

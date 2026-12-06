@@ -44,6 +44,8 @@ const goodNames = {
 	bread: "bread",
 	cookies: "cookies",
 	cream: "cream",
+	butter: "butter",
+	cheese: "cheese",
 } as const satisfies Record<string, string>;
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
