@@ -1,18 +1,23 @@
 // The content check's rules on animal pens (MUST-02; ADR-0003, sections 13 and 17).
 import { fail } from "./failure.js";
 import type { Content, ContentFailure } from "./index.js";
+import { filterRequired } from "./production.js";
 
-/** MUST-02.1's chickens, as content names their pen; cows are M6's. */
-const chickens = {
-	pen: "chickenPen",
-	feed: "chickenFeed",
-	product: "egg",
-} as const;
+/**
+ * MUST-02.1's animals, as content names their pens. Chickens (`needs: null`) are always required;
+ * cows once content names cow feed or milk (`filterRequired`), so version 1's content, frozen
+ * before cows (#856), still passes (ADR-0006, "Consequences"; #859).
+ */
+const specAnimals = [
+	{ pen: "chickenPen", animals: "chickens", feed: "chickenFeed", product: "egg", needs: null },
+	{ pen: "cowPen", animals: "cows", feed: "cowFeed", product: "milk", needs: ["cowFeed", "milk"] },
+] as const;
 
 /**
  * R21 (MUST-02.5; #86): a pen holds at least one animal, and its trough holds one portion at the
  * start (larger troughs are MUST-06.3, M6). R22 (#86): its feed and product aren't crops, which
- * `storage/` would send to the silo. R23 (MUST-02.1): chickens eat chicken feed and lay eggs.
+ * `storage/` would send to the silo. R23 (MUST-02.1): chickens eat chicken feed and lay eggs,
+ * and cows eat cow feed and produce milk.
  */
 export function checkPens(content: Content): ContentFailure[] {
 	const isCrop = (good: string): boolean => Object.hasOwn(content.crops, good);
@@ -46,29 +51,26 @@ export function checkPens(content: Content): ContentFailure[] {
 			),
 		];
 	});
-	const i = content.pens.findIndex(({ id }) => id === chickens.pen);
-	const chickenPen = content.pens[i];
-	const animals =
-		chickenPen === undefined
-			? [
-					fail(
-						"animals",
-						"pens",
-						content.pens.map(({ id }) => id),
-						"the slice has chickens (MUST-02.1; #72 D1).",
-					),
-				]
-			: (["feed", "product"] as const).flatMap((field) =>
-					chickenPen[field] === chickens[field]
-						? []
-						: [
-								fail(
-									"animals",
-									`pens[${String(i)}].${field}`,
-									chickenPen[field],
-									`chickens' ${field} is ${chickens[field]} (MUST-02.1).`,
-								),
-							],
-				);
+	const animals = filterRequired(specAnimals, content).flatMap((spec) => {
+		const i = content.pens.findIndex(({ id }) => id === spec.pen);
+		const pen = content.pens[i];
+		if (pen === undefined) {
+			const ids = content.pens.map(({ id }) => id);
+			return [fail("animals", "pens", ids, `content has ${spec.animals} (MUST-02.1; #72 D1).`)];
+		}
+
+		return (["feed", "product"] as const).flatMap((field) =>
+			pen[field] === spec[field]
+				? []
+				: [
+						fail(
+							"animals",
+							`pens[${String(i)}].${field}`,
+							pen[field],
+							`${spec.animals}' ${field} is ${spec[field]} (MUST-02.1).`,
+						),
+					],
+		);
+	});
 	return [...pens, ...animals];
 }

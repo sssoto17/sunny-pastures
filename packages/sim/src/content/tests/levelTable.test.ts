@@ -7,14 +7,14 @@ describe("R32 uniqueIds", () => {
 		const content = draftSlice();
 		content.orderGoods.push({ ...findOrderGood(content, "egg") });
 
-		expect(listFailures(content)).toEqual([["uniqueIds", "orderGoods[6]"]]);
+		expect(listFailures(content)).toEqual([["uniqueIds", "orderGoods[8]"]]);
 	});
 
 	it("rejects a second pen with a pen's id", () => {
 		const content = draftSlice();
 		content.pens.push({ ...findPen(content, "chickenPen") });
 
-		expect(listFailures(content)).toEqual([["uniqueIds", "pens[1]"]]);
+		expect(listFailures(content)).toEqual([["uniqueIds", "pens[2]"]]);
 	});
 });
 
@@ -29,7 +29,7 @@ describe("R4 unlockExists", () => {
 	it.each([
 		["above the facility's highest", { facility: "feedMill", tier: 4 }],
 		["of tier 1, which comes with the facility", { facility: "feedMill", tier: 1 }],
-		["of a facility content doesn't have", { facility: "dairy", tier: 2 }],
+		["of a facility content doesn't have", { facility: "creamery", tier: 2 }],
 	])("rejects a tier %s (#189)", (_name, tier) => {
 		const content = draftSlice();
 		findLevel(content, 4).tiers.push(tier);
@@ -41,7 +41,7 @@ describe("R4 unlockExists", () => {
 		const content = draftSlice();
 		findLevel(content, 4).orderGoods.push("cookies");
 
-		expect(listFailures(content)).toEqual([["unlockExists", "levels[3].orderGoods[0]"]]);
+		expect(listFailures(content)).toEqual([["unlockExists", "levels[3].orderGoods[2]"]]);
 	});
 });
 

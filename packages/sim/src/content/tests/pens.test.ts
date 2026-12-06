@@ -16,8 +16,8 @@ describe("R21 penSize", () => {
 
 describe("R22 penGoods", () => {
 	it.each([
-		["eats a crop", { feed: "wheat", product: "egg" }, "pens[1].feed"],
-		["produces a crop", { feed: "chickenFeed", product: "wheat" }, "pens[1].product"],
+		["eats a crop", { feed: "wheat", product: "egg" }, "pens[2].feed"],
+		["produces a crop", { feed: "chickenFeed", product: "wheat" }, "pens[2].product"],
 	])("rejects a pen that %s, which storage/ would send to the silo (#86)", (_name, goods, path) => {
 		const content = draftSlice();
 		content.pens.push({
@@ -49,5 +49,35 @@ describe("R23 animals", () => {
 		findPen(content, "chickenPen").feed = "mash";
 
 		expect(listFailures(content)).toEqual([["animals", "pens[0].feed"]]);
+	});
+});
+
+describe("R23 animals, cows", () => {
+	it("rejects content that names cow feed and milk but has no cows (MUST-02.1)", () => {
+		const content = draftSlice();
+		findPen(content, "cowPen").id = "byre";
+		findLevel(content, 4).pens = ["byre"];
+
+		expect(listFailures(content)).toEqual([["animals", "pens"]]);
+	});
+
+	it("rejects cows that eat chicken feed (MUST-02.1)", () => {
+		const content = draftSlice();
+		findPen(content, "cowPen").feed = "chickenFeed";
+
+		expect(listFailures(content)).toEqual([["animals", "pens[1].feed"]]);
+	});
+
+	// Without milk, no route makes milk or cream for their orders, or milk for cream.
+	it("rejects cows that produce eggs (MUST-02.1)", () => {
+		const content = draftSlice();
+		findPen(content, "cowPen").product = "egg";
+
+		expect(listFailures(content)).toEqual([
+			["orderGoodProduced", "orderGoods[6].good"],
+			["orderGoodProduced", "orderGoods[7].good"],
+			["inputProduced", "facilities[2].recipes.cream.inputs[0].good"],
+			["animals", "pens[1].product"],
+		]);
 	});
 });

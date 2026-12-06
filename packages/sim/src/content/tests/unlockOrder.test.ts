@@ -13,13 +13,14 @@ describe("R9 tierOrder", () => {
 
 	it("rejects tier 3 unlocked before tier 2 (#189)", () => {
 		const content = draftSlice();
-		findLevel(content, 3).tiers = [{ facility: "feedMill", tier: 3 }];
+		findLevel(content, 3).tiers.push({ facility: "bakery", tier: 3 });
+		findLevel(content, 4).tiers = [];
 		findLevel(content, 5).tiers = [
-			{ facility: "feedMill", tier: 2 },
-			{ facility: "bakery", tier: 3 },
+			{ facility: "feedMill", tier: 3 },
+			{ facility: "bakery", tier: 2 },
 		];
 
-		expect(listFailures(content)).toEqual([["tierOrder", "levels[2].tiers[0]"]]);
+		expect(listFailures(content)).toEqual([["tierOrder", "levels[2].tiers[1]"]]);
 	});
 
 	it("accepts a tier at its facility's Level, and tier 3 at tier 2's", () => {
