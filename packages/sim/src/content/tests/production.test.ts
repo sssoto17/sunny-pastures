@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sliceContent } from "../index.js";
 import {
 	draftSlice,
+	dropPenUpgrades,
 	findCrop,
 	findFacility,
 	findLevel,
@@ -21,7 +22,7 @@ describe("R11 cropYield", () => {
 
 describe("R14 inputProduced", () => {
 	it("rejects cookies before the eggs they need: chickens at Level 5, bakery tier 2 at 4 (#189)", () => {
-		const content = draftSlice();
+		const content = dropPenUpgrades(draftSlice());
 		findLevel(content, 2).pens = [];
 		findLevel(content, 5).pens = ["chickenPen"];
 
@@ -39,7 +40,7 @@ describe("R14 inputProduced", () => {
 	});
 
 	it("accepts the route at the same Level as what needs it", () => {
-		const content = draftSlice();
+		const content = dropPenUpgrades(draftSlice());
 		findLevel(content, 2).pens = [];
 		findLevel(content, 4).pens.push("chickenPen");
 
