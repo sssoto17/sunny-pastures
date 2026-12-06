@@ -112,8 +112,8 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	const upgradesTried = upgrades.map(({ type, upgrade }) => {
 		const action: Action = { type, pen: index };
 		const next = findNextUpgrade(rule, pen, upgrade);
-		const label = upgrade === "trough" ? "Larger trough" : `Add a ${animal.one}`;
-		const name = next === null ? label : `${label}, ${String(next.price)} coins`;
+		const offer = upgrade === "trough" ? "Larger trough" : `Add a ${animal.one}`;
+		const name = next === null ? offer : `${offer}, ${String(next.price)} coins`;
 		return { action, name, tried: sim.apply(farm, action, farm.time) };
 	});
 	const capacity = troughCapacityOf(pen, rule);
