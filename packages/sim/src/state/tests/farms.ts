@@ -97,9 +97,10 @@ const giftGoods = fc.array(
 
 /**
  * Plant, harvest, buy, start jobs, buy tiers, collect and buy add-ons, on plots and facilities in
- * and out of range, mostly wheat, sometimes a crop not in content; buy, feed and collect from pens
- * in and out of range; deliver and discard orders in slots in and out of range; send and claim
- * gifts. A generated buy rarely names the next plot, so it mostly reaches the refusals.
+ * and out of range, mostly wheat, sometimes a crop not in content; buy, feed, collect from and
+ * upgrade pens in and out of range (#862); deliver and discard orders in slots in and out of range;
+ * send and claim gifts. A generated buy rarely names the next plot, so it mostly reaches the
+ * refusals.
  */
 const action: fc.Arbitrary<Action> = fc.oneof(
 	fc.record({
@@ -124,6 +125,8 @@ const action: fc.Arbitrary<Action> = fc.oneof(
 	fc.record({ type: fc.constant("buyPen" as const), pen: penIndex }),
 	fc.record({ type: fc.constant("feed" as const), pen: penIndex }),
 	fc.record({ type: fc.constant("collectProducts" as const), pen: penIndex }),
+	fc.record({ type: fc.constant("upgradeTrough" as const), pen: penIndex }),
+	fc.record({ type: fc.constant("addAnimal" as const), pen: penIndex }),
 	fc.record({ type: fc.constant("deliver" as const), slot: slotIndex }),
 	fc.record({ type: fc.constant("discard" as const), slot: slotIndex }),
 	fc.record({ type: fc.constant("sendGift" as const), goods: giftGoods }),
@@ -262,10 +265,11 @@ const makeFeed = (wait: number): TimedAction[] => [
 /**
  * Keeping chickens: buy the feed mill and the pen, make feed, feed once per chicken and once more
  * for the trough, then make feed again before collecting the eggs, so the barn is often too full
- * for them, and collect again after feeding. Chickens lay, eat the next portion at the time they
- * lay, fill the barn and, with test content's egg XP, cross Levels (MUST-02, 05.4, 14.4). Refused
- * and skipped while the mill or pen is locked or unaffordable, the silo lacks wheat, the trough is
- * full or the barn has no feed or no room.
+ * for them; upgrade the trough and add an animal while chickens lay, then feed and collect again
+ * (MUST-06.3, 06.7; #862). Chickens lay, eat the next portion at the time they lay, fill the barn
+ * and, with test content's egg XP, cross Levels (MUST-02, 05.4, 14.4). Refused and skipped while
+ * the mill or pen is locked or unaffordable, the silo lacks wheat, the trough is full or the barn
+ * has no feed or no room, and an upgrade while it is locked, unaffordable or at its maximum.
  */
 const keepChickens = fc
 	.tuple(delay, delay, delay)
@@ -276,6 +280,8 @@ const keepChickens = fc
 		...repeat({ type: "feed", pen: 0 }, 4),
 		...makeFeed(second),
 		{ action: { type: "collectProducts", pen: 0 }, delay: 0 },
+		{ action: { type: "upgradeTrough", pen: 0 }, delay: 0 },
+		{ action: { type: "addAnimal", pen: 0 }, delay: 0 },
 		...repeat({ type: "feed", pen: 0 }, 4),
 		{ action: { type: "collectProducts", pen: 0 }, delay: Math.abs(third) },
 	]);
