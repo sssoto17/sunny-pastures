@@ -68,31 +68,32 @@ export function preparePenRules(
 	storage: StorageRules,
 ): PenRules {
 	const levels = firstListedLevels(content, (level) => level.pens);
-	const stepLevels = firstListedLevels(content, (level) =>
-		(level.penUpgrades ?? []).map(({ pen, upgrade, step }) => formatStepKey(pen, upgrade, step)),
-	);
-	const pens = content.pens.map((pen): PenRule => ({
-		id: pen.id,
-		price: pen.price,
-		level: levels.get(pen.id) ?? null,
-		animals: pen.animals,
-		feed: pen.feed,
-		troughCapacity: pen.troughCapacity,
-		product: pen.product,
-		productionMs: pen.seconds * 1000,
-		xp: pen.xp,
-		upgrades: {
-			trough: (pen.upgrades?.trough ?? []).map(({ price, capacity }, j) => ({
-				price,
-				capacity,
-				level: stepLevels.get(formatStepKey(pen.id, "trough", j + 1)) ?? null,
-			})),
-			animals: (pen.upgrades?.animals ?? []).map(({ price }, j) => ({
-				price,
-				level: stepLevels.get(formatStepKey(pen.id, "animals", j + 1)) ?? null,
-			})),
-		},
-	}));
+	const pens = content.pens.map((pen): PenRule => {
+		const troughLevels = findStepLevels(content, pen.id, "trough");
+		const animalLevels = findStepLevels(content, pen.id, "animals");
+		return {
+			id: pen.id,
+			price: pen.price,
+			level: levels.get(pen.id) ?? null,
+			animals: pen.animals,
+			feed: pen.feed,
+			troughCapacity: pen.troughCapacity,
+			product: pen.product,
+			productionMs: pen.seconds * 1000,
+			xp: pen.xp,
+			upgrades: {
+				trough: (pen.upgrades?.trough ?? []).map(({ price, capacity }, j) => ({
+					price,
+					capacity,
+					level: troughLevels.get(String(j + 1)) ?? null,
+				})),
+				animals: (pen.upgrades?.animals ?? []).map(({ price }, j) => ({
+					price,
+					level: animalLevels.get(String(j + 1)) ?? null,
+				})),
+			},
+		};
+	});
 	return { pens, progress, storage };
 }
 
@@ -270,7 +271,10 @@ const upgradeNames = {
 		step: (step: number, rule: PenRule) => `animal ${String(rule.animals + step)}`,
 		maximum: (id: string) => `The ${id} holds as many animals as it can.`,
 	},
-} as const;
+} as const satisfies Record<
+	PenUpgrade,
+	{ step: (step: number, rule: PenRule) => string; maximum: (id: string) => string }
+>;
 
 /**
  * Buys the next step of `upgrade` on a bought pen through the purchase rule, and sets the pen
@@ -301,9 +305,17 @@ function buyUpgrade(
 	return { ok: true, state: replacePen(paid.state, index, upgraded(pen, rule, next.step)) };
 }
 
-/** One string per pen upgrade step: JSON quotes the id, so no two steps share one. */
-function formatStepKey(pen: string, upgrade: PenUpgrade, step: number): string {
-	return JSON.stringify([pen, upgrade, step]);
+/** The Level that first lists each step of one pen's `upgrade`, by its step number as a string. */
+function findStepLevels(
+	content: Content,
+	pen: string,
+	upgrade: PenUpgrade,
+): ReadonlyMap<string, number> {
+	return firstListedLevels(content, (level) =>
+		(level.penUpgrades ?? []).flatMap((listed) =>
+			listed.pen === pen && listed.upgrade === upgrade ? [String(listed.step)] : [],
+		),
+	);
 }
 
 const idle = { status: "idle" } as const;
