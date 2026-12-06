@@ -1,4 +1,4 @@
-import { sliceContent } from "../../index.js";
+import { currentContent, sliceContent } from "../../index.js";
 import type { Content } from "../../index.js";
 
 /** The test content's job XP: enough that a collect crosses two Levels in one gain (MUST-05.4). */
@@ -6,9 +6,14 @@ export const richJobXp = 51;
 /** The test content's chicken feed time: 61 s, so tiers 2 and 3 round down to 48 s and 36 s (D16). */
 export const richFeedSeconds = 61;
 
+// Widened to Content, so a Level or pen without upgrades reads as absent rather than a type error.
+const current: Content = currentContent;
+
 /**
- * Test content with the slice's Level table and plot prices, but room and coins to reach every
- * Level and plot: wheat isn't sold yet (#87), so the slice's silo keeps a farm near Level 2.
+ * Test content with the slice's Level table and plot prices, plus the current rules version's pen
+ * upgrades (#862), but room and coins to reach every Level and plot: wheat isn't sold yet (#87), so
+ * the slice's silo keeps a farm near Level 2. Version 2's other additions (corn, cows, the dairy)
+ * stay out: the generated actions keep wheat and chickens only.
  * 9 XP a harvest keeps a farm that has bought a facility below Level 5 for a while, so collects
  * reach Levels (#85: at 31 a harvest, one tending reached Level 5 before any collect), and 51 XP
  * a collect from 18 or 27 XP crosses Levels 3 and 4 in one gain. A small barn fills after a few
@@ -21,6 +26,14 @@ export const richContent: Content = {
 	silo: { capacity: 100_000 },
 	barn: { capacity: 4 },
 	crops: { wheat: { ...sliceContent.crops.wheat, xp: 9 } },
+	levels: sliceContent.levels.map((row, i) => ({
+		...row,
+		penUpgrades: current.levels[i]?.penUpgrades ?? [],
+	})),
+	pens: sliceContent.pens.map((pen) => {
+		const upgrades = current.pens.find(({ id }) => id === pen.id)?.upgrades;
+		return upgrades === undefined ? pen : { ...pen, upgrades };
+	}),
 	facilities: sliceContent.facilities.map((facility) => ({
 		...facility,
 		recipes: Object.fromEntries(
