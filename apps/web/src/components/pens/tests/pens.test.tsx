@@ -138,6 +138,48 @@ describe("PenPopover", () => {
 		expect(readVariant(popover, "Feed")).toBe("secondary");
 		expect(readVariant(popover, "Collect eggs")).toBe("secondary");
 	});
+
+	it("buys a larger trough, and the meter and the next step's price follow (MUST-06.3)", async () => {
+		const user = await renderFarm({ coins: 120 });
+		const popover = await openPopover(user);
+
+		await user.click(within(popover).getByRole("button", { name: "Larger trough, 40 coins" }));
+
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "upgradeTrough", pen: 0 });
+		expect(within(popover).getByText("0 of 2 portions")).toBeTruthy();
+		expect(isOff(popover, "Larger trough, 80 coins")).toBe(false);
+	});
+
+	it("adds a chicken (MUST-06.3)", async () => {
+		const user = await renderFarm({ coins: 100 });
+		const popover = await openPopover(user);
+
+		await user.click(within(popover).getByRole("button", { name: "Add a chicken, 50 coins" }));
+
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "addAnimal", pen: 0 });
+		expect(within(popover).getByText("4 chickens, 4 waiting for feed")).toBeTruthy();
+	});
+
+	it("names no price at the pen's maximum, and says why", async () => {
+		const idle = { status: "idle" } as const;
+		const maxed: OwnedPen = {
+			trough: 0,
+			troughCapacity: 3,
+			animals: [idle, idle, idle, idle, idle],
+			products: 0,
+		};
+		const user = await renderFarm({ pens: [maxed], coins: 500 });
+		const popover = await openPopover(user);
+
+		expect(isOff(popover, "Larger trough")).toBe(true);
+		expect(isOff(popover, "Add a chicken")).toBe(true);
+		expect(
+			within(popover).getByText("The chickenPen's trough is as large as it gets."),
+		).toBeTruthy();
+		expect(
+			within(popover).getByText("The chickenPen holds as many animals as it can."),
+		).toBeTruthy();
+	});
 });
 
 describe("PenPopover, the cow pen (#859)", () => {
@@ -165,5 +207,27 @@ describe("PenPopover, the cow pen (#859)", () => {
 
 		await user.click(within(popover).getByRole("button", { name: "Collect milk" }));
 		expect(selectStorage(harness.store.getState())?.barn.goods["milk"]).toBe(1);
+	});
+});
+
+// Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
+// Level last shown is kept in localStorage (#607).
+describe("PenPopover, below the upgrades' Levels (#862)", () => {
+	it("shows both upgrades with their prices, off with the sim's reasons while locked (#862)", async () => {
+		const user = await renderFarm({ xp: 10 });
+		const popover = await openPopover(user);
+
+		expect(isOff(popover, "Larger trough, 40 coins")).toBe(true);
+		expect(isOff(popover, "Add a chicken, 50 coins")).toBe(true);
+		expect(
+			within(popover).getByText(
+				"The chickenPen's trough upgrade 1 isn't unlocked: it unlocks at Level 3, and you're at Level 2.",
+			),
+		).toBeTruthy();
+		expect(
+			within(popover).getByText(
+				"The chickenPen's animal 4 isn't unlocked: it unlocks at Level 4, and you're at Level 2.",
+			),
+		).toBeTruthy();
 	});
 });
