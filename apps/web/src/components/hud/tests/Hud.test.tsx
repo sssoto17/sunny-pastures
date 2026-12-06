@@ -13,7 +13,7 @@ import type { Api } from "@/client/api";
 import { createFarmStore } from "@/client/store";
 import { ToastRegion } from "@/components/ui";
 
-import { Hud } from "../index";
+import { GoodPicture, Hud } from "../index";
 
 const sim = createSim(currentContent);
 
@@ -219,5 +219,23 @@ describe("Hud", () => {
 			refused.reason,
 			refused.reason,
 		]);
+	});
+});
+
+describe("GoodPicture", () => {
+	it("shows a good's sprite at the size asked for, hidden from assistive tech", () => {
+		const { container } = render(<GoodPicture id="egg" size="xs" />);
+
+		const picture = container.querySelector("img");
+		expect(picture?.getAttribute("alt")).toBe("");
+		expect(picture?.getAttribute("src")).toMatch(/egg\.svg$/);
+		expect(picture?.getAttribute("class")).toBe("size-8");
+	});
+
+	it("shows a parcel for a good with no sprite yet", () => {
+		const { container } = render(<GoodPicture id="jam" />);
+
+		expect(container.querySelector("img")).toBeNull();
+		expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
 	});
 });

@@ -10,6 +10,9 @@ import { CoinMeter, LevelMeter } from "./meters";
 import { useRefusalToasts } from "./refusals";
 import { StorageButton } from "./storage";
 
+// A good's picture, for the order board (#914), which shows the same goods.
+export { GoodPicture } from "./storage";
+
 /**
  * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and its
  * storage, each read from the store through its selector so the clock tick redraws only what

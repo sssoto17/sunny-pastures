@@ -130,12 +130,27 @@ function GoodsGrid({ label, stored }: GoodsGridProps) {
 	);
 }
 
-/** A good's sprite, or a parcel for a good with no sprite yet, so new content still shows. */
-function GoodPicture({ id }: { readonly id: string }) {
-	if (!isSpriteId(id)) return <Package aria-hidden className="size-12 p-1.5 text-muted" />;
-
-	return <img src={spriteUrl(id)} alt="" className="size-12" />;
+interface GoodPictureProps {
+	readonly id: string;
+	/** 32, 40 or 48 px. @default "md" */
+	readonly size?: "xs" | "sm" | "md";
 }
+
+/**
+ * A good's sprite, or a parcel for a good with no sprite yet, so new content still shows. Hidden
+ * from assistive tech: the good's name is always text beside it. The order board shows it too (#914).
+ */
+export function GoodPicture({ id, size = "md" }: GoodPictureProps) {
+	const box = goodPictureSizes[size];
+	if (!isSpriteId(id)) return <Package aria-hidden className={`${box} p-1.5 text-muted`} />;
+
+	return <img src={spriteUrl(id)} alt="" className={box} />;
+}
+
+const goodPictureSizes = { xs: "size-8", sm: "size-10", md: "size-12" } as const satisfies Record<
+	NonNullable<GoodPictureProps["size"]>,
+	string
+>;
 
 function isSpriteId(id: string): id is SpriteId {
 	return Object.hasOwn(spriteManifest, id);
