@@ -27,7 +27,8 @@ export interface Lot extends LotPlace {
 
 /**
  * The 6 starting plots in two rows of three, with the chicken pen, the feed mill and the bakery
- * in a column beside them (the current content, `currentContent`).
+ * in a column beside them, and the cow pen and the dairy in a column behind those (the current
+ * content, `currentContent`).
  */
 export const lots = [
 	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0 },
@@ -39,6 +40,8 @@ export const lots = [
 	{ kind: "pen", index: 0, label: "Chicken pen", sprite: "chickenPen", col: 4, row: 0 },
 	{ kind: "facility", index: 0, label: "Feed mill", sprite: "feedMill", col: 4, row: 1 },
 	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 4, row: 2 },
+	{ kind: "pen", index: 1, label: "Cow pen", sprite: "cowPen", col: 5, row: 0 },
+	{ kind: "facility", index: 2, label: "Dairy", sprite: "dairy", col: 5, row: 1 },
 ] as const satisfies readonly Lot[];
 
 /**
