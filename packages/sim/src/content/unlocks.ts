@@ -1,10 +1,11 @@
 // What the Level table lists and what content defines, per unlock list (MUST-05.5): the content
 // check's shared reads (ADR-0003, section 17). Built from arrays in content order; object keys only
 // name ids and never decide an order that matters (MUST-10.6).
-import type { Content, LevelRow } from "./index.js";
+import type { Content, LevelRow, PenUpgrade } from "./index.js";
 
 /** The unlock lists of a Level-table row (`LevelRow`). */
-export type UnlockKind = "crops" | "facilities" | "pens" | "tiers" | "addOns" | "orderGoods";
+export type UnlockKind =
+	"crops" | "facilities" | "pens" | "tiers" | "addOns" | "orderGoods" | "penUpgrades";
 
 export const unlockKinds: readonly UnlockKind[] = [
 	"crops",
@@ -13,6 +14,7 @@ export const unlockKinds: readonly UnlockKind[] = [
 	"tiers",
 	"addOns",
 	"orderGoods",
+	"penUpgrades",
 ];
 
 /** One place an id appears: a Level's listing, or the content entry that defines it. */
@@ -97,7 +99,25 @@ export function listDefined(content: Content, kind: UnlockKind): readonly Entry[
 				path: `orderGoods[${String(i)}]`,
 				value: good,
 			}));
+		case "penUpgrades":
+			return content.pens.flatMap((pen, i) =>
+				penUpgrades.flatMap((upgrade) =>
+					(pen.upgrades?.[upgrade] ?? []).map((_step, j) => ({
+						id: formatPenUpgradeId(pen.id, upgrade, j + 1),
+						path: `pens[${String(i)}].upgrades.${upgrade}[${String(j)}]`,
+						value: { pen: pen.id, upgrade, step: j + 1 },
+					})),
+				),
+			);
 	}
+}
+
+/** Both pen upgrades, trough first: the order the check lists their steps in. */
+export const penUpgrades: readonly PenUpgrade[] = ["trough", "animals"];
+
+/** One id per pen upgrade step, quoted as `formatTierId` quotes a tier's. */
+export function formatPenUpgradeId(pen: string, upgrade: PenUpgrade, step: number): string {
+	return JSON.stringify([pen, upgrade, step]);
 }
 
 /** One id per facility tier: JSON quotes the facility id, so no two tiers share one. */
@@ -110,6 +130,14 @@ function listEntries(row: LevelRow, kind: UnlockKind): readonly Omit<Entry, "pat
 		return row.tiers.map((tier) => ({
 			id: formatTierId(tier.facility, tier.tier),
 			value: tier,
+		}));
+	}
+
+	if (kind === "penUpgrades") {
+		// Absent in rules version 1, which has no pen upgrades (ADR-0006, section 8).
+		return (row.penUpgrades ?? []).map((unlock) => ({
+			id: formatPenUpgradeId(unlock.pen, unlock.upgrade, unlock.step),
+			value: unlock,
 		}));
 	}
 

@@ -22,8 +22,8 @@ export function checkUniqueIds(content: Content): ContentFailure[] {
  * R4, R5 and R6 for every unlock list of the Level table (MUST-05.5, 10.4): each id a Level lists
  * names content that exists (a tier: a content facility, from tier 2 to its highest); each is
  * listed at one Level only, since `progress/` unlocks at the first listing (#159); and everything
- * content defines is listed, so it is reachable. Storage capacity and trough upgrades are M6
- * (#72 D3): the Level table has no lists for them yet.
+ * content defines is listed, so it is reachable: pen upgrade steps too (#862). Storage capacity
+ * is M7 (#72 D3): the Level table has no list for it yet.
  */
 export function checkUnlocks(content: Content): ContentFailure[] {
 	return unlockKinds.flatMap((kind) => {
