@@ -17,13 +17,33 @@ import {
 	listUpgradeFaults,
 } from "./check.js";
 import { recordLogs } from "./record.js";
-import type { Recording } from "./record.js";
+import type { RecordedLog, Recording } from "./record.js";
 import { recordings } from "./recordings.js";
 import { twoVersions } from "./twoVersions.js";
 
 const params = requireProvided("fastCheck", inject("fastCheck"));
 // #200: the timeout scales with the run count; Vitest resets it after this file.
 vi.setConfig({ testTimeout: inject("propertyTimeout") });
+
+/** Whether a recording is a steered one (#948), recorded beside its version's generated one. */
+const isSteered = ({ logs }: Recording): boolean =>
+	logs.some(({ farmId }) => farmId.endsWith("-steered"));
+
+/**
+ * The logs assertion 4 continues: a generated recording's own, and a steered recording's at four
+ * cut points, its rows to each quarter, the whole log last. Each run replays its log from the first
+ * action, and a steered log is about ten times a generated one's length, so continuing only the
+ * whole log took 24 s on CI against the 15 s limit (#948); assertion 2 replays every row of it.
+ */
+const listContinued = (recording: Recording): readonly RecordedLog[] =>
+	isSteered(recording)
+		? recording.logs.flatMap((log) =>
+				[1, 2, 3, 4].map((quarter) => ({
+					...log,
+					rows: log.rows.slice(0, Math.ceil((log.rows.length * quarter) / 4)),
+				})),
+			)
+		: recording.logs;
 
 const registries: readonly (readonly [string, Registry, readonly Recording[]])[] = [
 	["the game's registry", registry, recordings],
@@ -38,7 +58,13 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 	const upgradable = all.slice(0, -1).map((_version, i) => i + 1);
 
 	it("has a recording for each released version, and for no other", () => {
-		expect(recorded.map(({ rulesVersion }) => rulesVersion)).toEqual(released);
+		// A version may have one steered recording beside its generated one (#948).
+		const steered = recorded.filter(isSteered).map(({ rulesVersion }) => rulesVersion);
+		const generated = recorded.filter((r) => !isSteered(r)).map(({ rulesVersion }) => rulesVersion);
+		expect(generated).toEqual(released);
+		expect(
+			steered.every((version, i) => released.includes(version) && steered.indexOf(version) === i),
+		).toBe(true);
 		expect(recorded.every(({ logs }) => logs.length > 0)).toBe(true);
 	});
 
@@ -65,7 +91,7 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 		},
 	);
 
-	it.each(recorded)(
+	it.each(recorded.map((recording) => ({ ...recording, logs: listContinued(recording) })))(
 		"4: version $rulesVersion's logs, continued under the current version, end on one farm from the first action or from a base snapshot",
 		({ rulesVersion, logs }) => {
 			fc.assert(

@@ -51,6 +51,20 @@ const SHA = "b".repeat(40);
 const HEAD = "a".repeat(40); // the reviewed head, as review.yml's hand-off carries it
 // A stacked part whose base the action restored at the commit the gate read.
 const STACKED = { FAKE_BASE: "lane-part1", BASE: "lane-part1", BASE_SHA: SHA, RESTORED: SHA };
+// Fake credential-shaped values (#655), assembled from parts so no secret scanner reads a key in
+// this file. Each has the shape the old check refused: sk-ant-, gh[opsu]_ and 20 letters or
+// digits, github_pat_, and a -----BEGIN block.
+const BEGIN = ["-----", "BEGIN"].join("");
+const END = ["-----", "END"].join("");
+const FAKE = {
+	skant: ["sk", "ant", "oat01", "FAKE_not-a-key"].join("-"),
+	ghp: ["gh", "p_", "FAKEfake".repeat(3)].join(""),
+	gho: ["gh", "o_", "FAKEfake".repeat(3)].join(""),
+	ghs: ["gh", "s_", "FAKEfake".repeat(3)].join(""),
+	ghu: ["gh", "u_", "FAKEfake".repeat(3)].join(""),
+	pat: ["github", "pat", "11FAKE_notakey"].join("_"),
+	block: `${BEGIN} FAKE PRIVATE KEY-----\nFAKEnotakey\n${END} FAKE PRIVATE KEY-----`,
+};
 
 const thread = (id, body, { author = "sunny-reviewer", resolved = false, by = null } = {}) => ({
 	id,
@@ -366,6 +380,7 @@ describe("post-review.sh", () => {
 					BOT: "sunny-reviewer",
 					ADMIN: "sssoto17",
 					DEFAULT_BRANCH: "main",
+					EVENT_BASE: "main",
 					PR_JSON: join(d, "pr.json"),
 					REVIEWS: join(d, "reviews.json"),
 					GITHUB_OUTPUT: join(d, "out"),
@@ -660,6 +675,11 @@ describe("post-review.sh", () => {
 			const r = check(verdict());
 			expect(r.code).toBe(0);
 			expect(r.out).toContain("CHECK ok");
+			const redacted = check(verdict({ summary: `see ${FAKE.ghp}` }));
+			expect(redacted.code).toBe(0);
+			expect(redacted.out).toContain("CHECK ok");
+			expect(redacted.out).toContain("1 credential-shaped string(s) to redact");
+			expect(redacted.out).not.toContain(FAKE.ghp);
 			expect(r.calls).toBe("");
 			const stacked = check(verdict(), { BASE: "lane-part1", BASE_SHA: SHA, RESTORED: SHA });
 			expect(stacked.code).toBe(0);
@@ -668,7 +688,16 @@ describe("post-review.sh", () => {
 
 		it.each([
 			["a verdict of the wrong shape", verdict({ findings: null }), {}],
-			["a verdict holding a credential", verdict({ summary: "sk-ant-oat01-xyz" }), {}],
+			[
+				"a key block with no end (#655)",
+				verdict({ summary: `${BEGIN} RSA PRIVATE KEY-----\nAAAA` }),
+				{},
+			],
+			[
+				"a credential-shaped key (#655)",
+				JSON.stringify({ ...JSON.parse(verdict()), [FAKE.ghp]: 1 }),
+				{},
+			],
 			["no verdict", "", {}],
 			["a head that isn't a SHA", verdict(), { HEAD: "abc" }],
 			[
@@ -719,13 +748,79 @@ describe("post-review.sh", () => {
 		expect(changes.calls).not.toContain("AutoMerge");
 	});
 
-	it("posts nothing for a verdict holding a credential, or after the head moved", () => {
-		const secret = run(verdict({ summary: "sk-ant-oat01-xyz" }));
-		expect(secret.code).toBe(1);
-		expect(secret.calls).not.toContain("event=");
-
+	it("posts nothing after the head moved", () => {
 		const moved = run(verdict(), { env: { FAKE_HEAD: "def" } });
 		expect(moved.code).toBe(0);
 		expect(moved.calls).not.toContain("event=");
+	});
+
+	// #655: a verdict that quotes a credential-shaped string is posted with each one redacted,
+	// never dropped whole; only a string it can't redact safely still stops the post.
+	describe("credential-shaped strings (#655)", () => {
+		it("posts a verdict quoting fake ghp_, sk-ant- and github_pat_ values, each as [redacted]", () => {
+			const r = run(
+				verdict({ summary: `merge. Tests use ${FAKE.ghp}, ${FAKE.skant} and ${FAKE.pat}.` }),
+			);
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("-f event=APPROVE");
+			expect(r.calls).toContain(
+				"body=merge. Tests use [redacted], [redacted] and [redacted].\\n\\n3 credential-shaped string(s) redacted from this review",
+			);
+			for (const value of [FAKE.ghp, FAKE.skant, FAKE.pat]) expect(r.calls).not.toContain(value);
+			expect(r.out).toContain("redacted=3");
+		});
+
+		it.each(Object.entries(FAKE))(
+			"redacts a fake %s value, as every match the old check refused",
+			(_name, value) => {
+				const findings = [{ path: "a.ts", line: 3, body: `quotes ${value} here` }];
+				const r = run(verdict({ summary: `see ${value}`, findings }));
+				expect(r.code).toBe(0);
+				expect(r.calls).toContain("-f event=REQUEST_CHANGES");
+				expect(r.calls).toContain("-f body=quotes [redacted] here");
+				expect(r.calls).toContain("body=see [redacted]");
+				expect(r.calls).not.toMatch(/sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN/);
+				expect(r.out).toContain("redacted=2");
+			},
+		);
+
+		it("redacts a value the verdict's JSON spells with escapes", () => {
+			const raw = verdict({ summary: "x" }).replace('"x"', `"\\u0073${FAKE.skant.slice(1)}"`);
+			const r = run(raw);
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("body=[redacted]");
+			expect(r.calls).not.toContain(FAKE.skant);
+		});
+
+		it("redacts an escalation row before the escalated: comment names it", () => {
+			const r = run(verdict({ escalation_rows: [`Security ${FAKE.ghp}`] }));
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("body=escalated: Security [redacted]");
+			expect(r.calls).not.toContain(FAKE.ghp);
+		});
+
+		it("posts nothing when a header's END cuts the redaction short", () => {
+			const summary = `${BEGIN} X${END}-----\nFAKEnotakey\n${END} RSA PRIVATE KEY-----`;
+			const r = run(verdict({ summary }));
+			expect(r.code).toBe(1);
+			expect(r.out).toContain("can't redact safely: nothing posted");
+			expect(r.calls).toBe("");
+		});
+
+		it("adds no line when nothing was redacted", () => {
+			const r = run(verdict());
+			expect(r.calls).not.toContain("redacted");
+			expect(r.out).toContain("redacted=0");
+		});
+
+		it("still posts nothing for a key block with no end", () => {
+			const r = run(
+				verdict({ summary: `ok ${FAKE.block} then ${BEGIN} RSA PRIVATE KEY-----\nAAAA` }),
+			);
+			expect(r.code).toBe(1);
+			expect(r.out).toContain("can't redact safely: nothing posted");
+			expect(r.out).not.toContain("FAKEnotakey");
+			expect(r.calls).toBe("");
+		});
 	});
 });
