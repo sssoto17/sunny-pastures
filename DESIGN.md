@@ -369,6 +369,8 @@ The fill is hedge green, which clears 3:1 on the track.
 - **Field (#950):** the map is a field of grass that runs past the screen: the `grassTile` sprite
   repeated as a background over the lots and a 3-tile margin around them, on a 128 × 74 grid. The
   camera is clamped to it, so its edge never shows.
+- **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
+  a neutral Badge with a coin and the price where the cue stands.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
   motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699).
 - **Cue:** the attention Badge stands over its footprint's top corner, like a flag on the piece,

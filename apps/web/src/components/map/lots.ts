@@ -4,6 +4,7 @@ import type { SpriteId } from "@/client/sprites";
 
 import { nameGood } from "../orderBoard";
 import { findPlotSprite } from "./crops";
+import { findOffer } from "./sale";
 import type { Rect } from "./world";
 
 // The lots (GLOSSARY.md, "Lot"): the fixed places on the farm map, in isometric coordinates. A lot
@@ -168,7 +169,7 @@ function describeCue(lot: Lot, farm: FarmState): string | null {
 
 /** A lot for sale is named with its price, which its badge shows beside a coin (#950, decision 8). */
 function forSale(lot: Lot): LotLook {
-	const price = findPrice(lot);
+	const price = findOffer(lot)?.price ?? null;
 	const name = `${lot.label}: for sale${price === null ? "" : `, ${String(price)} coins`}`;
 	return { name, sprite: null, isForSale: true, price, cue: null };
 }
@@ -183,12 +184,4 @@ function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
 
 	const cue = plot.status === "ready" ? "ready" : null;
 	return { ...look, name: `${lot.label}: ${plot.crop}, ${plot.status}`, cue };
-}
-
-/** A pen's or facility's price, from the content; null for a plot, which isn't sold on a lot. */
-function findPrice(lot: Lot): number | null {
-	if (lot.kind === "plot") return null;
-
-	const item = (lot.kind === "pen" ? currentContent.pens : currentContent.facilities)[lot.index];
-	return item?.price ?? null;
 }

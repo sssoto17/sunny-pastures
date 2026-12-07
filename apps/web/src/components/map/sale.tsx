@@ -62,7 +62,7 @@ interface Offer {
 }
 
 /** The lot's price, unlocking Level and buy action from the content; null for a plot. */
-function findOffer(lot: Lot): Offer | null {
+export function findOffer(lot: Lot): Offer | null {
 	if (lot.kind === "plot") return null;
 
 	if (lot.kind === "pen") {
