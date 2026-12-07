@@ -5,11 +5,13 @@
 # Tests: .github/scripts/tests/review-gate.test.mjs.
 #
 # Env: ACTION (github.event.action: the log, and the #641 exception's `labeled`), BOT (the App's
-# slug), ADMIN (the admin's login), DEFAULT_BRANCH, PR_JSON and REVIEWS (the PR and its reviews as
+# slug), ADMIN (the admin's login), DEFAULT_BRANCH, EVENT_BASE (github.event.pull_request.base.ref,
+# the base claude-code-action restores config from), PR_JSON and REVIEWS (the PR and its reviews as
 # gather writes them: head_sha, base, stack and labels; author, state, body, commit_id), BASE_FILES
-# (read only when the base isn't DEFAULT_BRANCH: the paths the base's commit changes since
-# DEFAULT_BRANCH, REST compare), GITHUB_OUTPUT. An unreadable file fails the step rather than guess.
+# (read only when the base isn't DEFAULT_BRANCH: the paths the base branch's live tip, from
+# git/ref, changes since DEFAULT_BRANCH, REST compare; #473), GITHUB_OUTPUT. An unreadable file fails the step rather than guess.
 set -euo pipefail
+: "${EVENT_BASE:?}" # unset is a broken workflow, not a retarget: fail rather than skip every PR
 
 skip() {
   echo "GATE skip: $1 (event: $ACTION)"
@@ -20,6 +22,15 @@ skip() {
 head=$(jq -er .head_sha "$PR_JSON")
 base=$(jq -er .base "$PR_JSON")
 labelled=$(jq '.labels | index("review:admin") != null' "$PR_JSON")
+
+# Retargeted since the event (#473): claude-code-action restores config from the event's
+# pull_request.base.ref (src/entrypoints/run.ts at the pinned SHA), while everything here, and
+# post-review.sh's race check, read the live base. A part whose part below merged moves to the
+# default branch, so the action would restore from the old part's branch, unreviewed, while the
+# gate saw no stacked part at all. Different bases: nothing runs; the next push or ready mark
+# reviews the PR on its new base.
+[[ $base == "$EVENT_BASE" ]] ||
+  skip "retargeted: the event's base was ${EVENT_BASE//[^A-Za-z0-9._\/-]/%}, the live base is ${base//[^A-Za-z0-9._\/-]/%}"
 
 # Stacked parts (#404; admin, 21 Nov 2026). The trigger takes every base, so a part of a native
 # stack is reviewed on its own base. A PR on another base outside a stack is hand-chained, which

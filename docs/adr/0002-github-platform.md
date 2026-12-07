@@ -960,7 +960,8 @@ events as the _audit log_ (who removed the label, when).
 Related PRs are always a native GitHub stack, built one way (admin, 16 Nov 2026; `CONSTRAINTS.md`,
 "Split size"). Before #264, with 1 required approval and the bot withholding its approval on
 escalated PRs, the admin could only bypass one part at a time, and each merge restacked the rest and
-re-ran their checks. That kept ruleset `main` at 0 approvals with last-push approval off (#68).
+re-ran their checks. That kept ruleset `main` at 0 approvals with last-push approval off (#68) until
+the reviewer App could approve; it now requires 1 approval with code-owner review (#473).
 
 - **One entry point: `scripts/stack.sh`** (`open`, `add`, `update`, `refresh`, `status`), for local
   and cloud lanes alike. It works over REST (`pulls`, `stacks`, `stacks/<n>/add`) and plain git:
@@ -1020,22 +1021,44 @@ re-ran their checks. That kept ruleset `main` at 0 approvals with last-push appr
     below's branch, which nobody has merged. `--setting-sources user` already keeps those settings,
     hooks and MCP servers unloaded, but the gate doesn't lean on it: when the stack below changes
     one of those paths (REST compare of `main...<base sha>`; 300 files, the compare's cap, counts as
-    "may"), it skips the part with a warning, and the coordinator dispatches a reviewer. The compare
-    takes the base's SHA, never its name: `gh api` cuts a path at `#`, so `main#x` compared `main`
-    (PR #468's review). A base name outside `[A-Za-z0-9._/-]` gets no review at all;
+    "may"; the base's SHA is its branch's live tip, below), it skips the part with a warning, and
+    the coordinator dispatches a reviewer. The compare takes the base's SHA, never its name:
+    `gh api` cuts a path at `#`, so `main#x` compared `main` (PR #468's review). A base name outside
+    `[A-Za-z0-9._/-]` gets no review at all;
   - the action fetches `origin/<base>` 20 to 60 s after the gate read it, so the part below can move
     in between. `post-review.sh` checks that `refs/remotes/origin/<base>` is still the commit the
     gate read, and otherwise posts nothing and fails the run. Claude has already run by then, with
     `--setting-sources user` keeping that config's settings, hooks and MCP servers unloaded; only
     the review is withheld.
+  - **The base's live tip, not `.base.sha` (#473; admin, 7 Dec 2026).** `gather` takes the base's
+    SHA from `GET git/ref/heads/<base, URL-encoded>`, the branch's tip, the commit the action
+    fetches as `origin/<base>`, and no longer from `GET pulls/<n>`'s `.base.sha`, which may lag a
+    push to the part below (#473's criterion 1: today's stack, #933 to #937, rebased all four parts
+    in one push and each run read `.base.sha` after it, so it couldn't show either way). The answer
+    must name `refs/heads/<base>` and a commit, or `gather` fails and nothing is judged. With the
+    stale SHA every review of such a part would post nothing (the race check above); with the tip it
+    reviews the base the action restores. _Alternatives:_ keeping `.base.sha` and relying on the
+    race check (safe, but silent on every such part); `GET branches/<name>` (the same tip with
+    protection data the gate doesn't need).
+  - **A retargeted PR skips (#473; admin, 7 Dec 2026).** The action restores config from the event's
+    `pull_request.base.ref` (`src/entrypoints/run.ts` at the pinned SHA), while the gate and the
+    race check read the live base. So `gather` passes the event's base through `env:` and the gate
+    skips a PR whose live base differs, before anything else, the review:admin exception included:
+    otherwise a part retargeted to `main` after the part below merged would run with config from
+    that part's branch while the gate saw a PR on `main`. The next push or ready mark reviews it on
+    its new base. _Alternatives:_ judging the event's base instead (the gate's `stack` and the race
+    check read the live PR, so the two would disagree again); `edited` in the trigger, so a retarget
+    starts its own review (every title or body edit would start one too, and a body edit starts no
+    review by design, #825).
 
   The coordinator dispatches a reviewer only when the App can't: a part the gate skipped for
-  restored config or an odd base name, a run that posted nothing because the base moved, a PR opened
-  before #404 landed, or a run that failed. _Alternatives:_ keeping `branches: [main]` and listing
-  each stack's base (bases are lane branches, unknown ahead of time); a `branches-ignore` list (the
-  same problem); calling `stack-base-guard.mjs` from the gate (its one-minute retry exists for
-  `opened`, which the draft flow no longer needs, and it would add a Node step ahead of every
-  review); reading the event's `pull_request.stack` (`null` on `opened`).
+  restored config, an odd base name or a retarget with no push since, a run that posted nothing
+  because the base moved, a PR opened before #404 landed, or a run that failed. _Alternatives:_
+  keeping `branches: [main]` and listing each stack's base (bases are lane branches, unknown ahead
+  of time); a `branches-ignore` list (the same problem); calling `stack-base-guard.mjs` from the
+  gate (its one-minute retry exists for `opened`, which the draft flow no longer needs, and it would
+  add a Node step ahead of every review); reading the event's `pull_request.stack` (`null` on
+  `opened`).
 
 - **Code-owner review on stacks: a finding, not a decision** (the admin took the decision out of
   #264, 16 Nov 2026). On a PR the admin's account opened, code-owner review showed no gate of its

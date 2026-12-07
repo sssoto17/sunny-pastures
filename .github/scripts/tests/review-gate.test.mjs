@@ -34,7 +34,7 @@ const PART2 = {
 function gate(
 	action,
 	reviews,
-	{ labels = [], files = {}, base = "main", stack = null, baseFiles } = {},
+	{ labels = [], files = {}, base = "main", stack = null, baseFiles, eventBase = base } = {},
 ) {
 	dir = mkdtempSync(join(tmpdir(), "review-gate-"));
 	writeFileSync(join(dir, "reviews.json"), JSON.stringify(reviews));
@@ -50,6 +50,7 @@ function gate(
 			BOT: "sunny-reviewer",
 			ADMIN: "sssoto17",
 			DEFAULT_BRANCH: "main",
+			...(eventBase === null ? {} : { EVENT_BASE: eventBase }),
 			PR_JSON: join(dir, files.pr ?? "pr.json"),
 			REVIEWS: join(dir, files.reviews ?? "reviews.json"),
 			BASE_FILES: join(dir, files.baseFiles ?? "base-files.json"),
@@ -321,6 +322,44 @@ describe("review-gate.sh", () => {
 		});
 	});
 
+	// #473: claude-code-action restores config from the event's pull_request.base.ref, the gate
+	// and post-review.sh read the live base. A PR retargeted in between (the part below merged and
+	// GitHub moved it to main) must never run with config from the old base.
+	describe("a PR retargeted between the event and gather (#473)", () => {
+		it.each([
+			["the part below merged: moved to main", { base: "main", eventBase: "lane-part1" }],
+			["moved onto another part", { ...PART2, eventBase: "lane-other" }],
+			["moved off main onto a part", { ...PART2, eventBase: "main" }],
+		])("skips, before anything else, when %s", (_n, opts) => {
+			// A labelled PR whose App approval stands would run whatever the head (ADR-0002, test
+			// (e)): the retarget wins over that exception too. No base files: never read.
+			const approval = [review("APPROVED", { commit: "old" })];
+			const g = gate("labeled", approval, { ...opts, labels: ["review:admin"] });
+			expect(g.code).toBe(0);
+			expect(g.run).toBe("false");
+			expect(g.out).toContain(
+				`GATE skip: retargeted: the event's base was ${opts.eventBase}, the live base is ${opts.base}`,
+			);
+		});
+
+		it("never echoes an odd event base", () => {
+			const g = gate("synchronize", [], { base: "main", eventBase: "x#y;z" });
+			expect(g.run).toBe("false");
+			expect(g.out).toContain("GATE skip: retargeted");
+			expect(g.out).not.toContain("x#y;z");
+		});
+
+		it("fails, rather than skip every PR, when the workflow passes no event base", () => {
+			const g = gate("synchronize", [], { eventBase: null });
+			expect(g.code).not.toBe(0);
+			expect(g.run).toBeUndefined();
+		});
+
+		it("still reviews when the event's base is the live one", () => {
+			expect(gate("synchronize", [], { ...PART2, baseFiles: [] }).run).toBe("true");
+		});
+	});
+
 	it.each(["reviews", "pr"])("fails, rather than guess, when %s can't be read", (which) => {
 		const g = gate("synchronize", [], { files: { [which]: "missing.json" } });
 		expect(g.code).not.toBe(0);
@@ -392,8 +431,14 @@ describe("review.yml", () => {
 			expect(gather).toContain(
 				`base_sha=$(jq -er '.base_sha | select(test("^[0-9a-f]{40}$"))' "$CTX/pr.json")`,
 			);
+			// The base's SHA is its branch's live tip, read only while the event's base is the live
+			// one (#473; review-base.test.mjs runs this shell).
+			expect(gather).toContain("EVENT_BASE: ${{ github.event.pull_request.base.ref }}");
 			expect(gather).toContain(
-				'if [[ $base != "$DEFAULT_BRANCH" ]]; then\n            gh api "$r/compare/$DEFAULT_BRANCH...$base_sha" --jq \'[.files[]? | .filename,\n              (.previous_filename // empty)]\' >"$CTX/base-files.json"\n          fi\n',
+				'if [[ $base != "$DEFAULT_BRANCH" && $base == "$EVENT_BASE" ]]; then\n            base_sha=$(gh api "$r/git/ref/heads/$(jq -rn --arg b "$base" \'$b | @uri\')" |',
+			);
+			expect(gather).toContain(
+				'\n            gh api "$r/compare/$DEFAULT_BRANCH...$base_sha" --jq \'[.files[]? | .filename,\n              (.previous_filename // empty)]\' >"$CTX/base-files.json"\n          fi\n',
 			);
 			expect(gather).not.toContain('...$base"');
 			const compare = at('gh api "$r/compare/$DEFAULT_BRANCH...$base_sha"');

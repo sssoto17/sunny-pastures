@@ -366,6 +366,7 @@ describe("post-review.sh", () => {
 					BOT: "sunny-reviewer",
 					ADMIN: "sssoto17",
 					DEFAULT_BRANCH: "main",
+					EVENT_BASE: "main",
 					PR_JSON: join(d, "pr.json"),
 					REVIEWS: join(d, "reviews.json"),
 					GITHUB_OUTPUT: join(d, "out"),
