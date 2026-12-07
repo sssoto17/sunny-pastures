@@ -5,6 +5,7 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
 import { selectCoins, selectLevelProgress, selectStorage, type FarmStore } from "@/client/store";
+import type { OpenState } from "@/components/ui";
 
 import { CoinMeter, LevelMeter } from "./meters";
 import { useRefusalToasts } from "./refusals";
@@ -31,9 +32,11 @@ export interface HudProps {
 	 * lots clear of it too (WCAG 2.4.11): the game puts the away summary here (#867).
 	 */
 	readonly notice?: ReactNode;
+	/** The storage dialog's open state, shared with the map's barn (#950). */
+	readonly storageOpen?: OpenState;
 }
 
-export function Hud({ store, actions, notice }: HudProps) {
+export function Hud({ store, actions, notice, storageOpen }: HudProps) {
 	const coins = useStore(store, selectCoins);
 	const progress = useStore(store, selectLevelProgress);
 	const storage = useStore(store, selectStorage);
@@ -79,7 +82,7 @@ export function Hud({ store, actions, notice }: HudProps) {
 					</div>
 					<div className="pointer-events-auto col-start-2 row-start-2 flex gap-2 justify-self-end">
 						{actions}
-						<StorageButton storage={storage} />
+						<StorageButton storage={storage} {...(storageOpen ? { open: storageOpen } : {})} />
 					</div>
 				</div>
 			</div>

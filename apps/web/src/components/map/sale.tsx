@@ -62,9 +62,9 @@ interface Offer {
 	readonly action: Action;
 }
 
-/** The lot's price, unlocking Level and buy action from the content; null for a plot. */
+/** The lot's price, unlocking Level and buy action from the content; null for any other lot. */
 export function findOffer(lot: Lot): Offer | null {
-	if (lot.kind === "plot") return null;
+	if (lot.kind !== "pen" && lot.kind !== "facility") return null;
 
 	if (lot.kind === "pen") {
 		const pen = currentContent.pens[lot.index];

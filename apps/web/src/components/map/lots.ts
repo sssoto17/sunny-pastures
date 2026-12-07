@@ -22,11 +22,12 @@ export interface LotFootprint extends LotPlace {
 	readonly footprint: 1 | 2;
 }
 
-export type LotKind = "plot" | "facility" | "pen";
+/** A barn and an order stall are extra ways into the storage dialog and the order board (#950). */
+export type LotKind = "plot" | "facility" | "pen" | "barn" | "orderStall";
 
 export interface Lot extends LotFootprint {
 	readonly kind: LotKind;
-	/** The index in content order: the plot's, the facility's or the pen's own (D12). */
+	/** The index in content order: the plot's, the facility's or the pen's own (D12); else 0. */
 	readonly index: number;
 	/** The facility's or pen's name; a plot's is numbered from its index. */
 	readonly label: string;
@@ -36,7 +37,8 @@ export interface Lot extends LotFootprint {
 
 /**
  * The 6 starting plots together in two rows of three; the two pens in a row beside them; the feed
- * mill, the bakery and the dairy in a row in front of the pens (the current content,
+ * mill, the bakery and the dairy in a row in front of the pens, and the barn and the order stall
+ * in front of the plots (the current content,
  * `currentContent`). Footprints per #950, decision 10; none overlap (lots.test.ts).
  */
 export const lots = [
@@ -67,6 +69,16 @@ export const lots = [
 	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 5, row: 3, footprint: 2 },
 	{ kind: "pen", index: 1, label: "Cow pen", sprite: "cowPen", col: 7, row: 0, footprint: 2 },
 	{ kind: "facility", index: 2, label: "Dairy", sprite: "dairy", col: 7, row: 3, footprint: 2 },
+	{ kind: "barn", index: 0, label: "Barn", sprite: "barnBuilding", col: 0, row: 3, footprint: 2 },
+	{
+		kind: "orderStall",
+		index: 0,
+		label: "Order stall",
+		sprite: "orderStall",
+		col: 2,
+		row: 3,
+		footprint: 1,
+	},
 ] as const satisfies readonly Lot[];
 
 /**
@@ -144,6 +156,10 @@ export interface LotLook {
  */
 export function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 	if (lot.kind === "plot") return describePlot(lot, farm, now);
+	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9).
+	if (lot.kind === "barn" || lot.kind === "orderStall") {
+		return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, cue: null };
+	}
 
 	// An unbought pen or facility is `null` in the farm, one entry per content item (ADR-0003).
 	const entry = (lot.kind === "pen" ? farm.pens : farm.facilities)[lot.index] ?? null;

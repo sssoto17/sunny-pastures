@@ -14,7 +14,14 @@ import {
 	type FarmStorage,
 	type FarmStore,
 } from "@/client/store";
-import { Button, Dialog, SheetDialog, TileButton } from "@/components/ui";
+import {
+	Button,
+	Dialog,
+	SheetDialog,
+	TileButton,
+	useOpenState,
+	type OpenState,
+} from "@/components/ui";
 
 import { OrderDetail } from "./detail";
 import { countDeliverable } from "./goods";
@@ -35,10 +42,12 @@ export { formatTimeLeft, joinWords, listNeeds, nameGood } from "./goods";
  */
 export interface OrderBoardProps {
 	readonly store: StoreApi<FarmStore>;
+	/** Shared with the map's order stall, which opens the same board (#950); its own if left out. */
+	readonly open?: OpenState;
 }
 
-export function OrderBoard({ store }: OrderBoardProps) {
-	const [isOpen, setIsOpen] = useState(false);
+export function OrderBoard({ store, open }: OrderBoardProps) {
+	const { isOpen, onOpenChange } = useOpenState(open);
 	// The slot the player picked; null until they pick, so the board opens on the next order.
 	const [picked, setPicked] = useState<number | null>(null);
 	// The slot whose discard waits for the player's answer.
@@ -54,7 +63,7 @@ export function OrderBoard({ store }: OrderBoardProps) {
 	const slot = board[selected];
 
 	const handleOpen = () => {
-		setIsOpen(true);
+		onOpenChange(true);
 	};
 	const handleFocused = useCallback(() => {
 		setIsFocusDue(false);
@@ -94,7 +103,7 @@ export function OrderBoard({ store }: OrderBoardProps) {
 				title="Orders"
 				icon={<img src={spriteUrl("orderBoard")} alt="" className="size-8" />}
 				isOpen={isOpen}
-				onOpenChange={setIsOpen}
+				onOpenChange={onOpenChange}
 			>
 				<div className="grid min-h-full content-start sm:grid-cols-[minmax(0,1fr)_15rem] sm:content-stretch">
 					<ul

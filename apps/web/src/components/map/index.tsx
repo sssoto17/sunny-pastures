@@ -45,7 +45,7 @@ import {
 } from "./view";
 import { findGroundStyle, findWorld } from "./world";
 
-export { nameLot } from "./lots";
+export { nameLot, type Lot } from "./lots";
 
 /**
  * The farm map (ADR-0010, "Rendering: DOM map"): one container that fills the viewport, in any

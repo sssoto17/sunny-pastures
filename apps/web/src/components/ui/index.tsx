@@ -281,6 +281,21 @@ export function Popover({ trigger, label, children }: PopoverProps) {
 	);
 }
 
+/** A dialog's open state, as its owner holds it. */
+export interface OpenState {
+	readonly isOpen: boolean;
+	readonly onOpenChange: (isOpen: boolean) => void;
+}
+
+/**
+ * The open state a parent `shared`, so two entry points open one dialog (#950: the map's barn and
+ * the HUD's Storage), or the component's own when no parent holds it.
+ */
+export function useOpenState(shared?: OpenState): OpenState {
+	const [isOpen, setIsOpen] = useState(false);
+	return shared ?? { isOpen, onOpenChange: setIsOpen };
+}
+
 export interface DialogProps {
 	/** Shown as the dialog's heading and its accessible name. */
 	title: string;
