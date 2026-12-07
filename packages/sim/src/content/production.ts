@@ -4,19 +4,24 @@ import { fail } from "./failure.js";
 import type { Content, ContentFailure } from "./index.js";
 import { mapEarliestLevels, readUnlockLevels } from "./routes.js";
 
+/** The dairy's goods: content naming any of them asks for MUST-03.1's whole dairy row (#860). */
+const dairyGoods = ["milk", "cream", "butter", "cheese"] as const;
+
 /**
  * MUST-03.1's recipes as far as content goes, as it names them (#72 D4: the slice ends in cookies).
  * The slice's (`needs: null`) are always required. A later one is required once content names one
  * of its `needs` goods (`listNamedGoods`): version 1's content, frozen before cows (#856), still
- * passes, as the check must on every version (ADR-0006, "Consequences"; #857, #859). Butter,
- * cheese and strawberry cake are M6's later tickets.
+ * passes, as the check must on every version (ADR-0006, "Consequences"; #857, #859, #860).
+ * Strawberry cake is M6's later ticket.
  */
 const specRecipes = [
 	{ facility: "feedMill", recipe: "chickenFeed", tier: 1, needs: null },
 	{ facility: "feedMill", recipe: "cowFeed", tier: 2, needs: ["cowFeed"] },
 	{ facility: "bakery", recipe: "bread", tier: 1, needs: null },
 	{ facility: "bakery", recipe: "cookies", tier: 2, needs: null },
-	{ facility: "dairy", recipe: "cream", tier: 1, needs: ["milk", "cream"] },
+	{ facility: "dairy", recipe: "cream", tier: 1, needs: dairyGoods },
+	{ facility: "dairy", recipe: "butter", tier: 2, needs: dairyGoods },
+	{ facility: "dairy", recipe: "cheese", tier: 3, needs: dairyGoods },
 ] as const;
 
 /** R11 (#152): a harvest yields at least 1, or it would store a silo key with count 0. */
@@ -118,9 +123,9 @@ export function checkGoodsUsed(content: Content): ContentFailure[] {
 /**
  * R16 (MUST-03.1; #72 D4): each facility makes the spec's recipes at the spec's tiers, as far as
  * content goes: the feed mill chicken feed at tier 1 and cow feed at tier 2 once content names cow
- * feed (#857), the bakery bread at tier 1 and cookies at tier 2, and the dairy cream at tier 1 once
- * content names milk or cream (#859). A facility one of those needs is there, and a recipe makes
- * the good it is named for.
+ * feed (#857), the bakery bread at tier 1 and cookies at tier 2, and the dairy cream at tier 1,
+ * butter at tier 2 and cheese at tier 3 once content names a dairy good (#859, #860). A facility
+ * one of those needs is there, and a recipe makes the good it is named for.
  */
 export function checkSliceRecipes(content: Content): ContentFailure[] {
 	const ids = content.facilities.map(({ id }) => id);

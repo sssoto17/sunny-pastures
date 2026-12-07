@@ -18,3 +18,17 @@ export function applyAll(
 		farm,
 	);
 }
+
+/** Applies each of `actions` at the one time `at` under `sim`; fails the test on a refusal. */
+export function applyAllAt(
+	farm: FarmState,
+	actions: readonly Action[],
+	at: number,
+	sim: Sim,
+): FarmState {
+	return applyAll(
+		farm,
+		actions.map((action) => [action, at]),
+		sim,
+	);
+}

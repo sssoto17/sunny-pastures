@@ -19,7 +19,7 @@ describe("listRewards", () => {
 		]);
 	});
 
-	it("names tiers and add-ons, as Level 5 unlocks them", () => {
+	it("names tiers, add-ons, butter and cheese, as Level 5 unlocks them (#860)", () => {
 		expect(listRewards(5, 5)).toEqual([
 			{
 				level: 5,
@@ -27,9 +27,12 @@ describe("listRewards", () => {
 				unlocks: [
 					"Feed mill tier 3, unlocked to buy",
 					"Bakery tier 3, unlocked to buy",
+					"Dairy tier 2, unlocked to buy",
+					"Dairy tier 3, unlocked to buy",
 					"The Loop add-on, unlocked to buy",
 					"2 more plots to buy",
 					"1 more order slot on the order board",
+					"Orders may now ask for butter and cheese",
 				],
 			},
 		]);

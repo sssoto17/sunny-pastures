@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { v2Content } from "../../content/index.js";
 import { createSim } from "../../index.js";
 import type { Action, FarmState } from "../../index.js";
-import { applyAll } from "./applyAll.js";
+import { applyAllAt } from "./applyAll.js";
 
 // Rules version 2's cows and the dairy's cream (#859). The cow pen: 80 coins, 2 cows, cow feed
 // becomes milk in 300 s for 2 XP each, unlocked at Level 4. The dairy: 80 coins, also at Level 4;
@@ -24,11 +24,7 @@ const collectCream = { type: "collect", facility: dairy } as const;
 
 /** Applies each action at `at` under version 2's rules; fails the test on a refusal. */
 const applyAt = (farm: FarmState, actions: readonly Action[], at: number): FarmState =>
-	applyAll(
-		farm,
-		actions.map((action) => [action, at]),
-		sim,
-	);
+	applyAllAt(farm, actions, at, sim);
 
 /** A new version 2 farm at Level 4 with 200 coins and `barn`. */
 const farmAt4 = (barn: FarmState["barn"]): FarmState => ({
