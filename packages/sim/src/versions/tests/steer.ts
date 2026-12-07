@@ -29,9 +29,15 @@ const stockCap = 6;
 /**
  * Plays `farmId` under `content` until it has planted every crop, collected every recipe, bought,
  * fed and collected from every pen and bought every pen upgrade step: the facilities and tiers come
- * with the recipes. Throws if it hasn't after 30 days of farm time.
+ * with the recipes. Throws at once for a goal no Level unlocks, and for one it hasn't reached after
+ * 30 days of farm time.
  */
 export function steerFarm(sim: Sim, content: Content, farmId: string): SteeredRun {
+	const locked = listLocked(content);
+	if (locked.length > 0) {
+		throw new Error(`The steered farm can't reach ${locked.join(", ")}, which no Level unlocks.`);
+	}
+
 	const goals = listGoals(content);
 	const reached = new Set<string>();
 	const transitions: Transition[] = [];
@@ -265,6 +271,53 @@ function listGoals(content: Content): string[] {
 				(_step, i) => `upgradeTrough ${String(pen)} ${String(i + 1)}`,
 			),
 			...(upgrades?.animals ?? []).map((_step, i) => `addAnimal ${String(pen)} ${String(i + 1)}`),
+		]),
+	];
+}
+
+/**
+ * The goals no Level unlocks: a crop, a recipe whose facility or tier (or a tier below it) no row
+ * lists, a pen, or a pen upgrade step. The farm could only wait them out, 30 days of farm time.
+ */
+function listLocked(content: Content): string[] {
+	const rows = content.levels;
+	const unlocked = new Set([
+		...rows.flatMap(({ crops }) => crops.map((crop) => `crop ${crop}`)),
+		...rows.flatMap(({ facilities }) => facilities.map((id) => `${id} 1`)),
+		...rows.flatMap(({ tiers }) =>
+			tiers.map(({ facility, tier }) => `${facility} ${String(tier)}`),
+		),
+		...rows.flatMap(({ pens }) => pens.map((id) => `pen ${id}`)),
+		...rows.flatMap(({ penUpgrades }) =>
+			(penUpgrades ?? []).map(({ pen, upgrade, step }) => `${pen} ${upgrade} ${String(step)}`),
+		),
+	]);
+	const isOpen = (facility: string, tier: number): boolean =>
+		Array.from({ length: tier }, (_tier, i) => `${facility} ${String(i + 1)}`).every((key) =>
+			unlocked.has(key),
+		);
+	return [
+		...Object.keys(content.crops)
+			.filter((crop) => !unlocked.has(`crop ${crop}`))
+			.map((crop) => `plant ${crop}`),
+		...content.facilities.flatMap(({ id, recipes }) =>
+			Object.entries(recipes)
+				.filter(([, { tier }]) => !isOpen(id, tier))
+				.map(([recipe]) => `collect ${recipe}`),
+		),
+		...content.pens.flatMap(({ id, upgrades }, pen) => [
+			...(unlocked.has(`pen ${id}`)
+				? []
+				: ["buyPen", "feed", "collectProducts"].map((type) => `${type} ${String(pen)}`)),
+			...(["trough", "animals"] as const).flatMap((upgrade) =>
+				(upgrades?.[upgrade] ?? []).flatMap((_step, i) =>
+					unlocked.has(`${id} ${upgrade} ${String(i + 1)}`)
+						? []
+						: [
+								`${upgrade === "trough" ? "upgradeTrough" : "addAnimal"} ${String(pen)} ${String(i + 1)}`,
+							],
+				),
+			),
 		]),
 	];
 }

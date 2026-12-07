@@ -67,7 +67,7 @@ describe("steerFarm", () => {
 		);
 	});
 
-	it("throws, naming what it didn't reach, for a content it can't finish", () => {
+	it("throws at once, naming what it can't reach, for a content whose Levels don't unlock it", () => {
 		// Cheese at a dairy tier no Level unlocks: the farm never collects it.
 		const [feedMill, bakery, dairy] = v2Content.facilities;
 		const cheese = { ...dairy.recipes.cheese, tier: 4 };
@@ -77,7 +77,7 @@ describe("steerFarm", () => {
 		};
 
 		expect(() => steerFarm(createSim(unfinishable), unfinishable, "steered")).toThrow(
-			"The steered farm didn't reach collect cheese.",
+			"The steered farm can't reach collect cheese, which no Level unlocks.",
 		);
 	});
 });
