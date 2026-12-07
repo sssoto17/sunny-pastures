@@ -3,5 +3,6 @@
 // version N is released, never edited by hand: the rules-version check replays each one.
 import type { Recording } from "./record.js";
 import { rulesVersion1 } from "./rulesVersion1.js";
+import { rulesVersion2 } from "./rulesVersion2.js";
 
-export const recordings: readonly Recording[] = [rulesVersion1];
+export const recordings: readonly Recording[] = [rulesVersion1, rulesVersion2];

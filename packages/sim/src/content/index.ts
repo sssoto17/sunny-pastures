@@ -456,8 +456,8 @@ const [chickenPen] = sliceContent.pens;
 
 /**
  * Rules version 2's content (ADR-0006, section 2): version 1's (`sliceContent`, frozen since
- * playtest 1 persists farms, #856) with M6's additions. Content changes land here, never in
- * `sliceContent`. Corn and cow feed (#857, the factory's proposal for the admin): corn unlocks at
+ * playtest 1 persists farms, #856) with M6's additions. Released before a staging farm acted under
+ * it (#926), so it is frozen too: a tuning adds a new version. Corn and cow feed (#857, the factory's proposal for the admin): corn unlocks at
  * Level 3 with feed mill tier 2, so cow feed's input is producible when the recipe is (R14). Cows
  * and the dairy's cream (#859, the same): both unlock at Level 4, after cow feed, so the cow pen's
  * feed and cream's milk are producible when they are (R14). Butter at dairy tier 2 and cheese at

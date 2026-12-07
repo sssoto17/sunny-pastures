@@ -57,6 +57,18 @@ describe("listFrozenFaults", () => {
 		]);
 	});
 
+	it("finds any change to the game's version 2 content, released before its first staging farm (#926)", () => {
+		const [v2] = registry.later;
+		if (v2 === undefined) throw new Error("The registry has no version 2.");
+		const silo = { capacity: v2.content.silo.capacity + 1 };
+		const edited = { ...registry, later: [{ ...v2, content: { ...v2.content, silo } }] };
+
+		expect(listFrozenFaults(registry)).toEqual([]);
+		expect(listFrozenFaults(edited)).toEqual([
+			"version 2's content no longer hashes to its recorded hash",
+		]);
+	});
+
 	it("finds a version released after an unreleased one", () => {
 		const skipped = withTuned({ contentHash: stateHash(tunedContent) });
 

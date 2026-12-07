@@ -36,9 +36,9 @@ describe("registry", () => {
 		});
 	});
 
-	it("holds version 2, unreleased, with no change to version 1's facts (#856)", () => {
+	it("holds version 2 released, at its recorded hash, with no change to version 1's facts (#926)", () => {
 		expect(registry.later).toHaveLength(1);
-		expect(v2?.contentHash).toBeNull();
+		expect(v2?.contentHash).toBe(stateHash(currentContent));
 		expect(v2?.changes).toEqual([]);
 	});
 
