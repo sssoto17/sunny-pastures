@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui";
 
 import { formatTimeLeft, nameGood } from "../orderBoard";
+import { findTierStats } from "./tier";
 
 export interface FacilityQueueProps {
 	readonly facility: OwnedFacility;
@@ -73,10 +74,7 @@ export function FacilityQueue({
 
 /** The queue's slots at the facility's tier now (MUST-03.5); tier 1 comes with the facility. */
 function findSlots(index: number, facility: OwnedFacility): number {
-	const content = currentContent.facilities[index];
-	if (content === undefined) return facility.jobs.length;
-
-	return facility.tier <= 1 ? content.slots : (content.tiers[facility.tier - 2]?.slots ?? 0);
+	return findTierStats(index, facility.tier)?.slots ?? facility.jobs.length;
 }
 
 /** A job's line: what it makes and its state; a running one lists the time left from `now`. */
