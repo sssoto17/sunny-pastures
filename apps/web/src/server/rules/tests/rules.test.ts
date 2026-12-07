@@ -142,6 +142,28 @@ describe("replay", () => {
 	});
 });
 
+describe("load of a version 2 farm stored before #923 (#938)", () => {
+	const { replay, sim, newFarm } = createRules(registry);
+	/** Level 4, with coins for both: what the dairy and the cow pen need. */
+	const atLevel4: FarmState = { ...newFarm(farmId), xp: 60, coins: 200 };
+
+	it("can buy the dairy and the cow pen: the snapshot gets them, unbought", () => {
+		// Before #923, version 2 had the feed mill and the bakery, and the chicken pen only.
+		const before923 = { ...atLevel4, facilities: [null, null], pens: [null] };
+
+		const loaded = replay(farmId, { seq: 1, state: before923, rulesVersion: 2 }, []);
+
+		expect(sim.apply(loaded, { type: "buyFacility", facility: 2 }, 0).ok).toBe(true);
+		expect(sim.apply(loaded, { type: "buyPen", pen: 1 }, 0).ok).toBe(true);
+	});
+
+	it("leaves a well-formed farm's stateHash as it is", () => {
+		const loaded = replay(farmId, { seq: 1, state: atLevel4, rulesVersion: 2 }, []);
+
+		expect(stateHash(loaded)).toBe(stateHash(atLevel4));
+	});
+});
+
 describe("replay across rules versions", () => {
 	const { replay } = createRules(twoVersions);
 

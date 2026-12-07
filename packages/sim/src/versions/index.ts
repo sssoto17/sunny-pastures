@@ -84,8 +84,11 @@ export interface Versions {
 	 * Replays a farm's log (section 5, steps 1 to 3): from the newest snapshot, the higher version
 	 * winning at one seq, or else `newFarm(farmId)` under the first row's version (the current one if
 	 * there is no row), then every row after it in seq order. Rows at or before the snapshot's seq
-	 * are skipped. Ends at the last row, unadvanced and under its version; `load` then gives it a
-	 * version upgrade to `current` (step 4). Throws as `applyRow` does, and on a gap in the seqs.
+	 * are skipped. A snapshot is first filled from its own version's content (`fillFromContent`), so
+	 * one written while that version was open, before its content grew, gets the new entries
+	 * unbought (#938); a well-formed snapshot is unchanged. Ends at the last row, unadvanced and
+	 * under its version; `load` then gives it a version upgrade to `current` (step 4). Throws as
+	 * `applyRow` does, and on a gap in the seqs.
 	 */
 	replay(
 		farmId: string,
@@ -126,24 +129,32 @@ export function fillFromContent(content: Content): (farm: FarmState) => FarmStat
 
 export function createVersions(registry: Registry): Versions {
 	const { later } = registry;
-	const sims = listVersions(registry).map(({ content }) => createSim(content));
-	const current = sims.length;
+	const entries = listVersions(registry).map(({ content }) => ({
+		sim: createSim(content),
+		fill: fillFromContent(content),
+	}));
+	const current = entries.length;
 
-	function getSim(version: number): Sim {
-		const sim = Number.isSafeInteger(version) ? sims[version - 1] : undefined;
-		if (sim === undefined) {
+	/** The version's sim and fill. Throws the store error for a version unknown here (section 8). */
+	function getEntry(version: number): (typeof entries)[number] {
+		const entry = Number.isSafeInteger(version) ? entries[version - 1] : undefined;
+		if (entry === undefined) {
 			// An instance older than the farm's version (a deploy's overlap) answers 503 (section 8).
 			throw new Error(
 				`Replay error: rules version ${String(version)} is unknown here, which knows 1 to ${String(current)}.`,
 			);
 		}
 
-		return sim;
+		return entry;
+	}
+
+	function getSim(version: number): Sim {
+		return getEntry(version).sim;
 	}
 
 	/** Throws the store error for a version this code doesn't know (section 8). */
 	function assertKnown(version: number): void {
-		getSim(version);
+		getEntry(version);
 	}
 
 	function upgradeTo(farm: VersionedFarm, to: number): VersionedFarm {
@@ -197,8 +208,11 @@ export function createVersions(registry: Registry): Versions {
 				const rulesVersion = after[0]?.rulesVersion ?? current;
 				farm = { state: getSim(rulesVersion).newFarm(farmId), rulesVersion };
 			} else {
-				assertKnown(snapshot.rulesVersion);
-				farm = { state: snapshot.state, rulesVersion: snapshot.rulesVersion };
+				// An open version's content is edited in place (section 2, amended 6 Dec 2026), so a
+				// snapshot written under it may lack the facilities and pens added since (#938). Total,
+				// and a no-op on a well-formed farm, so a released version's snapshots are unchanged.
+				const { fill } = getEntry(snapshot.rulesVersion);
+				farm = { state: fill(snapshot.state), rulesVersion: snapshot.rulesVersion };
 			}
 
 			for (const [i, row] of after.entries()) {

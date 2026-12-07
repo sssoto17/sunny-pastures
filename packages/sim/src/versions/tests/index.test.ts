@@ -256,6 +256,54 @@ describe("replay", () => {
 	});
 });
 
+// #938: a farm whose snapshot was written under its version's content before that content grew (v2
+// before #923, 2 facilities and 1 pen) gets the new entries, unbought, when it loads.
+describe("replay, from a snapshot written before its version's content grew (#938)", () => {
+	const versions = createVersions(registry);
+	const sim = versions.getSim(2);
+	const buyDairy = { type: "buyFacility", facility: 2 } as const;
+	const buyCowPen = { type: "buyPen", pen: 1 } as const;
+	/** A version 2 farm at Level 4 with 200 coins, in its shape before #923 added the dairy and the cow pen. */
+	const level4 = { ...sim.newFarm(farmId), xp: 60, coins: 200 };
+	const stale: FarmState = {
+		...level4,
+		facilities: level4.facilities.slice(0, 2),
+		pens: level4.pens.slice(0, 1),
+	};
+	const snapshot = { seq: 1, rulesVersion: 2, state: stale };
+
+	it("fills the facilities and pens its content added since, so the farm can buy the dairy and the cow pen", () => {
+		const loaded = versions.replay(farmId, [snapshot], []);
+
+		expect(loaded).toEqual({ state: level4, rulesVersion: 2 });
+		expect(sim.apply(loaded.state, buyDairy, 0).ok).toBe(true);
+		expect(sim.apply(loaded.state, buyCowPen, 0).ok).toBe(true);
+	});
+
+	it("replays a logged buy of the dairy and the cow pen after the snapshot", () => {
+		const log = [row(2, 0, buyDairy, 2), row(3, 0, buyCowPen, 2)];
+
+		const replayed = versions.replay(farmId, [snapshot], log);
+
+		expect(replayed).toEqual({
+			state: applied(sim, applied(sim, level4, buyDairy, 0), buyCowPen, 0),
+			rulesVersion: 2,
+		});
+	});
+
+	it("leaves a well-formed snapshot's farm as it is: the same stateHash, under either version", () => {
+		const v2Farm = applied(sim, applied(sim, level4, plant, 1_000), buyDairy, 1_000);
+		const sim1 = versions.getSim(1);
+		const v1Farm = applied(sim1, sim1.newFarm(farmId), plant, 1_000);
+
+		const v2Loaded = versions.replay(farmId, [{ seq: 2, rulesVersion: 2, state: v2Farm }], []);
+		const v1Loaded = versions.replay(farmId, [{ seq: 1, rulesVersion: 1, state: v1Farm }], []);
+
+		expect(stateHash(v2Loaded.state)).toBe(stateHash(v2Farm));
+		expect(stateHash(v1Loaded.state)).toBe(stateHash(v1Farm));
+	});
+});
+
 /** The farm after `action`, applied live; throws if the rules refuse it. */
 function applied(
 	sim: ReturnType<typeof createSim>,
