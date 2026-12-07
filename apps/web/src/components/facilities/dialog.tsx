@@ -16,7 +16,7 @@ import { Button, Dialog } from "@/components/ui";
 
 import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
 import { FacilityQueue } from "./queue";
-import { FacilityTier, findTierStats } from "./tier";
+import { FacilityTierSection, findTierStats } from "./tier";
 
 // The client's rules are `currentContent` (the store's `rulesVersion`), so the dry runs use them too.
 const sim = createSim(currentContent);
@@ -36,8 +36,8 @@ export interface FacilityDialogProps {
  * queue with "Collect", and its tier with a "Buy" for the next (#941). Whether a recipe can start,
  * the oldest job be collected or the next tier be bought is asked of the shared sim by a dry run of
  * the same action, so a disabled button shows the sim's own sentence and the client never restates
- * a rule (MUST-12). Rejected: re-deriving the tier, queue
- * and storage checks here, which would drift from the sim.
+ * a rule (MUST-12). Rejected: re-deriving the tier, queue and storage checks here, which would
+ * drift from the sim.
  */
 export function FacilityDialog({ store, index, label, isOpen, onOpenChange }: FacilityDialogProps) {
 	return (
@@ -97,12 +97,14 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 				isReconnecting={isReconnecting}
 				collectReason={collected.ok ? null : collected.reason}
 			/>
-			<FacilityTier
+			<FacilityTierSection
 				index={index}
 				tier={facility.tier}
 				reason={tierBought.ok ? null : tierBought.reason}
 				isReconnecting={isReconnecting}
-				onBuy={handleAct}
+				onBuy={() => {
+					handleAct(tierAction);
+				}}
 			/>
 		</>
 	);

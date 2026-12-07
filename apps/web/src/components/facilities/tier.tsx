@@ -1,17 +1,14 @@
 import { useId } from "react";
 
-import { currentContent, type Action, type LevelRow, type Recipe } from "@sunny-pastures/sim";
+import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
 
 import { Button } from "@/components/ui";
+import { findUnlockLevel } from "@/components/unlocks";
 
 import { nameGood } from "../orderBoard";
 
 /** A facility's queue slots and job time at one tier, as content sets them (MUST-03.5, 06.2). */
-export interface TierStats {
-	readonly slots: number;
-	/** A job's time per mille of the recipe's `seconds` (D16); 1000 at tier 1. */
-	readonly timePerMille: number;
-}
+type TierStats = Pick<TierRow, "slots" | "timePerMille">;
 
 /**
  * The stats of facility `index` at `tier`, read from content: tier 1 comes with the facility, each
@@ -26,7 +23,7 @@ export function findTierStats(index: number, tier: number): TierStats | null {
 	return content.tiers[tier - 2] ?? null;
 }
 
-export interface FacilityTierProps {
+export interface FacilityTierSectionProps {
 	/** The facility's index, in content order. */
 	readonly index: number;
 	/** The facility's tier now, from 1. */
@@ -34,15 +31,24 @@ export interface FacilityTierProps {
 	/** The sim's reason buying the next tier is refused, or null when it works. */
 	readonly reason: string | null;
 	readonly isReconnecting: boolean;
-	readonly onBuy: (action: Action) => void;
+	/** Sends `buyTier` for the next tier: the action the dialog dry-runs for `reason`. */
+	readonly onBuy: () => void;
 }
 
 /**
  * The dialog's tier section (#941; MUST-06.2): the tier now and, below the highest, the next tier's
  * cost, the Level that unlocks it, what it changes and a "Buy" that sends `buyTier`. Every number is
  * read from content and the reason "Buy" is off is the sim's own dry run, passed in (MUST-12).
+ * Pattern: a presentational component under the dialog's container; the dialog owns the dry run
+ * and the send, so the action it tests is the one it sends.
  */
-export function FacilityTier({ index, tier, reason, isReconnecting, onBuy }: FacilityTierProps) {
+export function FacilityTierSection({
+	index,
+	tier,
+	reason,
+	isReconnecting,
+	onBuy,
+}: FacilityTierSectionProps) {
 	const headingId = useId();
 	const content = currentContent.facilities[index];
 	const now = findTierStats(index, tier);
@@ -52,7 +58,9 @@ export function FacilityTier({ index, tier, reason, isReconnecting, onBuy }: Fac
 	const next = tier + 1;
 	// Tier 2's row is the first: undefined at the highest tier.
 	const nextRow = content.tiers[tier - 1];
-	const level = findTierLevel(content.id, next);
+	const level = findUnlockLevel((row) =>
+		row.tiers.some((unlock) => unlock.facility === content.id && unlock.tier === next),
+	);
 	const { recipes }: { recipes: Readonly<Record<string, Recipe>> } = content;
 	const unlocked = Object.values(recipes)
 		.filter((recipe) => recipe.tier === next)
@@ -78,13 +86,8 @@ export function FacilityTier({ index, tier, reason, isReconnecting, onBuy }: Fac
 						<li>Jobs take {describeTimeSaved(now.timePerMille, nextRow.timePerMille)} less time</li>
 						{unlocked.length > 0 && <li>Unlocks {listFormat.format(unlocked)}</li>}
 					</ul>
-					{/* An upgrade, not the dialog's next action, so oatmeal; Collect keeps the red. */}
-					<Button
-						isDisabled={reason !== null || isReconnecting}
-						onPress={() => {
-							onBuy({ type: "buyTier", facility: index, tier: next });
-						}}
-					>
+					{/* An upgrade, not the one next action, so oatmeal (One Red Rule, DESIGN.md). */}
+					<Button isDisabled={reason !== null || isReconnecting} onPress={onBuy}>
 						Buy tier {String(next)}
 					</Button>
 					{reason !== null && <p className="text-sm text-muted">{reason}</p>}
@@ -95,15 +98,6 @@ export function FacilityTier({ index, tier, reason, isReconnecting, onBuy }: Fac
 }
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
-
-/** The Level whose row of the Level table first lists the tier (MUST-05.5, 06.2); null for none. */
-function findTierLevel(facility: string, tier: number): number | null {
-	const { levels }: { levels: readonly LevelRow[] } = currentContent;
-	const index = levels.findIndex((row) =>
-		row.tiers.some((unlock) => unlock.facility === facility && unlock.tier === tier),
-	);
-	return index === -1 ? null : index + 1;
-}
 
 function describeSlots(now: number, next: number): string {
 	return next === now
