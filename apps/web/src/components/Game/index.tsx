@@ -45,6 +45,7 @@ export default function Game({ store }: GameProps) {
 	const status = useStore(farmStore, (s) => s.status);
 	const error = useStore(farmStore, (s) => s.error);
 	const predicted = useStore(farmStore, (s) => s.predicted);
+	const now = useStore(farmStore, (s) => s.now);
 	const level = useStore(farmStore, selectLevel);
 	const isReconnecting = useStore(farmStore, selectIsReconnecting);
 
@@ -91,6 +92,7 @@ export default function Game({ store }: GameProps) {
 		<>
 			<FarmMap
 				farm={predicted}
+				now={now}
 				level={level}
 				canAct={!isReconnecting}
 				onBuy={handleBuy}

@@ -13,7 +13,7 @@ const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-board");
 
 function renderGround(): HTMLElement {
-	render(<FarmMap farm={farm} level={1} onBuy={vi.fn()} />);
+	render(<FarmMap farm={farm} now={farm.time} level={1} onBuy={vi.fn()} />);
 	const content = screen.getByRole("group", { name: "Farm map" }).firstElementChild;
 	const ground = content?.firstElementChild;
 	if (!(ground instanceof HTMLElement)) throw new Error("The map has no ground under its lots.");

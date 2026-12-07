@@ -77,12 +77,17 @@ describe("PlotPopover", () => {
 		});
 		expect(within(dialog).getByText("Wheat is growing: 1 min 30 s left.")).toBeTruthy();
 		await user.keyboard("{Escape}");
-		expect(spriteOf("Plot 1: wheat, growing")).toMatch(/plot-growing/);
+		// The crop's stages follow the store's clock, as the time left does (#950, decision 6).
+		expect(spriteOf("Plot 1: wheat, growing")).toMatch(/wheat-1/);
+		act(() => {
+			vi.advanceTimersByTime(growMs / 2 - 30_000);
+		});
+		expect(spriteOf("Plot 1: wheat, growing")).toMatch(/wheat-2/);
 
 		act(() => {
-			vi.advanceTimersByTime(growMs - 30_000);
+			vi.advanceTimersByTime(growMs / 2);
 		});
-		expect(spriteOf("Plot 1: wheat, ready")).toMatch(/plot-ready/);
+		expect(spriteOf("Plot 1: wheat, ready")).toMatch(/wheat-3/);
 		dialog = await openPlot(user, 1);
 		expect(within(dialog).getByText("Wheat is ready.")).toBeTruthy();
 		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBeUndefined();
