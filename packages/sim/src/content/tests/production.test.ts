@@ -355,7 +355,10 @@ describe("R16 sliceRecipes, MUST-03.1's table (#861)", () => {
 
 	it.each(table)("rejects version 2 with no %s %s recipe", (facility, recipe) => {
 		const content = draftSlice();
-		delete findFacility(content, facility).recipes[recipe];
+		const owner = findFacility(content, facility);
+		owner.recipes = Object.fromEntries(
+			Object.entries(owner.recipes).filter(([id]) => id !== recipe),
+		);
 		const i = content.facilities.findIndex(({ id }) => id === facility);
 
 		expect(listFailures(content)).toContainEqual([
