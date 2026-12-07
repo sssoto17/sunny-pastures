@@ -32,13 +32,14 @@ moved to M5. The research behind the libraries is `docs/spikes/frontend/options.
   alternatives. Amended 7 Dec (#950): the world is bounded, the lots' footprints plus a 3-tile grass
   margin, and the camera is clamped to it: the smallest scale fills the part of the screen the HUD
   leaves visible with the world, and the pan keeps that part inside it, so the field's edge never
-  shows except behind the HUD, and a lot at the edge can still be brought out from under it. The grid is 128 × 74 px, a
-  1.73:1 diamond, because that is the art pack's 768 × 444 grass tile at 1/6, so the ground and the
-  sprites line up with no resampling of the tile's shape. Pattern: a clamped camera, one constraint
-  (`clampView`) applied to every next view in the one setter the gestures, keys, buttons and resizes
-  share, and a ground drawn as one repeating CSS background rather than a node per tile. Rejected:
-  an unbounded field with the camera free (the art has no edge to show, and the player could pan
-  into nothing), and keeping the drawn slab on the tablecloth (it shows the world's edge).
+  shows except behind the HUD, and a lot at the edge can still be brought out from under it. The
+  grid is 128 × 74 px, a 1.73:1 diamond, because that is the art pack's 768 × 444 grass tile at 1/6,
+  so the ground and the sprites line up with no resampling of the tile's shape. Pattern: a clamped
+  camera, one constraint (`clampView`) applied to every next view in the one setter the gestures,
+  keys, buttons and resizes share, and a ground drawn as one repeating CSS background rather than a
+  node per tile. Rejected: an unbounded field with the camera free (the art has no edge to show, and
+  the player could pan into nothing), and keeping the drawn slab on the tablecloth (it shows the
+  world's edge).
 - **Interaction:** tap a lot for a status popover; its button opens a dialog for actions. Finished
   goods wait beside the building that made them and are collected with a tap.
 - **Return:** attention cues on the map instead of a pop-up. The away summary (MUST-07.3) sits
