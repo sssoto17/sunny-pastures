@@ -25,6 +25,7 @@ import { describeLot, lotDepth, lotPosition, lots, mapCenter, tileSize, type Lot
 import { LotSale } from "./sale";
 import {
 	bringIntoView,
+	clampView,
 	middleOf,
 	panBy,
 	panStep,
@@ -32,17 +33,20 @@ import {
 	toTransform,
 	zoomAt,
 	zoomStep,
+	type Size,
 	type View,
 	type Visible,
 } from "./view";
+import { findWorld } from "./world";
 
 export { nameLot } from "./lots";
 
 /**
  * The farm map (ADR-0010, "Rendering: DOM map"): one container that fills the viewport, in any
  * orientation, holding every lot as a `Button` placed by its isometric coordinates. The content
- * moves by one CSS transform, so panning and zooming never reflow it. Pattern: a camera (`View`)
- * over a fixed scene, with the keys, the buttons and the pointer all producing the next `View`.
+ * moves by one CSS transform, so panning and zooming never reflow it, and every move is clamped to
+ * the world (#950), so its edge never shows. Pattern: a camera (`View`) over a fixed scene, with
+ * the keys, the buttons and the pointer all producing the next `View`.
  * Rejected: a canvas, which would need its own hit-testing and accessibility tree.
  */
 export interface FarmMapProps {
@@ -81,6 +85,9 @@ const contentStyle: CSSProperties = {
 	transformOrigin: "0 0",
 };
 
+// The lots' footprints come with the sprites (#950, part 2); until then each lot covers one tile.
+const world = findWorld(lots.map((lot) => ({ ...lot, footprint: 1 as const })));
+
 export function FarmMap({
 	farm,
 	level,
@@ -90,7 +97,12 @@ export function FarmMap({
 	renderLot = showButton,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
-	const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
+	const [view, setRawView] = useState<View>({ x: 0, y: 0, scale: 1 });
+	// Every camera move goes through the clamp (#950, decision 2): the gestures, the keys, the
+	// buttons, recentring, bringing a lot into view and a resize.
+	const setView = useCallback((update: (view: View) => View) => {
+		setRawView((v) => clampView(update(v), readSize(container.current), world));
+	}, []);
 	const gestures = useGestures(container, setView);
 
 	const containerCenter = useCallback(() => {
@@ -100,14 +112,17 @@ export function FarmMap({
 	const handleRecentre = useCallback(() => {
 		// Centred in the part of the map the HUD leaves visible, not on the whole screen (#612).
 		const middle = middleOf(readVisible(container.current));
-		setView(recentre({ x: middle.x * 2, y: middle.y * 2 }, mapCenter()));
-	}, []);
-	const handleLotFocus = useCallback((lot: Lot) => {
-		const { x, y } = lotPosition(lot);
-		const tile = { x: x + tileSize.width / 2, y: y + tileSize.width / 2 };
-		const visible = readVisible(container.current);
-		setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
-	}, []);
+		setView(() => recentre({ x: middle.x * 2, y: middle.y * 2 }, mapCenter()));
+	}, [setView]);
+	const handleLotFocus = useCallback(
+		(lot: Lot) => {
+			const { x, y } = lotPosition(lot);
+			const tile = { x: x + tileSize.width / 2, y: y + tileSize.height / 2 };
+			const visible = readVisible(container.current);
+			setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
+		},
+		[setView],
+	);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -127,6 +142,20 @@ export function FarmMap({
 			window.removeEventListener("hudinset", handleRecentre);
 		};
 	}, [handleRecentre]);
+
+	// A resize changes the smallest scale that still fills the screen, so the view is clamped again.
+	useLayoutEffect(() => {
+		const element = container.current;
+		if (element === null || typeof ResizeObserver !== "function") return;
+
+		const observer = new ResizeObserver(() => {
+			setView((v) => v);
+		});
+		observer.observe(element);
+		return () => {
+			observer.disconnect();
+		};
+	}, [setView]);
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
 		// Leave browser shortcuts (Ctrl/Cmd +, -, 0 zoom; Alt+arrows history) alone.
@@ -193,6 +222,12 @@ export function FarmMap({
 	);
 }
 
+/** The container's size, in px: the viewport the camera is clamped to; none before layout. */
+function readSize(element: HTMLElement | null): Size {
+	const rect = element?.getBoundingClientRect();
+	return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
+}
+
 /**
  * The part of the map the HUD leaves visible: the container less `--hud-inset-top` and
  * `--hud-inset-left`, which the HUD publishes from its measured box (#612); none when unset.
@@ -251,6 +286,9 @@ function keyToView(key: string): KeyMove | null {
 	}
 }
 
+/** How far a lot's square sprite rises above its tile's box: the square is centred on the tile. */
+const spriteRise = (tileSize.width - tileSize.height) / 2;
+
 /** The sprite's own box, so the hit area is placed against the sprite, not the button's padding. */
 const spriteBoxStyle: CSSProperties = { position: "relative", display: "block" };
 
@@ -264,7 +302,7 @@ const spriteBoxStyle: CSSProperties = { position: "relative", display: "block" }
 const tileHitStyle: CSSProperties = {
 	position: "absolute",
 	left: 0,
-	top: (tileSize.width - tileSize.height) / 2,
+	top: spriteRise,
 	width: tileSize.width,
 	height: tileSize.height,
 	clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
@@ -328,7 +366,7 @@ function LotButton({
 			style={{
 				position: "absolute",
 				left: x,
-				top: y,
+				top: y - spriteRise,
 				width: tileSize.width,
 				zIndex: lotDepth(lot),
 				// The sprite's square reaches over the lots behind it, so only the tile takes a press (#699).

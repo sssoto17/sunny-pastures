@@ -13,6 +13,12 @@ export interface LotPlace {
 	readonly row: number;
 }
 
+/** A lot's place and size: it covers `col..col+footprint-1` × `row..row+footprint-1` (#950). */
+export interface LotFootprint extends LotPlace {
+	/** Tiles per side; the lot is square. */
+	readonly footprint: 1 | 2;
+}
+
 export type LotKind = "plot" | "facility" | "pen";
 
 export interface Lot extends LotPlace {
@@ -53,10 +59,13 @@ export function nameLot(kind: LotKind, index: number): string {
 	return lot?.label ?? `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${String(index + 1)}`;
 }
 
-/** A tile's drawn size, in px: the isometric diamond is twice as wide as it is tall. */
-export const tileSize = { width: 128, height: 64 } as const;
+/**
+ * A tile's drawn size, in px: the art pack's 768 × 444 grass tile at 1/6, so the diamond is 1.73
+ * times as wide as it is tall (#950; ADR-0010, "Map").
+ */
+export const tileSize = { width: 128, height: 74 } as const;
 
-/** Where the lot's tile is drawn, in px from the content's origin. */
+/** The top left of the box around the lot's tile diamond, in px from the content's origin. */
 export function lotPosition(lot: LotPlace): { x: number; y: number } {
 	return {
 		x: ((lot.col - lot.row) * tileSize.width) / 2,

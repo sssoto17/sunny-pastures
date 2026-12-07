@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { bringIntoView, middleOf } from "../view";
+import {
+	bringIntoView,
+	clampView,
+	middleOf,
+	panBy,
+	recentre,
+	zoomAt,
+	zoomRange,
+	type Size,
+	type View,
+} from "../view";
+import type { Rect } from "../world";
 
 // A 360 × 640 phone whose HUD covers the top 226 px (#612 audit, WCAG 2.4.11).
 const visible = { left: 0, top: 226, right: 360, bottom: 640 };
@@ -40,4 +51,69 @@ describe("bringIntoView", () => {
 
 		expect(bringIntoView(view, { x: 340, y: 400 }, visible, 64)).not.toBe(view);
 	});
+});
+
+// The current lots' world (world.test.ts), and a phone, a laptop and a 4K screen.
+const world: Rect = { x: -512, y: -222, width: 1344, height: 777 };
+const phone: Size = { width: 360, height: 640 };
+const laptop: Size = { width: 1280, height: 800 };
+const fourK: Size = { width: 3840, height: 2160 };
+
+/** Whether the whole viewport, mapped into the content, lies inside the world. */
+function isInsideWorld(view: View, viewport: Size): boolean {
+	const left = -view.x / view.scale;
+	const top = -view.y / view.scale;
+	const tolerance = 1e-6;
+	return (
+		left >= world.x - tolerance &&
+		top >= world.y - tolerance &&
+		left + viewport.width / view.scale <= world.x + world.width + tolerance &&
+		top + viewport.height / view.scale <= world.y + world.height + tolerance
+	);
+}
+
+describe("clampView", () => {
+	it("raises the scale to the smallest at which the world fills the viewport", () => {
+		const tiny = { x: 0, y: 0, scale: 0.1 };
+
+		expect(clampView(tiny, phone, world).scale).toBeCloseTo(640 / 777);
+		expect(clampView(tiny, fourK, world).scale).toBeCloseTo(3840 / 1344);
+		expect(clampView(tiny, { width: 10, height: 10 }, world).scale).toBe(zoomRange.min);
+		expect(clampView({ ...tiny, scale: 9 }, laptop, world).scale).toBe(zoomRange.max);
+	});
+
+	it.each([
+		["phone", phone],
+		["laptop", laptop],
+		["4K", fourK],
+	] as const)(
+		"keeps a %s viewport inside the world through any sequence of moves and resizes",
+		(_name, start) => {
+			let seed = 950;
+			const next = () => {
+				seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+				return seed / 2_147_483_648;
+			};
+			const sizes = [start, phone, laptop, fourK, { width: start.height, height: start.width }];
+			let viewport = start;
+			let view: View = { x: 0, y: 0, scale: 1 };
+			const moves: (() => View)[] = [
+				() => panBy(view, (next() - 0.5) * 4000, (next() - 0.5) * 4000),
+				() => zoomAt(view, Math.exp((next() - 0.5) * 6), { x: 300, y: 200 }),
+				() => recentre({ x: viewport.width, y: viewport.height }, { x: 160, y: 166 }),
+				() => {
+					const visible = { left: 0, top: 200, right: viewport.width, bottom: viewport.height };
+					return bringIntoView(view, { x: next() * 2000 - 600, y: next() * 900 }, visible, 64);
+				},
+				() => {
+					viewport = sizes[Math.floor(next() * sizes.length)] ?? start;
+					return view;
+				},
+			];
+			for (let step = 0; step < 500; step++) {
+				view = clampView(moves[Math.floor(next() * moves.length)]?.() ?? view, viewport, world);
+				expect(isInsideWorld(view, viewport), `step ${String(step)}`).toBe(true);
+			}
+		},
+	);
 });

@@ -1,6 +1,8 @@
 // The map's camera (ADR-0010, "Rendering: DOM map"): a pan and a scale applied to the map's
 // content as one CSS transform. Pure functions, so the gestures and the keys share one rule.
 
+import type { Rect } from "./world";
+
 /** Where the content's origin sits in the container, in px, and how large the content is drawn. */
 export interface View {
 	readonly x: number;
@@ -83,6 +85,40 @@ export function bringIntoView(view: View, point: Point, visible: Visible, margin
 		x: middle.x - point.x * view.scale,
 		y: middle.y - point.y * view.scale,
 	};
+}
+
+/** A box's size, in px: the container's, or the world's. */
+export interface Size {
+	readonly width: number;
+	readonly height: number;
+}
+
+/**
+ * Keeps the camera inside the world (#950, decision 2): the scale is at least
+ * `max(zoomRange.min, viewport.width / world.width, viewport.height / world.height)`, so the
+ * viewport never outgrows the world, and the pan keeps every edge of the viewport inside it. A
+ * scale the clamp changes is changed around the viewport's middle. Called after every camera move
+ * and on every resize, so no edge of the world is ever on screen.
+ */
+export function clampView(view: View, viewport: Size, world: Rect): View {
+	const fit = Math.max(viewport.width / world.width, viewport.height / world.height);
+	const min = Math.max(zoomRange.min, fit);
+	const scale = Math.min(Math.max(zoomRange.max, min), Math.max(min, view.scale));
+	// Not through zoomAt, whose range this minimum may exceed on a screen wider than the world.
+	const ratio = scale / view.scale;
+	const zoomed = {
+		x: viewport.width / 2 - (viewport.width / 2 - view.x) * ratio,
+		y: viewport.height / 2 - (viewport.height / 2 - view.y) * ratio,
+	};
+	return {
+		scale,
+		x: clampTo(zoomed.x, viewport.width - (world.x + world.width) * scale, -world.x * scale),
+		y: clampTo(zoomed.y, viewport.height - (world.y + world.height) * scale, -world.y * scale),
+	};
+}
+
+function clampTo(value: number, min: number, max: number): number {
+	return Math.min(max, Math.max(min, value));
 }
 
 export function toTransform(view: View): string {

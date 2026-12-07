@@ -7,7 +7,7 @@ import { createSim, currentContent } from "@sunny-pastures/sim";
 import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize, type Lot } from "../lots";
 
-// #699: a lot's sprite is a square over a tile half as tall, so it reaches over the lots behind it.
+// #699: a lot's sprite is a square over a shorter tile, so it reaches over the lots behind it.
 // jsdom has no layout, so these tests hit-test the map the way a browser would from what it
 // renders: every element that takes pointer events, with its box from its inline styles, the
 // topmost (by the lot's z-index) containing the point winning.
@@ -77,10 +77,10 @@ function isInDiamond(box: Box, point: { x: number; y: number }): boolean {
 	return dx + dy <= 1;
 }
 
-/** The middle of the lot's tile: the middle of its sprite's square, where the tile is drawn. */
+/** The middle of the lot's tile: `lotPosition` is the top left of the tile's box. */
 function findTileCentre(lot: Lot): { x: number; y: number } {
 	const { x, y } = lotPosition(lot);
-	return { x: x + tileSize.width / 2, y: y + tileSize.width / 2 };
+	return { x: x + tileSize.width / 2, y: y + tileSize.height / 2 };
 }
 
 function hitTest(map: HTMLElement, point: { x: number; y: number }): HTMLElement {
