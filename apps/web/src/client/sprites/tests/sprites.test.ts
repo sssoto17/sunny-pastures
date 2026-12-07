@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type Content } from "@sunny-pastures/sim";
 
-import { spriteManifest, spriteUrl } from "../index";
+import { spriteManifest, spriteUrl, type SpriteId } from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
 const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
@@ -47,7 +47,8 @@ describe("the sprite manifest", () => {
 	});
 
 	it("names a placeholder file that exists, with a title, for every entry", () => {
-		for (const file of Object.values(spriteManifest)) {
+		for (const name of Object.values(spriteManifest)) {
+			const file = `${name}.svg`;
 			const url = new URL(file, placeholderDir);
 			expect(existsSync(url), file).toBe(true);
 			expect(readFileSync(url, "utf8"), file).toMatch(/<title>[^<]+<\/title>/);
@@ -78,22 +79,34 @@ describe("the sprite manifest", () => {
 		}
 	});
 
+	it("names each file without an extension, which the source decides (#943)", () => {
+		for (const name of Object.values(spriteManifest)) {
+			expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+		}
+	});
+
 	it("gives each entry its own file", () => {
 		const files = Object.values(spriteManifest);
 		expect(new Set(files).size).toBe(files.length);
 	});
 
-	it("serves the placeholder when the art base URL is unset or empty", () => {
-		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", undefined);
-		expect(spriteUrl("wheat")).toBe("/sprites/placeholder/wheat.svg");
-		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
-		expect(spriteUrl("wheat")).toBe("/sprites/placeholder/wheat.svg");
+	it("serves the placeholder SVG for every sprite when the art base URL is unset or empty", () => {
+		for (const base of [undefined, ""]) {
+			vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+			expect(spriteUrl("wheat")).toBe("/sprites/placeholder/wheat.svg");
+			for (const [id, name] of Object.entries(spriteManifest)) {
+				expect(spriteUrl(id as SpriteId)).toBe(`/sprites/placeholder/${name}.svg`);
+			}
+		}
 	});
 
-	it("serves from the art base URL when it is set, with or without a trailing slash", () => {
+	it("serves the real PNG for every sprite from the art base URL, with or without a trailing slash", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
-		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.svg");
+		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
+		for (const [id, name] of Object.entries(spriteManifest)) {
+			expect(spriteUrl(id as SpriteId)).toBe(`https://art.example.test/sprites/${name}.png`);
+		}
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites/");
-		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.svg");
+		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
 	});
 });

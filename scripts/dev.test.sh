@@ -5,7 +5,10 @@
 # of a fixture .env with dummy values, plus the stack's URL and publishable key under the
 # NEXT_PUBLIC_* names the browser reads, and no value appears in the script's output or in any
 # command's arguments. `supabase` and `psql` are fakes too, for the stack check (#895): a stopped
-# stack or a DATABASE_URL that can't sign in names the step to run and starts nothing.
+# stack or a DATABASE_URL that can't sign in names the step to run and starts nothing. The local art
+# server (#943) runs for real: `python3` is a wrapper that records its arguments and runs the real
+# one, on a free port, over a throwaway folder holding a text file named like a sprite (never art),
+# and the fake pnpm fetches that file from NEXT_PUBLIC_ART_BASE_URL, as the browser would.
 # Run: bash scripts/dev.test.sh
 set -uo pipefail
 
@@ -13,9 +16,14 @@ script="$(cd "$(dirname "$0")/.." && pwd)/scripts/dev.sh"
 pass=0
 fail=0
 
+real_python=$(command -v python3) || {
+  echo "dev.test: needs python3, as LOCAL_ART_DIR does" >&2
+  exit 1
+}
 work=$(mktemp -d "${TMPDIR:-/tmp}/dev-test.XXXXXX")
-trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin" "$work/repo"
+blocker=
+trap '[[ -n $blocker ]] && kill "$blocker" 2>/dev/null; rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/repo" "$work/art"
 
 cat >"$work/bin/pnpm" <<'FAKE'
 #!/usr/bin/env bash
@@ -24,10 +32,26 @@ printf '%s\n' "$*" >"$dir/pnpm-args"
 for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY DATABASE_URL SUPABASE_URL SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_ART_BASE_URL; do
   printf '%s=%s\n' "$name" "${!name-<unset>}"
 done >"$dir/pnpm-env"
+# The art server, as the browser would ask it: the status line and the body of one sprite's file.
+if [[ ${NEXT_PUBLIC_ART_BASE_URL-} =~ ^http://127\.0\.0\.1:([0-9]+)$ ]] &&
+  exec 3<>"/dev/tcp/127.0.0.1/${BASH_REMATCH[1]}"; then
+  printf 'GET /wheat.png HTTP/1.0\r\n\r\n' >&3
+  tr -d '\r' <&3 >"$dir/pnpm-art"
+  exec 3<&-
+fi
+# `pnpm dev` stopped by a signal (Ctrl+C, a closed terminal): dev.sh is this process's parent,
+# unless it exec'd pnpm, when the parent is the suite itself and must not be signalled.
+if [[ -f $dir/signal-dev ]]; then
+  ps -o args= -p "$PPID" | grep -q 'dev\.sh' && kill -TERM "$PPID" && touch "$dir/signal-sent"
+  exit 0
+fi
 if [[ -f $dir/fail-dev ]]; then
   exit 3
 fi
 FAKE
+# The art server's python3: records its arguments, then runs the real one.
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >"$(dirname "$0")/../python-args"\nexec %q "$@"\n' \
+  "$real_python" >"$work/bin/python3"
 # The stack check (`supabase/db.sh check`, #895): supabase status fails when $work/stack-stopped
 # exists; psql fails, as a wrong password does, when $work/fail-psql exists.
 cat >"$work/bin/supabase" <<'FAKE'
@@ -44,7 +68,7 @@ if [[ -f $dir/fail-psql ]]; then
   exit 2
 fi
 FAKE
-chmod +x "$work/bin/pnpm" "$work/bin/supabase" "$work/bin/psql"
+chmod +x "$work/bin/pnpm" "$work/bin/supabase" "$work/bin/psql" "$work/bin/python3"
 export PATH="$work/bin:$PATH"
 
 check() {
@@ -66,7 +90,7 @@ next_pub=$(dummy_publishable bakedummy)
 db=postgresql://game_api:dummypw0123@127.0.0.1:55322/postgres
 
 run_dev() {
-  rm -f "$work/pnpm-args" "$work/pnpm-env"
+  rm -f "$work/pnpm-args" "$work/pnpm-env" "$work/pnpm-art" "$work/python-args"
   (cd "$work/repo" && bash "$script") >"$work/out" 2>&1
   status=$?
 }
@@ -150,6 +174,86 @@ printf 'SUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n' "$url" "$pub" >"$work/re
 run_dev
 check "with no game_api DATABASE_URL in .env, names pnpm db:env and starts nothing" \
   "$([[ $status -ne 0 && ! -f $work/pnpm-args ]] && grep -q 'pnpm db:env' "$work/out" && echo ok)"
+
+# --- the local art folder (#943) ----------------------------------------------------------------
+# A free port on the loopback, so the suite never meets a dev server's art server on its default.
+free_port() {
+  "$real_python" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
+}
+# Something answers on 127.0.0.1:$1.
+listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+art=$work/art
+port=$(free_port)
+printf 'a text file named like a sprite, not art\n' >"$art/wheat.png"
+base="DATABASE_URL=$db"$'\n'"SUPABASE_URL=$url"$'\n'"SUPABASE_PUBLISHABLE_KEY=$pub"
+
+# Not configured: the checks above ran without LOCAL_ART_DIR; this one keeps .env.example's placeholder.
+printf '%s\nLOCAL_ART_DIR=</path/to/exported/sprites>\n' "$base" >"$work/repo/.env"
+run_dev
+check "without LOCAL_ART_DIR, starts no art server and leaves the placeholders" \
+  "$([[ $status -eq 0 && ! -f $work/python-args ]] && got NEXT_PUBLIC_ART_BASE_URL '<unset>' && ! grep -qi 'art server' "$work/out" && echo ok)"
+
+printf '%s\nLOCAL_ART_DIR=%s\nLOCAL_ART_PORT=%s\n' "$base" "$art" "$port" >"$work/repo/.env"
+run_dev
+check "with LOCAL_ART_DIR, the dev server gets the art server's URL as NEXT_PUBLIC_ART_BASE_URL" \
+  "$([[ $status -eq 0 ]] && got NEXT_PUBLIC_ART_BASE_URL "http://127.0.0.1:$port" && echo ok)"
+check "the art server serves the folder's files while the dev server runs" \
+  "$(grep -qx 'HTTP/1.0 200 OK' "$work/pnpm-art" && grep -qx 'a text file named like a sprite, not art' "$work/pnpm-art" && echo ok)"
+check "the art server is python3's http.server, bound to 127.0.0.1, with the folder out of its arguments" \
+  "$(grep -qx -- "-m http.server --bind 127.0.0.1 $port" "$work/python-args" && ! grep -qF "$art" "$work/python-args" && echo ok)"
+check "stops the art server when pnpm dev exits" "$(! listening "$port" && echo ok)"
+check "names the art server's address, but not the folder or any other value" \
+  "$(grep -q "LOCAL_ART_DIR on http://127.0.0.1:$port" "$work/out" && hidden "$art" "$db" "$url" "$pub" && echo ok)"
+
+printf '%s\nLOCAL_ART_DIR=~/art\nLOCAL_ART_PORT=0%s\n' "$base" "$port" >"$work/repo/.env"
+HOME=$work run_dev
+check "reads a LOCAL_ART_DIR under ~ and a port with a leading zero" \
+  "$([[ $status -eq 0 ]] && grep -qx 'HTTP/1.0 200 OK' "$work/pnpm-art" && ! listening "$port" && echo ok)"
+
+printf '%s\nNEXT_PUBLIC_ART_BASE_URL=https://bucket.invalid/art\nLOCAL_ART_DIR=%s\nLOCAL_ART_PORT=%s\n' "$base" "$art" "$port" >"$work/repo/.env"
+run_dev
+check "the local folder wins over a NEXT_PUBLIC_ART_BASE_URL in .env, and says so" \
+  "$(got NEXT_PUBLIC_ART_BASE_URL "http://127.0.0.1:$port" && grep -q 'in place of .env.s NEXT_PUBLIC_ART_BASE_URL' "$work/out" && hidden https://bucket.invalid/art && echo ok)"
+
+printf '%s\nLOCAL_ART_DIR=%s\nLOCAL_ART_PORT=%s\n' "$base" "$art" "$port" >"$work/repo/.env"
+touch "$work/fail-dev"
+run_dev
+rm -f "$work/fail-dev"
+check "exits with the dev server's failure, and stops the art server" \
+  "$([[ $status -eq 3 ]] && ! listening "$port" && echo ok)"
+
+touch "$work/signal-dev"
+rm -f "$work/signal-sent"
+run_dev
+rm -f "$work/signal-dev"
+check "stops the art server when pnpm dev is stopped by a signal, exiting as the signal says" \
+  "$([[ -f $work/signal-sent && $status -eq 143 && -f $work/python-args ]] && ! listening "$port" && echo ok)"
+
+printf '%s\nLOCAL_ART_DIR=%s\nLOCAL_ART_PORT=%s\n' "$base" "$work/no-such-folder" "$port" >"$work/repo/.env"
+run_dev
+check "with a LOCAL_ART_DIR that names no folder, fails and starts nothing" \
+  "$([[ $status -ne 0 && ! -f $work/pnpm-args && ! -f $work/python-args ]] && echo ok)"
+check "names LOCAL_ART_DIR, but not the path" \
+  "$(grep -q 'LOCAL_ART_DIR' "$work/out" && hidden "$work/no-such-folder" && echo ok)"
+
+# Something else on the port: a server of the suite's own, stopped by the EXIT trap if a check fails.
+"$real_python" -m http.server --bind 127.0.0.1 "$port" >/dev/null 2>&1 &
+blocker=$!
+for _ in {1..50}; do listening "$port" && break; sleep 0.1; done
+printf '%s\nLOCAL_ART_DIR=%s\nLOCAL_ART_PORT=%s\n' "$base" "$art" "$port" >"$work/repo/.env"
+run_dev
+check "with the art port in use, fails before the dev server starts, naming the port and LOCAL_ART_PORT" \
+  "$([[ $status -ne 0 && ! -f $work/pnpm-args && ! -f $work/python-args ]] && grep -q "port $port" "$work/out" && grep -q 'LOCAL_ART_PORT' "$work/out" && echo ok)"
+check "leaves the port's own server running" "$(listening "$port" && echo ok)"
+kill "$blocker" 2>/dev/null
+wait "$blocker" 2>/dev/null
+blocker=
+
+printf '%s\nLOCAL_ART_DIR=%s\nLOCAL_ART_PORT=not-a-port\n' "$base" "$art" >"$work/repo/.env"
+run_dev
+check "with a LOCAL_ART_PORT that isn't a port number, fails and starts nothing" \
+  "$([[ $status -ne 0 && ! -f $work/pnpm-args && ! -f $work/python-args ]] && grep -q 'LOCAL_ART_PORT' "$work/out" && echo ok)"
 
 echo "dev: $pass passed, $fail failed"
 ((fail == 0))
