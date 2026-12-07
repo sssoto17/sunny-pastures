@@ -15,6 +15,15 @@
 # it logs no variable's value. Rejected: a `$VAR` line in apps/web/.env.local, which @next/env
 # expands before the root .env is loaded (#880), and loading the root .env from a next.config,
 # which would reach `next build` and `next start` too.
+#
+# The local art (#943): the purchased sprites may not enter this public repo (#653, licence), so
+# with LOCAL_ART_DIR set in .env to a folder outside it, this also serves that folder with
+# `python3 -m http.server` (standard library, no dependency) on 127.0.0.1, port 3100 or
+# LOCAL_ART_PORT, and hands the dev server its URL as NEXT_PUBLIC_ART_BASE_URL, in place of any in
+# .env. The server runs in the folder, so the path stays out of its arguments, and a trap stops it
+# when `pnpm dev` exits, however it exits. Without LOCAL_ART_DIR, nothing here changes: the dev
+# server is exec'd as before, on the placeholders. Rejected: `npx serve` or another package (a
+# dependency for a dev-only convenience), and next's own public/ folder (inside the repo).
 # Tests: scripts/dev.test.sh
 set -uo pipefail
 
@@ -48,5 +57,55 @@ done < <(env_names)
 export NEXT_PUBLIC_SUPABASE_URL=${url_entry#*$'\t'}
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${key_entry#*$'\t'}
 
-echo "Starting the dev server with the variables in .env: NEXT_PUBLIC_SUPABASE_URL from ${url_entry%%$'\t'*}, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY from ${key_entry%%$'\t'*}. Open http://localhost:3000."
-exec pnpm --filter @sunny-pastures/web dev
+starting="Starting the dev server with the variables in .env: NEXT_PUBLIC_SUPABASE_URL from ${url_entry%%$'\t'*}, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY from ${key_entry%%$'\t'*}. Open http://localhost:3000."
+
+if [[ -z $(read_env LOCAL_ART_DIR) ]]; then
+  echo "$starting"
+  exec pnpm --filter @sunny-pastures/web dev
+fi
+
+# --- the local art folder (#943) ----------------------------------------------------------------
+art_port=${LOCAL_ART_PORT:-3100}
+art_dir=${LOCAL_ART_DIR/#\~/$HOME}
+[[ -d $art_dir ]] || fail "LOCAL_ART_DIR in .env names no folder; point it at the exported sprites, outside the repo, or empty it to use the placeholders."
+[[ $art_port =~ ^0*[0-9]{1,5}$ ]] && ((10#$art_port > 0 && 10#$art_port < 65536)) ||
+  fail "LOCAL_ART_PORT in .env isn't a port number; set it to a free port, or remove it for 3100."
+art_port=$((10#$art_port))
+command -v python3 >/dev/null || fail "LOCAL_ART_DIR needs python3 to serve the art; install it, or empty LOCAL_ART_DIR to use the placeholders."
+# Something already answers there, perhaps the art server of a `pnpm dev` in another terminal.
+if (exec 3<>"/dev/tcp/127.0.0.1/$art_port") 2>/dev/null; then
+  fail "port $art_port on 127.0.0.1 is in use, so the art server can't start; stop what holds it, or set LOCAL_ART_PORT in .env to a free port."
+fi
+
+art_log=$(mktemp "${TMPDIR:-/tmp}/dev-art.XXXXXX")
+(cd "$art_dir" && exec python3 -m http.server --bind 127.0.0.1 "$art_port") >"$art_log" 2>&1 &
+art_pid=$!
+stop_art() {
+  kill "$art_pid" 2>/dev/null
+  wait "$art_pid" 2>/dev/null
+  rm -f "$art_log"
+}
+trap stop_art EXIT
+# A signal ends the script through exit, so the EXIT trap runs; bash runs these once `pnpm`, in the
+# foreground, has exited.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+for _ in {1..50}; do
+  kill -0 "$art_pid" 2>/dev/null ||
+    fail "the art server stopped as it started: $(tail -n 1 "$art_log")"
+  (exec 3<>"/dev/tcp/127.0.0.1/$art_port") 2>/dev/null && break
+  sleep 0.1
+done
+(exec 3<>"/dev/tcp/127.0.0.1/$art_port") 2>/dev/null ||
+  fail "the art server didn't answer on 127.0.0.1 port $art_port within 5 seconds."
+
+old_art=
+[[ -n $(read_env NEXT_PUBLIC_ART_BASE_URL) ]] && old_art=", in place of .env's NEXT_PUBLIC_ART_BASE_URL"
+export NEXT_PUBLIC_ART_BASE_URL="http://127.0.0.1:$art_port"
+
+echo "$starting"
+echo "Serving LOCAL_ART_DIR on http://127.0.0.1:$art_port as NEXT_PUBLIC_ART_BASE_URL$old_art; it stops with the dev server."
+pnpm --filter @sunny-pastures/web dev
+exit $?
