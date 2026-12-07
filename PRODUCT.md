@@ -26,9 +26,9 @@ the next things going, without feeling rushed or punished for having been gone.
 
 ## Positioning
 
-Calm, no-pressure play: a board game on a kitchen table. Nothing punishes the player for being away
-or for being slow. There are no timers that fail them, and coming back opens the farm, not a pop-up:
-attention cues on the map show what is ready.
+Calm, no-pressure play: a farm field that runs past the screen. Nothing punishes the player for
+being away or for being slow. There are no timers that fail them, and coming back opens the farm,
+not a pop-up: attention cues on the map show what is ready.
 
 ## Operating Context
 
