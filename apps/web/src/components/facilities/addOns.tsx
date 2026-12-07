@@ -3,23 +3,17 @@ import { useId } from "react";
 import { currentContent, type AddOn } from "@sunny-pastures/sim";
 
 import { Badge, Button } from "@/components/ui";
-import { findUnlockLevel } from "@/components/unlocks";
+import { findUnlockLevel, nameAddOn } from "@/components/unlocks";
 
 /**
- * What each add-on is called and does, in the glossary's words ("Loop", "Collector"). Content holds
- * only an add-on's price and the Level row that unlocks it, so the client words these; every number
- * stays content's (MUST-12).
+ * What each add-on does, in the glossary's words ("Loop", "Collector"). Content holds only an
+ * add-on's price and the Level row that unlocks it, so this is copy; every number stays content's
+ * (MUST-12).
  */
-const addOnTexts = {
-	loop: {
-		name: "Loop",
-		does: "Starts the last recipe again while a queue slot is free and its inputs are in storage.",
-	},
-	collector: {
-		name: "Collector",
-		does: "Moves finished goods into storage, so they need no Collect.",
-	},
-} as const satisfies Record<AddOn, { readonly name: string; readonly does: string }>;
+const addOnEffects = {
+	loop: "Starts the facility's last recipe again whenever its inputs are in storage.",
+	collector: "Moves finished goods from the facility into storage.",
+} as const satisfies Record<AddOn, string>;
 
 export interface FacilityAddOnSectionProps {
 	/** Which add-ons the facility has, from its `OwnedFacility`. */
@@ -80,7 +74,7 @@ interface AddOnRowProps {
 /** One add-on: name, cost and Level, what it does, and "Buy" with the reason it is off, or "Owned". */
 function AddOnRow({ addOn, isOwned, reason, isReconnecting, onBuy }: AddOnRowProps) {
 	const nameId = useId();
-	const { name, does } = addOnTexts[addOn];
+	const name = nameAddOn(addOn);
 	const { price } = currentContent.addOns[addOn];
 	const level = findUnlockLevel((row) => row.addOns.includes(addOn));
 	return (
@@ -92,7 +86,7 @@ function AddOnRow({ addOn, isOwned, reason, isReconnecting, onBuy }: AddOnRowPro
 				<h4 id={nameId} className="text-base">
 					{name}
 				</h4>
-				<p className="text-sm">{does}</p>
+				<p className="text-sm">{addOnEffects[addOn]}</p>
 				<p className="text-sm text-muted tabular-nums">
 					Costs {price.toLocaleString("en")} coins
 					{level === null ? "." : ` and unlocks at Level ${String(level)}.`}
@@ -112,5 +106,5 @@ function AddOnRow({ addOn, isOwned, reason, isReconnecting, onBuy }: AddOnRowPro
 }
 
 function isAddOn(id: string): id is AddOn {
-	return Object.hasOwn(addOnTexts, id);
+	return Object.hasOwn(addOnEffects, id);
 }

@@ -256,10 +256,12 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 
 		const loop = within(addOns).getByRole("listitem", { name: "Loop" });
 		expect(within(loop).getByText("Costs 80 coins and unlocks at Level 5.")).toBeTruthy();
-		expect(within(loop).getByText(/Starts the last recipe again/)).toBeTruthy();
+		expect(within(loop).getByText(/Starts the facility's last recipe again/)).toBeTruthy();
 		const collector = within(addOns).getByRole("listitem", { name: "Collector" });
 		expect(within(collector).getByText("Costs 60 coins and unlocks at Level 4.")).toBeTruthy();
-		expect(within(collector).getByText(/Moves finished goods into storage/)).toBeTruthy();
+		expect(
+			within(collector).getByText(/Moves finished goods from the facility into storage/),
+		).toBeTruthy();
 	});
 
 	it.each([
@@ -317,7 +319,7 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 		expect(within(dialog).queryByRole("button", { name: "Collect" })).toBeNull();
 	});
 
-	it("buys the Loop, which starts the last recipe again in the free slot", async () => {
+	it("buys the Loop, which starts the last recipe again in a free slot and after a Collect", async () => {
 		const user = await renderFarm({ coins: 500 });
 		const dialog = await openDialog(user, "Feed mill");
 		const loop = within(dialog).getByRole("listitem", { name: "Loop" });
@@ -335,5 +337,13 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 
 		expect(within(dialog).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
 		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBe(6);
+
+		// The queue is full, so the Loop waits; a Collect frees a slot and it restarts the recipe.
+		act(() => {
+			vi.advanceTimersByTime(60_000);
+		});
+		await user.click(within(dialog).getByRole("button", { name: "Collect" }));
+		expect(within(dialog).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
+		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBe(4);
 	});
 });
