@@ -1,6 +1,8 @@
 // The sprite manifest (ADR-0010, section 7): every picture the map and the panels draw has an id
 // here, and the id maps to one file name. The same name is the placeholder's file in git and the
-// real sprite's file in the art bucket, so swapping the art needs no code change.
+// real sprite's file in the art bucket, so swapping the art needs no code change. The name carries
+// no extension: the placeholders are SVG and the real art is PNG (#943), so `spriteUrl` adds the
+// one its source serves.
 
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
 export type SpriteId =
@@ -33,47 +35,51 @@ export type SpriteId =
 	| "silo"
 	| "orderBoard";
 
-/** Each sprite's file name, relative to the art base URL or to `/sprites/placeholder/`. */
+/**
+ * Each sprite's file name without its extension, relative to the art base URL (as `<name>.png`) or
+ * to `/sprites/placeholder/` (as `<name>.svg`).
+ */
 export const spriteManifest = {
-	plotEmpty: "plot-empty.svg",
-	plotGrowing: "plot-growing.svg",
-	plotReady: "plot-ready.svg",
-	wheat: "wheat.svg",
-	corn: "corn.svg",
-	strawberries: "strawberries.svg",
-	chickenFeed: "chicken-feed.svg",
-	cowFeed: "cow-feed.svg",
-	egg: "egg.svg",
-	milk: "milk.svg",
-	bread: "bread.svg",
-	cookies: "cookies.svg",
-	cream: "cream.svg",
-	butter: "butter.svg",
-	cheese: "cheese.svg",
-	strawberryCake: "strawberry-cake.svg",
-	chickenPen: "chicken-pen.svg",
-	chicken: "chicken.svg",
-	cowPen: "cow-pen.svg",
-	feedMill: "feed-mill.svg",
-	bakery: "bakery.svg",
-	dairy: "dairy.svg",
-	lotForSale: "lot-for-sale.svg",
-	coins: "coins.svg",
-	xp: "xp.svg",
-	barn: "barn.svg",
-	silo: "silo.svg",
-	orderBoard: "order-board.svg",
-} as const satisfies Record<SpriteId, `${string}.svg`>;
+	plotEmpty: "plot-empty",
+	plotGrowing: "plot-growing",
+	plotReady: "plot-ready",
+	wheat: "wheat",
+	corn: "corn",
+	strawberries: "strawberries",
+	chickenFeed: "chicken-feed",
+	cowFeed: "cow-feed",
+	egg: "egg",
+	milk: "milk",
+	bread: "bread",
+	cookies: "cookies",
+	cream: "cream",
+	butter: "butter",
+	cheese: "cheese",
+	strawberryCake: "strawberry-cake",
+	chickenPen: "chicken-pen",
+	chicken: "chicken",
+	cowPen: "cow-pen",
+	feedMill: "feed-mill",
+	bakery: "bakery",
+	dairy: "dairy",
+	lotForSale: "lot-for-sale",
+	coins: "coins",
+	xp: "xp",
+	barn: "barn",
+	silo: "silo",
+	orderBoard: "order-board",
+} as const satisfies Record<SpriteId, string>;
 
 /**
- * Where a sprite's file is served from: `NEXT_PUBLIC_ART_BASE_URL/<file>` when that variable is set
- * and not empty, else the placeholder committed under `public/sprites/placeholder/`. A trailing
- * slash on the base URL is ignored. Next inlines the variable into the browser bundle at build time.
+ * Where a sprite's file is served from: the real art, `NEXT_PUBLIC_ART_BASE_URL/<name>.png`, when
+ * that variable is set and not empty, else the placeholder SVG committed under
+ * `public/sprites/placeholder/`. A trailing slash on the base URL is ignored. Next inlines the
+ * variable into the browser bundle at build time; `pnpm dev` sets it for a local art folder (#943).
  */
 export function spriteUrl(id: SpriteId): string {
-	const file = spriteManifest[id];
+	const name = spriteManifest[id];
 	const base = process.env["NEXT_PUBLIC_ART_BASE_URL"];
-	if (base === undefined || base === "") return `/sprites/placeholder/${file}`;
+	if (base === undefined || base === "") return `/sprites/placeholder/${name}.svg`;
 
-	return `${base.replace(/\/$/, "")}/${file}`;
+	return `${base.replace(/\/$/, "")}/${name}.png`;
 }
