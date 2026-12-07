@@ -156,6 +156,7 @@ export interface LotLook {
  */
 export function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 	if (lot.kind === "plot") return describePlot(lot, farm, now);
+
 	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9).
 	if (lot.kind === "barn" || lot.kind === "orderStall") {
 		return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, cue: null };

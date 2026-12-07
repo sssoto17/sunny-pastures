@@ -289,7 +289,9 @@ export interface OpenState {
 
 /**
  * The open state a parent `shared`, so two entry points open one dialog (#950: the map's barn and
- * the HUD's Storage), or the component's own when no parent holds it.
+ * the HUD's Storage), or the component's own when no parent holds it. Pattern: a component that is
+ * controlled when given the state and uncontrolled otherwise, as React Aria's own are; rejected: a
+ * store slice for dialog state, which would put UI state beside the farm's.
  */
 export function useOpenState(shared?: OpenState): OpenState {
 	const [isOpen, setIsOpen] = useState(false);
