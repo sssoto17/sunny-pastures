@@ -73,10 +73,11 @@ fi
 # verdict that quotes a test's fake key is still posted. CREDENTIAL is the check the script used to
 # refuse whole verdicts with; REDACT covers every match of it, and runs to the token's end (a
 # private key block to its END line). Both run on the decoded strings, so a JSON escape can't
-# hide a match. Then CREDENTIAL runs again over the raw file, every string and every key: whatever
-# it still finds (a key block with no end, a key name) can't be redacted safely, so nothing is
-# posted. That file is written whole before grep reads it: a pipe into `grep -q` could fail its
-# writer and, under pipefail, read as no match.
+# hide a match. Then CREDENTIAL, plus any END line left over, runs again over the raw file, every
+# string and every key: whatever it still finds (a key block with no end, one whose header holds an
+# END that cut the redaction short, a key name) can't be redacted safely, so nothing is posted.
+# That file is written whole before grep reads it: a pipe into `grep -q` could fail its writer and,
+# under pipefail, read as no match. Any grep status but 1 (no match) refuses, a read error too.
 CREDENTIAL='sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN'
 REDACT='sk-ant-[A-Za-z0-9_-]*|gh[opsu]_[A-Za-z0-9]{20}[A-Za-z0-9]*|github_pat_[A-Za-z0-9_]*|-----BEGIN[\s\S]*?-----END[^\n-]*-*'
 MARK='[redacted]'
@@ -84,7 +85,9 @@ redacted=$(jq --arg re "$REDACT" '[.. | strings | [match($re; "g")] | length] | 
 jq -c --arg re "$REDACT" --arg mark "$MARK" 'walk(if type == "string" then gsub($re; $mark) else . end)' \
   "$v" >"$v.tmp" && mv "$v.tmp" "$v"
 { cat "$v"; echo; jq -r '.. | strings' "$v"; jq -r '.. | objects | keys[]' "$v"; } >"$v.text"
-if grep -qE "$CREDENTIAL" "$v.text"; then
+left=0
+grep -qE "$CREDENTIAL|-----END" "$v.text" || left=$?
+if ((left != 1)); then
   echo "::error::the verdict holds a credential-shaped string it can't redact safely: nothing posted"
   exit 1
 fi

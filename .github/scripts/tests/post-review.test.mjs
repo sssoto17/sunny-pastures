@@ -770,7 +770,7 @@ describe("post-review.sh", () => {
 		});
 
 		it.each(Object.entries(FAKE))(
-			"redacts every %s match the old check refused",
+			"redacts a fake %s value, as every match the old check refused",
 			(_name, value) => {
 				const findings = [{ path: "a.ts", line: 3, body: `quotes ${value} here` }];
 				const r = run(verdict({ summary: `see ${value}`, findings }));
@@ -789,6 +789,21 @@ describe("post-review.sh", () => {
 			expect(r.code).toBe(0);
 			expect(r.calls).toContain("body=[redacted]");
 			expect(r.calls).not.toContain(FAKE.skant);
+		});
+
+		it("redacts an escalation row before the escalated: comment names it", () => {
+			const r = run(verdict({ escalation_rows: [`Security ${FAKE.ghp}`] }));
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("body=escalated: Security [redacted]");
+			expect(r.calls).not.toContain(FAKE.ghp);
+		});
+
+		it("posts nothing when a header's END cuts the redaction short", () => {
+			const summary = `${BEGIN} X${END}-----\nFAKEnotakey\n${END} RSA PRIVATE KEY-----`;
+			const r = run(verdict({ summary }));
+			expect(r.code).toBe(1);
+			expect(r.out).toContain("can't redact safely: nothing posted");
+			expect(r.calls).toBe("");
 		});
 
 		it("adds no line when nothing was redacted", () => {
