@@ -23,8 +23,8 @@ export interface Rules {
 	/** A new farm for `farmId` under the current version, seeded from the id (MUST-10.3; D9). */
 	readonly newFarm: (farmId: string) => FarmState;
 	/**
-	 * Replays a farm's log (ADR-0006, section 5): from `snapshot` (or `newFarm` under the first
-	 * row's version when there is none), each row at its own `at` under its own `rulesVersion`, with
+	 * Replays a farm's log (ADR-0006, section 5): from `snapshot`, filled from its version's content
+	 * (#938), or `newFarm` under the first row's version when there is none, then each row at its own `at` under its own `rulesVersion`, with
 	 * a version upgrade where the version steps up, then a version upgrade to the current version.
 	 * Unadvanced: the farm comes back at the last row's time, or the snapshot's with no row after it
 	 * (ADR-0006, section 4: the handler advances it). Rows at or before the snapshot's seq are

@@ -38,19 +38,27 @@ function keepFirst(content: Content, facilities: number, pens: number): Content 
 	};
 }
 
-const current = (checked: Registry): Content =>
+const getCurrentContent = (checked: Registry): Content =>
 	listVersions(checked).at(-1)?.content ?? checked.first.content;
 
 const cases: readonly (readonly [string, Registry, Content])[] = [
 	// Version 2 before #923: the feed mill and the bakery, and the chicken pen only.
-	["the game's registry, version 2 before #923", registry, keepFirst(current(registry), 2, 1)],
+	[
+		"the game's registry, version 2 before #923",
+		registry,
+		keepFirst(getCurrentContent(registry), 2, 1),
+	],
 	// The tuning before its second feed mill.
-	["a registry with a version upgrade", twoVersions, keepFirst(current(twoVersions), 2, 1)],
+	[
+		"a registry with a version upgrade",
+		twoVersions,
+		keepFirst(getCurrentContent(twoVersions), 2, 1),
+	],
 ];
 
-describe.each(cases)("load under changed content, over %s (#938)", (_name, checked, earlier) => {
+describe.each(cases)("replay under changed content, over %s (#938)", (_name, checked, earlier) => {
 	const versions = createVersions(checked);
-	const content = current(checked);
+	const content = getCurrentContent(checked);
 	const sim = versions.getSim(versions.current);
 	const earlierSim = createSim(earlier);
 
@@ -70,9 +78,9 @@ describe.each(cases)("load under changed content, over %s (#938)", (_name, check
 					...stale,
 					facilities: [
 						...stale.facilities,
-						...unbought(content.facilities.length - stale.facilities.length),
+						...listUnbought(content.facilities.length - stale.facilities.length),
 					],
-					pens: [...stale.pens, ...unbought(content.pens.length - stale.pens.length)],
+					pens: [...stale.pens, ...listUnbought(content.pens.length - stale.pens.length)],
 				};
 				const { live, rows } = continueLive(versions, filled, more);
 				// The snapshot as the store keeps it: through JSON (ADR-0003, plain data).
@@ -100,7 +108,7 @@ describe.each(cases)("load under changed content, over %s (#938)", (_name, check
 });
 
 /** `count` unbought entries (none for a count of 0 or below). */
-function unbought(count: number): null[] {
+function listUnbought(count: number): null[] {
 	return Array.from({ length: Math.max(0, count) }, () => null);
 }
 

@@ -116,7 +116,9 @@ export const registry: Registry = {
 /**
  * The default version upgrade into `content` (section 6): a farm gets the start plots it lacks,
  * empty, and an unbought entry for each facility and pen content added after its own. Nothing else
- * changes, so the version that uses it declares no `changes`. Total: it never throws.
+ * changes, so the version that uses it declares no `changes`. Total: it never throws. Entries
+ * match by position, so content adds facilities and pens only at the end of its lists; `replay`
+ * relies on that too when it fills a snapshot written before an open version's content grew (#938).
  */
 export function fillFromContent(content: Content): (farm: FarmState) => FarmState {
 	return (farm) => ({

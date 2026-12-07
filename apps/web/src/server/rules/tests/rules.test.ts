@@ -142,7 +142,7 @@ describe("replay", () => {
 	});
 });
 
-describe("load of a version 2 farm stored before #923 (#938)", () => {
+describe("replay, as load runs it, of a version 2 farm stored before #923 (#938)", () => {
 	const { replay, sim, newFarm } = createRules(registry);
 	/** Level 4, with coins for both: what the dairy and the cow pen need. */
 	const atLevel4: FarmState = { ...newFarm(farmId), xp: 60, coins: 200 };
