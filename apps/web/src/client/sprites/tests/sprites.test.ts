@@ -80,8 +80,9 @@ describe("the sprite manifest", () => {
 	});
 
 	it("names each file without an extension, which the source decides (#943)", () => {
-		for (const name of Object.values(spriteManifest))
+		for (const name of Object.values(spriteManifest)) {
 			expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+		}
 	});
 
 	it("gives each entry its own file", () => {
@@ -93,16 +94,18 @@ describe("the sprite manifest", () => {
 		for (const base of [undefined, ""]) {
 			vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
 			expect(spriteUrl("wheat")).toBe("/sprites/placeholder/wheat.svg");
-			for (const [id, name] of Object.entries(spriteManifest))
+			for (const [id, name] of Object.entries(spriteManifest)) {
 				expect(spriteUrl(id as SpriteId)).toBe(`/sprites/placeholder/${name}.svg`);
+			}
 		}
 	});
 
 	it("serves the real PNG for every sprite from the art base URL, with or without a trailing slash", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
-		for (const [id, name] of Object.entries(spriteManifest))
+		for (const [id, name] of Object.entries(spriteManifest)) {
 			expect(spriteUrl(id as SpriteId)).toBe(`https://art.example.test/sprites/${name}.png`);
+		}
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites/");
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
 	});
