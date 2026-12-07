@@ -294,9 +294,9 @@ jobs:
       ADMIN: ${{ github.repository_owner }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }} # no auto-merge off it (#404)
       # The hand-off, data from the runner that ran the model. post-review.sh checks every field:
-      # the verdict's whole shape and no credential in it, the head a commit SHA and still the
-      # PR's head, and for a stacked part the base's commit as the gate read it and as the action
-      # restored it, the same 40-hex SHA (#404).
+      # the verdict's whole shape and each credential-shaped string redacted (#655), the head a
+      # commit SHA and still the PR's head, and for a stacked part the base's commit as the gate
+      # read it and as the action restored it, the same 40-hex SHA (#404).
       VERDICT: ${{ needs.review.outputs.verdict }}
       HEAD: ${{ needs.review.outputs.head }}
       BASE: ${{ needs.review.outputs.base }}
