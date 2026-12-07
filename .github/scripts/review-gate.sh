@@ -9,7 +9,8 @@
 # the base claude-code-action restores config from), PR_JSON and REVIEWS (the PR and its reviews as
 # gather writes them: head_sha, base, stack and labels; author, state, body, commit_id), BASE_FILES
 # (read only when the base isn't DEFAULT_BRANCH: the paths the base branch's live tip, from
-# git/ref, changes since DEFAULT_BRANCH, REST compare; #473), GITHUB_OUTPUT. An unreadable file fails the step rather than guess.
+# git/ref, changes since DEFAULT_BRANCH, REST compare; #473), GITHUB_OUTPUT. An unreadable file
+# fails the step rather than guess.
 set -euo pipefail
 : "${EVENT_BASE:?}" # unset is a broken workflow, not a retarget: fail rather than skip every PR
 

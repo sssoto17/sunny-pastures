@@ -961,7 +961,8 @@ Related PRs are always a native GitHub stack, built one way (admin, 16 Nov 2026;
 "Split size"). Before #264, with 1 required approval and the bot withholding its approval on
 escalated PRs, the admin could only bypass one part at a time, and each merge restacked the rest and
 re-ran their checks. That kept ruleset `main` at 0 approvals with last-push approval off (#68) until
-the reviewer App could approve; it now requires 1 approval with code-owner review (#473).
+the reviewer App could approve (checklist step 12); it now requires 1 approval with code-owner
+review.
 
 - **One entry point: `scripts/stack.sh`** (`open`, `add`, `update`, `refresh`, `status`), for local
   and cloud lanes alike. It works over REST (`pulls`, `stacks`, `stacks/<n>/add`) and plain git:
