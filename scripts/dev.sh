@@ -10,9 +10,9 @@
 #
 # Pattern: the same .env reader as build:stack (scripts/lib/stack-env.sh), and the values travel
 # in the environment only, never in a command's arguments, which `ps` shows. This script prints
-# names, never a value (CLAUDE.md, "Never print secret values"). The dev server's own output isn't
-# masked, as build:stack masks the build's: `next dev` needs the terminal (colours, Ctrl+C), and
-# it logs no variable's value. Rejected: a `$VAR` line in apps/web/.env.local, which @next/env
+# names, never a value (CLAUDE.md, "Never print secret values"), except the local art server's
+# address below, which is no secret. The dev server's own output isn't masked, as build:stack masks
+# the build's: `next dev` needs the terminal (colours, Ctrl+C), and it logs no variable's value. Rejected: a `$VAR` line in apps/web/.env.local, which @next/env
 # expands before the root .env is loaded (#880), and loading the root .env from a next.config,
 # which would reach `next build` and `next start` too.
 #
@@ -21,7 +21,7 @@
 # `python3 -m http.server` (standard library, no dependency) on 127.0.0.1, port 3100 or
 # LOCAL_ART_PORT, and hands the dev server its URL as NEXT_PUBLIC_ART_BASE_URL, in place of any in
 # .env. The server runs in the folder, so the path stays out of its arguments, and a trap stops it
-# when `pnpm dev` exits, however it exits. Without LOCAL_ART_DIR, nothing here changes: the dev
+# when `pnpm dev` exits or is stopped by a signal (all but SIGKILL). Without LOCAL_ART_DIR, nothing here changes: the dev
 # server is exec'd as before, on the placeholders. Rejected: `npx serve` or another package (a
 # dependency for a dev-only convenience), and next's own public/ folder (inside the repo).
 # Tests: scripts/dev.test.sh
@@ -65,41 +65,53 @@ if [[ -z $(read_env LOCAL_ART_DIR) ]]; then
 fi
 
 # --- the local art folder (#943) ----------------------------------------------------------------
-art_port=${LOCAL_ART_PORT:-3100}
-art_dir=${LOCAL_ART_DIR/#\~/$HOME}
+# The art server's address is no secret, so this prints its port and URL, and hands the port to
+# http.server as an argument, the only way it takes one; the folder's path stays out of both.
+art_dir=$(read_env LOCAL_ART_DIR)
+art_port=$(read_env LOCAL_ART_PORT)
+art_port=${art_port:-3100}
+[[ $art_dir == "~" || $art_dir == "~/"* ]] && art_dir=$HOME${art_dir#\~}
 [[ -d $art_dir ]] || fail "LOCAL_ART_DIR in .env names no folder; point it at the exported sprites, outside the repo, or empty it to use the placeholders."
 [[ $art_port =~ ^0*[0-9]{1,5}$ ]] && ((10#$art_port > 0 && 10#$art_port < 65536)) ||
-  fail "LOCAL_ART_PORT in .env isn't a port number; set it to a free port, or remove it for 3100."
+  fail "LOCAL_ART_PORT in .env isn't a port number; set it to a free port, or empty it for 3100."
 art_port=$((10#$art_port))
 command -v python3 >/dev/null || fail "LOCAL_ART_DIR needs python3 to serve the art; install it, or empty LOCAL_ART_DIR to use the placeholders."
-# Something already answers there, perhaps the art server of a `pnpm dev` in another terminal.
-if (exec 3<>"/dev/tcp/127.0.0.1/$art_port") 2>/dev/null; then
+
+# Something answers on the art port.
+art_answers() { (exec 3<>"/dev/tcp/127.0.0.1/$art_port") 2>/dev/null; }
+
+# Perhaps the art server of a `pnpm dev` in another terminal.
+art_answers &&
   fail "port $art_port on 127.0.0.1 is in use, so the art server can't start; stop what holds it, or set LOCAL_ART_PORT in .env to a free port."
-fi
 
 art_log=$(mktemp "${TMPDIR:-/tmp}/dev-art.XXXXXX")
-(cd "$art_dir" && exec python3 -m http.server --bind 127.0.0.1 "$art_port") >"$art_log" 2>&1 &
-art_pid=$!
+art_pid=
 stop_art() {
-  kill "$art_pid" 2>/dev/null
-  wait "$art_pid" 2>/dev/null
+  if [[ -n $art_pid ]]; then
+    kill "$art_pid" 2>/dev/null
+    wait "$art_pid" 2>/dev/null
+  fi
   rm -f "$art_log"
 }
+# Set before the server starts, so no signal falls between the two. A signal ends the script
+# through exit, so the EXIT trap runs; bash runs them once `pnpm`, in the foreground, has exited.
+# Only SIGKILL skips them.
 trap stop_art EXIT
-# A signal ends the script through exit, so the EXIT trap runs; bash runs these once `pnpm`, in the
-# foreground, has exited.
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+(cd "$art_dir" && exec python3 -m http.server --bind 127.0.0.1 "$art_port") >"$art_log" 2>&1 &
+art_pid=$!
 
 for _ in {1..50}; do
   kill -0 "$art_pid" 2>/dev/null ||
     fail "the art server stopped as it started: $(tail -n 1 "$art_log")"
-  (exec 3<>"/dev/tcp/127.0.0.1/$art_port") 2>/dev/null && break
+  art_answers && break
   sleep 0.1
 done
-(exec 3<>"/dev/tcp/127.0.0.1/$art_port") 2>/dev/null ||
-  fail "the art server didn't answer on 127.0.0.1 port $art_port within 5 seconds."
+# Both: what answers must be this server, not one that took the port between the check and the start.
+art_answers && kill -0 "$art_pid" 2>/dev/null ||
+  fail "the art server didn't start on 127.0.0.1 port $art_port within 5 seconds: $(tail -n 1 "$art_log")"
 
 old_art=
 [[ -n $(read_env NEXT_PUBLIC_ART_BASE_URL) ]] && old_art=", in place of .env's NEXT_PUBLIC_ART_BASE_URL"

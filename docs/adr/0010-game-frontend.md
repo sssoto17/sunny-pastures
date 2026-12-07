@@ -177,8 +177,8 @@ logic, so neither waits for the other.
 and the repo is public.
 
 - A **sprite manifest** (`src/client/sprites/`) maps each content id to a file name. `spriteUrl(id)`
-  returns `NEXT_PUBLIC_ART_BASE_URL/<file>` when that variable is set, and a placeholder from
-  `public/sprites/placeholder/` when it isn't.
+  returns the real sprite, `NEXT_PUBLIC_ART_BASE_URL/<name>.png`, when that variable is set, and the
+  placeholder `public/sprites/placeholder/<name>.svg` when it isn't (#943: the art is PNG).
 - **Placeholders** are simple hand-written SVGs in the palette, committed. CI and the factory always
   run on them, so no ticket waits on the art and no secret enters the build.
 - **The real sprites** are exported by the admin from the packs and uploaded, those files only, to a

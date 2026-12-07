@@ -42,8 +42,8 @@ fi
 # `pnpm dev` stopped by a signal (Ctrl+C, a closed terminal): dev.sh is this process's parent,
 # unless it exec'd pnpm, when the parent is the suite itself and must not be signalled.
 if [[ -f $dir/signal-dev ]]; then
-  ps -o args= -p "$PPID" | grep -q 'dev\.sh' && kill -TERM "$PPID"
-  exit 143
+  ps -o args= -p "$PPID" | grep -q 'dev\.sh' && kill -TERM "$PPID" && touch "$dir/signal-sent"
+  exit 0
 fi
 if [[ -f $dir/fail-dev ]]; then
   exit 3
@@ -224,10 +224,11 @@ check "exits with the dev server's failure, and stops the art server" \
   "$([[ $status -eq 3 ]] && ! listening "$port" && echo ok)"
 
 touch "$work/signal-dev"
+rm -f "$work/signal-sent"
 run_dev
 rm -f "$work/signal-dev"
-check "stops the art server when pnpm dev is stopped by a signal" \
-  "$([[ $status -ne 0 && -f $work/python-args ]] && ! listening "$port" && echo ok)"
+check "stops the art server when pnpm dev is stopped by a signal, exiting as the signal says" \
+  "$([[ -f $work/signal-sent && $status -eq 143 && -f $work/python-args ]] && ! listening "$port" && echo ok)"
 
 printf '%s\nLOCAL_ART_DIR=%s\nLOCAL_ART_PORT=%s\n' "$base" "$work/no-such-folder" "$port" >"$work/repo/.env"
 run_dev
