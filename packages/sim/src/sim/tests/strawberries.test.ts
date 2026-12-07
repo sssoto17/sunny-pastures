@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { v2Content } from "../../content/index.js";
+import { v3Content } from "../../content/index.js";
 import { createSim } from "../../index.js";
 import type { FarmState } from "../../index.js";
 import { applyAllAt } from "./applyAll.js";
 import { expectAccepted } from "./expectAccepted.js";
 
-// Rules version 2's strawberries and strawberry cake (#861), written out rather than read from
+// Rules version 3's strawberries and strawberry cake (#861), written out rather than read from
 // content. Strawberries: seed price 6, 600 s to grow, yield 2 for 3 XP, unlocked at Level 4 (60
 // XP); farm-1's first yield draw has no bonus. Strawberry cake: bakery tier 3 (Level 5, 100 XP),
 // 3 strawberries, 2 eggs and 1 cream make 1 cake in 900 s, 540 s at tier 3's 600 per mille, for 10
 // XP. The board has 9 slots at Level 5 (MUST-04.1).
-const sim = createSim(v2Content);
+const sim = createSim(v3Content);
 const level4 = 60;
 const level5 = 100;
 const growMs = 600_000;
@@ -26,7 +26,7 @@ const buyTier3 = { type: "buyTier", facility: bakery, tier: 3 } as const;
 const startCake = { type: "startJob", facility: bakery, recipe: "strawberryCake" } as const;
 const collect = { type: "collect", facility: bakery } as const;
 
-/** A new version 2 farm with `xp` and `coins`. */
+/** A new version 3 farm with `xp` and `coins`. */
 const farmWith = (xp: number, coins: number): FarmState => ({
 	...sim.newFarm("farm-1"),
 	xp,

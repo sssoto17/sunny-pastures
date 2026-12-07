@@ -451,22 +451,19 @@ export const sliceContent = {
 } as const satisfies Content;
 
 const [level1, level2, level3, level4, level5] = sliceContent.levels;
-const [feedMill, bakery] = sliceContent.facilities;
+const [feedMill, ...facilitiesAfterFeedMill] = sliceContent.facilities;
 const [chickenPen] = sliceContent.pens;
 
 /**
  * Rules version 2's content (ADR-0006, section 2): version 1's (`sliceContent`, frozen since
- * playtest 1 persists farms, #856) with M6's additions. Content changes land here, never in
- * `sliceContent`. Corn and cow feed (#857, the factory's proposal for the admin): corn unlocks at
- * Level 3 with feed mill tier 2, so cow feed's input is producible when the recipe is (R14). Cows
- * and the dairy's cream (#859, the same): both unlock at Level 4, after cow feed, so the cow pen's
- * feed and cream's milk are producible when they are (R14). Butter at dairy tier 2 and cheese at
- * tier 3 (#860, the same): both tiers unlock at Level 5, the Level table's last, after the dairy.
- * The chicken pen's upgrades (#862, the same): trough steps at Levels 3 and 5, animal steps at
- * Levels 4 and 5. Strawberries and strawberry cake (#861, the same): strawberries unlock at Level 4,
- * so they grow before bakery tier 3 makes the cake at Level 5 (R14), and the cake takes a crop, an
- * animal good and a dairy good (MUST-03.6). Levels 4 and 5 give two order slots each, so the board
- * reaches MUST-04.1's 9.
+ * playtest 1 persists farms, #856) with M6's additions. Released before a staging farm acted under
+ * it (#926), so it is frozen too: a tuning adds a new version. Corn and cow feed (#857, the
+ * factory's proposal for the admin): corn unlocks at Level 3 with feed mill tier 2, so cow feed's
+ * input is producible when the recipe is (R14). Cows and the dairy's cream (#859, the same): both
+ * unlock at Level 4, after cow feed, so the cow pen's feed and cream's milk are producible when
+ * they are (R14). Butter at dairy tier 2 and cheese at tier 3 (#860, the same): both tiers unlock at
+ * Level 5, the Level table's last, after the dairy. The chicken pen's upgrades (#862, the same):
+ * trough steps at Levels 3 and 5, animal steps at Levels 4 and 5.
  */
 export const v2Content = {
 	...sliceContent,
@@ -480,14 +477,6 @@ export const v2Content = {
 			bonusYield: 1,
 			xp: 2,
 		},
-		strawberries: {
-			seedPrice: 6,
-			growSeconds: 600,
-			baseYield: 2,
-			bonusPerMille: 100,
-			bonusYield: 1,
-			xp: 3,
-		},
 	},
 	levels: [
 		level1,
@@ -500,17 +489,14 @@ export const v2Content = {
 		},
 		{
 			...level4,
-			crops: ["strawberries"],
 			facilities: [...level4.facilities, "dairy"],
 			pens: [...level4.pens, "cowPen"],
-			orderSlots: 2,
 			orderGoods: [...level4.orderGoods, "milk", "cream"],
 			penUpgrades: [{ pen: "chickenPen", upgrade: "animals", step: 1 }],
 		},
 		{
 			...level5,
 			tiers: [...level5.tiers, { facility: "dairy", tier: 2 }, { facility: "dairy", tier: 3 }],
-			orderSlots: 2,
 			orderGoods: [...level5.orderGoods, "butter", "cheese"],
 			penUpgrades: [
 				{ pen: "chickenPen", upgrade: "trough", step: 2 },
@@ -532,23 +518,7 @@ export const v2Content = {
 				},
 			},
 		},
-		{
-			...bakery,
-			recipes: {
-				...bakery.recipes,
-				strawberryCake: {
-					tier: 3,
-					inputs: [
-						{ good: "strawberries", amount: 3 },
-						{ good: "egg", amount: 2 },
-						{ good: "cream", amount: 1 },
-					],
-					output: { good: "strawberryCake", amount: 1 },
-					seconds: 900,
-					xp: 10,
-				},
-			},
-		},
+		...facilitiesAfterFeedMill,
 		{
 			id: "dairy",
 			price: 80,
@@ -615,12 +585,66 @@ export const v2Content = {
 	],
 } as const satisfies Content;
 
+const [v2Level1, v2Level2, v2Level3, v2Level4, v2Level5] = v2Content.levels;
+const [v2FeedMill, v2Bakery, v2Dairy] = v2Content.facilities;
+
+/**
+ * Rules version 3's content (ADR-0006, section 2): version 2's (`v2Content`, frozen since #926) with
+ * strawberries, strawberry cake and the order slots added. It is open: tunings land here until it
+ * is released, and never in a released version's. Strawberries and strawberry cake (#861, the
+ * factory's proposal for the admin): strawberries unlock at Level 4, so they grow before bakery
+ * tier 3 makes the cake at Level 5 (R14), and the cake takes a crop, an animal good and a dairy
+ * good (MUST-03.6). Levels 4 and 5 give two order slots each, so the board reaches MUST-04.1's 9.
+ */
+export const v3Content = {
+	...v2Content,
+	crops: {
+		...v2Content.crops,
+		strawberries: {
+			seedPrice: 6,
+			growSeconds: 600,
+			baseYield: 2,
+			bonusPerMille: 100,
+			bonusYield: 1,
+			xp: 3,
+		},
+	},
+	levels: [
+		v2Level1,
+		v2Level2,
+		v2Level3,
+		{ ...v2Level4, crops: ["strawberries"], orderSlots: 2 },
+		{ ...v2Level5, orderSlots: 2 },
+	],
+	facilities: [
+		v2FeedMill,
+		{
+			...v2Bakery,
+			recipes: {
+				...v2Bakery.recipes,
+				strawberryCake: {
+					tier: 3,
+					inputs: [
+						{ good: "strawberries", amount: 3 },
+						{ good: "egg", amount: 2 },
+						{ good: "cream", amount: 1 },
+					],
+					output: { good: "strawberryCake", amount: 1 },
+					seconds: 900,
+					xp: 10,
+				},
+			},
+		},
+		v2Dairy,
+	],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 2;
+export const currentRulesVersion = 3;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v2Content;
+export const currentContent = v3Content;

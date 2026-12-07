@@ -8,10 +8,11 @@ import { mapEarliestLevels, readUnlockLevels } from "./routes.js";
 const dairyGoods = ["milk", "cream", "butter", "cheese"] as const;
 
 /**
- * MUST-03.1's nine recipes at their tiers (#861). The slice's (`needs: null`) are always required.
+ * MUST-03.1's eight recipes at their tiers (#861). The slice's (`needs: null`) are always required.
  * A later one is required once content names one of its `needs` goods (`listNamedGoods`): version
- * 1's content, frozen before corn, cows and strawberries (#856), still passes, as the check must on
- * every version (ADR-0006, "Consequences"; #857, #859, #860).
+ * 1's content, frozen before corn and cows (#856), and version 2's, frozen before strawberries
+ * (#926), still pass, as the check must on every version (ADR-0006, "Consequences"; #857, #859,
+ * #860).
  */
 const specRecipes = [
 	{ facility: "feedMill", recipe: "chickenFeed", tier: 1, needs: null },
@@ -86,7 +87,8 @@ export function checkRoutes(content: Content): ContentFailure[] {
 /**
  * R15 (MUST-03.6): every crop and every animal product is an input to some recipe, and strawberry
  * cake needs goods from crops, from animals and from the dairy (#861). Content with no strawberry
- * cake, such as version 1's, has no mix to check; R16 asks for the cake once strawberries are named.
+ * cake, such as versions 1 and 2's, has no mix to check; R16 asks for the cake once strawberries are
+ * named.
  */
 export function checkGoodsUsed(content: Content): ContentFailure[] {
 	const recipes = content.facilities.flatMap((facility) => Object.values(facility.recipes));
@@ -109,11 +111,11 @@ export function checkGoodsUsed(content: Content): ContentFailure[] {
 				],
 	);
 	const dairy = content.facilities.find(({ id }) => id === "dairy")?.recipes ?? {};
-	const dairyGoods = Object.values(dairy).map(({ output }) => output.good);
+	const dairyOutputs = Object.values(dairy).map(({ output }) => output.good);
 	const mixed = content.facilities.flatMap((facility, i) => {
 		const goods = facility.recipes["strawberryCake"]?.inputs.map(({ good }) => good) ?? [];
 		const takesAny = (kind: readonly string[]): boolean => kind.some((g) => goods.includes(g));
-		return goods.length === 0 || [crops, products, dairyGoods].every(takesAny)
+		return goods.length === 0 || [crops, products, dairyOutputs].every(takesAny)
 			? []
 			: [
 					fail(
@@ -128,7 +130,7 @@ export function checkGoodsUsed(content: Content): ContentFailure[] {
 }
 
 /**
- * R16 (MUST-03.1): each facility makes the spec's nine recipes at the spec's tiers: the feed mill
+ * R16 (MUST-03.1): each facility makes the spec's eight recipes at the spec's tiers: the feed mill
  * chicken feed at tier 1 and cow feed at tier 2 once content names cow feed (#857), the bakery
  * bread at tier 1, cookies at tier 2 and strawberry cake at tier 3 once content names strawberries
  * or the cake (#861), and the dairy cream at tier 1, butter at tier 2 and cheese at tier 3 once

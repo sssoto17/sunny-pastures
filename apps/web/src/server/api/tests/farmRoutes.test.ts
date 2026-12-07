@@ -104,9 +104,10 @@ describe("GET /api/farm (getFarm)", () => {
 		expect(await farm.json()).toMatchObject({ error: "busy" });
 		expect(farm.headers.get("Rules-Version")).toBe(String(currentRulesVersion));
 		// Logged once per request: the load's store error, naming the version it doesn't know.
+		const unknown = `rules version ${String(currentRulesVersion + 1)} is unknown here`;
 		expect(logged.map(String)).toEqual([
-			expect.stringContaining("rules version 3 is unknown here"),
-			expect.stringContaining("rules version 3 is unknown here"),
+			expect.stringContaining(unknown),
+			expect.stringContaining(unknown),
 		]);
 	});
 

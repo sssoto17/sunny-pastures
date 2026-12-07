@@ -129,6 +129,17 @@ pnpm test:acceptance   # builds the app and runs the black-box API tests (needs 
 Which checks run at which stage, and what CI adds, is in [`CONSTRAINTS.md`](CONSTRAINTS.md),
 "Stages".
 
+### Editor setup
+
+VS Code offers the
+[Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss)
+extension when you open the repo ([`.vscode/extensions.json`](.vscode/extensions.json)). The
+committed [`.vscode/settings.json`](.vscode/settings.json) lists `tv` in
+`tailwindCSS.classFunctions`, so completions, hover previews and linting work on the classes in
+every string inside a `tv({...})` call (`base`, `slots`, `variants`, `compoundVariants`), as they do
+in `className`. Class strings kept in a constant outside the call get none of it. The extension
+finds the Tailwind v4 entry, `apps/web/src/app/globals.css`, by itself.
+
 ## Repository map
 
 <!-- prettier-ignore -->

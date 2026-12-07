@@ -1,0 +1,129 @@
+// The steered farm (steer.ts) and the steered recording it makes for version 2 (#948): it reaches
+// version 2's features, so the rules-version check replays them.
+import { describe, expect, it } from "vitest";
+
+import { v2Content } from "../../content/index.js";
+import { createSim, stateHash } from "../../index.js";
+import type { Action, Content, FarmState } from "../../index.js";
+import { registry } from "../index.js";
+import { listReplayFaults } from "./check.js";
+import { recordSteered } from "./record.js";
+import { recordings } from "./recordings.js";
+import { steerFarm } from "./steer.js";
+
+/** An accepted action and the farm it was applied to. */
+interface Step {
+	readonly action: Action;
+	readonly before: FarmState;
+}
+
+/** The actions #948 asks version 2's recording to reach, each as a test on one accepted action. */
+const features: readonly (readonly [string, (a: Action, before: FarmState) => boolean])[] = [
+	["plant corn", (a) => a.type === "plant" && a.crop === "corn"],
+	[
+		"harvest corn",
+		(a, before) => {
+			const plot = a.type === "harvest" ? before.plots[a.plot] : undefined;
+			return plot !== undefined && plot.status !== "empty" && plot.crop === "corn";
+		},
+	],
+	["buy the cow pen", (a) => a.type === "buyPen" && a.pen === 1],
+	["feed the cows", (a) => a.type === "feed" && a.pen === 1],
+	["collect the cows' milk", (a) => a.type === "collectProducts" && a.pen === 1],
+	["buy the dairy", (a) => a.type === "buyFacility" && a.facility === 2],
+	["start cream", (a) => a.type === "startJob" && a.recipe === "cream"],
+	["start butter", (a) => a.type === "startJob" && a.recipe === "butter"],
+	["start cheese", (a) => a.type === "startJob" && a.recipe === "cheese"],
+	["start cow feed", (a) => a.type === "startJob" && a.recipe === "cowFeed"],
+	["buy dairy tier 2", (a) => a.type === "buyTier" && a.facility === 2 && a.tier === 2],
+	["buy dairy tier 3", (a) => a.type === "buyTier" && a.facility === 2 && a.tier === 3],
+	["collect", (a) => a.type === "collect"],
+];
+
+/** How many of `steps` buy `type` on the chicken pen, which has two steps of each upgrade. */
+const countBought = (steps: readonly Step[], type: "upgradeTrough" | "addAnimal"): number =>
+	steps.filter(({ action: a }) => a.type === type && a.pen === 0).length;
+
+describe("steerFarm", () => {
+	const { transitions } = steerFarm(createSim(v2Content), v2Content, "steered");
+
+	it.each(features)("reaches version 2's features: %s", (_name, isFeature) => {
+		expect(transitions.some(({ action, before }) => isFeature(action, before))).toBe(true);
+	});
+
+	it("buys both of the chicken pen's trough and animal steps", () => {
+		expect(countBought(transitions, "upgradeTrough")).toBe(2);
+		expect(countBought(transitions, "addAnimal")).toBe(2);
+	});
+
+	it("plays the same farm every time for the same content and farm id", () => {
+		const run = steerFarm(createSim(v2Content), v2Content, "steered");
+
+		expect(run.transitions.map(({ action }) => action)).toEqual(
+			transitions.map(({ action }) => action),
+		);
+		expect(stateHash(steerFarm(createSim(v2Content), v2Content, "steered").final)).toBe(
+			stateHash(run.final),
+		);
+	});
+
+	it("throws at once, naming what it can't reach, for a content whose Levels don't unlock it", () => {
+		// Cheese at a dairy tier no Level unlocks: the farm never collects it.
+		const [feedMill, bakery, dairy] = v2Content.facilities;
+		const cheese = { ...dairy.recipes.cheese, tier: 4 };
+		const unfinishable: Content = {
+			...v2Content,
+			facilities: [feedMill, bakery, { ...dairy, recipes: { ...dairy.recipes, cheese } }],
+		};
+
+		expect(() => steerFarm(createSim(unfinishable), unfinishable, "steered")).toThrow(
+			"The steered farm can't reach collect cheese, which no Level unlocks.",
+		);
+	});
+});
+
+describe("recordSteered", () => {
+	it.each([1, 2])(
+		"records one steered log of version %i that replays to its hashes",
+		(rulesVersion) => {
+			const recording = recordSteered(registry, rulesVersion);
+
+			expect(recording.logs.map(({ farmId }) => farmId)).toEqual([
+				`recorded-v${String(rulesVersion)}-steered`,
+			]);
+			expect(listReplayFaults(registry, recording)).toEqual([]);
+		},
+	);
+});
+
+describe("version 2's steered recording", () => {
+	const steered = recordings.filter(({ logs }) =>
+		logs.some((log) => log.farmId.endsWith("-steered")),
+	);
+	// Its rows applied under version 2's content, so a test can read the farm each one met.
+	const sim = createSim(v2Content);
+	const steps = steered.flatMap(({ logs }) =>
+		logs.flatMap(({ farmId, rows }) => {
+			let farm = sim.newFarm(farmId);
+			return rows.map(({ action, at }): Step => {
+				const before = farm;
+				const result = sim.apply(before, action, at);
+				if (result.ok) farm = result.state;
+				return { action, before };
+			});
+		}),
+	);
+
+	it("is recorded under version 2", () => {
+		expect(steered.map(({ rulesVersion }) => rulesVersion)).toEqual([2]);
+	});
+
+	it.each(features)("reaches %s", (_name, isFeature) => {
+		expect(steps.some(({ action, before }) => isFeature(action, before))).toBe(true);
+	});
+
+	it("reaches both of the chicken pen's trough and animal steps", () => {
+		expect(countBought(steps, "upgradeTrough")).toBe(2);
+		expect(countBought(steps, "addAnimal")).toBe(2);
+	});
+});

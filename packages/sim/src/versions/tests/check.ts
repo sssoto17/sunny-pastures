@@ -109,7 +109,7 @@ export function listBoundaryFaults(
 	const versions = createVersions(registry);
 	const { current } = versions;
 	const old = listRows(log, rulesVersion);
-	const last = versions.replay(log.farmId, [], old);
+	const last = replayOnce(registry, log, () => versions.replay(log.farmId, [], old));
 	const base = versions.upgradeTo(last, current);
 	const continued: LoggedRow[] = [];
 	let farm = base.state;
@@ -221,6 +221,22 @@ function isSame(a: unknown, b: unknown): boolean {
 		// stateHash refuses what isn't plain JSON data, such as undefined or NaN (MUST-10.5).
 		return false;
 	}
+}
+
+/** Each registry's recorded logs replayed once: the property replays one log every run (#948). */
+const replayed = new WeakMap<Registry, WeakMap<RecordedLog, VersionedFarm>>();
+
+/** `replay()`'s farm for `log` under `registry`, computed the first time only: replay is pure. */
+function replayOnce(
+	registry: Registry,
+	log: RecordedLog,
+	replay: () => VersionedFarm,
+): VersionedFarm {
+	const logs = replayed.get(registry) ?? new WeakMap<RecordedLog, VersionedFarm>();
+	replayed.set(registry, logs);
+	const farm = logs.get(log) ?? replay();
+	logs.set(log, farm);
+	return farm;
 }
 
 function listRows(log: RecordedLog, rulesVersion: number): LoggedRow[] {

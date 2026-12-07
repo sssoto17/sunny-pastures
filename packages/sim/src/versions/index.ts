@@ -5,7 +5,7 @@
 // at a time (section 6), Event Sourcing replay with a version step (section 5). Rejected: keeping
 // old sim builds side by side (section 8) and tolerant reading without a version upgrade (section
 // 6).
-import { sliceContent, v2Content } from "../content/index.js";
+import { sliceContent, v2Content, v3Content } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
@@ -99,9 +99,11 @@ export interface Versions {
 
 /**
  * The game's registry. Version 1 is the slice content, released for playtest 1, whose staging farms
- * persist (#856): its hash is recorded here, and its logs by the recording script
- * (`.github/scripts/record-rules-version.mjs`). Version 2 is open: tunings land in its content
- * until it is released, and never in a released version's.
+ * persist (#856). Version 2 adds corn, cows, the dairy and the pen upgrades, released before a
+ * staging farm acted under it (#926). Version 3 adds strawberries and strawberry cake (#861), and
+ * is open: tunings land in its content until it is released. Each released version's hash is
+ * recorded here, and its logs by the recording script (`.github/scripts/record-rules-version.mjs`).
+ * A tuning adds a new version and never edits a released one's content (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -109,7 +111,13 @@ export const registry: Registry = {
 		contentHash: "4977eba6b592efb20578f0f9286925883f874b7bde3e5de241e4649dd5ffcaef",
 	},
 	later: [
-		{ content: v2Content, contentHash: null, upgrade: fillFromContent(v2Content), changes: [] },
+		{
+			content: v2Content,
+			contentHash: "c65f0f3cd0c0589750d21ea7db308b3013ff036344b90194652ed12568fcdf9e",
+			upgrade: fillFromContent(v2Content),
+			changes: [],
+		},
+		{ content: v3Content, contentHash: null, upgrade: fillFromContent(v3Content), changes: [] },
 	],
 };
 

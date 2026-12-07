@@ -17,8 +17,8 @@ describe("R25 orderSlots", () => {
 		expect(listFailures(content)).toEqual([["orderSlots", "levels[4].orderSlots"]]);
 	});
 
-	// Version 2's board reaches the cap (#861): 3 at Level 1, then 1, 1, 2 and 2.
-	it("accepts version 2's slots, summing to 9", () => {
+	// Version 3's board reaches the cap (#861): 3 at Level 1, then 1, 1, 2 and 2.
+	it("accepts version 3's slots, summing to 9", () => {
 		const content = draftSlice();
 
 		expect(content.levels.reduce((sum, { orderSlots }) => sum + orderSlots, 0)).toBe(9);

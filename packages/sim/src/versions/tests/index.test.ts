@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent } from "../../content/index.js";
+import { checkContent, v2Content, v3Content } from "../../content/index.js";
 import {
 	createSim,
 	currentContent,
@@ -27,7 +27,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2] = registry.later;
+	const [v2, v3] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -36,20 +36,21 @@ describe("registry", () => {
 		});
 	});
 
-	it("holds version 2, unreleased, with no change to version 1's facts (#856)", () => {
-		expect(registry.later).toHaveLength(1);
-		expect(v2?.contentHash).toBeNull();
+	it("holds version 2 released, at its recorded hash, with no change to version 1's facts (#926)", () => {
+		expect(v2?.content).toBe(v2Content);
+		expect(v2?.contentHash).toBe(stateHash(v2Content));
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese, the chicken pen's upgrades, strawberries and strawberry cake added (#861)", () => {
-		expect(v2?.content).toBe(currentContent);
-		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn", "strawberries"]);
-		expect(Object.keys(v2?.content.facilities[1]?.recipes ?? {})).toEqual([
-			"bread",
-			"cookies",
-			"strawberryCake",
-		]);
+	it("holds version 3 open, after version 2, with no change to version 2's facts (#861)", () => {
+		expect(registry.later).toHaveLength(2);
+		expect(v3?.content).toBe(v3Content);
+		expect(v3?.contentHash).toBeNull();
+		expect(v3?.changes).toEqual([]);
+	});
+
+	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese and the chicken pen's upgrades added (#862)", () => {
+		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
 		expect(v2?.content.pens.map(({ id }) => id)).toEqual(["chickenPen", "cowPen"]);
 		expect(v2?.content.facilities.map(({ id }) => id)).toEqual(["feedMill", "bakery", "dairy"]);
 		expect(Object.keys(v2?.content.facilities[2]?.recipes ?? {})).toEqual([
@@ -80,6 +81,60 @@ describe("registry", () => {
 		]);
 	});
 
+	it("gives version 3 version 2's content with strawberries, strawberry cake and two order slots at Levels 4 and 5 (#861)", () => {
+		const [, bakery] = v2Content.facilities;
+		const [, cakeBakery] = v3Content.facilities;
+		const { strawberryCake, ...v2Recipes } = cakeBakery.recipes;
+		const { strawberries, ...v2Crops } = v3Content.crops;
+		const withoutAdditions = {
+			...v3Content,
+			crops: v2Crops,
+			levels: v3Content.levels.map((level, i) => ({
+				...level,
+				crops: v2Content.levels[i]?.crops,
+				orderSlots: v2Content.levels[i]?.orderSlots,
+			})),
+			facilities: v3Content.facilities.map((facility, i) =>
+				i === 1 ? { ...facility, recipes: v2Recipes } : facility,
+			),
+		};
+
+		expect(withoutAdditions).toEqual(v2Content);
+		expect(Object.keys(v3Content.crops)).toEqual(["wheat", "corn", "strawberries"]);
+		expect(strawberries).toEqual({
+			seedPrice: 6,
+			growSeconds: 600,
+			baseYield: 2,
+			bonusPerMille: 100,
+			bonusYield: 1,
+			xp: 3,
+		});
+		expect(Object.keys(cakeBakery.recipes)).toEqual([
+			...Object.keys(bakery.recipes),
+			"strawberryCake",
+		]);
+		expect(strawberryCake).toEqual({
+			tier: 3,
+			inputs: [
+				{ good: "strawberries", amount: 3 },
+				{ good: "egg", amount: 2 },
+				{ good: "cream", amount: 1 },
+			],
+			output: { good: "strawberryCake", amount: 1 },
+			seconds: 900,
+			xp: 10,
+		});
+		expect(v3Content.levels.map(({ crops }) => crops)).toEqual([
+			["wheat"],
+			[],
+			["corn"],
+			["strawberries"],
+			[],
+		]);
+		expect(v2Content.levels.map(({ orderSlots }) => orderSlots)).toEqual([3, 1, 1, 1, 1]);
+		expect(v3Content.levels.map(({ orderSlots }) => orderSlots)).toEqual([3, 1, 1, 2, 2]);
+	});
+
 	it("gives version 1 no pen upgrades, as it was played (#856)", () => {
 		expect(sliceContent.levels.some((row) => "penUpgrades" in row)).toBe(false);
 		expect(sliceContent.pens.some((pen) => "upgrades" in pen)).toBe(false);
@@ -92,8 +147,19 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(2);
+		expect(currentRulesVersion).toBe(3);
+		expect(currentContent).toBe(v3Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
+	});
+
+	it("upgrades a version 2 farm to version 3 as it is: version 3 adds no plot, facility or pen (#861)", () => {
+		const versions = createVersions(registry);
+		const farm = applied(versions.getSim(2), versions.getSim(2).newFarm(farmId), plant, 1_000);
+
+		expect(versions.upgradeTo({ state: farm, rulesVersion: 2 }, 3)).toEqual({
+			state: farm,
+			rulesVersion: 3,
+		});
 	});
 
 	it("upgrades a version 1 farm to version 2 with the dairy and the cow pen unbought (#859)", () => {

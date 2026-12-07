@@ -1,4 +1,4 @@
-import { checkContent, v2Content } from "../index.js";
+import { checkContent, v3Content } from "../index.js";
 import type { Content, ContentRule } from "../index.js";
 
 /** Content with every field writable, so a test changes the fewest values that break one rule. */
@@ -9,12 +9,12 @@ export type Draft<T> = T extends readonly (infer U)[]
 		: T;
 
 /**
- * A fresh, writable copy of rules version 2's content, the slice grown by M6 (#857): a JSON copy,
- * since content is plain data. Version 1's is frozen as played (#856), so the check's tests break
- * the content that is still open.
+ * A fresh, writable copy of rules version 3's content, the current one: the slice grown by M6 (#857,
+ * #861), as a JSON copy, since content is plain data. The check's tests break this copy, never a
+ * version's content: versions 1 and 2 are frozen (#856, #926).
  */
 export function draftSlice(): Draft<Content> {
-	return JSON.parse(JSON.stringify(v2Content)) as Draft<Content>;
+	return JSON.parse(JSON.stringify(v3Content)) as Draft<Content>;
 }
 
 /**

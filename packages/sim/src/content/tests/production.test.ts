@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sliceContent } from "../index.js";
+import { sliceContent, v2Content } from "../index.js";
 import {
 	draftSlice,
 	dropPenUpgrades,
@@ -282,7 +282,7 @@ describe("R16 sliceRecipes", () => {
 });
 
 describe("R16 sliceRecipes, the dairy's butter and cheese (#860)", () => {
-	it("accepts version 2's dairy: cream at tier 1, butter at tier 2, cheese at tier 3", () => {
+	it("accepts version 3's dairy: cream at tier 1, butter at tier 2, cheese at tier 3", () => {
 		const dairy = findFacility(draftSlice(), "dairy");
 
 		expect(dairy.tiers).toHaveLength(2);
@@ -331,7 +331,7 @@ describe("R16 sliceRecipes, the dairy's butter and cheese (#860)", () => {
 });
 
 // MUST-03.1's table in full: its eight recipes (the issue's "nine" counts one more than the spec
-// lists), each required in version 2 and each held to its tier.
+// lists), each required in version 3 and each held to its tier.
 describe("R16 sliceRecipes, MUST-03.1's table (#861)", () => {
 	const table = [
 		["feedMill", "chickenFeed", 1],
@@ -344,7 +344,7 @@ describe("R16 sliceRecipes, MUST-03.1's table (#861)", () => {
 		["dairy", "cheese", 3],
 	] as const;
 
-	it.each(table)("rejects version 2 with no %s %s recipe", (facility, recipe) => {
+	it.each(table)("rejects version 3 with no %s %s recipe", (facility, recipe) => {
 		const content = draftSlice();
 		const owner = findFacility(content, facility);
 		owner.recipes = Object.fromEntries(
@@ -358,7 +358,7 @@ describe("R16 sliceRecipes, MUST-03.1's table (#861)", () => {
 		]);
 	});
 
-	it.each(table)("rejects version 2's %s %s off its tier %i", (facility, recipe, tier) => {
+	it.each(table)("rejects version 3's %s %s off its tier %i", (facility, recipe, tier) => {
 		const content = draftSlice();
 		findRecipe(content, facility, recipe).tier = tier === 1 ? 2 : tier - 1;
 		const i = content.facilities.findIndex(({ id }) => id === facility);
@@ -367,6 +367,28 @@ describe("R16 sliceRecipes, MUST-03.1's table (#861)", () => {
 			"sliceRecipes",
 			`facilities[${String(i)}].recipes.${recipe}.tier`,
 		]);
+	});
+});
+
+// R16's second trigger (#861): the cake named with no strawberries crop, here by an order. With
+// "strawberryCake" dropped from the row's `needs`, nothing would ask for the recipe.
+describe("R16 sliceRecipes, strawberry cake named without strawberries (#861)", () => {
+	it("rejects a bakery with no strawberry cake once an order names the cake (MUST-03.1)", () => {
+		const content = draftSlice();
+		delete content.crops["strawberries"];
+		findLevel(content, 4).crops = [];
+		delete findFacility(content, "bakery").recipes["strawberryCake"];
+		content.orderGoods.push({ good: "strawberryCake", min: 1, max: 1, coins: 60, xp: 10 });
+		findLevel(content, 5).orderGoods.push("strawberryCake");
+
+		expect(listFailures(content)).toEqual([
+			["orderGoodProduced", "orderGoods[10].good"],
+			["sliceRecipes", "facilities[1].recipes"],
+		]);
+	});
+
+	it("asks for no cake from version 2's content, which names neither strawberries nor the cake", () => {
+		expect(listFailures(v2Content)).toEqual([]);
 	});
 });
 

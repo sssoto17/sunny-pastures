@@ -77,7 +77,9 @@ tuning after its release adds a new version, and the registry's `contentHash` an
 (section 10) are taken for the content it was released with. Taking them is the admin's step, and it
 belongs before the first farm acts under the version: once one has, the version is released whether
 they are taken or not, and its content is frozen as it stands. When to take that step for version 2,
-ahead of its first farm or at M4's close-out, is the admin's call (#926).
+ahead of its first farm or at M4's close-out, is the admin's call (#926). (Taken 7 Dec 2026, #926:
+version 2 was released at `main`'s content after the admin cleared its staging rows, and the next
+tuning opens version 3.)
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.
@@ -271,6 +273,16 @@ released version it asserts:
 logs with their hashes. After playtest 1, a sample of real logs is added. Their farm ids are
 pseudonymised first; the farm id seeds the PRNG streams (ADR-0003, section 7), so the hashes are
 recorded by replaying the pseudonymised log under its own version.
+
+**Steered logs (#948):** the generator's random runs only reach the early game, so a version's later
+features can go unrecorded. A version may also get a steered log
+(`record-rules-version.mjs <N> steered`, `versions/tests/steer.ts`): one farm played by a greedy
+policy that reads its goals from the version's content (plant each crop, collect each recipe, buy,
+feed and collect from each pen, buy each pen upgrade step) and stops once it has reached them all.
+The real sim applies every action, and the log keeps what it accepted, so the recording is the
+rules' own outcome. Rejected: steering the generator's weights, which still reaches a late farm too
+rarely, and a hand-written script, which a later content change leaves unreachable. A steered log is
+recorded once, like the generated one, and never rewritten.
 
 **Pattern:** golden-file tests (recorded logs and hashes) plus property-based testing (generated
 farms for the version upgrade).

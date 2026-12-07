@@ -6,11 +6,12 @@
 import fc from "fast-check";
 
 import { stateHash } from "../../index.js";
-import type { Action } from "../../index.js";
+import type { Action, Sim } from "../../index.js";
 import { play, timedActions } from "../../state/tests/farms.js";
-import type { TimedAction } from "../../state/tests/farms.js";
-import { createVersions } from "../index.js";
+import type { Run, TimedAction } from "../../state/tests/farms.js";
+import { createVersions, listVersions } from "../index.js";
 import type { Registry } from "../index.js";
+import { steerFarm } from "./steer.js";
 
 /** The logs recorded for one released version. */
 export interface Recording {
@@ -54,17 +55,40 @@ export function recordLogs(
 	const sampled = fc.sample(timedActions, settings).slice(0, runs);
 	const logs = sampled.flatMap((played, i) => {
 		const farmId = `recorded-v${String(rulesVersion)}-${String(i + 1)}`;
-		const { transitions, final } = play(sim, farmId, played);
-		if (transitions.length === 0) return [];
-
-		const rows = transitions.map(({ action, at, after }, j) => ({
-			seq: j + 1,
-			at,
-			action,
-			hash: stateHash(after),
-		}));
-		const to = final.time + offlineMs;
-		return [{ farmId, rows, to, hash: stateHash(sim.advance(final, to)) }];
+		const run = play(sim, farmId, played);
+		return run.transitions.length === 0 ? [] : [buildRecordedLog(sim, farmId, run)];
 	});
 	return { rulesVersion, logs };
+}
+
+/**
+ * Records `rulesVersion`'s steered log (steer.ts; #948): one farm played toward everything its
+ * content makes, so the recording reaches the features the generated runs miss. The same recording
+ * every time for the same content. Throws if the steered farm can't reach them all.
+ */
+export function recordSteered(registry: Registry, rulesVersion: number): Recording {
+	const sim = createVersions(registry).getSim(rulesVersion);
+	const content = listVersions(registry)[rulesVersion - 1]?.content;
+	if (content === undefined) {
+		throw new Error(`The registry has no rules version ${String(rulesVersion)}.`);
+	}
+
+	const farmId = `recorded-v${String(rulesVersion)}-steered`;
+	return { rulesVersion, logs: [buildRecordedLog(sim, farmId, steerFarm(sim, content, farmId))] };
+}
+
+/** A played farm's log: each row with its farm's hash, then the farm a day offline after it. */
+function buildRecordedLog(
+	sim: Sim,
+	farmId: string,
+	{ transitions, final }: Pick<Run, "transitions" | "final">,
+): RecordedLog {
+	const rows = transitions.map(({ action, at, after }, j) => ({
+		seq: j + 1,
+		at,
+		action,
+		hash: stateHash(after),
+	}));
+	const to = final.time + offlineMs;
+	return { farmId, rows, to, hash: stateHash(sim.advance(final, to)) };
 }
