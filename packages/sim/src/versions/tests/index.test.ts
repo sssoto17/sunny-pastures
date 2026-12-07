@@ -81,57 +81,27 @@ describe("registry", () => {
 		]);
 	});
 
+	// The values themselves are written out in sim/tests/strawberries.test.ts.
 	it("gives version 3 version 2's content with strawberries, strawberry cake and two order slots at Levels 4 and 5 (#861)", () => {
-		const [, bakery] = v2Content.facilities;
-		const [, cakeBakery] = v3Content.facilities;
-		const { strawberryCake, ...v2Recipes } = cakeBakery.recipes;
-		const { strawberries, ...v2Crops } = v3Content.crops;
+		const without = (record: object, id: string) =>
+			Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 		const withoutAdditions = {
 			...v3Content,
-			crops: v2Crops,
-			levels: v3Content.levels.map((level, i) => ({
-				...level,
-				crops: v2Content.levels[i]?.crops,
-				orderSlots: v2Content.levels[i]?.orderSlots,
+			crops: without(v3Content.crops, "strawberries"),
+			levels: v3Content.levels.map((level, i) => {
+				const { crops, orderSlots } = v2Content.levels[i] ?? level;
+				return { ...level, crops, orderSlots };
+			}),
+			facilities: v3Content.facilities.map((facility) => ({
+				...facility,
+				recipes: without(facility.recipes, "strawberryCake"),
 			})),
-			facilities: v3Content.facilities.map((facility, i) =>
-				i === 1 ? { ...facility, recipes: v2Recipes } : facility,
-			),
 		};
 
 		expect(withoutAdditions).toEqual(v2Content);
 		expect(Object.keys(v3Content.crops)).toEqual(["wheat", "corn", "strawberries"]);
-		expect(strawberries).toEqual({
-			seedPrice: 6,
-			growSeconds: 600,
-			baseYield: 2,
-			bonusPerMille: 100,
-			bonusYield: 1,
-			xp: 3,
-		});
-		expect(Object.keys(cakeBakery.recipes)).toEqual([
-			...Object.keys(bakery.recipes),
-			"strawberryCake",
-		]);
-		expect(strawberryCake).toEqual({
-			tier: 3,
-			inputs: [
-				{ good: "strawberries", amount: 3 },
-				{ good: "egg", amount: 2 },
-				{ good: "cream", amount: 1 },
-			],
-			output: { good: "strawberryCake", amount: 1 },
-			seconds: 900,
-			xp: 10,
-		});
-		expect(v3Content.levels.map(({ crops }) => crops)).toEqual([
-			["wheat"],
-			[],
-			["corn"],
-			["strawberries"],
-			[],
-		]);
-		expect(v2Content.levels.map(({ orderSlots }) => orderSlots)).toEqual([3, 1, 1, 1, 1]);
+		expect(v3Content.facilities[1].recipes.strawberryCake.tier).toBe(3);
+		expect(v3Content.levels[3].crops).toEqual(["strawberries"]);
 		expect(v3Content.levels.map(({ orderSlots }) => orderSlots)).toEqual([3, 1, 1, 2, 2]);
 	});
 
