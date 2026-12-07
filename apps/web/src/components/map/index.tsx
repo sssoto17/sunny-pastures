@@ -33,7 +33,6 @@ import {
 	toTransform,
 	zoomAt,
 	zoomStep,
-	type Size,
 	type View,
 	type Visible,
 } from "./view";
@@ -99,9 +98,9 @@ export function FarmMap({
 	const container = useRef<HTMLDivElement>(null);
 	const [view, setRawView] = useState<View>({ x: 0, y: 0, scale: 1 });
 	// Every camera move goes through the clamp (#950, decision 2): the gestures, the keys, the
-	// buttons, recentring, bringing a lot into view and a resize.
+	// buttons, recentring, bringing a lot into view, a resize and a change to the HUD's box.
 	const setView = useCallback((update: (view: View) => View) => {
-		setRawView((v) => clampView(update(v), readSize(container.current), world));
+		setRawView((v) => clampView(update(v), readVisible(container.current), world));
 	}, []);
 	const gestures = useGestures(container, setView);
 
@@ -143,17 +142,19 @@ export function FarmMap({
 		};
 	}, [handleRecentre]);
 
-	// A resize changes the smallest scale that still fills the screen, so the view is clamped again.
+	// A resize or a new HUD box changes the part of the map that is visible, so the view is clamped
+	// again: the away summary's banner, say, grows the HUD's box and then frees it (#950).
 	useLayoutEffect(() => {
-		const element = container.current;
-		if (element === null || typeof ResizeObserver !== "function") return;
-
-		const observer = new ResizeObserver(() => {
+		const handleChange = () => {
 			setView((v) => v);
-		});
-		observer.observe(element);
+		};
+		window.addEventListener("hudinset", handleChange);
+		const element = container.current;
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleChange) : null;
+		if (element !== null) observer?.observe(element);
 		return () => {
-			observer.disconnect();
+			window.removeEventListener("hudinset", handleChange);
+			observer?.disconnect();
 		};
 	}, [setView]);
 
@@ -220,12 +221,6 @@ export function FarmMap({
 			</div>
 		</div>
 	);
-}
-
-/** The container's size, in px: the viewport the camera is clamped to; none before layout. */
-function readSize(element: HTMLElement | null): Size {
-	const rect = element?.getBoundingClientRect();
-	return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
 }
 
 /**

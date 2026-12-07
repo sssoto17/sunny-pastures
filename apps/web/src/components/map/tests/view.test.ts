@@ -8,8 +8,8 @@ import {
 	recentre,
 	zoomAt,
 	zoomRange,
-	type Size,
 	type View,
+	type Visible,
 } from "../view";
 import type { Rect } from "../world";
 
@@ -53,22 +53,27 @@ describe("bringIntoView", () => {
 	});
 });
 
-// A world wider than it is tall, as the farm's is (world.test.ts), and a phone, a laptop and a 4K screen.
+// A world wider than it is tall, as the farm's is (world.test.ts), and a phone, a laptop and a 4K
+// screen with nothing over the map.
 const world: Rect = { x: -512, y: -222, width: 1344, height: 777 };
-const phone: Size = { width: 360, height: 640 };
-const laptop: Size = { width: 1280, height: 800 };
-const fourK: Size = { width: 3840, height: 2160 };
+const phone = screen(360, 640);
+const laptop = screen(1280, 800);
+const fourK = screen(3840, 2160);
 
-/** Whether the whole viewport, mapped into the content, lies inside the world. */
-function isInsideWorld(view: View, viewport: Size): boolean {
-	const left = -view.x / view.scale;
-	const top = -view.y / view.scale;
+function screen(width: number, height: number, top = 0): Visible {
+	return { left: 0, top, right: width, bottom: height };
+}
+
+/** Whether the whole visible part, mapped into the content, lies inside the world. */
+function isInsideWorld(view: View, visible: Visible): boolean {
+	const left = (visible.left - view.x) / view.scale;
+	const top = (visible.top - view.y) / view.scale;
 	const tolerance = 1e-6;
 	return (
 		left >= world.x - tolerance &&
 		top >= world.y - tolerance &&
-		left + viewport.width / view.scale <= world.x + world.width + tolerance &&
-		top + viewport.height / view.scale <= world.y + world.height + tolerance
+		left + (visible.right - visible.left) / view.scale <= world.x + world.width + tolerance &&
+		top + (visible.bottom - visible.top) / view.scale <= world.y + world.height + tolerance
 	);
 }
 
@@ -78,8 +83,20 @@ describe("clampView", () => {
 
 		expect(clampView(tiny, phone, world).scale).toBeCloseTo(640 / 777);
 		expect(clampView(tiny, fourK, world).scale).toBeCloseTo(3840 / 1344);
-		expect(clampView(tiny, { width: 10, height: 10 }, world).scale).toBe(zoomRange.min);
+		expect(clampView(tiny, screen(10, 10), world).scale).toBe(zoomRange.min);
 		expect(clampView({ ...tiny, scale: 9 }, laptop, world).scale).toBe(zoomRange.max);
+	});
+
+	it("brings a lot at the world's top edge out from under the HUD's box on a phone", () => {
+		// The lot's tile centre is the world's top margin below its top; the HUD and a banner cover 300 px.
+		const visible = screen(360, 640, 300);
+		const lot = { x: 64, y: 37 };
+		const view = clampView({ x: 0, y: 0, scale: 1 }, visible, world);
+
+		const shown = clampView(bringIntoView(view, lot, visible, 64), visible, world);
+
+		expect(view.y + lot.y * view.scale).toBeLessThan(visible.top);
+		expect(shown.y + lot.y * shown.scale).toBeGreaterThan(visible.top);
 	});
 
 	it.each([
@@ -87,24 +104,28 @@ describe("clampView", () => {
 		["laptop", laptop],
 		["4K", fourK],
 	] as const)(
-		"keeps a %s viewport inside the world through any sequence of moves and resizes",
+		"keeps a %s's visible part inside the world through any sequence of moves and resizes",
 		(_name, start) => {
 			let seed = 950;
 			const next = () => {
 				seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
 				return seed / 2_147_483_648;
 			};
-			const sizes = [start, phone, laptop, fourK, { width: start.height, height: start.width }];
+			const sizes = [
+				start,
+				phone,
+				laptop,
+				fourK,
+				screen(start.bottom, start.right),
+				screen(360, 640, 300),
+			];
 			let viewport = start;
 			let view: View = { x: 0, y: 0, scale: 1 };
 			const moves: (() => View)[] = [
 				() => panBy(view, (next() - 0.5) * 4000, (next() - 0.5) * 4000),
 				() => zoomAt(view, Math.exp((next() - 0.5) * 6), { x: 300, y: 200 }),
-				() => recentre({ x: viewport.width, y: viewport.height }, { x: 160, y: 166 }),
-				() => {
-					const visible = { left: 0, top: 200, right: viewport.width, bottom: viewport.height };
-					return bringIntoView(view, { x: next() * 2000 - 600, y: next() * 900 }, visible, 64);
-				},
+				() => recentre({ x: viewport.right, y: viewport.bottom }, { x: 160, y: 166 }),
+				() => bringIntoView(view, { x: next() * 2000 - 600, y: next() * 900 }, viewport, 64),
 				() => {
 					viewport = sizes[Math.floor(next() * sizes.length)] ?? start;
 					return view;
