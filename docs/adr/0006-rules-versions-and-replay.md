@@ -77,7 +77,9 @@ tuning after its release adds a new version, and the registry's `contentHash` an
 (section 10) are taken for the content it was released with. Taking them is the admin's step, and it
 belongs before the first farm acts under the version: once one has, the version is released whether
 they are taken or not, and its content is frozen as it stands. When to take that step for version 2,
-ahead of its first farm or at M4's close-out, is the admin's call (#926).
+ahead of its first farm or at M4's close-out, is the admin's call (#926). (Taken 7 Dec 2026, #926:
+version 2 was released at `main`'s content after the admin cleared its staging rows, and the next
+tuning opens version 3.)
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.
