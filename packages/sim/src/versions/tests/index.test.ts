@@ -83,18 +83,18 @@ describe("registry", () => {
 
 	// The values themselves are written out in sim/tests/strawberries.test.ts.
 	it("gives version 3 version 2's content with strawberries, strawberry cake and two order slots at Levels 4 and 5 (#861)", () => {
-		const without = (record: object, id: string) =>
+		const omitKey = (record: object, id: string) =>
 			Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 		const withoutAdditions = {
 			...v3Content,
-			crops: without(v3Content.crops, "strawberries"),
+			crops: omitKey(v3Content.crops, "strawberries"),
 			levels: v3Content.levels.map((level, i) => {
 				const { crops, orderSlots } = v2Content.levels[i] ?? level;
 				return { ...level, crops, orderSlots };
 			}),
 			facilities: v3Content.facilities.map((facility) => ({
 				...facility,
-				recipes: without(facility.recipes, "strawberryCake"),
+				recipes: omitKey(facility.recipes, "strawberryCake"),
 			})),
 		};
 

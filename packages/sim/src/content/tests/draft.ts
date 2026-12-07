@@ -83,7 +83,7 @@ export function listFailures(content: Content): readonly (readonly [ContentRule,
 }
 
 function requireFound<T>(value: T | undefined, what: string): T {
-	if (value === undefined) throw new Error(`Version 2's content has no ${what}.`);
+	if (value === undefined) throw new Error(`Version 3's content has no ${what}.`);
 
 	return value;
 }

@@ -111,10 +111,12 @@ export function checkGoodsUsed(content: Content): ContentFailure[] {
 				],
 	);
 	const dairy = content.facilities.find(({ id }) => id === "dairy")?.recipes ?? {};
+	// The dairy's outputs, not `dairyGoods`: milk comes from cows, so it is no dairy good here.
 	const dairyOutputs = Object.values(dairy).map(({ output }) => output.good);
 	const mixed = content.facilities.flatMap((facility, i) => {
 		const goods = facility.recipes["strawberryCake"]?.inputs.map(({ good }) => good) ?? [];
-		const takesAny = (kind: readonly string[]): boolean => kind.some((g) => goods.includes(g));
+		const takesAny = (kind: readonly string[]): boolean =>
+			kind.some((good) => goods.includes(good));
 		return goods.length === 0 || [crops, products, dairyOutputs].every(takesAny)
 			? []
 			: [
