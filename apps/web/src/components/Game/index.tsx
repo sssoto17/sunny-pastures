@@ -31,7 +31,7 @@ export interface GameProps {
 	readonly store?: StoreApi<FarmStore>;
 }
 
-/** The loading and error states sit in the middle of the tablecloth, before the board is laid. */
+/** The loading and error states sit in the middle of the tablecloth, before the field is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
 /**
  * The reconnecting notice: a card in the bottom-left corner, level with the map controls' tray in

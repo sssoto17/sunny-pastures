@@ -19,7 +19,6 @@ import type { Action, FarmState } from "@sunny-pastures/sim";
 import { spriteUrl } from "@/client/sprites";
 import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
-import { FarmBoard } from "./board";
 import { useGestures } from "./gestures";
 import { describeLot, lotDepth, lotPosition, lots, mapCenter, tileSize, type Lot } from "./lots";
 import { LotSale } from "./sale";
@@ -36,16 +35,17 @@ import {
 	type View,
 	type Visible,
 } from "./view";
-import { findWorld } from "./world";
+import { findGroundStyle, findWorld } from "./world";
 
 export { nameLot } from "./lots";
 
 /**
  * The farm map (ADR-0010, "Rendering: DOM map"): one container that fills the viewport, in any
- * orientation, holding every lot as a `Button` placed by its isometric coordinates. The content
- * moves by one CSS transform, so panning and zooming never reflow it, and every move is clamped to
- * the world (#950), so its edge never shows. Pattern: a camera (`View`) over a fixed scene, with
- * the keys, the buttons and the pointer all producing the next `View`.
+ * orientation, holding every lot as a `Button` placed by its isometric coordinates, on a field of
+ * grass that runs past the screen (#950). The content moves by one CSS transform, so panning and
+ * zooming never reflow it, and every move is clamped to the field, so its edge never shows.
+ * Pattern: a camera (`View`) over a fixed scene, with the keys, the buttons and the pointer all
+ * producing the next `View`.
  * Rejected: a canvas, which would need its own hit-testing and accessibility tree.
  */
 export interface FarmMapProps {
@@ -69,9 +69,10 @@ export interface FarmMapProps {
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
-// the page. It fills the screen, so its keyboard focus ring sits inside its edge (#612).
+// the page. It fills the screen, so its keyboard focus ring sits inside its edge (#612). It is
+// grass behind the ground, so nothing but the field shows before the first clamp (#950).
 const containerClass =
-	"fixed inset-0 touch-none overflow-hidden bg-tablecloth outline-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]";
+	"fixed inset-0 touch-none overflow-hidden bg-scene-grass outline-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]";
 
 /** The zoom and recentre buttons, on a linen tray in the bottom corner, clear of the home bar. */
 const controlsClass =
@@ -183,7 +184,7 @@ export function FarmMap({
 			{...gestures}
 		>
 			<div style={{ ...contentStyle, transform: toTransform(view) }}>
-				<FarmBoard />
+				<div aria-hidden data-ground="" style={findGroundStyle(world, spriteUrl("grassTile"))} />
 				{lots.map((lot) => (
 					<LotButton
 						key={`${lot.kind}-${String(lot.index)}`}
