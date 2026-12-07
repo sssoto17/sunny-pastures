@@ -20,7 +20,15 @@ import { isArtSet, spriteUrl } from "@/client/sprites";
 import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
 import { useGestures } from "./gestures";
-import { describeLot, footprintBox, lotDepth, lots, mapCenter, tileSize, type Lot } from "./lots";
+import {
+	describeLot,
+	findFootprintBox,
+	lotDepth,
+	lots,
+	mapCenter,
+	tileSize,
+	type Lot,
+} from "./lots";
 import { LotSale } from "./sale";
 import {
 	bringIntoView,
@@ -115,7 +123,7 @@ export function FarmMap({
 	}, [setView]);
 	const handleLotFocus = useCallback(
 		(lot: Lot) => {
-			const { x, y, width, height } = footprintBox(lot);
+			const { x, y, width, height } = findFootprintBox(lot);
 			const tile = { x: x + width / 2, y: y + height / 2 };
 			const visible = readVisible(container.current);
 			setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
@@ -346,7 +354,7 @@ function LotButton({
 	const handleFocus = (event: FocusEvent) => {
 		if (isFocusVisible(event.target)) onFocusVisible(lot);
 	};
-	const { x, y, width, height } = footprintBox(lot);
+	const { x, y, width, height } = findFootprintBox(lot);
 	const sign = (
 		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
 			<span style={{ position: "relative", display: "block", width, height }}>

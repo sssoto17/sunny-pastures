@@ -3,6 +3,7 @@ import { currentContent, type FarmState } from "@sunny-pastures/sim";
 import type { SpriteId } from "@/client/sprites";
 
 import { nameGood } from "../orderBoard";
+import type { Rect } from "./world";
 
 // The lots (GLOSSARY.md, "Lot"): the fixed places on the farm map, in isometric coordinates. A lot
 // is a place, so the table is data and what stands on it comes from the farm's state.
@@ -93,12 +94,7 @@ export function lotPosition(lot: LotPlace): { x: number; y: number } {
  * The box around the lot's footprint diamond, `128f × 74f` px for footprint `f`: its hit area, and
  * the box its sprite stands on, bottom centre on the footprint's bottom corner (#950, decision 5).
  */
-export function footprintBox(lot: LotFootprint): {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-} {
+export function findFootprintBox(lot: LotFootprint): Rect {
 	return {
 		x: lotPosition({ col: lot.col, row: lot.row + lot.footprint - 1 }).x,
 		y: lotPosition(lot).y,
@@ -117,7 +113,7 @@ export function lotDepth(lot: LotFootprint): number {
 
 /** The middle of the lots' footprints: the point the camera centres on. */
 export function mapCenter(): { x: number; y: number } {
-	const boxes = lots.map(footprintBox);
+	const boxes = lots.map(findFootprintBox);
 	return {
 		x: (Math.min(...boxes.map((b) => b.x)) + Math.max(...boxes.map((b) => b.x + b.width))) / 2,
 		y: (Math.min(...boxes.map((b) => b.y)) + Math.max(...boxes.map((b) => b.y + b.height))) / 2,
