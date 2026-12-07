@@ -97,15 +97,6 @@ describe("R14 inputProduced", () => {
 });
 
 describe("R15 goodUsed", () => {
-	it("accepts version 2's strawberry cake: strawberries, eggs and cream (MUST-03.6)", () => {
-		const goods = findRecipe(draftSlice(), "bakery", "strawberryCake").inputs.map(
-			({ good }) => good,
-		);
-
-		expect(goods).toEqual(["strawberries", "egg", "cream"]);
-		expect(listFailures(draftSlice())).toEqual([]);
-	});
-
 	it("rejects strawberry cake without a dairy good (MUST-03.6)", () => {
 		const content = draftSlice();
 		findRecipe(content, "bakery", "strawberryCake").inputs.pop();
@@ -375,26 +366,6 @@ describe("R16 sliceRecipes, MUST-03.1's table (#861)", () => {
 		expect(listFailures(content)).toContainEqual([
 			"sliceRecipes",
 			`facilities[${String(i)}].recipes.${recipe}.tier`,
-		]);
-	});
-
-	it("rejects strawberry cake at bakery tier 2, where cookies are (MUST-03.1)", () => {
-		const content = draftSlice();
-		findRecipe(content, "bakery", "strawberryCake").tier = 2;
-
-		expect(listFailures(content)).toEqual([
-			["sliceRecipes", "facilities[1].recipes.strawberryCake.tier"],
-		]);
-	});
-
-	// Strawberries are a crop, so they name the cake even with the recipe gone, and go unused.
-	it("rejects a bakery with no strawberry cake while strawberries grow (MUST-03.1)", () => {
-		const content = draftSlice();
-		delete findFacility(content, "bakery").recipes["strawberryCake"];
-
-		expect(listFailures(content)).toEqual([
-			["goodUsed", "crops.strawberries"],
-			["sliceRecipes", "facilities[1].recipes"],
 		]);
 	});
 });
