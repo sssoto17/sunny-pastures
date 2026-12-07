@@ -6,7 +6,7 @@
 import fc from "fast-check";
 import { describe, expect, inject, it, vi } from "vitest";
 
-import { farmId, play, timedActions } from "../../state/tests/farms.js";
+import { farmId, pickFarm, timedActions } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { createVersions, listVersions, registry } from "../index.js";
 import type { Registry } from "../index.js";
@@ -58,9 +58,7 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 				fc.property(farmId, timedActions, fc.nat(), (id, played, pick) => {
 					// One farm of each run, often mid-run with work in flight: every farm of a run took
 					// over the property timeout at 1,000 runs.
-					const { farms } = play(sim, id, played);
-					const farm = farms[pick % farms.length] ?? sim.newFarm(id);
-					expect(listUpgradeFaults(checked, version, farm)).toEqual([]);
+					expect(listUpgradeFaults(checked, version, pickFarm(sim, id, played, pick))).toEqual([]);
 				}),
 				params,
 			);

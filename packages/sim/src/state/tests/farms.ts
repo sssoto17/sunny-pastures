@@ -459,6 +459,17 @@ export function play(sim: Sim, id: string, played: readonly TimedAction[]): Run 
 	return { farms, log, transitions, refusals, final: farm };
 }
 
+/** One farm of a played run, `pick` choosing which: often mid-run, with work in flight. */
+export function pickFarm(
+	sim: Sim,
+	id: string,
+	played: readonly TimedAction[],
+	pick: number,
+): FarmState {
+	const { farms } = play(sim, id, played);
+	return farms[pick % farms.length] ?? sim.newFarm(id);
+}
+
 /** Replays a log from `farm`; throws on a refusal, as ADR-0001's replay does. */
 export function replay(sim: Sim, farm: FarmState, log: readonly LoggedAction[]): FarmState {
 	return log.reduce((current, { action: next, at }) => {
