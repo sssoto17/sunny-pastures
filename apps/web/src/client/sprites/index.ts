@@ -76,8 +76,19 @@ export const spriteManifest = {
  */
 export function spriteUrl(id: SpriteId): string {
 	const name = spriteManifest[id];
-	const base = process.env["NEXT_PUBLIC_ART_BASE_URL"];
-	if (base === undefined || base === "") return `/sprites/placeholder/${name}.svg`;
+	if (!isArtSet()) return `/sprites/placeholder/${name}.svg`;
 
-	return `${base.replace(/\/$/, "")}/${name}.png`;
+	return `${readArtBase().replace(/\/$/, "")}/${name}.png`;
+}
+
+/**
+ * Whether the real art is served: `NEXT_PUBLIC_ART_BASE_URL` is set and not empty. The map draws
+ * real sprites at their natural size × 1/6 and placeholders in a fixed box, so it asks this (#950).
+ */
+export function isArtSet(): boolean {
+	return readArtBase() !== "";
+}
+
+function readArtBase(): string {
+	return process.env["NEXT_PUBLIC_ART_BASE_URL"] ?? "";
 }

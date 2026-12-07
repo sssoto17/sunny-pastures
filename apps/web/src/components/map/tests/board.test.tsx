@@ -31,7 +31,7 @@ describe("the map's ground", () => {
 
 	it("repeats the grass tile placeholder in two layers at the tile's size over the world", () => {
 		const ground = renderGround();
-		const world = findWorld(lots.map((lot) => ({ ...lot, footprint: 1 as const })));
+		const world = findWorld(lots);
 
 		const grass = 'url("/sprites/placeholder/grass-tile.svg")';
 		expect(ground.style.backgroundImage).toBe(`${grass}, ${grass}`);

@@ -16,11 +16,11 @@ import {
 
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
-import { spriteUrl } from "@/client/sprites";
+import { isArtSet, spriteUrl } from "@/client/sprites";
 import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
 import { useGestures } from "./gestures";
-import { describeLot, lotDepth, lotPosition, lots, mapCenter, tileSize, type Lot } from "./lots";
+import { describeLot, footprintBox, lotDepth, lots, mapCenter, tileSize, type Lot } from "./lots";
 import { LotSale } from "./sale";
 import {
 	bringIntoView,
@@ -85,8 +85,7 @@ const contentStyle: CSSProperties = {
 	transformOrigin: "0 0",
 };
 
-// The lots' footprints come with the sprites (#950, part 2); until then each lot covers one tile.
-const world = findWorld(lots.map((lot) => ({ ...lot, footprint: 1 as const })));
+const world = findWorld(lots);
 
 export function FarmMap({
 	farm,
@@ -116,8 +115,8 @@ export function FarmMap({
 	}, [setView]);
 	const handleLotFocus = useCallback(
 		(lot: Lot) => {
-			const { x, y } = lotPosition(lot);
-			const tile = { x: x + tileSize.width / 2, y: y + tileSize.height / 2 };
+			const { x, y, width, height } = footprintBox(lot);
+			const tile = { x: x + width / 2, y: y + height / 2 };
 			const visible = readVisible(container.current);
 			setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
 		},
@@ -282,27 +281,33 @@ function keyToView(key: string): KeyMove | null {
 	}
 }
 
-/** How far a lot's square sprite rises above its tile's box: the square is centred on the tile. */
-const spriteRise = (tileSize.width - tileSize.height) / 2;
-
-/** The sprite's own box, so the hit area is placed against the sprite, not the button's padding. */
-const spriteBoxStyle: CSSProperties = { position: "relative", display: "block" };
-
 /**
- * A lot's hit area (#699): the tile's diamond, in the middle of the sprite's square where the tile
- * is drawn. It sits inside the lot's button, so a press on it presses the button, while the rest
- * of the lot, its sprite included, lets presses through to the lot behind. Diamonds of
- * neighbouring tiles meet edge to edge, so no point on the map belongs to two lots. Rejected:
+ * A lot's hit area (#699; #950, decision 5): its footprint's diamond, which fills the button's box.
+ * It sits inside the lot's button, so a press on it presses the button, while the rest of the lot,
+ * its sprite included, lets presses through to the lot behind; tall art never takes a tap from the
+ * lots behind it. Footprints don't overlap, so no point on the map belongs to two lots. Rejected:
  * `clip-path` on the button itself, which would also clip its focus ring.
  */
-const tileHitStyle: CSSProperties = {
+const footprintHitStyle: CSSProperties = {
 	position: "absolute",
 	left: 0,
-	top: spriteRise,
-	width: tileSize.width,
-	height: tileSize.height,
+	top: 0,
 	clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
 	pointerEvents: "auto",
+};
+
+/**
+ * Real art (#950, decision 4): its natural size × 1/6, with its bottom centre on the footprint's
+ * bottom corner. No `width` or `height`, so the browser supplies the size and no anchor file is
+ * needed; `maxWidth` undoes the reset that would shrink it to the button's box.
+ */
+const artStyle: CSSProperties = {
+	position: "absolute",
+	left: "50%",
+	bottom: 0,
+	maxWidth: "none",
+	transform: "translateX(-50%) scale(calc(1 / 6))",
+	transformOrigin: "bottom center",
 };
 
 interface LotButtonProps {
@@ -341,31 +346,32 @@ function LotButton({
 	const handleFocus = (event: FocusEvent) => {
 		if (isFocusVisible(event.target)) onFocusVisible(lot);
 	};
+	const { x, y, width, height } = footprintBox(lot);
 	const sign = (
 		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
-			<span style={spriteBoxStyle}>
+			<span style={{ position: "relative", display: "block", width, height }}>
 				<img
 					src={spriteUrl(sprite)}
 					alt={name}
-					width={tileSize.width}
-					height={tileSize.width}
 					draggable={false}
-					className="block"
+					// A placeholder keeps a fixed square, as wide as the footprint and centred on it.
+					{...(isArtSet()
+						? { style: artStyle }
+						: { width, height: width, style: { position: "absolute", top: (height - width) / 2 } })}
 				/>
-				<span aria-hidden data-lot-tile="" style={tileHitStyle} />
+				<span aria-hidden data-lot-tile="" style={{ ...footprintHitStyle, width, height }} />
 			</span>
 		</SpriteButton>
 	);
-	const { x, y } = lotPosition(lot);
 	return (
 		<div
 			style={{
 				position: "absolute",
 				left: x,
-				top: y - spriteRise,
-				width: tileSize.width,
+				top: y,
+				width,
 				zIndex: lotDepth(lot),
-				// The sprite's square reaches over the lots behind it, so only the tile takes a press (#699).
+				// The sprite reaches over the lots behind it, so only the footprint takes a press (#699).
 				pointerEvents: "none",
 			}}
 		>
@@ -375,9 +381,9 @@ function LotButton({
 				renderLot(lot, sign)
 			)}
 			{cue !== null && (
-				// Over the middle of the tile, like a flag on the piece, with its words (DESIGN.md, Never
-				// Colour Alone).
-				<span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]">
+				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
+				// Never Colour Alone).
+				<span className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]">
 					<Badge tone="attention">{cue}</Badge>
 				</span>
 			)}

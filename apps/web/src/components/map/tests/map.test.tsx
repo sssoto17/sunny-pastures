@@ -20,6 +20,7 @@ beforeAll(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+	vi.unstubAllEnvs();
 });
 
 function renderMap(state = farm) {
@@ -79,6 +80,34 @@ describe("FarmMap lots", () => {
 		expect(screen.getByRole("button", { name: "Plot 1: empty" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Chicken pen: for sale" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Bakery: for sale" })).toBeTruthy();
+	});
+
+	it("draws a placeholder in a fixed box as wide as the footprint, centred on it", () => {
+		renderMap();
+
+		const plot = screen.getByRole("img", { name: "Plot 1: empty" });
+		expect(plot.getAttribute("src")).toBe("/sprites/placeholder/plot-empty.svg");
+		expect([plot.getAttribute("width"), plot.getAttribute("height")]).toEqual(["128", "128"]);
+		expect(plot.style.top).toBe(`${String((74 - 128) / 2)}px`);
+	});
+
+	it("draws real art at its natural size × 1/6, bottom centre on the footprint's bottom corner", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+
+		const plot = screen.getByRole("img", { name: "Plot 1: empty" });
+		expect(plot.getAttribute("src")).toBe("https://art.example.test/sprites/plot-empty.png");
+		expect(plot.hasAttribute("width") || plot.hasAttribute("height")).toBe(false);
+		const { position, left, bottom, transform, transformOrigin } = plot.style;
+		expect({ position, left, bottom, transformOrigin }).toEqual({
+			position: "absolute",
+			left: "50%",
+			bottom: "0px",
+			transformOrigin: "center bottom",
+		});
+		// jsdom computes the scale's calc(1 / 6) to 6 digits.
+		const [, scale] = /^translateX\(-50%\) scale\(calc\(([\d.]+)\)\)$/.exec(transform) ?? [];
+		expect(Number(scale)).toBeCloseTo(1 / 6, 5);
 	});
 
 	it("stacks lots back to front by their coordinates", () => {
@@ -153,7 +182,7 @@ describe("FarmMap camera", () => {
 	});
 
 	it("zooms out no further than the world filling the screen, and clamps again on a resize", () => {
-		const world = findWorld(lots.map((lot) => ({ ...lot, footprint: 1 as const })));
+		const world = findWorld(lots);
 		const createObserver = vi.fn(function () {
 			return { observe: vi.fn(), disconnect: vi.fn() };
 		});
