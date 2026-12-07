@@ -485,3 +485,22 @@ export function replay(sim: Sim, farm: FarmState, log: readonly LoggedAction[]):
 		return result.state;
 	}, farm);
 }
+
+/**
+ * Every running end time of the farm's plots, jobs and animals: when a plot ripens, a job finishes
+ * or an animal produces. The order board's refills are left out, so a test can find a refill that
+ * falls with another kind's step.
+ */
+export function listEndTimes(farm: FarmState): number[] {
+	return [
+		...farm.plots.flatMap((plot) => (plot.status === "growing" ? [plot.readyAt] : [])),
+		...farm.facilities.flatMap((owned) =>
+			(owned?.jobs ?? []).flatMap((job) => (job.status === "running" ? [job.readyAt] : [])),
+		),
+		...farm.pens.flatMap((pen) =>
+			(pen?.animals ?? []).flatMap((animal) =>
+				animal.status === "producing" ? [animal.readyAt] : [],
+			),
+		),
+	];
+}

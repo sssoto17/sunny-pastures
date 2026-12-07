@@ -8,7 +8,15 @@ import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
 import { createSim, sliceContent, stateHash } from "../../index.js";
 import type { Action, Content, FarmState, Order, OwnedPen, Sim } from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
-import { delay, farmId, play, reachMargin, replay, timedActions } from "../../state/tests/farms.js";
+import {
+	delay,
+	farmId,
+	listEndTimes,
+	play,
+	reachMargin,
+	replay,
+	timedActions,
+} from "../../state/tests/farms.js";
 import type { Transition } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { listDrawFaults } from "./orderTerms.js";
@@ -750,19 +758,6 @@ describe("the generated farms", () => {
 		}
 	});
 });
-
-/** Every running end time of the farm's other kinds: plots ripening, jobs finishing, animals producing. */
-const listEndTimes = (farm: FarmState): number[] => [
-	...farm.plots.flatMap((plot) => (plot.status === "growing" ? [plot.readyAt] : [])),
-	...farm.facilities.flatMap((owned) =>
-		(owned?.jobs ?? []).flatMap((job) => (job.status === "running" ? [job.readyAt] : [])),
-	),
-	...farm.pens.flatMap((pen) =>
-		(pen?.animals ?? []).flatMap((animal) =>
-			animal.status === "producing" ? [animal.readyAt] : [],
-		),
-	),
-];
 
 /**
  * Plays the generated runs over `content` and counts the order board's cases (#87): deliveries,
