@@ -1,12 +1,50 @@
 import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const SCRIPT = new URL("../record-rules-version.mjs", import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL("../record-rules-version.mjs", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const SCRIPT_PATH = relative(ROOT, SCRIPT);
+const REGISTRY = "packages/sim/src/versions/index.ts";
 
-const run = (...args) => {
-	const { status, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
+const run = (...args) => runIn(ROOT, ...args);
+
+function runIn(root, ...args) {
+	const script = join(root, SCRIPT_PATH);
+	const { status, stderr } = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
 	return { code: status, err: stderr };
-};
+}
+
+/**
+ * Runs the script in a throwaway copy of the sim whose current version has no hash, since every
+ * version of the game's registry is released (#926). The script refuses before it writes, and the
+ * copy is removed after.
+ */
+function runUnreleased(...args) {
+	const root = mkdtempSync(join(tmpdir(), "record-rules-version-"));
+	try {
+		for (const path of [SCRIPT_PATH, "packages/sim/package.json", "packages/sim/src"]) {
+			cpSync(join(ROOT, path), join(root, path), { recursive: true });
+		}
+		// The recorder's harness imports fast-check, so the copy reads the sim's own install.
+		symlinkSync(join(ROOT, "packages/sim/node_modules"), join(root, "packages/sim/node_modules"));
+		const registry = readFileSync(join(root, REGISTRY), "utf8");
+		const hashes = [...registry.matchAll(/contentHash: "[0-9a-f]{64}"/g)];
+		const last = hashes.at(-1);
+		if (last === undefined) throw new Error("The registry records no contentHash.");
+		const opened =
+			registry.slice(0, last.index) +
+			"contentHash: null" +
+			registry.slice(last.index + last[0].length);
+		writeFileSync(join(root, REGISTRY), opened);
+		return runIn(root, ...args);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+}
 
 // The script writes into the repo only once a version is released; these cases refuse before any
 // write, so they leave the working tree as it was (#154).
@@ -21,13 +59,16 @@ describe("record-rules-version", () => {
 	});
 
 	it("refuses an unreleased version, naming the hash to record in the registry first", () => {
-		const { code, err } = run("2");
+		const { code, err } = runUnreleased("2");
 
 		expect(code).toBe(1);
 		expect(err).toMatch(/version 2 isn't released: its content hashes to [0-9a-f]{64}/);
 	});
 
-	it("refuses to record a released version again (#856)", () => {
-		expect(run("1")).toEqual({ code: 1, err: expect.stringContaining("is recorded already") });
+	it.each(["1", "2"])("refuses to record released version %s again (#856, #926)", (version) => {
+		expect(run(version)).toEqual({
+			code: 1,
+			err: expect.stringContaining("is recorded already"),
+		});
 	});
 });
