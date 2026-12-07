@@ -4,17 +4,29 @@ import { describe, expect, it } from "vitest";
 
 import { v2Content } from "../../content/index.js";
 import { createSim, stateHash } from "../../index.js";
-import type { Action, Content } from "../../index.js";
+import type { Action, Content, FarmState } from "../../index.js";
 import { registry } from "../index.js";
 import { listReplayFaults } from "./check.js";
 import { recordSteered } from "./record.js";
 import { recordings } from "./recordings.js";
 import { steerFarm } from "./steer.js";
 
-/** The actions #948 asks version 2's recording to reach, each as a test on one logged action. */
-const features: readonly (readonly [string, (action: Action) => boolean])[] = [
+/** An accepted action and the farm it was applied to. */
+interface Step {
+	readonly action: Action;
+	readonly before: FarmState;
+}
+
+/** The actions #948 asks version 2's recording to reach, each as a test on one accepted action. */
+const features: readonly (readonly [string, (a: Action, before: FarmState) => boolean])[] = [
 	["plant corn", (a) => a.type === "plant" && a.crop === "corn"],
-	["harvest", (a) => a.type === "harvest"],
+	[
+		"harvest corn",
+		(a, before) => {
+			const plot = a.type === "harvest" ? before.plots[a.plot] : undefined;
+			return plot !== undefined && plot.status !== "empty" && plot.crop === "corn";
+		},
+	],
 	["buy the cow pen", (a) => a.type === "buyPen" && a.pen === 1],
 	["feed the cows", (a) => a.type === "feed" && a.pen === 1],
 	["collect the cows' milk", (a) => a.type === "collectProducts" && a.pen === 1],
@@ -28,29 +40,28 @@ const features: readonly (readonly [string, (action: Action) => boolean])[] = [
 	["collect", (a) => a.type === "collect"],
 ];
 
-/** How many of `actions` are of each pen upgrade on the chicken pen, which has two steps of each. */
-const countUpgrades = (actions: readonly Action[], type: "upgradeTrough" | "addAnimal"): number =>
-	actions.filter((a) => a.type === type && a.pen === 0).length;
-
-const steer = (content: Content, farmId: string): Action[] =>
-	steerFarm(createSim(content), content, farmId).transitions.map(({ action }) => action);
+/** How many of `steps` buy `type` on the chicken pen, which has two steps of each upgrade. */
+const countBought = (steps: readonly Step[], type: "upgradeTrough" | "addAnimal"): number =>
+	steps.filter(({ action: a }) => a.type === type && a.pen === 0).length;
 
 describe("steerFarm", () => {
-	const actions = steer(v2Content, "steered");
+	const { transitions } = steerFarm(createSim(v2Content), v2Content, "steered");
 
 	it.each(features)("reaches version 2's features: %s", (_name, isFeature) => {
-		expect(actions.some(isFeature)).toBe(true);
+		expect(transitions.some(({ action, before }) => isFeature(action, before))).toBe(true);
 	});
 
 	it("buys both of the chicken pen's trough and animal steps", () => {
-		expect(countUpgrades(actions, "upgradeTrough")).toBe(2);
-		expect(countUpgrades(actions, "addAnimal")).toBe(2);
+		expect(countBought(transitions, "upgradeTrough")).toBe(2);
+		expect(countBought(transitions, "addAnimal")).toBe(2);
 	});
 
 	it("plays the same farm every time for the same content and farm id", () => {
 		const run = steerFarm(createSim(v2Content), v2Content, "steered");
 
-		expect(run.transitions.map(({ action }) => action)).toEqual(actions);
+		expect(run.transitions.map(({ action }) => action)).toEqual(
+			transitions.map(({ action }) => action),
+		);
 		expect(stateHash(steerFarm(createSim(v2Content), v2Content, "steered").final)).toBe(
 			stateHash(run.final),
 		);
@@ -89,8 +100,18 @@ describe("version 2's steered recording", () => {
 	const steered = recordings.filter(({ logs }) =>
 		logs.some((log) => log.farmId.endsWith("-steered")),
 	);
-	const actions = steered.flatMap(({ logs }) =>
-		logs.flatMap(({ rows }) => rows.map((r) => r.action)),
+	// Its rows applied under version 2's content, so a test can read the farm each one met.
+	const sim = createSim(v2Content);
+	const steps = steered.flatMap(({ logs }) =>
+		logs.flatMap(({ farmId, rows }) => {
+			let farm = sim.newFarm(farmId);
+			return rows.map(({ action, at }): Step => {
+				const before = farm;
+				const result = sim.apply(before, action, at);
+				if (result.ok) farm = result.state;
+				return { action, before };
+			});
+		}),
 	);
 
 	it("is recorded under version 2", () => {
@@ -98,11 +119,11 @@ describe("version 2's steered recording", () => {
 	});
 
 	it.each(features)("reaches %s", (_name, isFeature) => {
-		expect(actions.some(isFeature)).toBe(true);
+		expect(steps.some(({ action, before }) => isFeature(action, before))).toBe(true);
 	});
 
 	it("reaches both of the chicken pen's trough and animal steps", () => {
-		expect(countUpgrades(actions, "upgradeTrough")).toBe(2);
-		expect(countUpgrades(actions, "addAnimal")).toBe(2);
+		expect(countBought(steps, "upgradeTrough")).toBe(2);
+		expect(countBought(steps, "addAnimal")).toBe(2);
 	});
 });

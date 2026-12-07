@@ -56,7 +56,7 @@ export function recordLogs(
 	const logs = sampled.flatMap((played, i) => {
 		const farmId = `recorded-v${String(rulesVersion)}-${String(i + 1)}`;
 		const run = play(sim, farmId, played);
-		return run.transitions.length === 0 ? [] : [toRecordedLog(sim, farmId, run)];
+		return run.transitions.length === 0 ? [] : [buildRecordedLog(sim, farmId, run)];
 	});
 	return { rulesVersion, logs };
 }
@@ -74,11 +74,11 @@ export function recordSteered(registry: Registry, rulesVersion: number): Recordi
 	}
 
 	const farmId = `recorded-v${String(rulesVersion)}-steered`;
-	return { rulesVersion, logs: [toRecordedLog(sim, farmId, steerFarm(sim, content, farmId))] };
+	return { rulesVersion, logs: [buildRecordedLog(sim, farmId, steerFarm(sim, content, farmId))] };
 }
 
 /** A played farm's log: each row with its farm's hash, then the farm a day offline after it. */
-function toRecordedLog(
+function buildRecordedLog(
 	sim: Sim,
 	farmId: string,
 	{ transitions, final }: Pick<Run, "transitions" | "final">,

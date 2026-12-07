@@ -12,13 +12,10 @@
 import { findNextUpgrade, levelOf } from "../../index.js";
 import type { Action, Content, FarmState, PenUpgrade, Recipe, Sim } from "../../index.js";
 import { listEndTimes } from "../../state/tests/farms.js";
-import type { Transition } from "../../state/tests/farms.js";
+import type { Run, Transition } from "../../state/tests/farms.js";
 
 /** A steered farm's accepted actions, and the farm after the last of them. */
-export interface SteeredRun {
-	readonly transitions: readonly Transition[];
-	readonly final: FarmState;
-}
+export type SteeredRun = Pick<Run, "transitions" | "final">;
 
 /** A turn's wait when no automated step is due: a minute. */
 const idleMs = 60_000;
@@ -26,8 +23,8 @@ const idleMs = 60_000;
 const limitMs = 30 * 24 * 3_600_000;
 /** Coins a buy leaves, so the farm can always plant again. */
 const reserve = 10;
-/** A recipe isn't started while the barn holds this many of its output already. */
-const stock = 6;
+/** The most of a good the farm keeps: no job or feeding starts once storage holds this many. */
+const stockCap = 6;
 
 /**
  * Plays `farmId` under `content` until it has planted every crop, collected every recipe, bought,
@@ -74,7 +71,7 @@ function playTurn(
 		while (act({ type: "collect", facility }));
 	});
 	content.pens.forEach(({ product }, pen) => {
-		if (countOf(read(), product) < stock) act({ type: "collectProducts", pen });
+		if (countOf(read(), product) < stockCap) act({ type: "collectProducts", pen });
 	});
 	read().board.forEach((_slot, slot) => act({ type: "deliver", slot }));
 	read().plots.forEach((_plot, plot) => {
@@ -83,7 +80,7 @@ function playTurn(
 	});
 	const wanted = listWanted(content, read(), reached);
 	content.pens.forEach(({ product }, pen) => {
-		if (wanted.has(product) && countOf(read(), product) < stock) act({ type: "feed", pen });
+		if (wanted.has(product) && countOf(read(), product) < stockCap) act({ type: "feed", pen });
 	});
 	content.facilities.forEach((_facility, facility) => {
 		for (;;) {
@@ -155,7 +152,7 @@ function chooseRecipe(
 	const startable = made.filter(
 		([, recipe]) =>
 			wanted.has(recipe.output.good) &&
-			countOf(farm, recipe.output.good) < stock &&
+			countOf(farm, recipe.output.good) < stockCap &&
 			recipe.inputs.every(({ good, amount }) => countOf(farm, good) >= amount) &&
 			firsts.every((first) => isLeftFor(farm, recipe, first)),
 	);
@@ -202,28 +199,28 @@ interface Buy {
 
 /** The facilities, pens, needed tiers and pen upgrade steps Levels 1 to `level` unlock, in order. */
 function listBuys(content: Content, level: number): Buy[] {
-	const facilityIndex = (id: string): number => content.facilities.findIndex((f) => f.id === id);
-	const penIndex = (id: string): number => content.pens.findIndex((p) => p.id === id);
+	const findFacility = (id: string): number => content.facilities.findIndex((f) => f.id === id);
+	const findPen = (id: string): number => content.pens.findIndex((p) => p.id === id);
 	return content.levels.slice(0, level).flatMap((row): Buy[] => [
-		...row.facilities.map(facilityIndex).map((facility): Buy => ({
+		...row.facilities.map(findFacility).map((facility): Buy => ({
 			action: { type: "buyFacility", facility },
 			isBought: (farm) => farm.facilities[facility] !== null,
 		})),
-		...row.pens.map(penIndex).map((pen): Buy => ({
+		...row.pens.map(findPen).map((pen): Buy => ({
 			action: { type: "buyPen", pen },
 			isBought: (farm) => farm.pens[pen] !== null,
 		})),
 		...row.tiers
 			.filter(({ facility, tier }) => isTierNeeded(content, facility, tier))
 			.map(({ facility, tier }): Buy => {
-				const index = facilityIndex(facility);
+				const index = findFacility(facility);
 				return {
 					action: { type: "buyTier", facility: index, tier },
 					isBought: (farm) => (farm.facilities[index]?.tier ?? 0) >= tier,
 				};
 			}),
 		...(row.penUpgrades ?? []).map(({ pen, upgrade, step }): Buy => {
-			const index = penIndex(pen);
+			const index = findPen(pen);
 			return {
 				action: { type: upgrade === "trough" ? "upgradeTrough" : "addAnimal", pen: index },
 				isBought: (farm) => countUpgrades(content, farm, index, upgrade) >= step,
@@ -299,6 +296,7 @@ function findNextStep(farm: FarmState): number {
 	return times.length === 0 ? farm.time + idleMs : Math.min(...times);
 }
 
+/** A good's count in storage: each good has one store (MUST-06.4), so the other has no key for it. */
 function countOf(farm: FarmState, good: string): number {
 	return farm.silo[good] ?? farm.barn[good] ?? 0;
 }

@@ -38,8 +38,15 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 	const upgradable = all.slice(0, -1).map((_version, i) => i + 1);
 
 	it("has a recording for each released version, and for no other", () => {
-		// A version may have a steered recording beside its generated one (#948).
-		expect([...new Set(recorded.map(({ rulesVersion }) => rulesVersion))]).toEqual(released);
+		// A version may have one steered recording beside its generated one (#948).
+		const isSteered = ({ logs }: Recording): boolean =>
+			logs.some(({ farmId }) => farmId.endsWith("-steered"));
+		const steered = recorded.filter(isSteered).map(({ rulesVersion }) => rulesVersion);
+		const generated = recorded.filter((r) => !isSteered(r)).map(({ rulesVersion }) => rulesVersion);
+		expect(generated).toEqual(released);
+		expect(
+			steered.every((version, i) => released.includes(version) && steered.indexOf(version) === i),
+		).toBe(true);
 		expect(recorded.every(({ logs }) => logs.length > 0)).toBe(true);
 	});
 
