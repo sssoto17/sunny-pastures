@@ -53,7 +53,7 @@ describe("bringIntoView", () => {
 	});
 });
 
-// The current lots' world (world.test.ts), and a phone, a laptop and a 4K screen.
+// A world wider than it is tall, as the farm's is (world.test.ts), and a phone, a laptop and a 4K screen.
 const world: Rect = { x: -512, y: -222, width: 1344, height: 777 };
 const phone: Size = { width: 360, height: 640 };
 const laptop: Size = { width: 1280, height: 800 };
