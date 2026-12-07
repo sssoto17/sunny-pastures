@@ -451,7 +451,7 @@ export const sliceContent = {
 } as const satisfies Content;
 
 const [level1, level2, level3, level4, level5] = sliceContent.levels;
-const [feedMill, ...facilitiesAfterFeedMill] = sliceContent.facilities;
+const [feedMill, bakery] = sliceContent.facilities;
 const [chickenPen] = sliceContent.pens;
 
 /**
@@ -463,7 +463,10 @@ const [chickenPen] = sliceContent.pens;
  * feed and cream's milk are producible when they are (R14). Butter at dairy tier 2 and cheese at
  * tier 3 (#860, the same): both tiers unlock at Level 5, the Level table's last, after the dairy.
  * The chicken pen's upgrades (#862, the same): trough steps at Levels 3 and 5, animal steps at
- * Levels 4 and 5.
+ * Levels 4 and 5. Strawberries and strawberry cake (#861, the same): strawberries unlock at Level 4,
+ * so they grow before bakery tier 3 makes the cake at Level 5 (R14), and the cake takes a crop, an
+ * animal good and a dairy good (MUST-03.6). Levels 4 and 5 give two order slots each, so the board
+ * reaches MUST-04.1's 9.
  */
 export const v2Content = {
 	...sliceContent,
@@ -477,6 +480,14 @@ export const v2Content = {
 			bonusYield: 1,
 			xp: 2,
 		},
+		strawberries: {
+			seedPrice: 6,
+			growSeconds: 600,
+			baseYield: 2,
+			bonusPerMille: 100,
+			bonusYield: 1,
+			xp: 3,
+		},
 	},
 	levels: [
 		level1,
@@ -489,14 +500,17 @@ export const v2Content = {
 		},
 		{
 			...level4,
+			crops: ["strawberries"],
 			facilities: [...level4.facilities, "dairy"],
 			pens: [...level4.pens, "cowPen"],
+			orderSlots: 2,
 			orderGoods: [...level4.orderGoods, "milk", "cream"],
 			penUpgrades: [{ pen: "chickenPen", upgrade: "animals", step: 1 }],
 		},
 		{
 			...level5,
 			tiers: [...level5.tiers, { facility: "dairy", tier: 2 }, { facility: "dairy", tier: 3 }],
+			orderSlots: 2,
 			orderGoods: [...level5.orderGoods, "butter", "cheese"],
 			penUpgrades: [
 				{ pen: "chickenPen", upgrade: "trough", step: 2 },
@@ -518,7 +532,23 @@ export const v2Content = {
 				},
 			},
 		},
-		...facilitiesAfterFeedMill,
+		{
+			...bakery,
+			recipes: {
+				...bakery.recipes,
+				strawberryCake: {
+					tier: 3,
+					inputs: [
+						{ good: "strawberries", amount: 3 },
+						{ good: "egg", amount: 2 },
+						{ good: "cream", amount: 1 },
+					],
+					output: { good: "strawberryCake", amount: 1 },
+					seconds: 900,
+					xp: 10,
+				},
+			},
+		},
 		{
 			id: "dairy",
 			price: 80,

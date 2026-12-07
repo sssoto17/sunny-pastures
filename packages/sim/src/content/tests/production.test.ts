@@ -79,6 +79,7 @@ describe("R14 inputProduced", () => {
 			["orderGoodProduced", "orderGoods[2].good"],
 			["inputProduced", "facilities[0].recipes.chickenFeed.inputs[0].good"],
 			["inputProduced", "facilities[1].recipes.cookies.inputs[1].good"],
+			["inputProduced", "facilities[1].recipes.strawberryCake.inputs[1].good"],
 			["inputProduced", "pens[0].feed"],
 		]);
 	});
@@ -96,16 +97,52 @@ describe("R14 inputProduced", () => {
 });
 
 describe("R15 goodUsed", () => {
-	it("rejects cookies without an animal product, which leaves eggs unused (MUST-03.6)", () => {
+	it("accepts version 2's strawberry cake: strawberries, eggs and cream (MUST-03.6)", () => {
+		const goods = findRecipe(draftSlice(), "bakery", "strawberryCake").inputs.map(
+			({ good }) => good,
+		);
+
+		expect(goods).toEqual(["strawberries", "egg", "cream"]);
+		expect(listFailures(draftSlice())).toEqual([]);
+	});
+
+	it("rejects strawberry cake without a dairy good (MUST-03.6)", () => {
 		const content = draftSlice();
-		findRecipe(content, "bakery", "cookies").inputs = [
-			{ good: "wheat", amount: 2 },
-			{ good: "chickenFeed", amount: 2 },
-		];
+		findRecipe(content, "bakery", "strawberryCake").inputs.pop();
 
 		expect(listFailures(content)).toEqual([
-			["goodUsed", "pens[0].product"],
-			["goodUsed", "facilities[1].recipes.cookies.inputs"],
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
+		]);
+	});
+
+	// Cookies still take eggs, so only the cake's mix fails.
+	it("rejects strawberry cake without an animal good (MUST-03.6)", () => {
+		const content = draftSlice();
+		findRecipe(content, "bakery", "strawberryCake").inputs.splice(1, 1);
+
+		expect(listFailures(content)).toEqual([
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
+		]);
+	});
+
+	// No other recipe takes strawberries, so they go unused too.
+	it("rejects strawberry cake without a crop (MUST-03.6)", () => {
+		const content = draftSlice();
+		findRecipe(content, "bakery", "strawberryCake").inputs.shift();
+
+		expect(listFailures(content)).toEqual([
+			["goodUsed", "crops.strawberries"],
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
+		]);
+	});
+
+	// Milk is the cows' product, not one of the dairy's goods.
+	it("rejects strawberry cake whose only dairy-side good is milk (MUST-03.6)", () => {
+		const content = draftSlice();
+		findRecipe(content, "bakery", "strawberryCake").inputs[2] = { good: "milk", amount: 1 };
+
+		expect(listFailures(content)).toEqual([
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
 		]);
 	});
 
@@ -148,8 +185,8 @@ describe("R16 sliceRecipes", () => {
 		]);
 	});
 
-	// Without the recipe, no route makes cow feed, so none makes the cows' milk or the dairy's
-	// goods either, and no recipe takes corn.
+	// Without the recipe, no route makes cow feed, so none makes the cows' milk, the dairy's goods
+	// or the cake's cream either, and no recipe takes corn.
 	it("rejects a feed mill with no cow feed (MUST-03.1)", () => {
 		const content = draftSlice();
 		delete findFacility(content, "feedMill").recipes["cowFeed"];
@@ -160,6 +197,7 @@ describe("R16 sliceRecipes", () => {
 			["orderGoodProduced", "orderGoods[7].good"],
 			["orderGoodProduced", "orderGoods[8].good"],
 			["orderGoodProduced", "orderGoods[9].good"],
+			["inputProduced", "facilities[1].recipes.strawberryCake.inputs[2].good"],
 			["inputProduced", "facilities[2].recipes.cream.inputs[0].good"],
 			["inputProduced", "facilities[2].recipes.butter.inputs[0].good"],
 			["inputProduced", "facilities[2].recipes.cheese.inputs[0].good"],
@@ -182,19 +220,23 @@ describe("R16 sliceRecipes", () => {
 		expect(listFailures(content)).toEqual([["sliceRecipes", "facilities[2].recipes.cream.tier"]]);
 	});
 
-	// Without a cream recipe, no route makes cream for its orders or for butter.
+	// Without a cream recipe, no route makes cream for its orders, butter or strawberry cake, and
+	// the cake takes no dairy good (R15).
 	it("rejects a cream recipe that makes butter (MUST-03.1)", () => {
 		const content = draftSlice();
 		findRecipe(content, "dairy", "cream").output.good = "butter";
 
 		expect(listFailures(content)).toEqual([
 			["orderGoodProduced", "orderGoods[7].good"],
+			["inputProduced", "facilities[1].recipes.strawberryCake.inputs[2].good"],
 			["inputProduced", "facilities[2].recipes.butter.inputs[0].good"],
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
 			["sliceRecipes", "facilities[2].recipes.cream.output.good"],
 		]);
 	});
 
-	// Without cream, no route makes it for its orders or for butter, so none makes butter either.
+	// Without cream, no route makes it for its orders, butter or strawberry cake, so none makes
+	// butter either, and the cake takes no dairy good (R15).
 	it("rejects a dairy with no cream (MUST-03.1)", () => {
 		const content = draftSlice();
 		delete findFacility(content, "dairy").recipes["cream"];
@@ -202,7 +244,9 @@ describe("R16 sliceRecipes", () => {
 		expect(listFailures(content)).toEqual([
 			["orderGoodProduced", "orderGoods[7].good"],
 			["orderGoodProduced", "orderGoods[8].good"],
+			["inputProduced", "facilities[1].recipes.strawberryCake.inputs[2].good"],
 			["inputProduced", "facilities[2].recipes.butter.inputs[0].good"],
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
 			["sliceRecipes", "facilities[2].recipes"],
 		]);
 	});
@@ -217,13 +261,15 @@ describe("R16 sliceRecipes", () => {
 			["orderGoodProduced", "orderGoods[7].good"],
 			["orderGoodProduced", "orderGoods[8].good"],
 			["orderGoodProduced", "orderGoods[9].good"],
+			["inputProduced", "facilities[1].recipes.strawberryCake.inputs[2].good"],
 			["goodUsed", "pens[1].product"],
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
 			["sliceRecipes", "facilities"],
 		]);
 	});
 
-	// Milk alone asks for the dairy: with its goods named nowhere, only the dairy and its milk
-	// input fail.
+	// Milk alone asks for the dairy: with its goods named nowhere but the cake's cream, only the
+	// dairy, its milk input and the cake's cream fail.
 	it("rejects milk with no dairy when no order names a dairy good (MUST-03.1)", () => {
 		const content = draftSlice();
 		content.facilities = content.facilities.filter(({ id }) => id !== "dairy");
@@ -236,7 +282,9 @@ describe("R16 sliceRecipes", () => {
 		dropDairyTiers(content);
 
 		expect(listFailures(content)).toEqual([
+			["inputProduced", "facilities[1].recipes.strawberryCake.inputs[2].good"],
 			["goodUsed", "pens[1].product"],
+			["goodUsed", "facilities[1].recipes.strawberryCake.inputs"],
 			["sliceRecipes", "facilities"],
 		]);
 	});
@@ -291,8 +339,66 @@ describe("R16 sliceRecipes, the dairy's butter and cheese (#860)", () => {
 	});
 });
 
+// MUST-03.1's table in full: its eight recipes (the issue's "nine" counts one more than the spec
+// lists), each required in version 2 and each held to its tier.
+describe("R16 sliceRecipes, MUST-03.1's table (#861)", () => {
+	const table = [
+		["feedMill", "chickenFeed", 1],
+		["feedMill", "cowFeed", 2],
+		["bakery", "bread", 1],
+		["bakery", "cookies", 2],
+		["bakery", "strawberryCake", 3],
+		["dairy", "cream", 1],
+		["dairy", "butter", 2],
+		["dairy", "cheese", 3],
+	] as const;
+
+	it.each(table)("rejects version 2 with no %s %s recipe", (facility, recipe) => {
+		const content = draftSlice();
+		delete findFacility(content, facility).recipes[recipe];
+		const i = content.facilities.findIndex(({ id }) => id === facility);
+
+		expect(listFailures(content)).toContainEqual([
+			"sliceRecipes",
+			`facilities[${String(i)}].recipes`,
+		]);
+	});
+
+	it.each(table)("rejects version 2's %s %s off its tier %i", (facility, recipe, tier) => {
+		const content = draftSlice();
+		findRecipe(content, facility, recipe).tier = tier === 1 ? 2 : tier - 1;
+		const i = content.facilities.findIndex(({ id }) => id === facility);
+
+		expect(listFailures(content)).toContainEqual([
+			"sliceRecipes",
+			`facilities[${String(i)}].recipes.${recipe}.tier`,
+		]);
+	});
+
+	it("rejects strawberry cake at bakery tier 2, where cookies are (MUST-03.1)", () => {
+		const content = draftSlice();
+		findRecipe(content, "bakery", "strawberryCake").tier = 2;
+
+		expect(listFailures(content)).toEqual([
+			["sliceRecipes", "facilities[1].recipes.strawberryCake.tier"],
+		]);
+	});
+
+	// Strawberries are a crop, so they name the cake even with the recipe gone, and go unused.
+	it("rejects a bakery with no strawberry cake while strawberries grow (MUST-03.1)", () => {
+		const content = draftSlice();
+		delete findFacility(content, "bakery").recipes["strawberryCake"];
+
+		expect(listFailures(content)).toEqual([
+			["goodUsed", "crops.strawberries"],
+			["sliceRecipes", "facilities[1].recipes"],
+		]);
+	});
+});
+
 describe("R16 sliceRecipes, without a bakery", () => {
-	// Without the bakery, no route makes bread for its orders and no recipe takes eggs.
+	// Without the bakery, no route makes bread for its orders and no recipe takes eggs or
+	// strawberries.
 	it("rejects a slice with no bakery once, not once per recipe (#72 D1)", () => {
 		const content = draftSlice();
 		content.facilities = content.facilities.filter(({ id }) => id !== "bakery");
@@ -304,6 +410,7 @@ describe("R16 sliceRecipes, without a bakery", () => {
 
 		expect(listFailures(content)).toEqual([
 			["orderGoodProduced", "orderGoods[3].good"],
+			["goodUsed", "crops.strawberries"],
 			["goodUsed", "pens[0].product"],
 			["sliceRecipes", "facilities"],
 		]);

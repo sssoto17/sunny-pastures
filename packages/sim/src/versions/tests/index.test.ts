@@ -42,9 +42,14 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese and the chicken pen's upgrades added (#862)", () => {
+	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese, the chicken pen's upgrades, strawberries and strawberry cake added (#861)", () => {
 		expect(v2?.content).toBe(currentContent);
-		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
+		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn", "strawberries"]);
+		expect(Object.keys(v2?.content.facilities[1]?.recipes ?? {})).toEqual([
+			"bread",
+			"cookies",
+			"strawberryCake",
+		]);
 		expect(v2?.content.pens.map(({ id }) => id)).toEqual(["chickenPen", "cowPen"]);
 		expect(v2?.content.facilities.map(({ id }) => id)).toEqual(["feedMill", "bakery", "dairy"]);
 		expect(Object.keys(v2?.content.facilities[2]?.recipes ?? {})).toEqual([

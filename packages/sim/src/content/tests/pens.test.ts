@@ -77,7 +77,8 @@ describe("R23 animals, cows", () => {
 		expect(listFailures(content)).toEqual([["animals", "pens[1].feed"]]);
 	});
 
-	// Without milk, no route makes milk or the dairy's goods for their orders, or their inputs.
+	// Without milk, no route makes milk or the dairy's goods for their orders, or their inputs,
+	// strawberry cake's cream among them.
 	it("rejects cows that produce eggs (MUST-02.1)", () => {
 		const content = draftSlice();
 		findPen(content, "cowPen").product = "egg";
@@ -87,6 +88,7 @@ describe("R23 animals, cows", () => {
 			["orderGoodProduced", "orderGoods[7].good"],
 			["orderGoodProduced", "orderGoods[8].good"],
 			["orderGoodProduced", "orderGoods[9].good"],
+			["inputProduced", "facilities[1].recipes.strawberryCake.inputs[2].good"],
 			["inputProduced", "facilities[2].recipes.cream.inputs[0].good"],
 			["inputProduced", "facilities[2].recipes.butter.inputs[0].good"],
 			["inputProduced", "facilities[2].recipes.cheese.inputs[0].good"],
