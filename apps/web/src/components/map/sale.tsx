@@ -3,9 +3,10 @@
 import { Coins } from "lucide-react";
 import type { ReactElement } from "react";
 
-import { currentContent, type Action, type FarmState, type LevelRow } from "@sunny-pastures/sim";
+import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
 import { Button, Popover } from "@/components/ui";
+import { findUnlockLevel } from "@/components/unlocks";
 
 import type { Lot } from "./lots";
 
@@ -85,10 +86,8 @@ function findOffer(lot: Lot): Offer | null {
 
 /** The Level whose row of the Level table first lists `id` under `unlocks` (MUST-05.3, 05.6). */
 function unlockLevel(id: string, unlocks: "pens" | "facilities"): number | null {
-	const { levels }: { levels: readonly LevelRow[] } = currentContent;
-	const index = levels.findIndex((row) => row[unlocks].includes(id));
 	// A lot no Level unlocks has no offer: it can't be bought, so it has no popover.
-	return index === -1 ? null : index + 1;
+	return findUnlockLevel((row) => row[unlocks].includes(id));
 }
 
 /** Why "Buy" is off, as a sentence a player reads; null when the farm can buy it. */

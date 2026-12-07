@@ -16,6 +16,7 @@ import { Button, Dialog } from "@/components/ui";
 
 import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
 import { FacilityQueue } from "./queue";
+import { FacilityTierSection, findTierStats } from "./tier";
 
 // The client's rules are `currentContent` (the store's `rulesVersion`), so the dry runs use them too.
 const sim = createSim(currentContent);
@@ -31,11 +32,12 @@ export interface FacilityDialogProps {
 }
 
 /**
- * The facility's dialog: its recipes with what they need, take and make, a "Start" for each, and
- * the queue with "Collect". Whether a recipe can start, or the oldest job be collected, is asked
- * of the shared sim by a dry run of the same action, so a disabled button shows the sim's own
- * sentence and the client never restates a rule (MUST-12). Rejected: re-deriving the tier, queue
- * and storage checks here, which would drift from the sim.
+ * The facility's dialog: its recipes with what they need, take and make, a "Start" for each, the
+ * queue with "Collect", and its tier with a "Buy" for the next (#941). Whether a recipe can start,
+ * the oldest job be collected or the next tier be bought is asked of the shared sim by a dry run of
+ * the same action, so a disabled button shows the sim's own sentence and the client never restates
+ * a rule (MUST-12). Rejected: re-deriving the tier, queue and storage checks here, which would
+ * drift from the sim.
  */
 export function FacilityDialog({ store, index, label, isOpen, onOpenChange }: FacilityDialogProps) {
 	return (
@@ -60,6 +62,9 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 		store.getState().act(action);
 	};
 	const collected = sim.apply(farm, { type: "collect", facility: index }, farm.time);
+	const tierAction: Action = { type: "buyTier", facility: index, tier: facility.tier + 1 };
+	const tierBought = sim.apply(farm, tierAction, farm.time);
+	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
 	return (
 		<>
 			<h3 className="text-lg">Recipes</h3>
@@ -68,7 +73,6 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 				{Object.entries(recipes).map(([id, recipe]) => {
 					const action: Action = { type: "startJob", facility: index, recipe: id };
 					const tried = sim.apply(farm, action, farm.time);
-					const perMille = content.tiers[facility.tier - 2]?.timePerMille ?? 1000;
 					return (
 						<RecipeRow
 							key={id}
@@ -92,6 +96,15 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 				onCollect={handleAct}
 				isReconnecting={isReconnecting}
 				collectReason={collected.ok ? null : collected.reason}
+			/>
+			<FacilityTierSection
+				index={index}
+				tier={facility.tier}
+				reason={tierBought.ok ? null : tierBought.reason}
+				isReconnecting={isReconnecting}
+				onBuy={() => {
+					handleAct(tierAction);
+				}}
 			/>
 		</>
 	);

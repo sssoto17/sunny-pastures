@@ -1,6 +1,6 @@
 import { act, screen, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type FarmState, type OwnedFacility } from "@sunny-pastures/sim";
 
@@ -174,5 +174,72 @@ describe("FacilityPopover, the dairy (#859)", () => {
 		await user.click(within(dialog).getByRole("button", { name: "Collect" }));
 
 		expect(selectStorage(harness.store.getState())?.barn.goods["cream"]).toBe(1);
+	});
+});
+
+describe("FacilityPopover, buying the next tier (#941)", () => {
+	// A farm below Level 5 records the Level it showed, so the next farm's Level 5 would open the
+	// level-up dialog over the map (#607).
+	afterEach(() => {
+		localStorage.clear();
+	});
+
+	it("shows the next tier's cost, Level and changes, and Buy sends buyTier and unlocks cookies", async () => {
+		const user = await renderFarm({
+			coins: 150,
+			barn: { egg: 2 },
+			facilities: [owned(1), owned(1)],
+		});
+		const dialog = await openDialog(user, "Bakery");
+		const tier = within(dialog).getByRole("region", { name: "Tier" });
+		expect(within(tier).getByText("Tier 1 of 3")).toBeTruthy();
+		expect(within(tier).getByText("Tier 2 costs 100 coins and unlocks at Level 4.")).toBeTruthy();
+		expect(within(tier).getByText("Queue slots: 2, then 3")).toBeTruthy();
+		expect(within(tier).getByText("Jobs take 20% less time")).toBeTruthy();
+		expect(within(tier).getByText("Unlocks cookies")).toBeTruthy();
+		expect(
+			within(dialog).getByRole("button", { name: "Start cookies" }).hasAttribute("disabled"),
+		).toBe(true);
+
+		await user.click(within(tier).getByRole("button", { name: "Buy tier 2" }));
+
+		expect(harness.fake.sends[0]?.request.action).toEqual({
+			type: "buyTier",
+			facility: 1,
+			tier: 2,
+		});
+		expect(within(tier).getByText("Tier 2 of 3")).toBeTruthy();
+		expect(within(tier).getByRole("button", { name: "Buy tier 3" })).toBeTruthy();
+		expect(within(dialog).getByText("Slot 3: empty")).toBeTruthy();
+		await user.click(within(dialog).getByRole("button", { name: "Start cookies" }));
+		expect(within(dialog).getByText(/Slot 1: cookies, running/)).toBeTruthy();
+	});
+
+	it.each([
+		{ why: "coins fall short", xp: 100, coins: 40, reason: /costs 100 coins, and the farm has 40/ },
+		{
+			why: "the Level is too low",
+			xp: 30,
+			coins: 500,
+			reason: /unlocks at Level 4, and you're at Level 3/,
+		},
+	])("disables Buy with the sim's reason when $why", async ({ xp, coins, reason }) => {
+		const user = await renderFarm({ xp, coins, facilities: [owned(1), owned(1)] });
+		const tier = within(await openDialog(user, "Bakery")).getByRole("region", { name: "Tier" });
+
+		expect(within(tier).getByRole("button", { name: "Buy tier 2" }).hasAttribute("disabled")).toBe(
+			true,
+		);
+		expect(within(tier).getByText(reason)).toBeTruthy();
+		expect(harness.fake.sends).toHaveLength(0);
+	});
+
+	it("says the top tier is reached and offers no Buy", async () => {
+		const user = await renderFarm({ coins: 500, facilities: [owned(3), owned(1)] });
+		const tier = within(await openDialog(user, "Feed mill")).getByRole("region", { name: "Tier" });
+
+		expect(within(tier).getByText("Tier 3 of 3")).toBeTruthy();
+		expect(within(tier).getByText("This is the highest tier.")).toBeTruthy();
+		expect(within(tier).queryByRole("button")).toBeNull();
 	});
 });
