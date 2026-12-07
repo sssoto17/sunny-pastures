@@ -4,7 +4,15 @@ import type { ReactElement } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import { createSim, currentContent, type Action, type OwnedPen } from "@sunny-pastures/sim";
+import {
+	createSim,
+	currentContent,
+	findNextUpgrade,
+	troughCapacityOf,
+	type Action,
+	type OwnedPen,
+	type PenUpgrade,
+} from "@sunny-pastures/sim";
 
 import { selectIsReconnecting, selectPen, type FarmStore } from "@/client/store";
 import { Button, Meter, Popover } from "@/components/ui";
@@ -14,12 +22,14 @@ import { formatTimeLeft } from "../orderBoard";
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
  * trough as a `Meter`, the next product's time left from the store's `now`, the products waiting,
- * and the "Feed" and "Collect" buttons, named for each pen's animals and product (`penWords`).
- * Waiting products show beside the pen as the map's attention cue (#608).
+ * the "Feed" and "Collect" buttons, named for each pen's animals and product (`penWords`), and the
+ * two upgrades with their next price (MUST-06.3, #862). Waiting products show beside the pen as
+ * the map's attention cue (#608).
  * Pattern: a container component over the store's selectors and `act`. Whether a button is off is
  * asked of the shared sim by a dry run of the same action, so the reason shown is the sim's own
- * sentence and the client never restates a rule (MUST-12), as in the plot popover. Rejected:
- * checking the barn and the trough here, which would drift from the sim.
+ * sentence and the client never restates a rule (MUST-12), as in the plot popover; an upgrade's
+ * price comes from the sim's `findNextUpgrade`, the lookup its rules charge by. Rejected: checking
+ * the barn and the trough here, which would drift from the sim.
  */
 export interface PenPopoverProps {
 	readonly store: StoreApi<FarmStore>;
@@ -33,6 +43,12 @@ export interface PenPopoverProps {
 
 // The client's rules are `currentContent` (the store's `rulesVersion`), so the dry run uses them too.
 const sim = createSim(currentContent);
+
+/** The pen's two upgrades, each a secondary button: feeding and collecting stay the next thing. */
+const upgrades = [
+	{ type: "upgradeTrough", upgrade: "trough" },
+	{ type: "addAnimal", upgrade: "animals" },
+] as const satisfies readonly { type: Action["type"]; upgrade: PenUpgrade }[];
 
 /** What a pen's popover calls its animals and its product. */
 interface PenWords {
@@ -92,9 +108,17 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	const collectAction: Action = { type: "collectProducts", pen: index };
 	const feedTried = sim.apply(farm, feedAction, farm.time);
 	const collectTried = sim.apply(farm, collectAction, farm.time);
+	const { animal, product } = findPenWords(rule.id, rule.product);
+	const upgradesTried = upgrades.map(({ type, upgrade }) => {
+		const action: Action = { type, pen: index };
+		const next = findNextUpgrade(rule, pen, upgrade);
+		const offer = upgrade === "trough" ? "Larger trough" : `Add a ${animal.one}`;
+		const name = next === null ? offer : `${offer}, ${String(next.price)} coins`;
+		return { action, name, tried: sim.apply(farm, action, farm.time) };
+	});
+	const capacity = troughCapacityOf(pen, rule);
 	const nextProduct = findNextReadyAt(pen);
 	const waiting = pen.animals.filter((animal) => animal.status === "idle").length;
-	const { animal, product } = findPenWords(rule.id, rule.product);
 	// One barn-red button, on the next thing to do: collect the products when there are some, else
 	// feed.
 	const isFeedNext = !collectTried.ok && feedTried.ok;
@@ -110,8 +134,8 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 			<Meter
 				label="Trough"
 				value={pen.trough}
-				max={rule.troughCapacity}
-				valueLabel={`${String(pen.trough)} of ${String(rule.troughCapacity)} portions`}
+				max={capacity}
+				valueLabel={`${String(pen.trough)} of ${String(capacity)} portions`}
 			/>
 			<div className="grid gap-0.5 text-sm tabular-nums">
 				<p>
@@ -145,6 +169,27 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 			</div>
 			{!feedTried.ok && <p className="text-sm text-muted">{feedTried.reason}</p>}
 			{!collectTried.ok && <p className="text-sm text-muted">{collectTried.reason}</p>}
+			<div className="flex flex-wrap gap-2">
+				{upgradesTried.map(({ action, name, tried }) => (
+					<Button
+						key={action.type}
+						variant="secondary"
+						isDisabled={!tried.ok || isReconnecting}
+						onPress={() => {
+							handleAct(action);
+						}}
+					>
+						{name}
+					</Button>
+				))}
+			</div>
+			{upgradesTried.map(({ action, tried }) =>
+				tried.ok ? null : (
+					<p key={action.type} className="text-sm text-muted">
+						{tried.reason}
+					</p>
+				),
+			)}
 		</>
 	);
 }
