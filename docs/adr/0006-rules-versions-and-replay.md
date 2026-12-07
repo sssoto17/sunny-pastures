@@ -274,6 +274,16 @@ logs with their hashes. After playtest 1, a sample of real logs is added. Their 
 pseudonymised first; the farm id seeds the PRNG streams (ADR-0003, section 7), so the hashes are
 recorded by replaying the pseudonymised log under its own version.
 
+**Steered logs (#948):** the generator's random runs only reach the early game, so a version's later
+features can go unrecorded. A version may also get a steered log
+(`record-rules-version.mjs <N> steered`, `versions/tests/steer.ts`): one farm played by a greedy
+policy that reads its goals from the version's content (plant each crop, collect each recipe, buy,
+feed and collect from each pen, buy each pen upgrade step) and stops once it has reached them all.
+The real sim applies every action, and the log keeps what it accepted, so the recording is the
+rules' own outcome. Rejected: steering the generator's weights, which still reaches a late farm too
+rarely, and a hand-written script, which a later content change leaves unreachable. A steered log is
+recorded once, like the generated one, and never rewritten.
+
 **Pattern:** golden-file tests (recorded logs and hashes) plus property-based testing (generated
 farms for the version upgrade).
 
