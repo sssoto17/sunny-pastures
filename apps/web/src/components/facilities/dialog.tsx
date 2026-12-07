@@ -3,7 +3,13 @@
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import { createSim, currentContent, type Action, type Recipe } from "@sunny-pastures/sim";
+import {
+	createSim,
+	currentContent,
+	type Action,
+	type AddOn,
+	type Recipe,
+} from "@sunny-pastures/sim";
 
 import {
 	selectFacility,
@@ -15,6 +21,7 @@ import {
 import { Button, Dialog } from "@/components/ui";
 
 import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
+import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
 import { FacilityTierSection, findTierStats } from "./tier";
 
@@ -33,11 +40,11 @@ export interface FacilityDialogProps {
 
 /**
  * The facility's dialog: its recipes with what they need, take and make, a "Start" for each, the
- * queue with "Collect", and its tier with a "Buy" for the next (#941). Whether a recipe can start,
- * the oldest job be collected or the next tier be bought is asked of the shared sim by a dry run of
- * the same action, so a disabled button shows the sim's own sentence and the client never restates
- * a rule (MUST-12). Rejected: re-deriving the tier, queue and storage checks here, which would
- * drift from the sim.
+ * queue with "Collect", its tier with a "Buy" for the next (#941), and its add-ons with a "Buy" each
+ * (#942). Whether a recipe can start, the oldest job be collected, or the next tier or an add-on be
+ * bought is asked of the shared sim by a dry run of the same action, so a disabled button shows the
+ * sim's own sentence and the client never restates a rule (MUST-12). Rejected: re-deriving the
+ * tier, add-on, queue and storage checks here, which would drift from the sim.
  */
 export function FacilityDialog({ store, index, label, isOpen, onOpenChange }: FacilityDialogProps) {
 	return (
@@ -106,8 +113,24 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 					handleAct(tierAction);
 				}}
 			/>
+			<FacilityAddOnSection
+				owned={facility.addOns}
+				findReason={(addOn) => {
+					const tried = sim.apply(farm, addOnAction(index, addOn), farm.time);
+					return tried.ok ? null : tried.reason;
+				}}
+				isReconnecting={isReconnecting}
+				onBuy={(addOn) => {
+					handleAct(addOnAction(index, addOn));
+				}}
+			/>
 		</>
 	);
+}
+
+/** The `buyAddOn` the add-on section's dry run tries and its "Buy" sends, so the two never differ. */
+function addOnAction(facility: number, addOn: AddOn): Action {
+	return { type: "buyAddOn", facility, addOn };
 }
 
 interface RecipeRowProps {
