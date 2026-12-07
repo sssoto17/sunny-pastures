@@ -31,6 +31,8 @@ export function findPlotSprite(plot: Plot, now: number, content: Content): Sprit
 	if (plot.status === "empty") return "plotEmpty";
 
 	const id = `${plot.crop}${String(findCropStage(plot, now, content))}`;
-	// The sprite tests hold every crop in `currentContent` to its three entries; any other is empty.
-	return isSpriteId(id) ? id : "plotEmpty";
+	// The sprite tests hold every crop in `currentContent` to its three entries, so a miss is a bug.
+	if (!isSpriteId(id)) throw new Error(`No sprite for crop stage "${id}".`);
+
+	return id;
 }

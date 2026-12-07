@@ -44,8 +44,8 @@ moved to M5. The research behind the libraries is `docs/spikes/frontend/options.
   goods wait beside the building that made them and are collected with a tap.
 - **Return:** attention cues on the map instead of a pop-up. The away summary (MUST-07.3) sits
   behind a banner, stretch for M4. Levelling up is the one dialog that opens by itself.
-- **Buying:** pens and facilities are bought on predefined lots showing a "For sale" sign;
-  drag-and-drop placement is a stretch goal.
+- **Buying:** pens and facilities are bought on predefined lots, each shown for sale as a dashed
+  outline of its footprint with a price badge (#950); drag-and-drop placement is a stretch goal.
 - **Art:** LeviArt's Isometric Cartoon Farm and Cartoon Farm Items Pack; files kept out of git; a
   person draws every final pixel (AI only for ideas and reference).
 

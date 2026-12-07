@@ -44,4 +44,10 @@ describe("findPlotSprite", () => {
 		expect(findPlotSprite(plot, now, currentContent)).toBe("wheat2");
 		expect(findPlotSprite({ status: "ready", crop: "corn" }, now, currentContent)).toBe("corn3");
 	});
+
+	it("fails loudly for a crop the manifest has no sprites for", () => {
+		expect(() => findPlotSprite({ status: "ready", crop: "rye" }, 0, currentContent)).toThrow(
+			"rye3",
+		);
+	});
 });
