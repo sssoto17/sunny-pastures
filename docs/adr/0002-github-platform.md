@@ -650,11 +650,13 @@ which secret", below).
   gate read them, and the commit `origin/<base>` pointed at after the action's fetch (read with
   plain git after Claude, on Claude's runner, the only one that fetched it). They are data from the
   model's runner, so before the token exists `post` checks the run's ref and runs
-  `post-review.sh --check`: the verdict's whole shape and no credential in it, the head a commit
-  SHA, and on a stacked part a plain base name and the two base commits the same SHA (#404's race
-  check, which two empty values no longer pass). It reads the PR's file list again with the
-  read-only `GITHUB_TOKEN` rather than taking it from the hand-off, so the rows from paths never
-  rest on the model's runner. `.github/scripts/post-review.sh` (tested by
+  `post-review.sh --check`: the verdict's whole shape and no credential-shaped string it can't
+  redact (#655: it redacts each one it can, every match of the check that used to refuse the whole
+  verdict, and the review says how many; a private key block it can't close cleanly, or a key name,
+  still stops the post), the head a commit SHA, and on a stacked part a plain base name and the two
+  base commits the same SHA (#404's race check, which two empty values no longer pass). It reads the
+  PR's file list again with the read-only `GITHUB_TOKEN` rather than taking it from the hand-off, so
+  the rows from paths never rest on the model's runner. `.github/scripts/post-review.sh` (tested by
   `.github/scripts/tests/post-review.test.mjs`) then posts the review and applies the rules above in
   code. It approves only when none of these holds: a Required finding, `review:admin` (before #566),
   or an earlier finding of its own still open. **An escalation row or an escalation thread of its
