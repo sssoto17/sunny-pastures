@@ -42,12 +42,42 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("gives version 2 version 1's content with corn, cow feed, cows and the dairy added", () => {
+	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese and the chicken pen's upgrades added (#862)", () => {
 		expect(v2?.content).toBe(currentContent);
 		expect(Object.keys(v2?.content.crops ?? {})).toEqual(["wheat", "corn"]);
 		expect(v2?.content.pens.map(({ id }) => id)).toEqual(["chickenPen", "cowPen"]);
 		expect(v2?.content.facilities.map(({ id }) => id)).toEqual(["feedMill", "bakery", "dairy"]);
+		expect(Object.keys(v2?.content.facilities[2]?.recipes ?? {})).toEqual([
+			"cream",
+			"butter",
+			"cheese",
+		]);
 		expect(v2?.content.start).toEqual(sliceContent.start);
+		expect(v2?.content.levels.map(({ penUpgrades }) => penUpgrades ?? [])).toEqual([
+			[],
+			[],
+			[{ pen: "chickenPen", upgrade: "trough", step: 1 }],
+			[{ pen: "chickenPen", upgrade: "animals", step: 1 }],
+			[
+				{ pen: "chickenPen", upgrade: "trough", step: 2 },
+				{ pen: "chickenPen", upgrade: "animals", step: 2 },
+			],
+		]);
+		expect(v2?.content.pens.map(({ upgrades }) => upgrades ?? null)).toEqual([
+			{
+				trough: [
+					{ price: 40, capacity: 2 },
+					{ price: 80, capacity: 3 },
+				],
+				animals: [{ price: 50 }, { price: 100 }],
+			},
+			null,
+		]);
+	});
+
+	it("gives version 1 no pen upgrades, as it was played (#856)", () => {
+		expect(sliceContent.levels.some((row) => "penUpgrades" in row)).toBe(false);
+		expect(sliceContent.pens.some((pen) => "upgrades" in pen)).toBe(false);
 	});
 
 	// ADR-0006, "Consequences": #89's content check runs on every version, not only the current one.

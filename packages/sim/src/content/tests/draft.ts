@@ -17,6 +17,16 @@ export function draftSlice(): Draft<Content> {
 	return JSON.parse(JSON.stringify(v2Content)) as Draft<Content>;
 }
 
+/**
+ * The draft without the pen upgrades (#862), for a test that moves or copies a pen and checks
+ * another rule: the steps would follow the pen into failures of their own.
+ */
+export function dropPenUpgrades(content: Draft<Content>): Draft<Content> {
+	for (const pen of content.pens) delete pen.upgrades;
+	for (const level of content.levels) delete level.penUpgrades;
+	return content;
+}
+
 /** Level `level` of the draft's Level table, counted from 1. */
 export function findLevel(
 	content: Draft<Content>,
