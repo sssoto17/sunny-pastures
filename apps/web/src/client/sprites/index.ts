@@ -9,6 +9,7 @@ export type SpriteId =
 	| "plotReady"
 	| "wheat"
 	| "corn"
+	| "strawberries"
 	| "chickenFeed"
 	| "cowFeed"
 	| "egg"
@@ -18,6 +19,7 @@ export type SpriteId =
 	| "cream"
 	| "butter"
 	| "cheese"
+	| "strawberryCake"
 	| "chickenPen"
 	| "chicken"
 	| "cowPen"
@@ -38,6 +40,7 @@ export const spriteManifest = {
 	plotReady: "plot-ready.svg",
 	wheat: "wheat.svg",
 	corn: "corn.svg",
+	strawberries: "strawberries.svg",
 	chickenFeed: "chicken-feed.svg",
 	cowFeed: "cow-feed.svg",
 	egg: "egg.svg",
@@ -47,6 +50,7 @@ export const spriteManifest = {
 	cream: "cream.svg",
 	butter: "butter.svg",
 	cheese: "cheese.svg",
+	strawberryCake: "strawberry-cake.svg",
 	chickenPen: "chicken-pen.svg",
 	chicken: "chicken.svg",
 	cowPen: "cow-pen.svg",

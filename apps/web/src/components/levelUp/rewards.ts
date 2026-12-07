@@ -37,6 +37,7 @@ const buildingNames = {
 const goodNames = {
 	wheat: "wheat",
 	corn: "corn",
+	strawberries: "strawberries",
 	chickenFeed: "chicken feed",
 	cowFeed: "cow feed",
 	egg: "eggs",
@@ -46,6 +47,7 @@ const goodNames = {
 	cream: "cream",
 	butter: "butter",
 	cheese: "cheese",
+	strawberryCake: "strawberry cake",
 } as const satisfies Record<string, string>;
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });

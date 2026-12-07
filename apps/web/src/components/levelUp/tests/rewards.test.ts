@@ -31,7 +31,7 @@ describe("listRewards", () => {
 					"Dairy tier 3, unlocked to buy",
 					"The Loop add-on, unlocked to buy",
 					"2 more plots to buy",
-					"1 more order slot on the order board",
+					"2 more order slots on the order board",
 					"Orders may now ask for butter and cheese",
 				],
 			},
@@ -46,6 +46,19 @@ describe("listRewards", () => {
 			"2 more plots to buy",
 			"1 more order slot on the order board",
 			"Orders may now ask for bread, corn, and cow feed",
+		]);
+	});
+
+	it("names strawberries and the dairy, as Level 4 unlocks them (#861)", () => {
+		expect(listRewards(4, 4)[0]?.unlocks).toEqual([
+			"Strawberries, unlocked to plant",
+			"Dairy, unlocked to buy",
+			"Cow pen, unlocked to buy",
+			"Bakery tier 2, unlocked to buy",
+			"The Collector add-on, unlocked to buy",
+			"2 more plots to buy",
+			"2 more order slots on the order board",
+			"Orders may now ask for milk and cream",
 		]);
 	});
 
