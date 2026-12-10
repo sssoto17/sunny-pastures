@@ -394,6 +394,17 @@ describe("the latency samples (MUST-19.1, #966)", () => {
 		expect(header).toContain(`total;dur=${String(metrics.latency[1]?.totalMs)}`);
 	});
 
+	it("writes a 401's sample with its status, and null for the phases it never ran", async () => {
+		const metrics = createMemoryMetrics();
+		const { routes, deferred } = setUp({ metrics, player: { ok: false } });
+
+		await routes.getFarm(buildGetRequest());
+		await Promise.all(deferred.map((task) => task()));
+		const ms = expect.any(Number) as number;
+		const phases = { loadMs: null, simMs: null, commitMs: null, totalMs: ms };
+		expect(metrics.latency).toEqual([{ route: "GET /api/farm", status: 401, ...phases }]);
+	});
+
 	it("writes nothing, and defers nothing, while metrics are off", async () => {
 		const { routes, deferred } = setUp({ metrics: null });
 

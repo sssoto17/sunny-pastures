@@ -105,7 +105,7 @@ const unauthorized: Outcome = { ok: false, problem: { error: "unauthorized" } };
  * Connects, runs one request's handler inside `total`, then builds its response, so the header
  * holds `total` (#394). A throw, a config error from `connect` included (#470), is logged and
  * answered with 500's fixed message, so no stack trace, SQL or variable name reaches the body
- * (ADR-0007, section 3, "Errors"). With metrics on, its latency sample is written after it (#966).
+ * (ADR-0007, section 3, "Errors").
  */
 async function respond(
 	deps: FarmRouteDeps,
@@ -146,10 +146,7 @@ async function respond(
 	return response;
 }
 
-/**
- * Runs a metrics write after the response. A failed write goes to the server's log and never
- * changes the response, which is already sent (#966).
- */
+/** Runs a metrics write after the response; a failure is logged, never answered (#966). */
 function deferWrite(deps: FarmRouteDeps, write: () => Promise<void>): void {
 	deps.defer(async () => {
 		try {
@@ -162,15 +159,9 @@ function deferWrite(deps: FarmRouteDeps, write: () => Promise<void>): void {
 
 /** The sample of one response: the phases its header carries, read once `total` is recorded. */
 function readSample(route: LatencySample["route"], status: number, timing: Timing): LatencySample {
-	const { load, sim, commit, total } = timing.readDurations();
-	return {
-		route,
-		status,
-		loadMs: load ?? null,
-		simMs: sim ?? null,
-		commitMs: commit ?? null,
-		totalMs: total ?? 0, // `respond` always runs `total`, even when the handler throws.
-	};
+	// `respond` always records `total`, even when the handler throws.
+	const { load = null, sim = null, commit = null, total = 0 } = timing.readDurations();
+	return { route, status, loadMs: load, simMs: sim, commitMs: commit, totalMs: total };
 }
 
 /** 503 `busy`; a store error goes to the server's log, never to the body (ADR-0006, section 8). */

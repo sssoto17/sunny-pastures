@@ -21,7 +21,8 @@ const tables = ["game.latency_samples", "game.reconciliation_reports", "game.unl
 
 describe("createMetricsStore", () => {
 	it("appends a latency sample, with null for a phase that never ran", async () => {
-		const totalMs = Math.random() * 1000; // To find this run's row among earlier runs'.
+		// Finds this run's row; whole µs, since the stack prints float8 to 15 digits, not 17 (#966).
+		const totalMs = Math.round(Math.random() * 1e9) / 1000;
 		const route = "POST /api/farm/actions";
 		await metrics.recordLatency({
 			route,
