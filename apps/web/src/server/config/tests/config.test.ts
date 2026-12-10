@@ -11,7 +11,17 @@ describe("readConfig", () => {
 			databaseUrl: "postgresql://db.test/farm",
 			supabaseUrl: "http://supabase.test",
 			supabasePublishableKey: "publishable-key-for-tests",
+			metricsEnabled: false,
 		});
+	});
+
+	it.each([
+		["true", true],
+		["1", false],
+	])("reads METRICS_ENABLED=%j as metrics %s (#966): on only for exactly true", (value, isOn) => {
+		const env = { ...makeEnv("postgresql://db.test/farm"), ["METRICS_ENABLED"]: value };
+
+		expect(readConfig(env).metricsEnabled).toBe(isOn);
 	});
 
 	it("throws a config error that names a missing variable", () => {

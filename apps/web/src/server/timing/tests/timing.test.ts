@@ -142,6 +142,15 @@ describe("createTiming", () => {
 		expect(timing.renderServerTiming()).toBe("sim;dur=1.235");
 	});
 
+	it("reads the recorded phases back as the header rounds them, with no key for one that never ran (#966)", () => {
+		const timing = createTiming(fakeClock(0, 1, 2.23456789, 3, 5, 8));
+
+		timing.withTiming("total", () => timing.withTiming("load", () => null));
+		timing.withTiming("sim", () => null);
+
+		expect(timing.readDurations()).toStrictEqual({ load: 1.235, total: 3, sim: 3 });
+	});
+
 	it("reads the monotonic performance.now when no clock is passed", () => {
 		vi.spyOn(performance, "now").mockReturnValueOnce(100).mockReturnValueOnce(108.5);
 		const timing = createTiming();

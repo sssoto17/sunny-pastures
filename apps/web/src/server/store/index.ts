@@ -7,7 +7,7 @@ import type { Action, FarmState } from "@sunny-pastures/sim";
 import type { Answer } from "@/contract";
 import type { Db } from "@/server/db";
 
-import { actions, snapshots } from "./schema";
+import { actions, latencySamples, snapshots } from "./schema";
 
 /**
  * The game store (ADR-0001, "Store interface"): B100, an append-only action log per farm plus a
@@ -207,6 +207,29 @@ export function checkForward(latest: number | null, rulesVersion: number): void 
 			`Store error: the farm's latest action is under rules version ${String(latest)}, above this store's ${String(rulesVersion)}.`,
 		);
 	}
+}
+
+// METRICS (MUST-19; #966)
+
+/**
+ * The playtest metrics' writes: one insert per table, never in a farm's transaction (the caller
+ * runs them after the response), and no reads, since game_api may only insert. A Repository beside
+ * `GameStore` rather than in it, so the farm's store and its fakes don't carry the metrics.
+ */
+export interface MetricsStore {
+	/** Appends one game request's phases (MUST-19.1). */
+	readonly recordLatency: (sample: LatencySample) => Promise<void>;
+}
+
+/** A game route's phases, in ms; null for a phase that never ran (a 401 has no `load`). */
+export type LatencySample = Required<Omit<typeof latencySamples.$inferInsert, "id" | "at">>;
+
+export function createMetricsStore(db: Db): MetricsStore {
+	return {
+		async recordLatency(sample) {
+			await db.insert(latencySamples).values(sample);
+		},
+	};
 }
 
 /**
