@@ -1,4 +1,4 @@
-import type { FarmState, Sim } from "@sunny-pastures/sim";
+import { stateHash, type FarmState, type Sim } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
@@ -22,4 +22,20 @@ export function predict(
 		if (result.ok) farm = result.state;
 	}
 	return sim.advance(farm, now);
+}
+
+/**
+ * True when the server's answer for `entry` differs from what the sim predicts for it on `before`
+ * at the server's time (`after.at`): a reconciliation (MUST-12.4, MUST-19.2). Its own clock is not
+ * a difference, so a later server time alone never counts; a rebase or a roll the server made
+ * otherwise does.
+ */
+export function isReconciled(
+	sim: Sim,
+	before: FarmEnvelope,
+	entry: PendingAction,
+	after: FarmEnvelope,
+): boolean {
+	const predicted = predict(sim, before, [{ ...entry, at: after.at }], after.at);
+	return stateHash(predicted) !== stateHash(after.state);
 }
