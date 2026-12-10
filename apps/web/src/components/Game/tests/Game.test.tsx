@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -186,6 +186,52 @@ describe("Game", () => {
 		expect(sent.map((request) => request.action)).toEqual([{ type: "buyPen", pen: 0 }]);
 		expect(screen.getByRole("button", { name: "Chicken pen" })).toBeTruthy();
 		expect(unanswered).toHaveLength(1);
+	});
+
+	it("opens the HUD's storage dialog on the Barn tab from the map's barn (#950)", async () => {
+		localStorage.clear();
+		setup(farm);
+		await screen.findByRole("group", { name: "Farm map" });
+
+		await userEvent.click(getLotTile("Barn"));
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		const tab = within(dialog).getByRole("tab", { name: "Barn" });
+		expect(tab.getAttribute("aria-selected")).toBe("true");
+		// The one dialog: it is the HUD's own, so closing it leaves no second copy behind.
+		expect(screen.getAllByRole("dialog")).toHaveLength(1);
+		await userEvent.click(within(dialog).getByRole("button", { name: "Close Storage" }));
+		await userEvent.click(screen.getByRole("button", { name: "Storage" }));
+		expect(screen.getAllByRole("dialog", { name: "Storage" })).toHaveLength(1);
+	});
+
+	it("opens the HUD's order board from the map's order stall (#950)", async () => {
+		localStorage.clear();
+		setup(farm);
+		await screen.findByRole("group", { name: "Farm map" });
+
+		await userEvent.click(getLotTile("Order stall"));
+
+		expect(screen.getAllByRole("dialog")).toEqual([screen.getByRole("dialog", { name: "Orders" })]);
+	});
+
+	it("opens the barn and the order stall from the keyboard, as any other lot", async () => {
+		localStorage.clear();
+		const user = userEvent.setup();
+		setup(farm);
+		await screen.findByRole("group", { name: "Farm map" });
+
+		act(() => {
+			screen.getByRole("button", { name: "Order stall" }).focus();
+		});
+		await user.keyboard("{Enter}");
+		expect(screen.getByRole("dialog", { name: "Orders" })).toBeTruthy();
+		await user.keyboard("{Escape}");
+
+		act(() => {
+			screen.getByRole("button", { name: "Barn" }).focus();
+		});
+		await user.keyboard(" ");
+		expect(screen.getByRole("dialog", { name: "Storage" })).toBeTruthy();
 	});
 
 	it("shows the Orders button over the map once the farm is ready", async () => {

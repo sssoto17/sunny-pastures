@@ -35,7 +35,9 @@ export type SpriteId =
 	| "barn"
 	| "silo"
 	| "orderBoard"
-	| "grassTile";
+	| "grassTile"
+	| "barnBuilding"
+	| "orderStall";
 
 /**
  * Each sprite's file name without its extension, relative to the art base URL (as `<name>.png`) or
@@ -72,6 +74,8 @@ export const spriteManifest = {
 	silo: "silo",
 	orderBoard: "order-board",
 	grassTile: "grass-tile",
+	barnBuilding: "barn-building",
+	orderStall: "order-stall",
 } as const satisfies Record<SpriteId, string>;
 
 /**

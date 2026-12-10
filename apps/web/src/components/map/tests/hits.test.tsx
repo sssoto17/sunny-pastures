@@ -136,7 +136,7 @@ describe("FarmMap hit areas", () => {
 
 			await userEvent.click(hitTest(map, findTileCentre(lot)));
 
-			if (lot.kind === "plot") {
+			if (lot.kind === "plot" || lot.kind === "barn" || lot.kind === "orderStall") {
 				expect(onOpen).toHaveBeenCalledExactlyOnceWith(lot);
 			} else {
 				expect(screen.getByRole("dialog", { name: lot.label })).toBeTruthy();

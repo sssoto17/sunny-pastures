@@ -27,6 +27,8 @@ describe("lots", () => {
 			["Bakery", 2],
 			["Cow pen", 2],
 			["Dairy", 2],
+			["Barn", 2],
+			["Order stall", 1],
 		]);
 	});
 
