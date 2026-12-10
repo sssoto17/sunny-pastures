@@ -503,6 +503,10 @@ a farm's transaction, and `api/` runs them in Next's `after()` once the response
 writes on; the request checks run either way. A failed write goes to the server's log and never
 changes a response.
 
+Every request writes a sample, an unauthenticated 401 included, so until #871's rate limit lands,
+anonymous traffic can grow `latency_samples` without bound (admin, 10 Dec 2026: kept for the
+playtests, since the limiter will cover both routes).
+
 The batch report rides `POST /api/farm/actions` as an optional `report: { predicted, reconciled }`,
 checked like the rest of the body (exact keys, 0 to 1000, `reconciled ≤ predicted`). `game/` writes
 it, and one `unlock_events` row per Level or facility tier reached, only when it commits an action:
