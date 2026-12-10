@@ -33,6 +33,13 @@ labelled=$(jq '.labels | index("review:admin") != null' "$PR_JSON")
 [[ $base == "$EVENT_BASE" ]] ||
   skip "retargeted: the event's base was ${EVENT_BASE//[^A-Za-z0-9._\/-]/%}, the live base is ${base//[^A-Za-z0-9._\/-]/%}"
 
+# A PR into `release` (#987; ADR-0002, "Release gate", D7.3) is the admin's release review, by
+# REVIEW.md's release mode, run by a reviewer the coordinator dispatches: its range is far past the
+# split size, and it merges as a merge commit, by the admin. So this App never reviews or approves
+# it, and post-review.sh never turns its auto-merge on. Before the stack check, so a stack based on
+# `release` is skipped too, and before the labelled exceptions, whatever the event.
+[[ $base != release ]] || skip "release: the release review is the admin's (ADR-0002, \"Release gate\")"
+
 # Stacked parts (#404; admin, 21 Nov 2026). The trigger takes every base, so a part of a native
 # stack is reviewed on its own base. A PR on another base outside a stack is hand-chained, which
 # `guard / stack-base` refuses, so it gets no review either. `stack` comes from GET pulls/<n>, not

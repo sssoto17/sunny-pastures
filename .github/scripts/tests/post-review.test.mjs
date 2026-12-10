@@ -19,7 +19,8 @@ const CODEOWNERS = fileURLToPath(new URL("../../CODEOWNERS", import.meta.url)); 
 
 // A fake gh: logs each call on one line, answers reads from fixtures, and refuses the comments
 // the test asks it to (FAIL_LINE: every line comment; FAIL_FILE: file comments on that path;
-// FAIL_LABEL: adding a label; FAIL_COMMENT: a plain PR comment; FAIL_STACK: reading the stack).
+// FAIL_LABEL: adding a label; FAIL_COMMENT: a plain PR comment; FAIL_STACK: reading the stack;
+// FAIL_READ_COMMENTS: reading the PR's comments, which answer with `comments.json`).
 // Labels reads one line of `labels` per call. GET pulls/7 runs the script's own --jq filter over
 // the PR it builds from FAKE_HEAD, FAKE_AUTHOR, FAKE_AUTO and FAKE_BASE, merged with `pull.json`
 // (the test's `pull`, e.g. its `stack`), so the filter is under test too (#718's review). GET
@@ -37,6 +38,7 @@ case "$*" in
   "api repos/o/r/issues/7/labels --jq"*) head -n1 "$d/labels"; tail -n +2 "$d/labels" >"$d/l2"; [ -s "$d/l2" ] && mv "$d/l2" "$d/labels"; true ;;
   "api graphql -F owner"*) cat "$d/threads.json" ;;
   "api --paginate repos/o/r/pulls/7/reviews"*) cat "$d/reviews.json" ;;
+  "api --paginate repos/o/r/issues/7/comments"*) [ -z "$FAIL_READ_COMMENTS" ] && cat "$d/comments.json" ;;
   *"-F line="*) [ -z "$FAIL_LINE" ] ;;
   *"subject_type=file"*) [[ " $* " != *" path=$FAIL_FILE "* ]] ;;
 esac
@@ -100,6 +102,7 @@ function run(
 		files = FILES,
 		pull = {},
 		stack = [],
+		comments = [],
 		env = {},
 	} = {},
 ) {
@@ -114,6 +117,7 @@ function run(
 	writeFileSync(join(dir, "bin/reviews.json"), JSON.stringify(reviews));
 	writeFileSync(join(dir, "bin/pull.json"), JSON.stringify(pull));
 	writeFileSync(join(dir, "bin/stack.json"), JSON.stringify({ number: 693, pull_requests: stack }));
+	writeFileSync(join(dir, "bin/comments.json"), JSON.stringify(comments));
 	writeFileSync(join(dir, "files.json"), JSON.stringify(files));
 	const res = spawnSync("bash", [SCRIPT], {
 		cwd: dir,
@@ -167,7 +171,8 @@ describe("post-review.sh", () => {
 	// a finding or a withheld approval. The bot reviews and approves on the code alone; the label
 	// and `guard / code-owned` hold the PR for the admin (ADR-0002 area 2, "Solo-admin approvals").
 	describe("escalation is a label (#566)", () => {
-		const escRows = { escalation_rows: ["Feature slice"] };
+		// A held row (#987): the six release-checklist rows no longer add the label.
+		const escRows = { escalation_rows: ["Not converging"] };
 		const ownChangesRequested = [
 			{ id: 55, user: { login: "sunny-reviewer[bot]" }, state: "CHANGES_REQUESTED" },
 		];
@@ -201,7 +206,7 @@ describe("post-review.sh", () => {
 			const r = run(verdict(escRows), { env: { FAKE_AUTHOR: "sunny-factory[bot]" } });
 			expect(r.code).toBe(0);
 			expect(r.calls).toMatch(
-				/issues\/7\/labels --silent -f labels\[\]=review:admin\n[\s\S]*issues\/7\/comments --silent -f body=escalated: Feature slice\\n[\s\S]*-f event=APPROVE/,
+				/issues\/7\/labels --silent -f labels\[\]=review:admin\n[\s\S]*issues\/7\/comments --silent -f body=escalated: Not converging\\n[\s\S]*-f event=APPROVE/,
 			);
 			expect(r.calls.match(/issues\/7\/comments/g)).toHaveLength(1);
 			// A plain comment: no review thread, and no mention of the admin.
@@ -213,7 +218,7 @@ describe("post-review.sh", () => {
 			expect(r.out).toContain("label_added=true");
 			// The script, not the model's summary, names the rows in the review's body.
 			expect(r.calls).toMatch(
-				/event=APPROVE -f body=merge\\n\\nEscalation rows \(CONSTRAINTS.md\): Feature slice\./,
+				/event=APPROVE -f body=merge\\n\\nEscalation rows \(CONSTRAINTS.md\): Not converging\./,
 			);
 			// The admin's queue on a factory PR (#37) stays; no request on anyone else's PR.
 			expect(r.calls).toContain("reviewers[]=o");
@@ -264,7 +269,7 @@ describe("post-review.sh", () => {
 			const findings = [{ path: "a.ts", line: 3, body: "bug" }];
 			const r = run(verdict({ ...escRows, findings }));
 			expect(r.calls).toMatch(/labels\[\]=review:admin[\s\S]*event=REQUEST_CHANGES/);
-			expect(r.calls).toContain("body=escalated: Feature slice");
+			expect(r.calls).toContain("body=escalated: Not converging");
 			// The finding is the only thread it posts.
 			expect(r.calls.match(/pulls\/7\/comments/g)).toHaveLength(1);
 		});
@@ -309,6 +314,235 @@ describe("post-review.sh", () => {
 		});
 	});
 
+	// #987 (admin, 10 Dec 2026; ADR-0002, "Release gate", D6): six rows are the release checklist.
+	// The bot names them in one plain `release-review:` comment that the release PR collects,
+	// once per distinct set of rows, and holds nothing: no label, and auto-merge on after its
+	// approval. Only Code-owned path and Not converging still add review:admin.
+	describe("release-checklist rows (#987)", () => {
+		const own = (rows, extra = "") => ({
+			user: { login: "sunny-reviewer[bot]" },
+			body: `release-review: ${rows}\n\n${extra}`,
+		});
+
+		it.each([
+			"Feature slice",
+			"Interface change",
+			"Security-sensitive code",
+			"Content change",
+			"PR doesn't match its issue",
+			"No linked issue",
+		])("posts release-review for %s, adds no label and approves with auto-merge", (row) => {
+			// Its earlier Request changes, now fixed, is no reason to withhold the approval either.
+			const reviews = [
+				{ id: 55, user: { login: "sunny-reviewer[bot]" }, state: "CHANGES_REQUESTED" },
+			];
+			const r = run(verdict({ escalation_rows: [row] }), {
+				reviews,
+				env: { FAKE_AUTHOR: "sunny-factory[bot]" },
+			});
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain(`issues/7/comments --silent -f body=release-review: ${row}\\n`);
+			expect(r.calls.match(/issues\/7\/comments --silent/g)).toHaveLength(1);
+			expect(r.calls).not.toContain("labels[]=review:admin");
+			expect(r.calls).not.toContain("escalated:");
+			expect(r.calls).not.toContain("requested_reviewers");
+			expect(r.calls).toMatch(
+				/release-review: [\s\S]*-f event=APPROVE[\s\S]*enablePullRequestAutoMerge/,
+			);
+			expect(r.out).toContain("escalated=false");
+			expect(r.out).toContain("label_added=false");
+			expect(r.out).toContain("release_review=posted");
+			expect(r.out).toContain("auto_merge=on");
+		});
+
+		it("names every release row on the comment's first line, comma-separated", () => {
+			const r = run(verdict({ escalation_rows: ["Feature slice", "Interface change"] }));
+			expect(r.calls).toContain(
+				"-f body=release-review: Feature slice, Interface change\\n\\nsunny-reviewer",
+			);
+			// The review's body names them too, and says they hold nothing.
+			expect(r.calls).toMatch(
+				/event=APPROVE -f body=merge\\n\\nRelease checklist \(CONSTRAINTS.md\): Feature slice, Interface change\./,
+			);
+		});
+
+		it("files a content path as a release row, from the paths alone", () => {
+			const files = [{ filename: "packages/sim/src/content/numbers.ts", status: "modified" }];
+			const r = run(verdict(), { files });
+			expect(r.calls).toContain("body=release-review: Content change\\n");
+			expect(r.calls).not.toContain("labels[]=review:admin");
+			expect(r.calls).toContain("enablePullRequestAutoMerge");
+		});
+
+		it("reads a row's name without regard to case, spacing or a curly apostrophe", () => {
+			const r = run(
+				verdict({ escalation_rows: [" feature SLICE ", "PR doesn’t match its issue"] }),
+			);
+			expect(r.calls).toContain(
+				"body=release-review: Feature slice, PR doesn't match its issue\\n",
+			);
+			expect(r.calls).not.toContain("labels[]=review:admin");
+		});
+
+		it("holds a held row as before and posts release-review for the rest: two comments", () => {
+			const files = [{ filename: "AGENTS.md", status: "modified" }];
+			const r = run(verdict({ escalation_rows: ["Interface change", "Not converging"] }), {
+				files,
+			});
+			expect(r.calls).toMatch(
+				/labels\[\]=review:admin\n[\s\S]*body=escalated: Not converging, Code-owned path\\n[\s\S]*body=release-review: Interface change\\n[\s\S]*-f event=APPROVE/,
+			);
+			expect(r.calls.match(/issues\/7\/comments --silent/g)).toHaveLength(2);
+			expect(r.calls).not.toContain("enablePullRequestAutoMerge");
+			expect(r.out).toContain("auto_merge=escalated");
+		});
+
+		// A row it doesn't know is held: the safe reading of a reason of its own judgement.
+		it("holds a row that isn't one of the six by name", () => {
+			const r = run(verdict({ escalation_rows: ["Feature slice: and more"] }));
+			expect(r.calls).toContain("labels[]=review:admin");
+			expect(r.calls).toContain("body=escalated: Feature slice: and more\\n");
+			expect(r.calls).not.toContain("release-review:");
+		});
+
+		it("posts no second comment for the same rows on a later push, in any order", () => {
+			const comments = [own("Interface change, Feature slice")];
+			const r = run(verdict({ escalation_rows: ["Feature slice", "Interface change"] }), {
+				comments,
+			});
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("api --paginate repos/o/r/issues/7/comments");
+			expect(r.calls).not.toContain("issues/7/comments --silent");
+			expect(r.calls).toContain("-f event=APPROVE");
+			expect(r.out).toContain("release_review=repeat");
+		});
+
+		it("posts a new comment when the set of rows changes, but never one it posted before", () => {
+			const more = run(verdict({ escalation_rows: ["Feature slice", "No linked issue"] }), {
+				comments: [own("Feature slice")],
+			});
+			expect(more.calls).toContain("body=release-review: Feature slice, No linked issue\\n");
+			const back = run(verdict({ escalation_rows: ["Feature slice"] }), {
+				comments: [own("Feature slice"), own("Feature slice, No linked issue")],
+			});
+			expect(back.calls).not.toContain("issues/7/comments --silent");
+		});
+
+		// Only its own comments are memory: a PR author's text can't stop the comment.
+		it.each([
+			[
+				"a person wrote the same line",
+				{ user: { login: "sssoto17" }, body: "release-review: Feature slice" },
+			],
+			[
+				"another App wrote it",
+				{ user: { login: "sunny-factory[bot]" }, body: "release-review: Feature slice" },
+			],
+			[
+				"its own comment names the rows lower down only",
+				{ user: { login: "sunny-reviewer[bot]" }, body: "note\nrelease-review: Feature slice" },
+			],
+			["a comment has a null author", { user: null, body: "release-review: Feature slice" }],
+		])("still posts when %s", (_name, comment) => {
+			const r = run(verdict({ escalation_rows: ["Feature slice"] }), { comments: [comment] });
+			expect(r.calls).toContain("body=release-review: Feature slice\\n");
+		});
+
+		it("posts no comment and reads none when no release row applies", () => {
+			const r = run(verdict());
+			expect(r.calls).not.toContain("issues/7/comments");
+			expect(r.out).toContain("release_review=none");
+		});
+
+		it("still posts, at worst twice, when it can't read its earlier comments", () => {
+			const r = run(verdict({ escalation_rows: ["Feature slice"] }), {
+				env: { FAIL_READ_COMMENTS: "1" },
+			});
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("body=release-review: Feature slice\\n");
+			expect(r.calls).toContain("-f event=APPROVE");
+		});
+
+		it("still approves when the release-review comment fails, and says so", () => {
+			const r = run(verdict({ escalation_rows: ["Feature slice"] }), {
+				env: { FAIL_COMMENT: "1" },
+			});
+			expect(r.code).toBe(0);
+			expect(r.out).toContain("::warning::the release-review comment wasn't posted: Feature slice");
+			expect(r.calls).toContain("-f event=APPROVE");
+			expect(r.out).toContain("release_review=failed");
+		});
+
+		it("keeps a stacked part's auto-merge off whatever its release rows", () => {
+			const r = run(verdict({ escalation_rows: ["Feature slice"] }), { env: STACKED });
+			expect(r.calls).toContain("body=release-review: Feature slice\\n");
+			expect(r.calls).not.toContain("AutoMerge");
+			expect(r.out).toContain("auto_merge=stacked");
+		});
+	});
+
+	// #987 (ADR-0002, "Release gate", D7.3): a PR into `release` is the admin's release review.
+	// review-gate.sh skips it before Claude runs; should a verdict reach this script anyway (the
+	// hand-off's base, or a PR retargeted to release after the review), it posts nothing, approves
+	// nothing and turns auto-merge off.
+	describe("a PR based on release (#987)", () => {
+		const RELEASE = { BASE: "release", FAKE_BASE: "release" };
+		const loud = verdict({
+			escalation_rows: ["Feature slice", "Code-owned path"],
+			findings: [{ path: "a.ts", line: 3, body: "bug" }],
+			resolve_threads: ["T1"],
+		});
+
+		it.each([
+			["the hand-off names release", RELEASE],
+			["it was retargeted to release after the review", { FAKE_BASE: "release" }],
+		])("posts nothing and turns auto-merge off when %s", (_name, env) => {
+			for (const v of [verdict(), loud]) {
+				const r = run(v, {
+					threads: [thread("T1", "a finding")],
+					env: { ...env, FAKE_AUTO: "true" },
+				});
+				expect(r.code).toBe(0);
+				expect(r.calls).toContain("disablePullRequestAutoMerge");
+				expect(r.calls).not.toContain("enablePullRequestAutoMerge");
+				expect(r.calls).not.toContain("pulls/7/reviews");
+				expect(r.calls).not.toContain("event=");
+				expect(r.calls).not.toContain("/comments");
+				expect(r.calls).not.toContain("labels");
+				expect(r.calls).not.toContain("ReviewThread");
+				expect(r.out).toContain("RESULT event=none base=release auto_merge=off");
+			}
+		});
+
+		it("leaves auto-merge alone when it is already off", () => {
+			const r = run(verdict(), { env: RELEASE });
+			expect(r.code).toBe(0);
+			expect(r.calls).not.toContain("AutoMerge");
+			expect(r.calls).not.toContain("event=");
+			expect(r.out).toContain("auto_merge=off");
+		});
+
+		it("warns when it can't turn auto-merge off", () => {
+			const r = run(verdict(), { env: { ...RELEASE, FAKE_AUTO: "true", FAIL_DISABLE: "1" } });
+			expect(r.code).toBe(0);
+			expect(r.out).toContain("::warning::auto-merge is on (release): turn it off by hand");
+			expect(r.out).toContain("auto_merge=stuck");
+		});
+
+		it("needs no restored base, and reads no verdict, for a PR into release", () => {
+			const r = run("not a verdict", { env: { ...RELEASE, FAKE_AUTO: "true" } });
+			expect(r.code).toBe(0);
+			expect(r.calls).toContain("disablePullRequestAutoMerge");
+			expect(r.calls).not.toContain("event=");
+		});
+
+		it("still turns auto-merge off when the head moved, and posts nothing", () => {
+			const r = run(verdict(), { env: { ...RELEASE, FAKE_AUTO: "true", FAKE_HEAD: "def" } });
+			expect(r.calls).toContain("disablePullRequestAutoMerge");
+			expect(r.calls).not.toContain("event=");
+		});
+	});
+
 	// A verdict with no rows still escalates on the rows a path decides (#240 review, 12 Nov).
 	it.each([
 		[
@@ -326,11 +560,6 @@ describe("post-review.sh", () => {
 			[{ filename: "notes/x.md", status: "renamed", previous_filename: "docs/adr/x.md" }],
 			"Code-owned path",
 		],
-		[
-			"a content file",
-			[{ filename: "packages/sim/src/content/numbers.ts", status: "modified" }],
-			"Content change",
-		],
 	])("escalates on %s whatever the verdict says", (_name, files, row) => {
 		const r = run(verdict(), { files });
 		expect(r.calls).toContain(`issues/7/comments --silent -f body=escalated: ${row}\\n`);
@@ -340,8 +569,8 @@ describe("post-review.sh", () => {
 
 	it("merges the verdict's rows with the path rows, once each", () => {
 		const files = [{ filename: "AGENTS.md", status: "modified" }];
-		const r = run(verdict({ escalation_rows: ["Interface change", "Code-owned path"] }), { files });
-		expect(r.calls).toContain("body=escalated: Interface change, Code-owned path\\n");
+		const r = run(verdict({ escalation_rows: ["Not converging", "Code-owned path"] }), { files });
+		expect(r.calls).toContain("body=escalated: Not converging, Code-owned path\\n");
 	});
 
 	it("leaves a content test and an unowned docs file to the verdict", () => {
@@ -684,6 +913,14 @@ describe("post-review.sh", () => {
 			const stacked = check(verdict(), { BASE: "lane-part1", BASE_SHA: SHA, RESTORED: SHA });
 			expect(stacked.code).toBe(0);
 			expect(stacked.calls).toBe("");
+		});
+
+		// #987: the full run then only turns auto-merge off, so the post job must reach it.
+		it("passes a PR into release, whatever its verdict, without a call", () => {
+			const r = check("not a verdict", { BASE: "release" });
+			expect(r.code).toBe(0);
+			expect(r.out).toContain("CHECK ok: a PR into release");
+			expect(r.calls).toBe("");
 		});
 
 		it.each([
