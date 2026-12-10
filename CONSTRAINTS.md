@@ -243,33 +243,35 @@ are pinned by commit SHA. `vitest bench` is built into Vitest, so the benchmark 
 ADR-0002 (area 2) owns the mechanism: the reviewer bot approves a PR, which then auto-merges, or
 requests changes, and the label `review:admin` holds a PR for the admin. Since the release gate
 (admin, 10 Dec 2026; ADR-0002, area 2, "Release gate"), the label holds only a PR that touches a
-code-owned path and one that is Not converging. The other six rows below are the **release
-checklist**: the bot posts `release-review: <rows>`, adds no label, and doesn't hold the PR; the
-admin reviews them in the release review, on the release PR from `main` into `release`. The bot
-reviews and approves on the code alone, label or not (#566): the label and `guard / code-owned` are
-the hold, never a withheld approval, and only the admin removes the label. Removing it on the PR's
-current head is the admin's sign-off: `guard / code-owned` holds a PR that is code-owned or has ever
-carried the label until the admin's own account removes it on the head, and a push or a removal by
-anyone else puts it back (ADR-0002, area 2, "Solo-admin approvals"; #565). This file owns when a PR
-gets the label, which rows the release checklist collects, and when the bot asks for a split.
+code-owned path and one that is Not converging, besides the two cases this section keeps: a PR that
+[can't be split](#split-size) and one the bot escalates on its own judgement. The other six rows
+below are the **release checklist**: the bot posts `release-review: <rows>`, adds no label, and
+doesn't hold the PR; the admin reviews them in the release review, on the release PR from `main`
+into `release`. The bot reviews and approves on the code alone, label or not (#566): the label and
+`guard / code-owned` are the hold, never a withheld approval, and only the admin removes the label.
+Removing it on the PR's current head is the admin's sign-off: `guard / code-owned` holds a PR that
+is code-owned or has ever carried the label until the admin's own account removes it on the head,
+and a push or a removal by anyone else puts it back (ADR-0002, area 2, "Solo-admin approvals";
+#565). This file owns when a PR gets the label, which rows the release checklist collects, and when
+the bot asks for a split.
 
 ### Escalation criteria
 
 A PR that meets a row marked **yes** under "Held per PR?" carries `review:admin`. An agent that
-knows it adds the label at `gh pr create --label review:admin`. A row marked **no** is a
-release-checklist row: it adds no label and doesn't hold the PR, and an agent adds nothing for it.
-The reviewer bot checks every row on each review. For a held row it adds the label when it's
-missing, before it posts its review, with one plain PR comment that names the held rows, for example
-"escalated: Code-owned path" (#566). For a release-checklist row it posts one plain PR comment,
-`release-review: <rows>`, for example "release-review: Feature slice, Interface change", which the
-release PR collects (ADR-0002, area 2, "Release gate", decisions 6 and 7). That is all a missed row
-does: it is never a finding, never a review thread, never a Request changes and never a withheld
-approval. For the Code-owned path row, the check `guard / code-owned` adds the label from the diff
-as well, with a comment of the same shape, on the PR's first run: it runs when the PR opens, on each
-push and on each label change (#337, #565). A lane that adds the label when it opens the PR writes
-no comment; the bot's review names the rows. Those comments and reviews are the tuning data (below).
-The bot checks these rows before the [split size](#split-size), so on a PR it escalates, the size is
-only a note.
+knows it adds the label at `scripts/open-pr.sh --label review:admin` (never
+`gh pr create --label review:admin`). A row marked **no** is a release-checklist row: it adds no
+label and doesn't hold the PR, and an agent adds nothing for it. The reviewer bot checks every row
+on each review. For a held row it adds the label when it's missing, before it posts its review, with
+one plain PR comment that names the held rows, for example "escalated: Code-owned path" (#566). For
+a release-checklist row it posts one plain PR comment, `release-review: <rows>`, for example
+"release-review: Feature slice, Interface change", which the release PR collects (ADR-0002, area 2,
+"Release gate", decisions 6 and 7). That is all a missed row does: it is never a finding, never a
+review thread, never a Request changes and never a withheld approval. For the Code-owned path row,
+the check `guard / code-owned` adds the label from the diff as well, with a comment of the same
+shape, on the PR's first run: it runs when the PR opens, on each push and on each label change
+(#337, #565). A lane that adds the label when it opens the PR writes no comment; the bot's review
+names the rows. Those comments and reviews are the tuning data (below). The bot checks these rows
+before the [split size](#split-size), so on a PR it escalates, the size is only a note.
 
 <!-- prettier-ignore -->
 | Criterion | Held per PR? | Applies when | Who flags it | Why |
@@ -278,7 +280,7 @@ only a note.
 | Feature slice | no: release checklist | The PR closes (`Closes #N`) an issue labelled `feature`. The earlier parts of a split (`Part of #N`) don't meet this row, though another row may still apply | the agent; the bot from the linked issue's label | Each `feature` issue is a vertical slice the player can see, so the admin sees every change in behaviour once the slice is complete. Bugs, chores, tests and refactors stay with the bot. Mechanical: the bot reads the link and the label |
 | Interface change | no: release checklist | The diff changes, adds or removes any of: what a `packages/*` entry point exports (`packages/*/src/index.ts`, and `exports` in its `package.json`); the request or response schemas of the game API; the sim's state or action types. The paths are where the code is expected to land; update them when it does; the sim's state and action types live in `packages/sim/src/state/` and in each feature module's folder (its `index.ts` or a `types.ts` sibling), since the package's `index.ts` lists names, not shapes; the game API's request and response schemas live in `apps/web/src/server/http/**` (the request guards), in `apps/web/src/contract/**` (the error codes `ErrorCode`, the error body `ErrorBody`, `FarmEnvelope` and `Answer`, shared with the client since #594, ADR-0010 section 5) and in the response bodies: `apps/web/src/server/api/farmRoutes.ts` builds them (`{ farm }` for `GET /api/farm`, `{ answer, farm }` for `POST /api/farm/actions`) from `FarmEnvelope` and `Answer` | the agent; the bot | The admin keeps ownership of how a module turns out (ADR-0002). Additions count, because adding an export is when its shape gets fixed. The sim's state and action types are the persisted format (ADR-0001: action log plus snapshots), so a change can break saved farms |
 | Security-sensitive code | no: release checklist | The diff touches a server-side mechanism a MUST-16 threat depends on: authentication and sessions; ownership and authorisation checks (T5, T6); the per-farm rate limit (T7); idempotency keys (T3); the action endpoint's input schema (T8); where server time is taken (T1); the farm's write path, its locking or transaction (T4). Rules in `packages/sim` are not this row (T2, T9): the interface, content and feature rows cover them. Migrations and RLS are code-owned already. At M3, once `apps/web/src/server/` exists, these become path globs here (for example `apps/web/src/server/auth/**`, the action route handler and its schema); since M3 (ADR-0007, sections 2–5; #398) they are, each with its tests: `apps/web/src/server/auth/**` (authentication and sessions, the verified `PlayerId`); `apps/web/src/server/http/**` (the request guards and the action endpoint's input schema, T8, with the error builder and headers); `apps/web/src/server/game/**` (idempotency, T3; where server time is read, T1; the write path, T4); `apps/web/src/server/store/**` (the commit and its transaction, T4, and the stored idempotency keys, T3); `apps/web/src/server/api/**` (the composition root, where server time is taken, T1, and the handlers that run `readPlayer` before every farm read or write, T5, T6); `apps/web/src/app/api/farm/**` (the game routes). The per-farm rate limit (T7) joins this list once its module lands | the agent; the bot | The bot feeds text the PR wrote to a model, so it is the reviewer most open to manipulation, and a miss here is a cheat or a leak |
-| Content change | no: release checklist | The diff changes a content value, or adds or removes a content entry: grow times, prices, yields, XP, Level thresholds, capacities and delays (spec, "How to read this spec"). The values live in the content data (`sliceContent` in `packages/sim/src/content/index.ts`, and each rules version's content once #154 lands). Code under `packages/sim/src/content/` that changes no value, such as the content check, doesn't meet this row | the agent; the bot | The spec makes the admin the owner of content data, and tuning content is a rules change: a farm is rebuilt by replaying its log (ADR-0001), so a new value can make an old action replay differently or be refused. ADR-0006 (#31) keeps old logs replayable by adding a rules version, but whether a change edits a released version, needs a version upgrade or changes a stored fact is the admin's call. A new entry usually rides in a `feature` PR, which escalates anyway |
+| Content change | no: release checklist | The diff changes a content value, or adds or removes a content entry: grow times, prices, yields, XP, Level thresholds, capacities and delays (spec, "How to read this spec"). The values live in the content data (`sliceContent` in `packages/sim/src/content/index.ts`, and each rules version's content once #154 lands). Code under `packages/sim/src/content/` that changes no value, such as the content check, doesn't meet this row | the agent; the bot | The spec makes the admin the owner of content data, and tuning content is a rules change: a farm is rebuilt by replaying its log (ADR-0001), so a new value can make an old action replay differently or be refused. ADR-0006 (#31) keeps old logs replayable by adding a rules version, but whether a change edits a released version, needs a version upgrade or changes a stored fact is the admin's call. A new entry usually rides in a `feature` PR, which reaches the release checklist anyway |
 | PR doesn't match its issue | no: release checklist | The diff does work outside the linked issue's scope. A `Closes #N` PR also escalates when it leaves one of the issue's acceptance criteria undone; a `Part of #N` PR is checked for scope only | the bot | Scope creep and silent gaps are what the admin would catch in the issue, not in the code. The criteria are checked once, on the PR that completes the issue, so a split isn't escalated part by part |
 | No linked issue | no: release checklist | The PR links no issue: neither `Closes #N` nor `Part of #N`. Each part of a split says `Part of #N`, and the last part says `Closes #N` | the bot | The board moves an issue to In review only when its PR says `Closes #N` (`docs/agents/issue-tracker.md`). Without a link, the bot can't check scope and the board loses the PR |
 | Not converging | **yes**: `review:admin` | The bot has requested changes **3** times on the PR and its blocking findings still aren't fixed. It escalates instead of requesting changes a 4th time. A Request changes that only asks for a split doesn't count as a round | the bot | A fix-and-review loop costs a Claude run on every push (ADR-0002, Consequences). Three rounds is enough for a fix that's going to land |

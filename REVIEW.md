@@ -84,7 +84,8 @@ Each item names where its rule lives. Read the rule there.
    it.
 4. **The split size** (`CONSTRAINTS.md`, "Split size": the cap and what counts toward it).
 5. **`review:admin`** is on the PR when a row of `CONSTRAINTS.md`, "Escalation criteria" that is
-   held per PR applies: Code-owned path or Not converging. Code-owned paths are those in
+   held per PR applies: Code-owned path or Not converging (and the cases that section keeps: a PR
+   that can't be split, and the bot's own judgement). Code-owned paths are those in
    `.github/CODEOWNERS`. The CI reviewer App never makes a missing label a finding: it names the
    rows in its verdict's `escalation_rows`, and `post-review.sh` adds the label and a plain
    `escalated: <rows>` comment, then reviews the code alone (#566). That computed escalation is the
