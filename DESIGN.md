@@ -364,15 +364,17 @@ The fill is hedge green, which clears 3:1 on the track.
 
 ### The map (#612)
 
-- **Tablecloth:** the screen behind the board is a sage gingham (`bg-tablecloth`): two bands of
-  white at 20% crossing over `ground`. The loading and error states sit on it too.
-- **Board:** a thick isometric slab of `scene-grass` one tile wider than the lots on every side,
-  with `scene-soil` sides, faint `scene-grass-2` tile lines like a board game's squares, and the
-  float shadow. It is drawn in SVG from the lot table, so it grows with the lots.
+- **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
+  white at 20% crossing over `ground`. The map never shows it.
+- **Field (#950):** the map is a field of grass that runs past the screen: the `grassTile` sprite
+  repeated as a background over the lots and a 3-tile margin around them, on a 128 × 74 grid. The
+  camera is clamped to it, so its edge never shows.
+- **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
+  a neutral Badge with a coin and the price where the cue stands.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
   motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699).
-- **Cue:** the attention Badge stands over the middle of its tile, like a flag on the piece, with
-  its words.
+- **Cue:** the attention Badge stands over its footprint's top corner, like a flag on the piece,
+  with its words.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are small muted text under it.
@@ -388,8 +390,7 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Slow** (400 ms): dialogs, and goods flying to storage.
 - **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`). An attention
   Badge pulses three cycles of it, then rests.
-- **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`). On the map,
-  the tufts of grass in the board's margin bob out of step (#612).
+- **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).
 
 Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and `ease-in-out`
 (`cubic-bezier(0.65, 0, 0.35, 1)`) for loops.

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type Content } from "@sunny-pastures/sim";
 
-import { spriteManifest, spriteUrl, type SpriteId } from "../index";
+import { isArtSet, spriteManifest, spriteUrl, type SpriteId } from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
 const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
@@ -44,6 +44,28 @@ describe("the sprite manifest", () => {
 		const ids = listContentIds();
 		expect(ids).toEqual(expect.arrayContaining(["wheat", "egg", "bread", "chickenPen", "bakery"]));
 		for (const id of ids) expect(spriteManifest, id).toHaveProperty(id);
+	});
+
+	it("has a map sprite for each of the three stages of every crop the content lists (#950)", () => {
+		const crops = Object.keys(currentContent.crops);
+		expect(crops).toEqual(expect.arrayContaining(["wheat", "corn"]));
+		for (const crop of crops) {
+			for (const stage of [1, 2, 3]) {
+				expect(spriteManifest, crop).toHaveProperty(
+					`${crop}${String(stage)}`,
+					`${crop}-${String(stage)}`,
+				);
+			}
+		}
+	});
+
+	it("tells the real art from the placeholders by the art base URL", () => {
+		for (const base of [undefined, ""]) {
+			vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+			expect(isArtSet()).toBe(false);
+		}
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		expect(isArtSet()).toBe(true);
 	});
 
 	it("names a placeholder file that exists, with a title, for every entry", () => {

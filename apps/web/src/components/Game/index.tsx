@@ -16,7 +16,7 @@ import { AwaySummaryBanner } from "../awaySummary";
 import { FacilityPopover } from "../facilities";
 import { Hud } from "../hud";
 import { LevelUp } from "../levelUp";
-import { FarmMap } from "../map";
+import { FarmMap, type Lot } from "../map";
 import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
 import { PlotPopover } from "../plots";
@@ -31,7 +31,7 @@ export interface GameProps {
 	readonly store?: StoreApi<FarmStore>;
 }
 
-/** The loading and error states sit in the middle of the tablecloth, before the board is laid. */
+/** The loading and error states sit in the middle of the tablecloth, before the field is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
 /**
  * The reconnecting notice: a card in the bottom-left corner, level with the map controls' tray in
@@ -45,8 +45,12 @@ export default function Game({ store }: GameProps) {
 	const status = useStore(farmStore, (s) => s.status);
 	const error = useStore(farmStore, (s) => s.error);
 	const predicted = useStore(farmStore, (s) => s.predicted);
+	const now = useStore(farmStore, (s) => s.now);
 	const level = useStore(farmStore, selectLevel);
 	const isReconnecting = useStore(farmStore, selectIsReconnecting);
+	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
+	const [isStorageOpen, setIsStorageOpen] = useState(false);
+	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
 
 	useEffect(() => {
 		void farmStore.getState().load();
@@ -57,6 +61,11 @@ export default function Game({ store }: GameProps) {
 
 	const handleBuy = (action: Action) => {
 		farmStore.getState().act(action);
+	};
+
+	const handleOpenLot = (lot: Lot) => {
+		if (lot.kind === "barn") setIsStorageOpen(true);
+		if (lot.kind === "orderStall") setIsOrdersOpen(true);
 	};
 
 	const handleRetry = () => {
@@ -91,10 +100,15 @@ export default function Game({ store }: GameProps) {
 		<>
 			<FarmMap
 				farm={predicted}
+				now={now}
 				level={level}
 				canAct={!isReconnecting}
 				onBuy={handleBuy}
+				onOpen={handleOpenLot}
 				renderLot={(lot, button) => {
+					// The barn and the stall open a dialog through onOpen, not a popover.
+					if (lot.kind === "barn" || lot.kind === "orderStall") return button;
+
 					if (lot.kind === "plot") {
 						return (
 							<PlotPopover store={farmStore} index={lot.index} label={lot.label} trigger={button} />
@@ -119,7 +133,13 @@ export default function Game({ store }: GameProps) {
 			/>
 			<Hud
 				store={farmStore}
-				actions={<OrderBoard store={farmStore} />}
+				storageOpen={{ isOpen: isStorageOpen, onOpenChange: setIsStorageOpen }}
+				actions={
+					<OrderBoard
+						store={farmStore}
+						open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }}
+					/>
+				}
 				notice={<AwaySummaryBanner store={farmStore} />}
 			/>
 			<ToastRegion />

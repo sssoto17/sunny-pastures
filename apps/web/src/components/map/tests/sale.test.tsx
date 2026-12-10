@@ -25,7 +25,7 @@ function SaleMap({
 		const result = sim.apply(farm, action, 0);
 		if (result.ok) setFarm(result.state);
 	};
-	return <FarmMap farm={farm} level={level} onBuy={handleBuy} onOpen={onOpen} />;
+	return <FarmMap farm={farm} now={farm.time} level={level} onBuy={handleBuy} onOpen={onOpen} />;
 }
 
 function newFarm(coins: number): FarmState {
@@ -36,7 +36,7 @@ describe("FarmMap lots for sale", () => {
 	it("shows the name, price and unlocking Level, and buys the feed mill at Level 2", async () => {
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
 
-		await userEvent.click(getLotTile("Feed mill: for sale"));
+		await userEvent.click(getLotTile(/^Feed mill: for sale/));
 		const popover = screen.getByRole("dialog", { name: "Feed mill" });
 		expect(popover.textContent).toContain(`${String(currentContent.facilities[0].price)} coins`);
 		expect(popover.textContent).toContain("Unlocks at Level 2");
@@ -44,13 +44,13 @@ describe("FarmMap lots for sale", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
 
 		expect(screen.getByRole("button", { name: "Feed mill" })).toBeTruthy();
-		expect(screen.queryByRole("button", { name: "Feed mill: for sale" })).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Feed mill: for sale/ })).toBeNull();
 	});
 
 	it("disables Buy at Level 1 and says which Level is needed", async () => {
 		render(<SaleMap start={newFarm(500)} level={1} onOpen={vi.fn()} />);
 
-		await userEvent.click(getLotTile("Feed mill: for sale"));
+		await userEvent.click(getLotTile(/^Feed mill: for sale/));
 
 		const buy = screen.getByRole("button", { name: "Buy" });
 		expect(buy.hasAttribute("disabled")).toBe(true);
@@ -61,7 +61,7 @@ describe("FarmMap lots for sale", () => {
 		const { price } = currentContent.pens[0];
 		render(<SaleMap start={{ ...newFarm(price - 1), xp: 10 }} level={2} onOpen={vi.fn()} />);
 
-		await userEvent.click(getLotTile("Chicken pen: for sale"));
+		await userEvent.click(getLotTile(/^Chicken pen: for sale/));
 
 		expect(screen.getByRole("button", { name: "Buy" }).hasAttribute("disabled")).toBe(true);
 		expect(screen.getByText("You need 1 more coin to buy this.")).toBeTruthy();
@@ -71,7 +71,7 @@ describe("FarmMap lots for sale", () => {
 		const onOpen = vi.fn();
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={onOpen} />);
 
-		await userEvent.click(getLotTile("Chicken pen: for sale"));
+		await userEvent.click(getLotTile(/^Chicken pen: for sale/));
 		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
 		await userEvent.click(getLotTile("Chicken pen"));
 
@@ -85,7 +85,7 @@ describe("FarmMap lots for sale", () => {
 		const onOpen = vi.fn();
 		render(<SaleMap start={{ ...newFarm(500), xp: 60 }} level={4} onOpen={onOpen} />);
 
-		await userEvent.click(getLotTile(`${name}: for sale`));
+		await userEvent.click(getLotTile(new RegExp(`^${name}: for sale`)));
 		expect(screen.getByRole("dialog", { name }).textContent).toContain("Unlocks at Level 4");
 		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
 		await userEvent.click(getLotTile(name));

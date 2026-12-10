@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { bringIntoView, middleOf } from "../view";
+import {
+	bringIntoView,
+	clampView,
+	middleOf,
+	panBy,
+	recentre,
+	zoomAt,
+	zoomRange,
+	type View,
+	type Visible,
+} from "../view";
+import type { Rect } from "../world";
 
 // A 360 × 640 phone whose HUD covers the top 226 px (#612 audit, WCAG 2.4.11).
 const visible = { left: 0, top: 226, right: 360, bottom: 640 };
@@ -40,4 +51,90 @@ describe("bringIntoView", () => {
 
 		expect(bringIntoView(view, { x: 340, y: 400 }, visible, 64)).not.toBe(view);
 	});
+});
+
+// A world wider than it is tall, as the farm's is (world.test.ts), and a phone, a laptop and a 4K
+// screen with nothing over the map.
+const world: Rect = { x: -512, y: -222, width: 1344, height: 777 };
+const phone = screen(360, 640);
+const laptop = screen(1280, 800);
+const fourK = screen(3840, 2160);
+
+function screen(width: number, height: number, top = 0): Visible {
+	return { left: 0, top, right: width, bottom: height };
+}
+
+/** Whether the whole visible part, mapped into the content, lies inside the world. */
+function isInsideWorld(view: View, visible: Visible): boolean {
+	const left = (visible.left - view.x) / view.scale;
+	const top = (visible.top - view.y) / view.scale;
+	const tolerance = 1e-6;
+	return (
+		left >= world.x - tolerance &&
+		top >= world.y - tolerance &&
+		left + (visible.right - visible.left) / view.scale <= world.x + world.width + tolerance &&
+		top + (visible.bottom - visible.top) / view.scale <= world.y + world.height + tolerance
+	);
+}
+
+describe("clampView", () => {
+	it("raises the scale to the smallest at which the world fills the viewport", () => {
+		const tiny = { x: 0, y: 0, scale: 0.1 };
+
+		expect(clampView(tiny, phone, world).scale).toBeCloseTo(640 / 777);
+		expect(clampView(tiny, fourK, world).scale).toBeCloseTo(3840 / 1344);
+		expect(clampView(tiny, screen(10, 10), world).scale).toBe(zoomRange.min);
+		expect(clampView({ ...tiny, scale: 9 }, laptop, world).scale).toBe(zoomRange.max);
+	});
+
+	it("brings a lot at the world's top edge out from under the HUD's box on a phone", () => {
+		// The lot's tile centre is the world's top margin below its top; the HUD and a banner cover 300 px.
+		const visible = screen(360, 640, 300);
+		const lot = { x: 64, y: 37 };
+		const view = clampView({ x: 0, y: 0, scale: 1 }, visible, world);
+
+		const shown = clampView(bringIntoView(view, lot, visible, 64), visible, world);
+
+		expect(view.y + lot.y * view.scale).toBeLessThan(visible.top);
+		expect(shown.y + lot.y * shown.scale).toBeGreaterThan(visible.top);
+	});
+
+	it.each([
+		["phone", phone],
+		["laptop", laptop],
+		["4K", fourK],
+	] as const)(
+		"keeps a %s's visible part inside the world through any sequence of moves and resizes",
+		(_name, start) => {
+			let seed = 950;
+			const next = () => {
+				seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+				return seed / 2_147_483_648;
+			};
+			const sizes = [
+				start,
+				phone,
+				laptop,
+				fourK,
+				screen(start.bottom, start.right),
+				screen(360, 640, 300),
+			];
+			let viewport = start;
+			let view: View = { x: 0, y: 0, scale: 1 };
+			const moves: (() => View)[] = [
+				() => panBy(view, (next() - 0.5) * 4000, (next() - 0.5) * 4000),
+				() => zoomAt(view, Math.exp((next() - 0.5) * 6), { x: 300, y: 200 }),
+				() => recentre({ x: viewport.right, y: viewport.bottom }, { x: 160, y: 166 }),
+				() => bringIntoView(view, { x: next() * 2000 - 600, y: next() * 900 }, viewport, 64),
+				() => {
+					viewport = sizes[Math.floor(next() * sizes.length)] ?? start;
+					return view;
+				},
+			];
+			for (let step = 0; step < 500; step++) {
+				view = clampView(moves[Math.floor(next() * moves.length)]?.() ?? view, viewport, world);
+				expect(isInsideWorld(view, viewport), `step ${String(step)}`).toBe(true);
+			}
+		},
+	);
 });

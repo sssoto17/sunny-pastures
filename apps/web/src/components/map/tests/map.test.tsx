@@ -7,6 +7,7 @@ import { createSim, currentContent } from "@sunny-pastures/sim";
 import { FarmMap } from "../index";
 import { lots } from "../lots";
 import { zoomRange } from "../view";
+import { findWorld } from "../world";
 
 const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-map");
@@ -18,10 +19,12 @@ beforeAll(() => {
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+	vi.unstubAllEnvs();
 });
 
 function renderMap(state = farm) {
-	render(<FarmMap farm={state} level={1} onBuy={vi.fn()} onOpen={vi.fn()} />);
+	render(<FarmMap farm={state} now={state.time} level={1} onBuy={vi.fn()} onOpen={vi.fn()} />);
 	return screen.getByRole("group", { name: "Farm map" });
 }
 
@@ -34,9 +37,9 @@ function readTransform(map: HTMLElement): string {
  * Gives every element a 100 px box, as a laid-out map has; jsdom lays out nothing. Smaller than a
  * tile and its margin, so no lot counts as in view and a pan to one always moves the camera.
  */
-function layOutMap() {
+function layOutMap(width = 100, height = 100) {
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-		DOMRect.fromRect({ width: 100, height: 100 }),
+		DOMRect.fromRect({ width, height }),
 	);
 }
 
@@ -56,7 +59,9 @@ describe("FarmMap lots", () => {
 	it("puts every lot in the Tab order, each with an accessible name", async () => {
 		renderMap();
 
-		const buttons = screen.getAllByRole("button").filter((b) => b.querySelector("img") !== null);
+		const buttons = screen
+			.getAllByRole("button")
+			.filter((b) => b.querySelector("[data-lot-tile]") !== null);
 		expect(buttons).toHaveLength(lots.length);
 
 		await userEvent.tab();
@@ -64,7 +69,7 @@ describe("FarmMap lots", () => {
 		await userEvent.tab();
 		expect(document.activeElement).toBe(buttons[0]);
 		for (const button of buttons) {
-			expect(button.querySelector("img")?.getAttribute("alt")).toMatch(/\S/);
+			expect(button.querySelector("img")?.getAttribute("alt") ?? button.textContent).toMatch(/\S/);
 		}
 	});
 
@@ -75,8 +80,52 @@ describe("FarmMap lots", () => {
 
 		expect(screen.getByRole("button", { name: "Plot 3: wheat, growing" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Plot 1: empty" })).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Chicken pen: for sale" })).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Bakery: for sale" })).toBeTruthy();
+		const { price } = currentContent.pens[0];
+		expect(
+			screen.getByRole("button", { name: `Chicken pen: for sale, ${String(price)} coins` }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Bakery: for sale/ })).toBeTruthy();
+	});
+
+	it("draws a lot for sale as its footprint's dashed outline, with a coin and its price (#950)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] });
+
+		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		expect(bakery.querySelector("img")).toBeNull();
+		const outline = bakery.querySelector("polygon");
+		expect(outline?.getAttribute("class")).toContain("stroke-scene-soil");
+		expect(outline?.getAttribute("stroke-dasharray")).toMatch(/\d/);
+		const badge = bakery.parentElement?.querySelector("[data-tone]");
+		expect(badge?.textContent).toBe(currentContent.facilities[1].price.toLocaleString("en"));
+		expect(badge?.querySelector("svg")).not.toBeNull();
+	});
+
+	it("draws a placeholder in a fixed box as wide as the footprint, centred on it", () => {
+		renderMap();
+
+		const plot = screen.getByRole("img", { name: "Plot 1: empty" });
+		expect(plot.getAttribute("src")).toBe("/sprites/placeholder/plot-empty.svg");
+		expect([plot.getAttribute("width"), plot.getAttribute("height")]).toEqual(["128", "128"]);
+		expect(plot.style.top).toBe(`${String((74 - 128) / 2)}px`);
+	});
+
+	it("draws real art at its natural size × 1/6, bottom centre on the footprint's bottom corner", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+
+		const plot = screen.getByRole("img", { name: "Plot 1: empty" });
+		expect(plot.getAttribute("src")).toBe("https://art.example.test/sprites/plot-empty.png");
+		expect(plot.hasAttribute("width") || plot.hasAttribute("height")).toBe(false);
+		const { position, left, bottom, transform, transformOrigin } = plot.style;
+		expect({ position, left, bottom, transformOrigin }).toEqual({
+			position: "absolute",
+			left: "50%",
+			bottom: "0px",
+			transformOrigin: "center bottom",
+		});
+		// jsdom computes the scale's calc(1 / 6) to 6 digits.
+		const [, scale] = /^translateX\(-50%\) scale\(calc\(([\d.]+)\)\)$/.exec(transform) ?? [];
+		expect(Number(scale)).toBeCloseTo(1 / 6, 5);
 	});
 
 	it("stacks lots back to front by their coordinates", () => {
@@ -150,6 +199,24 @@ describe("FarmMap camera", () => {
 		expect(readOffset()).toEqual(start);
 	});
 
+	it("zooms out no further than the world filling the screen, and clamps again on a resize", () => {
+		const world = findWorld(lots);
+		const createObserver = vi.fn(function () {
+			return { observe: vi.fn(), disconnect: vi.fn() };
+		});
+		vi.stubGlobal("ResizeObserver", createObserver);
+		layOutMap(1280, 800);
+		const map = renderMap();
+
+		for (let i = 0; i < 60; i++) fireEvent.keyDown(map, { key: "-" });
+		expect(readScale(map)).toBeCloseTo(800 / world.height);
+
+		layOutMap(3840, 2160);
+		const [[handleResize]] = createObserver.mock.calls as unknown as [[() => void]];
+		act(handleResize);
+		expect(readScale(map)).toBeCloseTo(3840 / world.width);
+	});
+
 	it("stays put when the browser scrolls the container to show a focused lot", () => {
 		const map = renderMap();
 		const start = readTransform(map);
@@ -167,7 +234,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: "Bakery: for sale" });
+		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
 		answerFocusVisible(lot, () => true);
 
 		act(() => {
@@ -181,7 +248,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: "Bakery: for sale" });
+		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
 		answerFocusVisible(lot, () => {
 			throw new SyntaxError("':focus-visible' is not a valid selector");
 		});

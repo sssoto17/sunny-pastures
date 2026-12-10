@@ -7,8 +7,12 @@
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
 export type SpriteId =
 	| "plotEmpty"
-	| "plotGrowing"
-	| "plotReady"
+	| "wheat1"
+	| "wheat2"
+	| "wheat3"
+	| "corn1"
+	| "corn2"
+	| "corn3"
 	| "wheat"
 	| "corn"
 	| "strawberries"
@@ -28,12 +32,14 @@ export type SpriteId =
 	| "feedMill"
 	| "bakery"
 	| "dairy"
-	| "lotForSale"
 	| "coins"
 	| "xp"
 	| "barn"
 	| "silo"
-	| "orderBoard";
+	| "orderBoard"
+	| "grassTile"
+	| "barnBuilding"
+	| "orderStall";
 
 /**
  * Each sprite's file name without its extension, relative to the art base URL (as `<name>.png`) or
@@ -41,8 +47,12 @@ export type SpriteId =
  */
 export const spriteManifest = {
 	plotEmpty: "plot-empty",
-	plotGrowing: "plot-growing",
-	plotReady: "plot-ready",
+	wheat1: "wheat-1",
+	wheat2: "wheat-2",
+	wheat3: "wheat-3",
+	corn1: "corn-1",
+	corn2: "corn-2",
+	corn3: "corn-3",
 	wheat: "wheat",
 	corn: "corn",
 	strawberries: "strawberries",
@@ -62,12 +72,14 @@ export const spriteManifest = {
 	feedMill: "feed-mill",
 	bakery: "bakery",
 	dairy: "dairy",
-	lotForSale: "lot-for-sale",
 	coins: "coins",
 	xp: "xp",
 	barn: "barn",
 	silo: "silo",
 	orderBoard: "order-board",
+	grassTile: "grass-tile",
+	barnBuilding: "barn-building",
+	orderStall: "order-stall",
 } as const satisfies Record<SpriteId, string>;
 
 /**
@@ -78,8 +90,24 @@ export const spriteManifest = {
  */
 export function spriteUrl(id: SpriteId): string {
 	const name = spriteManifest[id];
-	const base = process.env["NEXT_PUBLIC_ART_BASE_URL"];
-	if (base === undefined || base === "") return `/sprites/placeholder/${name}.svg`;
+	if (!isArtSet()) return `/sprites/placeholder/${name}.svg`;
 
-	return `${base.replace(/\/$/, "")}/${name}.png`;
+	return `${readArtBase().replace(/\/$/, "")}/${name}.png`;
+}
+
+/**
+ * Whether the real art is served: `NEXT_PUBLIC_ART_BASE_URL` is set and not empty. The map draws
+ * real sprites at their natural size × 1/6 and placeholders in a fixed box, so it asks this (#950).
+ */
+export function isArtSet(): boolean {
+	return readArtBase() !== "";
+}
+
+/** Whether `id` names a sprite: a crop's stage is looked up by a name built from its id. */
+export function isSpriteId(id: string): id is SpriteId {
+	return Object.hasOwn(spriteManifest, id);
+}
+
+function readArtBase(): string {
+	return process.env["NEXT_PUBLIC_ART_BASE_URL"] ?? "";
 }

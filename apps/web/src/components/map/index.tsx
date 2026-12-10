@@ -1,6 +1,6 @@
 "use client";
 
-import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
+import { Coins, LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
 import {
 	useCallback,
 	useLayoutEffect,
@@ -16,15 +16,23 @@ import {
 
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
-import { spriteUrl } from "@/client/sprites";
+import { isArtSet, spriteUrl } from "@/client/sprites";
 import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
-import { FarmBoard } from "./board";
 import { useGestures } from "./gestures";
-import { describeLot, lotDepth, lotPosition, lots, mapCenter, tileSize, type Lot } from "./lots";
+import {
+	describeLot,
+	findFootprintBox,
+	lotDepth,
+	lots,
+	mapCenter,
+	tileSize,
+	type Lot,
+} from "./lots";
 import { LotSale } from "./sale";
 import {
 	bringIntoView,
+	clampView,
 	middleOf,
 	panBy,
 	panStep,
@@ -35,18 +43,23 @@ import {
 	type View,
 	type Visible,
 } from "./view";
+import { findGroundStyle, findWorld } from "./world";
 
-export { nameLot } from "./lots";
+export { nameLot, type Lot } from "./lots";
 
 /**
  * The farm map (ADR-0010, "Rendering: DOM map"): one container that fills the viewport, in any
- * orientation, holding every lot as a `Button` placed by its isometric coordinates. The content
- * moves by one CSS transform, so panning and zooming never reflow it. Pattern: a camera (`View`)
- * over a fixed scene, with the keys, the buttons and the pointer all producing the next `View`.
+ * orientation, holding every lot as a `Button` placed by its isometric coordinates, on a field of
+ * grass that runs past the screen (#950). The content moves by one CSS transform, so panning and
+ * zooming never reflow it, and every move is clamped to the field, so its edge never shows.
+ * Pattern: a camera (`View`) over a fixed scene, with the keys, the buttons and the pointer all
+ * producing the next `View`.
  * Rejected: a canvas, which would need its own hit-testing and accessibility tree.
  */
 export interface FarmMapProps {
 	readonly farm: FarmState;
+	/** The store's clock, in ms: what a growing plot's crop stage is read at (#950, decision 6). */
+	readonly now: number;
 	/**
 	 * Wraps a lot's `Button`, so a screen can open its own UI from it (a plot's popover, #601);
 	 * by default the button stands alone.
@@ -66,9 +79,10 @@ export interface FarmMapProps {
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
-// the page. It fills the screen, so its keyboard focus ring sits inside its edge (#612).
+// the page. It fills the screen, so its keyboard focus ring sits inside its edge (#612). It is
+// grass behind the ground, so nothing but the field shows before the first clamp (#950).
 const containerClass =
-	"fixed inset-0 touch-none overflow-hidden bg-tablecloth outline-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]";
+	"fixed inset-0 touch-none overflow-hidden bg-scene-grass outline-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]";
 
 /** The zoom and recentre buttons, on a linen tray in the bottom corner, clear of the home bar. */
 const controlsClass =
@@ -81,8 +95,11 @@ const contentStyle: CSSProperties = {
 	transformOrigin: "0 0",
 };
 
+const world = findWorld(lots);
+
 export function FarmMap({
 	farm,
+	now,
 	level,
 	onBuy,
 	canAct = true,
@@ -90,7 +107,12 @@ export function FarmMap({
 	renderLot = showButton,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
-	const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
+	const [view, setRawView] = useState<View>({ x: 0, y: 0, scale: 1 });
+	// Every camera move goes through the clamp (#950, decision 2): the gestures, the keys, the
+	// buttons, recentring, bringing a lot into view, a resize and a change to the HUD's box.
+	const setView = useCallback((update: (view: View) => View) => {
+		setRawView((v) => clampView(update(v), readVisible(container.current), world));
+	}, []);
 	const gestures = useGestures(container, setView);
 
 	const containerCenter = useCallback(() => {
@@ -100,14 +122,17 @@ export function FarmMap({
 	const handleRecentre = useCallback(() => {
 		// Centred in the part of the map the HUD leaves visible, not on the whole screen (#612).
 		const middle = middleOf(readVisible(container.current));
-		setView(recentre({ x: middle.x * 2, y: middle.y * 2 }, mapCenter()));
-	}, []);
-	const handleLotFocus = useCallback((lot: Lot) => {
-		const { x, y } = lotPosition(lot);
-		const tile = { x: x + tileSize.width / 2, y: y + tileSize.width / 2 };
-		const visible = readVisible(container.current);
-		setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
-	}, []);
+		setView(() => recentre({ x: middle.x * 2, y: middle.y * 2 }, mapCenter()));
+	}, [setView]);
+	const handleLotFocus = useCallback(
+		(lot: Lot) => {
+			const { x, y, width, height } = findFootprintBox(lot);
+			const tile = { x: x + width / 2, y: y + height / 2 };
+			const visible = readVisible(container.current);
+			setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
+		},
+		[setView],
+	);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -127,6 +152,22 @@ export function FarmMap({
 			window.removeEventListener("hudinset", handleRecentre);
 		};
 	}, [handleRecentre]);
+
+	// A resize or a new HUD box changes the part of the map that is visible, so the view is clamped
+	// again: the away summary's banner, say, grows the HUD's box and then frees it (#950).
+	useLayoutEffect(() => {
+		const handleChange = () => {
+			setView((v) => v);
+		};
+		window.addEventListener("hudinset", handleChange);
+		const element = container.current;
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleChange) : null;
+		if (element !== null) observer?.observe(element);
+		return () => {
+			window.removeEventListener("hudinset", handleChange);
+			observer?.disconnect();
+		};
+	}, [setView]);
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
 		// Leave browser shortcuts (Ctrl/Cmd +, -, 0 zoom; Alt+arrows history) alone.
@@ -153,12 +194,13 @@ export function FarmMap({
 			{...gestures}
 		>
 			<div style={{ ...contentStyle, transform: toTransform(view) }}>
-				<FarmBoard />
+				<div aria-hidden data-ground="" style={findGroundStyle(world, spriteUrl("grassTile"))} />
 				{lots.map((lot) => (
 					<LotButton
 						key={`${lot.kind}-${String(lot.index)}`}
 						lot={lot}
 						farm={farm}
+						now={now}
 						level={level}
 						onBuy={onBuy}
 						canAct={canAct}
@@ -251,29 +293,39 @@ function keyToView(key: string): KeyMove | null {
 	}
 }
 
-/** The sprite's own box, so the hit area is placed against the sprite, not the button's padding. */
-const spriteBoxStyle: CSSProperties = { position: "relative", display: "block" };
-
 /**
- * A lot's hit area (#699): the tile's diamond, in the middle of the sprite's square where the tile
- * is drawn. It sits inside the lot's button, so a press on it presses the button, while the rest
- * of the lot, its sprite included, lets presses through to the lot behind. Diamonds of
- * neighbouring tiles meet edge to edge, so no point on the map belongs to two lots. Rejected:
+ * A lot's hit area (#699; #950, decision 5): its footprint's diamond, which fills the button's box.
+ * It sits inside the lot's button, so a press on it presses the button, while the rest of the lot,
+ * its sprite included, lets presses through to the lot behind; tall art never takes a tap from the
+ * lots behind it. Footprints don't overlap, so no point on the map belongs to two lots. Rejected:
  * `clip-path` on the button itself, which would also clip its focus ring.
  */
-const tileHitStyle: CSSProperties = {
+const footprintHitStyle: CSSProperties = {
 	position: "absolute",
 	left: 0,
-	top: (tileSize.width - tileSize.height) / 2,
-	width: tileSize.width,
-	height: tileSize.height,
+	top: 0,
 	clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
 	pointerEvents: "auto",
+};
+
+/**
+ * Real art (#950, decision 4): its natural size × 1/6, with its bottom centre on the footprint's
+ * bottom corner. No `width` or `height`, so the browser supplies the size and no anchor file is
+ * needed; `maxWidth` undoes the reset that would shrink it to the button's box.
+ */
+const artStyle: CSSProperties = {
+	position: "absolute",
+	left: "50%",
+	bottom: 0,
+	maxWidth: "none",
+	transform: "translateX(-50%) scale(calc(1 / 6))",
+	transformOrigin: "bottom center",
 };
 
 interface LotButtonProps {
 	readonly lot: Lot;
 	readonly farm: FarmState;
+	readonly now: number;
 	readonly level: number;
 	readonly onBuy: (action: Action) => void;
 	readonly canAct: boolean;
@@ -293,6 +345,7 @@ function showButton(_lot: Lot, button: ReactElement): ReactNode {
 function LotButton({
 	lot,
 	farm,
+	now,
 	level,
 	onBuy,
 	canAct,
@@ -300,53 +353,109 @@ function LotButton({
 	onFocusVisible,
 	renderLot,
 }: LotButtonProps) {
-	const { name, sprite, isForSale, cue } = describeLot(lot, farm);
+	const { name, sprite, isForSale, price, cue } = describeLot(lot, farm, now);
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
 	const handleFocus = (event: FocusEvent) => {
 		if (isFocusVisible(event.target)) onFocusVisible(lot);
 	};
-	const sign = (
+	const { x, y, width, height } = findFootprintBox(lot);
+	const button = (
 		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
-			<span style={spriteBoxStyle}>
-				<img
-					src={spriteUrl(sprite)}
-					alt={name}
-					width={tileSize.width}
-					height={tileSize.width}
-					draggable={false}
-					className="block"
-				/>
-				<span aria-hidden data-lot-tile="" style={tileHitStyle} />
+			<span style={{ position: "relative", display: "block", width, height }}>
+				{sprite === null ? (
+					<LotOutline name={name} width={width} height={height} />
+				) : (
+					<img
+						src={spriteUrl(sprite)}
+						alt={name}
+						draggable={false}
+						// A placeholder keeps a fixed square, as wide as the footprint and centred on it.
+						{...(isArtSet()
+							? { style: artStyle }
+							: {
+									width,
+									height: width,
+									style: { position: "absolute", top: (height - width) / 2 },
+								})}
+					/>
+				)}
+				<span aria-hidden data-lot-tile="" style={{ ...footprintHitStyle, width, height }} />
 			</span>
 		</SpriteButton>
 	);
-	const { x, y } = lotPosition(lot);
 	return (
 		<div
 			style={{
 				position: "absolute",
 				left: x,
 				top: y,
-				width: tileSize.width,
+				width,
 				zIndex: lotDepth(lot),
-				// The sprite's square reaches over the lots behind it, so only the tile takes a press (#699).
+				// The sprite reaches over the lots behind it, so only the footprint takes a press (#699).
 				pointerEvents: "none",
 			}}
 		>
 			{isForSale ? (
-				<LotSale lot={lot} farm={farm} level={level} trigger={sign} onBuy={onBuy} canAct={canAct} />
+				<LotSale
+					lot={lot}
+					farm={farm}
+					level={level}
+					trigger={button}
+					onBuy={onBuy}
+					canAct={canAct}
+				/>
 			) : (
-				renderLot(lot, sign)
+				renderLot(lot, button)
 			)}
-			{cue !== null && (
-				// Over the middle of the tile, like a flag on the piece, with its words (DESIGN.md, Never
-				// Colour Alone).
-				<span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]">
-					<Badge tone="attention">{cue}</Badge>
+			{(cue !== null || price !== null) && (
+				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
+				// Never Colour Alone). A lot for sale's shows a coin and its price, which its name says;
+				// it's neutral, since a price waits on nothing (#950, decision 8).
+				<span
+					aria-hidden={cue === null}
+					className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]"
+				>
+					<Badge tone={cue === null ? "neutral" : "attention"}>
+						{cue ?? (
+							<span className="inline-flex items-center gap-1">
+								<Coins aria-hidden className="size-3.5" />
+								{price?.toLocaleString("en")}
+							</span>
+						)}
+					</Badge>
 				</span>
 			)}
 		</div>
+	);
+}
+
+interface LotOutlineProps {
+	readonly name: string;
+	readonly width: number;
+	readonly height: number;
+}
+
+/** A lot for sale (#950, decision 8): no sprite, only its footprint's diamond, dashed, and its name. */
+function LotOutline({ name, width, height }: LotOutlineProps) {
+	const points = [
+		[width / 2, 1],
+		[width - 1, height / 2],
+		[width / 2, height - 1],
+		[1, height / 2],
+	].join(" ");
+	return (
+		<>
+			<svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
+				<polygon
+					points={points}
+					className="fill-none stroke-scene-soil"
+					strokeWidth={2}
+					strokeDasharray="8 6"
+				/>
+			</svg>
+			<span className="sr-only">{name}</span>
+		</>
 	);
 }

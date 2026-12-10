@@ -1,9 +1,8 @@
 import { Package } from "lucide-react";
-import { useState } from "react";
 
 import { spriteManifest, spriteUrl, type SpriteId } from "@/client/sprites";
 import type { FarmStorage } from "@/client/store";
-import { Meter, TabbedDialog, TileButton } from "@/components/ui";
+import { Meter, TabbedDialog, TileButton, useOpenState, type OpenState } from "@/components/ui";
 
 import { listGoods } from "./goods";
 
@@ -21,6 +20,8 @@ const stores = [
 
 export interface StorageProps {
 	readonly storage: FarmStorage;
+	/** Shared with the map's barn, which opens the same dialog (#950); the button's own if left out. */
+	readonly open?: OpenState;
 }
 
 /**
@@ -29,11 +30,11 @@ export interface StorageProps {
  * store's level and upgrade button go with #866. Pattern: a modal over the map, as the order board
  * is, since the player reads it rather than acting on the farm behind it.
  */
-export function StorageButton({ storage }: StorageProps) {
-	const [isOpen, setIsOpen] = useState(false);
+export function StorageButton({ storage, open }: StorageProps) {
+	const { isOpen, onOpenChange } = useOpenState(open);
 
 	function handleOpen() {
-		setIsOpen(true);
+		onOpenChange(true);
 	}
 
 	return (
@@ -48,7 +49,7 @@ export function StorageButton({ storage }: StorageProps) {
 				tabsLabel="Stores"
 				defaultTab="barn"
 				isOpen={isOpen}
-				onOpenChange={setIsOpen}
+				onOpenChange={onOpenChange}
 				tabs={stores.map((store) => ({
 					id: store.id,
 					label: store.label,

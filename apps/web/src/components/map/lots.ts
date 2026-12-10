@@ -3,6 +3,9 @@ import { currentContent, type FarmState } from "@sunny-pastures/sim";
 import type { SpriteId } from "@/client/sprites";
 
 import { nameGood } from "../orderBoard";
+import { findPlotSprite } from "./crops";
+import { findOffer } from "./sale";
+import type { Rect } from "./world";
 
 // The lots (GLOSSARY.md, "Lot"): the fixed places on the farm map, in isometric coordinates. A lot
 // is a place, so the table is data and what stands on it comes from the farm's state.
@@ -13,11 +16,18 @@ export interface LotPlace {
 	readonly row: number;
 }
 
-export type LotKind = "plot" | "facility" | "pen";
+/** A lot's place and size: it covers `col..col+footprint-1` × `row..row+footprint-1` (#950). */
+export interface LotFootprint extends LotPlace {
+	/** Tiles per side; the lot is square. */
+	readonly footprint: 1 | 2;
+}
 
-export interface Lot extends LotPlace {
+/** A barn and an order stall are extra ways into the storage dialog and the order board (#950). */
+export type LotKind = "plot" | "facility" | "pen" | "barn" | "orderStall";
+
+export interface Lot extends LotFootprint {
 	readonly kind: LotKind;
-	/** The index in content order: the plot's, the facility's or the pen's own (D12). */
+	/** The index in content order: the plot's, the facility's or the pen's own (D12); else 0. */
 	readonly index: number;
 	/** The facility's or pen's name; a plot's is numbered from its index. */
 	readonly label: string;
@@ -26,22 +36,49 @@ export interface Lot extends LotPlace {
 }
 
 /**
- * The 6 starting plots in two rows of three, with the chicken pen, the feed mill and the bakery
- * in a column beside them, and the cow pen and the dairy in a column behind those (the current
- * content, `currentContent`).
+ * The 6 starting plots together in two rows of three; the two pens in a row beside them; the feed
+ * mill, the bakery and the dairy in a row in front of the pens, and the barn and the order stall
+ * in front of the plots (the current content,
+ * `currentContent`). Footprints per #950, decision 10; none overlap (lots.test.ts).
  */
 export const lots = [
-	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0 },
-	{ kind: "plot", index: 1, label: "Plot 2", sprite: "plotEmpty", col: 1, row: 0 },
-	{ kind: "plot", index: 2, label: "Plot 3", sprite: "plotEmpty", col: 2, row: 0 },
-	{ kind: "plot", index: 3, label: "Plot 4", sprite: "plotEmpty", col: 0, row: 1 },
-	{ kind: "plot", index: 4, label: "Plot 5", sprite: "plotEmpty", col: 1, row: 1 },
-	{ kind: "plot", index: 5, label: "Plot 6", sprite: "plotEmpty", col: 2, row: 1 },
-	{ kind: "pen", index: 0, label: "Chicken pen", sprite: "chickenPen", col: 4, row: 0 },
-	{ kind: "facility", index: 0, label: "Feed mill", sprite: "feedMill", col: 4, row: 1 },
-	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 4, row: 2 },
-	{ kind: "pen", index: 1, label: "Cow pen", sprite: "cowPen", col: 5, row: 0 },
-	{ kind: "facility", index: 2, label: "Dairy", sprite: "dairy", col: 5, row: 1 },
+	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0, footprint: 1 },
+	{ kind: "plot", index: 1, label: "Plot 2", sprite: "plotEmpty", col: 1, row: 0, footprint: 1 },
+	{ kind: "plot", index: 2, label: "Plot 3", sprite: "plotEmpty", col: 2, row: 0, footprint: 1 },
+	{ kind: "plot", index: 3, label: "Plot 4", sprite: "plotEmpty", col: 0, row: 1, footprint: 1 },
+	{ kind: "plot", index: 4, label: "Plot 5", sprite: "plotEmpty", col: 1, row: 1, footprint: 1 },
+	{ kind: "plot", index: 5, label: "Plot 6", sprite: "plotEmpty", col: 2, row: 1, footprint: 1 },
+	{
+		kind: "pen",
+		index: 0,
+		label: "Chicken pen",
+		sprite: "chickenPen",
+		col: 4,
+		row: 0,
+		footprint: 2,
+	},
+	{
+		kind: "facility",
+		index: 0,
+		label: "Feed mill",
+		sprite: "feedMill",
+		col: 4,
+		row: 3,
+		footprint: 1,
+	},
+	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 5, row: 3, footprint: 2 },
+	{ kind: "pen", index: 1, label: "Cow pen", sprite: "cowPen", col: 7, row: 0, footprint: 2 },
+	{ kind: "facility", index: 2, label: "Dairy", sprite: "dairy", col: 7, row: 3, footprint: 2 },
+	{ kind: "barn", index: 0, label: "Barn", sprite: "barnBuilding", col: 0, row: 3, footprint: 2 },
+	{
+		kind: "orderStall",
+		index: 0,
+		label: "Order stall",
+		sprite: "orderStall",
+		col: 2,
+		row: 3,
+		footprint: 1,
+	},
 ] as const satisfies readonly Lot[];
 
 /**
@@ -53,10 +90,13 @@ export function nameLot(kind: LotKind, index: number): string {
 	return lot?.label ?? `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${String(index + 1)}`;
 }
 
-/** A tile's drawn size, in px: the isometric diamond is twice as wide as it is tall. */
-export const tileSize = { width: 128, height: 64 } as const;
+/**
+ * A tile's drawn size, in px: the art pack's 768 × 444 grass tile at 1/6, so the diamond is 1.73
+ * times as wide as it is tall (#950; ADR-0010, "Map").
+ */
+export const tileSize = { width: 128, height: 74 } as const;
 
-/** Where the lot's tile is drawn, in px from the content's origin. */
+/** The top left of the box around the lot's tile diamond, in px from the content's origin. */
 export function lotPosition(lot: LotPlace): { x: number; y: number } {
 	return {
 		x: ((lot.col - lot.row) * tileSize.width) / 2,
@@ -64,27 +104,44 @@ export function lotPosition(lot: LotPlace): { x: number; y: number } {
 	};
 }
 
-/** Nearer lots have a larger sum, so they stack over the ones behind them. */
-export function lotDepth(lot: LotPlace): number {
-	return lot.col + lot.row;
+/**
+ * The box around the lot's footprint diamond, `128f × 74f` px for footprint `f`: its hit area, and
+ * the box its sprite stands on, bottom centre on the footprint's bottom corner (#950, decision 5).
+ */
+export function findFootprintBox(lot: LotFootprint): Rect {
+	return {
+		x: lotPosition({ col: lot.col, row: lot.row + lot.footprint - 1 }).x,
+		y: lotPosition(lot).y,
+		width: tileSize.width * lot.footprint,
+		height: tileSize.height * lot.footprint,
+	};
 }
 
-/** The middle of the lots' tiles: the point the camera centres on. */
+/**
+ * The depth of the footprint's front tile, `(col+f-1) + (row+f-1)`: nearer lots have a larger sum,
+ * so they stack over the ones behind them (#950, decision 5).
+ */
+export function lotDepth(lot: LotFootprint): number {
+	return lot.col + lot.row + 2 * (lot.footprint - 1);
+}
+
+/** The middle of the lots' footprints: the point the camera centres on. */
 export function mapCenter(): { x: number; y: number } {
-	const positions = lots.map(lotPosition);
-	const xs = positions.map((p) => p.x);
-	const ys = positions.map((p) => p.y);
+	const boxes = lots.map(findFootprintBox);
 	return {
-		x: (Math.min(...xs) + Math.max(...xs) + tileSize.width) / 2,
-		y: (Math.min(...ys) + Math.max(...ys) + tileSize.height) / 2,
+		x: (Math.min(...boxes.map((b) => b.x)) + Math.max(...boxes.map((b) => b.x + b.width))) / 2,
+		y: (Math.min(...boxes.map((b) => b.y)) + Math.max(...boxes.map((b) => b.y + b.height))) / 2,
 	};
 }
 
 export interface LotLook {
 	readonly name: string;
-	readonly sprite: SpriteId;
-	/** True while the lot shows the "For sale" sign: nothing is bought on it yet. */
+	/** What stands on the lot; null while it is for sale, which shows only its outline (#950). */
+	readonly sprite: SpriteId | null;
+	/** True while nothing is bought on the lot yet. */
 	readonly isForSale: boolean;
+	/** The lot's price in coins while it is for sale and can be bought; else null. */
+	readonly price: number | null;
 	/**
 	 * What waits to be collected on the lot, as a short phrase ("ready", "2 eggs waiting"), or null
 	 * when nothing does. It is in `name` and is the text of the lot's attention cue (#608).
@@ -93,11 +150,17 @@ export interface LotLook {
 }
 
 /**
- * What a lot shows and is called, from the farm: the accessible name, the sprite and the attention
- * cue. A ready plot, a finished job and waiting eggs are the cues (ADR-0010, "attention cues").
+ * What a lot shows and is called, from the farm at `now` (ms, the store's clock): the accessible
+ * name, the sprite and the attention cue. A ready plot, a finished job and waiting eggs are the
+ * cues (ADR-0010, "attention cues").
  */
-export function describeLot(lot: Lot, farm: FarmState): LotLook {
-	if (lot.kind === "plot") return describePlot(lot, farm);
+export function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
+	if (lot.kind === "plot") return describePlot(lot, farm, now);
+
+	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9).
+	if (lot.kind === "barn" || lot.kind === "orderStall") {
+		return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, cue: null };
+	}
 
 	// An unbought pen or facility is `null` in the farm, one entry per content item (ADR-0003).
 	const entry = (lot.kind === "pen" ? farm.pens : farm.facilities)[lot.index] ?? null;
@@ -105,7 +168,7 @@ export function describeLot(lot: Lot, farm: FarmState): LotLook {
 
 	const cue = describeCue(lot, farm);
 	const name = cue === null ? lot.label : `${lot.label}: ${cue}`;
-	return { name, sprite: lot.sprite, isForSale: false, cue };
+	return { name, sprite: lot.sprite, isForSale: false, price: null, cue };
 }
 
 function describeCue(lot: Lot, farm: FarmState): string | null {
@@ -121,18 +184,21 @@ function describeCue(lot: Lot, farm: FarmState): string | null {
 	return done.length === 0 ? null : `${String(done.length)} ready`;
 }
 
+/** A lot for sale is named with its price, which its badge shows beside a coin (#950, decision 8). */
 function forSale(lot: Lot): LotLook {
-	return { name: `${lot.label}: for sale`, sprite: "lotForSale", isForSale: true, cue: null };
+	const price = findOffer(lot)?.price ?? null;
+	const name = `${lot.label}: for sale${price === null ? "" : `, ${String(price)} coins`}`;
+	return { name, sprite: null, isForSale: true, price, cue: null };
 }
 
-function describePlot(lot: Lot, farm: FarmState): LotLook {
+function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
 	const plot = farm.plots[lot.index];
 	if (plot === undefined) return forSale(lot);
-	if (plot.status === "empty") {
-		return { name: `${lot.label}: empty`, sprite: "plotEmpty", isForSale: false, cue: null };
-	}
 
-	const sprite = plot.status === "ready" ? "plotReady" : "plotGrowing";
+	const sprite = findPlotSprite(plot, now, currentContent);
+	const look = { sprite, isForSale: false, price: null };
+	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, cue: null };
+
 	const cue = plot.status === "ready" ? "ready" : null;
-	return { name: `${lot.label}: ${plot.crop}, ${plot.status}`, sprite, isForSale: false, cue };
+	return { ...look, name: `${lot.label}: ${plot.crop}, ${plot.status}`, cue };
 }

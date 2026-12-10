@@ -131,6 +131,9 @@ on the same Playwright pin, and `ci / ui` runs no axe, so BASE-03 has one home.
 scripts. Approved by the admin in the grill. The resolution doesn't name the package they go in; the
 build ticket #673 puts both in `apps/web` as dev dependencies.
 
+10 Dec 2026: Dependabot bumped `@playwright/test` to 1.65.2 and `@axe-core/playwright` to 4.14.1 in
+#974.
+
 ## Consequences
 
 - `CONSTRAINTS.md`: the BASE-02 row takes section 4's wording, and the BASE-02 and BASE-05 rows name
