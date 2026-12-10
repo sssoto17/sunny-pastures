@@ -312,15 +312,15 @@ Agent PRs can't modify them.
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-15.1 | A PR that changes `tests/acceptance/**` can't merge without the admin's approval. A CODEOWNERS entry and a ruleset on `main` requiring code-owner review enforce it. | `ci` |
+| MUST-15.1 | A PR that changes `tests/acceptance/**` can't merge without the admin's approval. `guard / code-owned` enforces it: CODEOWNERS lists the path, and the `main checks` ruleset requires the check, which holds the PR until the admin signs it off. | `ci` |
 | MUST-15.2 | A CI check (`guard / acceptance`) fails any PR authored by a bot (`[bot]`) that touches `tests/acceptance/**`. The author is set by the App's token, so an agent can't change it ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 6). | `ci` |
 | MUST-15.3 | The acceptance tests run on every PR against a fresh stack, and they treat the app as a black box over HTTP. | `ci` |
 
-MUST-15.1 is met in mechanism once CODEOWNERS (ADR-0002, appendix A3) and the `main` ruleset are in
-place. Until #37 gives the factory its own GitHub identity, its PRs come from the admin's account,
-and GitHub doesn't let the admin approve their own PR. So until then, the admin's approval on a
-factory PR is a bypass merge, held by instructions rather than by GitHub (ADR-0002, area 2, "The
-honest limit").
+MUST-15.1 is met in mechanism by CODEOWNERS (ADR-0002, appendix A3) and the required
+`guard / code-owned` in the `main checks` ruleset. The admin signs off by removing `review:admin` on
+the PR's head (ADR-0002, area 2, "Solo-admin approvals"). `tests/acceptance/` stays a control path
+under the release gate, so it keeps this per-PR sign-off (ADR-0002, area 2, "Release gate", decision
+2).
 
 The setup itself belongs to the M2 GitHub-strategy issue.
 
@@ -363,7 +363,7 @@ CI runs the checks on every PR. The game is deployed on Vercel with Supabase Pos
 | # | Criterion | Verified by |
 | --- | --- | --- |
 | MUST-17.1 | Every PR runs typecheck, lint, unit and property tests, the determinism gate and the acceptance tests against a throwaway Supabase stack inside CI. A red check blocks the merge. | `ci` |
-| MUST-17.2 | A `v*` release tag on `main` deploys to Vercel production on the hosted Supabase project. A merge to `main` deploys to staging (ADR-0002, area 4; #51 owns the deploy workflow). | `ci` |
+| MUST-17.2 | A release, an approved merge from `main` into `release`, deploys to Vercel production on the production Supabase project, and is tagged `v*`. A merge to `main` deploys to staging. | `ci` |
 | MUST-17.3 | Each PR gets a Vercel preview that talks to a separate staging Supabase project. No preview touches production data. | `ci`, `review` |
 | MUST-17.4 | Secrets come from environment variables. `.env.example` lists every name with a placeholder value. | `ci`, `review` |
 
