@@ -405,11 +405,28 @@ describe("the latency samples (MUST-19.1, #966)", () => {
 		expect(metrics.latency).toEqual([{ route: "GET /api/farm", status: 401, ...phases }]);
 	});
 
-	it("writes nothing, and defers nothing, while metrics are off", async () => {
+	it("writes an action's report for the player's farm after the response (MUST-19.2)", async () => {
+		const metrics = createMemoryMetrics();
+		const { routes, deferred, playerId } = setUp({ metrics });
+		const report = { predicted: 3, reconciled: 1 };
+
+		await routes.postAction(buildPostRequest({ action: plantWheat, expectedSeq: 0, report }));
+		await Promise.all(deferred.map((task) => task()));
+
+		expect(metrics.reports).toEqual([{ farmId: playerId, report }]);
+	});
+
+	it("writes nothing, and defers nothing, while metrics are off, though it still checks the report", async () => {
 		const { routes, deferred } = setUp({ metrics: null });
+		const report = { predicted: 3, reconciled: 1 };
 
-		await routes.getFarm(buildGetRequest());
+		const responses = [
+			await routes.getFarm(buildGetRequest()),
+			await routes.postAction(buildPostRequest({ action: plantWheat, expectedSeq: 0, report })),
+			await routes.postAction(buildPostRequest({ action: plantWheat, expectedSeq: 1, report: {} })),
+		];
 
+		expect(responses.map((response) => response.status)).toEqual([200, 200, 400]);
 		expect(deferred).toEqual([]);
 	});
 

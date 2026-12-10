@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { readStack } from "../../db/tests/stack";
+import { createPlayer, readStack } from "../../db/tests/stack";
 import { createMetricsStore } from "../index";
+import { actions } from "../schema";
 
 // The metrics store against the local stack (#966): game_api inserts each row, and the admin
 // connection (postgres) reads it back, since game_api may only insert (append-only by grant).
@@ -17,6 +19,7 @@ afterAll(async () => {
 });
 
 const insufficientPrivilege = { code: "42501" };
+const checkViolation = { cause: { code: "23514" } };
 const tables = ["game.latency_samples", "game.reconciliation_reports", "game.unlock_events"];
 
 describe("createMetricsStore", () => {
@@ -39,6 +42,41 @@ describe("createMetricsStore", () => {
 		expect(rows).toEqual([
 			{ route, load_ms: 1.25, sim_ms: 0.5, commit_ms: null, total_ms: totalMs },
 		]);
+	});
+
+	it("appends a reconciliation report, and refuses one the request checks would", async () => {
+		const farmId = randomUUID();
+		await metrics.recordReport(farmId, { predicted: 7, reconciled: 2 });
+
+		const rows = await admin`
+			select predicted, reconciled from game.reconciliation_reports where farm_id = ${farmId}`;
+		expect(rows).toEqual([{ predicted: 7, reconciled: 2 }]);
+		const over = { predicted: 1, reconciled: 2 };
+		await expect(metrics.recordReport(farmId, over)).rejects.toMatchObject(checkViolation);
+	});
+
+	it("appends one unlock per thing reached, timed from the farm's first action", async () => {
+		const farmId = await createPlayer();
+		const first = { farmId, seq: 1, at: 10_000, action: {}, answer: {}, rulesVersion: 1 };
+		await drizzle(gameApi)
+			.insert(actions)
+			.values({ ...first, idempotencyKey: randomUUID() });
+		const unlocks = [
+			{ kind: "level", reached: "2" },
+			{ kind: "tier", reached: "bakery:2" },
+		] as const;
+		const noFirstAction = randomUUID();
+		await metrics.recordUnlocks(farmId, { at: 75_000, rulesVersion: 2, unlocks });
+		await metrics.recordUnlocks(noFirstAction, { at: 75_000, rulesVersion: 2, unlocks });
+
+		const rows = await admin`
+			select farm_id, kind, reached, since_created_ms::int as ms, rules_version
+			from game.unlock_events where farm_id in (${farmId}, ${noFirstAction}) order by id`;
+		expect(rows).toEqual([
+			{ farm_id: farmId, kind: "level", reached: "2", ms: 65_000, rules_version: 2 },
+			{ farm_id: farmId, kind: "tier", reached: "bakery:2", ms: 65_000, rules_version: 2 },
+		]);
+		await admin`delete from auth.users where id = ${farmId}`;
 	});
 
 	it.each(tables)(

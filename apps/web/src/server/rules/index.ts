@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { FarmState, Sim } from "@sunny-pastures/sim";
+import type { Content, FarmState, Sim } from "@sunny-pastures/sim";
 import {
 	createVersions,
 	type LoggedRow,
@@ -20,6 +20,8 @@ export interface Rules {
 	readonly rulesVersion: number;
 	/** The current version's sim. */
 	readonly sim: Sim;
+	/** The current version's content: the Level table and facilities unlocks are read from (#966). */
+	readonly content: Content;
 	/** A new farm for `farmId` under the current version, seeded from the id (MUST-10.3; D9). */
 	readonly newFarm: (farmId: string) => FarmState;
 	/**
@@ -50,6 +52,7 @@ export function createRules(registry: Registry): Rules {
 	return {
 		rulesVersion: current,
 		sim,
+		content: (registry.later.at(-1) ?? registry.first).content,
 		newFarm: (farmId) => sim.newFarm(farmId),
 		replay(farmId, snapshot, rows) {
 			const replayed = versions.replay(farmId, snapshot === null ? [] : [snapshot], rows);

@@ -1,12 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { currentRulesVersion, stateHash, type Action } from "@sunny-pastures/sim";
+import { currentRulesVersion, stateHash, type Action, type FarmState } from "@sunny-pastures/sim";
 import { registry } from "@sunny-pastures/sim/versions";
 
-import type { Answer, FarmEnvelope } from "@/contract";
+import type { Answer, BatchReport, FarmEnvelope } from "@/contract";
 import type { PlayerId } from "@/server/auth";
 import { createRules } from "@/server/rules";
 import type { GameStore } from "@/server/store";
+import { createMemoryMetrics, type MemoryMetrics } from "@/server/store/tests/memoryMetrics";
 import { createMemoryStore } from "@/server/store/tests/memoryStore";
 import { createTiming } from "@/server/timing";
 import type { Timing } from "@/server/timing";
@@ -336,18 +337,104 @@ describe("submitAction", () => {
 	});
 });
 
+describe("submitAction's metrics (MUST-19.2, 19.3; #966)", () => {
+	const report = { predicted: 4, reconciled: 1 };
+
+	it("writes the report of an action it commits, and nothing for a resend of its key (T3)", async () => {
+		const playerId = newPlayerId();
+		const metrics = createMemoryMetrics();
+		const deps = makeDeps({ metrics });
+		const request = buildRequest(plantWheat(0), 0, crypto.randomUUID(), report);
+		await submitAction(deps, playerId, request);
+		const resent = await submitAction(deps, playerId, request);
+
+		expect(resent.kind).toBe("answered");
+		expect([metrics.reports, metrics.unlocks]).toEqual([[{ farmId: playerId, report }], []]);
+	});
+
+	it("writes nothing for a refusal, a busy or a load, which replays the log", async () => {
+		const metrics = createMemoryMetrics();
+		const loaded = await loadFarm(makeDeps({ metrics }), newPlayerId());
+		const refused = await submitAction(
+			makeDeps({ metrics }),
+			newPlayerId(),
+			buildRequest({ type: "harvest", plot: 0 }, 0, crypto.randomUUID(), report),
+		);
+		const busy = await submitAction(
+			makeDeps({ store: newStore([true, true, true, true]), metrics }),
+			newPlayerId(),
+			buildRequest(plantWheat(0), 0, crypto.randomUUID(), report),
+		);
+
+		expect([refused.kind, busy.kind, loaded.kind]).toEqual(["refused", "busy", "loaded"]);
+		expect([metrics.reports, metrics.unlocks]).toEqual([[], []]);
+	});
+
+	it("writes the Level a harvest reaches, timed at the action's server time", async () => {
+		const playerId = newPlayerId();
+		// One XP short of Level 2, with ripe wheat to harvest.
+		const ripe = { status: "ready", crop: "wheat" } as const;
+		const metrics = await submitOn(playerId, { type: "harvest", plot: 0 }, (farm) => ({
+			...farm,
+			xp: (rules.content.levels[1]?.xp ?? 0) - 1,
+			plots: farm.plots.map((plot, i) => (i === 0 ? ripe : plot)),
+		}));
+
+		const unlocked = {
+			at: 1_000,
+			rulesVersion: currentRulesVersion,
+			unlocks: [{ kind: "level", reached: "2" }],
+		};
+		expect(metrics.unlocks).toEqual([{ farmId: playerId, unlocked }]);
+	});
+
+	it("writes the facility tier a tier buy reaches", async () => {
+		// Level 3 unlocks the feed mill's tier 2; the mill is bought, at tier 1.
+		const mill = { tier: 1, jobs: [], lastRecipe: null, addOns: { loop: false, collector: false } };
+		const action: Action = { type: "buyTier", facility: 0, tier: 2 };
+		const metrics = await submitOn(newPlayerId(), action, (farm) => ({
+			...farm,
+			xp: rules.content.levels[2]?.xp ?? 0,
+			coins: 1_000,
+			facilities: farm.facilities.map((owned, i) => (i === 0 ? mill : owned)),
+		}));
+
+		expect(metrics.unlocks.map(({ unlocked }) => unlocked.unlocks)).toEqual([
+			[{ kind: "tier", reached: "feedMill:2" }],
+		]);
+	});
+});
+
+/** Submits `action` on a new farm changed by `change`, with metrics on: what it wrote (#966). */
+async function submitOn(
+	playerId: PlayerId,
+	action: Action,
+	change: (farm: FarmState) => FarmState,
+): Promise<MemoryMetrics> {
+	const store = newStore();
+	const state = change(rules.newFarm(playerId));
+	vi.spyOn(store, "load").mockResolvedValue({ state, seq: 0, at: 0 });
+	const metrics = createMemoryMetrics();
+	await submitAction(makeDeps({ store, metrics }), playerId, buildRequest(action, 0));
+	return metrics;
+}
+
 interface DepsOptions {
 	readonly store?: GameStore;
 	readonly serverTime?: () => number;
 	readonly timing?: Timing;
+	readonly metrics?: MemoryMetrics;
 }
 
 function makeDeps({
 	store = newStore(),
 	serverTime = () => 1_000,
 	timing = createTiming(),
+	metrics,
 }: DepsOptions = {}): GameDeps {
-	return { store, rules, timing, serverTime };
+	// `defer` runs each write at once, so the test reads it when `submitAction` returns.
+	const defer = (write: () => Promise<void>) => void write();
+	return { store, rules, timing, serverTime, metrics: metrics ? { store: metrics, defer } : null };
 }
 
 /** The in-memory store on the game's rules, with `conflicts` scripted (#383). */
@@ -360,8 +447,9 @@ function buildRequest(
 	action: Action,
 	expectedSeq: number,
 	idempotencyKey = crypto.randomUUID(),
+	report: BatchReport | null = null,
 ): SubmitRequest {
-	return { action, expectedSeq, idempotencyKey };
+	return { action, expectedSeq, idempotencyKey, report };
 }
 
 function plantWheat(plot: number): Action {

@@ -16,7 +16,7 @@ import { createTiming, type Timing } from "@/server/timing";
  * per-request `timing`, which each request makes for itself (#394), and the parts that need the
  * environment, which `connect` builds inside each request's handling (#470).
  */
-export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store"> {
+export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store" | "metrics"> {
 	/** The server's log, for a store error behind a 503 and a bug behind a 500. Never a body. */
 	readonly logError: (error: unknown) => void;
 	/**
@@ -127,7 +127,13 @@ async function respond(
 		outcome = await timing.withTiming("total", async () => {
 			const { readPlayer, store, metrics } = deps.connect();
 			connected.metrics = metrics;
-			const game: GameDeps = { store, rules: deps.rules, timing, serverTime: deps.serverTime };
+			const game: GameDeps = {
+				store,
+				rules: deps.rules,
+				timing,
+				serverTime: deps.serverTime,
+				metrics: metrics && { store: metrics, defer: deferWrite.bind(null, deps) },
+			};
 			return await handle(readPlayer, game);
 		});
 	} catch (error) {

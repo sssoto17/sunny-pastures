@@ -2,9 +2,9 @@ import "server-only";
 
 import type { Action } from "@sunny-pastures/sim";
 
-import type { ErrorBody, ErrorCode } from "@/contract";
+import type { BatchReport, ErrorBody, ErrorCode } from "@/contract";
 
-import { hasExactKeys, isJsonObject, isWholeNumber, readAction } from "./actions";
+import { hasExactKeys, isJsonObject, isWholeNumber, readAction, type JsonObject } from "./actions";
 import { readBodyText } from "./body";
 
 /** A checked request, or the error that refuses it. */
@@ -19,6 +19,8 @@ export interface ActionRequest {
 	readonly expectedSeq: number;
 	/** A UUID, in lower case, so one key has one spelling in the store. */
 	readonly idempotencyKey: string;
+	/** The client's metrics counts (MUST-19.2, #966); null when the body has none. */
+	readonly report: BatchReport | null;
 }
 
 /** Why the request checks refused a request: a code and a sentence fixed in this module. */
@@ -48,8 +50,8 @@ export interface ResponseMeta {
 /**
  * Checks `POST /api/farm/actions` before anything else reads it, in the order the contract sets
  * (#330, "Request"): a `Content-Type` other than JSON is 415; a body over 4 KiB is 413, from
- * `Content-Length` first and then by capping the bytes read; bad JSON, a bad shape, an extra key
- * or a bad `Idempotency-Key` is 400. It reads the body, so it runs once per request.
+ * `Content-Length` first and then by capping the bytes read; bad JSON, a bad shape, an extra key,
+ * a bad `report` or a bad `Idempotency-Key` is 400. It reads the body, so it runs once per request.
  */
 export async function readActionRequest(request: Request): Promise<Checked<ActionRequest>> {
 	if (!isJson(request.headers.get("Content-Type"))) return refuse("notJson");
@@ -59,26 +61,32 @@ export async function readActionRequest(request: Request): Promise<Checked<Actio
 	if (length !== null && Number(length) > maxBodyBytes) return refuse("tooLarge");
 
 	const read = await readBodyText(request.body, maxBodyBytes);
-	if (!read.ok) return refuse(read.reason === "too_large" ? "tooLarge" : "notUtf8");
+	if (!read.ok) return refuse(readFailures[read.reason]);
 
 	const parsed = parseJson(read.text);
 	if (!parsed.ok) return refuse("badJson");
 
 	const body = parsed.value;
-	if (!isJsonObject(body) || !hasExactKeys(body, ["action", "expectedSeq"])) {
-		return refuse("badBody");
-	}
+	if (!isJsonObject(body) || !hasExactKeys(body, readBodyKeys(body))) return refuse("badBody");
 	if (!isWholeNumber(body["expectedSeq"])) return refuse("badSeq");
 
 	const action = readAction(body["action"]);
 	if (action === null) return refuse("badAction");
+
+	const report = readReport(body);
+	if (!report.ok) return refuse("badReport");
 
 	const key = request.headers.get("Idempotency-Key");
 	if (key === null || !uuidPattern.test(key)) return refuse("badKey");
 
 	return {
 		ok: true,
-		value: { action, expectedSeq: body["expectedSeq"], idempotencyKey: key.toLowerCase() },
+		value: {
+			action,
+			expectedSeq: body["expectedSeq"],
+			idempotencyKey: key.toLowerCase(),
+			report: report.value,
+		},
 	};
 }
 
@@ -114,6 +122,12 @@ export function buildJsonResponse(body: object, meta: ResponseMeta): Response {
 // the server hold much (#330).
 const maxBodyBytes = 4096;
 
+// Far above the handful of actions between two reports, and a cap on a forged one (T8, #966).
+const maxReportCount = 1000;
+
+// A table, not a ternary, to keep readActionRequest's branches within the complexity limit (#503).
+const readFailures = { too_large: "tooLarge", not_utf8: "notUtf8" } as const;
+
 // RFC 9562's text form, any version, either case (the client sends crypto.randomUUID()).
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -129,10 +143,16 @@ const requestProblems = {
 	badJson: { error: "bad_request", message: "The request body is not valid JSON." },
 	badBody: {
 		error: "bad_request",
-		message: "The request body must hold action and expectedSeq, and nothing else.",
+		message:
+			"The request body must hold action, expectedSeq and an optional report, and nothing else.",
 	},
 	badSeq: { error: "bad_request", message: "The expectedSeq must be a whole number of 0 or more." },
 	badAction: { error: "bad_request", message: "The action matches no action the game knows." },
+	badReport: {
+		error: "bad_request",
+		message:
+			"The report must hold predicted and reconciled, whole numbers up to 1000, with reconciled no more than predicted.",
+	},
 	badKey: { error: "bad_request", message: "The Idempotency-Key header must be a UUID." },
 	query: { error: "bad_request", message: "This route takes no query parameters." },
 } as const satisfies Record<string, { error: ErrorCode; message: string }>;
@@ -186,6 +206,29 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
 	} catch {
 		return { ok: false };
 	}
+}
+
+// The body's keys: `report` is the one that may be left out (#966).
+function readBodyKeys(body: JsonObject): readonly string[] {
+	return Object.hasOwn(body, "report")
+		? ["action", "expectedSeq", "report"]
+		: ["action", "expectedSeq"];
+}
+
+/** The body's report, or null for none: exact keys, counts to the cap, `reconciled ≤ predicted`. */
+function readReport(body: JsonObject): { ok: true; value: BatchReport | null } | { ok: false } {
+	if (!Object.hasOwn(body, "report")) return { ok: true, value: null };
+
+	const { report } = body;
+	if (!isJsonObject(report) || !hasExactKeys(report, ["predicted", "reconciled"])) {
+		return { ok: false };
+	}
+
+	const { predicted, reconciled } = report;
+	const isCount = (n: unknown): n is number => isWholeNumber(n) && n <= maxReportCount;
+	return isCount(predicted) && isCount(reconciled) && reconciled <= predicted
+		? { ok: true, value: { predicted, reconciled } }
+		: { ok: false };
 }
 
 function readMessage(problem: Problem): string {
