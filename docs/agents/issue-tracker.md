@@ -75,12 +75,13 @@ closing its issue is an earlier part of a split, whose work the closing part fin
 ## Cutting a release
 
 A release is a PR from `main` into `release`, which the admin reviews, merges with a merge commit
-and tags (ADR-0002, "Release gate"). `scripts/release-pr.sh <version>` (for example `v0.5.0`) opens
-it as `sunny-factory[bot]` through `scripts/open-pr.sh --release`, titled `release: <version>`, with
-no `Closes` line. Its body is the release checklist for `release..main` on origin: the merged PRs
-and their issues, each `release-review:` row the reviewer bot posted on them, new migrations,
-content and rules-version changes, dependency changes and the admin's steps. `--dry-run` prints the
-body and opens nothing. The script only reads: it never merges, tags or approves.
+and tags (ADR-0002, "Release gate", added by #983). `scripts/release-pr.sh <version>` (for example
+`v0.5.0`) opens it as `sunny-factory[bot]` through `scripts/open-pr.sh --release`, titled
+`release: <version>`, with no `Closes` line. Its body is the release checklist for `release..main`
+on origin: the merged PRs and their issues, each `release-review:` row posted on them (by the
+reviewer bot, or anyone), new migrations, content and rules-version changes, dependency changes and
+the admin's steps. `--dry-run` prints the body and opens nothing. The script only reads: it never
+merges, tags or approves.
 
 ## Pull requests as a triage surface
 

@@ -11,7 +11,7 @@
 # send: BRANCH, BASE, TITLE, BODY, LABELS, READY reach this script only as environment variables, are
 # checked before any write, and are passed to gh as values (jq --arg, -f), never as shell code.
 # The one PR from main is the release PR, main onto release, titled "release: v<x>.<y>.<z>"
-# (scripts/open-pr.sh --release; ADR-0002, "Release gate"); it links no stack.
+# (scripts/open-pr.sh --release; ADR-0002, "Release gate", #983); it links no stack.
 # Refusals: main (but the release PR), a branch outside the lanes' naming, a branch not on
 # origin, a branch with an open PR, a base that isn't main or a lane branch with an open PR, a
 # title or body past GitHub's limits, READY other than true, false or empty (true). Labels that

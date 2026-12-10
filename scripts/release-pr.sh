@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Opens the release PR, main onto release, as sunny-factory[bot] (ADR-0002, "Release gate", D7.1;
-# #986). It writes a body that gathers the release checklist from release..main, as origin has them,
+# Opens the release PR, main onto release, as sunny-factory[bot] (ADR-0002, "Release gate", D7.1,
+# which #983 adds; #986). It writes a body that gathers the release checklist from release..main, as origin has them,
 # and opens it with scripts/open-pr.sh --release. It only reads: it never merges, tags or approves.
 # The PRs are the squash merges in the range, found by their subject's "(#N)" and read over REST
 # (the cloud proxy refuses GraphQL). A PR comment is data: only a first line that starts
 # "release-review:" is read, split into its rows, and each row printed in a code span, never run.
+# Any commenter's row counts: a row only adds a box for the admin to tick.
 # Tests: scripts/release-pr.test.sh. Needs bash 4+, git, jq and an authenticated gh.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -52,12 +53,12 @@ fork=$(git merge-base "$rel" "$main")
 
 # --- the PRs ------------------------------------------------------------------------------------
 prs=() unnumbered=()
-declare -A titles=()
+declare -A titles=() seen=()
 while IFS=$'\t' read -r sha subject; do
   if [[ ! $subject =~ \(#([0-9]+)\)$ ]]; then unnumbered+=("${sha:0:7} $subject"); continue; fi
   n=${BASH_REMATCH[1]}
-  [[ -v titles[$n] ]] || prs+=("$n") # a PR merged twice (a revert, a reland) is one PR
-  titles[$n]=""
+  [[ -v seen[$n] ]] || prs+=("$n") # a PR merged twice (a revert, a reland) is one PR
+  seen[$n]=1
 done < <(git log --reverse --format='%H%x09%s' "$range")
 
 pr_lines=() rows=()
@@ -66,7 +67,8 @@ for n in ${prs[@]+"${prs[@]}"}; do
   titles[$n]=$(jq -r .title <<<"$pr")
   pr_lines+=("$(jq -r '"- #\(.number) \(.title)" + ([(.body // "")
     | scan("(?i)(?<![a-z])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of):?\\s+#([0-9]+)")[0]]
-    | if length > 0 then " (issue #\(.[0]))" else "" end)' <<<"$pr")")
+    | if length > 0 then " (issue #\(.[0]))" else "" end)
+    + if .merged_at == null then " (not merged: check it)" else "" end' <<<"$pr")")
   page=1
   while :; do # every comment, a page of 100 at a time
     got=$(gh api "$P/issues/$n/comments?per_page=100&page=$page") || die 1 "couldn't read #$n's comments"

@@ -17,6 +17,7 @@ mkdir -p "$work/bin"
 cp "$(dirname "$script")/lib/gh-fake.sh" "$work/bin/gh"
 chmod +x "$work/bin/gh"
 export GIT_CONFIG_GLOBAL=$work/gitconfig GIT_CONFIG_NOSYSTEM=1 OPEN_PR_POLL=0
+export GIT_AUTHOR_DATE=2026-12-09T10:00:00Z GIT_COMMITTER_DATE=2026-12-09T10:00:00Z # fixed shas
 export FAKE_WORKFLOW_SCRIPT
 FAKE_WORKFLOW_SCRIPT="$(cd "$(dirname "$script")/.." && pwd)/.github/scripts/open-pr.sh"
 git config --global user.name "release-pr test"
@@ -110,7 +111,6 @@ has "dependencies, names and versions" \
   $'- `package.json`\n  - `gone` (dependencies): 2.0.0 → removed\n  - `left-pad` (dependencies): 1.0.0 → 1.1.0\n  - `new` (dependencies): added → 3.0.0\n'
 has "the tag step" '`git tag -a v0.5.0` on the merge commit'
 expect_eq "nothing dispatched or opened" "$(cat "$work/gh/dispatches" "$work/gh/pulls/500.json" 2>/dev/null)" ""
-dry=$out
 
 # --- no migration in the range: no dump line -----------------------------------------------------
 reset
@@ -119,8 +119,10 @@ git -C "$repo" commit -qm "a migration removed" && git -C "$repo" push -q origin
 git -C "$repo" push -q origin main:release
 commit "fix: a fix (#403)" apps/web/x.ts "x" && git -C "$repo" push -q origin main
 merged 403 "fix: a fix" "Closes #392"
+jq '.merged_at = null' "$work/gh/pulls/403.json" >"$work/t" && mv "$work/t" "$work/gh/pulls/403.json"
 run v0.5.1 --dry-run
 expect_code 0
+has "a PR GitHub doesn't show merged" "- #403 fix: a fix (issue #392) (not merged: check it)"
 has "no migrations" $'## Migrations\n\nNo new migrations.\n'
 lacks "no dump line" "db dump"
 has "no comments" 'No `release-review:` comments.'
@@ -128,6 +130,8 @@ has "no dependency changes" 'No changes to `package.json` or `pnpm-lock.yaml`.'
 
 # --- opened: one PR, main onto release, as the App -----------------------------------------------
 reset
+run v0.5.0 --dry-run
+dry=$out
 run v0.5.0
 expect_code 0
 expect_eq "stdout is the PR number" "$out" 500

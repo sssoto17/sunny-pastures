@@ -347,5 +347,36 @@ expect_code 0
 expect_eq "the pulls request" "$(jq -r '.head, .base' <<<"$out" | tr '\n' ' ')" "336-a main "
 assert "nothing opened" test ! -e "$work/gh/pulls/400.json"
 
+# --- --release (ADR-0002, "Release gate"): main onto release, as the App ------------------------
+reset
+printf '## PRs in this release\n\n- #400\n' >"$work/release.md"
+run --release v0.5.0 "$work/release.md"
+expect_code 2
+expect_err "no branch release on origin"
+git -C "$repo" push -q origin main:release
+git -C "$repo" switch -q main
+git -C "$repo" commit -q --allow-empty -m "local only" # the local main doesn't matter
+run --release v0.5.0 --dry-run "$work/release.md"
+expect_code 0
+expect_eq "the release request" "$(jq -r '.client_payload | "\(.branch) \(.base) \(.title)"' <<<"$out")" \
+  "main release release: v0.5.0"
+expect_eq "the whole file is the body" "$(jq -r .client_payload.body <<<"$out")" $'## PRs in this release\n\n- #400'
+assert "nothing dispatched" bash -c "! test -s '$work/gh/dispatches'"
+run --release v0.5.0 "$work/release.md"
+expect_code 0
+expect_eq "stdout is the PR number" "$out" 400
+expect_eq "main onto release, as the App" \
+  "$(pr_field 400 '"\(.user.login) \(.head.ref) \(.base.ref) \(.title) \(.draft)"')" \
+  "sunny-factory[bot] main release release: v0.5.0 false"
+run --release v0.5.0 "$work/release.md"
+expect_eq "the open release PR's number" "$out" 400
+for args in "--release 0.5.0" "--release v0.5" "--release v0.5.0 --base main" "--release v0.5.0 --as-admin" \
+  "--release v0.5.0 336-a"; do
+  # shellcheck disable=SC2086 # the words are the arguments
+  run $args "$work/release.md"
+  expect_code 2
+done
+expect_err "usage:"
+
 echo "open-pr.test.sh: $pass passed, $fail failed"
 ((fail == 0))

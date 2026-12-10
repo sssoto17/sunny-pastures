@@ -13,8 +13,8 @@
 # --as-admin (#385; ADR-0007, "Acceptance tests") opens the PR with the session's own credentials,
 # the admin's, for work the admin commissions on admin-owned paths such as tests/acceptance/**. It
 # works only when the admin's launch set OPEN_PR_AS_ADMIN to the issue the PR links.
-# --release <version> opens the release PR, main onto release (ADR-0002, "Release gate"), through the
-# same App path; scripts/release-pr.sh writes its body and calls it.
+# --release <version> opens the release PR, main onto release (ADR-0002, "Release gate", #983),
+# through the same App path; scripts/release-pr.sh writes its body and calls it.
 # Tests: scripts/open-pr.test.sh. Needs bash 4+, git, jq and an authenticated gh.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -84,8 +84,10 @@ while (($#)); do
   esac
 done
 if [[ -n $release ]]; then # the workflow takes main onto release with this title only
-  ((!as_admin && !base_given)) || die 2 "--release takes neither --base nor --as-admin: it is main onto release"
-  [[ $release =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 2 "the version $release isn't v<major>.<minor>.<patch>, such as v0.5.0"
+  ((!as_admin && !base_given)) ||
+    die 2 "--release takes neither --base nor --as-admin: it is main onto release"
+  [[ $release =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    die 2 "the version $release isn't v<major>.<minor>.<patch>, such as v0.5.0"
   (($# == 1)) || { usage; exit 2; }
   branch=main base=release file=$1
 else
@@ -134,7 +136,7 @@ remote=$(gh api "$P/branches/$branch" --jq .commit.sha 2>/dev/null) ||
   die 2 "no branch $branch on origin: push it first (git push origin $branch)"
 if [[ -n $release ]]; then # origin's main is the release, whatever the local main holds
   gh api "$P/branches/release" --silent 2>/dev/null ||
-    die 2 "no branch release on origin: the admin creates it (ADR-0002, \"Release gate\")"
+    die 2 "no branch release on origin: the admin creates it (ADR-0002, \"Release gate\", #983)"
 elif local=$(git rev-parse -q --verify "refs/heads/$branch"); then
   [[ $local == "$remote" ]] ||
     die 2 "your $branch isn't the one on origin: push it first (git push origin $branch)"

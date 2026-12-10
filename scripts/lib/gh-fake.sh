@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A test helper, never run outside a suite: a fake `gh` for scripts/stack.test.sh,
-# scripts/open-pr.test.sh and scripts/release-pr.test.sh. A suite copies it to $work/bin/gh and puts that first on PATH. It
-# answers `gh api` over REST the way GitHub returns it, from JSON files, and never reaches GitHub.
+# scripts/open-pr.test.sh and scripts/release-pr.test.sh. A suite copies it to $work/bin/gh and
+# puts that first on PATH. It answers `gh api` over REST the way GitHub returns it, from JSON files, and never reaches GitHub.
 #
 # State under $work/gh (this file's folder/../gh): pulls/<n>.json, stacks/<n>.json, runs/<id>.json,
 # next (the next number: PRs and stacks share it, as on GitHub), labels (the labels that exist,
