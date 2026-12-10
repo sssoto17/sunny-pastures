@@ -6,26 +6,37 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { checkAcceptance, inAcceptance, isBot } from "../acceptance-guard.mjs";
+import { checkAcceptance, inAcceptance, isBot, isReleasePr } from "../acceptance-guard.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../acceptance-guard.mjs", import.meta.url));
 const FACTORY = { login: "sunny-factory[bot]", type: "Bot" };
 const ADMIN = { login: "sssoto17", type: "User" };
 const TEST = "tests/acceptance/a.test.ts";
 
-const event = (user = FACTORY) => ({
-	repository: { full_name: "sssoto17/sunny-pastures" },
-	pull_request: { number: 384, user },
+const REPO = "sssoto17/sunny-pastures";
+const FORK = "someone/sunny-pastures";
+
+// A branch end as REST and the event give it: the ref and the repository it lives in.
+const end = (ref, repo = REPO) => ({ ref, repo: repo === null ? null : { full_name: repo } });
+// The release PR (#989): base `release`, head `main`, both in this repository, as
+// scripts/release-pr.sh opens it through open-pr.sh --release.
+const RELEASE = { base: end("release"), head: end("main") };
+const INTO_MAIN = { base: end("main"), head: end("989-release-guard") };
+
+const event = (user = FACTORY, ends = INTO_MAIN) => ({
+	repository: { full_name: REPO },
+	pull_request: { number: 384, user, ...ends },
 });
 
 // Stands in for REST. A file is a name, or an entry as REST lists it (`previous_filename` for a
 // rename). `calls` records the requests, so a non-bot PR can be shown to need none.
-const github = (files, changed = files.length) => {
+// `ends` is the PR's base and head as REST answers them now, which can differ from the event's.
+const github = (files, changed = files.length, ends = INTO_MAIN) => {
 	const calls = [];
 	const listed = files.map((f) => (typeof f === "string" ? { filename: f } : f));
 	const answer = (name, value) => async () => (calls.push(name), value);
 	const deps = {
-		getPull: answer("pull", { changed_files: changed }),
+		getPull: answer("pull", { changed_files: changed, ...ends }),
 		listFiles: answer("files", listed),
 	};
 	return { calls, deps };
@@ -61,6 +72,34 @@ describe("inAcceptance", () => {
 	);
 });
 
+describe("isReleasePr", () => {
+	it("is true for release ← main, both in this repository", () =>
+		expect(isReleasePr(RELEASE, REPO)).toBe(true));
+
+	it.each([
+		["a cherry-pick branch into release", { base: end("release"), head: end("989-fix") }],
+		["main into main", { base: end("main"), head: end("main") }],
+		["a lane into main", INTO_MAIN],
+		["release into main", { base: end("main"), head: end("release") }],
+		["a fork's main into release", { base: end("release"), head: end("main", FORK) }],
+		["a deleted fork's main", { base: end("release"), head: end("main", null) }],
+		["release in another repository", { base: end("release", FORK), head: end("main") }],
+		["a head ref only named like main", { base: end("release"), head: end("Main") }],
+		["a full ref name", { base: end("release"), head: end("refs/heads/main") }],
+		["a base ref only named like release", { base: end("release/v0.5"), head: end("main") }],
+		["no head", { base: end("release") }],
+		["no base", { head: end("main") }],
+		["no PR", undefined],
+	])("is false for %s", (_, pr) => expect(isReleasePr(pr, REPO)).toBe(false));
+
+	it.each([
+		["no repository", undefined],
+		["an empty repository name", ""],
+	])("is false with %s to compare against", (_, repo) =>
+		expect(isReleasePr({ base: end("release", repo), head: end("main", repo) }, repo)).toBe(false),
+	);
+});
+
 describe("checkAcceptance", () => {
 	// #384, criterion 3: a bot touching the path, renaming into or out of it (and deleting there).
 	it.each([
@@ -93,6 +132,41 @@ describe("checkAcceptance", () => {
 		const gh = github([TEST]);
 		expect((await checkAcceptance(event(ADMIN), gh.deps)).ok).toBe(true);
 		expect(gh.calls).toEqual([]);
+	});
+
+	// #989: the release PR carries only what already merged into main, where this guard judged each
+	// PR on its own, so it passes, without the file list (a long range can pass REST's 3000).
+	it("passes the bot's release PR that touches it, without asking for the files", async () => {
+		const gh = github([TEST], 3001, RELEASE);
+		const r = await checkAcceptance(event(FACTORY, RELEASE), gh.deps);
+		expect(r).toMatchObject({ ok: true, touched: [] });
+		expect(r.message).toContain("release PR");
+		expect(gh.calls).toEqual(["pull"]);
+	});
+
+	// #989, criterion 2: everything that isn't the release PR keeps today's rule.
+	it.each([
+		["a cherry-pick PR into release", { base: end("release"), head: end("989-fix") }],
+		["a PR into main", INTO_MAIN],
+		["a fork's main into release", { base: end("release"), head: end("main", FORK) }],
+	])("still fails %s from the bot that touches it", async (_, ends) => {
+		const r = await checkAcceptance(event(FACTORY, ends), github([TEST], 1, ends).deps);
+		expect(r).toMatchObject({ ok: false, touched: [TEST] });
+	});
+
+	// Fail-closed: the event and GitHub's current answer must both say release ← main.
+	it.each([
+		["the event says release PR but GitHub no longer does", RELEASE, INTO_MAIN],
+		["GitHub says release PR but the event doesn't", INTO_MAIN, RELEASE],
+	])("still fails when %s", async (_, inEvent, now) => {
+		const r = await checkAcceptance(event(FACTORY, inEvent), github([TEST], 1, now).deps);
+		expect(r).toMatchObject({ ok: false, touched: [TEST] });
+	});
+
+	it("still fails a release PR when the event names another repository", async () => {
+		const ev = { ...event(FACTORY, RELEASE), repository: { full_name: FORK } };
+		const r = await checkAcceptance(ev, github([TEST], 1, RELEASE).deps);
+		expect(r.ok).toBe(false);
 	});
 
 	// REST lists at most 3000 files, so a short list could hide a touched path: never a pass.
@@ -139,8 +213,8 @@ describe("acceptance-guard.mjs", () => {
 		return { seen, url: `http://127.0.0.1:${server.address().port}` };
 	};
 	const P = "/repos/sssoto17/sunny-pastures";
-	const routes = (files) => ({
-		[`GET ${P}/pulls/384`]: { changed_files: files.length },
+	const routes = (files, ends = INTO_MAIN) => ({
+		[`GET ${P}/pulls/384`]: { changed_files: files.length, ...ends },
 		[`GET ${P}/pulls/384/files`]: files.map((filename) => ({ filename })),
 	});
 
@@ -195,6 +269,21 @@ describe("acceptance-guard.mjs", () => {
 		const r = await run(event(), api.url);
 		expect(r.status).toBe(0);
 		expect(fileRequests(api)).toHaveLength(2);
+	});
+
+	it("exits 0 for the bot's release PR that touches it, reading only the PR", async () => {
+		const api = await serve(routes(["tests/acceptance/farm.test.ts"], RELEASE));
+		const r = await run(event(FACTORY, RELEASE), api.url);
+		expect(r.status).toBe(0);
+		expect(r.out).toContain("acceptance: pass");
+		expect(api.seen).toEqual([`GET ${P}/pulls/384`]);
+	});
+
+	it("exits 1 for the bot's cherry-pick PR into release that touches it", async () => {
+		const ends = { base: end("release"), head: end("989-fix") };
+		const api = await serve(routes(["tests/acceptance/farm.test.ts"], ends));
+		const r = await run(event(FACTORY, ends), api.url);
+		expect(r.status).toBe(1);
 	});
 
 	it("exits 0 for the admin with no request at all", async () => {
