@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 import { tileSize, type LotFootprint } from "./lots";
 
 // The world (#950; ADR-0010, "Map"): a field that runs past the screen. It is bounded, so the
@@ -37,5 +39,29 @@ export function findWorld(lots: readonly LotFootprint[], margin = worldMargin): 
 		y,
 		width: (last.col - first.row) * half.x + tileSize.width - x,
 		height: (last.col + last.row) * half.y + tileSize.height - y,
+	};
+}
+
+/**
+ * The ground over `world`: the grass tile as a repeating background, in two layers of the same
+ * image, the second offset by half a tile, so the diamonds of the two layers fill each other's
+ * corners and every diamond sits on a grid cell (#950, decision 3). The first layer's cells start
+ * at the content's origin, where tile (0, 0)'s box starts. No DOM node per tile.
+ */
+export function findGroundStyle(world: Rect, grassUrl: string): CSSProperties {
+	const image = `url("${grassUrl}")`;
+	const size = `${String(tileSize.width)}px ${String(tileSize.height)}px`;
+	const at = (dx: number, dy: number) => `${String(dx - world.x)}px ${String(dy - world.y)}px`;
+	return {
+		position: "absolute",
+		left: world.x,
+		top: world.y,
+		width: world.width,
+		height: world.height,
+		backgroundImage: `${image}, ${image}`,
+		backgroundSize: `${size}, ${size}`,
+		backgroundPosition: `${at(0, 0)}, ${at(tileSize.width / 2, tileSize.height / 2)}`,
+		backgroundRepeat: "repeat",
+		pointerEvents: "none",
 	};
 }
