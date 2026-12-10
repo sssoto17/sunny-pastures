@@ -44,7 +44,7 @@ echo "$sum  /tmp/$a" | sha256sum --check --strict
 tar -xzf "/tmp/$a" -C /usr/local/bin supabase
 # Playwright's Chromium at the version apps/web pins (scripts/playwright-pin.sh checks it),
 # with its system packages. pnpm dlx needs no checkout, as the Billetto factory's script does.
-pnpm dlx playwright@1.65.1 install --with-deps chromium
+pnpm dlx playwright@1.65.2 install --with-deps chromium
 ```
 
 - [ ] Pasted, and a test session started in the environment shows `supabase --version` = 2.122.0 and
