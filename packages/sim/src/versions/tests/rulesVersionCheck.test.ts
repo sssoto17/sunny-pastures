@@ -26,6 +26,12 @@ const params = requireProvided("fastCheck", inject("fastCheck"));
 // #200: the timeout scales with the run count; Vitest resets it after this file.
 vi.setConfig({ testTimeout: inject("propertyTimeout") });
 
+/**
+ * How many continuations of each log assertion 4 replays from the first action through every row
+ * (#977): each costs a replay of the whole log, so the property itself replays the old rows once.
+ */
+const firstActionRuns = 10;
+
 /** Whether a recording is a steered one (#948), recorded beside its version's generated one. */
 const isSteered = ({ logs }: Recording): boolean =>
 	logs.some(({ farmId }) => farmId.endsWith("-steered"));
@@ -96,11 +102,15 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 		"4: version $rulesVersion's logs, continued under the current version, end on one farm from the first action or from a base snapshot",
 		({ rulesVersion, logs }) => {
 			// The property replays each log's old rows from the first action once (#977); here each
-			// log, continued, is replayed from the first action through every row too.
+			// log, continued, is replayed from the first action through every row too, with its own
+			// `firstActionRuns` of the generated continuations.
 			const sampled = fc.sample(timedActions, params);
 			expect(
 				logs.flatMap((log, i) =>
-					listFirstActionFaults(checked, rulesVersion, log, sampled[i % sampled.length] ?? []),
+					Array.from({ length: firstActionRuns }, (_run, j) => {
+						const played = sampled[(i * firstActionRuns + j) % sampled.length] ?? [];
+						return listFirstActionFaults(checked, rulesVersion, log, played);
+					}).flat(),
 				),
 			).toEqual([]);
 			fc.assert(

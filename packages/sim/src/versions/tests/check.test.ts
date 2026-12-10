@@ -210,6 +210,7 @@ describe("listBoundaryFaults", () => {
 		if (log === undefined) throw new Error("The recording has no log.");
 
 		expect(listBoundaryFaults(withCountingUpgrade(), 1, log, [])).toEqual([
+			`${log.farmId}: the replay from the old version's farm at the boundary ends on another farm`,
 			`${log.farmId}: the replay from the base snapshot ends on another farm`,
 		]);
 		expect(listBoundaryFaults(twoVersions, 1, log, [])).toEqual([]);

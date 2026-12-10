@@ -118,7 +118,7 @@ export function listBoundaryFaults(
 		log,
 		played,
 	);
-	const fromOldRows = load(versions.replay(log.farmId, [{ seq, ...last }], rows));
+	const fromBoundary = load(versions.replay(log.farmId, [{ seq, ...last }], rows));
 	const snapshots = [
 		{ seq, ...last },
 		// The base snapshot as the store keeps it: through JSON (ADR-0003, plain data).
@@ -129,9 +129,16 @@ export function listBoundaryFaults(
 		},
 	];
 	const fromBase = load(versions.replay(log.farmId, snapshots, rows));
-	return fromOldRows === stateHash(farm) && fromBase === fromOldRows
-		? []
-		: [`${log.farmId}: the replay from the base snapshot ends on another farm`];
+	return [
+		...(fromBoundary === stateHash(farm)
+			? []
+			: [
+					`${log.farmId}: the replay from the old version's farm at the boundary ends on another farm`,
+				]),
+		...(fromBase === fromBoundary
+			? []
+			: [`${log.farmId}: the replay from the base snapshot ends on another farm`]),
+	];
 }
 
 /**
