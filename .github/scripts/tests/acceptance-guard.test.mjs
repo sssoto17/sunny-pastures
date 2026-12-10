@@ -20,7 +20,8 @@ const FORK = "someone/sunny-pastures";
 const end = (ref, repo = REPO) => ({ ref, repo: repo === null ? null : { full_name: repo } });
 // The release PR (#989): base `release`, head `main`, both in this repository, as
 // scripts/release-pr.sh opens it through open-pr.sh --release.
-const RELEASE = { base: end("release"), head: end("main") };
+const RELEASE_ENDS = { base: end("release"), head: end("main") };
+const CHERRY_PICK = { base: end("release"), head: end("989-fix") };
 const INTO_MAIN = { base: end("main"), head: end("989-release-guard") };
 
 const event = (user = FACTORY, ends = INTO_MAIN) => ({
@@ -74,10 +75,10 @@ describe("inAcceptance", () => {
 
 describe("isReleasePr", () => {
 	it("is true for release ← main, both in this repository", () =>
-		expect(isReleasePr(RELEASE, REPO)).toBe(true));
+		expect(isReleasePr(RELEASE_ENDS, REPO)).toBe(true));
 
 	it.each([
-		["a cherry-pick branch into release", { base: end("release"), head: end("989-fix") }],
+		["a cherry-pick branch into release", CHERRY_PICK],
 		["main into main", { base: end("main"), head: end("main") }],
 		["a lane into main", INTO_MAIN],
 		["release into main", { base: end("main"), head: end("release") }],
@@ -137,8 +138,8 @@ describe("checkAcceptance", () => {
 	// #989: the release PR carries only what already merged into main, where this guard judged each
 	// PR on its own, so it passes, without the file list (a long range can pass REST's 3000).
 	it("passes the bot's release PR that touches it, without asking for the files", async () => {
-		const gh = github([TEST], 3001, RELEASE);
-		const r = await checkAcceptance(event(FACTORY, RELEASE), gh.deps);
+		const gh = github([TEST], 3001, RELEASE_ENDS);
+		const r = await checkAcceptance(event(FACTORY, RELEASE_ENDS), gh.deps);
 		expect(r).toMatchObject({ ok: true, touched: [] });
 		expect(r.message).toContain("release PR");
 		expect(gh.calls).toEqual(["pull"]);
@@ -146,7 +147,7 @@ describe("checkAcceptance", () => {
 
 	// #989, criterion 2: everything that isn't the release PR keeps today's rule.
 	it.each([
-		["a cherry-pick PR into release", { base: end("release"), head: end("989-fix") }],
+		["a cherry-pick PR into release", CHERRY_PICK],
 		["a PR into main", INTO_MAIN],
 		["a fork's main into release", { base: end("release"), head: end("main", FORK) }],
 	])("still fails %s from the bot that touches it", async (_, ends) => {
@@ -156,16 +157,16 @@ describe("checkAcceptance", () => {
 
 	// Fail-closed: the event and GitHub's current answer must both say release ← main.
 	it.each([
-		["the event says release PR but GitHub no longer does", RELEASE, INTO_MAIN],
-		["GitHub says release PR but the event doesn't", INTO_MAIN, RELEASE],
+		["the event says release PR but GitHub no longer does", RELEASE_ENDS, INTO_MAIN],
+		["GitHub says release PR but the event doesn't", INTO_MAIN, RELEASE_ENDS],
 	])("still fails when %s", async (_, inEvent, now) => {
 		const r = await checkAcceptance(event(FACTORY, inEvent), github([TEST], 1, now).deps);
 		expect(r).toMatchObject({ ok: false, touched: [TEST] });
 	});
 
 	it("still fails a release PR when the event names another repository", async () => {
-		const ev = { ...event(FACTORY, RELEASE), repository: { full_name: FORK } };
-		const r = await checkAcceptance(ev, github([TEST], 1, RELEASE).deps);
+		const ev = { ...event(FACTORY, RELEASE_ENDS), repository: { full_name: FORK } };
+		const r = await checkAcceptance(ev, github([TEST], 1, RELEASE_ENDS).deps);
 		expect(r.ok).toBe(false);
 	});
 
@@ -173,6 +174,12 @@ describe("checkAcceptance", () => {
 	it("can't run when GitHub lists fewer files than the PR changes", async () => {
 		const r = checkAcceptance(event(), github(["README.md"], 3001).deps);
 		await expect(r).rejects.toThrow("listed 1 of the PR's 3001");
+	});
+
+	// Without a count, a short list can't be told from a whole one: never a pass.
+	it("can't run when GitHub gives no file count for the PR", async () => {
+		const r = checkAcceptance(event(), github([TEST], null).deps);
+		await expect(r).rejects.toThrow("no file count");
 	});
 
 	it.each([
@@ -272,17 +279,16 @@ describe("acceptance-guard.mjs", () => {
 	});
 
 	it("exits 0 for the bot's release PR that touches it, reading only the PR", async () => {
-		const api = await serve(routes(["tests/acceptance/farm.test.ts"], RELEASE));
-		const r = await run(event(FACTORY, RELEASE), api.url);
+		const api = await serve(routes(["tests/acceptance/farm.test.ts"], RELEASE_ENDS));
+		const r = await run(event(FACTORY, RELEASE_ENDS), api.url);
 		expect(r.status).toBe(0);
 		expect(r.out).toContain("acceptance: pass");
 		expect(api.seen).toEqual([`GET ${P}/pulls/384`]);
 	});
 
 	it("exits 1 for the bot's cherry-pick PR into release that touches it", async () => {
-		const ends = { base: end("release"), head: end("989-fix") };
-		const api = await serve(routes(["tests/acceptance/farm.test.ts"], ends));
-		const r = await run(event(FACTORY, ends), api.url);
+		const api = await serve(routes(["tests/acceptance/farm.test.ts"], CHERRY_PICK));
+		const r = await run(event(FACTORY, CHERRY_PICK), api.url);
 		expect(r.status).toBe(1);
 	});
 

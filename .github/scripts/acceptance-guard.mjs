@@ -60,6 +60,9 @@ export const checkAcceptance = async (event, { getPull, listFiles }) => {
 			message: `the release PR (${RELEASE.base} ← ${RELEASE.head}) carries only merged PRs (#989)`,
 		};
 
+	// Without a count, a short list can't be told from a whole one.
+	if (!Number.isInteger(pull?.changed_files))
+		throw new CannotRun("GitHub gave no file count for the PR");
 	const files = await listFiles();
 	// REST lists at most 3000 files; a shorter list than the PR's count could hide a touched path.
 	if (files.length < pull.changed_files)
