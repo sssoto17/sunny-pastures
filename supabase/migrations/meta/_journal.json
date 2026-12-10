@@ -15,6 +15,13 @@
 			"when": 1795066545321,
 			"tag": "20261119053545_game_api_role",
 			"breakpoints": true
+		},
+		{
+			"idx": 2,
+			"version": "7",
+			"when": 1796896502255,
+			"tag": "20261210095502_metrics_tables",
+			"breakpoints": true
 		}
 	]
 }

@@ -7,10 +7,13 @@ import { sql } from "drizzle-orm";
 import {
 	bigint,
 	check,
+	doublePrecision,
 	integer,
 	jsonb,
 	pgSchema,
 	primaryKey,
+	text,
+	timestamp,
 	unique,
 	uuid,
 	type AnyPgColumn,
@@ -74,6 +77,76 @@ export const snapshots = game
 			checkSafeInteger("snapshots_seq_check", table.seq, 1),
 			checkSafeInteger("snapshots_at_check", table.at, 0),
 			check("snapshots_rules_version_check", sql`${table.rulesVersion} > 0`),
+		],
+	)
+	.enableRLS();
+
+// METRICS (MUST-19; #966): telemetry, not farm history (ADR-0001 doesn't apply). game_api may only
+// insert, and no foreign key reaches the farm log or auth.users. `at` is the database's clock at the
+// insert, for the export's window. No expiry: the admin truncates them once the thesis is graded.
+
+/** One game request's phases (MUST-19.1) in ms; null for one that never ran, as in the header. */
+export const latencySamples = game
+	.table(
+		"latency_samples",
+		{
+			id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+			route: text("route").notNull(),
+			status: integer("status").notNull(),
+			loadMs: doublePrecision("load_ms"),
+			simMs: doublePrecision("sim_ms"),
+			commitMs: doublePrecision("commit_ms"),
+			totalMs: doublePrecision("total_ms").notNull(),
+			at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+		},
+		(table) => [
+			check(
+				"latency_samples_route_check",
+				sql`${table.route} in ('GET /api/farm', 'POST /api/farm/actions')`,
+			),
+			check("latency_samples_status_check", sql`${table.status} between 100 and 599`),
+		],
+	)
+	.enableRLS();
+
+/** One batch of the client's counts since its last accepted report (MUST-19.2), capped at 1000. */
+export const reconciliationReports = game
+	.table(
+		"reconciliation_reports",
+		{
+			id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+			farmId: uuid("farm_id").notNull(),
+			predicted: integer("predicted").notNull(),
+			reconciled: integer("reconciled").notNull(),
+			at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+		},
+		(table) => [
+			check("reconciliation_reports_predicted_check", sql`${table.predicted} between 0 and 1000`),
+			check(
+				"reconciliation_reports_reconciled_check",
+				sql`${table.reconciled} between 0 and ${table.predicted}`,
+			),
+		],
+	)
+	.enableRLS();
+
+/** A Level (`"3"`) or a facility tier (`"bakery:2"`) reached (MUST-19.3), timed from seq 1's `at`. */
+export const unlockEvents = game
+	.table(
+		"unlock_events",
+		{
+			id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+			farmId: uuid("farm_id").notNull(),
+			kind: text("kind").notNull(),
+			reached: text("reached").notNull(),
+			sinceCreatedMs: bigint("since_created_ms", { mode: "number" }).notNull(),
+			rulesVersion: integer("rules_version").notNull(),
+			at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+		},
+		(table) => [
+			check("unlock_events_kind_check", sql`${table.kind} in ('level', 'tier')`),
+			checkSafeInteger("unlock_events_since_created_ms_check", table.sinceCreatedMs, 0),
+			check("unlock_events_rules_version_check", sql`${table.rulesVersion} > 0`),
 		],
 	)
 	.enableRLS();

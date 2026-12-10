@@ -97,6 +97,7 @@ function connectMemory(options: MemoryOptions = {}): { connect: Connector; build
 		return {
 			store,
 			readPlayer: () => Promise.resolve({ ok: true, playerId }),
+			metrics: null,
 		};
 	};
 	return { connect, builds };

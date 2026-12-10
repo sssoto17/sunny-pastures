@@ -7,6 +7,7 @@ import type { PlayerId, PlayerResult } from "@/server/auth";
 import { createRules, type Rules } from "@/server/rules";
 import type { GameStore } from "@/server/store";
 
+import { createMemoryMetrics, type MemoryMetrics } from "../../store/tests/memoryMetrics";
 import { createMemoryFarms, createMemoryStore } from "../../store/tests/memoryStore";
 import { createFarmRoutes, type Connection, type FarmRouteDeps } from "../farmRoutes";
 import { expectContract500 } from "./helpers";
@@ -90,9 +91,14 @@ describe("GET /api/farm (getFarm)", () => {
 			answer: { seq: 1, hash: stateHash(planted.state), rebased: false, retries: 0 },
 		});
 		const store = createMemoryStore({ ...pickStoreRules(rules), farms });
+		const metrics = null;
 		const { routes, logged } = setUp({
 			player: { ok: true, playerId },
-			connect: () => ({ readPlayer: () => Promise.resolve({ ok: true, playerId }), store }),
+			connect: () => ({
+				readPlayer: () => Promise.resolve({ ok: true, playerId }),
+				store,
+				metrics,
+			}),
 		});
 
 		const [farm, action] = [
@@ -323,6 +329,7 @@ interface SetUpOptions {
 	readonly conflicts?: readonly boolean[];
 	readonly rules?: FarmRouteDeps["rules"];
 	readonly connect?: FarmRouteDeps["connect"];
+	readonly metrics?: MemoryMetrics | null;
 }
 
 /**
@@ -334,6 +341,7 @@ function setUp(options: SetUpOptions = {}): {
 	store: GameStore;
 	playerId: PlayerId;
 	logged: unknown[];
+	deferred: (() => Promise<void>)[];
 } {
 	const playerId = crypto.randomUUID() as PlayerId;
 	const player = options.player ?? { ok: true, playerId };
@@ -345,16 +353,68 @@ function setUp(options: SetUpOptions = {}): {
 	for (const method of ["load", "processed", "commit"] as const) vi.spyOn(store, method);
 	const readPlayer = options.readPlayer ?? (() => Promise.resolve(player));
 	const logged: unknown[] = [];
+	const deferred: (() => Promise<void>)[] = [];
+	const metrics = options.metrics ?? null;
 	const routes = createFarmRoutes({
-		connect: options.connect ?? (() => ({ readPlayer, store })),
+		connect: options.connect ?? (() => ({ readPlayer, store, metrics })),
+		defer: (task) => {
+			deferred.push(task);
+		},
 		rules: options.rules ?? rules,
 		serverTime: () => serverTime,
 		logError: (error) => {
 			logged.push(error);
 		},
 	});
-	return { routes, store, playerId, logged };
+	return { routes, store, playerId, logged, deferred };
 }
+
+describe("the latency samples (MUST-19.1, #966)", () => {
+	it("writes one per request on both routes after the response, with its status and phases", async () => {
+		const metrics = createMemoryMetrics();
+		const { routes, deferred } = setUp({ metrics });
+
+		const responses = [
+			await routes.getFarm(buildGetRequest()),
+			await routes.postAction(buildPostRequest({ action: plantWheat, expectedSeq: 0 })),
+		];
+		// Nothing is written until the deferred tasks run, after the responses are built.
+		expect(metrics.latency).toEqual([]);
+		await Promise.all(deferred.map((task) => task()));
+
+		expect(responses.map((response) => response.status)).toEqual([200, 200]);
+		const ms = expect.any(Number) as number;
+		const post = "POST /api/farm/actions";
+		expect(metrics.latency).toEqual([
+			{ route: "GET /api/farm", status: 200, loadMs: ms, simMs: null, commitMs: null, totalMs: ms },
+			{ route: post, status: 200, loadMs: ms, simMs: ms, commitMs: ms, totalMs: ms },
+		]);
+		// The sample holds what the header sent: the same `total`.
+		const header = responses[1]?.headers.get("Server-Timing") ?? "";
+		expect(header).toContain(`total;dur=${String(metrics.latency[1]?.totalMs)}`);
+	});
+
+	it("writes nothing, and defers nothing, while metrics are off", async () => {
+		const { routes, deferred } = setUp({ metrics: null });
+
+		await routes.getFarm(buildGetRequest());
+
+		expect(deferred).toEqual([]);
+	});
+
+	it("logs a failed write and leaves the response as it was", async () => {
+		const metrics = createMemoryMetrics();
+		const error = new Error("Store error: the metrics insert failed.");
+		vi.spyOn(metrics, "recordLatency").mockRejectedValue(error);
+		const { routes, deferred, logged } = setUp({ metrics });
+
+		const response = await routes.getFarm(buildGetRequest());
+		await Promise.all(deferred.map((task) => task()));
+
+		expect(response.status).toBe(200);
+		expect(logged).toEqual([error]);
+	});
+});
 
 function buildGetRequest(query = ""): Request {
 	return new Request(`http://app.test/api/farm${query}`, { headers: buildTokenHeaders() });

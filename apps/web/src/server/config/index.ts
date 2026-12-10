@@ -8,6 +8,8 @@ export interface Config {
 	supabaseUrl: string;
 	/** The Supabase publishable key. Public by design, but still never logged (CLAUDE.md, secrets). */
 	supabasePublishableKey: string;
+	/** `METRICS_ENABLED=true`: the game API writes the MUST-19 metrics (#966). The checks run anyway. */
+	metricsEnabled: boolean;
 }
 
 /** The environment the config is read from: `process.env` in a route, a plain object in tests. */
@@ -23,6 +25,7 @@ export function readConfig(env: Env): Config {
 		databaseUrl: readVariable(env, "DATABASE_URL"),
 		supabaseUrl: readUrl(env, "SUPABASE_URL"),
 		supabasePublishableKey: readVariable(env, "SUPABASE_PUBLISHABLE_KEY"),
+		metricsEnabled: env["METRICS_ENABLED"] === "true",
 	};
 }
 
