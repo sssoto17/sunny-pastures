@@ -10,9 +10,15 @@ import { checkStackBase, isTopPart } from "../stack-base-guard.mjs";
 const SCRIPT = fileURLToPath(new URL("../stack-base-guard.mjs", import.meta.url));
 const STACK = { number: 305, position: 2, size: 2, base: { ref: "main" } };
 
-const event = (base, stack = null) => ({
-	repository: { full_name: "sssoto17/sunny-pastures", default_branch: "main" },
-	pull_request: { number: 296, head: { sha: "own" }, base: { ref: base }, stack },
+const REPO = "sssoto17/sunny-pastures";
+const event = (base, stack = null, head = "296-stack-guard", headRepo = REPO) => ({
+	repository: { full_name: REPO, default_branch: "main" },
+	pull_request: {
+		number: 296,
+		head: { sha: "own", ref: head, repo: headRepo && { full_name: headRepo } },
+		base: { ref: base },
+		stack,
+	},
 });
 
 // A getPull that answers from a list, one entry per call, and counts its calls.
@@ -104,6 +110,78 @@ describe("checkStackBase", () => {
 		).rejects.toThrow("HTTP 502");
 	});
 
+	// The release gate (ADR-0002, "Release gate", D1 and D8; #984): the release PR is `main` into
+	// `release`, and a fix during a playtest is a cherry-pick PR from a lane branch into `release`.
+	// Neither is in a stack, so the guard passes them by name, without asking GitHub.
+	it("passes the release PR, main into release, without asking GitHub", async () => {
+		const { calls, getPull } = answers(null);
+		const r = await checkStackBase(event("release", null, "main"), { getPull, sleep: noSleep });
+		expect(r).toEqual({ ok: true, message: "main into release: the release PR" });
+		expect(calls).toEqual([]);
+	});
+
+	it("passes a cherry-pick PR from a lane branch into release", async () => {
+		const { calls, getPull } = answers(null);
+		for (const head of ["984-fix-crash", "7-x", "1203-hotfix-v0-5-1"]) {
+			const r = await checkStackBase(event("release", null, head), { getPull, sleep: noSleep });
+			expect(r.ok).toBe(true);
+			expect(r.message).toBe(`${head} into release: a cherry-pick PR from a lane branch`);
+		}
+		expect(calls).toEqual([]);
+	});
+
+	it("fails any other head into release, as a hand-chained PR", async () => {
+		for (const head of [
+			"claude/fix-crash",
+			"dependabot/npm_and_yarn/next-16.2.0",
+			"984-Fix-Crash",
+			"984-",
+			"fix-984",
+			"release",
+			"main-2",
+		]) {
+			const { calls, getPull } = answers(null);
+			const r = await checkStackBase(event("release", null, head), {
+				getPull,
+				sleep: noSleep,
+				tries: 2,
+			});
+			expect(r.ok, head).toBe(false);
+			expect(r.message).toContain("based on release, not main");
+			expect(calls).toEqual([296, 296]);
+		}
+	});
+
+	// A fork's branch can carry any name, `main` included: only this repository's branches pass.
+	it("fails main or a lane branch from a fork into release", async () => {
+		for (const [head, repo] of [
+			["main", "someone/sunny-pastures"],
+			["984-fix-crash", "someone/sunny-pastures"],
+			["main", null],
+		]) {
+			const { getPull } = answers(null);
+			const r = await checkStackBase(event("release", null, head, repo), {
+				getPull,
+				sleep: noSleep,
+				tries: 1,
+			});
+			expect(r.ok, `${repo}:${head}`).toBe(false);
+		}
+	});
+
+	it("still passes a native stack part, and fails a lane head on another lane base", async () => {
+		const { getPull } = answers(null);
+		expect(
+			(await checkStackBase(event("release", STACK, "claude/x"), { getPull, sleep: noSleep })).ok,
+		).toBe(true);
+		const r = await checkStackBase(event("270-closing-links", null, "984-fix-crash"), {
+			getPull,
+			sleep: noSleep,
+			tries: 1,
+		});
+		expect(r.ok).toBe(false);
+	});
+
 	it("reads the default branch from the event, not a fixed name", async () => {
 		const e = event("trunk");
 		e.repository.default_branch = "trunk";
@@ -169,6 +247,16 @@ describe("isTopPart", () => {
 		}
 	});
 
+	// A PR into release is never a stacked part (ADR-0002, "Release gate", D7.2): typecheck, lint
+	// and test always run on it, and it doesn't wait a minute for a stack that never comes.
+	it("is true for a PR into release, without asking GitHub", async () => {
+		for (const head of ["main", "984-fix-crash", "claude/x"]) {
+			const { calls, getPull } = answers(null, { ...STACK, position: 1 });
+			expect(await isTopPart(event("release", null, head), { getPull, sleep: noSleep })).toBe(true);
+			expect(calls).toEqual([]);
+		}
+	});
+
 	it("runs a lower part when no open part is left above it", async () => {
 		const left = stackOf("ahead", "closed");
 		expect(await isTopPart(event("main", lower), { sleep: noSleep, ...left })).toBe(true);
@@ -229,6 +317,20 @@ describe("stack-base-guard.mjs", () => {
 		});
 		expect(r.status).toBe(2);
 		expect(readFileSync(out, "utf8")).toBe("");
+	});
+
+	it("exits 0 for the release PR, and 0 with top=true under --top", () => {
+		const r = run(event("release", null, "main"));
+		expect(r.status).toBe(0);
+		expect(r.stdout).toContain("stack-base: pass (main into release: the release PR)");
+		const path = join(dir, "event.json");
+		const out = join(dir, "output");
+		const top = spawnSync(process.execPath, [SCRIPT, "--top"], {
+			encoding: "utf8",
+			env: { PATH: process.env.PATH, GITHUB_EVENT_PATH: path, GITHUB_OUTPUT: out },
+		});
+		expect(top.status).toBe(0);
+		expect(readFileSync(out, "utf8")).toBe("top=true\n");
 	});
 
 	it("exits 2, never a pass, without an event", () => {

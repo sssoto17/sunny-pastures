@@ -11,15 +11,38 @@
 // false only for a lower part of a stack, so typecheck, lint and test run once per stack (#264).
 // The event's stack can't say that on `opened`, for the reason above, so it asks GitHub the same way.
 //
+// The release gate (ADR-0002, "Release gate", D1, D7.2 and D8; #984): a PR into `release` is never a
+// stacked part. The guard passes it when its head is this repository's `main` (the release PR) or a
+// lane branch `<N>-<slug>` (a cherry-pick fix during a playtest), without asking GitHub; any other
+// head fails as a hand-chained PR unless it is a native stack part. With --top it is always the
+// top, so every job runs on it.
+//
 // Usage: node .github/scripts/stack-base-guard.mjs [--top]   (reads $GITHUB_EVENT_PATH)
 // Exit codes: 0 pass (always, with --top), 1 a base that isn't the default branch outside a
-// stack, 2 could not run. It logs the event's stack object and base: what a stacked run sees.
+// stack (and not a release or cherry-pick PR into `release`), 2 could not run. It logs the event's stack object and base: what a stacked run sees.
 import { appendFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { CannotRun, isMain, readEvent } from "./diff.mjs";
 
 const WAIT_MS = 10_000;
+// The branch Vercel deploys as production (ADR-0002, "Release gate", D1): a fixed name, as `main` is.
+const RELEASE = "release";
+// A lane branch, `<N>-<slug>`: open-pr.sh's grammar without its cloud `claude/<name>` form, which
+// the admin's decision for cherry-picks into `release` doesn't name (#984).
+const LANE = /^[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$/;
+
+const intoRelease = (pr) => pr.base.ref === RELEASE;
+
+/** Why a PR into `release` passes by name, or null: its head must be a branch of this repository. */
+const releaseHead = (event) => {
+	const head = event.pull_request.head;
+	if (head?.repo?.full_name !== event.repository.full_name) return null;
+
+	if (head.ref === event.repository.default_branch) return "the release PR";
+	if (LANE.test(head.ref ?? "")) return "a cherry-pick PR from a lane branch";
+	return null;
+};
 
 /**
  * The PR's stack, `{ number, position, size, base }`, or null. From the event when it has one;
@@ -52,29 +75,37 @@ const requirePr = (event) => {
 
 /**
  * Whether typecheck, lint and test should run. False only for a stack's lower part whose head the
- * top open part's head already contains, so the top part's run covers it. A push to a lower part
- * without `scripts/stack.sh update`, or a top part that left the stack, runs the suite here, or a
- * stack merge could land code no test ran on. `getStack(n)` and `compare(base, head)` (the
- * compare endpoint's status) come from REST.
+ * top open part's head already contains, so the top part's run covers it; never for a PR into
+ * `release`, which no stack holds. A push to a lower part without `scripts/stack.sh update`, or a
+ * top part that left the stack, runs the suite here, or a stack merge could land code no test ran
+ * on. `getStack(n)` and `compare(base, head)` (the compare endpoint's status) come from REST.
  */
 export const isTopPart = async (event, deps) => {
 	if (!event?.pull_request) return true; // a push to main: run on what landed
 	requirePr(event);
+	if (intoRelease(event.pull_request)) return true;
+
 	const stack = await findStack(event, deps);
 	if (!stack || stack.position === stack.size) return true;
-	const pr = event.pull_request;
-	const open = ((await deps.getStack(stack.number))?.pull_requests ?? []).filter(
+	return !(await topCovers(event.pull_request, stack, deps));
+};
+
+/** Whether the stack's top open part, another PR, has a head that contains this part's head. */
+const topCovers = async (pr, stack, { getStack, compare }) => {
+	const open = ((await getStack(stack.number))?.pull_requests ?? []).filter(
 		(p) => p.state === "open",
 	);
 	const top = open.at(-1);
-	if (!top || top.number === pr.number) return true;
-	const status = await deps.compare(pr.head.sha, top.head.sha);
-	return !(status === "ahead" || status === "identical");
+	if (!top || top.number === pr.number) return false;
+
+	const status = await compare(pr.head.sha, top.head.sha);
+	return status === "ahead" || status === "identical";
 };
 
 /**
  * The verdict for a PR event: `{ ok, message }`. `getPull(number)` returns the PR as REST does;
- * it's called only when the base isn't the default branch and the event has no stack.
+ * it's called only when the base isn't the default branch, the PR isn't one `release` takes by
+ * name, and the event has no stack.
  */
 export const checkStackBase = async (event, { getPull, sleep, tries = 6 }) => {
 	requirePr(event);
@@ -82,6 +113,8 @@ export const checkStackBase = async (event, { getPull, sleep, tries = 6 }) => {
 	const main = event.repository.default_branch;
 	const base = pr.base.ref;
 	if (base === main) return { ok: true, message: `base is ${main}` };
+	const release = intoRelease(pr) ? releaseHead(event) : null;
+	if (release) return { ok: true, message: `${pr.head.ref} into ${RELEASE}: ${release}` };
 
 	const stack = await findStack(event, { getPull, sleep, tries });
 	if (stack) {

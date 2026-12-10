@@ -79,7 +79,9 @@ jobs:
       - run: node .github/scripts/pr-body-guard.mjs
 
   # `guard / stack-base` (#264): a PR based on anything but main fails unless it's part of a native
-  # stack, so related PRs are never hand-chained (CONSTRAINTS.md, "Split size"). `edited` covers a
+  # stack, so related PRs are never hand-chained (CONSTRAINTS.md, "Split size"). A PR into `release`
+  # passes when its head is this repository's main (the release PR) or a lane branch `<N>-<slug>`
+  # (a cherry-pick fix; #984, ADR-0002, "Release gate", D8). `edited` covers a
   # base change. It may ask GitHub for the PR again while scripts/stack.sh links the stack, hence
   # the read-only pull-requests scope and the token in env, never in a `run:` expression.
   stack-base:
