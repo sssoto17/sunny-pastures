@@ -2478,6 +2478,8 @@ staging URL's API passed on 26 Nov 2026 (#662).
   per scope: staging's in the Preview scope (PR previews and `main`) and production's in the
   Production scope, from M7; for M4, the Production scope holds staging's (above). The values come
   from the admin's Bitwarden and are piped in without being shown (Admin checklist, step 16).
+  **Amended 10 Dec 2026 (release gate):** production's values go in the Production scope now, with
+  the production project ("Release gate", decision 4).
 - **The hosted `game_api` password** is set by hand, once per project after its first `db push`, in
   the project's SQL editor, never through a migration or `db push`
   ([ADR-0007](0007-apps-web-and-game-api.md), section 5; Admin checklist, step 16).
