@@ -3,6 +3,7 @@ import { currentContent, type FarmState } from "@sunny-pastures/sim";
 import type { SpriteId } from "@/client/sprites";
 
 import { nameGood } from "../orderBoard";
+import type { Rect } from "./world";
 
 // The lots (GLOSSARY.md, "Lot"): the fixed places on the farm map, in isometric coordinates. A lot
 // is a place, so the table is data and what stands on it comes from the farm's state.
@@ -21,7 +22,7 @@ export interface LotFootprint extends LotPlace {
 
 export type LotKind = "plot" | "facility" | "pen";
 
-export interface Lot extends LotPlace {
+export interface Lot extends LotFootprint {
 	readonly kind: LotKind;
 	/** The index in content order: the plot's, the facility's or the pen's own (D12). */
 	readonly index: number;
@@ -32,22 +33,38 @@ export interface Lot extends LotPlace {
 }
 
 /**
- * The 6 starting plots in two rows of three, with the chicken pen, the feed mill and the bakery
- * in a column beside them, and the cow pen and the dairy in a column behind those (the current
- * content, `currentContent`).
+ * The 6 starting plots together in two rows of three; the two pens in a row beside them; the feed
+ * mill, the bakery and the dairy in a row in front of the pens (the current content,
+ * `currentContent`). Footprints per #950, decision 10; none overlap (lots.test.ts).
  */
 export const lots = [
-	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0 },
-	{ kind: "plot", index: 1, label: "Plot 2", sprite: "plotEmpty", col: 1, row: 0 },
-	{ kind: "plot", index: 2, label: "Plot 3", sprite: "plotEmpty", col: 2, row: 0 },
-	{ kind: "plot", index: 3, label: "Plot 4", sprite: "plotEmpty", col: 0, row: 1 },
-	{ kind: "plot", index: 4, label: "Plot 5", sprite: "plotEmpty", col: 1, row: 1 },
-	{ kind: "plot", index: 5, label: "Plot 6", sprite: "plotEmpty", col: 2, row: 1 },
-	{ kind: "pen", index: 0, label: "Chicken pen", sprite: "chickenPen", col: 4, row: 0 },
-	{ kind: "facility", index: 0, label: "Feed mill", sprite: "feedMill", col: 4, row: 1 },
-	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 4, row: 2 },
-	{ kind: "pen", index: 1, label: "Cow pen", sprite: "cowPen", col: 5, row: 0 },
-	{ kind: "facility", index: 2, label: "Dairy", sprite: "dairy", col: 5, row: 1 },
+	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0, footprint: 1 },
+	{ kind: "plot", index: 1, label: "Plot 2", sprite: "plotEmpty", col: 1, row: 0, footprint: 1 },
+	{ kind: "plot", index: 2, label: "Plot 3", sprite: "plotEmpty", col: 2, row: 0, footprint: 1 },
+	{ kind: "plot", index: 3, label: "Plot 4", sprite: "plotEmpty", col: 0, row: 1, footprint: 1 },
+	{ kind: "plot", index: 4, label: "Plot 5", sprite: "plotEmpty", col: 1, row: 1, footprint: 1 },
+	{ kind: "plot", index: 5, label: "Plot 6", sprite: "plotEmpty", col: 2, row: 1, footprint: 1 },
+	{
+		kind: "pen",
+		index: 0,
+		label: "Chicken pen",
+		sprite: "chickenPen",
+		col: 4,
+		row: 0,
+		footprint: 2,
+	},
+	{
+		kind: "facility",
+		index: 0,
+		label: "Feed mill",
+		sprite: "feedMill",
+		col: 4,
+		row: 3,
+		footprint: 1,
+	},
+	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 5, row: 3, footprint: 2 },
+	{ kind: "pen", index: 1, label: "Cow pen", sprite: "cowPen", col: 7, row: 0, footprint: 2 },
+	{ kind: "facility", index: 2, label: "Dairy", sprite: "dairy", col: 7, row: 3, footprint: 2 },
 ] as const satisfies readonly Lot[];
 
 /**
@@ -73,19 +90,33 @@ export function lotPosition(lot: LotPlace): { x: number; y: number } {
 	};
 }
 
-/** Nearer lots have a larger sum, so they stack over the ones behind them. */
-export function lotDepth(lot: LotPlace): number {
-	return lot.col + lot.row;
+/**
+ * The box around the lot's footprint diamond, `128f × 74f` px for footprint `f`: its hit area, and
+ * the box its sprite stands on, bottom centre on the footprint's bottom corner (#950, decision 5).
+ */
+export function findFootprintBox(lot: LotFootprint): Rect {
+	return {
+		x: lotPosition({ col: lot.col, row: lot.row + lot.footprint - 1 }).x,
+		y: lotPosition(lot).y,
+		width: tileSize.width * lot.footprint,
+		height: tileSize.height * lot.footprint,
+	};
 }
 
-/** The middle of the lots' tiles: the point the camera centres on. */
+/**
+ * The depth of the footprint's front tile, `(col+f-1) + (row+f-1)`: nearer lots have a larger sum,
+ * so they stack over the ones behind them (#950, decision 5).
+ */
+export function lotDepth(lot: LotFootprint): number {
+	return lot.col + lot.row + 2 * (lot.footprint - 1);
+}
+
+/** The middle of the lots' footprints: the point the camera centres on. */
 export function mapCenter(): { x: number; y: number } {
-	const positions = lots.map(lotPosition);
-	const xs = positions.map((p) => p.x);
-	const ys = positions.map((p) => p.y);
+	const boxes = lots.map(findFootprintBox);
 	return {
-		x: (Math.min(...xs) + Math.max(...xs) + tileSize.width) / 2,
-		y: (Math.min(...ys) + Math.max(...ys) + tileSize.height) / 2,
+		x: (Math.min(...boxes.map((b) => b.x)) + Math.max(...boxes.map((b) => b.x + b.width))) / 2,
+		y: (Math.min(...boxes.map((b) => b.y)) + Math.max(...boxes.map((b) => b.y + b.height))) / 2,
 	};
 }
 

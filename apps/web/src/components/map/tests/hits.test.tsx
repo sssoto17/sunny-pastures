@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createSim, currentContent } from "@sunny-pastures/sim";
 
 import { FarmMap } from "../index";
-import { lotPosition, lots, tileSize, type Lot } from "../lots";
+import { lotPosition, lots, tileSize, type LotPlace } from "../lots";
 
 // #699: a lot's sprite is a square over a shorter tile, so it reaches over the lots behind it.
 // jsdom has no layout, so these tests hit-test the map the way a browser would from what it
@@ -77,9 +77,9 @@ function isInDiamond(box: Box, point: { x: number; y: number }): boolean {
 	return dx + dy <= 1;
 }
 
-/** The middle of the lot's tile: `lotPosition` is the top left of the tile's box. */
-function findTileCentre(lot: Lot): { x: number; y: number } {
-	const { x, y } = lotPosition(lot);
+/** The middle of tile (col, row): `lotPosition` is the top left of the tile's box. */
+function findTileCentre(tile: LotPlace): { x: number; y: number } {
+	const { x, y } = lotPosition(tile);
 	return { x: x + tileSize.width / 2, y: y + tileSize.height / 2 };
 }
 
@@ -96,17 +96,37 @@ function hitTest(map: HTMLElement, point: { x: number; y: number }): HTMLElement
 }
 
 describe("FarmMap hit areas", () => {
-	it("takes pointer events only on each lot's tile diamond, never on its sprite's square", () => {
+	it("takes pointer events only on each lot's footprint diamond, never on its sprite", () => {
 		const { map } = renderMap();
 
 		const hittables = findHittables(map);
 		expect(hittables).toHaveLength(lots.length);
-		for (const hittable of hittables) {
+		for (const [i, hittable] of hittables.entries()) {
+			const footprint = lots[i]?.footprint ?? Number.NaN;
 			expect(hittable.isDiamond).toBe(true);
-			expect(hittable.box.width).toBe(tileSize.width);
-			expect(hittable.box.height).toBe(tileSize.height);
+			expect(hittable.box.width).toBe(tileSize.width * footprint);
+			expect(hittable.box.height).toBe(tileSize.height * footprint);
 			expect(hittable.element.closest("button")).not.toBeNull();
 		}
+	});
+
+	it("takes a press on every tile of a footprint-2 lot, stacked by its front tile", async () => {
+		const { map } = renderMap();
+		const bakery = lots.find((lot) => lot.label === "Bakery");
+		if (bakery?.footprint !== 2) throw new Error("The bakery's footprint is 2 (#950).");
+		const button = screen.getByRole("button", { name: /^Bakery/ });
+		const zIndex = (name: RegExp) =>
+			Number(screen.getByRole("button", { name }).parentElement?.style.zIndex);
+
+		const { col, row } = bakery;
+		for (const tile of [bakery, { col: col + 1, row }, { col, row: row + 1 }]) {
+			expect(hitTest(map, findTileCentre(tile)).closest("button")).toBe(button);
+		}
+		expect(zIndex(/^Bakery/)).toBe(col + 1 + (row + 1));
+		// The feed mill stands in front of the chicken pen's front tile, so it stacks over it.
+		expect(zIndex(/^Chicken pen/)).toBeLessThan(zIndex(/^Feed mill/));
+		await userEvent.click(hitTest(map, findTileCentre({ col: col + 1, row: row + 1 })));
+		expect(screen.getByRole("dialog", { name: "Bakery" })).toBeTruthy();
 	});
 
 	it.each(lots.map((lot) => [lot.label, lot] as const))(

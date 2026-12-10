@@ -371,8 +371,8 @@ The fill is hedge green, which clears 3:1 on the track.
   camera is clamped to it, so its edge never shows.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
   motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699).
-- **Cue:** the attention Badge stands over the middle of its tile, like a flag on the piece, with
-  its words.
+- **Cue:** the attention Badge stands over its footprint's top corner, like a flag on the piece,
+  with its words.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are small muted text under it.
