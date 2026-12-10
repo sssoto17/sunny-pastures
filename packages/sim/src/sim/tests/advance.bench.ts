@@ -6,9 +6,10 @@
 // The largest farm is read from the content, never written here: every plot the Level table allows
 // bought and planted, each ripening at a different time (#83); every facility at its highest tier
 // with that tier's queue full of jobs (#84, #85); every pen bought with each animal producing and
-// its trough full (#86), after every trough and animal upgrade step (#862, #864); every order slot of the top Level discarded, so the whole board refills
-// (#87); and every add-on on every facility with a full silo, so the Loops and Collectors run
-// until the crops or the barn run out (#88, MUST-07.4).
+// its trough full (#86), after every trough and animal upgrade step (#862, #864); every order slot
+// of the top Level discarded, so the whole board refills (#87); and every add-on on every facility
+// with a full silo, so the Loops and Collectors run until the crops or the barn run out (#88,
+// MUST-07.4).
 import { expect, it } from "vitest";
 import type { BenchRegistration } from "vitest";
 
