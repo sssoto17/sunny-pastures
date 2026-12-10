@@ -174,16 +174,16 @@ describe("isOwned", () => {
 	// One path per pattern style in .github/CODEOWNERS.
 	it.each([
 		["/dir/, nested", ".github/workflows/ci.yml"],
-		["/dir/ at more than one level", "docs/adr/0002-github-platform.md"],
+		["/dir/ at more than one level", ".claude/skills/implement/SKILL.md"],
 		["/file", "CONSTRAINTS.md"],
 		["/file with a dot first", ".mcp.json"],
-		["/dir/file", "docs/diagrams/workflow.md"],
+		["/dir/file", "packages/sim/src/sim/tests/playScript.ts"],
 		["**/package.json at the root", "package.json"],
 		["**/package.json in a package", "packages/sim/package.json"],
 		["eslint.config.* at the root", "eslint.config.mjs"],
 		["eslint.config.* in any directory", "apps/web/eslint.config.js"],
 		["tsconfig*.json in any directory", "packages/sim/tsconfig.build.json"],
-		[".gitattributes in any directory", "apps/web/.gitattributes"],
+		[".prettierrc in any directory", "apps/web/.prettierrc"],
 		["/path/name.* with a wildcard", "packages/sim/src/sim/tests/determinismScript.json"],
 	])("owns a path matched by %s", (_, path) => {
 		expect(isOwned(RULES, path)).toBe(true);
@@ -530,9 +530,9 @@ describe("checkCodeOwned", () => {
 
 	it("reads a rename's old path", async () => {
 		const gh = github({
-			files: [{ filename: "docs/plans/x.md", previous_filename: "docs/adr/x.md" }],
+			files: [{ filename: "docs/plans/x.md", previous_filename: ".claude/x.md" }],
 		});
-		expect((await check(gh)).owned).toEqual(["docs/adr/x.md"]);
+		expect((await check(gh)).owned).toEqual([".claude/x.md"]);
 	});
 
 	it("judges the PR's live head, not the event's", async () => {
