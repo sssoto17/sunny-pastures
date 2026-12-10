@@ -3,7 +3,8 @@
 // that throws, breaks a bound or loses a fact, and an impure one that breaks the base snapshot.
 import { describe, expect, inject, it, vi } from "vitest";
 
-import { sliceContent, stateHash } from "../../index.js";
+import { v2Content } from "../../content/index.js";
+import { createSim, sliceContent, stateHash } from "../../index.js";
 import type { FarmState } from "../../index.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { createVersions, registry } from "../index.js";
@@ -187,6 +188,37 @@ describe("listInvariantFaults", () => {
 			"facility 0's queue is over its tier's slots",
 			"pen 0 is out of its bounds",
 		]);
+	});
+});
+
+// #946: a version 2 farm that bought the chicken pen's upgrades (#862) failed assertion 3 once
+// version 3 came after it, because the bounds read the pen's base trough and animals only.
+describe("listInvariantFaults, a pen with upgrades (#862)", () => {
+	// Version 2's chicken pen: 3 chickens and a trough of 1, then trough steps to 2 and 3 and two
+	// animal steps.
+	const farm = createSim(v2Content).newFarm("farm-1");
+	const idle = { status: "idle" } as const;
+	const chickens = (count: number) => Array.from({ length: count }, () => idle);
+	const withPen = (pen: NonNullable<FarmState["pens"][number]>): FarmState => ({
+		...farm,
+		pens: [pen, null],
+	});
+
+	it("accepts every step bought: the trough full at the last step's capacity, and 5 chickens", () => {
+		const upgraded = withPen({ trough: 3, troughCapacity: 3, animals: chickens(5), products: 0 });
+
+		expect(listInvariantFaults(upgraded, v2Content)).toEqual([]);
+	});
+
+	it.each([
+		["a trough over its upgraded capacity", { trough: 3, troughCapacity: 2 }],
+		["a capacity no step gives", { troughCapacity: 4 }],
+		["more animals than its steps add", { animals: chickens(6) }],
+		["fewer animals than content gives", { animals: chickens(2) }],
+	])("finds %s", (_name, change) => {
+		const pen = { trough: 0, animals: chickens(3), products: 0, ...change };
+
+		expect(listInvariantFaults(withPen(pen), v2Content)).toEqual(["pen 0 is out of its bounds"]);
 	});
 });
 
