@@ -28,6 +28,11 @@ export interface Timing {
 	 * left out, never sent as 0; `null` when none ran, so the caller sends no header.
 	 */
 	renderServerTiming(): string | null;
+	/**
+	 * The phases recorded so far, in ms rounded to the microsecond as the header has them: what a
+	 * latency sample stores (MUST-19.1, #966). A phase that never ran has no key.
+	 */
+	readDurations(): Readonly<Partial<Record<Phase, number>>>;
 }
 
 /** Starts one request's timings. Durations come from `clock`, never from the sim or `Date.now`. */
@@ -73,6 +78,11 @@ export function createTiming(clock: Clock = () => performance.now()): Timing {
 				return ms === undefined ? [] : [`${phase};dur=${String(roundToMicroseconds(ms))}`];
 			});
 			return metrics.length === 0 ? null : metrics.join(", ");
+		},
+		readDurations() {
+			return Object.fromEntries(
+				[...durations].map(([phase, ms]) => [phase, roundToMicroseconds(ms)]),
+			);
 		},
 	};
 }

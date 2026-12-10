@@ -1,8 +1,8 @@
 // The sprite manifest (ADR-0010, section 7): every picture the map and the panels draw has an id
-// here, and the id maps to one file name. The same name is the placeholder's file in git and the
-// real sprite's file in the art bucket, so swapping the art needs no code change. The name carries
-// no extension: the placeholders are SVG and the real art is PNG (#943), so `spriteUrl` adds the
-// one its source serves.
+// here, and the id maps to one file name and, where its pack's pixel scale differs, a map scale.
+// The same name is the placeholder's file in git and the real sprite's file in the art bucket, so
+// swapping the art needs no code change. The name carries no extension: the placeholders are SVG
+// and the real art is PNG (#943), so `spriteUrl` adds the one its source serves.
 
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
 export type SpriteId =
@@ -45,48 +45,61 @@ export type SpriteId =
 	| "orderStall";
 
 /**
- * Each sprite's file name without its extension, relative to the art base URL (as `<name>.png`) or
- * to `/sprites/placeholder/` (as `<name>.svg`).
+ * One sprite: its file name without the extension, relative to the art base URL (as `<name>.png`)
+ * or to `/sprites/placeholder/` (as `<name>.svg`), and the factor the map draws its real art at.
+ * `scale` is set only where a pack's pixel scale doesn't fit the default (#951).
  */
+interface SpriteEntry {
+	readonly name: string;
+	readonly scale?: number;
+}
+
+/** Every sprite's entry. */
 export const spriteManifest = {
-	plotEmpty: "plot-empty",
-	wheat1: "wheat-1",
-	wheat2: "wheat-2",
-	wheat3: "wheat-3",
-	corn1: "corn-1",
-	corn2: "corn-2",
-	corn3: "corn-3",
-	strawberries1: "strawberries-1",
-	strawberries2: "strawberries-2",
-	strawberries3: "strawberries-3",
-	wheat: "wheat",
-	corn: "corn",
-	strawberries: "strawberries",
-	chickenFeed: "chicken-feed",
-	cowFeed: "cow-feed",
-	egg: "egg",
-	milk: "milk",
-	bread: "bread",
-	cookies: "cookies",
-	cream: "cream",
-	butter: "butter",
-	cheese: "cheese",
-	strawberryCake: "strawberry-cake",
-	chickenPen: "chicken-pen",
-	chicken: "chicken",
-	cowPen: "cow-pen",
-	feedMill: "feed-mill",
-	bakery: "bakery",
-	dairy: "dairy",
-	coins: "coins",
-	xp: "xp",
-	barn: "barn",
-	silo: "silo",
-	orderBoard: "order-board",
-	grassTile: "grass-tile",
-	barnBuilding: "barn-building",
-	orderStall: "order-stall",
-} as const satisfies Record<SpriteId, string>;
+	plotEmpty: { name: "plot-empty" },
+	wheat1: { name: "wheat-1" },
+	wheat2: { name: "wheat-2" },
+	wheat3: { name: "wheat-3" },
+	corn1: { name: "corn-1" },
+	corn2: { name: "corn-2" },
+	corn3: { name: "corn-3" },
+	strawberries1: { name: "strawberries-1" },
+	strawberries2: { name: "strawberries-2" },
+	strawberries3: { name: "strawberries-3" },
+	wheat: { name: "wheat" },
+	corn: { name: "corn" },
+	strawberries: { name: "strawberries" },
+	chickenFeed: { name: "chicken-feed" },
+	cowFeed: { name: "cow-feed" },
+	egg: { name: "egg" },
+	milk: { name: "milk" },
+	bread: { name: "bread" },
+	cookies: { name: "cookies" },
+	cream: { name: "cream" },
+	butter: { name: "butter" },
+	cheese: { name: "cheese" },
+	strawberryCake: { name: "strawberry-cake" },
+	chickenPen: { name: "chicken-pen" },
+	chicken: { name: "chicken" },
+	cowPen: { name: "cow-pen" },
+	feedMill: { name: "feed-mill" },
+	bakery: { name: "bakery" },
+	dairy: {
+		name: "dairy",
+		// From Arti's Miscellaneous Icons Pack, a sheet with its own pixel scale (#951): the admin's
+		// 434 × 393 px crop is 404 px at its widest, drawn here as wide as the footprint-2 diamond's
+		// 256 px. That widest part is centred at the crop's bottom, so the default anchor fits it.
+		scale: 256 / 404,
+	},
+	coins: { name: "coins" },
+	xp: { name: "xp" },
+	barn: { name: "barn" },
+	silo: { name: "silo" },
+	orderBoard: { name: "order-board" },
+	grassTile: { name: "grass-tile" },
+	barnBuilding: { name: "barn-building" },
+	orderStall: { name: "order-stall" },
+} as const satisfies Record<SpriteId, SpriteEntry>;
 
 /**
  * Where a sprite's file is served from: the real art, `NEXT_PUBLIC_ART_BASE_URL/<name>.png`, when
@@ -95,7 +108,7 @@ export const spriteManifest = {
  * variable into the browser bundle at build time; `pnpm dev` sets it for a local art folder (#943).
  */
 export function spriteUrl(id: SpriteId): string {
-	const name = spriteManifest[id];
+	const { name } = spriteManifest[id];
 	if (!isArtSet()) return `/sprites/placeholder/${name}.svg`;
 
 	return `${readArtBase().replace(/\/$/, "")}/${name}.png`;
@@ -103,16 +116,29 @@ export function spriteUrl(id: SpriteId): string {
 
 /**
  * Whether the real art is served: `NEXT_PUBLIC_ART_BASE_URL` is set and not empty. The map draws
- * real sprites at their natural size × 1/6 and placeholders in a fixed box, so it asks this (#950).
+ * real sprites at their natural size × `readSpriteScale` and placeholders in a fixed box, so it asks
+ * this (#950).
  */
 export function isArtSet(): boolean {
 	return readArtBase() !== "";
+}
+
+/**
+ * The factor the map draws `id`'s real art at, from its natural size: its entry's `scale`, else
+ * 1/6, which fits LeviArt's packs to the 128 × 74 px grid (ADR-0010, "Mood"; #950, decision 4).
+ * Placeholders ignore it: they are drawn in a fixed box.
+ */
+export function readSpriteScale(id: SpriteId): number {
+	const entry: SpriteEntry = spriteManifest[id];
+	return entry.scale ?? defaultArtScale;
 }
 
 /** Whether `id` names a sprite: a crop's stage is looked up by a name built from its id. */
 export function isSpriteId(id: string): id is SpriteId {
 	return Object.hasOwn(spriteManifest, id);
 }
+
+const defaultArtScale = 1 / 6;
 
 function readArtBase(): string {
 	return process.env["NEXT_PUBLIC_ART_BASE_URL"] ?? "";

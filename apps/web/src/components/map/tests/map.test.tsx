@@ -11,6 +11,15 @@ import { findWorld } from "../world";
 
 const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-map");
+/** The farm with its dairy bought, so the dairy's lot draws its sprite (#951). */
+const farmWithDairy = {
+	...farm,
+	facilities: [
+		null,
+		null,
+		{ tier: 1, jobs: [], lastRecipe: null, addOns: { loop: false, collector: false } },
+	],
+};
 
 // jsdom has no pointer capture; the drag asks for it once a press becomes a drag.
 beforeAll(() => {
@@ -49,6 +58,15 @@ function answerFocusVisible(lot: HTMLElement, answer: () => boolean) {
 	vi.spyOn(lot, "matches").mockImplementation((selector) =>
 		selector === ":focus-visible" ? answer() : matchesAsJsdom(selector),
 	);
+}
+
+/**
+ * The scale in a real sprite's `translateX(-50%) scale(<n>)`, or NaN when it has another shape. jsdom
+ * keeps the number to 6 digits, so compare it with `toBeCloseTo(…, 5)`.
+ */
+function readArtScale(sprite: HTMLElement): number {
+	const [, scale] = /^translateX\(-50%\) scale\(([\d.]+)\)$/.exec(sprite.style.transform) ?? [];
+	return Number(scale);
 }
 
 function readScale(map: HTMLElement): number {
@@ -116,16 +134,39 @@ describe("FarmMap lots", () => {
 		const plot = screen.getByRole("img", { name: "Plot 1: empty" });
 		expect(plot.getAttribute("src")).toBe("https://art.example.test/sprites/plot-empty.png");
 		expect(plot.hasAttribute("width") || plot.hasAttribute("height")).toBe(false);
-		const { position, left, bottom, transform, transformOrigin } = plot.style;
+		const { position, left, bottom, transformOrigin } = plot.style;
 		expect({ position, left, bottom, transformOrigin }).toEqual({
 			position: "absolute",
 			left: "50%",
 			bottom: "0px",
 			transformOrigin: "center bottom",
 		});
-		// jsdom computes the scale's calc(1 / 6) to 6 digits.
-		const [, scale] = /^translateX\(-50%\) scale\(calc\(([\d.]+)\)\)$/.exec(transform) ?? [];
-		expect(Number(scale)).toBeCloseTo(1 / 6, 5);
+		expect(readArtScale(plot)).toBeCloseTo(1 / 6, 5);
+	});
+
+	it("draws the dairy's real art at its entry's scale, on the same bottom-centre anchor (#951)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap(farmWithDairy);
+
+		const dairy = screen.getByRole("img", { name: "Dairy" });
+		expect(dairy.getAttribute("src")).toBe("https://art.example.test/sprites/dairy.png");
+		expect(readArtScale(dairy)).toBeCloseTo(256 / 404, 5);
+		const { left, bottom, transformOrigin } = dairy.style;
+		expect({ left, bottom, transformOrigin }).toEqual({
+			left: "50%",
+			bottom: "0px",
+			transformOrigin: "center bottom",
+		});
+	});
+
+	it("draws the dairy's placeholder in the same fixed box as every other lot's when the art is unset", () => {
+		renderMap(farmWithDairy);
+
+		const dairy = screen.getByRole("img", { name: "Dairy" });
+		expect(dairy.getAttribute("src")).toBe("/sprites/placeholder/dairy.svg");
+		expect([dairy.getAttribute("width"), dairy.getAttribute("height")]).toEqual(["256", "256"]);
+		expect(dairy.style.top).toBe(`${String((148 - 256) / 2)}px`);
+		expect(dairy.style.transform).toBe("");
 	});
 
 	it("stacks lots back to front by their coordinates", () => {

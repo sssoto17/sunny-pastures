@@ -190,6 +190,12 @@ and the repo is public.
 - A **sprite manifest** (`src/client/sprites/`) maps each content id to a file name. `spriteUrl(id)`
   returns the real sprite, `NEXT_PUBLIC_ART_BASE_URL/<name>.png`, when that variable is set, and the
   placeholder `public/sprites/placeholder/<name>.svg` when it isn't (#943: the art is PNG).
+- An entry may also carry a `scale`, the factor the map draws its real art at; it defaults to 1/6,
+  which fits LeviArt's packs to the grid. A pack with its own pixel scale sets it per sprite, as the
+  dairy from Arti's Miscellaneous Icons Pack does (#951). Pattern: a table-driven default with a
+  per-entry override. Rejected: a separate table of scales by id (a sprite's facts in two places);
+  an anchor offset per entry, since every sprite so far stands bottom centre on its footprint's
+  front corner.
 - **Placeholders** are simple hand-written SVGs in the palette, committed. CI and the factory always
   run on them, so no ticket waits on the art and no secret enters the build.
 - **The real sprites** are exported by the admin from the packs and uploaded, those files only, to a

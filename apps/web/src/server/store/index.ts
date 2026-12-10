@@ -4,10 +4,10 @@ import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
-import type { Answer } from "@/contract";
+import type { Answer, BatchReport } from "@/contract";
 import type { Db } from "@/server/db";
 
-import { actions, snapshots } from "./schema";
+import { actions, latencySamples, reconciliationReports, snapshots, unlockEvents } from "./schema";
 
 /**
  * The game store (ADR-0001, "Store interface"): B100, an append-only action log per farm plus a
@@ -207,6 +207,56 @@ export function checkForward(latest: number | null, rulesVersion: number): void 
 			`Store error: the farm's latest action is under rules version ${String(latest)}, above this store's ${String(rulesVersion)}.`,
 		);
 	}
+}
+
+// METRICS (MUST-19; #966)
+
+/**
+ * The playtest metrics' writes: one insert per table, never in a farm's transaction (the caller
+ * runs them after the response), and no reads, since game_api may only insert. A Repository beside
+ * `GameStore` rather than in it, so the farm's store and its fakes don't carry the metrics.
+ */
+export interface MetricsStore {
+	/** Appends one game request's phases (MUST-19.1). */
+	readonly recordLatency: (sample: LatencySample) => Promise<void>;
+	/** Appends one batch of the client's counts for the farm (MUST-19.2). */
+	readonly recordReport: (farmId: string, report: BatchReport) => Promise<void>;
+	/** Appends a row per thing reached (MUST-19.3), timed from the farm's first action (seq 1). */
+	readonly recordUnlocks: (farmId: string, unlocked: Unlocked) => Promise<void>;
+}
+
+/** What one newly answered action reached, at its server time `at` (ms). */
+export interface Unlocked {
+	readonly at: number;
+	readonly rulesVersion: number;
+	/** A Level (`reached: "3"`) or a facility tier (`reached: "bakery:2"`). */
+	readonly unlocks: readonly { readonly kind: "level" | "tier"; readonly reached: string }[];
+}
+
+/** A game route's phases, in ms; null for a phase that never ran (a 401 has no `load`). */
+export type LatencySample = Required<Omit<typeof latencySamples.$inferInsert, "id" | "at">>;
+
+export function createMetricsStore(db: Db): MetricsStore {
+	return {
+		async recordLatency(sample) {
+			await db.insert(latencySamples).values(sample);
+		},
+
+		async recordReport(farmId, { predicted, reconciled }) {
+			await db.insert(reconciliationReports).values({ farmId, predicted, reconciled });
+		},
+
+		async recordUnlocks(farmId, { at, rulesVersion, unlocks }) {
+			// One statement reads the first action's time where it writes; the casts pin the types.
+			await db.execute(sql`
+				insert into ${unlockEvents} (farm_id, kind, reached, since_created_ms, rules_version)
+				select ${farmId}::uuid, unlock.kind, unlock.reached, ${at}::bigint - first.at,
+					${rulesVersion}::integer
+				from ${actions} as first,
+					jsonb_to_recordset(${JSON.stringify(unlocks)}::jsonb) as unlock(kind text, reached text)
+				where first.farm_id = ${farmId}::uuid and first.seq = 1`);
+		},
+	};
 }
 
 /**

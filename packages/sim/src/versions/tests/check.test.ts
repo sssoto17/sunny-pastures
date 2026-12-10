@@ -1,16 +1,20 @@
 // Each assertion of the rules-version check finds the fault it is for (#154), so a green check
 // means something: an edited released version, a log that no longer replays, a version upgrade
-// that throws, breaks a bound or loses a fact, and an impure one that breaks the base snapshot.
+// that throws, breaks a bound or loses a fact, and an impure one that breaks the base snapshot or
+// the replay from the first action.
+import fc from "fast-check";
 import { describe, expect, inject, it, vi } from "vitest";
 
 import { v2Content } from "../../content/index.js";
 import { createSim, sliceContent, stateHash } from "../../index.js";
 import type { FarmState } from "../../index.js";
+import { timedActions } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { createVersions, registry } from "../index.js";
 import type { LaterVersion, Registry } from "../index.js";
 import {
 	listBoundaryFaults,
+	listFirstActionFaults,
 	listFrozenFaults,
 	listInvariantFaults,
 	listReplayFaults,
@@ -222,20 +226,37 @@ describe("listInvariantFaults, a pen with upgrades (#862)", () => {
 	});
 });
 
+/** `twoVersions` with an impure version upgrade: each call adds its call count to the farm's XP. */
+const withCountingUpgrade = (): Registry => {
+	let calls = 0;
+	return withTuned({
+		upgrade: (farm) => {
+			calls += 1;
+			return { ...farm, xp: farm.xp + calls, facilities: [...farm.facilities, null] };
+		},
+	});
+};
+
 describe("listBoundaryFaults", () => {
 	it("finds an impure version upgrade, whose base snapshot holds another farm than a replay from the first action", () => {
-		let calls = 0;
-		const counting = withTuned({
-			upgrade: (farm) => {
-				calls += 1;
-				return { ...farm, xp: farm.xp + calls, facilities: [...farm.facilities, null] };
-			},
-		});
 		if (log === undefined) throw new Error("The recording has no log.");
 
-		expect(listBoundaryFaults(counting, 1, log, [])).toEqual([
+		expect(listBoundaryFaults(withCountingUpgrade(), 1, log, [])).toEqual([
+			`${log.farmId}: the replay from the old version's farm at the boundary ends on another farm`,
 			`${log.farmId}: the replay from the base snapshot ends on another farm`,
 		]);
 		expect(listBoundaryFaults(twoVersions, 1, log, [])).toEqual([]);
+	});
+});
+
+describe("listFirstActionFaults", () => {
+	it("finds an impure version upgrade, whose replay from the first action through every row ends on another farm", () => {
+		if (log === undefined) throw new Error("The recording has no log.");
+
+		const [played = []] = fc.sample(timedActions, params);
+		expect(listFirstActionFaults(withCountingUpgrade(), 1, log, played)).toEqual([
+			`${log.farmId}: the replay from the first action ends on another farm`,
+		]);
+		expect(listFirstActionFaults(twoVersions, 1, log, played)).toEqual([]);
 	});
 });

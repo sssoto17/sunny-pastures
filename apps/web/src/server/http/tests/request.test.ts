@@ -58,8 +58,33 @@ describe("readActionRequest", () => {
 			readActionRequest(postJson({ action: plant, expectedSeq: 7 })),
 		).resolves.toStrictEqual({
 			ok: true,
-			value: { action: plant, expectedSeq: 7, idempotencyKey: sampleUuid },
+			value: { action: plant, expectedSeq: 7, idempotencyKey: sampleUuid, report: null },
 		});
+	});
+
+	it("reads an optional report of the client's metrics counts (MUST-19.2, #966)", async () => {
+		const report = { predicted: 1000, reconciled: 1000 };
+
+		const result = await readActionRequest(postJson({ action: plant, expectedSeq: 0, report }));
+
+		expect(result).toMatchObject({ ok: true, value: { report } });
+	});
+
+	// The attack test for the report (T5, T8; #966): it can't carry more, or other, than its counts.
+	it.each([
+		["a count over 1000", { predicted: 1001, reconciled: 0 }],
+		["a negative count", { predicted: 3, reconciled: -1 }],
+		["a fractional count", { predicted: 1.5, reconciled: 0 }],
+		["more reconciled than predicted", { predicted: 2, reconciled: 3 }],
+		["an extra key", { predicted: 2, reconciled: 0, rate: 0 }],
+		["another farm's id", { predicted: 2, reconciled: 0, farmId: sampleUuid }],
+		["a missing count", { predicted: 2 }],
+		["null", null],
+	])("refuses a report with %s with 400, and names the report", async (_, report) => {
+		const result = await readActionRequest(postJson({ action: plant, expectedSeq: 0, report }));
+
+		expect(result).toMatchObject({ ok: false, problem: { error: "bad_request" } });
+		expect(result.ok ? "" : result.problem.message).toMatch(/^The report must hold/);
 	});
 
 	it("accepts a JSON content type with a UTF-8 charset", async () => {
@@ -208,6 +233,7 @@ describe("readActionRequest", () => {
 		["no action", { expectedSeq: 0 }],
 		["no expected seq", { action: plant }],
 		["an extra key", { action: plant, expectedSeq: 0, farmId: "b" }],
+		["a farm id beside a report", { action: plant, expectedSeq: 0, report: {}, farmId: "b" }],
 		["a time", { action: plant, expectedSeq: 0, at: 1_700_000_000_000 }],
 		["a result", { action: plant, expectedSeq: 0, result: { coins: 9999 } }],
 		["a negative expected seq", { action: plant, expectedSeq: -1 }],

@@ -18,8 +18,8 @@ import type { FarmEnvelope } from "@/contract";
 
 import type { Api } from "../api";
 import { withoutAction, type PendingAction } from "./pending";
-import { predict } from "./predict";
-import { sendPending } from "./sync";
+import { isReconciled, predict } from "./predict";
+import { sendPending, type ReportCounts } from "./sync";
 
 // The client farm store (ADR-0010, section 4): an observable store with selectors (Zustand), so a
 // screen subscribes to the slice it shows and the clock tick doesn't redraw the whole farm. It
@@ -80,6 +80,8 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 	const sim = createSim(currentContent);
 	let tick: ReturnType<typeof setInterval> | null = null;
 	let isSending = false;
+	// Kept across sends until the server accepts them in a report (MUST-19.2, #966).
+	const counts: ReportCounts = { predicted: 0, reconciled: 0 };
 
 	return createStore<FarmStore>()((set, get) => {
 		/** `max(Date.now(), confirmed.at)`, and never below the last `now` (MUST-11.3). */
@@ -150,6 +152,11 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 					get,
 					confirm,
 					undo,
+					counts,
+					isReconciled: (entry, farm) => {
+						const before = get().confirmed;
+						return before !== null && isReconciled(sim, before, entry, farm);
+					},
 					// Only a change is written, so an answer adds no store update (BASE-05).
 					setReconnecting: (isReconnecting) => {
 						if (get().isReconnecting !== isReconnecting) set({ isReconnecting });

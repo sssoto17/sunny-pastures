@@ -5,7 +5,7 @@ import type { Content, FarmState } from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
 import type { TimedAction } from "../../state/tests/farms.js";
 import { createVersions, listVersions } from "../index.js";
-import type { LoggedRow, Registry, VersionedFarm } from "../index.js";
+import type { LoggedRow, Registry, VersionedFarm, Versions } from "../index.js";
 import type { RecordedLog, Recording } from "./record.js";
 
 /**
@@ -99,6 +99,12 @@ export function listUpgradeFaults(
  * Assertion 4, across the boundary: `log` (of `rulesVersion`), given its version upgrade to the
  * current version and continued with `played` under it, ends on the same farm replayed from its
  * first action as from a base snapshot written at the boundary, beside the old version's snapshot.
+ *
+ * The old rows are replayed from the first action once per log (`replayOnce`), and each call
+ * replays on from that farm, under the old version, so `replay` gives the version upgrade at the
+ * first continued row as it does in a replay from the first action (#977). Each call replaying
+ * every old row again cost a steered log's property its time limit on `main` (#948, #977);
+ * `listFirstActionFaults` checks that the two replays end on one farm.
  */
 export function listBoundaryFaults(
 	registry: Registry,
@@ -106,6 +112,80 @@ export function listBoundaryFaults(
 	log: RecordedLog,
 	played: readonly TimedAction[],
 ): string[] {
+	const { versions, last, base, seq, rows, farm, load } = crossBoundary(
+		registry,
+		rulesVersion,
+		log,
+		played,
+	);
+	const fromBoundary = load(versions.replay(log.farmId, [{ seq, ...last }], rows));
+	const snapshots = [
+		{ seq, ...last },
+		// The base snapshot as the store keeps it: through JSON (ADR-0003, plain data).
+		{
+			seq,
+			rulesVersion: versions.current,
+			state: JSON.parse(JSON.stringify(base.state)) as FarmState,
+		},
+	];
+	const fromBase = load(versions.replay(log.farmId, snapshots, rows));
+	return [
+		...(fromBoundary === stateHash(farm)
+			? []
+			: [
+					`${log.farmId}: the replay from the old version's farm at the boundary ends on another farm`,
+				]),
+		...(fromBase === fromBoundary
+			? []
+			: [`${log.farmId}: the replay from the base snapshot ends on another farm`]),
+	];
+}
+
+/**
+ * Assertion 4's replay from the first action, row by row (#977): `log`, continued with `played`
+ * as in `listBoundaryFaults`, replayed from `newFarm` through every row ends on the farm that
+ * the old rows' replay, replayed on from the boundary, ends on. The check runs it once per log.
+ */
+export function listFirstActionFaults(
+	registry: Registry,
+	rulesVersion: number,
+	log: RecordedLog,
+	played: readonly TimedAction[],
+): string[] {
+	const { versions, last, seq, rows, farm, load } = crossBoundary(
+		registry,
+		rulesVersion,
+		log,
+		played,
+	);
+	const everyRow = load(versions.replay(log.farmId, [], rows));
+	const fromBoundary = load(versions.replay(log.farmId, [{ seq, ...last }], rows));
+	return everyRow === stateHash(farm) && fromBoundary === everyRow
+		? []
+		: [`${log.farmId}: the replay from the first action ends on another farm`];
+}
+
+/** `log`'s old rows, its farm after them, and `played` continued under the current version. */
+function crossBoundary(
+	registry: Registry,
+	rulesVersion: number,
+	log: RecordedLog,
+	played: readonly TimedAction[],
+): {
+	versions: Versions;
+	/** The farm after the old rows, replayed from the first action once per log. */
+	last: VersionedFarm;
+	/** `last` given its version upgrade to the current version: the continued farm's start. */
+	base: VersionedFarm;
+	/** The old rows' count: the boundary's seq. */
+	seq: number;
+	/** The old rows, then the continued ones under the current version. */
+	rows: readonly LoggedRow[];
+	/** The continued farm, played directly rather than replayed. */
+	farm: FarmState;
+	/** A replayed farm's hash once it is given its version upgrade to the current version. */
+	load: (from: VersionedFarm) => string;
+} {
 	const versions = createVersions(registry);
 	const { current } = versions;
 	const old = listRows(log, rulesVersion);
@@ -122,19 +202,15 @@ export function listBoundaryFaults(
 		continued.push({ seq: old.length + continued.length + 1, at, action, rulesVersion: current });
 	}
 
-	const rows = [...old, ...continued];
-	const seq = old.length;
-	const snapshots = [
-		{ seq, ...last },
-		// The base snapshot as the store keeps it: through JSON (ADR-0003, plain data).
-		{ seq, rulesVersion: current, state: JSON.parse(JSON.stringify(base.state)) as FarmState },
-	];
-	const load = (from: VersionedFarm): string => stateHash(versions.upgradeTo(from, current).state);
-	const fromFirst = load(versions.replay(log.farmId, [], rows));
-	const fromBase = load(versions.replay(log.farmId, snapshots, rows));
-	return fromFirst === stateHash(farm) && fromBase === fromFirst
-		? []
-		: [`${log.farmId}: the replay from the base snapshot ends on another farm`];
+	return {
+		versions,
+		last,
+		base,
+		seq: old.length,
+		rows: [...old, ...continued],
+		farm,
+		load: (from) => stateHash(versions.upgradeTo(from, current).state),
+	};
 }
 
 /** MUST-14.4's bounds for a farm of any content, and the state's shape that content fixes. */
