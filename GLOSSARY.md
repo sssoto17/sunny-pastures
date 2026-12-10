@@ -162,3 +162,18 @@ game's)
 
 **Interface**: Everything a caller must know to use a module correctly: its exports and their types,
 and its invariants, error modes and units. _Avoid_: API, public surface, signature (too narrow)
+
+### Delivery
+
+**Trunk**: The one branch where every change lands. Playtesters get it only through a release.
+_Avoid_: develop, mainline, master
+
+**Release**: A merge from the trunk into the release branch, tagged with a version: what playtesters
+get. _Avoid_: deploy, ship, build, drop
+
+**Release review**: The admin's review of everything that landed on the trunk since the last
+release, done once before that release instead of on each change. _Avoid_: release approval,
+sign-off (that is one change's)
+
+**Release checklist**: The items a release collects for its release review: what the reviews of its
+changes left for the admin to look at. _Avoid_: release notes, changelog

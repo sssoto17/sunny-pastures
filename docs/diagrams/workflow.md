@@ -45,14 +45,14 @@ flowchart TB
     I["implement #N<br/>drives tdd + code-review"]
     PR["Pull request"]
     RB["Reviewer bot<br/>approve → auto-merge (from #68)<br/>or request changes"]
-    MR{"You review and merge<br/>admin-review PRs"}
+    MR{"You approve control-path PRs<br/>and releases"}
     PM["Evening: check the board<br/>light retro · remember:remember handoff"]
     AM --> F
     AM --> B
     F --> PR
     B --> I --> PR --> RB --> PM
     RB -. "request changes" .-> I
-    RB -- "review:admin or code-owned" --> MR --> PM
+    RB -- "review:admin: control path or not converging; releases" --> MR --> PM
   end
 
   subgraph W["Weekly"]
@@ -84,18 +84,21 @@ Gold diamonds are your decisions.
 **Reviews** (ADR-0002, area 2): PRs are reviewed the way people on GitHub review each other. A
 reviewer bot reviews every PR but Dependabot's (`REVIEW.md`, "Dependabot PRs"). It either approves,
 and the PR auto-merges once the required checks are green, or requests changes, and the author fixes
-them and pushes. You review and merge only admin-review PRs: those that touch a code-owned path, and
-those carrying `review:admin` under the escalation criteria in `CONSTRAINTS.md`, "Admin review".
-Production changes only when you push a `v*` tag (ADR-0002, area 4). What every reviewer checks, how
-it rates findings and how it reports is `REVIEW.md`, at the repo root, for the bot, the
-coordinator's reviewer and a lane's own review alike.
+them and pushes. You approve control-path PRs and releases (ADR-0002, area 2, "Release gate"): a PR
+that touches a code-owned path (the control paths in `.github/CODEOWNERS`) or is Not converging
+carries `review:admin` and waits for you; every other PR merges on the bot, and you review it in the
+next release, the PR from `main` into `release` (`CONSTRAINTS.md`, "Admin review"). The playtest URL
+changes only when you merge a release and tag it `v0.N.0`. What every reviewer checks, how it rates
+findings and how it reports is `REVIEW.md`, at the repo root, for the bot, the coordinator's
+reviewer and a lane's own review alike.
 
 **Escalation comments.** Lanes don't write a one-line escalation comment when they add
 `review:admin`; the reviewer bot's escalation is the record (retro 2026-11-15, Outcomes 5;
 `CONSTRAINTS.md`, "Escalation criteria", since #566). When the bot finds a row the label is missing
 for, it adds the label and posts one plain `escalated: <rows>` comment, never a review thread or a
 Request changes, and still approves the PR if the code is clean: `guard / code-owned` holds it until
-you remove the label on its head.
+you remove the label on its head. A release-checklist row gets a plain `release-review: <rows>`
+comment instead, with no label and no hold; the release PR collects them.
 
 **Until #68, the reviewer bot reviews but doesn't approve.** Since 12 Nov it posts a review on every
 PR, but it neither approves nor turns on auto-merge: ruleset `main` stays at 0 required approvals
@@ -119,7 +122,7 @@ and "Relay").
 | | Addy `spec-driven-development` | `docs/requirements/spec.md` (living, doubles as the requirements chapter) | edit and approve |
 | | Addy `planning-and-task-breakdown` | the milestone's plan as an ADR plus its tickets (M2: ADR-0003; M3 the same way, under #74); no `docs/plans/` file exists, and the week plan lives in the coordinator's `.scratch/` | approve the plan |
 | | `to-tickets` | GitHub issues with native blocking edges, on the Project | nothing: it publishes |
-| Daily, per ticket | `implement #N` in a fresh session (drives `tdd`, `code-review`, which runs as a self-review under `REVIEW.md`) | PR, reviewed under `REVIEW.md` by the reviewer bot (until #68, also a reviewer agent the coordinator dispatches) | review and merge admin-review PRs (every PR until #68) |
+| Daily, per ticket | `implement #N` in a fresh session (drives `tdd`, `code-review`, which runs as a self-review under `REVIEW.md`) | PR, reviewed under `REVIEW.md` by the reviewer bot (until #68, also a reviewer agent the coordinator dispatches) | approve control-path PRs and releases (every PR until #68) |
 | ↳ high stakes: sim determinism, authority, RLS | Addy `doubt-driven-development` | adversarial review | |
 | ↳ framework APIs: Next, Drizzle, Supabase | Addy `source-driven-development` | docs-verified code | |
 | ↳ module or API shape | Addy `api-and-interface-design` + `codebase-design` | interface sketch | the interface |
