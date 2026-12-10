@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type Content } from "@sunny-pastures/sim";
 
-import { isArtSet, spriteManifest, spriteUrl, type SpriteId } from "../index";
+import { isArtSet, readSpriteScale, spriteManifest, spriteUrl, type SpriteId } from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
 const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
@@ -52,7 +52,7 @@ describe("the sprite manifest", () => {
 		for (const crop of crops) {
 			for (const stage of [1, 2, 3]) {
 				expect(spriteManifest, crop).toHaveProperty(
-					`${crop}${String(stage)}`,
+					`${crop}${String(stage)}.name`,
 					`${crop}-${String(stage)}`,
 				);
 			}
@@ -69,7 +69,7 @@ describe("the sprite manifest", () => {
 	});
 
 	it("names a placeholder file that exists, with a title, for every entry", () => {
-		for (const name of Object.values(spriteManifest)) {
+		for (const { name } of Object.values(spriteManifest)) {
 			const file = `${name}.svg`;
 			const url = new URL(file, placeholderDir);
 			expect(existsSync(url), file).toBe(true);
@@ -102,13 +102,13 @@ describe("the sprite manifest", () => {
 	});
 
 	it("names each file without an extension, which the source decides (#943)", () => {
-		for (const name of Object.values(spriteManifest)) {
+		for (const { name } of Object.values(spriteManifest)) {
 			expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 		}
 	});
 
 	it("gives each entry its own file", () => {
-		const files = Object.values(spriteManifest);
+		const files = Object.values(spriteManifest).map(({ name }) => name);
 		expect(new Set(files).size).toBe(files.length);
 	});
 
@@ -116,7 +116,7 @@ describe("the sprite manifest", () => {
 		for (const base of [undefined, ""]) {
 			vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
 			expect(spriteUrl("wheat")).toBe("/sprites/placeholder/wheat.svg");
-			for (const [id, name] of Object.entries(spriteManifest)) {
+			for (const [id, { name }] of Object.entries(spriteManifest)) {
 				expect(spriteUrl(id as SpriteId)).toBe(`/sprites/placeholder/${name}.svg`);
 			}
 		}
@@ -125,10 +125,23 @@ describe("the sprite manifest", () => {
 	it("serves the real PNG for every sprite from the art base URL, with or without a trailing slash", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
-		for (const [id, name] of Object.entries(spriteManifest)) {
+		for (const [id, { name }] of Object.entries(spriteManifest)) {
 			expect(spriteUrl(id as SpriteId)).toBe(`https://art.example.test/sprites/${name}.png`);
 		}
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites/");
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
+	});
+
+	it("draws a sprite's real art at 1/6 of its natural size when its entry sets no scale (#950)", () => {
+		expect(readSpriteScale("bakery")).toBe(1 / 6);
+		for (const [id, entry] of Object.entries(spriteManifest)) {
+			if ("scale" in entry) continue;
+
+			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 6);
+		}
+	});
+
+	it("draws the dairy at 256 / 404, so its widest part spans its footprint-2 diamond (#951)", () => {
+		expect(readSpriteScale("dairy")).toBe(256 / 404);
 	});
 });

@@ -16,7 +16,7 @@ import {
 
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
-import { isArtSet, spriteUrl } from "@/client/sprites";
+import { isArtSet, readSpriteScale, spriteUrl, type SpriteId } from "@/client/sprites";
 import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
 import { useGestures } from "./gestures";
@@ -309,18 +309,21 @@ const footprintHitStyle: CSSProperties = {
 };
 
 /**
- * Real art (#950, decision 4): its natural size × 1/6, with its bottom centre on the footprint's
- * bottom corner. No `width` or `height`, so the browser supplies the size and no anchor file is
- * needed; `maxWidth` undoes the reset that would shrink it to the button's box.
+ * Real art (#950, decision 4): its natural size × its manifest scale (#951), with its bottom
+ * centre on the footprint's bottom corner. No `width` or `height`, so the browser supplies the size
+ * and no anchor file is needed; `maxWidth` undoes the reset that would shrink it to the button's
+ * box.
  */
-const artStyle: CSSProperties = {
-	position: "absolute",
-	left: "50%",
-	bottom: 0,
-	maxWidth: "none",
-	transform: "translateX(-50%) scale(calc(1 / 6))",
-	transformOrigin: "bottom center",
-};
+function findArtStyle(sprite: SpriteId): CSSProperties {
+	return {
+		position: "absolute",
+		left: "50%",
+		bottom: 0,
+		maxWidth: "none",
+		transform: `translateX(-50%) scale(${String(readSpriteScale(sprite))})`,
+		transformOrigin: "bottom center",
+	};
+}
 
 interface LotButtonProps {
 	readonly lot: Lot;
@@ -373,7 +376,7 @@ function LotButton({
 						draggable={false}
 						// A placeholder keeps a fixed square, as wide as the footprint and centred on it.
 						{...(isArtSet()
-							? { style: artStyle }
+							? { style: findArtStyle(sprite) }
 							: {
 									width,
 									height: width,
