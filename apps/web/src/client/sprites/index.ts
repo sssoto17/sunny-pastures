@@ -42,7 +42,7 @@ export type SpriteId =
 /**
  * One sprite: its file name without the extension, relative to the art base URL (as `<name>.png`)
  * or to `/sprites/placeholder/` (as `<name>.svg`), and the factor the map draws its real art at.
- * `scale` is set only where a pack's pixel scale doesn't fit the default 1/6 (#951).
+ * `scale` is set only where a pack's pixel scale doesn't fit the default (#951).
  */
 interface SpriteEntry {
 	readonly name: string;
@@ -78,7 +78,7 @@ export const spriteManifest = {
 		name: "dairy",
 		// From Arti's Miscellaneous Icons Pack, a sheet with its own pixel scale (#951): the admin's
 		// 434 × 393 px crop is 404 px at its widest, drawn here as wide as the footprint-2 diamond's
-		// 256 px.
+		// 256 px. That widest part is centred at the crop's bottom, so the default anchor fits it.
 		scale: 256 / 404,
 	},
 	coins: { name: "coins" },
@@ -106,7 +106,7 @@ export function spriteUrl(id: SpriteId): string {
 
 /**
  * Whether the real art is served: `NEXT_PUBLIC_ART_BASE_URL` is set and not empty. The map draws
- * real sprites at their natural size × `spriteScale` and placeholders in a fixed box, so it asks
+ * real sprites at their natural size × `readSpriteScale` and placeholders in a fixed box, so it asks
  * this (#950).
  */
 export function isArtSet(): boolean {
@@ -118,7 +118,7 @@ export function isArtSet(): boolean {
  * 1/6, which fits LeviArt's packs to the 128 × 74 px grid (ADR-0010, "Mood"; #950, decision 4).
  * Placeholders ignore it: they are drawn in a fixed box.
  */
-export function spriteScale(id: SpriteId): number {
+export function readSpriteScale(id: SpriteId): number {
 	const entry: SpriteEntry = spriteManifest[id];
 	return entry.scale ?? defaultArtScale;
 }

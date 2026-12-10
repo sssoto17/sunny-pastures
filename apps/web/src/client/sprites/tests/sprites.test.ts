@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type Content } from "@sunny-pastures/sim";
 
-import { isArtSet, spriteManifest, spriteScale, spriteUrl, type SpriteId } from "../index";
+import { isArtSet, readSpriteScale, spriteManifest, spriteUrl, type SpriteId } from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
 const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
@@ -133,15 +133,15 @@ describe("the sprite manifest", () => {
 	});
 
 	it("draws a sprite's real art at 1/6 of its natural size when its entry sets no scale (#950)", () => {
-		expect(spriteScale("bakery")).toBe(1 / 6);
+		expect(readSpriteScale("bakery")).toBe(1 / 6);
 		for (const [id, entry] of Object.entries(spriteManifest)) {
 			if ("scale" in entry) continue;
 
-			expect(spriteScale(id as SpriteId), id).toBe(1 / 6);
+			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 6);
 		}
 	});
 
 	it("draws the dairy at 256 / 404, so its widest part spans its footprint-2 diamond (#951)", () => {
-		expect(spriteScale("dairy")).toBe(256 / 404);
+		expect(readSpriteScale("dairy")).toBe(256 / 404);
 	});
 });

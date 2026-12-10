@@ -16,7 +16,7 @@ import {
 
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
-import { isArtSet, spriteScale, spriteUrl, type SpriteId } from "@/client/sprites";
+import { isArtSet, readSpriteScale, spriteUrl, type SpriteId } from "@/client/sprites";
 import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
 import { useGestures } from "./gestures";
@@ -309,10 +309,10 @@ const footprintHitStyle: CSSProperties = {
 };
 
 /**
- * Real art (#950, decision 4): its natural size × its manifest scale (1/6 unless its entry sets
- * one, #951), with its bottom centre on the footprint's bottom corner. No `width` or `height`, so
- * the browser supplies the size and no anchor file is needed; `maxWidth` undoes the reset that
- * would shrink it to the button's box.
+ * Real art (#950, decision 4): its natural size × its manifest scale (#951), with its bottom
+ * centre on the footprint's bottom corner. No `width` or `height`, so the browser supplies the size
+ * and no anchor file is needed; `maxWidth` undoes the reset that would shrink it to the button's
+ * box.
  */
 function findArtStyle(sprite: SpriteId): CSSProperties {
 	return {
@@ -320,7 +320,7 @@ function findArtStyle(sprite: SpriteId): CSSProperties {
 		left: "50%",
 		bottom: 0,
 		maxWidth: "none",
-		transform: `translateX(-50%) scale(${String(spriteScale(sprite))})`,
+		transform: `translateX(-50%) scale(${String(readSpriteScale(sprite))})`,
 		transformOrigin: "bottom center",
 	};
 }
