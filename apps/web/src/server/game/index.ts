@@ -2,11 +2,13 @@ import "server-only";
 
 import { stateHash, type Action, type FarmState } from "@sunny-pastures/sim";
 
-import type { Answer, FarmEnvelope } from "@/contract";
+import type { Answer, BatchReport, FarmEnvelope } from "@/contract";
 import type { PlayerId } from "@/server/auth";
 import type { Rules } from "@/server/rules";
-import type { FarmRecord, GameStore } from "@/server/store";
+import type { FarmRecord, GameStore, MetricsStore } from "@/server/store";
 import type { Timing } from "@/server/timing";
+
+import { findUnlocks } from "./unlocks";
 
 /**
  * What the game loop runs on (ADR-0007, section 2: dependency injection by argument). `api/`
@@ -14,11 +16,19 @@ import type { Timing } from "@/server/timing";
  */
 export interface GameDeps {
 	readonly store: GameStore;
-	readonly rules: Pick<Rules, "sim" | "rulesVersion">;
+	readonly rules: Pick<Rules, "sim" | "rulesVersion" | "content">;
 	/** This request's recorder: `load` (store reads), `sim` and `commit` (#394). */
 	readonly timing: Timing;
 	/** Server time in ms (`Date.now` in `api/`). `submitAction` reads it once per request (T1). */
 	readonly serverTime: () => number;
+	/** Where a newly answered action's metrics go (MUST-19.2, 19.3); null while they are off (#966). */
+	readonly metrics: GameMetrics | null;
+}
+
+/** The metrics' writes, and `defer`, which runs each after the response and logs a failure. */
+export interface GameMetrics {
+	readonly store: Pick<MetricsStore, "recordReport" | "recordUnlocks">;
+	readonly defer: (write: () => Promise<void>) => void;
 }
 
 /** One action as the request checks read it (`ActionRequest` in `http/`, #395). */
@@ -28,6 +38,8 @@ export interface SubmitRequest {
 	readonly expectedSeq: number;
 	/** A UUID scoped to the player's farm (MUST-13.2). */
 	readonly idempotencyKey: string;
+	/** The client's metrics counts, written only when this request commits the action (#966). */
+	readonly report: BatchReport | null;
 }
 
 /**
@@ -62,7 +74,8 @@ const maxRetries = 3;
  * Runs one action on the player's farm (`POST /api/farm/actions`): ADR-0001's loop, processed →
  * load → advance → apply → commit, retried on a conflict. A key the farm has used gets its stored
  * answer unchanged, even when the action would now be refused (MUST-13.2), with a fresh load as its
- * farm. On `answered` for a new commit, the farm is the one committed, at the action's `at`.
+ * farm. On `answered` for a new commit, the farm is the one committed, at the action's `at`, and
+ * only then are the metrics written: a resend, a refusal or a busy writes none (#966).
  */
 export async function submitAction(
 	deps: GameDeps,
@@ -111,6 +124,7 @@ export async function submitAction(
 
 		const outcome = committed.value;
 		if (outcome.kind === "committed") {
+			recordAnswered(deps, playerId, request.report, { before: farm.state, after: next, at });
 			return {
 				kind: "answered",
 				answer,
@@ -166,6 +180,27 @@ function runStep(
 			retries,
 		},
 	};
+}
+
+/**
+ * Defers a newly committed action's metrics (#966): its report, and what it reached from the farm
+ * it loaded (not advanced: a Level reached while away counts here) to the farm it committed.
+ */
+function recordAnswered(
+	{ metrics, rules }: GameDeps,
+	playerId: PlayerId,
+	report: BatchReport | null,
+	{ before, after, at }: { before: FarmState; after: FarmState; at: number },
+): void {
+	if (metrics === null) return;
+
+	const { store, defer } = metrics;
+	if (report !== null) defer(() => store.recordReport(playerId, report));
+
+	const unlocks = findUnlocks(rules.content, before, after);
+	if (unlocks.length > 0) {
+		defer(() => store.recordUnlocks(playerId, { at, rulesVersion: rules.rulesVersion, unlocks }));
+	}
 }
 
 /** The stored answer for a resent key, with the farm as it is now (ADR-0007, section 3). */

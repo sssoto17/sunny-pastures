@@ -65,6 +65,7 @@ describe("createRules", () => {
 
 		expect(sim.apply(planted.state, { type: "harvest", plot: 0 }, 120_000).ok).toBe(false);
 		expect(sim.apply(planted.state, { type: "harvest", plot: 0 }, 150_000).ok).toBe(true);
+		expect(createRules(twoVersions).content).toBe(slowWheat);
 	});
 
 	it("builds the sim's new farm for an id, seeded from it (MUST-10.3)", () => {
