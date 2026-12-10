@@ -18,7 +18,8 @@
 # DEFAULT_BRANCH would merge alone, untested, since only the top part runs typecheck, lint and test
 # (#695). The live GET pulls/<n> names the stack, and GET stacks/<n> its open parts; a stack it
 # can't read, or one that doesn't list the PR, counts as one with a part above. A stack merges
-# whole.
+# whole. A credential-shaped string in the verdict is posted as [redacted], and the review says how
+# many (#655); only one it can't redact safely stops the post.
 # Tests: .github/scripts/tests/post-review.test.mjs.
 #
 # HEAD, BASE, BASE_SHA, RESTORED and VERDICT are review.yml's hand-off from the job that ran the
@@ -68,13 +69,30 @@ if ! jq -e "$valid" "$v" >/dev/null 2>&1; then
   echo "::error::the verdict doesn't match .github/review-verdict.schema.json: nothing posted"
   exit 1
 fi
-# A verdict that quotes a credential is never posted.
-if grep -qE 'sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN' "$v"; then
-  echo "::error::the verdict looks like it holds a credential: nothing posted"
+# Credential-shaped strings (#655): each one is redacted, and the review says how many, so a
+# verdict that quotes a test's fake key is still posted. CREDENTIAL is the check the script used to
+# refuse whole verdicts with; REDACT covers every match of it, and runs to the token's end (a
+# private key block to its END line). Both run on the decoded strings, so a JSON escape can't
+# hide a match. Then CREDENTIAL, plus any END line left over, runs again over the raw file, every
+# string and every key: whatever it still finds (a key block with no end, one whose header holds an
+# END that cut the redaction short, a key name) can't be redacted safely, so nothing is posted.
+# That file is written whole before grep reads it: a pipe into `grep -q` could fail its writer and,
+# under pipefail, read as no match. Any grep status but 1 (no match) refuses, a read error too.
+CREDENTIAL='sk-ant-|gh[opsu]_[A-Za-z0-9]{20}|github_pat_|-----BEGIN'
+REDACT='sk-ant-[A-Za-z0-9_-]*|gh[opsu]_[A-Za-z0-9]{20}[A-Za-z0-9]*|github_pat_[A-Za-z0-9_]*|-----BEGIN[\s\S]*?-----END[^\n-]*-*'
+MARK='[redacted]'
+redacted=$(jq --arg re "$REDACT" '[.. | strings | [match($re; "g")] | length] | add // 0' "$v")
+jq -c --arg re "$REDACT" --arg mark "$MARK" 'walk(if type == "string" then gsub($re; $mark) else . end)' \
+  "$v" >"$v.tmp" && mv "$v.tmp" "$v"
+{ cat "$v"; echo; jq -r '.. | strings' "$v"; jq -r '.. | objects | keys[]' "$v"; } >"$v.text"
+left=0
+grep -qE "$CREDENTIAL|-----END" "$v.text" || left=$?
+if ((left != 1)); then
+  echo "::error::the verdict holds a credential-shaped string it can't redact safely: nothing posted"
   exit 1
 fi
 if [[ ${1-} == --check ]]; then
-  echo "CHECK ok: the hand-off is well formed"
+  echo "CHECK ok: the hand-off is well formed ($redacted credential-shaped string(s) to redact)"
   exit 0
 fi
 r="repos/$GITHUB_REPOSITORY" t="$RUNNER_TEMP/threads.json"
@@ -220,6 +238,7 @@ body=$(jq -r .summary "$v")
 [[ -z $body_notes ]] || body+=$'\n\nOptional, PR body only (fix the body; no new review needed):\n'"$body_notes"
 ((still_open == 0)) || body+=$'\n\n'"$still_open earlier finding thread(s) still open."
 [[ -z $rows ]] || body+=$'\n\n'"Escalation rows (CONSTRAINTS.md): $rows. \`review:admin\` holds the PR."
+((redacted == 0)) || body+=$'\n\n'"$redacted credential-shaped string(s) redacted from this review: each reads $MARK (#655)."
 gh api -X POST "$r/pulls/$PR/reviews" --silent -f commit_id="$HEAD" -f event="$event" -f body="$body"
 auto=off
 held=false # a part of a native stack below its top open part, on main or not (#695)
@@ -243,4 +262,4 @@ elif [[ $event == APPROVE ]]; then
   # Refused while allow_auto_merge is off (or the PR merges as it is): the approval stands.
   if [[ $auto_on == true ]] || set_auto enable 2>/dev/null; then auto=on; else auto=refused; fi
 fi
-echo "RESULT event=$event findings=$nfind body_notes=$nbody still_open=$still_open escalated=$escalated label_added=$added auto_merge=$auto stack=${stack//[^0-9a-z]/%}"
+echo "RESULT event=$event findings=$nfind body_notes=$nbody redacted=$redacted still_open=$still_open escalated=$escalated label_added=$added auto_merge=$auto stack=${stack//[^0-9a-z]/%}"

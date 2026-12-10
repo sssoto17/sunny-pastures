@@ -245,3 +245,107 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 		expect(within(tier).queryByRole("button")).toBeNull();
 	});
 });
+
+describe("FacilityPopover, buying an add-on (#942)", () => {
+	afterEach(() => {
+		localStorage.clear();
+	});
+
+	it("lists the Loop and the Collector with their cost, Level and what each does", async () => {
+		const user = await renderFarm({ coins: 500 });
+		const dialog = await openDialog(user, "Feed mill");
+		const addOns = within(dialog).getByRole("region", { name: "Add-ons" });
+
+		const loop = within(addOns).getByRole("listitem", { name: "Loop" });
+		expect(within(loop).getByText("Costs 80 coins and unlocks at Level 5.")).toBeTruthy();
+		expect(within(loop).getByText(/Starts the facility's last recipe again/)).toBeTruthy();
+		const collector = within(addOns).getByRole("listitem", { name: "Collector" });
+		expect(within(collector).getByText("Costs 60 coins and unlocks at Level 4.")).toBeTruthy();
+		expect(
+			within(collector).getByText(/Moves finished goods from the facility into storage/),
+		).toBeTruthy();
+	});
+
+	it.each([
+		{ why: "coins fall short", xp: 100, coins: 30, reason: /costs 80 coins, and the farm has 30/ },
+		{
+			why: "the Level is too low",
+			xp: 60,
+			coins: 500,
+			reason: /unlocks at Level 5, and you're at Level 4/,
+		},
+	])("disables Buy the Loop with the sim's reason when $why", async ({ xp, coins, reason }) => {
+		const user = await renderFarm({ xp, coins });
+		const dialog = await openDialog(user, "Feed mill");
+		const loop = within(dialog).getByRole("listitem", { name: "Loop" });
+
+		expect(
+			within(loop).getByRole("button", { name: "Buy the Loop" }).hasAttribute("disabled"),
+		).toBe(true);
+		expect(within(loop).getByText(reason)).toBeTruthy();
+		expect(harness.fake.sends).toHaveLength(0);
+	});
+
+	it("shows an owned add-on as owned, with no Buy", async () => {
+		const equipped = { ...owned(1), addOns: { loop: true, collector: false } };
+		const user = await renderFarm({ coins: 500, facilities: [equipped, owned(2)] });
+		const loop = within(await openDialog(user, "Feed mill")).getByRole("listitem", {
+			name: "Loop",
+		});
+
+		expect(within(loop).getByText("Owned")).toBeTruthy();
+		expect(within(loop).queryByRole("button")).toBeNull();
+	});
+
+	it("buys the Collector, which moves a finished job's goods into the barn with no Collect", async () => {
+		const user = await renderFarm({ coins: 500 });
+		const dialog = await openDialog(user, "Feed mill");
+		const collector = within(dialog).getByRole("listitem", { name: "Collector" });
+
+		await user.click(within(collector).getByRole("button", { name: "Buy the Collector" }));
+		expect(harness.fake.sends[0]?.request.action).toEqual({
+			type: "buyAddOn",
+			facility: 0,
+			addOn: "collector",
+		});
+		expect(within(collector).getByText("Owned")).toBeTruthy();
+		expect(harness.store.getState().predicted?.coins).toBe(440);
+
+		await user.click(within(dialog).getByRole("button", { name: "Start chicken feed" }));
+		act(() => {
+			vi.advanceTimersByTime(60_000);
+		});
+
+		expect(selectStorage(harness.store.getState())?.barn.goods["chickenFeed"]).toBe(2);
+		expect(within(dialog).getByText("Slot 1: empty")).toBeTruthy();
+		expect(within(dialog).queryByRole("button", { name: "Collect" })).toBeNull();
+	});
+
+	it("buys the Loop, which starts the last recipe again in a free slot and after a Collect", async () => {
+		const user = await renderFarm({ coins: 500 });
+		const dialog = await openDialog(user, "Feed mill");
+		const loop = within(dialog).getByRole("listitem", { name: "Loop" });
+
+		await user.click(within(loop).getByRole("button", { name: "Buy the Loop" }));
+		expect(harness.fake.sends[0]?.request.action).toEqual({
+			type: "buyAddOn",
+			facility: 0,
+			addOn: "loop",
+		});
+		await user.click(within(dialog).getByRole("button", { name: "Start chicken feed" }));
+		act(() => {
+			vi.advanceTimersByTime(1_000);
+		});
+
+		expect(within(dialog).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
+		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBe(6);
+
+		// The queue is full, so the Loop waits; a Collect frees a slot and it restarts the recipe.
+		act(() => {
+			vi.advanceTimersByTime(60_000);
+		});
+		await user.click(within(dialog).getByRole("button", { name: "Collect" }));
+		expect(within(dialog).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
+		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBe(4);
+	});
+});

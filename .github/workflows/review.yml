@@ -35,7 +35,8 @@
 # already reviewed or that the admin or this App approved, except review:admin on the PR while its
 # approval stands, or added while its Request changes stands on the head (#641); and a PR on
 # another base unless it's a native stack's part whose stack below leaves the config the action
-# restores from the base alone (.github/scripts/review-gate.sh).
+# restores from the base alone, and a PR retargeted since the event, whose base the action and the
+# gate would read differently (#473; .github/scripts/review-gate.sh).
 # Caps: 30 turns and 15 minutes on `review`, 5 minutes on `post`. #103's runs took 26-34 s a job;
 # a review reads about six rule files plus one file per touched area. Actions pinned to full SHAs,
 # each at least 7 days old.
@@ -118,6 +119,9 @@ jobs:
           BOT: sunny-reviewer # the App's slug, as in the job's `if:`
           ADMIN: ${{ github.repository_owner }} # as post-review.sh's ADMIN
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # The base claude-code-action restores config from (#473): the gate skips a PR whose
+          # live base differs, retargeted since the event.
+          EVENT_BASE: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
           # A failure names its own command for the Report step (#648), which otherwise only saw
@@ -149,9 +153,17 @@ jobs:
             author: .user.login, state, submitted_at, body, commit_id}' | jq -s . >"$CTX/reviews.json"
           # A stacked part's base: the paths its stack below changes since the default branch. By
           # SHA, never the name: `gh api` cuts a path at `#`, so `main#x` would compare main (#468).
+          # The SHA is the base branch's live tip from git/ref, not the PR's .base.sha, which may
+          # lag a push to the part below (#473): it's the commit the action fetches as
+          # origin/<base>, and post-review.sh checks the two match. The name goes URL-encoded, and
+          # the answer must name that branch exactly. A retargeted PR (another base than the
+          # event's) skips at the gate, so its base isn't read.
           base=$(jq -r .base "$CTX/pr.json")
           base_sha=$(jq -er '.base_sha | select(test("^[0-9a-f]{40}$"))' "$CTX/pr.json")
-          if [[ $base != "$DEFAULT_BRANCH" ]]; then
+          if [[ $base != "$DEFAULT_BRANCH" && $base == "$EVENT_BASE" ]]; then
+            base_sha=$(gh api "$r/git/ref/heads/$(jq -rn --arg b "$base" '$b | @uri')" |
+              jq -er --arg ref "refs/heads/$base" 'select(.ref == $ref and .object.type == "commit")
+                | .object.sha | select(test("^[0-9a-f]{40}$"))')
             gh api "$r/compare/$DEFAULT_BRANCH...$base_sha" --jq '[.files[]? | .filename,
               (.previous_filename // empty)]' >"$CTX/base-files.json"
           fi
@@ -294,9 +306,9 @@ jobs:
       ADMIN: ${{ github.repository_owner }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }} # no auto-merge off it (#404)
       # The hand-off, data from the runner that ran the model. post-review.sh checks every field:
-      # the verdict's whole shape and no credential in it, the head a commit SHA and still the
-      # PR's head, and for a stacked part the base's commit as the gate read it and as the action
-      # restored it, the same 40-hex SHA (#404).
+      # the verdict's whole shape and each credential-shaped string redacted (#655), the head a
+      # commit SHA and still the PR's head, and for a stacked part the base's commit as the gate
+      # read it and as the action restored it, the same 40-hex SHA (#404).
       VERDICT: ${{ needs.review.outputs.verdict }}
       HEAD: ${{ needs.review.outputs.head }}
       BASE: ${{ needs.review.outputs.base }}

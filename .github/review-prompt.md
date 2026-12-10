@@ -59,6 +59,10 @@ Return the structured output, nothing else:
   doesn't start a new review (`review.yml` has no `edited`), so a Request changes it held couldn't
   clear (#825). The workflow lists any finding whose `path` is `PR body` as Optional, so use that
   path for one if you file it in `findings` anyway.
+- Never quote a credential-shaped string from the diff or the context folder in any field: a token
+  or key (whether it looks real or is a test's fake value) or a private key block. Name the file and
+  line instead. The workflow redacts each one it finds and says so in the review, and posts nothing
+  when it can't (#655).
 - `summary`: REVIEW.md's report, with the verdict first. Optional and Nit findings go here, never in
   `findings`. Name the escalation rows you found, if any.
 - `escalation_rows`: the row names from `CONSTRAINTS.md` that apply (for example `Code-owned path`,
