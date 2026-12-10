@@ -13,6 +13,7 @@ import type { Api } from "@/client/api";
 import { createFarmStore } from "@/client/store";
 import { ToastRegion } from "@/components/ui";
 
+import { listGoods } from "../goods";
 import { GoodPicture, Hud } from "../index";
 
 const sim = createSim(currentContent);
@@ -237,5 +238,18 @@ describe("GoodPicture", () => {
 
 		expect(container.querySelector("img")).toBeNull();
 		expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+	});
+});
+
+describe("listGoods", () => {
+	it("names strawberries after corn and strawberry cake after cookies (#861)", () => {
+		const goods = listGoods({ strawberryCake: 1, cookies: 2, strawberries: 3, corn: 4 });
+
+		expect(goods.map(({ name, count }) => `${name}: ${String(count)}`)).toEqual([
+			"Corn: 4",
+			"Strawberries: 3",
+			"Cookies: 2",
+			"Strawberry cake: 1",
+		]);
 	});
 });

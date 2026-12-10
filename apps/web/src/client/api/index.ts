@@ -1,6 +1,6 @@
 import type { Action } from "@sunny-pastures/sim";
 
-import type { Answer, ErrorCode, FarmEnvelope } from "@/contract";
+import type { Answer, BatchReport, ErrorCode, FarmEnvelope } from "@/contract";
 
 import { getBrowserSession, type Session } from "../session";
 
@@ -25,6 +25,8 @@ export interface ActionRequest {
 	readonly action: Action;
 	readonly expectedSeq: number;
 	readonly idempotencyKey: string;
+	/** The metrics counts since the last accepted report (MUST-19.2, #966); null sends none. */
+	readonly report: BatchReport | null;
 }
 
 /** What the calls need from outside, so a test passes a fake `fetch` and a fake session. */
@@ -59,10 +61,12 @@ export function createApi(deps: ApiDeps): Api {
 			const farm = readFarm(outcome.body);
 			return farm === null ? badResponse() : { ok: true, farm };
 		},
-		sendAction: async ({ action, expectedSeq, idempotencyKey }) => {
+		sendAction: async ({ action, expectedSeq, idempotencyKey, report }) => {
 			const outcome = await callWithRetry(deps, "/api/farm/actions", {
 				method: "POST",
-				body: JSON.stringify({ action, expectedSeq }),
+				body: JSON.stringify(
+					report === null ? { action, expectedSeq } : { action, expectedSeq, report },
+				),
 				headers: new Headers({
 					"Content-Type": "application/json",
 					"Idempotency-Key": idempotencyKey,

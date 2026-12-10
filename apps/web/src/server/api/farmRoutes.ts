@@ -8,15 +8,15 @@ import {
 	type Problem,
 	type ResponseMeta,
 } from "@/server/http";
-import type { GameStore } from "@/server/store";
-import { createTiming } from "@/server/timing";
+import type { GameStore, LatencySample, MetricsStore } from "@/server/store";
+import { createTiming, type Timing } from "@/server/timing";
 
 /**
  * What the game routes are built from, once per process in `createApi`: `game/`'s deps but the
  * per-request `timing`, which each request makes for itself (#394), and the parts that need the
  * environment, which `connect` builds inside each request's handling (#470).
  */
-export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store"> {
+export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store" | "metrics"> {
 	/** The server's log, for a store error behind a 503 and a bug behind a 500. Never a body. */
 	readonly logError: (error: unknown) => void;
 	/**
@@ -26,12 +26,16 @@ export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store"> {
 	 * contract's 500 with every header, not Next's bare 500 (#470).
 	 */
 	readonly connect: () => Connection;
+	/** Runs `task` after the response: Next's `after()`, outside `total` and any transaction (#966). */
+	readonly defer: (task: () => Promise<void>) => void;
 }
 
 /** What `connect` builds from the environment: one auth client and one store per process. */
 export interface Connection {
 	readonly readPlayer: Auth["readPlayer"];
 	readonly store: GameStore;
+	/** The metrics' writes (MUST-19), or null while `METRICS_ENABLED` is off (#966). */
+	readonly metrics: MetricsStore | null;
 }
 
 /** The two game routes, each from a `Request` to its `Response` (ADR-0007, section 3). */
@@ -53,7 +57,7 @@ export interface FarmRoutes {
 export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 	return {
 		getFarm: async (request) =>
-			await respond(deps, async (readPlayer, game) => {
+			await respond(deps, "GET /api/farm", async (readPlayer, game) => {
 				const player = await readPlayer(request);
 				if (!player.ok) return unauthorized;
 
@@ -67,7 +71,7 @@ export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 			}),
 
 		postAction: async (request) =>
-			await respond(deps, async (readPlayer, game) => {
+			await respond(deps, "POST /api/farm/actions", async (readPlayer, game) => {
 				const player = await readPlayer(request);
 				if (!player.ok) return unauthorized;
 
@@ -105,6 +109,7 @@ const unauthorized: Outcome = { ok: false, problem: { error: "unauthorized" } };
  */
 async function respond(
 	deps: FarmRouteDeps,
+	route: LatencySample["route"],
 	handle: (readPlayer: Connection["readPlayer"], game: GameDeps) => Promise<Outcome>,
 ): Promise<Response> {
 	// One recorder per request (#394): it accumulates this request's phases only.
@@ -116,10 +121,19 @@ async function respond(
 	};
 
 	let outcome: Outcome;
+	// Set once `connect` succeeds: a config error's 500 has no store to write its sample to.
+	const connected: { metrics: MetricsStore | null } = { metrics: null };
 	try {
 		outcome = await timing.withTiming("total", async () => {
-			const { readPlayer, store } = deps.connect();
-			const game: GameDeps = { store, rules: deps.rules, timing, serverTime: deps.serverTime };
+			const { readPlayer, store, metrics } = deps.connect();
+			connected.metrics = metrics;
+			const game: GameDeps = {
+				store,
+				rules: deps.rules,
+				timing,
+				serverTime: deps.serverTime,
+				metrics: metrics && { store: metrics, defer: deferWrite.bind(null, deps) },
+			};
 			return await handle(readPlayer, game);
 		});
 	} catch (error) {
@@ -127,9 +141,33 @@ async function respond(
 		outcome = { ok: false, problem: { error: "internal" } };
 	}
 
-	return outcome.ok
+	const response = outcome.ok
 		? buildJsonResponse(outcome.body, meta)
 		: buildErrorResponse(outcome.problem, meta);
+	const { metrics } = connected;
+	if (metrics !== null) {
+		const sample = readSample(route, response.status, timing);
+		deferWrite(deps, () => metrics.recordLatency(sample));
+	}
+	return response;
+}
+
+/** Runs a metrics write after the response; a failure is logged, never answered (#966). */
+function deferWrite(deps: FarmRouteDeps, write: () => Promise<void>): void {
+	deps.defer(async () => {
+		try {
+			await write();
+		} catch (error) {
+			deps.logError(error);
+		}
+	});
+}
+
+/** The sample of one response: the phases its header carries, read once `total` is recorded. */
+function readSample(route: LatencySample["route"], status: number, timing: Timing): LatencySample {
+	// `respond` always records `total`, even when the handler throws.
+	const { load = null, sim = null, commit = null, total = 0 } = timing.readDurations();
+	return { route, status, loadMs: load, simMs: sim, commitMs: commit, totalMs: total };
 }
 
 /** 503 `busy`; a store error goes to the server's log, never to the body (ADR-0006, section 8). */

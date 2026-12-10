@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, sliceContent, v2Content } from "../index.js";
+import { checkContent, sliceContent, v2Content, v3Content } from "../index.js";
 import { draftSlice, findCrop, findLevel, findPen, findRecipe, listFailures } from "./draft.js";
 
 describe("checkContent on each version's content", () => {
+	it("finds no failure in rules version 3's content (MUST-10.4, #861)", () => {
+		expect(checkContent(v3Content)).toEqual([]);
+	});
+
 	it("finds no failure in rules version 2's content (MUST-10.4, #89, #857)", () => {
 		expect(checkContent(v2Content)).toEqual([]);
 	});

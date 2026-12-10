@@ -13,6 +13,8 @@
 # --as-admin (#385; ADR-0007, "Acceptance tests") opens the PR with the session's own credentials,
 # the admin's, for work the admin commissions on admin-owned paths such as tests/acceptance/**. It
 # works only when the admin's launch set OPEN_PR_AS_ADMIN to the issue the PR links.
+# --release <version> opens the release PR, main onto release (ADR-0002, "Release gate", #983),
+# through the same App path; scripts/release-pr.sh writes its body and calls it.
 # Tests: scripts/open-pr.test.sh. Needs bash 4+, git, jq and an authenticated gh.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -32,6 +34,7 @@ usage() {
   cat >&2 <<'EOF'
 usage: scripts/open-pr.sh [--as-admin] [--base <branch>] [--label <name>]... [--draft] [--dry-run]
                           <branch> <body-file>
+       scripts/open-pr.sh --release <version> [--label <name>]... [--draft] [--dry-run] <body-file>
 
   Opens <branch>'s PR as sunny-factory[bot] and prints its number. Push the branch first. The
   body file's first line is the PR's title; the rest is its body. The title starts with a
@@ -49,10 +52,12 @@ usage: scripts/open-pr.sh [--as-admin] [--base <branch>] [--label <name>]... [--
              launch command, names the issue the body links (Closes #N or Part of #N). The body
              gets a line saying a lane opened it as the admin. A stack part opened this way is
              linked by scripts/stack.sh, not the workflow.
+  --release  the release PR, main onto release, titled "release: <version>" (v0.5.0, say); the
+             whole body file is its body. scripts/release-pr.sh writes that file and calls this.
 
 A branch that already has an open PR prints that PR's number and sends nothing but, without
 --draft, the ready mark (scripts/pr-draft.sh) when that PR is still a draft. The workflow
-refuses main, names outside the lanes' (<N>-<slug>, claude/<name>) and a base with no open PR;
+refuses main (but main onto release, the --release PR), names outside the lanes' (<N>-<slug>, claude/<name>) and a base with no open PR;
 this script then prints the run's link. OPEN_PR_TIMEOUT (seconds, default 300) bounds the wait.
 Exit codes: 0 the PR is open; 1 a gh command, the run or the wait failed (with --as-admin, a
 label too: the PR's number is still printed); 2 refused, nothing sent.
@@ -64,11 +69,12 @@ die() { # code message
   exit "$1"
 }
 
-base=main labels=() dry=0 as_admin=0 ready=true
+base=main base_given=0 labels=() dry=0 as_admin=0 ready=true release=""
 while (($#)); do
   case $1 in
     -h | --help) usage; exit 0 ;;
-    --base) (($# >= 2)) || die 2 "--base needs a branch"; base=$2; shift 2 ;;
+    --base) (($# >= 2)) || die 2 "--base needs a branch"; base=$2 base_given=1; shift 2 ;;
+    --release) (($# >= 2)) || die 2 "--release needs a version"; release=$2; shift 2 ;;
     --label) (($# >= 2)) || die 2 "--label needs a name"; labels+=("$2"); shift 2 ;;
     --dry-run) dry=1; shift ;;
     --draft) ready=false; shift ;;
@@ -77,15 +83,28 @@ while (($#)); do
     *) break ;;
   esac
 done
-(($# == 2)) || { usage; exit 2; }
-branch=$1 file=$2
+if [[ -n $release ]]; then # the workflow takes main onto release with this title only
+  ((!as_admin && !base_given)) ||
+    die 2 "--release takes neither --base nor --as-admin: it is main onto release"
+  [[ $release =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    die 2 "the version $release isn't v<major>.<minor>.<patch>, such as v0.5.0"
+  (($# == 1)) || { usage; exit 2; }
+  branch=main base=release file=$1
+else
+  (($# == 2)) || { usage; exit 2; }
+  branch=$1 file=$2
+fi
 
 [[ -r $file ]] || die 2 "can't read the body file $file"
-title=$(head -n1 "$file")
-[[ -n ${title//[[:space:]]/} ]] || die 2 "the body file $file has no title on its first line"
-problem=$(pr_title_problem "$title")
-[[ -z $problem ]] || die 2 "$problem"
-body=$(tail -n +2 "$file" | sed '/./,$!d')
+if [[ -n $release ]]; then
+  title="release: $release" body=$(sed '/./,$!d' "$file")
+else
+  title=$(head -n1 "$file")
+  [[ -n ${title//[[:space:]]/} ]] || die 2 "the body file $file has no title on its first line"
+  problem=$(pr_title_problem "$title")
+  [[ -z $problem ]] || die 2 "$problem"
+  body=$(tail -n +2 "$file" | sed '/./,$!d')
+fi
 
 if ((as_admin)); then # the gate: the admin's launch, not a brief, names the commissioned issue
   issue=${OPEN_PR_AS_ADMIN:-}
@@ -115,7 +134,10 @@ open_pr_for() { gh api "$P/pulls?head=${REPO%%/*}:$1&state=open" --jq '.[0].numb
 # What GitHub has, before anything is sent.
 remote=$(gh api "$P/branches/$branch" --jq .commit.sha 2>/dev/null) ||
   die 2 "no branch $branch on origin: push it first (git push origin $branch)"
-if local=$(git rev-parse -q --verify "refs/heads/$branch"); then
+if [[ -n $release ]]; then # origin's main is the release, whatever the local main holds
+  gh api "$P/branches/release" --silent 2>/dev/null ||
+    die 2 "no branch release on origin: the admin creates it (ADR-0002, \"Release gate\", #983)"
+elif local=$(git rev-parse -q --verify "refs/heads/$branch"); then
   [[ $local == "$remote" ]] ||
     die 2 "your $branch isn't the one on origin: push it first (git push origin $branch)"
 fi

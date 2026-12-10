@@ -1,0 +1,409 @@
+{
+	"id": "9080f307-206c-436f-a520-9eae156afa2f",
+	"prevId": "fc6fb950-ff19-4c9c-9c94-3e05c20be045",
+	"version": "7",
+	"dialect": "postgresql",
+	"tables": {
+		"game.actions": {
+			"name": "actions",
+			"schema": "game",
+			"columns": {
+				"farm_id": {
+					"name": "farm_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"seq": {
+					"name": "seq",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"at": {
+					"name": "at",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"action": {
+					"name": "action",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"idempotency_key": {
+					"name": "idempotency_key",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"answer": {
+					"name": "answer",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"rules_version": {
+					"name": "rules_version",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"actions_farm_id_users_id_fk": {
+					"name": "actions_farm_id_users_id_fk",
+					"tableFrom": "actions",
+					"tableTo": "users",
+					"schemaTo": "auth",
+					"columnsFrom": ["farm_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"actions_farm_id_seq_pk": {
+					"name": "actions_farm_id_seq_pk",
+					"columns": ["farm_id", "seq"]
+				}
+			},
+			"uniqueConstraints": {
+				"actions_farm_id_idempotency_key_unique": {
+					"name": "actions_farm_id_idempotency_key_unique",
+					"nullsNotDistinct": false,
+					"columns": ["farm_id", "idempotency_key"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {
+				"actions_seq_check": {
+					"name": "actions_seq_check",
+					"value": "\"game\".\"actions\".\"seq\" between 1 and 9007199254740991"
+				},
+				"actions_at_check": {
+					"name": "actions_at_check",
+					"value": "\"game\".\"actions\".\"at\" between 0 and 9007199254740991"
+				},
+				"actions_rules_version_check": {
+					"name": "actions_rules_version_check",
+					"value": "\"game\".\"actions\".\"rules_version\" > 0"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"game.latency_samples": {
+			"name": "latency_samples",
+			"schema": "game",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "bigint",
+					"primaryKey": true,
+					"notNull": true,
+					"identity": {
+						"type": "always",
+						"name": "latency_samples_id_seq",
+						"schema": "game",
+						"increment": "1",
+						"startWith": "1",
+						"minValue": "1",
+						"maxValue": "9223372036854775807",
+						"cache": "1",
+						"cycle": false
+					}
+				},
+				"route": {
+					"name": "route",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"status": {
+					"name": "status",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"load_ms": {
+					"name": "load_ms",
+					"type": "double precision",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"sim_ms": {
+					"name": "sim_ms",
+					"type": "double precision",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"commit_ms": {
+					"name": "commit_ms",
+					"type": "double precision",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"total_ms": {
+					"name": "total_ms",
+					"type": "double precision",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"at": {
+					"name": "at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {
+				"latency_samples_route_check": {
+					"name": "latency_samples_route_check",
+					"value": "\"game\".\"latency_samples\".\"route\" in ('GET /api/farm', 'POST /api/farm/actions')"
+				},
+				"latency_samples_status_check": {
+					"name": "latency_samples_status_check",
+					"value": "\"game\".\"latency_samples\".\"status\" between 100 and 599"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"game.reconciliation_reports": {
+			"name": "reconciliation_reports",
+			"schema": "game",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "bigint",
+					"primaryKey": true,
+					"notNull": true,
+					"identity": {
+						"type": "always",
+						"name": "reconciliation_reports_id_seq",
+						"schema": "game",
+						"increment": "1",
+						"startWith": "1",
+						"minValue": "1",
+						"maxValue": "9223372036854775807",
+						"cache": "1",
+						"cycle": false
+					}
+				},
+				"farm_id": {
+					"name": "farm_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"predicted": {
+					"name": "predicted",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"reconciled": {
+					"name": "reconciled",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"at": {
+					"name": "at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {
+				"reconciliation_reports_predicted_check": {
+					"name": "reconciliation_reports_predicted_check",
+					"value": "\"game\".\"reconciliation_reports\".\"predicted\" between 0 and 1000"
+				},
+				"reconciliation_reports_reconciled_check": {
+					"name": "reconciliation_reports_reconciled_check",
+					"value": "\"game\".\"reconciliation_reports\".\"reconciled\" between 0 and \"game\".\"reconciliation_reports\".\"predicted\""
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"game.snapshots": {
+			"name": "snapshots",
+			"schema": "game",
+			"columns": {
+				"farm_id": {
+					"name": "farm_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"seq": {
+					"name": "seq",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"at": {
+					"name": "at",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"state": {
+					"name": "state",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"rules_version": {
+					"name": "rules_version",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"snapshots_farm_id_users_id_fk": {
+					"name": "snapshots_farm_id_users_id_fk",
+					"tableFrom": "snapshots",
+					"tableTo": "users",
+					"schemaTo": "auth",
+					"columnsFrom": ["farm_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"snapshots_farm_id_seq_rules_version_pk": {
+					"name": "snapshots_farm_id_seq_rules_version_pk",
+					"columns": ["farm_id", "seq", "rules_version"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {
+				"snapshots_seq_check": {
+					"name": "snapshots_seq_check",
+					"value": "\"game\".\"snapshots\".\"seq\" between 1 and 9007199254740991"
+				},
+				"snapshots_at_check": {
+					"name": "snapshots_at_check",
+					"value": "\"game\".\"snapshots\".\"at\" between 0 and 9007199254740991"
+				},
+				"snapshots_rules_version_check": {
+					"name": "snapshots_rules_version_check",
+					"value": "\"game\".\"snapshots\".\"rules_version\" > 0"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"game.unlock_events": {
+			"name": "unlock_events",
+			"schema": "game",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "bigint",
+					"primaryKey": true,
+					"notNull": true,
+					"identity": {
+						"type": "always",
+						"name": "unlock_events_id_seq",
+						"schema": "game",
+						"increment": "1",
+						"startWith": "1",
+						"minValue": "1",
+						"maxValue": "9223372036854775807",
+						"cache": "1",
+						"cycle": false
+					}
+				},
+				"farm_id": {
+					"name": "farm_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"kind": {
+					"name": "kind",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"reached": {
+					"name": "reached",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"since_created_ms": {
+					"name": "since_created_ms",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"rules_version": {
+					"name": "rules_version",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"at": {
+					"name": "at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {
+				"unlock_events_kind_check": {
+					"name": "unlock_events_kind_check",
+					"value": "\"game\".\"unlock_events\".\"kind\" in ('level', 'tier')"
+				},
+				"unlock_events_since_created_ms_check": {
+					"name": "unlock_events_since_created_ms_check",
+					"value": "\"game\".\"unlock_events\".\"since_created_ms\" between 0 and 9007199254740991"
+				},
+				"unlock_events_rules_version_check": {
+					"name": "unlock_events_rules_version_check",
+					"value": "\"game\".\"unlock_events\".\"rules_version\" > 0"
+				}
+			},
+			"isRLSEnabled": true
+		}
+	},
+	"enums": {},
+	"schemas": {
+		"game": "game"
+	},
+	"sequences": {},
+	"roles": {},
+	"policies": {},
+	"views": {},
+	"_meta": {
+		"columns": {},
+		"schemas": {},
+		"tables": {}
+	}
+}

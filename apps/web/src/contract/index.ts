@@ -42,3 +42,9 @@ export interface Answer {
 	readonly rebased: boolean;
 	readonly retries: number;
 }
+
+/** `report` on `POST /api/farm/actions`: counts since the last accepted one (MUST-19.2, #966). */
+export interface BatchReport {
+	readonly predicted: number;
+	readonly reconciled: number;
+}

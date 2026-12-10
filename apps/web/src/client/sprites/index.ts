@@ -13,8 +13,12 @@ export type SpriteId =
 	| "corn1"
 	| "corn2"
 	| "corn3"
+	| "strawberries1"
+	| "strawberries2"
+	| "strawberries3"
 	| "wheat"
 	| "corn"
+	| "strawberries"
 	| "chickenFeed"
 	| "cowFeed"
 	| "egg"
@@ -24,6 +28,7 @@ export type SpriteId =
 	| "cream"
 	| "butter"
 	| "cheese"
+	| "strawberryCake"
 	| "chickenPen"
 	| "chicken"
 	| "cowPen"
@@ -58,8 +63,12 @@ export const spriteManifest = {
 	corn1: { name: "corn-1" },
 	corn2: { name: "corn-2" },
 	corn3: { name: "corn-3" },
+	strawberries1: { name: "strawberries-1" },
+	strawberries2: { name: "strawberries-2" },
+	strawberries3: { name: "strawberries-3" },
 	wheat: { name: "wheat" },
 	corn: { name: "corn" },
+	strawberries: { name: "strawberries" },
 	chickenFeed: { name: "chicken-feed" },
 	cowFeed: { name: "cow-feed" },
 	egg: { name: "egg" },
@@ -69,6 +78,7 @@ export const spriteManifest = {
 	cream: { name: "cream" },
 	butter: { name: "butter" },
 	cheese: { name: "cheese" },
+	strawberryCake: { name: "strawberry-cake" },
 	chickenPen: { name: "chicken-pen" },
 	chicken: { name: "chicken" },
 	cowPen: { name: "cow-pen" },

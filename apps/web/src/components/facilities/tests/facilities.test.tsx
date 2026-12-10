@@ -91,7 +91,9 @@ describe("FacilityPopover", () => {
 	it("makes cookies from wheat and eggs at the bakery", async () => {
 		const user = await renderFarm({ barn: { egg: 2 } });
 		const dialog = await openDialog(user, "Bakery");
-		expect(within(dialog).getByText("Eggs: have 2, need 2")).toBeTruthy();
+		// Strawberry cake takes 2 eggs too (#861), so read the cookies row's own needs.
+		const needs = within(dialog).getByRole("list", { name: "cookies needs" });
+		expect(within(needs).getByText("Eggs: have 2, need 2")).toBeTruthy();
 
 		await user.click(within(dialog).getByRole("button", { name: "Start cookies" }));
 

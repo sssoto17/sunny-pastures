@@ -1,12 +1,14 @@
 import "server-only";
 
+import { after } from "next/server";
+
 import { registry } from "@sunny-pastures/sim/versions";
 
 import { createAuth } from "@/server/auth";
 import { readConfig, type Env } from "@/server/config";
 import { createDb } from "@/server/db";
 import { createRules, type Rules } from "@/server/rules";
-import { createStore } from "@/server/store";
+import { createMetricsStore, createStore } from "@/server/store";
 
 import { createFarmRoutes, type Connection, type FarmRoutes } from "./farmRoutes";
 import { memoise } from "./memoise";
@@ -57,15 +59,22 @@ export function connectFromEnv(env: Env): Connector {
 		const store = createStore({ db, newFarm, replay, rulesVersion });
 		// One Supabase client and one JWKS cache per process (#332 decision 4).
 		const { readPlayer } = createAuth(config);
-		return { readPlayer, store };
+		// The same client: a metrics write is a single insert, never in a farm's transaction (#966).
+		const metrics = config.metricsEnabled ? createMetricsStore(db) : null;
+		return { readPlayer, store, metrics };
 	};
 }
 
 /**
  * Wires the graph: the rules and the routes, which read no environment, plus the connection that
- * `connect` builds on the first call that needs it and memoises.
+ * `connect` builds on the first call that needs it and memoises. `defer` runs the metrics' writes
+ * after the response: Next's `after()`, which Vercel keeps the function alive for (`waitUntil`);
+ * a test passes its own, since `after()` throws outside a request (#966).
  */
-export function createApi(connect: Connector): Api {
+export function createApi(
+	connect: Connector,
+	defer: (task: () => Promise<void>) => void = after,
+): Api {
 	// Once per process with the graph (ADR-0007, section 2): the registry's sims, and its current
 	// version as the one new actions run and are stamped under (ADR-0006, section 2).
 	const rules = createRules(registry);
@@ -73,6 +82,7 @@ export function createApi(connect: Connector): Api {
 	const connection = memoise(() => connect(rules));
 	const routes = createFarmRoutes({
 		connect: connection,
+		defer,
 		rules,
 		// Server time is taken here and nowhere else (T1, MUST-11.1); `game/` reads it once per action.
 		serverTime: () => Date.now(),

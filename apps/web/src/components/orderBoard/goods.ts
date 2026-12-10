@@ -73,6 +73,7 @@ export function formatTimeLeft(at: number, now: number): string {
 const goodNames = {
 	wheat: { one: "wheat", other: "wheat" },
 	corn: { one: "corn", other: "corn" },
+	strawberries: { one: "strawberry", other: "strawberries" },
 	chickenFeed: { one: "chicken feed", other: "chicken feed" },
 	cowFeed: { one: "cow feed", other: "cow feed" },
 	egg: { one: "egg", other: "eggs" },
@@ -82,6 +83,7 @@ const goodNames = {
 	cream: { one: "cream", other: "cream" },
 	butter: { one: "butter", other: "butter" },
 	cheese: { one: "cheese", other: "cheese" },
+	strawberryCake: { one: "strawberry cake", other: "strawberry cakes" },
 } as const satisfies Record<string, { readonly one: string; readonly other: string }>;
 
 function isNamed(good: string): good is keyof typeof goodNames {

@@ -29,6 +29,7 @@ describe("the browser calls", () => {
 			action: { type: "harvest", plot: 0 },
 			expectedSeq: 0,
 			idempotencyKey: "k",
+			report: null,
 		} as const;
 		expect(await sendAction(request)).toEqual({ ok: true, answer, farm });
 	});

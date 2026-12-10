@@ -585,12 +585,66 @@ export const v2Content = {
 	],
 } as const satisfies Content;
 
+const [v2Level1, v2Level2, v2Level3, v2Level4, v2Level5] = v2Content.levels;
+const [v2FeedMill, v2Bakery, v2Dairy] = v2Content.facilities;
+
+/**
+ * Rules version 3's content (ADR-0006, section 2): version 2's (`v2Content`, frozen since #926) with
+ * strawberries, strawberry cake and the order slots added. It is open: tunings land here until it
+ * is released, and never in a released version's. Strawberries and strawberry cake (#861, the
+ * factory's proposal for the admin): strawberries unlock at Level 4, so they grow before bakery
+ * tier 3 makes the cake at Level 5 (R14), and the cake takes a crop, an animal good and a dairy
+ * good (MUST-03.6). Levels 4 and 5 give two order slots each, so the board reaches MUST-04.1's 9.
+ */
+export const v3Content = {
+	...v2Content,
+	crops: {
+		...v2Content.crops,
+		strawberries: {
+			seedPrice: 6,
+			growSeconds: 600,
+			baseYield: 2,
+			bonusPerMille: 100,
+			bonusYield: 1,
+			xp: 3,
+		},
+	},
+	levels: [
+		v2Level1,
+		v2Level2,
+		v2Level3,
+		{ ...v2Level4, crops: ["strawberries"], orderSlots: 2 },
+		{ ...v2Level5, orderSlots: 2 },
+	],
+	facilities: [
+		v2FeedMill,
+		{
+			...v2Bakery,
+			recipes: {
+				...v2Bakery.recipes,
+				strawberryCake: {
+					tier: 3,
+					inputs: [
+						{ good: "strawberries", amount: 3 },
+						{ good: "egg", amount: 2 },
+						{ good: "cream", amount: 1 },
+					],
+					output: { good: "strawberryCake", amount: 1 },
+					seconds: 900,
+					xp: 10,
+				},
+			},
+		},
+		v2Dairy,
+	],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 2;
+export const currentRulesVersion = 3;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v2Content;
+export const currentContent = v3Content;

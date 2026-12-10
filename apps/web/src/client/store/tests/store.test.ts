@@ -178,6 +178,7 @@ describe("act", () => {
 			action: plant0,
 			expectedSeq: 0,
 			idempotencyKey: state().pending[0]?.idempotencyKey,
+			report: null,
 		});
 		expect(state().pending[0]?.at).toBe(start);
 	});
@@ -377,6 +378,50 @@ describe("act", () => {
 		state().act(plant1);
 		expect(fake.sends).toHaveLength(1);
 		expect(state().lastRefusal).toMatch(/reload to update/i);
+	});
+});
+
+describe("the reconciliation report (MUST-12.4, MUST-19.2; #966)", () => {
+	const plant2: Action = { type: "plant", plot: 2, crop: "wheat" };
+
+	it("counts each answered action, a silent difference as a reconciliation, and sends them in the next request", async () => {
+		const envelope = await loadReady();
+		state().act(plant0);
+		// The server's later time alone is no difference.
+		const first = accept(envelope, plant0, start + 40);
+		await fake.sends[0]?.answer(first);
+		if (!first.ok) throw new Error("unreachable");
+
+		state().act(plant1);
+		// A roll the server made otherwise: its farm has 5 coins more than the sim predicts.
+		const second = accept(first.farm, plant1, start + 50);
+		if (!second.ok) throw new Error("unreachable");
+		const rolled = {
+			...second.farm,
+			state: { ...second.farm.state, coins: second.farm.state.coins + 5 },
+		};
+		await fake.sends[1]?.answer({ ...second, farm: rolled });
+
+		// The snap shows no message (MUST-12.4).
+		expect([selectCoins(state()), state().lastRefusal]).toEqual([rolled.state.coins, null]);
+		state().act(plant2);
+		expect(fake.sends.map((call) => call.request.report)).toEqual([
+			null,
+			{ predicted: 1, reconciled: 0 },
+			{ predicted: 1, reconciled: 1 },
+		]);
+	});
+
+	it("keeps the counts a failed request carried for the next one", async () => {
+		const envelope = await loadReady();
+		state().act(plant0);
+		await fake.sends[0]?.answer(accept(envelope, plant0, start));
+		state().act(plant1);
+		await fake.sends[1]?.answer(failure("refused"));
+		state().act(plant2);
+
+		const report = { predicted: 1, reconciled: 0 };
+		expect(fake.sends.map((call) => call.request.report)).toEqual([null, report, report]);
 	});
 });
 

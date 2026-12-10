@@ -12,6 +12,7 @@ import { createVersions, listVersions, registry } from "../index.js";
 import type { Registry } from "../index.js";
 import {
 	listBoundaryFaults,
+	listFirstActionFaults,
 	listFrozenFaults,
 	listReplayFaults,
 	listUpgradeFaults,
@@ -25,15 +26,21 @@ const params = requireProvided("fastCheck", inject("fastCheck"));
 // #200: the timeout scales with the run count; Vitest resets it after this file.
 vi.setConfig({ testTimeout: inject("propertyTimeout") });
 
+/**
+ * How many continuations of each log assertion 4 replays from the first action through every row
+ * (#977): each costs a replay of the whole log, so the property itself replays the old rows once.
+ */
+const firstActionRuns = 10;
+
 /** Whether a recording is a steered one (#948), recorded beside its version's generated one. */
 const isSteered = ({ logs }: Recording): boolean =>
 	logs.some(({ farmId }) => farmId.endsWith("-steered"));
 
 /**
  * The logs assertion 4 continues: a generated recording's own, and a steered recording's at four
- * cut points, its rows to each quarter, the whole log last. Each run replays its log from the first
- * action, and a steered log is about ten times a generated one's length, so continuing only the
- * whole log took 24 s on CI against the 15 s limit (#948); assertion 2 replays every row of it.
+ * cut points, its rows to each quarter, the whole log last, so the boundary falls at four stages of
+ * its game (#948). A steered log is about ten times a generated one's length, so a run replays each
+ * log's rows from the first action only once (check.ts, #977); assertion 2 replays every row of it.
  */
 const listContinued = (recording: Recording): readonly RecordedLog[] =>
 	isSteered(recording)
@@ -94,6 +101,18 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 	it.each(recorded.map((recording) => ({ ...recording, logs: listContinued(recording) })))(
 		"4: version $rulesVersion's logs, continued under the current version, end on one farm from the first action or from a base snapshot",
 		({ rulesVersion, logs }) => {
+			// The property replays each log's old rows from the first action once (#977); here each
+			// log, continued, is replayed from the first action through every row too, with its own
+			// `firstActionRuns` of the generated continuations.
+			const sampled = fc.sample(timedActions, params);
+			expect(
+				logs.flatMap((log, i) =>
+					Array.from({ length: firstActionRuns }, (_run, j) => {
+						const played = sampled[(i * firstActionRuns + j) % sampled.length] ?? [];
+						return listFirstActionFaults(checked, rulesVersion, log, played);
+					}).flat(),
+				),
+			).toEqual([]);
 			fc.assert(
 				fc.property(fc.constantFrom(...logs), timedActions, (log, played) => {
 					expect(listBoundaryFaults(checked, rulesVersion, log, played)).toEqual([]);
