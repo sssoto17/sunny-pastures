@@ -12,6 +12,7 @@ import { createVersions, listVersions, registry } from "../index.js";
 import type { Registry } from "../index.js";
 import {
 	listBoundaryFaults,
+	listFirstActionFaults,
 	listFrozenFaults,
 	listReplayFaults,
 	listUpgradeFaults,
@@ -31,9 +32,9 @@ const isSteered = ({ logs }: Recording): boolean =>
 
 /**
  * The logs assertion 4 continues: a generated recording's own, and a steered recording's at four
- * cut points, its rows to each quarter, the whole log last. Each run replays its log from the first
- * action, and a steered log is about ten times a generated one's length, so continuing only the
- * whole log took 24 s on CI against the 15 s limit (#948); assertion 2 replays every row of it.
+ * cut points, its rows to each quarter, the whole log last, so the boundary falls at four stages of
+ * its game (#948). A steered log is about ten times a generated one's length, so a run replays each
+ * log's rows from the first action only once (check.ts, #977); assertion 2 replays every row of it.
  */
 const listContinued = (recording: Recording): readonly RecordedLog[] =>
 	isSteered(recording)
@@ -94,6 +95,14 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 	it.each(recorded.map((recording) => ({ ...recording, logs: listContinued(recording) })))(
 		"4: version $rulesVersion's logs, continued under the current version, end on one farm from the first action or from a base snapshot",
 		({ rulesVersion, logs }) => {
+			// The property replays each log's old rows from the first action once (#977); here each
+			// log, continued, is replayed from the first action through every row too.
+			const sampled = fc.sample(timedActions, params);
+			expect(
+				logs.flatMap((log, i) =>
+					listFirstActionFaults(checked, rulesVersion, log, sampled[i % sampled.length] ?? []),
+				),
+			).toEqual([]);
 			fc.assert(
 				fc.property(fc.constantFrom(...logs), timedActions, (log, played) => {
 					expect(listBoundaryFaults(checked, rulesVersion, log, played)).toEqual([]);
