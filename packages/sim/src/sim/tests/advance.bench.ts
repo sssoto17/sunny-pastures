@@ -6,7 +6,7 @@
 // The largest farm is read from the content, never written here: every plot the Level table allows
 // bought and planted, each ripening at a different time (#83); every facility at its highest tier
 // with that tier's queue full of jobs (#84, #85); every pen bought with each animal producing and
-// its trough full (#86); every order slot of the top Level discarded, so the whole board refills
+// its trough full (#86), after every trough and animal upgrade step (#862, #864); every order slot of the top Level discarded, so the whole board refills
 // (#87); and every add-on on every facility with a full silo, so the Loops and Collectors run
 // until the crops or the barn run out (#88, MUST-07.4).
 import { expect, it } from "vitest";
@@ -73,8 +73,18 @@ const working: FarmState = content.facilities.reduce((farm, facility, index) => 
 	);
 }, planted);
 const fed: FarmState = content.pens.reduce((farm, pen, index) => {
-	const bought = expectAccepted(sim.apply(farm, { type: "buyPen", pen: index }, farm.time));
-	return Array.from({ length: pen.animals + pen.troughCapacity }).reduce<FarmState>((current) => {
+	const { trough = [], animals = [] } = pen.upgrades ?? {};
+	const upgrades: readonly Action[] = [
+		...trough.map(() => ({ type: "upgradeTrough", pen: index }) as const),
+		...animals.map(() => ({ type: "addAnimal", pen: index }) as const),
+	];
+	const bought = upgrades.reduce(
+		(current, upgrade) => expectAccepted(sim.apply(current, upgrade, current.time)),
+		expectAccepted(sim.apply(farm, { type: "buyPen", pen: index }, farm.time)),
+	);
+	const capacity = trough[trough.length - 1]?.capacity ?? pen.troughCapacity;
+	const feedings = pen.animals + animals.length + capacity;
+	return Array.from({ length: feedings }).reduce<FarmState>((current) => {
 		const feed = stockGoods(current, [{ good: pen.feed, amount: 1 }]);
 		return expectAccepted(sim.apply(feed, { type: "feed", pen: index }, current.time));
 	}, bought);
