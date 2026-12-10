@@ -13,6 +13,9 @@ export type SpriteId =
 	| "corn1"
 	| "corn2"
 	| "corn3"
+	| "strawberries1"
+	| "strawberries2"
+	| "strawberries3"
 	| "wheat"
 	| "corn"
 	| "strawberries"
@@ -53,6 +56,9 @@ export const spriteManifest = {
 	corn1: "corn-1",
 	corn2: "corn-2",
 	corn3: "corn-3",
+	strawberries1: "strawberries-1",
+	strawberries2: "strawberries-2",
+	strawberries3: "strawberries-3",
 	wheat: "wheat",
 	corn: "corn",
 	strawberries: "strawberries",
