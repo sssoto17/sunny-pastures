@@ -16,7 +16,7 @@ import { createSim, currentContent } from "../../index.js";
 import type { Action, AddOn, Content, FarmState } from "../../index.js";
 import { expectAccepted } from "./expectAccepted.js";
 
-// The current rules version's content, the largest the game plays (version 2's cows and dairy, #859).
+// The current rules version's content, the largest the game plays (version 3's: version 2's cows and dairy, #859, and strawberries, #861).
 const content: Content = currentContent;
 const sim = createSim(content);
 const thirtyDays = 30 * 24 * 60 * 60 * 1000;

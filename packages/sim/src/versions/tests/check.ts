@@ -1,6 +1,6 @@
 // The rules-version check's assertions (ADR-0006, section 10), each as a list of faults, so the
 // check (rulesVersionCheck.test.ts) expects none and check.test.ts shows each one finds its fault.
-import { stateHash } from "../../index.js";
+import { stateHash, troughCapacityOf } from "../../index.js";
 import type { Content, FarmState } from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
 import type { TimedAction } from "../../state/tests/farms.js";
@@ -257,9 +257,19 @@ export function listInvariantFaults(farm: FarmState, content: Content): string[]
 		const pen = content.pens[i];
 		if (owned === null || pen === undefined) return;
 
+		// A pen's upgrades (#862) raise its trough to one of their capacities and add one animal a
+		// step, so the bounds are the pen's own, read as the rules read them (`troughCapacityOf`).
+		const capacity = troughCapacityOf(owned, pen);
+		const capacities = [pen.troughCapacity, ...(pen.upgrades?.trough ?? []).map((s) => s.capacity)];
+		const maxAnimals = pen.animals + (pen.upgrades?.animals.length ?? 0);
 		const isBounded =
-			owned.trough >= 0 && owned.trough <= pen.troughCapacity && owned.products >= 0;
-		if (!isBounded || owned.animals.length !== pen.animals) {
+			capacities.includes(capacity) &&
+			owned.trough >= 0 &&
+			owned.trough <= capacity &&
+			owned.products >= 0 &&
+			owned.animals.length >= pen.animals &&
+			owned.animals.length <= maxAnimals;
+		if (!isBounded) {
 			faults.push(`pen ${String(i)} is out of its bounds`);
 		}
 	});

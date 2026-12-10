@@ -45,6 +45,13 @@ describe("nameGood", () => {
 		expect(nameGood("corn", 2)).toBe("corn");
 		expect(nameGood("cowFeed", 1)).toBe("cow feed");
 	});
+
+	it("names strawberries and strawberry cake, one and many (#861)", () => {
+		expect(nameGood("strawberries", 1)).toBe("strawberry");
+		expect(nameGood("strawberries", 3)).toBe("strawberries");
+		expect(nameGood("strawberryCake", 1)).toBe("strawberry cake");
+		expect(nameGood("strawberryCake", 2)).toBe("strawberry cakes");
+	});
 });
 
 describe("listNeeds", () => {

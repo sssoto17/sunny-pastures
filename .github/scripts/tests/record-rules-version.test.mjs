@@ -20,9 +20,9 @@ function runIn(root, ...args) {
 }
 
 /**
- * Runs the script in a throwaway copy of the sim whose current version has no hash, since every
- * version of the game's registry is released (#926). The script refuses before it writes, and the
- * copy is removed after.
+ * Runs the script in a throwaway copy of the sim whose last recorded hash is removed, so version 2
+ * is unreleased there whether or not the game's registry has an open version after it (#926, #861).
+ * The script refuses before it writes, and the copy is removed after.
  */
 function runUnreleased(...args) {
 	const root = mkdtempSync(join(tmpdir(), "record-rules-version-"));

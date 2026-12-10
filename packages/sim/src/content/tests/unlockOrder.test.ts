@@ -11,32 +11,27 @@ describe("R9 tierOrder", () => {
 		expect(listFailures(content)).toEqual([["tierOrder", "levels[1].tiers[0]"]]);
 	});
 
+	// The dairy, not the bakery: bakery tier 3's strawberry cake needs Level 4's strawberries (#861).
 	it("rejects tier 3 unlocked before tier 2 (#189)", () => {
 		const content = draftSlice();
-		findLevel(content, 3).tiers.push({ facility: "bakery", tier: 3 });
-		findLevel(content, 4).tiers = [];
-		findLevel(content, 5).tiers = [
-			{ facility: "feedMill", tier: 3 },
-			{ facility: "bakery", tier: 2 },
-			{ facility: "dairy", tier: 2 },
-			{ facility: "dairy", tier: 3 },
-		];
+		findLevel(content, 4).tiers.push({ facility: "dairy", tier: 3 });
+		findLevel(content, 5).tiers = findLevel(content, 5).tiers.filter(
+			({ facility, tier }) => facility !== "dairy" || tier !== 3,
+		);
 
-		expect(listFailures(content)).toEqual([["tierOrder", "levels[2].tiers[1]"]]);
+		expect(listFailures(content)).toEqual([["tierOrder", "levels[3].tiers[1]"]]);
 	});
 
 	it("accepts a tier at its facility's Level, and tier 3 at tier 2's", () => {
 		const content = draftSlice();
-		findLevel(content, 3).tiers = [
-			{ facility: "feedMill", tier: 2 },
+		findLevel(content, 4).tiers = [
 			{ facility: "bakery", tier: 2 },
-			{ facility: "bakery", tier: 3 },
-		];
-		findLevel(content, 4).tiers = [];
-		findLevel(content, 5).tiers = [
-			{ facility: "feedMill", tier: 3 },
 			{ facility: "dairy", tier: 2 },
 			{ facility: "dairy", tier: 3 },
+		];
+		findLevel(content, 5).tiers = [
+			{ facility: "feedMill", tier: 3 },
+			{ facility: "bakery", tier: 3 },
 		];
 
 		expect(listFailures(content)).toEqual([]);

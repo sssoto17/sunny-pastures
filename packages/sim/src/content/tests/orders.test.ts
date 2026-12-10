@@ -12,15 +12,16 @@ describe("R25 orderSlots", () => {
 
 	it("rejects slots summing to 10, naming the Level that passes 9 (MUST-04.1)", () => {
 		const content = draftSlice();
-		findLevel(content, 5).orderSlots = 4;
+		findLevel(content, 5).orderSlots = 3;
 
 		expect(listFailures(content)).toEqual([["orderSlots", "levels[4].orderSlots"]]);
 	});
 
-	it("accepts slots summing to 9", () => {
+	// Version 3's board reaches the cap (#861): 3 at Level 1, then 1, 1, 2 and 2.
+	it("accepts version 3's slots, summing to 9", () => {
 		const content = draftSlice();
-		findLevel(content, 5).orderSlots = 3;
 
+		expect(content.levels.reduce((sum, { orderSlots }) => sum + orderSlots, 0)).toBe(9);
 		expect(listFailures(content)).toEqual([]);
 	});
 });
