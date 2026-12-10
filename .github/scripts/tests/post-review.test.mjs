@@ -323,7 +323,7 @@ describe("post-review.sh", () => {
 		],
 		[
 			"a rename out of a code-owned path",
-			[{ filename: "notes/x.md", status: "renamed", previous_filename: "docs/adr/x.md" }],
+			[{ filename: "notes/x.md", status: "renamed", previous_filename: ".claude/x.md" }],
 			"Code-owned path",
 		],
 		[
