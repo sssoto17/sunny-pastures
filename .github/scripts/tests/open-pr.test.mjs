@@ -195,6 +195,11 @@ describe("open-pr.sh (the workflow's step)", () => {
 		[{ BASE: "prototype/persistence" }, "base prototype/persistence isn't main or a lane branch"],
 		[{ BASE: "336-open-pr" }, "onto itself"],
 		[{ READY: "yes" }, "READY is 'yes', not true or false"],
+		// the release PR (main onto release) takes only its own title; main goes nowhere else
+		[{ BRANCH: "main", BASE: "release", TITLE: "feat: v0.5.0" }, "is titled release: v<major>"],
+		[{ BRANCH: "main", BASE: "release", TITLE: "release: 0.5" }, "is titled release: v<major>"],
+		[{ BRANCH: "main", BASE: "336-open-pr" }, "never opens a PR from main"],
+		[{ BASE: "release" }, "base release isn't main or a lane branch"],
 	])("refuses %j", (env, why) => {
 		const r = run(env);
 		expect(r.code).toBe(2);
@@ -275,6 +280,27 @@ describe("open-pr.sh (the workflow's step)", () => {
 			// unlinked, it stays a draft: its ready mark waits for scripts/stack.sh's link
 			expect(r.calls).not.toContain("graphql");
 			expect(r.output).toContain("ready=no\n");
+		});
+	});
+
+	// ADR-0002, "Release gate": scripts/open-pr.sh --release, the one PR from main.
+	describe("the release PR (main onto release)", () => {
+		const release = { BRANCH: "main", BASE: "release", TITLE: "release: v0.5.0", BODY: "PRs" };
+		const origin = { branches: ["main", "release"] };
+
+		it("opens main onto release, links no stack and marks it ready", () => {
+			const r = run(release, origin);
+			expect(r.code).toBe(0);
+			expect(r.pull).toMatchObject({ head: "main", base: "release", title: "release: v0.5.0" });
+			expect(r.calls).not.toContain("stacks");
+			expect(r.output).toContain("stack=none\n");
+			expect(r.output).toContain("ready=yes\n");
+		});
+
+		it("refuses a second release PR while one is open", () => {
+			const r = run(release, { ...origin, open: { main: 40 } });
+			expect(r.code).toBe(2);
+			expect(r.out).toContain("main already has PR #40");
 		});
 	});
 

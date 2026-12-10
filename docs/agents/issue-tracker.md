@@ -72,6 +72,16 @@ closing its issue is an earlier part of a split, whose work the closing part fin
   block it fails like any other keyword, and so does `Also fixes #M`. Each issue it closes meets its
   own acceptance criteria in this PR.
 
+## Cutting a release
+
+A release is a PR from `main` into `release`, which the admin reviews, merges with a merge commit
+and tags (ADR-0002, "Release gate"). `scripts/release-pr.sh <version>` (for example `v0.5.0`) opens
+it as `sunny-factory[bot]` through `scripts/open-pr.sh --release`, titled `release: <version>`, with
+no `Closes` line. Its body is the release checklist for `release..main` on origin: the merged PRs
+and their issues, each `release-review:` row the reviewer bot posted on them, new migrations,
+content and rules-version changes, dependency changes and the admin's steps. `--dry-run` prints the
+body and opens nothing. The script only reads: it never merges, tags or approves.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature

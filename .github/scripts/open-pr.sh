@@ -10,11 +10,14 @@
 # Every input comes from repository_dispatch's client_payload, which anyone with write access can
 # send: BRANCH, BASE, TITLE, BODY, LABELS, READY reach this script only as environment variables, are
 # checked before any write, and are passed to gh as values (jq --arg, -f), never as shell code.
-# Refusals: main, a branch outside the lanes' naming, a branch not on origin, a branch with an
-# open PR, a base that isn't main or a lane branch with an open PR, a title or body past
-# GitHub's limits, READY other than true, false or empty (true). Labels that don't exist are
-# skipped. A refused label or stack link is a warning: the PR stands, and scripts/stack.sh links the
-# stack itself; a part whose link was refused stays a draft until it does.
+# The one PR from main is the release PR, main onto release, titled "release: v<x>.<y>.<z>"
+# (scripts/open-pr.sh --release; ADR-0002, "Release gate"); it links no stack.
+# Refusals: main (but the release PR), a branch outside the lanes' naming, a branch not on
+# origin, a branch with an open PR, a base that isn't main or a lane branch with an open PR, a
+# title or body past GitHub's limits, READY other than true, false or empty (true). Labels that
+# don't exist are skipped. A refused label or stack link is a warning: the PR stands, and
+# scripts/stack.sh links the stack itself; a part whose link was refused stays a draft until it
+# does.
 # Outputs: pr=<number>, stack=<number>|refused|none, ready=yes|no|failed. Exit codes: 0 opened;
 # 1 GitHub refused the PR or the ready mark; 2 the request was refused, nothing written.
 # Tests: .github/scripts/tests/open-pr.test.mjs
@@ -43,9 +46,16 @@ open_pr() { gh api "$R/pulls?head=$OWNER:$1&state=open" --jq '.[0].number // emp
 
 BASE=${BASE:-main} READY=${READY:-true}
 [[ $READY == true || $READY == false ]] || refuse "READY is '$READY', not true or false"
-[[ $BRANCH != main ]] || refuse "never opens a PR from main"
-is_lane "$BRANCH" || refuse "the branch '$BRANCH' isn't a lane branch (<N>-<slug> or claude/<name>)"
-[[ $BASE == main ]] || is_lane "$BASE" || refuse "the base $BASE isn't main or a lane branch"
+release=0
+if [[ $BRANCH == main && $BASE == release ]]; then # the release PR
+  [[ $TITLE =~ ^release:\ v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    refuse "a release PR (main onto release) is titled release: v<major>.<minor>.<patch>"
+  release=1
+else
+  [[ $BRANCH != main ]] || refuse "never opens a PR from main, but the release PR onto release"
+  is_lane "$BRANCH" || refuse "the branch '$BRANCH' isn't a lane branch (<N>-<slug> or claude/<name>)"
+  [[ $BASE == main ]] || is_lane "$BASE" || refuse "the base $BASE isn't main or a lane branch"
+fi
 [[ $BASE != "$BRANCH" ]] || refuse "a PR can't go onto itself"
 [[ -n ${TITLE//[[:space:]]/} ]] || refuse "no title"
 ((${#TITLE} <= 256)) || refuse "the title is over 256 characters"
@@ -56,7 +66,7 @@ on_origin "$BASE" || refuse "no branch $BASE on origin"
 existing=$(open_pr "$BRANCH")
 [[ -z $existing ]] || refuse "$BRANCH already has PR #$existing"
 below=""
-if [[ $BASE != main ]]; then
+if [[ $BASE != main ]] && ((!release)); then
   below=$(open_pr "$BASE")
   [[ -n $below ]] || refuse "the base $BASE has no open PR: a stack part goes onto the part below's PR"
 fi

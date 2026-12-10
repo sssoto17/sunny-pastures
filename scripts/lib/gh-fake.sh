@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# A test helper, never run outside a suite: a fake `gh` for scripts/stack.test.sh and
-# scripts/open-pr.test.sh. A suite copies it to $work/bin/gh and puts that first on PATH. It
+# A test helper, never run outside a suite: a fake `gh` for scripts/stack.test.sh,
+# scripts/open-pr.test.sh and scripts/release-pr.test.sh. A suite copies it to $work/bin/gh and puts that first on PATH. It
 # answers `gh api` over REST the way GitHub returns it, from JSON files, and never reaches GitHub.
 #
 # State under $work/gh (this file's folder/../gh): pulls/<n>.json, stacks/<n>.json, runs/<id>.json,
@@ -8,8 +8,8 @@
 # one per line) and calls (each call's arguments, one per line, then "--"). A file
 # fail_<METHOD>_<endpoint with / as _> fails that call with its text; fail_app_<…> fails it only
 # for the App's token, inside a simulated workflow run. --jq runs through jq. reviews_<n>.json and
-# checks_<sha>.json are canned reviews and check runs, rules_main.json main's
-# branch rules (none by default). The remote is $work/remote.git.
+# checks_<sha>.json are canned reviews and check runs, comments_<n>.json a PR's comments (one
+# page), rules_main.json main's branch rules (none by default). The remote is $work/remote.git.
 # A PR's head.sha and base.sha are its branches' heads on the remote, as GitHub shows them once it
 # has seen a push; stale_heads keeps the shas from when the PR opened (GitHub lagging behind).
 # POST graphql runs the two draft mutations on the PR whose node_id (PR_<n>) it names. A session's
@@ -182,6 +182,9 @@ case "$method $path" in
   "GET $P/commits/"*/check-runs)
     sha=${path#"$P"/commits/}; sha=${sha%/check-runs}
     out=$(cat "$st/checks_$sha.json" 2>/dev/null || echo '{"total_count":0,"check_runs":[]}') ;;
+  "GET $P/issues/"*/comments)
+    n=${path#"$P"/issues/}; n=${n%/comments}
+    out=$(cat "$st/comments_$n.json" 2>/dev/null || echo '[]') ;;
   "POST $P/issues/"*/labels)
     out='[]' ;;
   "POST $P/stacks")
