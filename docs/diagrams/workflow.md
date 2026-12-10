@@ -52,7 +52,7 @@ flowchart TB
     F --> PR
     B --> I --> PR --> RB --> PM
     RB -. "request changes" .-> I
-    RB -- "review:admin: control path or not converging; releases" --> MR --> PM
+    RB -- "review:admin (control path, not converging) or a release PR" --> MR --> PM
   end
 
   subgraph W["Weekly"]
