@@ -1,4 +1,6 @@
-import { currentContent, type AddOn, type LevelRow } from "@sunny-pastures/sim";
+import { currentContent, type LevelRow } from "@sunny-pastures/sim";
+
+import { nameAddOn } from "@/components/unlocks";
 
 // What reaching a Level gives, as the level-up dialog says it (#607; MUST-05.4): its row of the
 // Level table read into sentences. Content holds ids only, so the names are copy and live with the
@@ -18,11 +20,6 @@ export function listRewards(from: number, to: number): readonly LevelReward[] {
 		return level >= from && level <= to ? [describeLevel(level, row)] : [];
 	});
 }
-
-const addOnNames = {
-	loop: "Loop",
-	collector: "Collector",
-} as const satisfies Record<AddOn, string>;
 
 /** The current content's facilities and pens (`currentContent`), by id. */
 const buildingNames = {
@@ -58,7 +55,7 @@ function describeLevel(level: number, row: LevelRow): LevelReward {
 		...row.tiers.map(
 			({ facility, tier }) => `${nameBuilding(facility)} tier ${String(tier)}, unlocked to buy`,
 		),
-		...row.addOns.map((addOn) => `The ${addOnNames[addOn]} add-on, unlocked to buy`),
+		...row.addOns.map((addOn) => `The ${nameAddOn(addOn)} add-on, unlocked to buy`),
 		...countMore(row.plots, "plot", "to buy"),
 		...countMore(row.orderSlots, "order slot", "on the order board"),
 	];
