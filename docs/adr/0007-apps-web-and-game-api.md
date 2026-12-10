@@ -491,6 +491,31 @@ anywhere); the first store test against the local stack proves it. If it fails, 
 - **The password in a migration** (a committed secret), **or seed rows** (fake `auth.users` rows,
   and tests coupled to each other).
 
+### The playtest metrics (MUST-19; #966)
+
+Three typed tables beside the game's, in the `game` schema: `latency_samples`,
+`reconciliation_reports` and `unlock_events` (admin, grilling of 10 Dec 2026, on #966). They are
+telemetry, not farm history, so ADR-0001 doesn't apply: no foreign key into the farm log, no
+retention job, and `game_api` may only `insert` (no `select`, so append-only holds without reading
+them back). The writes sit behind their own `MetricsStore`, beside `GameStore` in `store/`, never in
+a farm's transaction, and `api/` runs them in Next's `after()` once the response is sent (Vercel's
+`waitUntil`), so a sample's `total` doesn't include its own write. `METRICS_ENABLED=true` turns the
+writes on; the request checks run either way. A failed write goes to the server's log and never
+changes a response.
+
+The batch report rides `POST /api/farm/actions` as an optional `report: { predicted, reconciled }`,
+checked like the rest of the body (exact keys, 0 to 1000, `reconciled ≤ predicted`). `game/` writes
+it, and one `unlock_events` row per Level or facility tier reached, only when it commits an action:
+the unlocks come from comparing the farm it loaded with the farm it committed, so replay and loads
+never write. The client counts each action the server answers, and a reconciliation when the
+server's farm differs from what the sim predicts for that action at the server's time (MUST-12.4),
+and sends the counts on its next request until a 200 accepts them. The admin reads all three with
+`supabase/snippets/metrics-export.sql`.
+
+**Rejected:** methods on `GameStore` (every fake of the farm's store would carry them); one generic
+`events` table with a `jsonb` payload (the export's `percentile_cont` would cast every value);
+Vercel's function logs for latency (short retention, a manual export mid-playtest).
+
 ## 6. Test architecture
 
 ### Levels, and where each runs
@@ -712,6 +737,9 @@ Actions minutes are tight.
 | Event Sourcing with Snapshots (ADR-0001, ADR-0006) | `game.actions`, `game.snapshots` | The log is the truth; snapshots are a cache keyed by version | — (ADR-0001) |
 | Optimistic Offline Lock | the conditional insert | The row for `expectedSeq + 1` is written once, and only after its predecessor | a `prev_seq` self-reference |
 | Repository | `store/` owns `schema.ts` behind `GameStore` | SQL stays behind one interface | the tables in `db/` |
+| Repository, beside the game's | `MetricsStore` beside `GameStore` in `store/` (#966) | The metrics' SQL stays behind one interface, and the farm's store and its fakes don't grow | methods on `GameStore` |
+| Deferred work after the response | `after()` from `next/server`, handed to `createFarmRoutes` as `defer` (#966) | A metrics write adds to neither the response's `total` nor the farm's transaction | writing inside the request, a queue |
+| Feature flag (release toggle) | `METRICS_ENABLED`, read in `config/` (#966) | Switched off by an env change and a redeploy, and tested both ways | deploy-target sniffing |
 | Least privilege, defence in depth: a least-privilege role limited by grants, RLS as deny-all for the API roles | `game_api` grants (and `BYPASSRLS`), RLS with no policies, an unexposed schema | Append-only is enforced by the database; three layers keep PostgREST out | tables in `public`, connecting as `postgres`, policies `to game_api` (they'd allow every row) |
 | Schema as code, generated forward-only migrations | Drizzle → drizzle-kit → `supabase/migrations` | One typed definition, a reviewable SQL history and a drift check between them | Supabase declarative schemas, Drizzle 1.0 rc |
 | Test pyramid by I/O boundary | `unit`, `db`, acceptance, load | Each level runs only where its dependency exists | a separate integration job, acceptance-only store tests |

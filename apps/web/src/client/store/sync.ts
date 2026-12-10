@@ -1,4 +1,4 @@
-import type { ErrorCode, FarmEnvelope } from "@/contract";
+import type { BatchReport, ErrorCode, FarmEnvelope } from "@/contract";
 
 import type { ActionResult, Api, ApiFailure } from "../api";
 import { withoutAction, type PendingAction } from "./pending";
@@ -20,11 +20,23 @@ export interface SyncDeps {
 	readonly undo: (key: string, reason: string) => void;
 	/** Shows or clears "Reconnecting…" (MUST-12.5). */
 	readonly setReconnecting: (isReconnecting: boolean) => void;
+	/** True when the server's farm for `entry` differs from its prediction (MUST-12.4). */
+	readonly isReconciled: (entry: PendingAction, farm: FarmEnvelope) => boolean;
+	/** The answered actions since the server last accepted a report, which each send carries. */
+	readonly counts: ReportCounts;
+}
+
+/** The client's side of the reconciliation metric (MUST-19.2, #966); the loop changes it. */
+export interface ReportCounts {
+	predicted: number;
+	reconciled: number;
 }
 
 /** At most 3 retries after the first send (MUST-12.5). */
 const maxRetries = 3;
 const defaultRetryMs = 1000;
+/** The most a report holds, as the server checks it (#966). */
+const maxReportCount = 1000;
 const givenUp = "The game server did not answer, so the action was undone. Please try again.";
 
 // ADR-0007's errors table: these are retried with the same key; every other error is final.
@@ -66,15 +78,34 @@ async function sendWithRetries(deps: SyncDeps, entry: PendingAction): Promise<bo
 	}
 }
 
-function send(deps: SyncDeps, entry: PendingAction): Promise<ActionResult> {
-	return deps.api.sendAction({
+async function send(deps: SyncDeps, entry: PendingAction): Promise<ActionResult> {
+	const report = readReport(deps.counts);
+	const result = await deps.api.sendAction({
 		action: entry.action,
 		expectedSeq: deps.get().confirmed?.seq ?? 0,
 		idempotencyKey: entry.idempotencyKey,
+		report,
 	});
+	// A 200 means the server took the report: what it held is counted, the rest goes in the next.
+	if (result.ok && report !== null) {
+		deps.counts.predicted -= report.predicted;
+		deps.counts.reconciled -= report.reconciled;
+	}
+	return result;
 }
 
+/** The counts as a report the server accepts: capped, and none while nothing was answered. */
+function readReport({ predicted, reconciled }: ReportCounts): BatchReport | null {
+	if (predicted === 0) return null;
+
+	const capped = Math.min(predicted, maxReportCount);
+	return { predicted: capped, reconciled: Math.min(reconciled, capped) };
+}
+
+/** Counts the answered action, then takes the server's farm (MUST-12.4: a snap, no message). */
 function settle(deps: SyncDeps, entry: PendingAction, farm: FarmEnvelope): boolean {
+	deps.counts.predicted += 1;
+	if (deps.isReconciled(entry, farm)) deps.counts.reconciled += 1;
 	const rest = withoutAction(deps.get().pending, entry.idempotencyKey);
 	return deps.confirm(farm, rest);
 }

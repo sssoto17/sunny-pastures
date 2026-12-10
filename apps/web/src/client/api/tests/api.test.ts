@@ -10,7 +10,12 @@ import { createApi, type Api } from "../index";
 const farm = { seq: 3, at: 1000, state: {}, rulesVersion: 1 };
 const answer = { seq: 3, hash: "abc", rebased: false, retries: 0 };
 const action: Action = { type: "harvest", plot: 0 };
-const request = { action, expectedSeq: 2, idempotencyKey: "00000000-0000-4000-8000-000000000001" };
+const request = {
+	action,
+	expectedSeq: 2,
+	idempotencyKey: "00000000-0000-4000-8000-000000000001",
+	report: null,
+};
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
 	return new Response(JSON.stringify(body), { status, headers });
@@ -62,6 +67,13 @@ describe("loadFarm", () => {
 });
 
 describe("sendAction", () => {
+	it("posts a report beside the action when it has one (MUST-19.2, #966)", async () => {
+		const { api, calls } = setup([json({ answer, farm })]);
+		const report = { predicted: 3, reconciled: 1 };
+		await api.sendAction({ ...request, report });
+		expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ action, expectedSeq: 2, report });
+	});
+
 	it("posts the body and headers and returns the answer and farm", async () => {
 		const { api, calls } = setup([json({ answer, farm })]);
 		expect(await api.sendAction(request)).toEqual({ ok: true, answer, farm });
