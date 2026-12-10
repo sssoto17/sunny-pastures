@@ -120,7 +120,9 @@ flag rather than a long branch (skill, same section), when it comes to that.
 - **Release branches for playtests.** Deferred: the skill accepts them "when you need to stabilize a
   release while main moves forward" (skill, _Trunk-Based Development_). A playtest runs on a tagged
   production deploy. If `main` must move during a playtest, a `release/v0.5` branch can be cut from
-  the tag then.
+  the tag then. **Amended 10 Dec 2026 (release gate):** adopted, made permanent: one `release`
+  branch, which Vercel deploys as production; a release is a PR from `main` into it (area 2,
+  "Release gate", decision 1).
 
 ### Branch names
 
@@ -131,7 +133,7 @@ flag rather than a long branch (skill, same section), when it comes to that.
 | A cloud session | `<N>-<slug>` when the brief names one | If the harness picks its own name (for example `claude/…`), keep it; the PR body's `Closes #N` links the issue. |
 | A prototype | `prototype/<name>` | Never merged into `main`. PRs into it are allowed, as in M1. |
 | Docs with no issue | `docs/<slug>` | Rare. Retros and small rule edits by the coordinating session. |
-| A release fix during a playtest | `release/v0.<m>` | Only if needed (above). |
+| A release fix during a playtest | `release/v0.<m>` | Only if needed (above). **Amended 10 Dec 2026 (release gate):** replaced by the `release` branch; a playtest fix is a cherry-pick PR with base `release`, shipped as a patch (area 2, "Release gate", decision 8). |
 
 The observed names so far are mixed: `docs/2-requirements-spec`, `chore/4-local-supabase`,
 `11-replay-cost`, `docs/glossary`. From M2 the table above applies. Old branches aren't renamed.
@@ -402,7 +404,11 @@ The flow:
    approves every clean PR, whoever opened it, and `guard / code-owned` holds an escalated or
    code-owned PR until the admin removes `review:admin` on its head ("Solo-admin approvals", below).
    **Amended 26 Nov 2026 (admin; #566):** the escalation is the label plus one plain PR comment
-   naming the rows, never a review thread.
+   naming the rows, never a review thread. **Amended 10 Dec 2026 (release gate):** the escalated PRs
+   no longer wait on the admin, except Not converging: only a code-owned path (now the control
+   paths) and Not converging keep `review:admin`; the other rows go to the release checklist as a
+   `release-review: <rows>` comment, and the admin reviews each release ("Release gate", below,
+   decisions 2 and 6).
 
 <!-- prettier-ignore -->
 | Need | Native GitHub feature |
@@ -956,6 +962,180 @@ events as the _audit log_ (who removed the label, when).
    approval for unattributed Copilot pull requests", on by default and scoped by the docs to PRs
    Copilot opens: A8), the admin removes the label on each part, and "Merge stack" merges it in one
    action. Then #68's code-owner criterion is ticked and #104 closed as superseded.
+
+### Release gate: the admin reviews releases, not every PR (10 Dec 2026)
+
+**The problem.** In the week to 6 Dec, the admin signed off 79 PRs by hand (retro #939). Of the 96
+PRs merged from 30 Nov to 10 Dec, 87 carried `review:admin` at some point: 59 because they touched a
+code-owned path, and most of the rest through the Feature slice, Content change and Interface change
+rows. Each one waited for the admin before it could land, so several changes could not be tested
+together on one branch. The cost grows with the number of lanes and the factory's output. `main` was
+also the playtest URL (M4, #562), so every merge reached playtesters straight away.
+
+**The decision, in one line.** `main` stays the trunk. PRs into it merge on green required CI plus
+the reviewer bot's approval, with auto-merge. Only a narrow set of control paths keeps a per-PR
+sign-off. The admin's review moves to the **release**: a PR from `main` into a new `release` branch,
+which Vercel deploys as production (the playtest URL) on its own Supabase project.
+
+#### Decisions
+
+1. **Branch model: `main` is the trunk, plus a `release` branch.** Vercel's production branch moves
+   from `main` to `release`, so `release` is the playtest URL (its domain does not change) and
+   `main` deploys as a preview with a fixed staging domain. A release is a PR from `main` into
+   `release`. It is opened as sunny-factory, so the admin can approve it, and merged with a **merge
+   commit** (never a squash, so the next release's range is `release..main`). The admin then tags
+   the merge `v0.N.0` (area 1's numbering: `v0.5.0` for Playtest 1, `v0.7.0` for Playtest 2 and the
+   freeze, `v1.0.0` at hand-in).
+   - Why: every script, the board, the factory and the sweep assume `main` (open-pr.sh, stack.sh,
+     board.yml, staging-migrate, `main checks`, `guard / stack-base`). The playtest build stays
+     still while `main` moves. This is area 1's own "release branch for playtests" fallback, made
+     permanent.
+   - Rejected: **`develop` as the trunk and `main` as the release** (git-flow). It means retooling
+     every `main` assumption during the freeze, which is the cost area 1 rejected git-flow for. **A
+     `v*` tag as the release** (area 4's M7 plan). It needs the `deploy` workflow (#590) and its
+     secrets before 14 Dec, and a tag alone doesn't stop auto-merges from reaching the playtest URL.
+
+2. **The per-PR gate shrinks to the control paths.** `.github/CODEOWNERS` keeps only these paths,
+   and `guard / code-owned` holds a PR that touches one of them until the admin signs off, as it
+   does now ("Solo-admin approvals"):
+   - `.github/` (workflows hold secrets and tokens; CODEOWNERS itself), `.claude/`, `.agents/`,
+     `.mcp.json` (the agents' own permissions and tools);
+   - `AGENTS.md`, `CLAUDE.md`, `CONSTRAINTS.md`, `REVIEW.md` (the rules agents and the bot follow);
+   - `tests/acceptance/` (MUST-15.1) and the sim's oracle scripts (`determinismScript.*`,
+     `playScript.ts`);
+   - the configs that can weaken a check: `eslint.config.*`, `tsconfig*.json`, `vitest.config.*`,
+     `stryker.*`, `.gitleaks.toml`, `.gitleaksignore`, `osv-scanner.toml`, `.semgrepignore`,
+     `lighthouserc.*`, the fallow configs, `.prettierrc`, `.prettierignore`, and
+     `pnpm-workspace.yaml` (it holds `minimumReleaseAge`, `allowBuilds` and the audit ignores);
+   - **dependencies:** every `package.json` and `pnpm-lock.yaml` (decision 3).
+
+   These move to the release review: `docs/adr/`, `docs/agents/`, `docs/requirements/`,
+   `docs/diagrams/workflow.md`, `skills-lock.json`, `.gitattributes`, `vercel.json`,
+   `supabase/config.toml`, `supabase/migrations/`, `supabase/drift.sh`,
+   `apps/web/src/server/store/schema.ts`, `apps/web/src/server/db/`, `apps/web/drizzle.config.json`.
+   - Why: these are the paths where an unattended merge changes what checks or permits the agents,
+     or the oracle that judges them. Measured on the 96 PRs above: 38 would still be held (40%,
+     against 87, or 91%, today), and only about 5 of some 51 product PRs. Three of those 5 were
+     rules-version releases, held because the recorder's test lives in `.github/scripts/tests/`.
+   - Rejected: **dropping the check configs**. A `.fallowrc` ignore entry inside a feature PR is the
+     quiet loosening this gate exists for, and it cost about one PR in thirty.
+
+3. **Dependencies stay gated per PR.** CLAUDE.md says "ask before adding a dependency" and "never
+   allow install scripts without asking". An unattended lane can't ask, so the gate is the asking. A
+   `package.json` `scripts` edit can also weaken a check. The cost is about one sign-off a day,
+   mostly a weekly Dependabot group.
+   - Rejected: **gating only new dependencies and `scripts` edits** (needs a custom `package.json`
+     diff parser during the freeze); **release review only** (a typosquatted package would run on
+     staging until the next release).
+
+4. **Two Supabase projects.** Staging serves `main` and every PR preview (Vercel's Preview scope). A
+   new **production** project, on the free plan, serves `release` (Vercel's Production scope). This
+   brings area 4's M7 production project forward. MUST-17.3 ("no preview touches production data")
+   holds for the first time.
+   - Why: without it, every migration and every bug merged to `main` reaches the playtest's tables
+     and metrics before anyone has reviewed them, and "review once per release" holds for code only.
+   - Rejected: **one shared project**. No setup, but it puts `main`'s unreviewed changes into the
+     playtest's data, mid-playtest.
+
+5. **Migrations mirror staging.** `staging / migrate` is unchanged (every push to `main`). A new
+   `release / migrate` job runs the same `supabase db push --db-url`, with the same CLI action, in
+   the GitHub environment `production` (deployment branch `release` only, one secret
+   `SUPABASE_DB_URL`), on every push to `release`. Vercel deploys `release` in parallel; the short
+   window of new code on the old schema is accepted, as on staging, because migrations are
+   expand/contract. Before merging a release that contains a migration, the admin runs
+   `supabase db dump` against production locally and keeps it outside the repo (area 4's existing
+   rule).
+   - Rejected: **deploying `release` from Actions after the migration** (area 4's `deploy`
+     workflow). More secrets and workflow before 14 Dec, for an ordering that expand/contract
+     already makes safe.
+
+6. **Six escalation rows move to the release checklist.** Feature slice, Interface change,
+   Security-sensitive code, Content change, PR doesn't match its issue, and No linked issue no
+   longer add `review:admin`. The bot still checks them on every review and posts one plain PR
+   comment, `release-review: <rows>`, which the release PR collects. **Not converging** keeps the
+   label: the bot hasn't approved such a PR, so the label only routes it to the admin. A code-owned
+   path (decision 2) keeps the label as now.
+   - Security-sensitive moves because, with decision 4, a miss on `main` reaches staging only, and
+     the release review reads it in full before players do.
+   - Content change moves because content edits only `main`'s open rules version. Releasing a rules
+     version still touches the gated recorder test and the acceptance pin, so the admin still
+     decides every released version (ADR-0006).
+   - Rejected: **keeping Security-sensitive per PR**. `server/game`, `server/store` and `server/api`
+     change in nearly every feature, so it would hold most product PRs again.
+
+7. **The release review.**
+   1. `scripts/release-pr.sh` opens the release PR (`main` → `release`) as sunny-factory. Its body
+      lists the PRs in `release..main`, every `release-review:` comment grouped by row, new
+      migrations, content and rules-version changes and dependency changes, as a checklist.
+   2. On a PR whose base is `release`, `ci / acceptance` and `ci / ui` (Playwright with axe) always
+      run, never path-skipped, and the stack logic doesn't treat it as a stacked part. The ruleset
+      `release` requires them with the rest of `main checks` except `guard / stack-base` and
+      `guard / code-owned`.
+   3. The coordinator dispatches a fresh-context reviewer under REVIEW.md's **release mode**: per PR
+      in the range, then the combined diff against the six rows. One verdict on the release PR. The
+      CI reviewer App skips PRs based on `release` (the range is far past the split size).
+   4. The admin reads the verdict and ticks the checklist, tries `main`'s staging build, takes the
+      `db dump` when there is a migration, runs Lighthouse by hand on staging (Lighthouse isn't in
+      CI), approves and merges, then tags `v0.N.0`. That merge is the release.
+
+8. **A bad merge on `main` is reverted first.** It shows as a red `ci` run on a push to `main`, a
+   red `staging / migrate`, or a break seen on staging. A lane opens a `git revert` PR of the merge,
+   which merges on the bot like any other, and the PR's issue reopens with what broke; the fix comes
+   after, never on top of a red `main`. A migration is never reverted: a new migration fixes it
+   forward (area 4, "Rollback rules"). **A fix during a playtest** normally lands on `main` and
+   ships in a small release. When `main` holds unreleased work the playtest shouldn't get yet, a
+   lane opens a cherry-pick PR with base `release`; same review, same CI, the admin approves, and it
+   ships as a patch (`v0.5.1`). `release` replaces area 1's `release/v0.<m>` fix branch.
+
+9. **Cadence.** A release before each playtest (`v0.5.0` by Sun 13 Dec for Playtest 1, 15–17 Dec;
+   `v0.7.0` at the freeze, Sun 20 Dec, for Playtest 2, 21–23 Dec), one at hand-in (`v1.0.0`, by Sat
+   2 Jan, before the report on 3 Jan), and fix releases on demand.
+
+10. **Rollout is a tooling-freeze exception.** It removes the bottleneck that blocks product work,
+    which is the freeze's own exception (`.scratch/replan-2026-12-07.md`). The four agent PRs go
+    through the old gate one last time. If the admin's setup is not done by Mon 14 Dec, nothing
+    changes: Vercel stays on `main`, the old gate holds until the CONSTRAINTS PR merges, and
+    Playtest 1 runs as planned.
+
+#### Patterns and alternatives
+
+Trunk-based development with a **release branch** (the skill's "release branches when you need to
+stabilise a release while main moves forward"), **promotion by PR** (the release PR is the
+promotion), a **two-stage environment** pipeline (staging rehearses production, as #64 already does
+for migrations), and **revert-first** (keep the trunk green, fix forward). Alternatives are listed
+under each decision.
+
+#### Consequences
+
+1. **The thesis's process claim changes on 10 Dec 2026.** Before: the admin signed off almost every
+   agent change (87 of 96 PRs from 30 Nov). After: the admin signs off the control paths per PR and
+   each release as a range. The report states the switch, its date and its reason, and compares the
+   two periods with retro data: sign-offs per week, lead time from PR open to merge, and reverts on
+   `main`. The consistency and cheat-resistance claims rest on the sim, the property tests and the
+   attack tests, not on review, so they are unaffected.
+2. **Supply chain.** Dependencies stay gated (decision 3). What's left is a compromised version
+   inside a group the admin approves quickly; `minimumReleaseAge` (7 days), `ci / audit` and
+   osv-scanner cover it.
+3. **A manipulable reviewer.** Between releases, a security or content miss by the bot reaches
+   staging only. The release review, run fresh without the bot's context, is the backstop.
+4. **Combined breakage on `main`.** Auto-merge with "up to date" off makes two green PRs breaking
+   `main` together likelier. Revert-first (decision 8) handles it; if it happens twice, turn
+   "Require branches to be up to date" on (area 2's existing trigger).
+5. **Large release ranges are harder to review.** The cadence keeps them to about a week; the
+   release reviewer reads per PR first, so a range past the split size is still reviewable.
+6. **The spec changes.** MUST-17.2 becomes: "A release, an approved merge from `main` into
+   `release`, deploys to Vercel production on the production Supabase project, and is tagged `v*`. A
+   merge to `main` deploys to staging." MUST-15.1's mechanism text moves to `guard / code-owned`.
+7. **Glossary.** New terms for `GLOSSARY.md` (issue 1): _Trunk_ (`main`, where every PR lands),
+   _Release_ (a merge from the trunk into `release`, tagged `v*`, which is what playtesters get),
+   _Release review_ (the admin's review of everything since the last release), _Release checklist_
+   (the items a release PR collects for that review).
+8. **Superseded or amended:** area 1 "Release branches for playtests" (now adopted) and the
+   `release/v0.<m>` branch-name row; area 2 "Approvals" (escalated PRs no longer wait on the admin,
+   except Not converging); area 4 "Only a release tag ships to production" (production deploys from
+   `release` through Vercel's Git integration, not from a tag through Actions; the tag records the
+   release); area 4's "M7" production project (now). The `production` ruleset and the `deploy`
+   workflow (#590) are no longer planned; #590 closes as superseded.
 
 ### Stacks: one approval pass, one test run, one merge (#264)
 
@@ -2167,6 +2347,11 @@ so with deploy-on-merge, playtesters could get a change no human had looked at. 
 the admin's look at staging before tagging is the gate to production. MUST-17.2 changes to match, in
 a later PR (Consequences).
 
+**Amended 10 Dec 2026 (release gate):** production deploys from the `release` branch through
+Vercel's Git integration, not from a tag through Actions; the `v*` tag records the release. The
+`production` ruleset and the `deploy` workflow (#590) are no longer planned (area 2, "Release gate",
+decisions 1 and 5, Consequence 8).
+
 <!-- prettier-ignore -->
 | Where | Deployed by | Data |
 |---|---|---|
@@ -2266,14 +2451,19 @@ staging URL's API passed on 26 Nov 2026 (#662).
   and on the free plan a production project with nothing to serve would only pause. The free plan
   pauses a project after a week without activity and keeps no backups. Open for later: move
   production to Pro (about $25/month, 7 days of daily backups) before players' data lives there, if
-  losing it would cost more than that.
+  losing it would cost more than that. **Amended 10 Dec 2026 (release gate):** the production
+  project comes now, not at M7: it serves `release` (Vercel's Production scope), and staging serves
+  `main` and every PR preview (area 2, "Release gate", decision 4).
 - **One applier: `supabase db push --db-url`.** The job `staging / migrate`
   (`.github/workflows/staging-migrate.yml`) runs it on every push to `main`, in the `staging`
   environment, against staging. Production's `deploy` job runs the same command from a tag (#590,
   M7), so every merge rehearses the production migration. Vercel deploys `main` in parallel, and a
   short window of new code on the old schema is accepted on staging. Rejected: Supabase's GitHub
   integration, a second applier that production would never use, with unverified handling of the
-  `meta/` folder; and migrating staging by hand, which leaves it stale.
+  `meta/` folder; and migrating staging by hand, which leaves it stale. **Amended 10 Dec 2026
+  (release gate):** production's applier is a `release / migrate` job running the same command on
+  every push to `release`, in the `production` environment, not a `deploy` job on a tag (area 2,
+  "Release gate", decision 5).
 - **The CLI: 2.122.0, from a checksum-checked release download.** The local action
   `.github/actions/supabase-cli` downloads the release archive, checks it against the SHA-256
   written there, and fails if the binary reports another version. #64 planned `supabase/setup-cli`;
@@ -2288,6 +2478,8 @@ staging URL's API passed on 26 Nov 2026 (#662).
   per scope: staging's in the Preview scope (PR previews and `main`) and production's in the
   Production scope, from M7; for M4, the Production scope holds staging's (above). The values come
   from the admin's Bitwarden and are piped in without being shown (Admin checklist, step 16).
+  **Amended 10 Dec 2026 (release gate):** production's values go in the Production scope now, with
+  the production project ("Release gate", decision 4).
 - **The hosted `game_api` password** is set by hand, once per project after its first `db push`, in
   the project's SQL editor, never through a migration or `db push`
   ([ADR-0007](0007-apps-web-and-game-api.md), section 5; Admin checklist, step 16).
@@ -2298,7 +2490,9 @@ staging URL's API passed on 26 Nov 2026 (#662).
   - **Expand/contract.** Every migration works with the previous release's code: a release only
     adds, and a drop or a rename takes two releases. That keeps old code safe on a schema migrated
     ahead of it or part way, and keeps Vercel's Instant Rollback safe. A review rule
-    (`CONSTRAINTS.md`, "Checked by review"; migrations are code-owned, A3).
+    (`CONSTRAINTS.md`, "Checked by review"; migrations are code-owned, A3). **Amended 10 Dec 2026
+    (release gate):** migrations are no longer code-owned; the release review checks this rule (area
+    2, "Release gate", decision 2).
   - **No statements that commit on their own** (`CONCURRENTLY`, `VACUUM`, `ALTER SYSTEM`,
     `CLUSTER`), none that starts or ends a transaction (`BEGIN`, `COMMIT`, `ROLLBACK`,
     `START TRANSACTION`) and no `CREATE DATABASE` (the last two added by the admin, 26 Nov 2026, on
