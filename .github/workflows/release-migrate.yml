@@ -1,9 +1,10 @@
 # `release / migrate` (#984; ADR-0002, "Release gate", D5): every push to `release` applies its new
 # migrations to the hosted production Supabase project with `supabase db push`, as
-# `staging / migrate` (staging-migrate.yml, #51) does for staging on every push to main. This file is
-# that one with three changes: the trigger (push to `release`), the environment (`production`) and
-# the concurrency group (`release-migrate`); the job's name and its messages say production. Keep
-# the two in step: release-migrate.test.mjs fails when they differ in anything else.
+# `staging / migrate` (staging-migrate.yml, #51) does for staging on every push to main. This file
+# is that one with three changes: the trigger (push to `release`), the environment (`production`)
+# and the concurrency group (`release-migrate`); the job's name and its messages say production.
+# Keep the two in step (a copy, not a reusable workflow, so each file reads alone and staging's
+# stays as reviewed): release-migrate.test.mjs fails when they differ in anything else.
 # Vercel's Git integration deploys `release` as production in parallel and isn't touched here
 # (D5): production may briefly run new code on the old schema, which #64 accepts because
 # migrations are additive (expand/contract, decision 6). Before merging a release that holds a

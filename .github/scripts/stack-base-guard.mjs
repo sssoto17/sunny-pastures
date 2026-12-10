@@ -19,7 +19,8 @@
 //
 // Usage: node .github/scripts/stack-base-guard.mjs [--top]   (reads $GITHUB_EVENT_PATH)
 // Exit codes: 0 pass (always, with --top), 1 a base that isn't the default branch outside a
-// stack (and not a release or cherry-pick PR into `release`), 2 could not run. It logs the event's stack object and base: what a stacked run sees.
+// stack (and not a release or cherry-pick PR into `release`), 2 could not run. It logs the
+// event's stack object and base: what a stacked run sees.
 import { appendFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -35,7 +36,7 @@ const LANE = /^[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$/;
 const intoRelease = (pr) => pr.base.ref === RELEASE;
 
 /** Why a PR into `release` passes by name, or null: its head must be a branch of this repository. */
-const releaseHead = (event) => {
+const whyReleasePasses = (event) => {
 	const head = event.pull_request.head;
 	if (head?.repo?.full_name !== event.repository.full_name) return null;
 
@@ -113,8 +114,9 @@ export const checkStackBase = async (event, { getPull, sleep, tries = 6 }) => {
 	const main = event.repository.default_branch;
 	const base = pr.base.ref;
 	if (base === main) return { ok: true, message: `base is ${main}` };
-	const release = intoRelease(pr) ? releaseHead(event) : null;
-	if (release) return { ok: true, message: `${pr.head.ref} into ${RELEASE}: ${release}` };
+
+	const passesBy = intoRelease(pr) ? whyReleasePasses(event) : null;
+	if (passesBy) return { ok: true, message: `${pr.head.ref} into ${RELEASE}: ${passesBy}` };
 
 	const stack = await findStack(event, { getPull, sleep, tries });
 	if (stack) {

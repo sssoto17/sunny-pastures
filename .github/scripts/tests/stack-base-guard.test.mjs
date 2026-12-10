@@ -169,11 +169,17 @@ describe("checkStackBase", () => {
 		}
 	});
 
-	it("still passes a native stack part, and fails a lane head on another lane base", async () => {
+	it("still passes a native stack part into release, whatever its head", async () => {
 		const { getPull } = answers(null);
-		expect(
-			(await checkStackBase(event("release", STACK, "claude/x"), { getPull, sleep: noSleep })).ok,
-		).toBe(true);
+		const r = await checkStackBase(event("release", STACK, "claude/x"), {
+			getPull,
+			sleep: noSleep,
+		});
+		expect(r.ok).toBe(true);
+	});
+
+	it("still fails a lane head on another lane's base", async () => {
+		const { getPull } = answers(null);
 		const r = await checkStackBase(event("270-closing-links", null, "984-fix-crash"), {
 			getPull,
 			sleep: noSleep,

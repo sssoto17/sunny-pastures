@@ -3746,8 +3746,9 @@ squash, so the next release's range is `release..main`), and the required checks
 without `guard / stack-base` and `guard / code-owned`, plus `ci / ui`. No bypass actor, so the
 admin's account merges a release through the PR too. It is created with the same call as the other
 rulesets here (`gh api … rulesets --input ruleset-release.json`) and read back afterwards, as
-`main checks` was. `require_code_owner_review` and `required_review_thread_resolution` follow
-`main`'s ruleset (on); the admin's decision named neither, so #984 asks.
+`main checks` was. `require_code_owner_review` and `required_review_thread_resolution` are on,
+stricter than `main`'s ruleset (both off when read on 10 Dec): the admin, the only code owner,
+approves every release anyway. The admin's decision named neither, so #984 asks.
 
 `ruleset-release.json`:
 
