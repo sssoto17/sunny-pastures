@@ -7,8 +7,12 @@
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
 export type SpriteId =
 	| "plotEmpty"
-	| "plotGrowing"
-	| "plotReady"
+	| "wheat1"
+	| "wheat2"
+	| "wheat3"
+	| "corn1"
+	| "corn2"
+	| "corn3"
 	| "wheat"
 	| "corn"
 	| "chickenFeed"
@@ -26,7 +30,6 @@ export type SpriteId =
 	| "feedMill"
 	| "bakery"
 	| "dairy"
-	| "lotForSale"
 	| "coins"
 	| "xp"
 	| "barn"
@@ -40,8 +43,12 @@ export type SpriteId =
  */
 export const spriteManifest = {
 	plotEmpty: "plot-empty",
-	plotGrowing: "plot-growing",
-	plotReady: "plot-ready",
+	wheat1: "wheat-1",
+	wheat2: "wheat-2",
+	wheat3: "wheat-3",
+	corn1: "corn-1",
+	corn2: "corn-2",
+	corn3: "corn-3",
 	wheat: "wheat",
 	corn: "corn",
 	chickenFeed: "chicken-feed",
@@ -59,7 +66,6 @@ export const spriteManifest = {
 	feedMill: "feed-mill",
 	bakery: "bakery",
 	dairy: "dairy",
-	lotForSale: "lot-for-sale",
 	coins: "coins",
 	xp: "xp",
 	barn: "barn",
@@ -87,6 +93,11 @@ export function spriteUrl(id: SpriteId): string {
  */
 export function isArtSet(): boolean {
 	return readArtBase() !== "";
+}
+
+/** Whether `id` names a sprite: a crop's stage is looked up by a name built from its id. */
+export function isSpriteId(id: string): id is SpriteId {
+	return Object.hasOwn(spriteManifest, id);
 }
 
 function readArtBase(): string {

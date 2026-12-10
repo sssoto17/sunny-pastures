@@ -1,6 +1,6 @@
 "use client";
 
-import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
+import { Coins, LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
 import {
 	useCallback,
 	useLayoutEffect,
@@ -58,6 +58,8 @@ export { nameLot } from "./lots";
  */
 export interface FarmMapProps {
 	readonly farm: FarmState;
+	/** The store's clock, in ms: what a growing plot's crop stage is read at (#950, decision 6). */
+	readonly now: number;
 	/**
 	 * Wraps a lot's `Button`, so a screen can open its own UI from it (a plot's popover, #601);
 	 * by default the button stands alone.
@@ -97,6 +99,7 @@ const world = findWorld(lots);
 
 export function FarmMap({
 	farm,
+	now,
 	level,
 	onBuy,
 	canAct = true,
@@ -197,6 +200,7 @@ export function FarmMap({
 						key={`${lot.kind}-${String(lot.index)}`}
 						lot={lot}
 						farm={farm}
+						now={now}
 						level={level}
 						onBuy={onBuy}
 						canAct={canAct}
@@ -321,6 +325,7 @@ const artStyle: CSSProperties = {
 interface LotButtonProps {
 	readonly lot: Lot;
 	readonly farm: FarmState;
+	readonly now: number;
 	readonly level: number;
 	readonly onBuy: (action: Action) => void;
 	readonly canAct: boolean;
@@ -340,6 +345,7 @@ function showButton(_lot: Lot, button: ReactElement): ReactNode {
 function LotButton({
 	lot,
 	farm,
+	now,
 	level,
 	onBuy,
 	canAct,
@@ -347,7 +353,7 @@ function LotButton({
 	onFocusVisible,
 	renderLot,
 }: LotButtonProps) {
-	const { name, sprite, isForSale, cue } = describeLot(lot, farm);
+	const { name, sprite, isForSale, price, cue } = describeLot(lot, farm, now);
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
@@ -355,18 +361,26 @@ function LotButton({
 		if (isFocusVisible(event.target)) onFocusVisible(lot);
 	};
 	const { x, y, width, height } = findFootprintBox(lot);
-	const sign = (
+	const button = (
 		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
 			<span style={{ position: "relative", display: "block", width, height }}>
-				<img
-					src={spriteUrl(sprite)}
-					alt={name}
-					draggable={false}
-					// A placeholder keeps a fixed square, as wide as the footprint and centred on it.
-					{...(isArtSet()
-						? { style: artStyle }
-						: { width, height: width, style: { position: "absolute", top: (height - width) / 2 } })}
-				/>
+				{sprite === null ? (
+					<LotOutline name={name} width={width} height={height} />
+				) : (
+					<img
+						src={spriteUrl(sprite)}
+						alt={name}
+						draggable={false}
+						// A placeholder keeps a fixed square, as wide as the footprint and centred on it.
+						{...(isArtSet()
+							? { style: artStyle }
+							: {
+									width,
+									height: width,
+									style: { position: "absolute", top: (height - width) / 2 },
+								})}
+					/>
+				)}
 				<span aria-hidden data-lot-tile="" style={{ ...footprintHitStyle, width, height }} />
 			</span>
 		</SpriteButton>
@@ -384,17 +398,64 @@ function LotButton({
 			}}
 		>
 			{isForSale ? (
-				<LotSale lot={lot} farm={farm} level={level} trigger={sign} onBuy={onBuy} canAct={canAct} />
+				<LotSale
+					lot={lot}
+					farm={farm}
+					level={level}
+					trigger={button}
+					onBuy={onBuy}
+					canAct={canAct}
+				/>
 			) : (
-				renderLot(lot, sign)
+				renderLot(lot, button)
 			)}
-			{cue !== null && (
+			{(cue !== null || price !== null) && (
 				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
-				// Never Colour Alone).
-				<span className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]">
-					<Badge tone="attention">{cue}</Badge>
+				// Never Colour Alone). A lot for sale's shows a coin and its price, which its name says;
+				// it's neutral, since a price waits on nothing (#950, decision 8).
+				<span
+					aria-hidden={cue === null}
+					className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]"
+				>
+					<Badge tone={cue === null ? "neutral" : "attention"}>
+						{cue ?? (
+							<span className="inline-flex items-center gap-1">
+								<Coins aria-hidden className="size-3.5" />
+								{price?.toLocaleString("en")}
+							</span>
+						)}
+					</Badge>
 				</span>
 			)}
 		</div>
+	);
+}
+
+interface LotOutlineProps {
+	readonly name: string;
+	readonly width: number;
+	readonly height: number;
+}
+
+/** A lot for sale (#950, decision 8): no sprite, only its footprint's diamond, dashed, and its name. */
+function LotOutline({ name, width, height }: LotOutlineProps) {
+	const points = [
+		[width / 2, 1],
+		[width - 1, height / 2],
+		[width / 2, height - 1],
+		[1, height / 2],
+	].join(" ");
+	return (
+		<>
+			<svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
+				<polygon
+					points={points}
+					className="fill-none stroke-scene-soil"
+					strokeWidth={2}
+					strokeDasharray="8 6"
+				/>
+			</svg>
+			<span className="sr-only">{name}</span>
+		</>
 	);
 }

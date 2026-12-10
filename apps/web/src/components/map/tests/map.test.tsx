@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function renderMap(state = farm) {
-	render(<FarmMap farm={state} level={1} onBuy={vi.fn()} onOpen={vi.fn()} />);
+	render(<FarmMap farm={state} now={state.time} level={1} onBuy={vi.fn()} onOpen={vi.fn()} />);
 	return screen.getByRole("group", { name: "Farm map" });
 }
 
@@ -59,7 +59,9 @@ describe("FarmMap lots", () => {
 	it("puts every lot in the Tab order, each with an accessible name", async () => {
 		renderMap();
 
-		const buttons = screen.getAllByRole("button").filter((b) => b.querySelector("img") !== null);
+		const buttons = screen
+			.getAllByRole("button")
+			.filter((b) => b.querySelector("[data-lot-tile]") !== null);
 		expect(buttons).toHaveLength(lots.length);
 
 		await userEvent.tab();
@@ -67,7 +69,7 @@ describe("FarmMap lots", () => {
 		await userEvent.tab();
 		expect(document.activeElement).toBe(buttons[0]);
 		for (const button of buttons) {
-			expect(button.querySelector("img")?.getAttribute("alt")).toMatch(/\S/);
+			expect(button.querySelector("img")?.getAttribute("alt") ?? button.textContent).toMatch(/\S/);
 		}
 	});
 
@@ -78,8 +80,24 @@ describe("FarmMap lots", () => {
 
 		expect(screen.getByRole("button", { name: "Plot 3: wheat, growing" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Plot 1: empty" })).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Chicken pen: for sale" })).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Bakery: for sale" })).toBeTruthy();
+		const { price } = currentContent.pens[0];
+		expect(
+			screen.getByRole("button", { name: `Chicken pen: for sale, ${String(price)} coins` }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Bakery: for sale/ })).toBeTruthy();
+	});
+
+	it("draws a lot for sale as its footprint's dashed outline, with a coin and its price (#950)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] });
+
+		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		expect(bakery.querySelector("img")).toBeNull();
+		const outline = bakery.querySelector("polygon");
+		expect(outline?.getAttribute("class")).toContain("stroke-scene-soil");
+		expect(outline?.getAttribute("stroke-dasharray")).toMatch(/\d/);
+		const badge = bakery.parentElement?.querySelector("[data-tone]");
+		expect(badge?.textContent).toBe(currentContent.facilities[1].price.toLocaleString("en"));
+		expect(badge?.querySelector("svg")).not.toBeNull();
 	});
 
 	it("draws a placeholder in a fixed box as wide as the footprint, centred on it", () => {
@@ -216,7 +234,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: "Bakery: for sale" });
+		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
 		answerFocusVisible(lot, () => true);
 
 		act(() => {
@@ -230,7 +248,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: "Bakery: for sale" });
+		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
 		answerFocusVisible(lot, () => {
 			throw new SyntaxError("':focus-visible' is not a valid selector");
 		});

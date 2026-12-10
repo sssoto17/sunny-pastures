@@ -31,7 +31,7 @@ interface Hittable {
 }
 
 function renderMap(onOpen = vi.fn()) {
-	render(<FarmMap farm={farm} level={1} onBuy={vi.fn()} onOpen={onOpen} />);
+	render(<FarmMap farm={farm} now={farm.time} level={1} onBuy={vi.fn()} onOpen={onOpen} />);
 	const map = screen.getByRole("group", { name: "Farm map" });
 	return { map, onOpen };
 }

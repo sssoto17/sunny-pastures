@@ -3,6 +3,8 @@ import { currentContent, type FarmState } from "@sunny-pastures/sim";
 import type { SpriteId } from "@/client/sprites";
 
 import { nameGood } from "../orderBoard";
+import { findPlotSprite } from "./crops";
+import { findOffer } from "./sale";
 import type { Rect } from "./world";
 
 // The lots (GLOSSARY.md, "Lot"): the fixed places on the farm map, in isometric coordinates. A lot
@@ -122,9 +124,12 @@ export function mapCenter(): { x: number; y: number } {
 
 export interface LotLook {
 	readonly name: string;
-	readonly sprite: SpriteId;
-	/** True while the lot shows the "For sale" sign: nothing is bought on it yet. */
+	/** What stands on the lot; null while it is for sale, which shows only its outline (#950). */
+	readonly sprite: SpriteId | null;
+	/** True while nothing is bought on the lot yet. */
 	readonly isForSale: boolean;
+	/** The lot's price in coins while it is for sale and can be bought; else null. */
+	readonly price: number | null;
 	/**
 	 * What waits to be collected on the lot, as a short phrase ("ready", "2 eggs waiting"), or null
 	 * when nothing does. It is in `name` and is the text of the lot's attention cue (#608).
@@ -133,11 +138,12 @@ export interface LotLook {
 }
 
 /**
- * What a lot shows and is called, from the farm: the accessible name, the sprite and the attention
- * cue. A ready plot, a finished job and waiting eggs are the cues (ADR-0010, "attention cues").
+ * What a lot shows and is called, from the farm at `now` (ms, the store's clock): the accessible
+ * name, the sprite and the attention cue. A ready plot, a finished job and waiting eggs are the
+ * cues (ADR-0010, "attention cues").
  */
-export function describeLot(lot: Lot, farm: FarmState): LotLook {
-	if (lot.kind === "plot") return describePlot(lot, farm);
+export function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
+	if (lot.kind === "plot") return describePlot(lot, farm, now);
 
 	// An unbought pen or facility is `null` in the farm, one entry per content item (ADR-0003).
 	const entry = (lot.kind === "pen" ? farm.pens : farm.facilities)[lot.index] ?? null;
@@ -145,7 +151,7 @@ export function describeLot(lot: Lot, farm: FarmState): LotLook {
 
 	const cue = describeCue(lot, farm);
 	const name = cue === null ? lot.label : `${lot.label}: ${cue}`;
-	return { name, sprite: lot.sprite, isForSale: false, cue };
+	return { name, sprite: lot.sprite, isForSale: false, price: null, cue };
 }
 
 function describeCue(lot: Lot, farm: FarmState): string | null {
@@ -161,18 +167,21 @@ function describeCue(lot: Lot, farm: FarmState): string | null {
 	return done.length === 0 ? null : `${String(done.length)} ready`;
 }
 
+/** A lot for sale is named with its price, which its badge shows beside a coin (#950, decision 8). */
 function forSale(lot: Lot): LotLook {
-	return { name: `${lot.label}: for sale`, sprite: "lotForSale", isForSale: true, cue: null };
+	const price = findOffer(lot)?.price ?? null;
+	const name = `${lot.label}: for sale${price === null ? "" : `, ${String(price)} coins`}`;
+	return { name, sprite: null, isForSale: true, price, cue: null };
 }
 
-function describePlot(lot: Lot, farm: FarmState): LotLook {
+function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
 	const plot = farm.plots[lot.index];
 	if (plot === undefined) return forSale(lot);
-	if (plot.status === "empty") {
-		return { name: `${lot.label}: empty`, sprite: "plotEmpty", isForSale: false, cue: null };
-	}
 
-	const sprite = plot.status === "ready" ? "plotReady" : "plotGrowing";
+	const sprite = findPlotSprite(plot, now, currentContent);
+	const look = { sprite, isForSale: false, price: null };
+	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, cue: null };
+
 	const cue = plot.status === "ready" ? "ready" : null;
-	return { name: `${lot.label}: ${plot.crop}, ${plot.status}`, sprite, isForSale: false, cue };
+	return { ...look, name: `${lot.label}: ${plot.crop}, ${plot.status}`, cue };
 }
