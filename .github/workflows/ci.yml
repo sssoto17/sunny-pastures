@@ -13,6 +13,13 @@
 # merge, so a skipped check there hides nothing) and the run comes from `ready_for_review`. The
 # `gate` job reads the PR's live draft state, never the payload's; on `push` to main it reads
 # nothing, and every job runs.
+# A PR into `release` (#984; ADR-0002, "Release gate", D7.2): the release PR (`main` into `release`)
+# or a cherry-pick fix. It is never a stacked part (`ci / stack` says top=true at once), so every
+# job runs once it is ready; lint, test, acceptance and ui diff from `origin/release`, the PR's own
+# base, so they judge the whole release range (`guard / floor` keeps its base: the floor guard reads
+# an edit to its own job as a weakened bar); and `ci / acceptance`, `ci / ui` and `ci / test`'s `db`
+# project never skip on paths, as on a push to main. The jobs tell it by `github.base_ref` (the
+# runner's GITHUB_BASE_REF), the PR's live base; the branch name is fixed, as `main` is.
 name: ci
 
 on:
@@ -146,10 +153,12 @@ jobs:
     timeout-minutes: 10
     env:
       # What changed: since the stack's base for a PR (every part below the top included; the
-      # default branch while GitHub hasn't linked the stack yet), since the commit before a push.
+      # default branch while GitHub hasn't linked the stack yet), since `release` for a PR into it,
+      # since the commit before a push.
       SINCE: >-
         ${{ github.event_name == 'push' && github.event.before || format('origin/{0}',
-        github.event.pull_request.stack.base.ref || github.event.repository.default_branch) }}
+        github.event.pull_request.stack.base.ref || (github.base_ref == 'release' && 'release') ||
+        github.event.repository.default_branch) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,10 +195,12 @@ jobs:
       # CONSTRAINTS.md, Stages: CI runs larger property runs. Local runs leave it unset (100).
       SIM_PROPERTY_RUNS: '1000'
       # What changed: since the stack's base for a PR (every part below the top included; the
-      # default branch while GitHub hasn't linked the stack yet), since the commit before a push.
+      # default branch while GitHub hasn't linked the stack yet), since `release` for a PR into it,
+      # since the commit before a push.
       SINCE: >-
         ${{ github.event_name == 'push' && github.event.before || format('origin/{0}',
-        github.event.pull_request.stack.base.ref || github.event.repository.default_branch) }}
+        github.event.pull_request.stack.base.ref || (github.base_ref == 'release' && 'release') ||
+        github.event.repository.default_branch) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -201,7 +212,7 @@ jobs:
       # or supabase/, or what runs the `db` tests: the stack action or vitest.config.mts (admin,
       # 21 Nov, #439 review). Every push to main starts it, so main runs every project and the full
       # coverage gate, ratchet included (admin, 19 Nov), and a drop merged without the stack turns
-      # main red.
+      # main red. Every PR into release starts it too (#984, D7.2): the release runs every project.
       # Without the stack only the `unit` and `ui` projects run (`ui` needs no stack; #594), and the
       # gate skips the whole-project ratchet, since the untested store files would read 0% (as
       # `check:task` does). The changed-line floors apply either way.
@@ -212,6 +223,9 @@ jobs:
           if [[ $GITHUB_EVENT_NAME == push ]]; then
             stack=true
             why="a push to main always starts the stack"
+          elif [[ ${GITHUB_BASE_REF:-} == release ]]; then
+            stack=true
+            why="a PR into release always starts the stack, as a push to main does (ADR-0002, \"Release gate\", D7.2)"
           else
             # A base git can't read fails the step: only an empty list means nothing was touched.
             changed=$(git diff --name-only "$SINCE...HEAD" -- apps/web/src/server supabase \
@@ -270,10 +284,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      # Since the stack's base, as `ci / test` diffs, so a top part covers every part below it.
+      # Since the stack's base, as `ci / test` diffs, so a top part covers every part below it, or
+      # since `release` for a PR into it.
       SINCE: >-
         ${{ github.event_name == 'push' && github.event.before || format('origin/{0}',
-        github.event.pull_request.stack.base.ref || github.event.repository.default_branch) }}
+        github.event.pull_request.stack.base.ref || (github.base_ref == 'release' && 'release') ||
+        github.event.repository.default_branch) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -281,13 +297,16 @@ jobs:
           fetch-depth: 0 # the path filter diffs against the base
       # The app's code, its schema, the tests, the dependencies, the root build config, and what
       # runs this job. Every push to main runs the tests, so main always shows the suite on what
-      # landed.
+      # landed, and so does every PR into release (D7.2), whatever its range touches.
       - name: Choose whether to run
         id: paths
         run: |
           if [[ $GITHUB_EVENT_NAME == push ]]; then
             run=true
             why="a push to main always runs the acceptance tests"
+          elif [[ ${GITHUB_BASE_REF:-} == release ]]; then
+            run=true
+            why="a PR into release always runs the acceptance tests (ADR-0002, \"Release gate\", D7.2)"
           else
             # A base git can't read fails the step: only an empty list means nothing was touched.
             changed=$(git diff --name-only "$SINCE...HEAD" -- apps packages supabase \
@@ -336,10 +355,12 @@ jobs:
     permissions:
       contents: read
     env:
-      # Since the stack's base, as `ci / acceptance` diffs, so a top part covers every part below it.
+      # Since the stack's base, as `ci / acceptance` diffs, so a top part covers every part below it,
+      # or since `release` for a PR into it.
       SINCE: >-
         ${{ github.event_name == 'push' && github.event.before || format('origin/{0}',
-        github.event.pull_request.stack.base.ref || github.event.repository.default_branch) }}
+        github.event.pull_request.stack.base.ref || (github.base_ref == 'release' && 'release') ||
+        github.event.repository.default_branch) }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -352,6 +373,9 @@ jobs:
           if [[ $GITHUB_EVENT_NAME == push ]]; then
             run=true
             why="a push to main always runs the browser tests"
+          elif [[ ${GITHUB_BASE_REF:-} == release ]]; then
+            run=true
+            why="a PR into release always runs the browser tests (ADR-0002, \"Release gate\", D7.2)"
           else
             # A base git can't read fails the step: only an empty list means nothing was touched.
             changed=$(git diff --name-only "$SINCE...HEAD" -- apps packages supabase \

@@ -3738,3 +3738,72 @@ No bypass actors: the API returns `current_user_can_bypass: "never"` for the adm
 `GET …/rules/branches/main` lists `required_status_checks` from ruleset 26816327 and the other three
 rules from 26810726. `do_not_enforce_on_create: false` is GitHub's default. Later required checks
 are added to this ruleset, not to `main`.
+
+**Added 10 Dec 2026, #984: ruleset `release`** (the release gate, decided by the admin on 10 Dec;
+area 2, "Release gate"). It protects the branch Vercel deploys as production: no deletion, no force
+push, a PR with one approval that a new push dismisses, merged with a merge commit only (never a
+squash, so the next release's range is `release..main`), and the required checks of `main checks`
+without `guard / stack-base` and `guard / code-owned`, plus `ci / ui`. No bypass actor, so the
+admin's account merges a release through the PR too. It is created with the same call as the other
+rulesets here (`gh api … rulesets --input ruleset-release.json`) and read back afterwards, as
+`main checks` was. `require_code_owner_review` and `required_review_thread_resolution` are on,
+stricter than `main`'s ruleset (both off when read on 10 Dec): the admin, the only code owner,
+approves every release anyway. The admin's decision named neither, so #984 asks.
+
+`ruleset-release.json`:
+
+```json
+{
+	"name": "release",
+	"target": "branch",
+	"enforcement": "active",
+	"conditions": { "ref_name": { "include": ["refs/heads/release"], "exclude": [] } },
+	"bypass_actors": [],
+	"rules": [
+		{ "type": "deletion" },
+		{ "type": "non_fast_forward" },
+		{
+			"type": "pull_request",
+			"parameters": {
+				"required_approving_review_count": 1,
+				"dismiss_stale_reviews_on_push": true,
+				"require_code_owner_review": true,
+				"require_last_push_approval": false,
+				"required_review_thread_resolution": true,
+				"allowed_merge_methods": ["merge"]
+			}
+		},
+		{
+			"type": "required_status_checks",
+			"parameters": {
+				"strict_required_status_checks_policy": false,
+				"do_not_enforce_on_create": false,
+				"required_status_checks": [
+					{ "context": "ci / typecheck", "integration_id": 15368 },
+					{ "context": "ci / lint", "integration_id": 15368 },
+					{ "context": "ci / test", "integration_id": 15368 },
+					{ "context": "ci / boundaries", "integration_id": 15368 },
+					{ "context": "ci / bench", "integration_id": 15368 },
+					{ "context": "ci / determinism", "integration_id": 15368 },
+					{ "context": "ci / acceptance", "integration_id": 15368 },
+					{ "context": "ci / ui", "integration_id": 15368 },
+					{ "context": "ci / scripts", "integration_id": 15368 },
+					{ "context": "ci / audit", "integration_id": 15368 },
+					{ "context": "guard / floor", "integration_id": 15368 },
+					{ "context": "guard / pr-body", "integration_id": 15368 },
+					{ "context": "guard / acceptance", "integration_id": 15368 },
+					{ "context": "guard / secrets", "integration_id": 15368 },
+					{ "context": "guard / code-scan", "integration_id": 15368 }
+				]
+			}
+		}
+	]
+}
+```
+
+The 15 checks are the 16 that `main checks` (ruleset 26816327) required when read on 10 Dec, minus
+`guard / stack-base` (a release PR is never a stacked part; its job still runs and passes it) and
+`guard / code-owned` (the release review is the admin's, so it holds nothing per PR), plus
+`ci / ui`, which `main checks` doesn't require yet. Each runs on a PR into `release`: `ci.yml`,
+`security.yml`, `pr-body.yml` and `acceptance-guard.yml` take `pull_request` on every base. A check
+added to `main checks` later is added here too, unless it is one of those two.
