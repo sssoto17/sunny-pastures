@@ -915,7 +915,7 @@ describe("post-review.sh", () => {
 			expect(stacked.calls).toBe("");
 		});
 
-		// #987: the full run then only turns auto-merge off, so the post job must reach it.
+		// #987: a PR into release is never refused for its hand-off: the full run only turns auto-merge off.
 		it("passes a PR into release, whatever its verdict, without a call", () => {
 			const r = check("not a verdict", { BASE: "release" });
 			expect(r.code).toBe(0);

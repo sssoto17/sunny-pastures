@@ -257,15 +257,15 @@ escalated=false
 # a failed comment only warns, as the escalation comment does.
 release_review=none
 if [[ -n $release_rows ]]; then
-  key() { tr ',' '\n' | sed 's/^ *//; s/ *$//' | sort | paste -sd, -; }
-  want=$(key <<<"$release_rows")
+  rowset() { tr ',' '\n' | sed 's/^ *//; s/ *$//' | sort | paste -sd, -; }
+  want=$(rowset <<<"$release_rows")
   earlier=$(gh api --paginate "$r/issues/$PR/comments?per_page=100" 2>/dev/null | jq -r --arg u "${BOT}[bot]" '
     .[] | select((.user.login // "") == $u) | (.body // "") | split("\n")[0]
     | select(startswith("release-review: ")) | ltrimstr("release-review: ")') ||
     echo "::warning::its earlier release-review comments couldn't be read: posting"
   seen=false
   while IFS= read -r line; do
-    [[ -z $line || $(key <<<"$line") != "$want" ]] || seen=true
+    [[ -z $line || $(rowset <<<"$line") != "$want" ]] || seen=true
   done <<<"${earlier-}"
   if [[ $seen == true ]]; then
     release_review=repeat
