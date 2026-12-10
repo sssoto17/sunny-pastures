@@ -9,7 +9,8 @@ report. When a pointer here and the rule's home disagree, the home wins.
 ## Inputs
 
 - The PR number and its head SHA, read with `gh pr view <N> --json headRefOid,baseRefName`. Review
-  that SHA. If the head moves while you work, say so in the report.
+  that SHA. If the head moves while you work, say so in the report. A PR whose base is `release` is
+  a release PR: review it in release mode (Review kinds).
 - The linked issue's acceptance criteria (`Closes #N` or `Part of #N` in the PR body).
 - The brief's path, when the work had one.
 - The rules the diff touches (Always check, below).
@@ -82,12 +83,18 @@ Each item names where its rule lives. Read the rule there.
    assertion, run count or seed, or an added retry is a weakened bar even where the guard can't see
    it.
 4. **The split size** (`CONSTRAINTS.md`, "Split size": the cap and what counts toward it).
-5. **`review:admin`** is on the PR when any row of `CONSTRAINTS.md`, "Escalation criteria" applies.
-   Code-owned paths are those in `.github/CODEOWNERS`. The CI reviewer App never makes a missing
-   label a finding: it names the rows in its verdict's `escalation_rows`, and `post-review.sh` adds
-   the label and a plain `escalated: <rows>` comment, then reviews the code alone (#566). That
-   computed escalation is the record of which rows a PR meets; the PR body carries no hand-written
-   Review line (#570). Other reviewers report a missing label as Required.
+5. **`review:admin`** is on the PR when a row of `CONSTRAINTS.md`, "Escalation criteria" that is
+   held per PR applies: Code-owned path or Not converging. Code-owned paths are those in
+   `.github/CODEOWNERS`. The CI reviewer App never makes a missing label a finding: it names the
+   rows in its verdict's `escalation_rows`, and `post-review.sh` adds the label and a plain
+   `escalated: <rows>` comment, then reviews the code alone (#566). That computed escalation is the
+   record of which rows a PR meets; the PR body carries no hand-written Review line (#570). Other
+   reviewers report a missing label as Required. **A release-checklist row** (a row not held per PR:
+   Feature slice, Interface change, Security-sensitive code, Content change, PR doesn't match its
+   issue, No linked issue) is reported as `release-review: <rows>`, never as a hold: no label, no
+   finding and no Request changes for it. The CI reviewer App posts that line as one plain PR
+   comment, and other reviewers put it in their report under the verdict (Report); the release PR
+   collects them (ADR-0002, area 2, "Release gate", decisions 6 and 7).
 6. **Code style** for TypeScript in `packages/` and `apps/`: `docs/agents/code-style.md`.
 7. **Decisions**: the ADRs in `docs/adr/` that cover the touched area, and the requirement IDs in
    `docs/requirements/spec.md` the issue names.
@@ -109,7 +116,8 @@ Every finding gets one severity and one status.
 
 - **Required**: the PR shouldn't merge until it's fixed. A criterion not met; a rule from Always
   check broken; a bug that changes behaviour; a test that wouldn't catch the bug it exists for; a
-  missing `review:admin` (never from the CI reviewer App: Always check 5); a secret.
+  missing `review:admin` on a held row (never from the CI reviewer App, and never for a
+  release-checklist row: Always check 5); a secret.
 - **Optional**: worth doing, but the PR is correct without it. A clearer design, an edge case the
   criteria don't name, a follow-up issue. A finding whose only fix is an edit to the PR body, such
   as a body that contradicts the diff, is Optional for every reviewer, never Required: a body edit
@@ -166,6 +174,16 @@ code-owned and carry `review:admin`, so the admin reviews them, by this checklis
   where `gh pr view` can't reach GraphQL. A part based on another part outside a native stack is a
   Required finding (`guard / stack-base` fails it too). `ci / typecheck`, `ci / lint` and
   `ci / test` run on the top part only, so item 2 reads them there.
+- **Release mode**: the input is a release PR, base `release` and head `main` (ADR-0002, area 2,
+  "Release gate", decision 7). Read it per PR first: list the range with
+  `git log --oneline origin/release..origin/main` and review each PR in it, with its issue and its
+  `release-review:` comment. Then read the combined diff (`git diff origin/release...origin/main`)
+  against the six release-checklist rows of `CONSTRAINTS.md`, "Escalation criteria", and the
+  migrations row under "Checked by review" (expand/contract). Give one verdict, in the Report
+  format, for the release PR; each finding names the PR in the range it comes from. Never ask for a
+  split: the range is past the split size by design, so Always check 4 doesn't apply. Always check 1
+  reads each PR's issue, and the release PR body's checklist lists the rows to cover. The CI
+  reviewer App skips release PRs; the coordinator dispatches a fresh-context reviewer.
 - **Self-review**: a lane reviewing its own work when `/implement` reaches `code-review`, before the
   PR exists. Its inputs are the branch diff against `origin/main`, the issue and the brief; Always
   check items 2 and 9 wait for the PR. The lane edits its own branch, so Read-only doesn't apply.
@@ -174,7 +192,8 @@ code-owned and carry `review:admin`, so the admin reviews them, by this checklis
 ## Report
 
 ```
-<merge | merge after fixes | don't merge>: PR #<N> at <short SHA>, <full | delta <old>..<new> | part k of n>
+<merge | merge after fixes | don't merge>: PR #<N> at <short SHA>, <full | delta <old>..<new> | part k of n | release>
+release-review: <the release-checklist rows the PR meets, or none>
 
 Findings
 1. [Required, confirmed] <what>. Evidence: <file:line, command and result>. Fix: <what to change>.

@@ -1,5 +1,6 @@
-# Code-owned paths (ADR-0002, area 2): a PR that touches any of these needs the admin's approval,
-# because the main ruleset requires code-owner review. Tuned with CONSTRAINTS.md (#34).
+# Code-owned paths, the control paths (ADR-0002, area 2, "Release gate", decisions 2 and 3): a PR
+# that touches any of these is held by `guard / code-owned` until the admin signs it off. Everything
+# else waits for the release review. Tuned with CONSTRAINTS.md (#34).
 # Only @sssoto17 is a code owner; never add a bot or an app.
 /tests/acceptance/      @sssoto17
 /.github/               @sssoto17
@@ -10,30 +11,14 @@
 /CLAUDE.md              @sssoto17
 /CONSTRAINTS.md         @sssoto17
 /REVIEW.md              @sssoto17
-/docs/adr/              @sssoto17
-/docs/requirements/     @sssoto17
-/docs/agents/           @sssoto17
-/docs/diagrams/workflow.md @sssoto17
-/skills-lock.json       @sssoto17
-.gitattributes          @sssoto17
 **/package.json         @sssoto17
-/vercel.json            @sssoto17
 /pnpm-workspace.yaml    @sssoto17
 /pnpm-lock.yaml         @sssoto17
-/supabase/config.toml   @sssoto17
-/supabase/migrations/   @sssoto17
 # The determinism gate (#48): its expected state hash (a change to it is a change to what the rules
 # do), the recording it replays (determinismScript.json), and the runner that decides what each
 # process checks. recordScript.ts only makes recordings, which land in the owned JSON.
 /packages/sim/src/sim/tests/determinismScript.* @sssoto17
 /packages/sim/src/sim/tests/playScript.ts @sssoto17
-# Drizzle (#372): the schema the migrations are generated from (its RLS included), the client,
-# drizzle-kit's config and the drift check. db/ holds the global setup of the tests that run
-# against the stack too (db/tests/stackSetup.ts, #382), and their `db` project is in vitest.config.*.
-/apps/web/src/server/store/schema.ts @sssoto17
-/apps/web/src/server/db/ @sssoto17
-/apps/web/drizzle.config.json @sssoto17
-/supabase/drift.sh      @sssoto17
 
 # Configs that can weaken a check (CONSTRAINTS.md, "Guarding the bar"), in any directory.
 eslint.config.*         @sssoto17
