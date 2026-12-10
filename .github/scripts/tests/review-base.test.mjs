@@ -146,6 +146,15 @@ describe("review.yml's gather on a stacked part (#473)", () => {
 		expect(g.out("run")).toBe("true");
 	});
 
+	// #987: the release PR (main into release) is never a stacked part and never reviewed here.
+	it("skips a PR into release before the diff, the threads and Claude", () => {
+		const g = gather({ base: "release", ref: tipOf("release") });
+		expect(g.code, g.log).toBe(0);
+		expect(g.out("run")).toBe("false");
+		expect(g.log).toContain("GATE skip: release");
+		expect(g.calls.some((c) => /vnd\.github\.diff|graphql|pulls\/7\/files/.test(c))).toBe(false);
+	});
+
 	// The part below merged and GitHub moved the PR to main after the event: the action would
 	// restore config from the event's base, the old part's branch.
 	it.each([

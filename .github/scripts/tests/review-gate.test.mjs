@@ -322,6 +322,38 @@ describe("review-gate.sh", () => {
 		});
 	});
 
+	// #987 (ADR-0002, "Release gate", D7.3): a PR into `release` is the admin's release review,
+	// run by a reviewer the coordinator dispatches. This App never reviews it, so nothing is
+	// approved and nothing turns auto-merge on, whatever the event, stack or label.
+	describe("a PR based on release (#987)", () => {
+		it.each(["opened", "synchronize", "reopened", "ready_for_review"])(
+			"skips a %s run before anything else is read",
+			(action) => {
+				const g = gate(action, [], { base: "release" });
+				expect(g.code).toBe(0);
+				expect(g.run).toBe("false");
+				expect(g.out).toContain("GATE skip: release: the release review is the admin's");
+			},
+		);
+
+		it("skips it even as a native stack's part, labelled after an approval", () => {
+			const g = gate("labeled", [review("APPROVED")], {
+				...ADMIN,
+				base: "release",
+				stack: { number: 9, position: 1, size: 2, base: { ref: "release" } },
+				baseFiles: [],
+			});
+			expect(g.run).toBe("false");
+			expect(g.out).toContain("GATE skip: release");
+		});
+
+		it("still reviews a branch whose name only starts with release", () => {
+			expect(gate("synchronize", [], { ...PART2, base: "release-notes", baseFiles: [] }).run).toBe(
+				"true",
+			);
+		});
+	});
+
 	// #473: claude-code-action restores config from the event's pull_request.base.ref, the gate
 	// and post-review.sh read the live base. A PR retargeted in between (the part below merged and
 	// GitHub moved it to main) must never run with config from the old base.

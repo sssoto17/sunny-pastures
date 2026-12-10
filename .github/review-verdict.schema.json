@@ -23,7 +23,7 @@
 		},
 		"escalation_rows": {
 			"type": "array",
-			"description": "Names of the CONSTRAINTS.md escalation rows the PR meets; empty when none",
+			"description": "Names of the CONSTRAINTS.md escalation rows the PR meets, each spelled as the table names it; empty when none. The workflow holds Code-owned path, Not converging and any other reason, and names the six release-checklist rows in a release-review: comment (#987)",
 			"items": { "type": "string", "minLength": 1, "pattern": "\\S" }
 		},
 		"resolve_threads": {

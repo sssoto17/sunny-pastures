@@ -36,11 +36,12 @@ and skip any step of the skill that needs running code or tools you don't have.
    gate the merge whatever you say, and they may still be running.
 2. Read each changed file's context on `main` where the diff alone isn't enough. Lines the PR adds
    exist only in `diff.patch`.
-3. Check every row of `CONSTRAINTS.md`, "Escalation criteria", against the PR. Code-owned paths are
-   the patterns in `.github/CODEOWNERS`. Not converging: count your own earlier reviews in
-   `reviews.json` with state `CHANGES_REQUESTED`. Then apply "Split size" as that file says: on a PR
-   that meets no row and is over the cap, give one Required finding with line 0 that asks for a
-   split and suggests where to cut, and review nothing else.
+3. Check every row of `CONSTRAINTS.md`, "Escalation criteria", against the PR, as `main`'s copy
+   defines them. Code-owned paths are the patterns in `.github/CODEOWNERS`. Not converging: count
+   your own earlier reviews in `reviews.json` with state `CHANGES_REQUESTED`. Then apply "Split
+   size" as that file says: on a PR that meets no held row (below) and is over the cap, give one
+   Required finding with line 0 that asks for a split and suggests where to cut, and review nothing
+   else.
 4. On a re-review, look at your own earlier finding threads in `threads.json` (author
    `sunny-reviewer`, first line not starting with `escalated:`). List the `id` of each one this head
    fixes in `resolve_threads`. Leave out a thread you still consider open; repeat it as a finding
@@ -65,16 +66,30 @@ Return the structured output, nothing else:
   when it can't (#655).
 - `summary`: REVIEW.md's report, with the verdict first. Optional and Nit findings go here, never in
   `findings`. Name the escalation rows you found, if any.
-- `escalation_rows`: the row names from `CONSTRAINTS.md` that apply (for example `Code-owned path`,
-  `Interface change`), plus any reason of your own judgement, in a few words. Empty when none
-  applies.
+- `escalation_rows`: every row name from `CONSTRAINTS.md` that applies, spelled exactly as its table
+  names it (for example `Code-owned path`, `Interface change`), plus any reason of your own
+  judgement, in a few words. Empty when none applies. Write a row's name alone, with nothing added
+  to it: put the detail in `summary`. The workflow sorts the list in two (#987; ADR-0002, "Release
+  gate"):
+  - **held rows:** `Code-owned path`, `Not converging` and any reason of your own. The workflow adds
+    `review:admin` and an `escalated:` comment, and the PR waits for the admin;
+  - **release-checklist rows:** `Feature slice`, `Interface change`, `Security-sensitive code`,
+    `Content change`, `PR doesn't match its issue` and `No linked issue`. The workflow names them in
+    one plain `release-review:` comment, which the release PR collects for the admin's release
+    review. They hold nothing: no label, and the PR merges on your approval.
+
+  A name the workflow doesn't recognise as one of the six counts as held, so a release row with
+  words added to it holds the PR.
+
 - `resolve_threads`: as in step 4.
 
 The workflow, not you, turns this into GitHub writes. It also works out the Code-owned path and
 Content change rows from the changed paths and adds them to yours, so name them when they apply but
-don't rely on leaving them out. An escalation is never a finding (#566): a missing `review:admin` is
-not a Required finding from you, whatever REVIEW.md says for other reviewers. Put the rows in
-`escalation_rows`; the workflow adds the label and a plain comment naming them. It approves when
-`findings` holds nothing but `PR body` findings and none of your earlier finding threads is still
-open, escalated or not: your approval says the code review passed, never that the admin agreed.
-`guard / code-owned` holds a PR that carries `review:admin` until the admin signs off.
+don't rely on leaving them out. An escalation is never a finding (#566), nor is a release-checklist
+row: a missing `review:admin` or `release-review:` comment is not a Required finding from you,
+whatever REVIEW.md says for other reviewers. Put the rows in `escalation_rows`; the workflow adds
+the label or the comment that names them. A PR whose base is `release` never reaches you: the
+release review is the admin's (D7.3). It approves when `findings` holds nothing but `PR body`
+findings and none of your earlier finding threads is still open, escalated or not: your approval
+says the code review passed, never that the admin agreed. `guard / code-owned` holds a PR that
+carries `review:admin` until the admin signs off.

@@ -5,10 +5,14 @@
 # of its earlier finding threads is still open, whoever opened the PR, escalated or not. The admin's
 # gate is `guard / code-owned` plus review:admin, never a withheld approval ("Solo-admin approvals",
 # #495). A finding about the PR body alone (path `PR body`) is never Required (#825). Escalation
-# is a label: when a row of CONSTRAINTS.md "Escalation criteria" applies and the PR doesn't carry
-# review:admin, it adds the label, then one plain PR comment `escalated: <rows>`,
-# before it posts any review. No review thread, no finding and no withheld approval for a missed
-# row, and its escalation threads from before #566 are neither memory nor reopened. After an
+# is a label for the held rows only (#987; ADR-0002, "Release gate", D6): Code-owned path, Not
+# converging and any reason of its own. When one applies and the PR doesn't carry review:admin, it
+# adds the label, then one plain PR comment `escalated: <rows>`, before it posts any review. The
+# six release-checklist rows get one plain comment `release-review: <rows>` instead, once per
+# distinct set of rows, which the release PR collects: no label and no hold. No review thread, no
+# finding and no withheld approval for a missed row of either kind, and its escalation threads
+# from before #566 are neither memory nor reopened. A PR into `release` gets nothing from it but
+# auto-merge turned off: the release review is the admin's (D7.3). After an
 # approval it turns on auto-merge (squash) for the reviewed head, and when it doesn't approve it
 # turns off auto-merge that is on (ADR-0002 area 2, flow step 3); on the run that added the label it
 # leaves auto-merge off too, since `guard / code-owned` hasn't read the label yet. It never merges:
@@ -40,6 +44,43 @@ set -euo pipefail
 if [[ ! ${HEAD-} =~ ^[0-9a-f]{40}$ ]]; then
   echo "::error::the reviewed head isn't a commit SHA: nothing posted"
   exit 1
+fi
+set_auto() { # enable|disable: auto-merge, never a merge. Only GraphQL has it; `gh pr merge
+  # --auto` merges at once when the PR is already mergeable, whatever allow_auto_merge says.
+  if [[ $1 == enable ]]; then
+    gh api graphql --silent -f id="$node" -f head="$HEAD" -f query='mutation($id: ID!, $head: GitObjectID!) {
+      enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $head, mergeMethod: SQUASH}) { clientMutationId } }'
+  else
+    gh api graphql --silent -f id="$node" -f query='mutation($id: ID!) {
+      disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }'
+  fi
+}
+# A PR into `release` is the admin's release review (#987; ADR-0002, "Release gate", D7.3): the
+# release mode of REVIEW.md, run by a reviewer the coordinator dispatches, never this App.
+# review-gate.sh skips it before Claude runs. Should a verdict reach this script anyway, by the
+# hand-off's base or by a PR retargeted to `release` after its review, it posts nothing, approves
+# nothing and turns auto-merge off: a release merges as a merge commit, by the admin, never a
+# squash. Nothing of the verdict is read, so a malformed one doesn't stop the turn-off.
+RELEASE_BRANCH=release
+release_pr() { # node auto_on: the whole run for a PR into release
+  local auto=off
+  node=$1
+  if [[ $2 == true ]] && ! set_auto disable; then
+    auto=stuck
+    echo "::warning::auto-merge is on (release): turn it off by hand (gh pr merge $PR --disable-auto)"
+  fi
+  echo "RESULT event=none base=$RELEASE_BRANCH auto_merge=$auto: the release review is the admin's"
+  exit 0
+}
+if [[ $BASE == "$RELEASE_BRANCH" ]]; then
+  if [[ ${1-} == --check ]]; then
+    echo "CHECK ok: a PR into $RELEASE_BRANCH: nothing is posted, auto-merge goes off"
+    exit 0
+  fi
+  r="repos/$GITHUB_REPOSITORY"
+  now=$(gh api "$r/pulls/$PR" --jq '[.node_id, (.auto_merge != null)] | @tsv')
+  IFS=$'\t' read -r node auto_on <<<"$now"
+  release_pr "$node" "$auto_on"
 fi
 # A stacked part (#404): claude-code-action fetched origin/<base> and restored config from it
 # after gather's gate read the base's files at BASE_SHA; the model's job recorded that commit as
@@ -101,6 +142,8 @@ r="repos/$GITHUB_REPOSITORY" t="$RUNNER_TEMP/threads.json"
 now=$(gh api "$r/pulls/$PR" --jq '[.head.sha, .user.login, .node_id, (.auto_merge != null), .base.ref,
   (if .stack == null then "none" else (.stack.number // "unknown") end)] | @tsv')
 IFS=$'\t' read -r head_now author node auto_on base_ref stack <<<"$now"
+# Retargeted to release after its review: still the admin's, whichever head (#987).
+[[ $base_ref != "$RELEASE_BRANCH" ]] || release_pr "$node" "$auto_on"
 if [[ $head_now != "$HEAD" ]]; then
   echo "the head moved to $head_now: the newer run reviews it"
   exit 0
@@ -115,16 +158,6 @@ comment() { # path body [line]: one review comment on the head, on a line or the
 threads() {
   gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" \
     -F pr="$PR" -f query="$THREADS_QUERY" --jq '.data.repository.pullRequest.reviewThreads.nodes' >"$t"
-}
-set_auto() { # enable|disable: auto-merge, never a merge. Only GraphQL has it; `gh pr merge
-  # --auto` merges at once when the PR is already mergeable, whatever allow_auto_merge says.
-  if [[ $1 == enable ]]; then
-    gh api graphql --silent -f id="$node" -f head="$HEAD" -f query='mutation($id: ID!, $head: GitObjectID!) {
-      enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $head, mergeMethod: SQUASH}) { clientMutationId } }'
-  else
-    gh api graphql --silent -f id="$node" -f query='mutation($id: ID!) {
-      disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }'
-  fi
 }
 # Threads this App started (GraphQL logins carry no [bot]; a deleted user's author is null). An
 # escalation thread (first line `escalated:`) is one it posted before #566: never a finding, and
@@ -163,7 +196,22 @@ path_rows=$(jq -rn --rawfile co "${CODEOWNERS:-.github/CODEOWNERS}" --slurpfile 
   | [$f[0][] | .filename, (.previous_filename // empty)] as $paths
   | (if any($paths[]; . as $p | any($owned[]; . as $r | $p | test($r))) then "Code-owned path" else empty end),
     (if any($paths[]; test("^packages/sim/src/content/") and (test("/tests/") | not)) then "Content change" else empty end)')
-rows=$({ jq -r '.escalation_rows[]' "$v"; printf '%s\n' "$path_rows"; } | awk 'NF && !seen[$0]++' | paste -sd, - | sed 's/,/, /g')
+# Held rows and the release checklist (#987; admin, 10 Dec 2026; ADR-0002, "Release gate", D6).
+# The verdict names every row it finds in one list; this script, not the model, sorts them. A row
+# that is one of the six release-checklist names (case, outer spaces and a curly apostrophe aside)
+# goes to `release-review:`, by its CONSTRAINTS.md name. Every other row is held: Code-owned path,
+# Not converging, and any reason of the bot's own judgement, as a misnamed row is the safe way.
+RELEASE='["Feature slice", "Interface change", "Security-sensitive code", "Content change",
+  "PR doesn'\''t match its issue", "No linked issue"]'
+sorted=$({ jq -r '.escalation_rows[]' "$v"; printf '%s\n' "$path_rows"; } | jq -Rr --argjson rel "$RELEASE" '
+  def key: gsub("\u2019"; "\u0027") | ascii_downcase | gsub("^\\s+|\\s+$"; "");
+  select(test("\\S")) | key as $k | ($rel | map(key) | index($k)) as $i
+  | if $i == null then "held\t" + . else "release\t" + $rel[$i] end')
+list() { # held|release: that kind's rows, once each, comma-separated
+  awk -v kind="$1" '{ k = $0; sub(/\t.*/, "", k); sub(/^[^\t]*\t/, "") } k == kind && !seen[$0]++' <<<"$sorted" |
+    paste -sd, - | sed 's/,/, /g'
+}
+rows=$(list held) release_rows=$(list release)
 # A finding whose path is `PR body` is fixed by a body edit alone, which starts no new review
 # (review.yml has no `edited`), so it never blocks (#825): listed in the body, never a thread.
 body_only='(.path | ascii_downcase | gsub("^\\s+|\\s+$"; "")) == "pr body"'
@@ -201,6 +249,38 @@ if [[ -n $rows && $author == "${FACTORY_APP}[bot]" ]]; then
 fi
 escalated=false
 [[ -z $rows && $labelled != true ]] || escalated=true
+# The release checklist (#987): one plain comment whose first line is `release-review: <rows>`,
+# which the release PR collects (D7.1). No label, no hold, and never a finding or a withheld
+# approval. Once per distinct set of rows: its memory is its own earlier comments only, by this
+# App's login and that first line, never text a PR's author wrote; a set it posted before, in any
+# order, isn't posted again. An unread memory posts anyway (a repeat is harmless, a gap isn't), and
+# a failed comment only warns, as the escalation comment does.
+release_review=none
+if [[ -n $release_rows ]]; then
+  rowset() { tr ',' '\n' | sed 's/^ *//; s/ *$//' | sort | paste -sd, -; }
+  want=$(rowset <<<"$release_rows")
+  earlier=$(gh api --paginate "$r/issues/$PR/comments?per_page=100" 2>/dev/null | jq -r --arg u "${BOT}[bot]" '
+    .[] | select((.user.login // "") == $u) | (.body // "") | split("\n")[0]
+    | select(startswith("release-review: ")) | ltrimstr("release-review: ")') ||
+    echo "::warning::its earlier release-review comments couldn't be read: posting"
+  seen=false
+  while IFS= read -r line; do
+    [[ -z $line || $(rowset <<<"$line") != "$want" ]] || seen=true
+  done <<<"${earlier-}"
+  if [[ $seen == true ]]; then
+    release_review=repeat
+  else
+    body="release-review: $release_rows"$'\n\n'"sunny-reviewer: this PR meets the release-checklist rows"
+    body+=' above (CONSTRAINTS.md, "Escalation criteria"). They hold nothing here: the release PR'
+    body+=" collects them for the admin's release review (ADR-0002, \"Release gate\")."
+    if gh api -X POST "$r/issues/$PR/comments" --silent -f body="$body"; then
+      release_review=posted
+    else
+      release_review=failed
+      echo "::warning::the release-review comment wasn't posted: $release_rows"
+    fi
+  fi
+fi
 
 # Required findings: a line comment, else a file comment, else listed in the review's body.
 unplaced=""
@@ -238,6 +318,7 @@ body=$(jq -r .summary "$v")
 [[ -z $body_notes ]] || body+=$'\n\nOptional, PR body only (fix the body; no new review needed):\n'"$body_notes"
 ((still_open == 0)) || body+=$'\n\n'"$still_open earlier finding thread(s) still open."
 [[ -z $rows ]] || body+=$'\n\n'"Escalation rows (CONSTRAINTS.md): $rows. \`review:admin\` holds the PR."
+[[ -z $release_rows ]] || body+=$'\n\n'"Release checklist (CONSTRAINTS.md): $release_rows. Named in \`release-review:\` for the release; it holds nothing here."
 ((redacted == 0)) || body+=$'\n\n'"$redacted credential-shaped string(s) redacted from this review: each reads $MARK (#655)."
 gh api -X POST "$r/pulls/$PR/reviews" --silent -f commit_id="$HEAD" -f event="$event" -f body="$body"
 auto=off
@@ -262,4 +343,4 @@ elif [[ $event == APPROVE ]]; then
   # Refused while allow_auto_merge is off (or the PR merges as it is): the approval stands.
   if [[ $auto_on == true ]] || set_auto enable 2>/dev/null; then auto=on; else auto=refused; fi
 fi
-echo "RESULT event=$event findings=$nfind body_notes=$nbody redacted=$redacted still_open=$still_open escalated=$escalated label_added=$added auto_merge=$auto stack=${stack//[^0-9a-z]/%}"
+echo "RESULT event=$event findings=$nfind body_notes=$nbody redacted=$redacted still_open=$still_open escalated=$escalated label_added=$added release_review=$release_review auto_merge=$auto stack=${stack//[^0-9a-z]/%}"
