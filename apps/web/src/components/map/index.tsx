@@ -361,7 +361,7 @@ function LotButton({
 		if (isFocusVisible(event.target)) onFocusVisible(lot);
 	};
 	const { x, y, width, height } = findFootprintBox(lot);
-	const sign = (
+	const button = (
 		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
 			<span style={{ position: "relative", display: "block", width, height }}>
 				{sprite === null ? (
@@ -398,9 +398,16 @@ function LotButton({
 			}}
 		>
 			{isForSale ? (
-				<LotSale lot={lot} farm={farm} level={level} trigger={sign} onBuy={onBuy} canAct={canAct} />
+				<LotSale
+					lot={lot}
+					farm={farm}
+					level={level}
+					trigger={button}
+					onBuy={onBuy}
+					canAct={canAct}
+				/>
 			) : (
-				renderLot(lot, sign)
+				renderLot(lot, button)
 			)}
 			{(cue !== null || price !== null) && (
 				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
