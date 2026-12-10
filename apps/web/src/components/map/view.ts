@@ -1,6 +1,8 @@
 // The map's camera (ADR-0010, "Rendering: DOM map"): a pan and a scale applied to the map's
 // content as one CSS transform. Pure functions, so the gestures and the keys share one rule.
 
+import type { Rect } from "./world";
+
 /** Where the content's origin sits in the container, in px, and how large the content is drawn. */
 export interface View {
 	readonly x: number;
@@ -83,6 +85,47 @@ export function bringIntoView(view: View, point: Point, visible: Visible, margin
 		x: middle.x - point.x * view.scale,
 		y: middle.y - point.y * view.scale,
 	};
+}
+
+/**
+ * Keeps the camera inside the world (#950, decision 2): the scale is at least
+ * `max(zoomRange.min, visible width / world.width, visible height / world.height)`, so the visible
+ * part never outgrows the world, and the pan keeps every edge of `visible` inside it. A scale the
+ * clamp changes is changed around the visible middle. Called after every camera move, on every
+ * resize and whenever the HUD's box changes. It holds the part the HUD leaves visible, not the
+ * whole container, so a lot at the world's edge can still be brought out from under the HUD (WCAG
+ * 2.4.11); behind the HUD, past the world's edge, the container's own background shows.
+ */
+export function clampView(view: View, visible: Visible, world: Rect): View {
+	const width = visible.right - visible.left;
+	const height = visible.bottom - visible.top;
+	const fit = Math.max(width / world.width, height / world.height);
+	const min = Math.max(zoomRange.min, fit);
+	const scale = Math.min(Math.max(zoomRange.max, min), Math.max(min, view.scale));
+	// Not through zoomAt, whose range this minimum may exceed on a screen wider than the world.
+	const ratio = scale / view.scale;
+	const middle = middleOf(visible);
+	const zoomed = {
+		x: middle.x - (middle.x - view.x) * ratio,
+		y: middle.y - (middle.y - view.y) * ratio,
+	};
+	return {
+		scale,
+		x: clampTo(
+			zoomed.x,
+			visible.right - (world.x + world.width) * scale,
+			visible.left - world.x * scale,
+		),
+		y: clampTo(
+			zoomed.y,
+			visible.bottom - (world.y + world.height) * scale,
+			visible.top - world.y * scale,
+		),
+	};
+}
+
+function clampTo(value: number, min: number, max: number): number {
+	return Math.min(max, Math.max(min, value));
 }
 
 export function toTransform(view: View): string {

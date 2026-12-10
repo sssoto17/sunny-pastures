@@ -7,6 +7,7 @@ import { createSim, currentContent } from "@sunny-pastures/sim";
 import { FarmMap } from "../index";
 import { lots } from "../lots";
 import { zoomRange } from "../view";
+import { findWorld } from "../world";
 
 const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-map");
@@ -18,6 +19,7 @@ beforeAll(() => {
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 function renderMap(state = farm) {
@@ -34,9 +36,9 @@ function readTransform(map: HTMLElement): string {
  * Gives every element a 100 px box, as a laid-out map has; jsdom lays out nothing. Smaller than a
  * tile and its margin, so no lot counts as in view and a pan to one always moves the camera.
  */
-function layOutMap() {
+function layOutMap(width = 100, height = 100) {
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-		DOMRect.fromRect({ width: 100, height: 100 }),
+		DOMRect.fromRect({ width, height }),
 	);
 }
 
@@ -148,6 +150,24 @@ describe("FarmMap camera", () => {
 		expect(down.x).toBe(start.x);
 		fireEvent.keyDown(map, { key: "ArrowUp" });
 		expect(readOffset()).toEqual(start);
+	});
+
+	it("zooms out no further than the world filling the screen, and clamps again on a resize", () => {
+		const world = findWorld(lots.map((lot) => ({ ...lot, footprint: 1 as const })));
+		const createObserver = vi.fn(function () {
+			return { observe: vi.fn(), disconnect: vi.fn() };
+		});
+		vi.stubGlobal("ResizeObserver", createObserver);
+		layOutMap(1280, 800);
+		const map = renderMap();
+
+		for (let i = 0; i < 60; i++) fireEvent.keyDown(map, { key: "-" });
+		expect(readScale(map)).toBeCloseTo(800 / world.height);
+
+		layOutMap(3840, 2160);
+		const [[handleResize]] = createObserver.mock.calls as unknown as [[() => void]];
+		act(handleResize);
+		expect(readScale(map)).toBeCloseTo(3840 / world.width);
 	});
 
 	it("stays put when the browser scrolls the container to show a focused lot", () => {

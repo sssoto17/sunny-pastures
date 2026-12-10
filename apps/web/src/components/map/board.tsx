@@ -76,13 +76,13 @@ const first = { col: Math.min(...cols) - margin, row: Math.min(...rows) - margin
 const last = { col: Math.max(...cols) + 1 + margin, row: Math.max(...rows) + 1 + margin };
 
 /**
- * A grid corner in the content's px: the top point of tile (col, row), which `lotPosition` puts
- * half a tile in from the left of its sprite and `(width - height) / 2` down (#699).
+ * A grid corner in the content's px: the top point of tile (col, row), half a tile in from the left
+ * of the tile's box, where `lotPosition` puts it (#699, #950).
  */
 function cornerAt(col: number, row: number): Point {
 	return {
 		x: ((col - row) * tileSize.width) / 2 + tileSize.width / 2,
-		y: ((col + row) * tileSize.height) / 2 + (tileSize.width - tileSize.height) / 2,
+		y: ((col + row) * tileSize.height) / 2,
 	};
 }
 
