@@ -7,12 +7,19 @@
 // filesystem would merge them. Who pushed the commits isn't read: a bot's push to a PR the admin
 // opened passes, an accepted limit (ADR-0007, section 6; #425).
 //
+// The release PR passes (#989; ADR-0002, "Release gate", decisions 1 and 7): base `release` and
+// head `main`, both branches of this repository, as scripts/release-pr.sh opens it. Its range is
+// only what already merged into main, where this guard judged each PR, and only a PR reaches main.
+// The event and GitHub's current answer must both name exactly those two refs; anything else,
+// a cherry-pick PR into release included, is judged as before. A label or title never counts.
+//
 // Usage: node .github/scripts/acceptance-guard.mjs   ($GITHUB_EVENT_PATH; REST with $GITHUB_TOKEN)
 // Exit codes: 0 pass, 1 a bot PR touches tests/acceptance, 2 could not run (never reads as a pass).
 // Paths print JSON-quoted, so a file name can't start a workflow command.
 import { CannotRun, isMain, readEvent } from "./diff.mjs";
 
 const FOLDER = "tests/acceptance";
+const RELEASE = { base: "release", head: "main" };
 
 /** Whether a PR author is a bot: a `[bot]` login, or GitHub's `Bot` type. */
 export const isBot = (user) => /\[bot\]$/i.test(user?.login ?? "") || user?.type === "Bot";
@@ -23,6 +30,17 @@ export const inAcceptance = (path) => {
 	return p === FOLDER || p?.startsWith(`${FOLDER}/`) === true;
 };
 
+// One branch end of a PR (`base` or `head`) is `ref` in the repository `repo`. A deleted fork's
+// head has no repo, and a fork's `main` is someone else's, so both are false.
+const isEnd = (end, ref, repo) => end?.ref === ref && end.repo?.full_name === repo;
+
+/** Whether a PR (the event's or REST's) is the release PR: `release` ← `main`, both in `repo`. */
+export const isReleasePr = (pr, repo) =>
+	typeof repo === "string" &&
+	repo !== "" &&
+	isEnd(pr?.base, RELEASE.base, repo) &&
+	isEnd(pr?.head, RELEASE.head, repo);
+
 // The verdict, `{ ok, touched, message }`; a non-bot author passes without a request. `getPull` and
 // `listFiles` (every page) answer as REST does. Throws CannotRun when it can't judge.
 export const checkAcceptance = async (event, { getPull, listFiles }) => {
@@ -32,7 +50,20 @@ export const checkAcceptance = async (event, { getPull, listFiles }) => {
 	if (!isBot(pr.user))
 		return { ok: true, touched: [], message: `${author} isn't a bot (MUST-15.2)` };
 
-	const [pull, files] = await Promise.all([getPull(), listFiles()]);
+	const pull = await getPull();
+	// The release PR needs no file list, so a range past REST's 3000 files can't stop it (#989).
+	const repo = event.repository?.full_name;
+	if (isReleasePr(pr, repo) && isReleasePr(pull, repo))
+		return {
+			ok: true,
+			touched: [],
+			message: `the release PR (${RELEASE.base} ← ${RELEASE.head}) carries only merged PRs (#989)`,
+		};
+
+	// Without a count, a short list can't be told from a whole one.
+	if (!Number.isInteger(pull?.changed_files))
+		throw new CannotRun("GitHub gave no file count for the PR");
+	const files = await listFiles();
 	// REST lists at most 3000 files; a shorter list than the PR's count could hide a touched path.
 	if (files.length < pull.changed_files)
 		throw new CannotRun(`GitHub listed ${files.length} of the PR's ${pull.changed_files} files`);

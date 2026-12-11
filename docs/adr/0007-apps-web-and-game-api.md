@@ -619,6 +619,12 @@ sim type-only (#383).
   `[bot]`-authored PR touches `tests/acceptance/**`. The App's token sets the author, so an agent
   can't fake it. The check runs the default branch's copy, as `guard / floor` does. The spec's
   MUST-15.2 is reworded from "an agent branch" to the PR's author.
+- **The release PR passes** (#989; ADR-0002, "Release gate", decision 7.2). The bot opens it, base
+  `release` and head this repository's `main`, and its range is only PRs that already merged into
+  `main`, each judged by this guard on its own PR. Both the event and GitHub's current answer must
+  name exactly those two branches; anything else, a cherry-pick PR into `release` included, is
+  judged as before. It widens nothing: the accepted limit below already lets a bot's push onto an
+  admin-authored PR into `main`, and the release PR only carries what `main` holds.
 - **Accepted limit: commits pushed to a PR the admin authored** (admin, 22 Nov 2026, #425). The
   guard reads who opened the PR, not who pushed to it, so a bot or a lane that pushes changes to
   `tests/acceptance/**` onto an admin-authored PR passes `guard / acceptance`. This is accepted, not

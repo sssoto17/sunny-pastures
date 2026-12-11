@@ -324,7 +324,7 @@ has a row here, `guard / code-owned` and `guard / acceptance` included; ADR-0004
 | `guard / pr-body` | a body that says `Part of #N` and also links #N with a closing keyword (#270), or a closing keyword that names an issue other than the PR's own `<N>` outside an `Also closes #M` line (#512); required since 16 Nov (`main checks`, 10 checks) |
 | `guard / stack-base` | a PR whose base isn't `main` and isn't in a native stack: a hand-chained PR (#264); required once the admin adds it after #264 merges |
 | `guard / code-owned` | a held PR (it touches a code-owned path in `.github/CODEOWNERS`, or has ever carried `review:admin`) needs the admin to remove `review:admin` on its head (#337, #565; "Solo-admin approvals"); required in `main checks` |
-| `guard / acceptance` | `guard / protected-paths` as built: fails a `[bot]`-authored PR that touches `tests/acceptance/**` (MUST-15.2; #384, [ADR-0007](0007-apps-web-and-game-api.md), section 6); required in `main checks` |
+| `guard / acceptance` | `guard / protected-paths` as built: fails a `[bot]`-authored PR that touches `tests/acceptance/**` (MUST-15.2; #384, [ADR-0007](0007-apps-web-and-game-api.md), section 6), except the release PR, base `release` and head this repository's `main` (#989; "Release gate", decision 7.2); required in `main checks` |
 | `guard / secrets` | the gitleaks CLI over the PR's commits (area 8) |
 | `guard / code-scan` | Semgrep (area 8) |
 | `preview / lighthouse`, `preview / axe`, `preview / bundle`, `preview / latency` | page performance, BASE-03 (axe), the bundle ratchet and BASE-04 (latency smoke), measured on the Vercel preview (below; #43) |
@@ -1070,7 +1070,10 @@ which Vercel deploys as production (the playtest URL) on its own Supabase projec
    2. On a PR whose base is `release`, `ci / acceptance` and `ci / ui` (Playwright with axe) always
       run, never path-skipped, and the stack logic doesn't treat it as a stacked part. The ruleset
       `release` requires them with the rest of `main checks` except `guard / stack-base` and
-      `guard / code-owned`.
+      `guard / code-owned`. `guard / acceptance` passes the release PR, base `release` and head this
+      repository's `main`, when the event and GitHub's current answer both say so: its range holds
+      only PRs that guard already judged on `main`. A cherry-pick PR into `release` is judged as any
+      bot PR (#989).
    3. The coordinator dispatches a fresh-context reviewer under REVIEW.md's **release mode**: per PR
       in the range, then the combined diff against the six rows. One verdict on the release PR. The
       CI reviewer App skips PRs based on `release` (the range is far past the split size).
