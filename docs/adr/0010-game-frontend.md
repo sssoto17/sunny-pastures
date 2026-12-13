@@ -223,9 +223,10 @@ arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 styl
 - **Variants and tokens (Q7):** atoms own colour, type, shadow, radius and motion through `tv()` and
   the tokens (`tv/lite` stays: callers never pass classes). Features use layout utilities only. No
   arbitrary `[...]` values outside `ui`; computed map positions stay inline `style`. A new token
-  needs the admin's approval. This is doc-only for now (Tooling is frozen); a lint check may come
-  from the Tooling backlog. _Rejected:_ layout primitives (`Stack`, `Cluster`, …) now; loose
-  styling.
+  needs the admin's approval. So structure tickets now set layout utilities, though still no other
+  styles (amending "set no styles" above). This is doc-only for now (Tooling is frozen); a lint
+  check may come from the Tooling backlog. _Rejected:_ layout primitives (`Stack`, `Cluster`, …)
+  now; loose styling.
 
 ## 6a. Platform features
 
@@ -235,7 +236,7 @@ arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 styl
 - **Container queries** for component-level layout (Baseline widely available).
 - **React Aria stays for overlays.** Native `<dialog>`, `popover` and anchor positioning are
   reconsidered later: `closedby` and anchored-arrow flipping have limited support.
-- **Motion is CSS:** `@starting-style`, with the reduced-motion rule (section 2).
+- **Motion is CSS:** `@starting-style`, with the reduced-motion rule (section 6).
 - **No view transitions on action paths:** BASE-05 applies actions outside transitions (section 4).
 - **Native `<details>`** where a disclosure fits.
 
@@ -245,9 +246,9 @@ arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 styl
 
 - **Dropped (Q8):** everything sections 4, 4a, 6 and ADR-0005 sections 1 and 2 replace; effects that
   derive or copy state (effects only sync with the outside world: the DOM, timers, `localStorage`,
-  focus); state-as-signal focus handshakes; the `hudinset` window event and CSS variables on
-  `<html>` (a `Game`-scoped layout context instead); hand-built ids (`useId` instead); module-global
-  caches; the test-only `loadFarm` and `sendAction`.
+  focus); state-as-signal focus handshakes; the `hudinset` window event (a `Game`-scoped layout
+  context instead); hand-built ids (`useId` instead); module-global caches; the standalone
+  `loadFarm` and `sendAction` exports that only tests use.
 - **Migration (Q10):** the foundations first, each keeping behaviour (#1014 to #1017); then each
   component build migrates its own feature. _Pattern:_ strangler. _Rejected:_ a big-bang refactor;
   the new structure for new code only.

@@ -31,8 +31,9 @@ Fallow zones are [ADR-0007](0007-apps-web-and-game-api.md), section 2.)
 
 ## 1. A module is a folder with one entry file (Q1, Q2, Q7, Q8)
 
-- **A module is a folder whose entry is `index.ts`.** Code outside the folder imports only the
-  entry; every other file in the folder is private to it, and siblings import each other directly.
+- **A module is a folder whose entry is `index.ts`** (`index.tsx` for a React component module in
+  `apps/web`; amended 13 Dec, #1002). Code outside the folder imports only the entry; every other
+  file in the folder is private to it, and siblings import each other directly.
 - **`index.ts` holds the module's main code**, not re-exports: `hash/index.ts` contains `stateHash`
   itself, and its helpers live in `hash/sha256.ts` and `hash/canonicalJson.ts`. Under NodeNext the
   import still names the file: `'../hash/index.js'`.
@@ -83,8 +84,9 @@ rules, `capitalise` four times, and `orderBoard/goods.ts` used as a de-facto sha
 ## 2. The package entry is the one export list (Q3)
 
 `packages/*/src/index.ts` holds only `export { … } from` and `export type { … } from` lines, and no
-code. It is the only place a re-export is allowed, and nothing but re-exports is allowed in it.
-`createSim` gets its own module (`sim/`).
+code. It is the only place a re-export is allowed (with one exception since 13 Dec,
+`components/ui/index.tsx`, below), and nothing but re-exports is allowed in it. `createSim` gets its
+own module (`sim/`).
 
 So a change to which names a package exports is always a diff to that one file, which is what
 `CONSTRAINTS.md`'s "Interface change" row reads, and the list of a package's exported names is one
@@ -104,10 +106,11 @@ and #125 updates the row's paths to say so.
 - **Subpath exports** (`@sunny-pastures/sim/hash`): a wider interface, and more paths for the row to
   watch.
 
-**Amended 13 Dec: the design system** (#1002, Q6, admin). The facade extends to `components/ui`:
-`ui/index.tsx` holds only exports, over one file per atom, with each atom's styles co-located
-(ADR-0010, section 6). The review found a 558-line `ui/index.tsx`. _Pattern:_ facade, as above.
-_Rejected:_ each atom a top-level module; one big `ui` file.
+**Amended 13 Dec: the design system** (#1002, Q6, admin). The facade extends to `components/ui`, the
+second export-only entry and the one exception to section 1's rejected barrel: `ui/index.tsx` holds
+only exports, over one file per atom, with each atom's styles co-located (ADR-0010, section 6). The
+review found a 558-line `ui/index.tsx`. _Pattern:_ facade, as above. _Rejected:_ each atom a
+top-level module; one big `ui` file.
 
 ## 3. `packages/sim` splits by feature (Q4, Q5, Q6)
 

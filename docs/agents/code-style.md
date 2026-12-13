@@ -7,11 +7,13 @@ them.
 
 ## Modules
 
-- A **module** is a folder whose entry is `index.ts`, from its first line, even when `index.ts` is
-  its only file. Its only other folder is `tests/`; a group of files that needs a folder of its own
-  becomes a child module, with its own `index.ts`.
-- `index.ts` holds the module's main code, not re-exports: its interface first, with as few names as
-  it can, then its private helpers below as `function` declarations.
+- A **module** is a folder whose entry is `index.ts` (`index.tsx` for a React component module in
+  `apps/web`), from its first line, even when `index.ts` is its only file. Its only other folder is
+  `tests/`; a group of files that needs a folder of its own becomes a child module, with its own
+  `index.ts`.
+- `index.ts` holds the module's main code, not re-exports (`components/ui/index.tsx` is the one
+  export-only exception in `apps/web`): its interface first, with as few names as it can, then its
+  private helpers below as `function` declarations.
 - A module deepens inside its folder: helpers grow below the main export, then move into private
   siblings (`hash/sha256.ts`), then a group of siblings becomes a child module. The interface stays
   the same size.
@@ -38,6 +40,7 @@ From ADR-0010 (sections 4, 4a, 6, 6a and 6b) and ADR-0005 (sections 1 and 2), de
   `now`.
 - Effects only sync with the outside world (the DOM, timers, `localStorage`, focus), never derive or
   copy state.
+- No state-as-signal focus handshakes.
 - Ids come from `useId`; no module-global caches; HUD insets come from `Game`'s layout context, not
   a window event.
 - An atom is game-agnostic (no sim, store, content or `words/`) and named in `DESIGN.md`; a new look
@@ -47,7 +50,7 @@ From ADR-0010 (sections 4, 4a, 6, 6a and 6b) and ADR-0005 (sections 1 and 2), de
 - No arbitrary `[...]` values outside `ui`; computed map positions stay inline `style`; a new token
   needs the admin's approval.
 - Container queries for component layout; React Aria for overlays; CSS for motion; no view
-  transitions on action paths.
+  transitions on action paths; native `<details>` where a disclosure fits.
 
 ## Shared logic
 
