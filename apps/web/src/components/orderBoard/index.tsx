@@ -1,8 +1,6 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 
 import type { OrderSlot } from "@sunny-pastures/sim";
 
@@ -12,8 +10,8 @@ import {
 	selectOrders,
 	selectStorage,
 	type FarmStorage,
-	type FarmStore,
 } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import {
 	Button,
 	Dialog,
@@ -41,12 +39,11 @@ export { formatTimeLeft, joinWords, listNeeds, nameGood } from "./goods";
  * order's detail inline (#606), which the admin found too busy for a grid of more slots.
  */
 export interface OrderBoardProps {
-	readonly store: StoreApi<FarmStore>;
 	/** Shared with the map's order stall, which opens the same board (#950); its own if left out. */
 	readonly open?: OpenState;
 }
 
-export function OrderBoard({ store, open }: OrderBoardProps) {
+export function OrderBoard({ open }: OrderBoardProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
 	// The slot the player picked; null until they pick, so the board opens on the next order.
 	const [picked, setPicked] = useState<number | null>(null);
@@ -55,9 +52,10 @@ export function OrderBoard({ store, open }: OrderBoardProps) {
 	// The confirm's number outlives `discarding`, so its title holds while the dialog fades out.
 	const [asked, setAsked] = useState(0);
 	const [isFocusDue, setIsFocusDue] = useState(false);
-	const board = useStore(store, selectOrders);
-	const storage = useStore(store, selectStorage);
-	const isReconnecting = useStore(store, selectIsReconnecting);
+	const board = useFarm(selectOrders);
+	const storage = useFarm(selectStorage);
+	const isReconnecting = useFarm(selectIsReconnecting);
+	const act = useFarm((s) => s.act);
 	const deliverable = countDeliverable(board, storage);
 	const selected = picked ?? pickFirst(board, storage);
 	const slot = board[selected];
@@ -71,7 +69,7 @@ export function OrderBoard({ store, open }: OrderBoardProps) {
 	const handleDeliver = (index: number) => {
 		setPicked(index);
 		setIsFocusDue(true);
-		store.getState().act({ type: "deliver", slot: index });
+		act({ type: "deliver", slot: index });
 	};
 	const handleAskDiscard = (index: number) => {
 		setAsked(index);
@@ -88,7 +86,7 @@ export function OrderBoard({ store, open }: OrderBoardProps) {
 		setPicked(discarding);
 		setIsFocusDue(true);
 		setDiscarding(null);
-		store.getState().act({ type: "discard", slot: discarding });
+		act({ type: "discard", slot: discarding });
 	};
 
 	return (
@@ -114,7 +112,6 @@ export function OrderBoard({ store, open }: OrderBoardProps) {
 							// A slot's place on the board is its identity: slots never move (MUST-04.1).
 							<li key={index}>
 								<OrderTile
-									store={store}
 									slot={each}
 									index={index}
 									isSelected={index === selected}
@@ -126,7 +123,6 @@ export function OrderBoard({ store, open }: OrderBoardProps) {
 					</ul>
 					{slot !== undefined && (
 						<OrderDetail
-							store={store}
 							slot={slot}
 							index={selected}
 							isFocusDue={isFocusDue}

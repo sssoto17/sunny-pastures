@@ -5,6 +5,7 @@ import { currentRulesVersion, type FarmState, type OrderSlot } from "@sunny-past
 import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
+import { setFarmFields } from "@/client/store/tests/held";
 
 // The board's pieces on a loaded farm (#914), for the tile's and the panel's tests.
 
@@ -30,7 +31,7 @@ export async function loadStore() {
 	const store = createFarmStore({ api });
 	await act(() => store.getState().load());
 	store.getState().stop();
-	store.setState({ now: start });
+	setFarmFields(store, { now: start });
 	return store;
 }
 

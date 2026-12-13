@@ -2,13 +2,12 @@
 
 import { CircleCheck, Hourglass, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 
 import type { Order, OrderSlot } from "@sunny-pastures/sim";
 
 import { spriteUrl } from "@/client/sprites";
-import { selectIsReconnecting, selectStorage, type FarmStore } from "@/client/store";
+import { selectIsReconnecting, selectStorage } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import { GoodPicture } from "@/components/hud";
 import { Button, focusTargetClass } from "@/components/ui";
 
@@ -21,7 +20,6 @@ import { findShortfall, formatTimeLeft, listNeeds, nameGood } from "./goods";
  * being lost to the page.
  */
 export interface OrderDetailProps {
-	readonly store: StoreApi<FarmStore>;
 	readonly slot: OrderSlot;
 	readonly index: number;
 	/** The board asked for focus on the heading once the slot empties: after it acted on it. */
@@ -32,7 +30,6 @@ export interface OrderDetailProps {
 }
 
 export function OrderDetail({
-	store,
 	slot,
 	index,
 	isFocusDue,
@@ -65,31 +62,24 @@ export function OrderDetail({
 				Order {index + 1}
 			</h4>
 			{slot.status === "open" ? (
-				<OpenOrder
-					store={store}
-					order={slot.order}
-					index={index}
-					onDeliver={onDeliver}
-					onDiscard={onDiscard}
-				/>
+				<OpenOrder order={slot.order} index={index} onDeliver={onDeliver} onDiscard={onDiscard} />
 			) : (
-				<Refill store={store} refillAt={slot.refillAt} />
+				<Refill refillAt={slot.refillAt} />
 			)}
 		</section>
 	);
 }
 
 interface OpenOrderProps {
-	readonly store: StoreApi<FarmStore>;
 	readonly order: Order;
 	readonly index: number;
 	readonly onDeliver: (index: number) => void;
 	readonly onDiscard: (index: number) => void;
 }
 
-function OpenOrder({ store, order, index, onDeliver, onDiscard }: OpenOrderProps) {
-	const storage = useStore(store, selectStorage);
-	const isReconnecting = useStore(store, selectIsReconnecting);
+function OpenOrder({ order, index, onDeliver, onDiscard }: OpenOrderProps) {
+	const storage = useFarm(selectStorage);
+	const isReconnecting = useFarm(selectIsReconnecting);
 	if (storage === null) return null;
 
 	const needs = listNeeds(order, storage);
@@ -157,13 +147,12 @@ function OpenOrder({ store, order, index, onDeliver, onDiscard }: OpenOrderProps
 }
 
 interface RefillProps {
-	readonly store: StoreApi<FarmStore>;
 	readonly refillAt: number;
 }
 
 /** The time until the slot's next order; it subscribes to the clock, as the tile does. */
-function Refill({ store, refillAt }: RefillProps) {
-	const now = useStore(store, (s) => s.now);
+function Refill({ refillAt }: RefillProps) {
+	const now = useFarm((s) => s.now);
 	return (
 		<p className="flex items-center gap-2 text-muted tabular-nums">
 			<Hourglass aria-hidden className="size-5 shrink-0" />

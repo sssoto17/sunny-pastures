@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import type { FarmStore } from "../index";
+import { selectIsReconnecting, type FarmStore } from "../index";
 
 // CONTEXT: how components reach the store (#1002, decision 2). `Game` provides it; a component
 // reads through `useFarm` and writes through the named actions in the state, so `setState` is
@@ -44,6 +44,20 @@ export function useFarmListener(listener: (store: FarmStore) => void): void {
 		listener(store.getState());
 		return store.subscribe(listener);
 	}, [store, listener]);
+}
+
+/**
+ * What a lot's popover or dialog reads to show its state and act: the predicted farm (null until it
+ * loads), the clock, whether actions are off while the game reconnects (MUST-12.5), and `act`.
+ * Mount it only in open content: it reads the clock, so it re-renders every tick.
+ */
+export function useFarmPlay() {
+	return {
+		farm: useFarm((s) => s.predicted),
+		now: useFarm((s) => s.now),
+		isReconnecting: useFarm(selectIsReconnecting),
+		act: useFarm((s) => s.act),
+	};
 }
 
 function useFarmStore(): StoreApi<FarmStore> {

@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+
+import { renderWithStore } from "@/client/store/tests/held";
 
 import { OrderDetail } from "../detail";
 import { emptySlot, getSlot, loadStore } from "./pieces";
@@ -12,8 +14,9 @@ describe("OrderDetail", () => {
 		const user = userEvent.setup();
 		const handlers = actions();
 		const store = await loadStore();
-		render(
-			<OrderDetail store={store} slot={getSlot(0)} index={0} isFocusDue={false} {...handlers} />,
+		renderWithStore(
+			<OrderDetail slot={getSlot(0)} index={0} isFocusDue={false} {...handlers} />,
+			store,
 		);
 
 		expect(screen.getByRole("region", { name: "Order 1" })).toBeTruthy();
@@ -32,8 +35,9 @@ describe("OrderDetail", () => {
 
 	it("disables a short order's Deliver, out of barn red, and says what is missing", async () => {
 		const store = await loadStore();
-		render(
-			<OrderDetail store={store} slot={getSlot(2)} index={2} isFocusDue={false} {...actions()} />,
+		renderWithStore(
+			<OrderDetail slot={getSlot(2)} index={2} isFocusDue={false} {...actions()} />,
+			store,
 		);
 
 		const deliver = screen.getByRole("button", { name: "Deliver" });
@@ -45,7 +49,7 @@ describe("OrderDetail", () => {
 	it("shows an empty slot's refill time and takes focus on its heading when asked", async () => {
 		const handlers = actions();
 		const store = await loadStore();
-		render(<OrderDetail store={store} slot={emptySlot} index={1} isFocusDue {...handlers} />);
+		renderWithStore(<OrderDetail slot={emptySlot} index={1} isFocusDue {...handlers} />, store);
 
 		expect(screen.getByText("New order in 2 min")).toBeTruthy();
 		expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Order 2" }));
