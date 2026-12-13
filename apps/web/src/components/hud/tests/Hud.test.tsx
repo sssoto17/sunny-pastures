@@ -7,6 +7,7 @@ import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
+import { renderWithStore } from "@/client/store/tests/held";
 import { ToastRegion } from "@/components/ui";
 
 import { listGoods } from "../goods";
@@ -50,14 +51,14 @@ async function changeFarm(store: FarmStoreApi, change: Partial<FarmState>) {
 
 describe("Hud", () => {
 	it("shows nothing until the farm loads", () => {
-		render(<Hud store={createFarmStore({ api })} />);
+		renderWithStore(<Hud />, createFarmStore({ api }));
 
 		expect(screen.queryByRole("region", { name: "Farm status" })).toBeNull();
 	});
 
 	it("tells the player the farm is saved in this browser only (MUST-09.3)", async () => {
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 
 		const hud = screen.getByRole("region", { name: "Farm status" });
 		expect(
@@ -69,7 +70,7 @@ describe("Hud", () => {
 
 	it("shows the farm's coins and updates them when the store changes", async () => {
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 
 		const hud = screen.getByRole("region", { name: "Farm status" });
 		expect(within(hud).getByText("50 coins")).toBeTruthy();
@@ -81,7 +82,7 @@ describe("Hud", () => {
 
 	it("shows the Level, with the XP toward the next Level as a meter", async () => {
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 
 		const meter = screen.getByRole("meter", { name: "Level 1" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("0 of 10 XP to Level 2");
@@ -97,7 +98,7 @@ describe("Hud", () => {
 
 	it("shows a full meter at the top Level, with the XP the farm has", async () => {
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 
 		// The slice's top Level, 5, is reached at 100 XP.
 		await changeFarm(store, { xp: 140 });
@@ -109,7 +110,7 @@ describe("Hud", () => {
 
 	it("keeps the silo and the barn behind the Storage button, not on the HUD (#911)", async () => {
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 
 		expect(screen.queryByRole("meter", { name: "Silo" })).toBeNull();
 		expect(screen.queryByRole("meter", { name: "Barn" })).toBeNull();
@@ -118,7 +119,7 @@ describe("Hud", () => {
 	it("opens the storage dialog on the barn, with its goods and how full it is", async () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 		await changeFarm(store, { silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
@@ -141,7 +142,7 @@ describe("Hud", () => {
 	it("shows the silo's goods and fill on its tab, and says when a store is empty", async () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 		await changeFarm(store, { silo: { wheat: 50 }, barn: {} });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
@@ -160,7 +161,7 @@ describe("Hud", () => {
 	it("names corn in the silo and cow feed in the barn (#857)", async () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 		await changeFarm(store, { silo: { corn: 2, wheat: 1 }, barn: { cowFeed: 4, chickenFeed: 1 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
@@ -179,7 +180,7 @@ describe("Hud", () => {
 	it("names a good the HUD has no name for by its id", async () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
-		render(<Hud store={store} />);
+		renderWithStore(<Hud />, store);
 		await changeFarm(store, { barn: { jam: 2 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
@@ -190,11 +191,12 @@ describe("Hud", () => {
 
 	it("shows a refusal as a toast and clears it, so the same refusal shows again", async () => {
 		const store = await loadStore();
-		render(
+		renderWithStore(
 			<>
-				<Hud store={store} />
+				<Hud />
 				<ToastRegion />
 			</>,
+			store,
 		);
 		const harvest = { type: "harvest", plot: 0 } as const;
 		const { predicted, now } = store.getState();

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -6,6 +6,7 @@ import type { AwaySummary } from "@sunny-pastures/sim";
 
 import { createFarmStore } from "@/client/store";
 import { createFakeApi } from "@/client/store/tests/fakeApi";
+import { renderWithStore, setFarmFields } from "@/client/store/tests/held";
 
 import { AwaySummaryBanner } from "../index";
 import { formatTime } from "../lines";
@@ -29,8 +30,8 @@ afterEach(() => {
 });
 
 function renderWith(away: AwaySummary | null) {
-	store.setState({ awaySummary: away });
-	render(<AwaySummaryBanner store={store} />);
+	setFarmFields(store, { awaySummary: away });
+	renderWithStore(<AwaySummaryBanner />, store);
 }
 
 describe("AwaySummaryBanner", () => {

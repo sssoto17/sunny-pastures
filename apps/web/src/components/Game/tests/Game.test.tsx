@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ import {
 } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
+import { renderWithStore, setFarmFields } from "@/client/store/tests/held";
 
 import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
@@ -38,7 +39,7 @@ function setup(...results: LoadResult[]) {
 		},
 		sendAction: () => Promise.reject(new Error("The game sends nothing yet.")),
 	};
-	render(<Game store={createFarmStore({ api })} />);
+	renderWithStore(<Game />, createFarmStore({ api }));
 	return calls;
 }
 
@@ -79,7 +80,7 @@ describe("Game", () => {
 				session: { getAccessToken: throwing, refreshAccessToken: throwing },
 			}),
 		});
-		render(<Game store={store} />);
+		renderWithStore(<Game />, store);
 
 		expect((await screen.findByRole("alert")).textContent).toBe(
 			"Your farm could not be loaded. Please try again.",
@@ -105,7 +106,7 @@ describe("Game", () => {
 				},
 			}),
 		});
-		render(<Game store={store} />);
+		renderWithStore(<Game />, store);
 
 		expect((await screen.findByRole("alert")).textContent).toBe(
 			"Your farm could not be reached. Wait a moment, then try again.",
@@ -143,13 +144,11 @@ describe("Game", () => {
 			sendAction: () => Promise.reject(new Error("The game sends nothing yet.")),
 		};
 		const store = createFarmStore({ api });
-		render(<Game store={store} />);
+		renderWithStore(<Game />, store);
 
 		expect(await screen.findByRole("region", { name: "Farm status" })).toBeTruthy();
 
-		act(() => {
-			store.setState({ lastRefusal: "Nothing is ready to harvest." });
-		});
+		setFarmFields(store, { lastRefusal: "Nothing is ready to harvest." });
 
 		const alert = screen.getByRole("alert");
 		expect(alert.textContent).toBe("Nothing is ready to harvest.");
@@ -177,7 +176,7 @@ describe("Game", () => {
 				});
 			},
 		};
-		render(<Game store={createFarmStore({ api })} />);
+		renderWithStore(<Game />, createFarmStore({ api }));
 
 		await screen.findByRole("group", { name: "Farm map" });
 		await userEvent.click(getLotTile(/^Chicken pen: for sale/));

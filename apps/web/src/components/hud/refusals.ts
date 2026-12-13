@@ -1,7 +1,5 @@
-import { useEffect } from "react";
-import type { StoreApi } from "zustand/vanilla";
-
-import type { FarmStore } from "@/client/store";
+import { type FarmStore } from "@/client/store";
+import { useFarmListener } from "@/client/store/context";
 import { showToast } from "@/components/ui";
 
 /**
@@ -10,15 +8,13 @@ import { showToast } from "@/components/ui";
  * renders both show; one already set when the HUD mounts shows at once. Clearing makes this hook the
  * one reader of `lastRefusal`: mount it once.
  */
-export function useRefusalToasts(store: StoreApi<FarmStore>): void {
-	useEffect(() => {
-		const show = ({ lastRefusal }: FarmStore) => {
-			if (lastRefusal === null) return;
+export function useRefusalToasts(): void {
+	useFarmListener(showRefusal);
+}
 
-			showToast(lastRefusal, { tone: "danger" });
-			store.setState({ lastRefusal: null });
-		};
-		show(store.getState());
-		return store.subscribe(show);
-	}, [store]);
+function showRefusal({ lastRefusal, clearRefusal }: FarmStore): void {
+	if (lastRefusal === null) return;
+
+	showToast(lastRefusal, { tone: "danger" });
+	clearRefusal();
 }

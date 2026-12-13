@@ -1,10 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 
-import { selectCoins, selectLevelProgress, selectStorage, type FarmStore } from "@/client/store";
+import { selectCoins, selectLevelProgress, selectStorage } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import type { OpenState } from "@/components/ui";
 
 import { CoinMeter, LevelMeter } from "./meters";
@@ -24,7 +23,6 @@ export { GoodPicture } from "./storage";
  * dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
-	readonly store: StoreApi<FarmStore>;
 	/** More buttons left of "Storage": the game puts the order board's here (#606). */
 	readonly actions?: ReactNode;
 	/**
@@ -36,11 +34,11 @@ export interface HudProps {
 	readonly storageOpen?: OpenState;
 }
 
-export function Hud({ store, actions, notice, storageOpen }: HudProps) {
-	const coins = useStore(store, selectCoins);
-	const progress = useStore(store, selectLevelProgress);
-	const storage = useStore(store, selectStorage);
-	useRefusalToasts(store);
+export function Hud({ actions, notice, storageOpen }: HudProps) {
+	const coins = useFarm(selectCoins);
+	const progress = useFarm(selectLevelProgress);
+	const storage = useFarm(selectStorage);
+	useRefusalToasts();
 
 	if (coins === null || progress === null || storage === null) return null;
 
