@@ -10,17 +10,18 @@ you can't answer an item, tick 3.
 
 Asked out loud before the participant acts on the farm; the facilitator writes the answers down.
 
-- **A1.** In your own words, what happened on your farm while you were away?
+- **A1.** Looking at your farm, what can you tell happened on it while you were away?
 - **A2.** Is that what you expected to happen when you left? What's different?
 
-The facilitator rates A1 against the away summary on screen: **right** (names what finished and
-roughly how much), **partly** (some of it, or not how much) or **wrong / don't know**.
+The facilitator rates A1 against the farm's actual state at return (what is ripe, what goods wait
+beside which building or pen): **right** (names what finished and roughly how much), **partly**
+(some of it, or not how much) or **wrong / don't know**.
 
 <!-- prettier-ignore -->
 | #   | Statement                                                        | 1   | 2   | 3   | 4   | 5   |
 | --- | ---------------------------------------------------------------- | --- | --- | --- | --- | --- |
-| U1  | I could tell what my farm did while I was away.                  | ☐   | ☐   | ☐   | ☐   | ☐   |
-| U2  | What the game told me matched what I found on my farm.           | ☐   | ☐   | ☐   | ☐   | ☐   |
+| U1  | I could tell from my farm what it did while I was away.          | ☐   | ☐   | ☐   | ☐   | ☐   |
+| U2  | It was easy to see what was ready on my farm when I came back.   | ☐   | ☐   | ☐   | ☐   | ☐   |
 | F1  | What my farm made while I was away felt fair.                    | ☐   | ☐   | ☐   | ☐   | ☐   |
 | F2  | I understood why my farm kept going or stopped while I was away. | ☐   | ☐   | ☐   | ☐   | ☐   |
 

@@ -36,7 +36,8 @@ For each task: done / done with help / skipped / not done, the time it took, and
 ## Session 2: the return
 
 - **A1, in their words:**
-- **Rating of A1 against the away summary:** right / partly / wrong or don't know
+- **The farm's state at return:** (what was ripe, what goods waited beside which building or pen)
+- **Rating of A1 against the farm's state at return:** right / partly / wrong or don't know
 - **A2:**
 - **What they did in the 5 minutes of play:**
 - **Questionnaire:** U1–U2, F1–F2, SUS 1–10 and C1–C4 answers, and C5 (or attach the form)
