@@ -72,13 +72,16 @@ const pressableVariants = {
 	primary:
 		"bg-accent text-on-accent shadow-flat data-hovered:bg-accent-ink data-pressed:bg-accent-ink",
 	// Oatmeal, not linen, so a secondary button still reads as one on a card (#611 critique).
+	// Hover and press shade the fill 8% toward walnut. A mix of two tokens, kept on background-color
+	// so the transition fades it: a gradient layer would snap, and no token holds the shade (#1016).
 	secondary:
 		"bg-inset text-ink shadow-flat data-hovered:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)] data-pressed:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)]",
 	quiet: "bg-transparent text-ink data-hovered:bg-inset data-pressed:bg-inset",
 	// Brick ink on a brick edge, filled only under the pointer: a destructive action beside the
 	// screen's one barn-red button, which a brick fill would make a second red (#914).
 	dangerQuiet:
-		"border-danger! bg-transparent text-danger data-hovered:bg-[color-mix(in_oklab,var(--color-danger),transparent_90%)] data-pressed:bg-[color-mix(in_oklab,var(--color-danger),transparent_90%)]",
+		"border-danger! bg-transparent text-danger data-hovered:bg-danger/10 data-pressed:bg-danger/10",
+	// Shaded 20% toward walnut under the pointer, as the secondary is 8%.
 	danger:
 		"bg-danger text-on-accent shadow-flat data-hovered:bg-[color-mix(in_oklab,var(--color-danger),var(--color-ink)_20%)] data-pressed:bg-[color-mix(in_oklab,var(--color-danger),var(--color-ink)_20%)]",
 } as const satisfies Record<ButtonVariant, string>;

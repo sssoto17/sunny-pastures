@@ -17,7 +17,7 @@ import {
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
 import { isArtSet, readSpriteScale, spriteUrl, type SpriteId } from "@/client/sprites";
-import { Badge, IconButton, SpriteButton } from "@/components/ui";
+import { Badge, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
 import { useGestures } from "./gestures";
 import {
@@ -81,12 +81,8 @@ export interface FarmMapProps {
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
 // the page. It fills the screen, so its keyboard focus ring sits inside its edge (#612). It is
 // grass behind the ground, so nothing but the field shows before the first clamp (#950).
-const containerClass =
-	"fixed inset-0 touch-none overflow-hidden bg-scene-grass outline-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]";
-
-/** The zoom and recentre buttons, on a linen tray in the bottom corner, clear of the home bar. */
-const controlsClass =
-	"absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex gap-1 rounded-lg border border-transparent bg-card p-1 shadow-raised forced-colors:border-[CanvasText] sm:right-4 sm:bottom-4";
+// The grass is the scene's own colour (DESIGN.md, "Scene"); the ring is the atoms' (#1016).
+const containerClass = `fixed inset-0 touch-none overflow-hidden bg-scene-grass ${focusFrameClass}`;
 
 const contentStyle: CSSProperties = {
 	position: "absolute",
@@ -210,7 +206,8 @@ export function FarmMap({
 					/>
 				))}
 			</div>
-			<div className={controlsClass}>
+			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar. */}
+			<Tray>
 				<IconButton
 					label="Zoom in"
 					onPress={() => {
@@ -230,7 +227,7 @@ export function FarmMap({
 				<IconButton label="Recentre" onPress={handleRecentre}>
 					<LocateFixed aria-hidden />
 				</IconButton>
-			</div>
+			</Tray>
 		</div>
 	);
 }
@@ -418,9 +415,9 @@ function LotButton({
 				// it's neutral, since a price waits on nothing (#950, decision 8).
 				<span
 					aria-hidden={cue === null}
-					className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]"
+					className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap"
 				>
-					<Badge tone={cue === null ? "neutral" : "attention"}>
+					<Badge tone={cue === null ? "neutral" : "attention"} isLifted>
 						{cue ?? (
 							<span className="inline-flex items-center gap-1">
 								<Coins aria-hidden className="size-3.5" />
