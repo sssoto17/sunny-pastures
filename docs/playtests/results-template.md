@@ -46,7 +46,8 @@ down), **1** cosmetic. Count how many of the 3 met each issue.
 
 ## What it means
 
-- **MUST-07.3:** could they tell what happened while away, and did it feel fair?
+- **MUST-07.3:** could they tell from the farm itself what happened while away, and did it feel
+  fair?
 - **The farm loop and responsiveness:** from the tasks and C1–C4.
 - **Limits:** 3 participants find the frequent problems, not the rare ones (MUST-18 in `spec.md`),
   and the scores describe these 3 people, not players in general. The client sends its

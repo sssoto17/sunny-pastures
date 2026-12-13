@@ -3,7 +3,9 @@
 One combined playtest (MUST-18; admin, 13 Dec 2026, #968): 3 participants who aren't on the project,
 each in two sessions. Session 1 is a think-aloud test in person, 20–30 min, that ends with
 production running. After at least 8 h away, session 2 is the return, remote on the staging URL:
-what happened while you were away and whether it felt fair (MUST-07.3), then the questionnaire.
+what the player can tell from the farm itself about what happened while they were away, and whether
+it felt fair (MUST-07.3), then the questionnaire. The game shows no away summary (#1053): the farm
+shows it, with ripe crops and goods waiting beside the building or pen that made them.
 
 - **When:** session 1 on Wed 16 Dec 2026 at the admin's school (Thu 17 or Fri 18 Dec as a fallback);
   session 2 that evening or the next day, at least 8 h later. A spare participant on 25 Dec runs the
@@ -15,8 +17,9 @@ what happened while you were away and whether it felt fair (MUST-07.3), then the
 
 ## Before the day
 
-1. Walk through the whole flow on staging (Tue 15 Dec), and check the away summary shows after a few
-   minutes away. Note the staging commit in each participant's notes.
+1. Walk through the whole flow on staging (Tue 15 Dec), and check that after a few minutes away the
+   farm shows what finished: ripe crops, and goods waiting beside their building or pen. Note the
+   staging commit in each participant's notes.
 2. Check that staging writes the metrics (`METRICS_ENABLED=true`, ADR-0007, "The playtest metrics"),
    so the export covers the sessions.
 3. Give each participant an ID, P1 to P3 (S1 for the spare). Only the signed consent forms link the
@@ -50,7 +53,7 @@ Say, in your own words but covering each point:
 Don't:
 
 - name a button, a menu or where something is, or say whether an action was right;
-- explain a rule of the game or the away summary, during either session;
+- explain a rule of the game or what the farm shows on return, during either session;
 - answer "what should I do?" with anything but "what would you try?"; after about 2 minutes stuck,
   note it, then move them to the next task with its goal only.
 
@@ -87,16 +90,17 @@ it works). Note the earliest allowed start: session 1's end plus 8 h.
 ## Session 2: the return (remote, about 15 min)
 
 1. Note the start time. Ask them to open the game and think aloud, as in session 1.
-2. Once they have looked at what greets them, ask the away questions (A1–A2 in the
-   [questionnaire](questionnaire.md)) before they act on the farm. Compare their answer with the
-   away summary on screen, and note what they got right, partly right or wrong.
+2. Once they have looked at the farm, ask the away questions (A1–A2 in the
+   [questionnaire](questionnaire.md)) before they act on it. Compare their answer with the farm's
+   actual state at return (what is ripe, what goods wait beside which building or pen), note that
+   state, and note what they got right, partly right or wrong.
 3. Let them play for 5 minutes: "Carry on as you would if you had just come back."
 4. Ask them to fill in the questionnaire: the understanding and fairness scale, then SUS, then the
    custom questions. Read it out on a call without screen sharing.
 5. Close: "Is there anything else you want to tell me?" Note the end time.
 
-If they played during the 8 h anyway, carry on, but note it: the away summary covers only the time
-since their last action on the farm.
+If they played during the 8 h anyway, carry on, but note it: the farm then shows only what changed
+since their last action on it.
 
 ## After each session
 

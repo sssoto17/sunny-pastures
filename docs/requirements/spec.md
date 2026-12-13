@@ -7,7 +7,8 @@ starting point for the report's requirements chapter and for planning M2–M4.
 Status: **ready for review**. The few points still open are marked _Open_ and listed under
 [Open questions](#open-questions). The grill behind it is on issue #2.
 
-Last changed: 2026-12-13 (MUST-18 becomes one combined playtest with 3 participants, #968).
+Last changed: 2026-12-13 (the away summary is dropped: the farm shows what changed, MUST-07.3,
+MUST-18 and SHOULD-07 to WONT-08, #1053).
 
 ## Objective
 
@@ -194,7 +195,7 @@ The farm keeps producing while the player is away.
 | --- | --- | --- |
 | MUST-07.1 | While the player is away, the farm does what it would have done if they had watched: crops ripen, jobs finish in order, animals eat from troughs, Loop and Collector work and order slots refill. Advancing in one step or in many gives the same farm (MUST-14, invariant 1). | `prop` |
 | MUST-07.2 | Automated production stops when its output wouldn't fit in storage, or when inputs or coins run out. Storage capacity is the only bound: there is no time-based cap on offline progress. | `unit`, `prop` |
-| MUST-07.3 | **Away summary since the last action**: on return, the client shows what changed since the farm's last accepted action. It lists counts per good and a timeline of what happened, with server times ("03:12 the bakery finished 3 cookies"). The summary comes from advancing the farm, so client and server produce the same one. | `unit`, `ui`, `playtest` |
+| MUST-07.3 | **The farm shows what changed**: on return, the farm map shows what changed since the farm's last accepted action through the state it's in: ripe crops, and goods waiting beside the building or pen that made them. There is no summary panel (admin, 13 Dec 2026, #1053). | `ui`, `playtest` |
 | MUST-07.4 | Advancing the most-automated farm the content allows by 30 days takes ≤ 50 ms on the server, as in `CONSTRAINTS.md` (sim speed; [ADR-0003](../adr/0003-simulation-design.md), section 8). That farm has max tiers, every add-on, full troughs and farmhands (if SHOULD-05 ships). | `bench` |
 
 ### MUST-08 Gifting
@@ -388,8 +389,8 @@ varied paths can fall below it.
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-18.1 | **Combined playtest**: 3 participants, two sessions each. Session 1 is a think-aloud task script, 20–30 min, that ends with starting production that finishes while they are away. Session 2, at least 8 h later and remote on the staging URL, measures whether they can tell what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and 5 custom questions. Both sessions' times are recorded, so the metrics export (MUST-19) covers them. | `playtest` |
-| MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. | — |
+| MUST-18.1 | **Combined playtest**: 3 participants, two sessions each. Session 1 is a think-aloud task script, 20–30 min, that ends with starting production that finishes while they are away. Session 2, at least 8 h later and remote on the staging URL, measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and 5 custom questions. Both sessions' times are recorded, so the metrics export (MUST-19) covers them. | `playtest` |
+| MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. Its measure is session 2 of MUST-18.1: whether participants can tell from the farm what happened while they were away, and whether it felt fair (#1053). | — |
 | MUST-18.3 | Participants are not on the project, and consent is recorded. Notes are anonymised. | `review` |
 
 ### MUST-19 System metrics
@@ -427,7 +428,7 @@ These are Musts that apply to every requirement above (settled in #34). They kee
 | SHOULD-04 | An anonymous player can link an email. Signing in with it in another browser opens the same farm. |
 | SHOULD-05 | **Farmhands** on crops and animals:<br>• On crop duty, a farmhand harvests and replants (paying the seed price).<br>• On animal duty, a farmhand carries feed from the barn to the troughs and collects products from the pens into the barn.<br>• The player gives each farmhand a duty. It works by a fixed priority with fixed tie-breaks (lowest plot first), inside the simulation and with no randomness.<br>• Speed upgrades shorten a farmhand's working time. The **Foreman** upgrade lets farmhands choose their duty by a fixed priority across the farm.<br>• Farmhands are expensive and unlock late. Each further farmhand unlocks at a higher Level. |
 | SHOULD-06 | **Clovers**: a few at every level-up, plus a small seeded chance on each delivered order. A player spends them to skip an order-board refill delay or to finish a job or crop now. They are never sold and never gifted. |
-| SHOULD-07 | **Away summary since you last looked**: the browser keeps the server time of the farm it last showed. On return, the server compares the farm at that time (`stateAt`) with the farm now, and the summary lists the actions taken in between (in another tab, say) and what the farm produced. The kept time only decides what the summary shows, so trusting it is harmless. |
+| SHOULD-07 | Moved to WONT-08 (admin, 13 Dec 2026, #1053): the game shows no away summary. The ID stays so earlier references still resolve. |
 | SHOULD-08 | Facility **tiers 4–5** (shorter job times and more queue slots only), and the **Collector** add-on for pens, which moves products from a pen into the barn as soon as they're done, if they fit. |
 
 ## Could have
@@ -451,6 +452,10 @@ WONT-01 to WONT-06 as in `moscow.md`, plus **WONT-07**: no play without a connec
 queued offline to be sent later. Queuing them would put predictions on top of predictions, and stamp
 actions with times the server can't trust (MUST-11).
 
+**WONT-08** (was SHOULD-07): no away summary, neither since the last action nor since the player
+last looked. As in the genre, the farm itself shows what happened while the player was away
+(MUST-07.3). A smaller "Welcome back" note with counts was rejected too (admin, 13 Dec 2026, #1053).
+
 ## Farm history (after ADR-0001)
 
 During the grill, four requirements waited on #12 because they need farm history. ADR-0001 chose
@@ -459,14 +464,15 @@ B100, so the history exists, and they were settled like this:
 <!-- prettier-ignore -->
 | Requirement | Settled as |
 | --- | --- |
-| Away summary "since you last looked", across actions | SHOULD-07 |
+| Away summary "since you last looked", across actions | SHOULD-07, now WONT-08 (#1053) |
 | Farm activity history, a timeline of past actions | COULD-09 |
 | Detecting cheating after the fact | MUST-16.2 to MUST-16.5, threat T10 |
 | Replaying a reported bug | COULD-05 (CLI script) |
 
 The grill checked three more and kept them independent of the log:
 
-- the away summary since the last action (MUST-07.3), which comes from advancing the stored farm;
+- what changed since the last action (MUST-07.3), which the farm map shows from the stored farm
+  advanced to now, with no summary (#1053);
 - the gift history (MUST-08.7), which comes from the gift inbox;
 - the unlock curves (MUST-19.3), which come from a metrics table.
 

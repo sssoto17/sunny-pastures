@@ -8,7 +8,7 @@ Each item has a stable ID so requirements, issues and the report can refer to it
 requirement specification (acceptance criteria per item) comes out of the requirements grill and
 lands in `spec.md` next to this file; this file only ranks the scope.
 
-Last changed: 2026-12-13 (MUST-18 becomes one combined playtest with 3 participants, #968).
+Last changed: 2026-12-13 (SHOULD-07, the away summary, moves to WONT-08, #1053).
 
 ## Must have
 
@@ -87,7 +87,7 @@ Clearly valuable; dropped only if the Musts are at risk.
 | SHOULD-04 | Link an email to an anonymous player, to keep the farm across browsers               |
 | SHOULD-05 | Farmhands on crops and animals (feed and collect), with speed upgrades and the Foreman |
 | SHOULD-06 | Clovers: a rare currency earned in play, spent to skip waits                         |
-| SHOULD-07 | Away summary since the player last looked, across actions taken in between           |
+| SHOULD-07 | Moved to WONT-08 (#1053)                                                             |
 | SHOULD-08 | Facility tiers 4–5, and the Collector add-on for pens                                |
 
 ## Could have
@@ -122,6 +122,7 @@ Consciously out of scope for this project. Candidates for the report's Perspecti
 | WONT-05 | Reusing Revenge of the Assassin (the 1st-semester JS browser game) beyond a brief mention |
 | WONT-06 | A sync engine such as Zero (Rocicorp) in place of the hand-built prediction, action log and reconciliation |
 | WONT-07 | Playing without a connection: actions queued offline and sent later                     |
+| WONT-08 | An away summary (was SHOULD-07): the farm itself shows what happened while away (#1053)  |
 
 ## Notes on tools considered
 
