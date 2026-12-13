@@ -1,16 +1,14 @@
 "use client";
 
 import { CircleAlert, CircleCheck, Info, X, type LucideIcon } from "lucide-react";
-import { createElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { createElement, useState, type ReactElement, type ReactNode } from "react";
 import {
 	Button as AriaButton,
 	Dialog as AriaDialog,
-	Meter as AriaMeter,
 	Popover as AriaPopover,
 	UNSTABLE_ToastRegion as AriaToastRegion,
 	DialogTrigger,
 	Heading,
-	Label,
 	Modal,
 	ModalOverlay,
 	OverlayArrow,
@@ -23,25 +21,17 @@ import {
 	UNSTABLE_ToastContent as ToastContent,
 	UNSTABLE_ToastQueue as ToastQueue,
 } from "react-aria-components";
-import type { PressEvent } from "react-aria-components";
 
 import { iconButton } from "./button";
-import {
-	badge,
-	dialog,
-	meter,
-	panel,
-	pickTile,
-	popover,
-	sheetDialog,
-	tabbedDialog,
-	tileButton,
-	toast,
-} from "./styles";
+import { dialog, pickTile, popover, sheetDialog, tabbedDialog, toast } from "./styles";
 
+export { Badge } from "./badge";
 export { Button, IconButton } from "./button";
 export { focusTargetClass } from "./focusTarget";
+export { Meter } from "./meter";
+export { Panel } from "./panel";
 export { SpriteButton } from "./spriteButton";
+export { TileButton } from "./tileButton";
 
 /**
  * The UI primitives (ADR-0010, section 6): thin React Aria wrappers every screen uses. Callers pass
@@ -50,131 +40,7 @@ export { SpriteButton } from "./spriteButton";
  * Adapter over React Aria Components, with a closed set of variants.
  */
 
-export type BadgeTone = "neutral" | "attention" | "success";
 export type ToastTone = "neutral" | "success" | "danger";
-
-export interface TileButtonProps {
-	/** The button's name, for assistive tech: the tile shows only its picture. */
-	label: string;
-	/** The picture on the tile: a sprite or an icon, hidden from assistive tech. */
-	icon: ReactNode;
-	/** A count waiting on the player, as an attention badge, and the words it stands for. */
-	attention?: { count: number; words: string } | null;
-	onPress?: (event: PressEvent) => void;
-}
-
-/**
- * A HUD button (#911): a picture on a linen tile. With `attention` the badge shows the count, and
- * the name reads it in words ("Orders 2 to deliver").
- */
-export function TileButton({ label, icon, attention = null, ...rest }: TileButtonProps) {
-	const name =
-		attention === null ? label : `${label} ${String(attention.count)} ${attention.words}`;
-	return (
-		<AriaButton {...rest} aria-label={name} className={tileButton.root}>
-			<span aria-hidden className={tileButton.tile}>
-				{icon}
-			</span>
-			{attention !== null && (
-				<span aria-hidden className={tileButton.badge}>
-					<Badge tone="attention">{attention.count}</Badge>
-				</span>
-			)}
-		</AriaButton>
-	);
-}
-
-export interface BadgeProps {
-	/** @default "neutral" */
-	tone?: BadgeTone;
-	children: ReactNode;
-}
-
-/** One pulse of an attention cue, in ms: `--duration-cue`, which animates `[data-pulse]` (admin, 4 Dec; #611). */
-const pulseCycleMs = 1600;
-/** An attention cue pulses this many cycles after it appears, then rests (ADR-0010). */
-const pulseCycles = 3;
-
-/**
- * An `attention` badge sets `data-pulse` for its first `pulseCycles` cycles, then rests (ADR-0010,
- * "Accessibility bar"). Under `prefers-reduced-motion: reduce` it never sets it.
- */
-export function Badge({ tone = "neutral", children }: BadgeProps) {
-	const isPulsing = usePulse(tone === "attention");
-	return (
-		<span data-tone={tone} {...(isPulsing ? { "data-pulse": "" } : {})} className={badge({ tone })}>
-			{children}
-		</span>
-	);
-}
-
-/** True for the first cycles after mount while `isOn`; never under reduced motion. */
-function usePulse(isOn: boolean): boolean {
-	const [isPulsing, setIsPulsing] = useState(false);
-	useEffect(() => {
-		const isStill =
-			typeof window.matchMedia === "function" &&
-			window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-		if (!isOn || isStill) return;
-
-		setIsPulsing(true);
-		const timer = setTimeout(() => {
-			setIsPulsing(false);
-		}, pulseCycles * pulseCycleMs);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [isOn]);
-	return isPulsing;
-}
-
-export interface PanelProps {
-	/** The region's accessible name. */
-	label: string;
-	children: ReactNode;
-}
-
-export function Panel({ label, children }: PanelProps) {
-	return (
-		<section aria-label={label} data-panel="" className={panel}>
-			{children}
-		</section>
-	);
-}
-
-export interface MeterProps {
-	label: string;
-	value: number;
-	max: number;
-	/** The value as words, shown and announced in place of the default percentage. */
-	valueLabel?: string;
-}
-
-export function Meter({ label, value, max, valueLabel }: MeterProps) {
-	return (
-		<AriaMeter
-			value={value}
-			minValue={0}
-			maxValue={max}
-			valueLabel={valueLabel}
-			className={meter.root}
-		>
-			{({ valueText, percentage }) => (
-				<>
-					<Label className={meter.label}>{label}</Label>
-					<span className={meter.value}>{valueText}</span>
-					<div data-meter-track="" className={meter.track}>
-						<div
-							data-meter-fill=""
-							className={meter.fill}
-							style={{ width: `${String(percentage)}%` }}
-						/>
-					</div>
-				</>
-			)}
-		</AriaMeter>
-	);
-}
 
 export interface PopoverProps {
 	/** The element that opens it: a `Button` or an `IconButton`. */
