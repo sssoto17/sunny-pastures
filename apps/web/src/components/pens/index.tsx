@@ -15,8 +15,7 @@ import { checkAction } from "@/client/sim";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Meter, Popover } from "@/components/ui";
-
-import { formatTimeLeft } from "../orderBoard";
+import { formatTimeLeft } from "@/components/words";
 
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
@@ -133,7 +132,7 @@ function PenStatus({ index, label, pen }: PenStatusProps) {
 				<p>
 					{nextProduct === null
 						? `No ${product.one} is coming.`
-						: `Next ${product.one} in ${formatTimeLeft(nextProduct, now)}.`}
+						: `Next ${product.one} in ${formatTimeLeft(nextProduct - now)}.`}
 				</p>
 				<p>
 					{product.title} waiting: {String(pen.products)}

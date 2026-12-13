@@ -3,11 +3,11 @@
 import { currentContent, type Action, type AddOn, type Recipe } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
-import { selectFacility, selectStorage, type FarmStorage } from "@/client/store";
+import { listNeeds, selectFacility, selectStorage, type FarmStorage } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Dialog } from "@/components/ui";
+import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
-import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
 import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
 import { FacilityTierSection, findTierStats } from "./tier";
@@ -142,7 +142,7 @@ function RecipeRow({ recipe, storage, seconds, reason, isReconnecting, onStart }
 					))}
 				</ul>
 				<p className="flex flex-wrap gap-x-2 text-sm text-muted tabular-nums">
-					<span>Takes {formatTimeLeft(seconds * 1000, 0)}</span>
+					<span>Takes {formatTimeLeft(seconds * 1000)}</span>
 					<span aria-hidden="true">·</span>
 					<span>
 						Makes {String(recipe.output.amount)} {output}
@@ -156,8 +156,4 @@ function RecipeRow({ recipe, storage, seconds, reason, isReconnecting, onStart }
 			{reason !== null && <p className="text-sm text-muted sm:col-span-2">{reason}</p>}
 		</li>
 	);
-}
-
-function capitalise(text: string): string {
-	return text.charAt(0).toUpperCase() + text.slice(1);
 }

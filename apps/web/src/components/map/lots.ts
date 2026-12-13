@@ -2,8 +2,8 @@ import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
+import { nameGood } from "@/components/words";
 
-import { nameGood } from "../orderBoard";
 import { findPlotSprite } from "./crops";
 import { findOffer } from "./sale";
 import type { Rect } from "./world";

@@ -1,10 +1,11 @@
 import type { TimelineEntry } from "@sunny-pastures/sim";
 
+import { joinWords, nameGood } from "@/components/words";
+
 import { nameLot } from "../map";
-import { joinWords, nameGood } from "../orderBoard";
 
 // What the away summary says (MUST-07.3): the sim's summary holds ids and indexes only, so the
-// sentences are copy and live with the screen, named as the map and the order board name things.
+// sentences are copy and live with the screen, named as the map and `words` name things.
 
 /** A timeline entry as a sentence a player reads. */
 export function describeEntry(entry: TimelineEntry): string {

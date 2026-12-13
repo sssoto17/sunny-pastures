@@ -7,6 +7,8 @@ import {
 	type Action,
 	type AwaySummary,
 	type FarmState,
+	type GoodCount,
+	type Order,
 	type OrderSlot,
 	type OwnedFacility,
 	type OwnedPen,
@@ -292,6 +294,23 @@ export const selectLevelProgress = (store: FarmStore): LevelProgress | null => s
 
 /** The silo and the barn; the same object while neither changes. */
 export const selectStorage = (store: FarmStore): FarmStorage | null => store.storage;
+
+/** One good of an order or recipe, with how many the farm holds now. */
+export interface GoodNeed extends GoodCount {
+	readonly have: number;
+}
+
+/**
+ * The goods in their own order, each with the farm's count of it in the good's own store, as the
+ * sim's `take` reads it: a crop from the silo, any other good from the barn (MUST-06.4). The order
+ * board and the facility dialog both show it (#603).
+ */
+export function listNeeds(order: Pick<Order, "goods">, storage: FarmStorage): readonly GoodNeed[] {
+	return order.goods.map((good) => {
+		const store = Object.hasOwn(currentContent.crops, good.good) ? storage.silo : storage.barn;
+		return { ...good, have: store.goods[good.good] ?? 0 };
+	});
+}
 
 /** Plot `index`, in content order; null before the farm loads or past the last plot. */
 export const selectPlot =
