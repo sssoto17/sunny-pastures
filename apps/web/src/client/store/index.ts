@@ -20,6 +20,9 @@ import { clientSim as sim } from "../sim";
 import { withoutAction, type PendingAction } from "./pending";
 import { isReconciled, predict } from "./predict";
 import { sendPending, type ReportCounts } from "./sync";
+import { deriveView, type FarmStorage, type LevelProgress } from "./view";
+
+export type { FarmStorage, LevelProgress } from "./view";
 
 // The client farm store (ADR-0010, section 4): an observable store with selectors (Zustand), so a
 // screen subscribes to the slice it shows and the clock tick doesn't redraw the whole farm. It
@@ -36,6 +39,10 @@ export interface FarmStore {
 	 * null until the farm loads.
 	 */
 	readonly predicted: FarmState | null;
+	/** What the storage selector reads, derived from `predicted`'s silo and barn; null until it loads. */
+	readonly storage: FarmStorage | null;
+	/** What the Level selector reads, derived from `predicted`'s XP; null until it loads. */
+	readonly levelProgress: LevelProgress | null;
 	/** The farm's clock, in ms: never before `confirmed.at` and never backwards (MUST-11.3). */
 	readonly now: number;
 	readonly status: "loading" | "ready" | "error";
@@ -54,16 +61,20 @@ export interface FarmStore {
 	 */
 	readonly awaySummary: AwaySummary | null;
 	/** Loads the farm, reads its away summary and starts the 1-second clock tick. */
-	load(): Promise<void>;
+	readonly load: () => Promise<void>;
 	/**
 	 * Applies `action` to the prediction at once, as a plain state update and never inside a
 	 * transition (BASE-05), then sends it. A refusal is set as `lastRefusal`, never thrown.
 	 */
-	act(action: Action): void;
+	readonly act: (action: Action) => void;
+	/** Shows loading again and loads the farm, after an error the player chose to retry. */
+	readonly retry: () => Promise<void>;
 	/** Stops the clock tick, when the game unmounts. */
-	stop(): void;
+	readonly stop: () => void;
 	/** Drops the away summary: the player has read it. */
-	dismissAwaySummary(): void;
+	readonly dismissAwaySummary: () => void;
+	/** Drops the last refusal: the player has been shown it. */
+	readonly clearRefusal: () => void;
 }
 
 /** The rest of the client the store reaches: the game API (ADR-0010, section 5). */
@@ -91,6 +102,9 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			tick = null;
 		};
 
+		/** `next` as the predicted farm, sharing the last prediction's equal slices (`deriveView`). */
+		const withPredicted = (next: FarmState) => deriveView(get(), next);
+
 		/**
 		 * Takes the server's farm, or reports a rules version this client doesn't run. The client runs
 		 * the current version (ADR-0006, "The client"), whose content is `currentContent`: an envelope
@@ -106,7 +120,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 
 			// `readNow` reads the farm confirmed so far, so the incoming farm's `at` counts here too.
 			const now = Math.max(readNow(), farm.at);
-			set({ confirmed: farm, pending, now, predicted: predict(sim, farm, pending, now) });
+			set({ confirmed: farm, pending, now, ...withPredicted(predict(sim, farm, pending, now)) });
 			return true;
 		};
 
@@ -114,8 +128,9 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 		const undo = (key: string, reason: string) => {
 			const { confirmed, now } = get();
 			const pending = withoutAction(get().pending, key);
-			const predicted = confirmed === null ? null : predict(sim, confirmed, pending, now);
-			set({ pending, predicted, lastRefusal: reason });
+			const predicted =
+				confirmed === null ? {} : withPredicted(predict(sim, confirmed, pending, now));
+			set({ pending, ...predicted, lastRefusal: reason });
 		};
 
 		/**
@@ -166,28 +181,38 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			}
 		};
 
+		const load = async () => {
+			stop();
+			if (!(await loadConfirmed())) return;
+
+			set({ status: "ready", error: null, awaySummary: readAwaySummary(get()) });
+			// A second load, or a stop while this one was in flight, leaves one tick, never two.
+			stop();
+			tick = setInterval(() => {
+				const { confirmed, pending } = get();
+				const now = readNow();
+				if (confirmed === null) return;
+
+				set({ now, ...withPredicted(predict(sim, confirmed, pending, now)) });
+			}, tickMs);
+		};
+
 		return {
 			confirmed: null,
 			pending: [],
 			predicted: null,
+			storage: null,
+			levelProgress: null,
 			now: 0,
 			status: "loading",
 			error: null,
 			lastRefusal: null,
 			isReconnecting: false,
 			awaySummary: null,
-			load: async () => {
-				stop();
-				if (!(await loadConfirmed())) return;
-
-				set({ status: "ready", error: null, awaySummary: readAwaySummary(get()) });
-				// A second load, or a stop while this one was in flight, leaves one tick, never two.
-				stop();
-				tick = setInterval(() => {
-					const { confirmed, pending } = get();
-					const now = readNow();
-					if (confirmed !== null) set({ now, predicted: predict(sim, confirmed, pending, now) });
-				}, tickMs);
+			load,
+			retry: () => {
+				set({ status: "loading", error: null });
+				return load();
 			},
 			act: (action) => {
 				const { predicted, status, error, isReconnecting } = get();
@@ -211,7 +236,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 				const entry = { action, idempotencyKey: crypto.randomUUID(), at };
 				set({
 					pending: [...get().pending, entry],
-					predicted: result.state,
+					...withPredicted(result.state),
 					now: at,
 					lastRefusal: null,
 				});
@@ -220,6 +245,9 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			stop,
 			dismissAwaySummary: () => {
 				set({ awaySummary: null });
+			},
+			clearRefusal: () => {
+				set({ lastRefusal: null });
 			},
 		};
 	});
@@ -237,7 +265,8 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 }
 
 // SELECTORS: what the screens read, from the predicted farm. Each returns a value already in the
-// state, or one memoized per farm, so a subscriber re-renders only when its slice changes.
+// state, whose slices keep their identity while equal, so a subscriber re-renders only when its
+// slice changes; no selector keeps a cache of its own (#1002, decisions 3 and 8).
 
 /** True while the game reconnects: every action button is off meanwhile (MUST-12.5). */
 export const selectIsReconnecting = (store: FarmStore): boolean => store.isReconnecting;
@@ -255,67 +284,14 @@ export const selectLevel = (store: FarmStore): number | null =>
 export const selectConfirmedLevel = (store: FarmStore): number | null =>
 	store.confirmed === null ? null : levelOf(store.confirmed.state.xp, currentContent);
 
-export interface LevelProgress {
-	/** From 1 (MUST-05.3). */
-	readonly level: number;
-	readonly xp: number;
-	/** The XP that reached this Level. */
-	readonly levelXp: number;
-	/** The XP that reaches the next Level; null at the top Level. */
-	readonly nextLevelXp: number | null;
-}
-
-let lastProgress: LevelProgress | null = null;
-
 /**
  * The Level with the XP toward the next one, from the Level table (MUST-05.3). The same object
  * while XP stays the same, so the clock tick doesn't redraw what shows it.
  */
-export const selectLevelProgress = (store: FarmStore): LevelProgress | null => {
-	if (store.predicted === null) return null;
+export const selectLevelProgress = (store: FarmStore): LevelProgress | null => store.levelProgress;
 
-	const { xp } = store.predicted;
-	if (lastProgress?.xp === xp) return lastProgress;
-
-	const level = levelOf(xp, currentContent);
-	lastProgress = {
-		level,
-		xp,
-		levelXp: currentContent.levels[level - 1]?.xp ?? 0,
-		nextLevelXp: currentContent.levels[level]?.xp ?? null,
-	};
-	return lastProgress;
-};
-
-export interface FarmStorage {
-	readonly silo: StoredGoods;
-	readonly barn: StoredGoods;
-}
-
-interface StoredGoods {
-	/** Goods by good id; a good has a key only while it has some. */
-	readonly goods: Readonly<Record<string, number>>;
-	/** The goods held, in all: what counts against `capacity` (MUST-06.4). */
-	readonly used: number;
-	readonly capacity: number;
-}
-
-const storageByFarm = new WeakMap<FarmState, FarmStorage>();
-
-export const selectStorage = (store: FarmStore): FarmStorage | null => {
-	const farm = store.predicted;
-	if (farm === null) return null;
-
-	const cached = storageByFarm.get(farm);
-	if (cached !== undefined) return cached;
-
-	const storage = {
-		silo: { goods: farm.silo, used: countGoods(farm.silo), capacity: currentContent.silo.capacity },
-		barn: { goods: farm.barn, used: countGoods(farm.barn), capacity: currentContent.barn.capacity },
-	};
-	storageByFarm.set(farm, storage);
-	return storage;
-};
+/** The silo and the barn; the same object while neither changes. */
+export const selectStorage = (store: FarmStore): FarmStorage | null => store.storage;
 
 /** Plot `index`, in content order; null before the farm loads or past the last plot. */
 export const selectPlot =
@@ -340,7 +316,3 @@ const noOrders: readonly OrderSlot[] = [];
 /** The order board's slots; empty before the farm loads. */
 export const selectOrders = (store: FarmStore): readonly OrderSlot[] =>
 	store.predicted?.board ?? noOrders;
-
-function countGoods(goods: Readonly<Record<string, number>>): number {
-	return Object.values(goods).reduce((sum, count) => sum + count, 0);
-}

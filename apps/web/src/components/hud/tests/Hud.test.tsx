@@ -12,22 +12,22 @@ import { ToastRegion } from "@/components/ui";
 import { listGoods } from "../goods";
 import { GoodPicture, Hud } from "../index";
 
+const newFarm = sim.newFarm("farm-hud");
+/** What the next load answers with: a new farm, or the farm `changeFarm` made. */
+let nextFarm: FarmState = newFarm;
+
 const api: Api = {
 	loadFarm: () =>
 		Promise.resolve({
 			ok: true,
-			farm: {
-				seq: 0,
-				at: 1_000,
-				state: sim.newFarm("farm-hud"),
-				rulesVersion: currentRulesVersion,
-			},
+			farm: { seq: 0, at: 1_000, state: nextFarm, rulesVersion: currentRulesVersion },
 		}),
 	sendAction: () => Promise.reject(new Error("The HUD sends nothing.")),
 };
 
 /** A store that has loaded a new farm, at 1 s. */
 async function loadStore() {
+	nextFarm = newFarm;
 	const store = createFarmStore({ api });
 	await store.getState().load();
 	store.getState().stop();
@@ -36,13 +36,15 @@ async function loadStore() {
 
 type FarmStoreApi = Awaited<ReturnType<typeof loadStore>>;
 
-/** Replaces part of the predicted farm, as a confirmed answer or a tick would. */
-function changeFarm(store: FarmStoreApi, change: Partial<FarmState>) {
+/** Replaces part of the predicted farm, as a confirmed answer would: the store loads it. */
+async function changeFarm(store: FarmStoreApi, change: Partial<FarmState>) {
 	const { predicted } = store.getState();
 	if (predicted === null) throw new Error("The store has no farm.");
 
-	act(() => {
-		store.setState({ predicted: { ...predicted, ...change } });
+	nextFarm = { ...predicted, ...change };
+	await act(async () => {
+		await store.getState().load();
+		store.getState().stop();
 	});
 }
 
@@ -72,7 +74,7 @@ describe("Hud", () => {
 		const hud = screen.getByRole("region", { name: "Farm status" });
 		expect(within(hud).getByText("50 coins")).toBeTruthy();
 
-		changeFarm(store, { coins: 1234 });
+		await changeFarm(store, { coins: 1234 });
 
 		expect(within(hud).getByText("1,234 coins")).toBeTruthy();
 	});
@@ -85,7 +87,7 @@ describe("Hud", () => {
 		expect(meter.getAttribute("aria-valuetext")).toBe("0 of 10 XP to Level 2");
 
 		// The slice's Level table: Level 2 at 10 XP, Level 3 at 30.
-		changeFarm(store, { xp: 15 });
+		await changeFarm(store, { xp: 15 });
 
 		const next = screen.getByRole("meter", { name: "Level 2" });
 		expect(next.getAttribute("aria-valuetext")).toBe("5 of 20 XP to Level 3");
@@ -98,7 +100,7 @@ describe("Hud", () => {
 		render(<Hud store={store} />);
 
 		// The slice's top Level, 5, is reached at 100 XP.
-		changeFarm(store, { xp: 140 });
+		await changeFarm(store, { xp: 140 });
 
 		const meter = screen.getByRole("meter", { name: "Level 5" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("140 XP, the top Level");
@@ -117,7 +119,7 @@ describe("Hud", () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
 		render(<Hud store={store} />);
-		changeFarm(store, { silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
+		await changeFarm(store, { silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
 
@@ -140,7 +142,7 @@ describe("Hud", () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
 		render(<Hud store={store} />);
-		changeFarm(store, { silo: { wheat: 50 }, barn: {} });
+		await changeFarm(store, { silo: { wheat: 50 }, barn: {} });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
 		const dialog = screen.getByRole("dialog", { name: "Storage" });
@@ -159,7 +161,7 @@ describe("Hud", () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
 		render(<Hud store={store} />);
-		changeFarm(store, { silo: { corn: 2, wheat: 1 }, barn: { cowFeed: 4, chickenFeed: 1 } });
+		await changeFarm(store, { silo: { corn: 2, wheat: 1 }, barn: { cowFeed: 4, chickenFeed: 1 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
 		const dialog = screen.getByRole("dialog", { name: "Storage" });
@@ -178,7 +180,7 @@ describe("Hud", () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
 		render(<Hud store={store} />);
-		changeFarm(store, { barn: { jam: 2 } });
+		await changeFarm(store, { barn: { jam: 2 } });
 
 		await user.click(screen.getByRole("button", { name: "Storage" }));
 
