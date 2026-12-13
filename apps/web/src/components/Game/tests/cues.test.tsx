@@ -2,20 +2,14 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-	createSim,
-	currentContent,
-	currentRulesVersion,
-	type Action,
-	type FarmState,
-} from "@sunny-pastures/sim";
+import { currentRulesVersion, type Action, type FarmState } from "@sunny-pastures/sim";
 
+import { clientSim as sim } from "@/client/sim";
 import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
 
-const sim = createSim(currentContent);
 const hour = 3_600_000;
 const away = 8 * hour;
 const confirmedAt = 1_000_000;

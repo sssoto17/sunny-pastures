@@ -3,14 +3,9 @@
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import {
-	createSim,
-	currentContent,
-	type Action,
-	type AddOn,
-	type Recipe,
-} from "@sunny-pastures/sim";
+import { currentContent, type Action, type AddOn, type Recipe } from "@sunny-pastures/sim";
 
+import { checkAction } from "@/client/sim";
 import {
 	selectFacility,
 	selectIsReconnecting,
@@ -24,9 +19,6 @@ import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
 import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
 import { FacilityTierSection, findTierStats } from "./tier";
-
-// The client's rules are `currentContent` (the store's `rulesVersion`), so the dry runs use them too.
-const sim = createSim(currentContent);
 
 export interface FacilityDialogProps {
 	readonly store: StoreApi<FarmStore>;
@@ -68,9 +60,9 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 	const handleAct = (action: Action) => {
 		store.getState().act(action);
 	};
-	const collected = sim.apply(farm, { type: "collect", facility: index }, farm.time);
+	const collected = checkAction(farm, { type: "collect", facility: index });
 	const tierAction: Action = { type: "buyTier", facility: index, tier: facility.tier + 1 };
-	const tierBought = sim.apply(farm, tierAction, farm.time);
+	const tierBought = checkAction(farm, tierAction);
 	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
 	return (
 		<>
@@ -79,7 +71,7 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 				{/* Rows are ruled, not boxed: a well holding oatmeal buttons would hide them. */}
 				{Object.entries(recipes).map(([id, recipe]) => {
 					const action: Action = { type: "startJob", facility: index, recipe: id };
-					const tried = sim.apply(farm, action, farm.time);
+					const tried = checkAction(farm, action);
 					return (
 						<RecipeRow
 							key={id}
@@ -116,7 +108,7 @@ function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "ind
 			<FacilityAddOnSection
 				owned={facility.addOns}
 				findReason={(addOn) => {
-					const tried = sim.apply(farm, addOnAction(index, addOn), farm.time);
+					const tried = checkAction(farm, addOnAction(index, addOn));
 					return tried.ok ? null : tried.reason;
 				}}
 				isReconnecting={isReconnecting}

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { createSim, currentContent } from "@sunny-pastures/sim";
+import { clientSim as sim } from "@/client/sim";
 
 import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize } from "../lots";
@@ -9,7 +9,6 @@ import { findWorld } from "../world";
 
 // The ground under the lots (#950): it took the drawn board's place, so its tests took this file's.
 
-const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-board");
 
 function renderGround(): HTMLElement {

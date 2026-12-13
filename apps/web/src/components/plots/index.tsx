@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
-import { createSim, currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
+import { checkAction } from "@/client/sim";
 import { selectIsReconnecting, selectPlot, type FarmStore } from "@/client/store";
 import { Button, focusTargetClass, Popover } from "@/components/ui";
 
@@ -59,8 +60,6 @@ export function formatTimeLeft(ms: number): string {
 		.join(" ");
 }
 
-// The client's rules are `currentContent` (the store's `rulesVersion`), so the dry run uses them too.
-const sim = createSim(currentContent);
 const crops = Object.entries(currentContent.crops).map(([id, crop]) => ({
 	id,
 	price: crop.seedPrice,
@@ -151,7 +150,7 @@ interface CropOptionProps {
 /** One crop to plant: its seed price and Plant button, disabled with the sim's reason. */
 function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptionProps) {
 	const action: Action = { type: "plant", plot: index, crop: id };
-	const tried = sim.apply(farm, action, farm.time);
+	const tried = checkAction(farm, action);
 	return (
 		<li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
 			<span className="tabular-nums">

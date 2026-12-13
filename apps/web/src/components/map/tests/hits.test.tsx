@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { createSim, currentContent } from "@sunny-pastures/sim";
+import { clientSim as sim } from "@/client/sim";
 
 import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize, type LotPlace } from "../lots";
@@ -12,7 +12,6 @@ import { lotPosition, lots, tileSize, type LotPlace } from "../lots";
 // renders: every element that takes pointer events, with its box from its inline styles, the
 // topmost (by the lot's z-index) containing the point winning.
 
-const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-hits");
 
 interface Box {

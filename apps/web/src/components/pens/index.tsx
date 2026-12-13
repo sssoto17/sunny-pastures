@@ -5,7 +5,6 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 
 import {
-	createSim,
 	currentContent,
 	findNextUpgrade,
 	troughCapacityOf,
@@ -14,6 +13,7 @@ import {
 	type PenUpgrade,
 } from "@sunny-pastures/sim";
 
+import { checkAction } from "@/client/sim";
 import { selectIsReconnecting, selectPen, type FarmStore } from "@/client/store";
 import { Button, Meter, Popover } from "@/components/ui";
 
@@ -40,9 +40,6 @@ export interface PenPopoverProps {
 	/** The lot's `Button`, which opens the popover. */
 	readonly trigger: ReactElement;
 }
-
-// The client's rules are `currentContent` (the store's `rulesVersion`), so the dry run uses them too.
-const sim = createSim(currentContent);
 
 /** The pen's two upgrades, each a secondary button: feeding and collecting stay the next thing. */
 const upgrades = [
@@ -106,15 +103,15 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 	};
 	const feedAction: Action = { type: "feed", pen: index };
 	const collectAction: Action = { type: "collectProducts", pen: index };
-	const feedTried = sim.apply(farm, feedAction, farm.time);
-	const collectTried = sim.apply(farm, collectAction, farm.time);
+	const feedTried = checkAction(farm, feedAction);
+	const collectTried = checkAction(farm, collectAction);
 	const { animal, product } = findPenWords(rule.id, rule.product);
 	const upgradesTried = upgrades.map(({ type, upgrade }) => {
 		const action: Action = { type, pen: index };
 		const next = findNextUpgrade(rule, pen, upgrade);
 		const offer = upgrade === "trough" ? "Larger trough" : `Add a ${animal.one}`;
 		const name = next === null ? offer : `${offer}, ${String(next.price)} coins`;
-		return { action, name, tried: sim.apply(farm, action, farm.time) };
+		return { action, name, tried: checkAction(farm, action) };
 	});
 	const capacity = troughCapacityOf(pen, rule);
 	const nextProduct = findNextReadyAt(pen);

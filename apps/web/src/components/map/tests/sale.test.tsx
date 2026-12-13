@@ -3,12 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { createSim, currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
+
+import { clientSim as sim } from "@/client/sim";
 
 import { FarmMap } from "../index";
 import { getLotTile } from "./press";
-
-const sim = createSim(currentContent);
 
 /** A farm map over the real sim: "Buy" applies the action it sends, as the store would. */
 function SaleMap({

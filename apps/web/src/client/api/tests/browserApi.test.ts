@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadFarm, sendAction } from "../index";
+import { createBrowserApi } from "../index";
 
 const session = {
 	getAccessToken: () => Promise.resolve("browser-token"),
@@ -15,14 +15,14 @@ describe("the browser calls", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("loadFarm goes through the global fetch with the session's token", async () => {
+	it("loads the farm through the global fetch with the session's token", async () => {
 		const fetchFake = vi.fn(() => Promise.resolve(Response.json({ farm })));
 		vi.stubGlobal("fetch", fetchFake);
-		expect(await loadFarm()).toEqual({ ok: true, farm });
+		expect(await createBrowserApi().loadFarm()).toEqual({ ok: true, farm });
 		expect(fetchFake).toHaveBeenCalledWith("/api/farm", expect.objectContaining({ method: "GET" }));
 	});
 
-	it("sendAction goes through the global fetch", async () => {
+	it("sends an action through the global fetch", async () => {
 		const answer = { seq: 1, hash: "h", rebased: false, retries: 0 };
 		vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ answer, farm })));
 		const request = {
@@ -31,6 +31,6 @@ describe("the browser calls", () => {
 			idempotencyKey: "k",
 			report: null,
 		} as const;
-		expect(await sendAction(request)).toEqual({ ok: true, answer, farm });
+		expect(await createBrowserApi().sendAction(request)).toEqual({ ok: true, answer, farm });
 	});
 });

@@ -470,6 +470,29 @@ describe("selectors", () => {
 		expect(selectStorage(state())).toBe(selectStorage(state()));
 	});
 
+	it("give the same slices and storage across a tick that changes none (#1014)", async () => {
+		await loadReady();
+		const before = state();
+		vi.advanceTimersByTime(1_000);
+		const after = state();
+		expect(after.now).toBe(start + 1_000);
+		expect(after.predicted).not.toBe(before.predicted);
+		expect(after.predicted?.plots).toBe(before.predicted?.plots);
+		expect(after.predicted?.board).toBe(before.predicted?.board);
+		expect(selectStorage(after)).toBe(selectStorage(before));
+		expect(selectLevelProgress(after)).toBe(selectLevelProgress(before));
+	});
+
+	it("keep the unchanged slices when an action changes another (#1014)", async () => {
+		await loadReady();
+		const before = state();
+		state().act(plant0);
+		const after = state();
+		expect(after.predicted?.plots[0]).not.toBe(before.predicted?.plots[0]);
+		expect(after.predicted?.plots[1]).toBe(before.predicted?.plots[1]);
+		expect(after.predicted?.board).toBe(before.predicted?.board);
+	});
+
 	it("read the Level from XP", async () => {
 		const envelope = newEnvelope(start);
 		await loadReady({ ...envelope, state: { ...envelope.state, xp: 10 } });
@@ -506,6 +529,29 @@ describe("selectors", () => {
 		await loadReady({ ...envelope, state: farm });
 		expect(selectStorage(state())?.silo.used).toBe(12);
 		expect(selectStorage(state())?.barn.used).toBe(7);
+	});
+});
+
+describe("the named actions", () => {
+	it("retry loads again after an error, showing loading meanwhile", async () => {
+		const first = state().load();
+		await fake.loads[0]?.answer(failure("network"));
+		await first;
+		expect(state().status).toBe("error");
+
+		const retried = state().retry();
+		expect(state()).toMatchObject({ status: "loading", error: null });
+		await fake.loads[1]?.answer({ ok: true, farm: newEnvelope(start) });
+		await retried;
+		expect(state().status).toBe("ready");
+	});
+
+	it("clearRefusal drops the last refusal", async () => {
+		await loadReady();
+		state().act({ type: "harvest", plot: 0 });
+		expect(state().lastRefusal).not.toBeNull();
+		state().clearRefusal();
+		expect(state().lastRefusal).toBeNull();
 	});
 });
 
