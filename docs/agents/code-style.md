@@ -7,11 +7,13 @@ them.
 
 ## Modules
 
-- A **module** is a folder whose entry is `index.ts`, from its first line, even when `index.ts` is
-  its only file. Its only other folder is `tests/`; a group of files that needs a folder of its own
-  becomes a child module, with its own `index.ts`.
-- `index.ts` holds the module's main code, not re-exports: its interface first, with as few names as
-  it can, then its private helpers below as `function` declarations.
+- A **module** is a folder whose entry is `index.ts` (`index.tsx` for a React component module in
+  `apps/web`), from its first line, even when `index.ts` is its only file. Its only other folder is
+  `tests/`; a group of files that needs a folder of its own becomes a child module, with its own
+  `index.ts`.
+- `index.ts` holds the module's main code, not re-exports (`components/ui/index.tsx` is the one
+  export-only exception in `apps/web`): its interface first, with as few names as it can, then its
+  private helpers below as `function` declarations.
 - A module deepens inside its folder: helpers grow below the main export, then move into private
   siblings (`hash/sha256.ts`), then a group of siblings becomes a child module. The interface stays
   the same size.
@@ -19,6 +21,36 @@ them.
   the package's one export list.
 - `packages/sim/src/` splits by feature, one module per glossary concept; the expected map is in
   ADR-0005, section 3. Create a module's folder in the ticket that needs it.
+
+## apps/web components
+
+From ADR-0010 (sections 4, 4a, 6, 6a and 6b) and ADR-0005 (sections 1 and 2), decided in #1002.
+
+- A feature's `index.tsx` holds its one top component, with no re-exports; `view.ts` and its
+  sub-components are private siblings.
+- No feature imports another; only `Game` composes them.
+- `components/ui/index.tsx` only exports, over one file per atom.
+- Player-facing names, plurals, lists and time formatting live in `components/words/`.
+- Derived values live in the feature's pure `view.ts`, read through memoised selectors; components
+  only render.
+- "Can I do X" goes through the one shared sim check in `src/client/`; no component creates a sim.
+- Read the store with `useFarm(selector)` and write only through its named actions: no `setState`,
+  and no store prop.
+- Memoise selectors on farm slices, never the whole farm; only clock leaves (`<TimeLeft>`) read
+  `now`.
+- Effects only sync with the outside world (the DOM, timers, `localStorage`, focus), never derive or
+  copy state.
+- No state-as-signal focus handshakes.
+- Ids come from `useId`; no module-global caches; HUD insets come from `Game`'s layout context, not
+  a window event.
+- An atom is game-agnostic (no sim, store, content or `words/`) and named in `DESIGN.md`; a new look
+  is an approved atom variant, never a local copy.
+- Atoms own colour, type, shadow, radius and motion through `tv()` and the tokens; features use
+  layout utilities only.
+- No arbitrary `[...]` values outside `ui`; computed map positions stay inline `style`; a new token
+  needs the admin's approval.
+- Container queries for component layout; React Aria for overlays; CSS for motion; no view
+  transitions on action paths; native `<details>` where a disclosure fits.
 
 ## Shared logic
 
