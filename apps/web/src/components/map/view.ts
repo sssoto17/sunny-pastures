@@ -94,7 +94,8 @@ export function bringIntoView(view: View, point: Point, visible: Visible, margin
  * clamp changes is changed around the visible middle. Called after every camera move, on every
  * resize and whenever the HUD's box changes. It holds the part the HUD leaves visible, not the
  * whole container, so a lot at the world's edge can still be brought out from under the HUD (WCAG
- * 2.4.11); behind the HUD, past the world's edge, the container's own background shows.
+ * 2.4.11); behind the HUD, past the world's edge, the ground still shows, drawn `findBleed` px
+ * wider than the world (#1038).
  */
 export function clampView(view: View, visible: Visible, world: Rect): View {
 	const width = visible.right - visible.left;
@@ -122,6 +123,16 @@ export function clampView(view: View, visible: Visible, world: Rect): View {
 			visible.top - world.y * scale,
 		),
 	};
+}
+
+/**
+ * How far past the world's edge `clampView` lets the container show, in content px at the view's
+ * scale: the HUD's top or left inset, whichever is wider, since the clamp holds only the visible
+ * part inside the world. The ground is drawn this much wider, so no edge shows behind the HUD
+ * (#1038).
+ */
+export function findBleed(view: View, visible: Visible): number {
+	return Math.max(0, visible.top, visible.left) / view.scale;
 }
 
 function clampTo(value: number, min: number, max: number): number {

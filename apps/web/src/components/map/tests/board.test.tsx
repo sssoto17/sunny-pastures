@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { clientSim as sim } from "@/client/sim";
@@ -40,6 +40,19 @@ describe("the map's ground", () => {
 			`${String(world.x)}px`,
 			`${String(world.width)}px`,
 		]);
+	});
+
+	it("reaches past the world's top edge by the HUD's box, so no plain band shows behind it (#1038)", () => {
+		const ground = renderGround();
+		const world = findWorld(lots);
+		const map = screen.getByRole("group", { name: "Farm map" });
+
+		act(() => {
+			map.style.setProperty("--hud-inset-top", "200px");
+			window.dispatchEvent(new Event("hudinset"));
+		});
+
+		expect(Number.parseFloat(ground.style.top)).toBeLessThanOrEqual(world.y - 200);
 	});
 
 	it("puts a ground diamond exactly under every lot's tile diamond", () => {
