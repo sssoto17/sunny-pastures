@@ -28,3 +28,14 @@ export const raised =
 /** The scrim every modal sits on: 40% walnut, fading in and out. */
 export const overlay =
 	"fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0";
+
+/**
+ * The HUD's pieces (#907): a raised linen pill pinned to the screen's edge, with a round token or
+ * a picture overlapping its left end, like a game piece standing on the board's rim. The Level
+ * meter and the coin tally share them.
+ */
+export const hudPill =
+	"flex h-11 min-w-0 items-center rounded-full border border-transparent bg-card text-ink shadow-raised forced-colors:border-[CanvasText]";
+
+/** The round piece over the pill's left end: 3 rem, standing a little proud of the pill. */
+export const hudPiece = "relative z-10 -my-1 grid size-12 shrink-0 place-items-center";

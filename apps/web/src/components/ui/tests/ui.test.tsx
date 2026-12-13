@@ -14,8 +14,10 @@ import {
 	SheetDialog,
 	showToast,
 	TabbedDialog,
+	Tally,
 	TileButton,
 	ToastRegion,
+	Tray,
 } from "../index";
 
 describe("Button", () => {
@@ -128,6 +130,18 @@ describe("Badge", () => {
 		expect(screen.getByText("Done").getAttribute("data-tone")).toBe("success");
 	});
 
+	it("sets data-lifted only when lifted, for a badge on the map (#1016)", () => {
+		render(
+			<>
+				<Badge isLifted>On the map</Badge>
+				<Badge>On a card</Badge>
+			</>,
+		);
+
+		expect(screen.getByText("On the map").hasAttribute("data-lifted")).toBe(true);
+		expect(screen.getByText("On a card").hasAttribute("data-lifted")).toBe(false);
+	});
+
 	describe("attention pulse", () => {
 		afterEach(() => {
 			vi.useRealTimers();
@@ -205,6 +219,68 @@ describe("Meter", () => {
 		const meter = screen.getByRole("meter", { name: "Barn" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("30 of 50 goods");
 		expect(meter.textContent).toContain("30 of 50 goods");
+	});
+
+	describe("the hud variant (#1016)", () => {
+		function renderHud() {
+			render(
+				<Meter
+					variant="hud"
+					label="Level 2"
+					value={3}
+					max={12}
+					valueLabel="3 of 12 XP to Level 3"
+					token={2}
+					shortValue="3 / 12 XP"
+				/>,
+			);
+			return screen.getByRole("meter", { name: "Level 2" });
+		}
+
+		it("is named by its label, with its valueLabel announced", () => {
+			const meter = renderHud();
+
+			expect(meter.getAttribute("aria-valuetext")).toBe("3 of 12 XP to Level 3");
+			expect(meter.getAttribute("aria-valuemax")).toBe("12");
+		});
+
+		it("shows the token and the short value, hidden from assistive tech, not the label", () => {
+			const meter = renderHud();
+
+			expect(screen.getByText("2").getAttribute("aria-hidden")).toBe("true");
+			expect(screen.getByText("3 / 12 XP").getAttribute("aria-hidden")).toBe("true");
+			expect(meter.textContent).not.toContain("Level 2");
+		});
+
+		it("fills its track to the value's share of the maximum", () => {
+			const fill = renderHud().querySelector<HTMLElement>("[data-meter-fill]");
+
+			expect(fill?.style.width).toBe("25%");
+		});
+	});
+});
+
+describe("Tally", () => {
+	it("says its count in words and shows it short, beside its hidden picture", () => {
+		render(<Tally label="1,234 coins" value="1,234" icon={<svg data-testid="coin" />} />);
+
+		expect(screen.getByText("1,234 coins").className).toContain("sr-only");
+		expect(screen.getByText("1,234").getAttribute("aria-hidden")).toBe("true");
+		expect(screen.getByTestId("coin").parentElement?.getAttribute("aria-hidden")).toBe("true");
+	});
+});
+
+describe("Tray", () => {
+	it("holds its controls in order", () => {
+		render(
+			<Tray>
+				<IconButton label="Zoom in">+</IconButton>
+				<IconButton label="Zoom out">-</IconButton>
+			</Tray>,
+		);
+
+		const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+		expect(names).toEqual(["Zoom in", "Zoom out"]);
 	});
 });
 
