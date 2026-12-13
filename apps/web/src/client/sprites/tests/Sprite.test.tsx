@@ -20,7 +20,7 @@ describe("Sprite", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		render(<Sprite id="chickenPen" alt="Chicken pen" />);
 		const sprite = screen.getByRole("img", { name: "Chicken pen" });
-		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/chicken-pen.png");
+		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/chicken-pen.webp");
 
 		fireEvent.error(sprite);
 		expect(sprite.getAttribute("src")).toBe("/sprites/placeholder/chicken-pen.svg");
@@ -36,7 +36,7 @@ describe("Sprite", () => {
 		fireEvent.error(screen.getByRole("img", { name: "Wheat" }));
 		rerender(<Sprite id="wheat2" alt="Wheat" />);
 		expect(screen.getByRole("img", { name: "Wheat" }).getAttribute("src")).toBe(
-			"https://art.example.test/sprites/wheat-2.png",
+			"https://art.example.test/sprites/wheat-2.webp",
 		);
 	});
 
