@@ -1,14 +1,10 @@
 "use client";
 
 import { CircleAlert, CircleCheck, Info, X, type LucideIcon } from "lucide-react";
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import {
 	Button as AriaButton,
-	Dialog as AriaDialog,
 	UNSTABLE_ToastRegion as AriaToastRegion,
-	Heading,
-	Modal,
-	ModalOverlay,
 	Text,
 	UNSTABLE_Toast as Toast,
 	UNSTABLE_ToastContent as ToastContent,
@@ -16,8 +12,7 @@ import {
 } from "react-aria-components";
 
 import { iconButton } from "./button";
-import { overlay } from "./shared";
-import { pickTile, sheetDialog, toast } from "./styles";
+import { toast } from "./styles";
 
 export { Badge } from "./badge";
 export { Button, IconButton } from "./button";
@@ -25,7 +20,9 @@ export { Dialog, useOpenState, type OpenState } from "./dialog";
 export { focusTargetClass } from "./focusTarget";
 export { Meter } from "./meter";
 export { Panel } from "./panel";
+export { PickTile } from "./pickTile";
 export { Popover } from "./popover";
+export { SheetDialog } from "./sheetDialog";
 export { SpriteButton } from "./spriteButton";
 export { TabbedDialog } from "./tabbedDialog";
 export { TileButton } from "./tileButton";
@@ -38,85 +35,6 @@ export { TileButton } from "./tileButton";
  */
 
 export type ToastTone = "neutral" | "success" | "danger";
-
-export interface SheetDialogProps {
-	/** Shown on the dialog's one folder tab, as its heading and accessible name. */
-	title: string;
-	/** The tab's picture, hidden from assistive tech. */
-	icon: ReactNode;
-	children: ReactNode;
-	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
-}
-
-/**
- * A modal in TabbedDialog's frame with a single folder tab, its heading (#914): one sheet height,
- * whose content scrolls inside it, and the same visible close.
- */
-export function SheetDialog({ title, icon, children, isOpen, onOpenChange }: SheetDialogProps) {
-	return (
-		<ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={overlay}>
-			<Modal className={sheetDialog.modal}>
-				<AriaDialog className={sheetDialog.dialog}>
-					<div className={sheetDialog.frame}>
-						<div className={sheetDialog.bar}>
-							<div className={sheetDialog.title}>
-								<span aria-hidden className="contents">
-									{icon}
-								</span>
-								<Heading slot="title">{title}</Heading>
-							</div>
-							<AriaButton slot="close" aria-label={`Close ${title}`} className={sheetDialog.close}>
-								<X size={20} aria-hidden="true" />
-							</AriaButton>
-						</div>
-						<div className={sheetDialog.sheet}>
-							<div className={sheetDialog.body}>{children}</div>
-						</div>
-					</div>
-				</AriaDialog>
-			</Modal>
-		</ModalOverlay>
-	);
-}
-
-export interface PickTileProps {
-	/** The tile's accessible name: its picture is hidden. */
-	label: string;
-	isSelected: boolean;
-	onPress: () => void;
-	/** The tile's picture. */
-	children: ReactNode;
-	/** A small × on the top corner that acts on the tile's item without picking it. */
-	dismiss?: { label: string; onPress: () => void } | null;
-}
-
-/** A tile in a set the player picks one of (#914); `aria-pressed` says which one is picked. */
-export function PickTile({ label, isSelected, onPress, children, dismiss = null }: PickTileProps) {
-	return (
-		<div className={pickTile.root}>
-			<AriaButton
-				aria-label={label}
-				aria-pressed={isSelected}
-				onPress={onPress}
-				className={pickTile.button}
-			>
-				<span aria-hidden className="contents">
-					{children}
-				</span>
-			</AriaButton>
-			{dismiss !== null && (
-				<AriaButton
-					aria-label={dismiss.label}
-					onPress={dismiss.onPress}
-					className={pickTile.dismiss}
-				>
-					<X size={16} aria-hidden="true" />
-				</AriaButton>
-			)}
-		</div>
-	);
-}
 
 interface ToastContentValue {
 	message: string;

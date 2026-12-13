@@ -1,7 +1,7 @@
 import { tv } from "tailwind-variants/lite";
 
 import type { ToastTone } from "./index";
-import { focusRing, folderTab, raised, sheetFrame } from "./shared";
+import { focusRing, raised } from "./shared";
 
 /*
  * The primitives' styles (ADR-0010, section 6; #611), keyed on their existing props through
@@ -40,38 +40,4 @@ export const toast = {
 		},
 	}),
 	content: "min-w-0 flex-1 text-sm",
-};
-
-/**
- * A sheet dialog (#914): TabbedDialog's frame with one folder tab, which is the dialog's heading,
- * so the order board looks like the storage dialog without pretending to have tabs.
- */
-export const sheetDialog = {
-	modal: sheetFrame.modal,
-	dialog: sheetFrame.dialog,
-	frame: "grid min-h-0 grid-rows-[auto_minmax(0,1fr)]",
-	bar: sheetFrame.bar,
-	title: `${folderTab} z-10 -mb-px h-14 bg-card px-4 text-ink forced-colors:border-[CanvasText]`,
-	close: sheetFrame.close,
-	sheet: sheetFrame.sheet,
-	// A little taller than TabbedDialog's sheet: its side panel holds an order of up to three goods
-	// with both buttons (#914).
-	body: "h-[min(32rem,calc(100dvh-6.5rem))] max-sm:h-[min(38rem,calc(100dvh-6.5rem))] overflow-auto overscroll-contain outline-none",
-};
-
-/**
- * A tile to pick from a set (#914): a square oatmeal button whose picked state is a barn-red edge
- * on linen, raised, with `aria-pressed` saying it. An optional linen circle on the top corner acts
- * on the tile's item without picking it (discard an order).
- */
-export const pickTile = {
-	root: "relative",
-	button: [
-		"grid aspect-square w-full cursor-pointer place-items-center rounded-lg border-2 border-transparent bg-inset p-2 select-none",
-		"transition-[scale,background-color,box-shadow] duration-(--duration-base) ease-out data-hovered:scale-104 data-pressed:scale-97 data-pressed:duration-(--duration-instant)",
-		"aria-pressed:border-accent aria-pressed:bg-card aria-pressed:shadow-raised",
-		"forced-colors:border-[ButtonText] forced-colors:aria-pressed:border-4 forced-colors:aria-pressed:border-[Highlight]",
-		focusRing,
-	].join(" "),
-	dismiss: `absolute -top-2 -right-2 grid size-7 cursor-pointer place-items-center rounded-full border border-transparent bg-card text-ink shadow-raised transition-[background-color,color] duration-(--duration-fast) ease-out data-hovered:bg-danger data-hovered:text-on-accent forced-colors:border-[ButtonText] ${focusRing}`,
 };
