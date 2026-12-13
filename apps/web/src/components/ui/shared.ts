@@ -1,0 +1,21 @@
+/*
+ * The style fragments several atoms share (ADR-0010, section 6; #611). Each atom keys its own
+ * styles on its props through tailwind-variants in its file (#1016); these are the pieces they
+ * build on. Tokens and roles are in DESIGN.md.
+ *
+ * Forced colours (#842): shadows and backgrounds vanish there, so every raised piece carries a
+ * transparent border that becomes a system-colour border, and focus switches to Highlight.
+ */
+
+/**
+ * Focus ring for every interactive primitive: React Aria sets data-focus-visible on keyboard focus.
+ * `outline-solid` is required: `outline-none` leaves --tw-outline-style at none, which `outline-3`
+ * reads. A 2 px linen halo fills the offset gap, so the ring keeps 6.16:1 over any map colour
+ * (#611 critique); forced colours drop the halo and use Highlight.
+ */
+export const focusRing =
+	"outline-none data-focus-visible:outline-3 data-focus-visible:outline-solid data-focus-visible:outline-offset-2 data-focus-visible:outline-focus data-focus-visible:ring-2 data-focus-visible:ring-card forced-colors:data-focus-visible:outline-[Highlight] forced-colors:data-focus-visible:ring-0";
+
+/** A raised surface: a card with a warm shadow, and a system-colour border in forced colours. */
+export const raised =
+	"border border-transparent bg-card text-ink forced-colors:border-[CanvasText]";

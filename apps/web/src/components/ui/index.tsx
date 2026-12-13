@@ -1,14 +1,7 @@
 "use client";
 
 import { CircleAlert, CircleCheck, Info, X, type LucideIcon } from "lucide-react";
-import {
-	createElement,
-	useEffect,
-	useState,
-	type FocusEvent,
-	type ReactElement,
-	type ReactNode,
-} from "react";
+import { createElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import {
 	Button as AriaButton,
 	Dialog as AriaDialog,
@@ -32,22 +25,23 @@ import {
 } from "react-aria-components";
 import type { PressEvent } from "react-aria-components";
 
+import { iconButton } from "./button";
 import {
 	badge,
-	button,
 	dialog,
-	focusTarget,
-	iconButton,
 	meter,
 	panel,
 	pickTile,
 	popover,
 	sheetDialog,
-	spriteButton,
 	tabbedDialog,
 	tileButton,
 	toast,
 } from "./styles";
+
+export { Button, IconButton } from "./button";
+export { focusTargetClass } from "./focusTarget";
+export { SpriteButton } from "./spriteButton";
 
 /**
  * The UI primitives (ADR-0010, section 6): thin React Aria wrappers every screen uses. Callers pass
@@ -56,74 +50,8 @@ import {
  * Adapter over React Aria Components, with a closed set of variants.
  */
 
-/**
- * The class for a heading or line a screen moves focus to with `tabIndex={-1}`: its ring shows for
- * keyboard focus only. A class, not a component, since the element is the screen's own (#612).
- */
-export const focusTargetClass = focusTarget;
-
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "dangerQuiet";
-export type ButtonSize = "sm" | "md";
 export type BadgeTone = "neutral" | "attention" | "success";
 export type ToastTone = "neutral" | "success" | "danger";
-
-export interface ButtonProps {
-	/** @default "secondary" */
-	variant?: ButtonVariant;
-	/** @default "md" */
-	size?: ButtonSize;
-	children: ReactNode;
-	onPress?: (event: PressEvent) => void;
-	isDisabled?: boolean;
-}
-
-export function Button({ variant = "secondary", size = "md", ...rest }: ButtonProps) {
-	return (
-		<AriaButton
-			{...rest}
-			data-variant={variant}
-			data-size={size}
-			className={button({ variant, size })}
-		/>
-	);
-}
-
-export interface IconButtonProps {
-	/** The accessible name: an icon has no text of its own. */
-	label: string;
-	/** @default "quiet" */
-	variant?: ButtonVariant;
-	/** @default "md" */
-	size?: ButtonSize;
-	/** The icon. */
-	children: ReactNode;
-	onPress?: (event: PressEvent) => void;
-	isDisabled?: boolean;
-}
-
-export function IconButton({ label, variant = "quiet", size = "md", ...rest }: IconButtonProps) {
-	return (
-		<AriaButton
-			{...rest}
-			aria-label={label}
-			data-variant={variant}
-			data-size={size}
-			className={iconButton({ variant, size })}
-		/>
-	);
-}
-
-export interface SpriteButtonProps {
-	/** The sprite, whose `alt` names the button, and its hit area. */
-	children: ReactNode;
-	onPress?: (event: PressEvent) => void;
-	onFocus?: (event: FocusEvent) => void;
-}
-
-/** A piece on the map: a button that is only its picture, with the shared focus ring (#612). */
-export function SpriteButton(props: SpriteButtonProps) {
-	return <AriaButton {...props} className={spriteButton} />;
-}
 
 export interface TileButtonProps {
 	/** The button's name, for assistive tech: the tile shows only its picture. */
