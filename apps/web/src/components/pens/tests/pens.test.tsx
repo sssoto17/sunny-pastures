@@ -131,11 +131,13 @@ describe("PenPopover", () => {
 		expect(readVariant(popover, "Collect eggs")).toBe("secondary");
 	});
 
-	it("makes neither button primary when there are no eggs and no feed", async () => {
+	it("keeps Feed primary, disabled and faded, when there are no eggs and no feed (#1051)", async () => {
 		const user = await renderFarm({});
 		const popover = await openPopover(user);
 
-		expect(readVariant(popover, "Feed")).toBe("secondary");
+		const feed = within(popover).getByRole("button", { name: "Feed" });
+		expect(feed.hasAttribute("disabled")).toBe(true);
+		expect(readVariant(popover, "Feed")).toBe("primary");
 		expect(readVariant(popover, "Collect eggs")).toBe("secondary");
 	});
 

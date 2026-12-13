@@ -48,10 +48,10 @@ export function LotSale({ lot, level, trigger, onBuy, canAct = true }: LotSalePr
 				</p>
 				<p className="text-sm text-muted">Unlocks at Level {String(offer.level)}</p>
 			</div>
-			{reason !== null && <Reason>{reason}</Reason>}
 			<Button variant="primary" isDisabled={reason !== null || !canAct} onPress={handleBuy}>
 				Buy
 			</Button>
+			{reason !== null && <Reason>{reason}</Reason>}
 		</Popover>
 	);
 }
