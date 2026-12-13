@@ -25,9 +25,6 @@ import { OrderDetail } from "./detail";
 import { countDeliverable } from "./goods";
 import { OrderTile } from "./tile";
 
-// The goods' copy and counts, for the facility dialog (#603), which reads the same silo and barn.
-export { formatTimeLeft, joinWords, listNeeds, nameGood } from "./goods";
-
 /**
  * The order board (MUST-04; ADR-0010): an "Orders" HUD tile (#911), its badge counting the orders
  * the farm can deliver, that opens the board (#914). The board is a sheet dialog with a grid of

@@ -7,8 +7,7 @@ import type { OrderSlot } from "@sunny-pastures/sim";
 import { useFarm } from "@/client/store/context";
 import { GoodPicture } from "@/components/hud";
 import { PickTile } from "@/components/ui";
-
-import { formatTimeLeft, nameGood } from "./goods";
+import { formatTimeLeft, nameGood } from "@/components/words";
 
 /**
  * One slot on the board's grid (#914): an open order shows only the goods it asks for, with a ×
@@ -81,7 +80,7 @@ interface RefillTileProps {
  */
 function RefillTile({ refillAt, number, isSelected, onPick }: RefillTileProps) {
 	const now = useFarm((s) => s.now);
-	const timeLeft = formatTimeLeft(refillAt, now);
+	const timeLeft = formatTimeLeft(refillAt - now);
 	return (
 		<PickTile
 			label={`Order ${number}: new order in ${timeLeft}`}

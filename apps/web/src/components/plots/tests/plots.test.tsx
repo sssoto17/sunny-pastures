@@ -8,10 +8,10 @@ import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
 import { accept, failure, newEnvelope } from "@/client/store/tests/fakeApi";
 import { renderWithStore } from "@/client/store/tests/held";
+import { formatTimeLeft } from "@/components/words";
 
 import Game from "../../Game";
 import { getLotTile } from "../../map/tests/press";
-import { formatTimeLeft } from "../index";
 
 const start = 1_000_000;
 const growMs = currentContent.crops.wheat.growSeconds * 1000;

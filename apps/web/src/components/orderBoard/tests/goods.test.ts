@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { findShortfall, formatTimeLeft, listNeeds, nameGood } from "../goods";
+import { listNeeds } from "@/client/store";
+import { formatTimeLeft, nameGood } from "@/components/words";
+
+import { findShortfall } from "../goods";
 
 describe("formatTimeLeft", () => {
-	it("rounds up to the second and drops zero parts", () => {
-		expect(formatTimeLeft(300_000, 0)).toBe("5 min");
-		expect(formatTimeLeft(239_001, 0)).toBe("4 min");
-		expect(formatTimeLeft(59_500, 0)).toBe("1 min");
-		expect(formatTimeLeft(45_000, 0)).toBe("45 s");
-		expect(formatTimeLeft(3_605_000, 0)).toBe("1 h 5 s");
+	it("rounds the board's countdowns up to the second and drops zero parts", () => {
+		expect(formatTimeLeft(300_000)).toBe("5 min");
+		expect(formatTimeLeft(239_001)).toBe("4 min");
+		expect(formatTimeLeft(59_500)).toBe("1 min");
+		expect(formatTimeLeft(45_000)).toBe("45 s");
+		expect(formatTimeLeft(3_605_000)).toBe("1 h");
 	});
 
 	it("never goes below 0 s", () => {
-		expect(formatTimeLeft(1_000, 5_000)).toBe("0 s");
+		expect(formatTimeLeft(1_000 - 5_000)).toBe("0 s");
 	});
 });
 

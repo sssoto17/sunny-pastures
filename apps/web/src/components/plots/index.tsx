@@ -8,6 +8,7 @@ import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, focusTargetClass, Popover } from "@/components/ui";
+import { formatTimeLeft } from "@/components/words";
 
 /**
  * A plot's status popover (ADR-0010, "tap a lot for a status popover"; MUST-01): an empty plot
@@ -36,26 +37,6 @@ export function PlotPopover({ index, label, trigger }: PlotPopoverProps) {
 			<PlotStatus index={index} label={label} />
 		</Popover>
 	);
-}
-
-/** How long until `ms` from now, as a player reads it: "1 h 5 min", "1 min 30 s", "45 s". */
-export function formatTimeLeft(ms: number): string {
-	const seconds = Math.max(0, Math.ceil(ms / 1000));
-	const parts = [
-		{ value: Math.floor(seconds / 3600), unit: "h" },
-		{ value: Math.floor((seconds % 3600) / 60), unit: "min" },
-		{ value: seconds % 60, unit: "s" },
-	];
-	// Two units are precise enough for a calm countdown (PRODUCT.md, principle 4); a zero second
-	// unit is left out ("2 min", not "2 min 0 s").
-	const first = parts.findIndex((part) => part.value > 0);
-	if (first === -1) return "0 s";
-
-	return parts
-		.slice(first, first + 2)
-		.filter((part, i) => i === 0 || part.value > 0)
-		.map((part) => `${String(part.value)} ${part.unit}`)
-		.join(" ");
 }
 
 const crops = Object.entries(currentContent.crops).map(([id, crop]) => ({
