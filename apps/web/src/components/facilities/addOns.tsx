@@ -3,7 +3,7 @@ import { useId } from "react";
 import { currentContent, type AddOn } from "@sunny-pastures/sim";
 
 import { findUnlockLevel } from "@/client/unlocks";
-import { Badge, Button, Coin } from "@/components/ui";
+import { Badge, Button, Coin, Reason } from "@/components/ui";
 import { nameAddOn } from "@/components/words";
 
 /**
@@ -101,7 +101,7 @@ function AddOnRow({ addOn, isOwned, reason, isReconnecting, onBuy }: AddOnRowPro
 					Buy the {name}
 				</Button>
 			)}
-			{reason !== null && <p className="text-sm text-muted sm:col-span-2">{reason}</p>}
+			{reason !== null && <Reason>{reason}</Reason>}
 		</li>
 	);
 }

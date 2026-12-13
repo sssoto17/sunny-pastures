@@ -8,7 +8,7 @@ import type { Order, OrderSlot } from "@sunny-pastures/sim";
 import { Sprite } from "@/client/sprites";
 import { listNeeds, selectIsReconnecting, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { Button, Coin, focusTargetClass, GoodPicture } from "@/components/ui";
+import { Button, Coin, focusTargetClass, GoodPicture, Reason } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 import { findShortfall } from "./goods";
@@ -125,13 +125,13 @@ function OpenOrder({ order, index, onDeliver, onDiscard }: OpenOrderProps) {
 				</span>
 			</p>
 			{/* A disabled button leaves the Tab order, so the reason is text beside it (BASE-03). */}
-			{shortfall !== null && <p className="text-sm text-muted">{shortfall}</p>}
+			{shortfall !== null && <Reason>{shortfall}</Reason>}
 			{/* At the panel's foot, where the reference boards keep them, whatever the order's size. */}
 			<div className="mt-auto grid gap-2">
-				{/* The panel shows one order, so its Deliver is the screen's one barn red only when the
-				    farm can deliver it (the One Red Rule). */}
+				{/* The panel's one next action, so barn red; while the order is short it keeps its own
+				    colour, faded like every disabled button (#1051). */}
 				<Button
-					variant={shortfall === null ? "primary" : "secondary"}
+					variant="primary"
 					onPress={handleDeliver}
 					isDisabled={shortfall !== null || isReconnecting}
 				>

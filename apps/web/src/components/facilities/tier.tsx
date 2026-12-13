@@ -3,7 +3,7 @@ import { useId } from "react";
 import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
 
 import { findUnlockLevel } from "@/client/unlocks";
-import { Button, Coin } from "@/components/ui";
+import { Button, Coin, Reason } from "@/components/ui";
 import { joinWords, nameGood } from "@/components/words";
 
 /** A facility's queue slots and job time at one tier, as content sets them (MUST-03.5, 06.2). */
@@ -89,7 +89,7 @@ export function FacilityTierSection({
 					<Button isDisabled={reason !== null || isReconnecting} onPress={onBuy}>
 						Buy tier {String(next)}
 					</Button>
-					{reason !== null && <p className="text-sm text-muted">{reason}</p>}
+					{reason !== null && <Reason>{reason}</Reason>}
 				</>
 			)}
 		</section>

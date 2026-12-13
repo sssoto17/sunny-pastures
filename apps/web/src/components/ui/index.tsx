@@ -9,6 +9,7 @@ export { GoodPicture } from "./goodPicture";
 export { Meter } from "./meter";
 export { Panel } from "./panel";
 export { PickTile } from "./pickTile";
+export { Reason } from "./reason";
 export { Popover } from "./popover";
 export { SheetDialog } from "./sheetDialog";
 export { SpriteButton } from "./spriteButton";

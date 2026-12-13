@@ -7,7 +7,7 @@ import { currentContent, type Action } from "@sunny-pastures/sim";
 import { selectCoins } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { findUnlockLevel } from "@/client/unlocks";
-import { Button, Coin, Popover } from "@/components/ui";
+import { Button, Coin, Popover, Reason } from "@/components/ui";
 
 import type { Lot } from "./lots";
 
@@ -48,7 +48,7 @@ export function LotSale({ lot, level, trigger, onBuy, canAct = true }: LotSalePr
 				</p>
 				<p className="text-sm text-muted">Unlocks at Level {String(offer.level)}</p>
 			</div>
-			{reason !== null && <p className="text-sm">{reason}</p>}
+			{reason !== null && <Reason>{reason}</Reason>}
 			<Button variant="primary" isDisabled={reason !== null || !canAct} onPress={handleBuy}>
 				Buy
 			</Button>

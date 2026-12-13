@@ -14,7 +14,7 @@ import {
 import { checkAction } from "@/client/sim";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Meter, Popover } from "@/components/ui";
+import { Button, Meter, Popover, Reason } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameAnimal, nameGood } from "@/components/words";
 
 /**
@@ -138,8 +138,8 @@ function PenStatus({ index, pen }: PenStatusProps) {
 					Collect {product.title.toLowerCase()}
 				</Button>
 			</div>
-			{!feedTried.ok && <p className="text-sm text-muted">{feedTried.reason}</p>}
-			{!collectTried.ok && <p className="text-sm text-muted">{collectTried.reason}</p>}
+			{!feedTried.ok && <Reason>{feedTried.reason}</Reason>}
+			{!collectTried.ok && <Reason>{collectTried.reason}</Reason>}
 			<div className="flex flex-wrap gap-2">
 				{upgradesTried.map(({ action, name, tried }) => (
 					<Button
@@ -155,11 +155,7 @@ function PenStatus({ index, pen }: PenStatusProps) {
 				))}
 			</div>
 			{upgradesTried.map(({ action, tried }) =>
-				tried.ok ? null : (
-					<p key={action.type} className="text-sm text-muted">
-						{tried.reason}
-					</p>
-				),
+				tried.ok ? null : <Reason key={action.type}>{tried.reason}</Reason>,
 			)}
 		</>
 	);

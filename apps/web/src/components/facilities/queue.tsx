@@ -6,7 +6,7 @@ import {
 	type Recipe,
 } from "@sunny-pastures/sim";
 
-import { Button } from "@/components/ui";
+import { Button, Reason } from "@/components/ui";
 import { formatTimeLeft, nameGood } from "@/components/words";
 
 import { findTierStats } from "./tier";
@@ -62,7 +62,7 @@ export function FacilityQueue({
 								>
 									Collect
 								</Button>
-								{collectReason !== null && <p className="w-full text-muted">{collectReason}</p>}
+								{collectReason !== null && <Reason>{collectReason}</Reason>}
 							</>
 						)}
 					</li>
