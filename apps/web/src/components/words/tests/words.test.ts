@@ -6,7 +6,7 @@ import {
 	joinWords,
 	listGoods,
 	nameAddOn,
-	nameBuilding,
+	nameFacilityOrPen,
 	nameGood,
 } from "../index";
 
@@ -28,11 +28,11 @@ describe("listGoods", () => {
 	});
 });
 
-describe("nameBuilding", () => {
+describe("nameFacilityOrPen", () => {
 	it("names a facility or pen by its content id, and an unknown id as itself", () => {
-		expect(nameBuilding("feedMill")).toBe("Feed mill");
-		expect(nameBuilding("cowPen")).toBe("Cow pen");
-		expect(nameBuilding("windmill")).toBe("windmill");
+		expect(nameFacilityOrPen("feedMill")).toBe("Feed mill");
+		expect(nameFacilityOrPen("cowPen")).toBe("Cow pen");
+		expect(nameFacilityOrPen("windmill")).toBe("windmill");
 	});
 });
 

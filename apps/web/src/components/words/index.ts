@@ -1,8 +1,8 @@
 import type { AddOn } from "@sunny-pastures/sim";
 
 // The one owner of player-facing phrasing (#1002, Q4; ADR-0005): names of goods, crops,
-// buildings and add-ons, their plurals, list joining and time left. Content holds ids only, so the
-// names are copy and live here, not in the rules package (GLOSSARY.md, "Goods", "Facility").
+// facilities, pens and add-ons, their plurals, list joining and time left. Content holds ids only,
+// so the names are copy and live here, not in the rules package (GLOSSARY.md, "Goods", "Facility").
 // Pattern: a shared kernel by concept (ADR-0005, section 3). Rejected: names in sim content (copy
 // in the rules package), a `utils/` drawer, a copy per feature (three good-name tables drifted).
 
@@ -31,8 +31,8 @@ export function listGoods(goods: Readonly<Record<string, number>>): readonly Nam
 }
 
 /** A facility's or pen's name by its content id ("Feed mill"); an unknown id reads as itself. */
-export function nameBuilding(id: string): string {
-	const names: Readonly<Record<string, string>> = buildingNames;
+export function nameFacilityOrPen(id: string): string {
+	const names: Readonly<Record<string, string>> = facilityAndPenNames;
 	return Object.hasOwn(names, id) ? (names[id] ?? id) : id;
 }
 
@@ -96,7 +96,7 @@ const goodNames = {
 const goodOrder: readonly string[] = Object.keys(goodNames);
 
 /** The current content's facilities and pens (`currentContent`), by id. */
-const buildingNames = {
+const facilityAndPenNames = {
 	feedMill: "Feed mill",
 	bakery: "Bakery",
 	dairy: "Dairy",
