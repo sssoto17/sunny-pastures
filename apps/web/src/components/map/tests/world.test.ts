@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { lots, tileSize } from "../lots";
-import { findWorld } from "../world";
+import { findGroundStyle, findWorld } from "../world";
 
 describe("findWorld", () => {
 	it("bounds the current lots' footprints and a 3-tile margin as a screen-aligned rectangle", () => {
@@ -18,5 +18,35 @@ describe("findWorld", () => {
 			width: tileSize.width * 2,
 			height: tileSize.height * 2,
 		});
+	});
+});
+
+describe("findGroundStyle", () => {
+	const world = findWorld(lots);
+
+	it("draws the ground over the world widened by the bleed on every side (#1038)", () => {
+		const style = findGroundStyle(world, "/grass.svg", 300);
+
+		expect([style.left, style.top, style.width, style.height]).toEqual([
+			world.x - 300,
+			world.y - 300,
+			world.width + 600,
+			world.height + 600,
+		]);
+	});
+
+	it("keeps the grass diamonds on the same grid whatever the bleed", () => {
+		const origin = (bleed: number) => {
+			const style = findGroundStyle(world, "/grass.svg", bleed);
+			const [dx = Number.NaN, dy = Number.NaN] =
+				String(style.backgroundPosition)
+					.split(", ")[0]
+					?.split(" ")
+					.map((px) => Number.parseFloat(px)) ?? [];
+			return { x: Number(style.left) + dx, y: Number(style.top) + dy };
+		};
+
+		expect(origin(0)).toEqual({ x: 0, y: 0 });
+		expect(origin(123.5)).toEqual({ x: 0, y: 0 });
 	});
 });

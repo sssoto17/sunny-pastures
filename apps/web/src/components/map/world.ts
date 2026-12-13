@@ -46,22 +46,33 @@ export function findWorld(lots: readonly LotFootprint[], margin = worldMargin): 
  * The ground over `world`: the grass tile as a repeating background, in two layers of the same
  * image, the second offset by half a tile, so the diamonds of the two layers fill each other's
  * corners and every diamond sits on a grid cell (#950, decision 3). The first layer's cells start
- * at the content's origin, where tile (0, 0)'s box starts. No DOM node per tile.
+ * at the content's origin, where tile (0, 0)'s box starts. No DOM node per tile. It reaches
+ * `bleed` px past the world on every side, the part the HUD can show past the world's edge (#1038).
  */
-export function findGroundStyle(world: Rect, grassUrl: string): CSSProperties {
+export function findGroundStyle(world: Rect, grassUrl: string, bleed = 0): CSSProperties {
+	const ground = widenRect(world, bleed);
 	const image = `url("${grassUrl}")`;
 	const size = `${String(tileSize.width)}px ${String(tileSize.height)}px`;
-	const at = (dx: number, dy: number) => `${String(dx - world.x)}px ${String(dy - world.y)}px`;
+	const at = (dx: number, dy: number) => `${String(dx - ground.x)}px ${String(dy - ground.y)}px`;
 	return {
 		position: "absolute",
-		left: world.x,
-		top: world.y,
-		width: world.width,
-		height: world.height,
+		left: ground.x,
+		top: ground.y,
+		width: ground.width,
+		height: ground.height,
 		backgroundImage: `${image}, ${image}`,
 		backgroundSize: `${size}, ${size}`,
 		backgroundPosition: `${at(0, 0)}, ${at(tileSize.width / 2, tileSize.height / 2)}`,
 		backgroundRepeat: "repeat",
 		pointerEvents: "none",
+	};
+}
+
+function widenRect(rect: Rect, by: number): Rect {
+	return {
+		x: rect.x - by,
+		y: rect.y - by,
+		width: rect.width + 2 * by,
+		height: rect.height + 2 * by,
 	};
 }

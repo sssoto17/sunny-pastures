@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	bringIntoView,
 	clampView,
+	findBleed,
 	middleOf,
 	panBy,
 	recentre,
@@ -137,4 +138,29 @@ describe("clampView", () => {
 			}
 		},
 	);
+});
+
+describe("findBleed", () => {
+	it("is the HUD's widest inset at the top or the left, in content px at the view's scale", () => {
+		expect(findBleed({ x: 0, y: 0, scale: 0.5 }, visible)).toBe(452);
+		expect(
+			findBleed({ x: 0, y: 0, scale: 2 }, { left: 300, top: 40, right: 1280, bottom: 800 }),
+		).toBe(150);
+	});
+
+	it("is nothing when the HUD covers no edge of the map", () => {
+		expect(findBleed({ x: 0, y: 0, scale: 1 }, phone)).toBe(0);
+	});
+
+	it("lets the ground cover the whole container at the world's top-left corner (#1038)", () => {
+		const hud = screen(360, 640, 226);
+		for (const scale of [0.1, 1, 9]) {
+			const view = clampView({ x: 1e6, y: 1e6, scale }, hud, world);
+			const bleed = findBleed(view, hud);
+
+			// The container's top-left corner, mapped into the content, is on the widened ground.
+			expect(-view.x / view.scale).toBeGreaterThanOrEqual(world.x - bleed - 1e-6);
+			expect(-view.y / view.scale).toBeGreaterThanOrEqual(world.y - bleed - 1e-6);
+		}
+	});
 });

@@ -34,6 +34,7 @@ import { LotSale } from "./sale";
 import {
 	bringIntoView,
 	clampView,
+	findBleed,
 	middleOf,
 	panBy,
 	panStep,
@@ -91,6 +92,14 @@ const contentStyle: CSSProperties = {
 
 const world = findWorld(lots);
 
+/** The view and how far the ground reaches past the world at it, set together by the clamp. */
+interface Camera {
+	readonly view: View;
+	readonly bleed: number;
+}
+
+const initialCamera: Camera = { view: { x: 0, y: 0, scale: 1 }, bleed: 0 };
+
 export function FarmMap({
 	level,
 	onBuy,
@@ -99,11 +108,16 @@ export function FarmMap({
 	renderLot = showButton,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
-	const [view, setRawView] = useState<View>({ x: 0, y: 0, scale: 1 });
+	const [{ view, bleed }, setCamera] = useState<Camera>(initialCamera);
 	// Every camera move goes through the clamp (#950, decision 2): the gestures, the keys, the
-	// buttons, recentring, bringing a lot into view, a resize and a change to the HUD's box.
+	// buttons, recentring, bringing a lot into view, a resize and a change to the HUD's box. The
+	// ground's bleed is set with it, from the same visible part (#1038).
 	const setView = useCallback((update: (view: View) => View) => {
-		setRawView((v) => clampView(update(v), readVisible(container.current), world));
+		setCamera((camera) => {
+			const visible = readVisible(container.current);
+			const next = clampView(update(camera.view), visible, world);
+			return { view: next, bleed: findBleed(next, visible) };
+		});
 	}, []);
 	const gestures = useGestures(container, setView);
 
@@ -186,7 +200,7 @@ export function FarmMap({
 			{...gestures}
 		>
 			<div style={{ ...contentStyle, transform: toTransform(view) }}>
-				<Ground world={world} />
+				<Ground world={world} bleed={bleed} />
 				{lots.map((lot) => (
 					<LotButton
 						key={`${lot.kind}-${String(lot.index)}`}
@@ -301,6 +315,7 @@ const footprintHitStyle: CSSProperties = {
 
 interface GroundProps {
 	readonly world: Rect;
+	readonly bleed: number;
 }
 
 /**
@@ -308,10 +323,10 @@ interface GroundProps {
  * `<img>` inside it loads the same file and carries the event, to swap the field to the
  * placeholder tile (#1036).
  */
-function Ground({ world }: GroundProps) {
+function Ground({ world, bleed }: GroundProps) {
 	const { src, onError } = useSprite("grassTile");
 	return (
-		<div aria-hidden data-ground="" style={findGroundStyle(world, src)}>
+		<div aria-hidden data-ground="" style={findGroundStyle(world, src, bleed)}>
 			<img hidden alt="" src={src} onError={onError} />
 		</div>
 	);
