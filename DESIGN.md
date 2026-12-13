@@ -294,11 +294,11 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
 - **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
   action beside the screen's primary, where a brick fill would be a second red (the order board's
   Discard, #914). Its confirm dialog then uses the full Danger button.
-- **States:** hover and press darken the fill (accent to accent-ink; oatmeal and brick under a
-  walnut layer, 8% and 20%; quiet to oatmeal; danger quiet to a 10% brick tint); a press also
-  shrinks to 97% when motion is allowed. Keyboard focus is a solid 3 px slate-blue ring 2 px out,
-  with a 2 px linen halo in the gap so it holds 6.16:1 over any map colour. Disabled is half opacity
-  with a not-allowed cursor.
+- **States:** hover and press darken the fill (accent to accent-ink; oatmeal 8% and brick 20% toward
+  walnut; quiet to oatmeal; danger quiet to a 10% brick tint); a press also shrinks to 97% when
+  motion is allowed. Keyboard focus is a solid 3 px slate-blue ring 2 px out, with a 2 px linen halo
+  in the gap so it holds 6.16:1 over any map colour. Disabled is half opacity with a not-allowed
+  cursor.
 
 ### Badges
 

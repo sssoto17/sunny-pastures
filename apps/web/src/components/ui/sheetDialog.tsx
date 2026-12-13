@@ -9,8 +9,7 @@ import {
 } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
-import { overlay } from "./shared";
-import { folderTab, sheetFrame } from "./tabbedDialog";
+import { folderTab, overlay, sheetFrame } from "./shared";
 
 export interface SheetDialogProps {
 	/** Shown on the dialog's one folder tab, as its heading and accessible name. */
