@@ -94,12 +94,7 @@ export function OrderBoard({ open }: OrderBoardProps) {
 				attention={deliverable > 0 ? { count: deliverable, words: "to deliver" } : null}
 				onPress={handleOpen}
 			/>
-			<SheetDialog
-				title="Orders"
-				icon={<Sprite id="orderBoard" alt="" className="size-8" />}
-				isOpen={isOpen}
-				onOpenChange={onOpenChange}
-			>
+			<SheetDialog title="Orders" isOpen={isOpen} onOpenChange={onOpenChange}>
 				<div className="grid min-h-full content-start sm:grid-cols-[minmax(0,1fr)_15rem] sm:content-stretch">
 					<ul
 						aria-label="Order slots"

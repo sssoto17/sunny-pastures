@@ -57,19 +57,18 @@ export function PenPopover({ index, label, trigger }: PenPopoverProps) {
 	if (pen === null) return trigger;
 
 	return (
-		<Popover trigger={trigger} label={label}>
-			<PenStatus index={index} label={label} pen={pen} />
+		<Popover trigger={trigger} title={label}>
+			<PenStatus index={index} pen={pen} />
 		</Popover>
 	);
 }
 
 interface PenStatusProps {
 	readonly index: number;
-	readonly label: string;
 	readonly pen: OwnedPen;
 }
 
-function PenStatus({ index, label, pen }: PenStatusProps) {
+function PenStatus({ index, pen }: PenStatusProps) {
 	const { farm, now, isReconnecting, act } = useFarmPlay();
 	const rule = currentContent.pens[index];
 	if (farm === null || rule === undefined) return null;
@@ -98,7 +97,6 @@ function PenStatus({ index, label, pen }: PenStatusProps) {
 	return (
 		<>
 			<div className="grid gap-0.5">
-				<h3 className="text-lg">{label}</h3>
 				<p className="text-sm text-muted tabular-nums">
 					{String(pen.animals.length)} {pen.animals.length === 1 ? animal.one : animal.other},{" "}
 					{String(waiting)} waiting for feed

@@ -295,6 +295,15 @@ describe("Tray", () => {
 	});
 });
 
+/** The one header every overlay shares (#1051): its title as an h3, then the × close beside it. */
+function expectHeader(title: string) {
+	const heading = screen.getByRole("heading", { name: title });
+	const close = screen.getByRole("button", { name: `Close ${title}` });
+	expect(heading.tagName).toBe("H3");
+	expect(close.parentElement).toBe(heading.parentElement);
+	expect(heading.nextElementSibling).toBe(close);
+}
+
 describe("Dialog", () => {
 	it("is a modal dialog named by its title", () => {
 		render(
@@ -304,6 +313,7 @@ describe("Dialog", () => {
 		);
 
 		expect(screen.getByRole("dialog", { name: "Sell goods" })).toBeTruthy();
+		expectHeader("Sell goods");
 	});
 
 	it("keeps focus inside while open", async () => {
@@ -354,15 +364,15 @@ describe("Dialog", () => {
 });
 
 describe("SheetDialog", () => {
-	it("is a modal named by the heading on its one folder tab", () => {
+	it("is a modal named by its title, in the shared header", () => {
 		render(
-			<SheetDialog title="Orders" icon={<svg />} isOpen onOpenChange={vi.fn()}>
+			<SheetDialog title="Orders" isOpen onOpenChange={vi.fn()}>
 				<p>Wheat</p>
 			</SheetDialog>,
 		);
 
 		const dialog = screen.getByRole("dialog", { name: "Orders" });
-		expect(screen.getByRole("heading", { name: "Orders" })).toBeTruthy();
+		expectHeader("Orders");
 		expect(screen.queryByRole("tab")).toBeNull();
 		expect(dialog.textContent).toContain("Wheat");
 	});
@@ -371,7 +381,7 @@ describe("SheetDialog", () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();
 		render(
-			<SheetDialog title="Orders" icon={<svg />} isOpen onOpenChange={onOpenChange}>
+			<SheetDialog title="Orders" isOpen onOpenChange={onOpenChange}>
 				<p>Wheat</p>
 			</SheetDialog>,
 		);
@@ -429,7 +439,7 @@ describe("TabbedDialog", () => {
 		{ id: "silo", label: "Silo", icon: <svg />, content: <p>Wheat</p> },
 	];
 
-	it("is a modal named by its title that opens on its default tab", () => {
+	it("is a modal named by its title, in the shared header, that opens on its default tab", () => {
 		render(
 			<TabbedDialog
 				title="Storage"
@@ -442,7 +452,8 @@ describe("TabbedDialog", () => {
 		);
 
 		const dialog = screen.getByRole("dialog", { name: "Storage" });
-		expect(dialog.querySelector("h2")).toBeNull();
+		expect(dialog).toBeTruthy();
+		expectHeader("Storage");
 		expect(screen.getByRole("tab", { name: "Barn" }).getAttribute("aria-selected")).toBe("true");
 		expect(screen.getByRole("tabpanel").textContent).toBe("Eggs");
 		// Named apart from the dialog, so "Storage" isn't announced twice.
@@ -495,7 +506,7 @@ describe("Popover", () => {
 	it("opens from its trigger and returns focus to it on close", async () => {
 		const user = userEvent.setup();
 		render(
-			<Popover trigger={<Button>Info</Button>} label="Details">
+			<Popover trigger={<Button>Info</Button>} title="Details">
 				<p>Ripens in two minutes.</p>
 			</Popover>,
 		);
@@ -503,12 +514,29 @@ describe("Popover", () => {
 
 		await user.click(screen.getByRole("button", { name: "Info" }));
 		expect(screen.getByRole("dialog", { name: "Details" })).toBeTruthy();
+		expectHeader("Details");
 
 		await user.keyboard("{Escape}");
 		expect(screen.queryByRole("dialog")).toBeNull();
 		await waitFor(() => {
 			expect(document.activeElement).toBe(screen.getByRole("button", { name: "Info" }));
 		});
+	});
+});
+
+describe("Popover's close", () => {
+	it("closes the popover from its × (#1051)", async () => {
+		const user = userEvent.setup();
+		render(
+			<Popover trigger={<Button>Info</Button>} title="Details">
+				<p>Ripens in two minutes.</p>
+			</Popover>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Info" }));
+		await user.click(screen.getByRole("button", { name: "Close Details" }));
+
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
 

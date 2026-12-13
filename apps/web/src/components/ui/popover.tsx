@@ -7,18 +7,19 @@ import {
 } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
+import { ModalHeader } from "./modalHeader";
 import { raised } from "./shared";
 
 export interface PopoverProps {
 	/** The element that opens it: a `Button` or an `IconButton`. */
 	trigger: ReactElement;
-	/** The popover's accessible name. */
-	label: string;
+	/** Shown in the shared header (#1051), as its heading and accessible name. */
+	title: string;
 	/** Content, or a function of `close`, for a button inside that closes the popover. */
 	children: ReactNode | ((close: () => void) => ReactNode);
 }
 
-export function Popover({ trigger, label, children }: PopoverProps) {
+export function Popover({ trigger, title, children }: PopoverProps) {
 	const styles = popover();
 	return (
 		<DialogTrigger>
@@ -35,8 +36,13 @@ export function Popover({ trigger, label, children }: PopoverProps) {
 						<path d="M0 0 L8 8 L16 0" />
 					</svg>
 				</OverlayArrow>
-				<AriaDialog aria-label={label} className={styles.dialog()}>
-					{typeof children === "function" ? ({ close }) => children(close) : children}
+				<AriaDialog className={styles.dialog()}>
+					{({ close }) => (
+						<>
+							<ModalHeader title={title} />
+							{typeof children === "function" ? children(close) : children}
+						</>
+					)}
 				</AriaDialog>
 			</AriaPopover>
 		</DialogTrigger>
