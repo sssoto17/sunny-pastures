@@ -1,6 +1,6 @@
 import { Package } from "lucide-react";
 
-import { spriteManifest, spriteUrl, type SpriteId } from "@/client/sprites";
+import { Sprite, spriteManifest, type SpriteId } from "@/client/sprites";
 import type { FarmStorage } from "@/client/store";
 import { Meter, TabbedDialog, TileButton, useOpenState, type OpenState } from "@/components/ui";
 
@@ -41,7 +41,7 @@ export function StorageButton({ storage, open }: StorageProps) {
 		<>
 			<TileButton
 				label="Storage"
-				icon={<img src={spriteUrl("barn")} alt="" className="size-11" />}
+				icon={<Sprite id="barn" alt="" className="size-11" />}
 				onPress={handleOpen}
 			/>
 			<TabbedDialog
@@ -53,7 +53,7 @@ export function StorageButton({ storage, open }: StorageProps) {
 				tabs={stores.map((store) => ({
 					id: store.id,
 					label: store.label,
-					icon: <img src={spriteUrl(store.id)} alt="" className="size-8" />,
+					icon: <Sprite id={store.id} alt="" className="size-8" />,
 					content: <StorePanel id={store.id} label={store.label} stored={storage[store.id]} />,
 				}))}
 			/>
@@ -78,7 +78,7 @@ function StorePanel({ id, label, stored }: StorePanelProps) {
 				aria-label={`${label} room`}
 				className="grid content-center items-center gap-4 bg-inset p-5 max-sm:grid-cols-[auto_minmax(0,1fr)] sm:order-last sm:justify-items-center"
 			>
-				<img src={spriteUrl(id)} alt="" className="size-12 sm:size-20" />
+				<Sprite id={id} alt="" className="size-12 sm:size-20" />
 				<div className="w-full">
 					<Meter
 						label={label}
@@ -145,7 +145,7 @@ export function GoodPicture({ id, size = "md" }: GoodPictureProps) {
 	const box = goodPictureSizes[size];
 	if (!isSpriteId(id)) return <Package aria-hidden className={`${box} p-1.5 text-muted`} />;
 
-	return <img src={spriteUrl(id)} alt="" className={box} />;
+	return <Sprite id={id} alt="" className={box} />;
 }
 
 const goodPictureSizes = { xs: "size-8", sm: "size-10", md: "size-12" } as const satisfies Record<

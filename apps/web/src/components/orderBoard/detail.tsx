@@ -5,7 +5,7 @@ import { useEffect, useId, useRef } from "react";
 
 import type { Order, OrderSlot } from "@sunny-pastures/sim";
 
-import { spriteUrl } from "@/client/sprites";
+import { Sprite } from "@/client/sprites";
 import { selectIsReconnecting, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { GoodPicture } from "@/components/hud";
@@ -116,11 +116,11 @@ function OpenOrder({ order, index, onDeliver, onDiscard }: OpenOrderProps) {
 					Pays {order.coins} coins and {order.xp} XP
 				</span>
 				<span aria-hidden className="flex items-center gap-1.5">
-					<img src={spriteUrl("coins")} alt="" className="size-7" />
+					<Sprite id="coins" alt="" className="size-7" />
 					{order.coins}
 				</span>
 				<span aria-hidden className="flex items-center gap-1.5">
-					<img src={spriteUrl("xp")} alt="" className="size-7" />
+					<Sprite id="xp" alt="" className="size-7" />
 					{order.xp}
 				</span>
 			</p>

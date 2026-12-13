@@ -171,6 +171,32 @@ describe("FarmMap lots", () => {
 		expect(dairy.style.transform).toBe("");
 	});
 
+	it("draws a lot whose art fails to load as its placeholder, in the placeholder's fixed box (#1036)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap(farmWithDairy);
+
+		const dairy = screen.getByRole("img", { name: "Dairy" });
+		fireEvent.error(dairy);
+		expect(dairy.getAttribute("src")).toBe("/sprites/placeholder/dairy.svg");
+		expect([dairy.getAttribute("width"), dairy.getAttribute("height")]).toEqual(["256", "256"]);
+		expect(dairy.style.transform).toBe("");
+	});
+
+	it("tiles the ground with the placeholder grass when the grass art fails to load (#1036)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const map = renderMap();
+		const ground = map.querySelector<HTMLElement>("[data-ground]");
+		const probe = map.querySelector<HTMLImageElement>("img[hidden]");
+		expect(ground?.style.backgroundImage).toContain(
+			"https://art.example.test/sprites/grass-tile.png",
+		);
+		expect(probe?.getAttribute("src")).toBe("https://art.example.test/sprites/grass-tile.png");
+
+		if (probe !== null) fireEvent.error(probe);
+		expect(ground?.style.backgroundImage).toContain("/sprites/placeholder/grass-tile.svg");
+		expect(ground?.style.backgroundImage).not.toContain(".png");
+	});
+
 	it("stacks lots back to front by their coordinates", () => {
 		renderMap();
 
