@@ -95,8 +95,8 @@ it works). Note the earliest allowed start: session 1's end plus 8 h.
    custom questions. Read it out on a call without screen sharing.
 5. Close: "Is there anything else you want to tell me?" Note the end time.
 
-If they opened the game during the 8 h anyway, carry on, but note it: the away summary then covers
-only the time since their last action.
+If they played during the 8 h anyway, carry on, but note it: the away summary covers only the time
+since their last action on the farm.
 
 ## After each session
 
@@ -104,4 +104,4 @@ only the time since their last action.
 - Score SUS as the questionnaire says, and fill in the results template once all 3 have returned.
 - Export the metrics for the window (MUST-19) with `supabase/snippets/metrics-export.sql`: `from` is
   the earliest session 1 start, `to` the latest session 2 end plus 1 minute. Note in the results
-  anything else that played on staging in that window.
+  anything else that played on staging in that window. The spare (S1) gets a window of its own.

@@ -7,15 +7,14 @@ marked as not one of the 3.
 ## Sessions and metrics window (MUST-19)
 
 <!-- prettier-ignore -->
-| ID | Session 1 start–end | Session 2 start–end | Hours away | Opened in between? |
+| ID | Session 1 start–end | Session 2 start–end | Hours away | Played in between? |
 | --- | --- | --- | --- | --- |
 | P1 | | | | |
 | P2 | | | | |
 | P3 | | | | |
 
-- **Metrics window:** `from` = **\_\_\_\_** to `to` = **\_\_\_\_** (earliest session 1 start to the
-  latest session 2 end plus 1 minute), exported with `supabase/snippets/metrics-export.sql` on
-  **\_\_\_\_**.
+- **Metrics window:** `from` = **\_\_\_\_** to `to` = **\_\_\_\_** (the rule is in the protocol,
+  "After each session"), exported with `supabase/snippets/metrics-export.sql` on **\_\_\_\_**.
 - **Other traffic on staging in the window:** (the admin's own play, deploys, anything else)
 - **Staging commits under test:**
 
@@ -50,7 +49,9 @@ down), **1** cosmetic. Count how many of the 3 met each issue.
 - **MUST-07.3:** could they tell what happened while away, and did it feel fair?
 - **The farm loop and responsiveness:** from the tasks and C1–C4.
 - **Limits:** 3 participants find the frequent problems, not the rare ones (MUST-18 in `spec.md`),
-  and the scores describe these 3 people, not players in general.
+  and the scores describe these 3 people, not players in general. The client sends its
+  reconciliation counts with its next request, so a participant's last actions may be missing from
+  the rate.
 
 Source for the severity scale: J. Nielsen, "Severity Ratings for Usability Problems", Nielsen Norman
 Group, 1994.

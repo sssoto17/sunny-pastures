@@ -21,10 +21,10 @@ and reported under that ID only. Only this signed form links the ID to your name
 quote what you said, but never in a way that names or identifies you.
 
 **Taking part is voluntary.** You can stop at any time during either session without giving a
-reason. You can also withdraw afterwards, until 4 January 2027, the day before the report is handed
-in: tell the admin, and your notes and answers are deleted and left out of the results. Your farm's
-game data carries no name, so it can't always be told apart; the results leave out what can be
-linked to your session times.
+reason. You can also withdraw afterwards, until 1 January 2027, before the report is finalised: tell
+the admin, and your notes and answers are deleted and left out of the results. Your farm's game data
+carries no name, so it can't always be told apart; the results leave out what can be linked to your
+session times.
 
 **Contact:** the admin, who runs the playtest (name and email written in by hand).
 

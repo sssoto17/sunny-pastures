@@ -388,7 +388,7 @@ varied paths can fall below it.
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-18.1 | **Combined playtest**: 3 participants, two sessions each. Session 1 is a think-aloud task script, 20–30 min, that ends with starting production that finishes while they are away. Session 2, at least 8 h later and remote on the staging URL, measures whether they can tell what happened while they were away (MUST-07.3) and whether it felt fair, then asks SUS and 3–5 custom questions. Both sessions' times are recorded, so the metrics export (MUST-19) covers them. | `playtest` |
+| MUST-18.1 | **Combined playtest**: 3 participants, two sessions each. Session 1 is a think-aloud task script, 20–30 min, that ends with starting production that finishes while they are away. Session 2, at least 8 h later and remote on the staging URL, measures whether they can tell what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and 5 custom questions. Both sessions' times are recorded, so the metrics export (MUST-19) covers them. | `playtest` |
 | MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. | — |
 | MUST-18.3 | Participants are not on the project, and consent is recorded. Notes are anonymised. | `review` |
 

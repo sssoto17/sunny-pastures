@@ -16,7 +16,7 @@ Write them to the minute, with the offset, for example `2026-12-16 10:05 +01:00`
 | Session | Start | End | Notes |
 | --- | --- | --- | --- |
 | 1 (in person) | | | |
-| 2 (remote) | | | at least 8 h after session 1's end? opened the game in between? |
+| 2 (remote) | | | at least 8 h after session 1's end? played in between? |
 
 ## Session 1: tasks
 
@@ -28,7 +28,7 @@ For each task: done / done with help / skipped / not done, the time it took, and
 | 1 | Start a farm, look around | | | |
 | 2 | Plant and harvest a crop | | | |
 | 3 | Feed an animal, collect | | | |
-| 4 | Make something in a building | | | |
+| 4 | Make something in a facility | | | |
 | 5 | Fill an order | | | |
 | 6 | Reach the next level | | | |
 | 7 | Start production for the time away | | | what they started: |
