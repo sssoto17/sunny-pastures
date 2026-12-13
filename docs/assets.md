@@ -19,9 +19,9 @@ Decided 19 Nov 2026 (meeting with Dannie, #127) and 22 Nov (ADR-0010, section 7)
   Supabase Storage bucket, whose base URL is `NEXT_PUBLIC_ART_BASE_URL`. The pack files and PSDs
   stay on the admin's machine. The admin checks that the licence allows the game to serve the
   exported sprites before uploading. Each export is `<name>.webp`, one per `spriteManifest` entry
-  (#943), resized to 0.4 of its pack size except the dairy, which keeps its own `scale` (#1035).
-  Locally, `pnpm dev` serves a folder of them from outside the repo when `.env` sets `LOCAL_ART_DIR`
-  (`.env.example`).
+  (#943), resized to 0.4 of its pack size, except the dairy: it is only converted to WebP, at its
+  crop's full size, so it keeps its own `scale` (#1035). Locally, `pnpm dev` serves a folder of them
+  from outside the repo when `.env` sets `LOCAL_ART_DIR` (`.env.example`).
 - **Placeholders** in `apps/web/public/sprites/placeholder/` are hand-written SVGs, committed; the
   game falls back to them when the variable is unset, as in CI.
 - The packs are credited in `CREDITS.md` when their sprites first ship.
