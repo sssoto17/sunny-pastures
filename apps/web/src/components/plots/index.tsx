@@ -7,7 +7,7 @@ import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim
 import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, focusTargetClass, Popover, Reason } from "@/components/ui";
+import { Button, Coin, focusTargetClass, Popover, Reason } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 /**
@@ -137,7 +137,7 @@ function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptio
 	return (
 		<li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
 			<span className="tabular-nums">
-				{capitalise(nameGood(id, 2))}: {String(price)} coins
+				{capitalise(nameGood(id, 2))}: <Coin size="sm" /> {String(price)} coins
 			</span>
 			{/* A choice among crops, not the one next action, so it isn't barn red (One Red Rule). */}
 			<Button

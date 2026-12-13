@@ -36,7 +36,9 @@ export function Popover({ trigger, title, children }: PopoverProps) {
 						<path d="M0 0 L8 8 L16 0" />
 					</svg>
 				</OverlayArrow>
-				<AriaDialog className={styles.dialog()}>
+				{/* Named by aria-label as well as its heading: the BASE-05 probe finds the popover by
+				    it (e2e/prediction.test.ts). */}
+				<AriaDialog aria-label={title} className={styles.dialog()}>
 					{({ close }) => (
 						<>
 							<ModalHeader title={title} />
