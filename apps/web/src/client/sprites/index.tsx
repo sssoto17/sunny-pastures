@@ -4,6 +4,8 @@
 // swapping the art needs no code change. The name carries no extension: the placeholders are SVG
 // and the real art is PNG (#943), so `spriteUrl` adds the one its source serves.
 
+import { useState, type ComponentProps } from "react";
+
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
 export type SpriteId =
 	| "plotEmpty"
@@ -108,10 +110,49 @@ export const spriteManifest = {
  * variable into the browser bundle at build time; `pnpm dev` sets it for a local art folder (#943).
  */
 export function spriteUrl(id: SpriteId): string {
-	const { name } = spriteManifest[id];
-	if (!isArtSet()) return `/sprites/placeholder/${name}.svg`;
+	if (!isArtSet()) return placeholderUrl(id);
 
-	return `${readArtBase().replace(/\/$/, "")}/${name}.png`;
+	return `${readArtBase().replace(/\/$/, "")}/${spriteManifest[id].name}.png`;
+}
+
+/** What `useSprite` gives an `<img>`: the file to draw, whether it is the real art, and its error handler. */
+interface SpriteSource {
+	readonly src: string;
+	readonly isArt: boolean;
+	readonly onError: () => void;
+}
+
+/**
+ * `spriteUrl(id)`, falling back to the placeholder SVG once the art fails to load (a 404 or a
+ * network error, #1036): pass `onError` to the `<img>` that loads `src`. The failed URL is
+ * remembered, so the swap happens once, a failing placeholder changes nothing (no retry loop), and
+ * another sprite (a crop's next stage) tries its own art again.
+ * Pattern: a hook owning the fallback, so every drawing shares one rule. Rejected: an `onerror`
+ * that rewrites `img.src` in the DOM, which React would undo on the next render and which can't
+ * tell the map to lay the placeholder out as one.
+ */
+export function useSprite(id: SpriteId): SpriteSource {
+	const [failedUrl, setFailedUrl] = useState<string | null>(null);
+	const url = spriteUrl(id);
+	const isArt = isArtSet() && url !== failedUrl;
+	function handleError() {
+		if (isArt) setFailedUrl(url);
+	}
+
+	return { src: isArt ? url : placeholderUrl(id), isArt, onError: handleError };
+}
+
+export interface SpriteProps extends Omit<ComponentProps<"img">, "src" | "onError"> {
+	readonly id: SpriteId;
+	readonly alt: string;
+	/** Props that depend on what is drawn: the map sizes real art and placeholders apart (#950). */
+	readonly sizeFor?: (isArt: boolean) => ComponentProps<"img">;
+}
+
+/** A sprite's `<img>`, through `useSprite`: every sprite the map and the HUD draw is one (#1036). */
+export function Sprite({ id, sizeFor, ...props }: SpriteProps) {
+	const { src, isArt, onError } = useSprite(id);
+	return <img {...props} {...sizeFor?.(isArt)} src={src} onError={onError} />;
 }
 
 /**
@@ -139,6 +180,10 @@ export function isSpriteId(id: string): id is SpriteId {
 }
 
 const defaultArtScale = 1 / 6;
+
+function placeholderUrl(id: SpriteId): string {
+	return `/sprites/placeholder/${spriteManifest[id].name}.svg`;
+}
 
 function readArtBase(): string {
 	return process.env["NEXT_PUBLIC_ART_BASE_URL"] ?? "";

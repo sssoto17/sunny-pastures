@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 
 import type { OrderSlot } from "@sunny-pastures/sim";
 
-import { spriteUrl } from "@/client/sprites";
+import { Sprite } from "@/client/sprites";
 import {
 	selectIsReconnecting,
 	selectOrders,
@@ -93,13 +93,13 @@ export function OrderBoard({ open }: OrderBoardProps) {
 		<>
 			<TileButton
 				label="Orders"
-				icon={<img src={spriteUrl("orderBoard")} alt="" className="size-11" />}
+				icon={<Sprite id="orderBoard" alt="" className="size-11" />}
 				attention={deliverable > 0 ? { count: deliverable, words: "to deliver" } : null}
 				onPress={handleOpen}
 			/>
 			<SheetDialog
 				title="Orders"
-				icon={<img src={spriteUrl("orderBoard")} alt="" className="size-8" />}
+				icon={<Sprite id="orderBoard" alt="" className="size-8" />}
 				isOpen={isOpen}
 				onOpenChange={onOpenChange}
 			>
