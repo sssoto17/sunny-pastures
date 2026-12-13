@@ -1,7 +1,12 @@
 /*
- * The style fragments several atoms share (ADR-0010, section 6; #611). Each atom keys its own
- * styles on its props through tailwind-variants in its file (#1016); these are the pieces they
- * build on. Tokens and roles are in DESIGN.md.
+ * The UI primitives (ADR-0010, section 6): thin React Aria wrappers every screen uses, one private
+ * file per atom behind the export-only `index.tsx` (#1016). Callers pass no class names, colours or
+ * sizes; each primitive sets `data-variant`, `data-size` or `data-tone` from its props and keys its
+ * styles on the same props through tailwind-variants, in its own file (#611). Pattern: Adapter over
+ * React Aria Components, with a closed set of variants, behind a Facade. The lite entry has no class
+ * merger: no variant overrides a base class, so nothing needs merging.
+ *
+ * This file holds the style fragments several atoms share. Tokens and roles are in DESIGN.md.
  *
  * Forced colours (#842): shadows and backgrounds vanish there, so every raised piece carries a
  * transparent border that becomes a system-colour border, and focus switches to Highlight.
