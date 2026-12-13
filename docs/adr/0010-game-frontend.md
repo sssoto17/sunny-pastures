@@ -159,8 +159,8 @@ and dry-run actions in render, and `map/sale` and `orderBoard/goods` restating r
 
 - The values a feature shows are derived in a pure `view.ts` beside its component, read through
   memoised selectors (section 4).
-- "Can I do X" is answered by one shared sim check in `src/client/`, which runs the sim on the
-  predicted farm; no component creates a sim or restates a rule.
+- "Can I do X" is answered by one shared sim check in `src/client/`; no component creates a sim or
+  restates a rule.
 - Components only render.
 
 **Pattern:** Presentation Model. **Rejected:** every derivation as a store selector (one wide module
@@ -243,11 +243,11 @@ arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 styl
 
 **Decision (admin, 13 Dec; #1002, Q8, Q10).**
 
-- **Dropped (Q8):** everything sections 4, 4a, 6 and ADR-0005 section 1 replace; effects that derive
-  or copy state (effects only sync with the outside world: the DOM, timers, `localStorage`, focus);
-  state-as-signal focus handshakes; the `hudinset` window event and CSS variables on `<html>` (a
-  `Game`-scoped layout context instead); hand-built ids (`useId` instead); module-global caches; the
-  test-only `loadFarm` and `sendAction`.
+- **Dropped (Q8):** everything sections 4, 4a, 6 and ADR-0005 sections 1 and 2 replace; effects that
+  derive or copy state (effects only sync with the outside world: the DOM, timers, `localStorage`,
+  focus); state-as-signal focus handshakes; the `hudinset` window event and CSS variables on
+  `<html>` (a `Game`-scoped layout context instead); hand-built ids (`useId` instead); module-global
+  caches; the test-only `loadFarm` and `sendAction`.
 - **Migration (Q10):** the foundations first, each keeping behaviour (#1014 to #1017); then each
   component build migrates its own feature. _Pattern:_ strangler. _Rejected:_ a big-bang refactor;
   the new structure for new code only.

@@ -105,7 +105,7 @@ and #125 updates the row's paths to say so.
   watch.
 
 **Amended 13 Dec: the design system** (#1002, Q6, admin). The facade extends to `components/ui`:
-`ui/index.tsx` holds only exports, over one file per atom, each atom's styles in its own file
+`ui/index.tsx` holds only exports, over one file per atom, with each atom's styles co-located
 (ADR-0010, section 6). The review found a 558-line `ui/index.tsx`. _Pattern:_ facade, as above.
 _Rejected:_ each atom a top-level module; one big `ui` file.
 
