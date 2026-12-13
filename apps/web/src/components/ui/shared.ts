@@ -19,3 +19,7 @@ export const focusRing =
 /** A raised surface: a card with a warm shadow, and a system-colour border in forced colours. */
 export const raised =
 	"border border-transparent bg-card text-ink forced-colors:border-[CanvasText]";
+
+/** The scrim every modal sits on: 40% walnut, fading in and out. */
+export const overlay =
+	"fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0";

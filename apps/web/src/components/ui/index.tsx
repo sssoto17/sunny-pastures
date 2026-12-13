@@ -1,21 +1,14 @@
 "use client";
 
 import { CircleAlert, CircleCheck, Info, X, type LucideIcon } from "lucide-react";
-import { createElement, useState, type ReactElement, type ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import {
 	Button as AriaButton,
 	Dialog as AriaDialog,
-	Popover as AriaPopover,
 	UNSTABLE_ToastRegion as AriaToastRegion,
-	DialogTrigger,
 	Heading,
 	Modal,
 	ModalOverlay,
-	OverlayArrow,
-	Tab,
-	TabList,
-	TabPanel,
-	Tabs,
 	Text,
 	UNSTABLE_Toast as Toast,
 	UNSTABLE_ToastContent as ToastContent,
@@ -23,14 +16,18 @@ import {
 } from "react-aria-components";
 
 import { iconButton } from "./button";
-import { dialog, pickTile, popover, sheetDialog, tabbedDialog, toast } from "./styles";
+import { overlay } from "./shared";
+import { pickTile, sheetDialog, toast } from "./styles";
 
 export { Badge } from "./badge";
 export { Button, IconButton } from "./button";
+export { Dialog, useOpenState, type OpenState } from "./dialog";
 export { focusTargetClass } from "./focusTarget";
 export { Meter } from "./meter";
 export { Panel } from "./panel";
+export { Popover } from "./popover";
 export { SpriteButton } from "./spriteButton";
+export { TabbedDialog } from "./tabbedDialog";
 export { TileButton } from "./tileButton";
 
 /**
@@ -41,171 +38,6 @@ export { TileButton } from "./tileButton";
  */
 
 export type ToastTone = "neutral" | "success" | "danger";
-
-export interface PopoverProps {
-	/** The element that opens it: a `Button` or an `IconButton`. */
-	trigger: ReactElement;
-	/** The popover's accessible name. */
-	label: string;
-	/** Content, or a function of `close`, for a button inside that closes the popover. */
-	children: ReactNode | ((close: () => void) => ReactNode);
-}
-
-export function Popover({ trigger, label, children }: PopoverProps) {
-	return (
-		<DialogTrigger>
-			{trigger}
-			<AriaPopover offset={12} className={popover.root}>
-				<OverlayArrow className="group">
-					<svg
-						width={16}
-						height={8}
-						viewBox="0 0 16 8"
-						aria-hidden="true"
-						className={popover.arrow}
-					>
-						<path d="M0 0 L8 8 L16 0" />
-					</svg>
-				</OverlayArrow>
-				<AriaDialog aria-label={label} className={popover.dialog}>
-					{typeof children === "function" ? ({ close }) => children(close) : children}
-				</AriaDialog>
-			</AriaPopover>
-		</DialogTrigger>
-	);
-}
-
-/** A dialog's open state, as its owner holds it. */
-export interface OpenState {
-	readonly isOpen: boolean;
-	readonly onOpenChange: (isOpen: boolean) => void;
-}
-
-/**
- * The open state a parent `shared`, so two entry points open one dialog (#950: the map's barn and
- * the HUD's Storage), or the component's own when no parent holds it. Pattern: a component that is
- * controlled when given the state and uncontrolled otherwise, as React Aria's own are; rejected: a
- * store slice for dialog state, which would put UI state beside the farm's.
- */
-export function useOpenState(shared?: OpenState): OpenState {
-	const [isOpen, setIsOpen] = useState(false);
-	return shared ?? { isOpen, onOpenChange: setIsOpen };
-}
-
-export interface DialogProps {
-	/** Shown as the dialog's heading and its accessible name. */
-	title: string;
-	children: ReactNode;
-	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
-}
-
-/** A modal: focus stays inside while it is open, and Escape closes it. */
-export function Dialog({ title, children, isOpen, onOpenChange }: DialogProps) {
-	return (
-		<ModalOverlay
-			isOpen={isOpen}
-			onOpenChange={onOpenChange}
-			isDismissable
-			className={dialog.overlay}
-		>
-			<Modal className={dialog.modal}>
-				<AriaDialog className={dialog.dialog}>
-					{/* A visible close, since Escape doesn't exist on touch (#611 critique). */}
-					<div className={dialog.header}>
-						<Heading slot="title" className={dialog.heading}>
-							{title}
-						</Heading>
-						<AriaButton
-							slot="close"
-							aria-label={`Close ${title}`}
-							className={iconButton({ variant: "quiet", size: "md" })}
-						>
-							<X size={20} aria-hidden="true" />
-						</AriaButton>
-					</div>
-					{children}
-				</AriaDialog>
-			</Modal>
-		</ModalOverlay>
-	);
-}
-
-export interface DialogTab {
-	id: string;
-	/** The tab's name: always its accessible name, shown only while the tab is selected. */
-	label: string;
-	/** The tab's picture, hidden from assistive tech. */
-	icon: ReactNode;
-	content: ReactNode;
-}
-
-export interface TabbedDialogProps {
-	/** The dialog's accessible name; it has no visible heading, the tabs are its title. */
-	title: string;
-	/** The tab list's name, apart from the dialog's so it isn't said twice ("Stores"). */
-	tabsLabel: string;
-	tabs: readonly DialogTab[];
-	/** The tab it opens on. */
-	defaultTab: string;
-	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
-}
-
-/**
- * A modal of tabs (#911): folder tabs on the sheet's top edge and a visible close at the end of
- * their row. React Aria's Tabs give the arrow keys and the tab and panel roles.
- */
-export function TabbedDialog({
-	title,
-	tabsLabel,
-	tabs,
-	defaultTab,
-	isOpen,
-	onOpenChange,
-}: TabbedDialogProps) {
-	return (
-		<ModalOverlay
-			isOpen={isOpen}
-			onOpenChange={onOpenChange}
-			isDismissable
-			className={dialog.overlay}
-		>
-			<Modal className={tabbedDialog.modal}>
-				<AriaDialog aria-label={title} className={tabbedDialog.dialog}>
-					<Tabs defaultSelectedKey={defaultTab} className={tabbedDialog.tabs}>
-						<div className={tabbedDialog.bar}>
-							<TabList aria-label={tabsLabel} className={tabbedDialog.list}>
-								{tabs.map((tab) => (
-									<Tab key={tab.id} id={tab.id} aria-label={tab.label} className={tabbedDialog.tab}>
-										{({ isSelected }) => (
-											<>
-												<span aria-hidden className="contents">
-													{tab.icon}
-												</span>
-												{isSelected && <span aria-hidden>{tab.label}</span>}
-											</>
-										)}
-									</Tab>
-								))}
-							</TabList>
-							<AriaButton slot="close" aria-label={`Close ${title}`} className={tabbedDialog.close}>
-								<X size={20} aria-hidden="true" />
-							</AriaButton>
-						</div>
-						<div className={tabbedDialog.sheet}>
-							{tabs.map((tab) => (
-								<TabPanel key={tab.id} id={tab.id} className={tabbedDialog.panel}>
-									{tab.content}
-								</TabPanel>
-							))}
-						</div>
-					</Tabs>
-				</AriaDialog>
-			</Modal>
-		</ModalOverlay>
-	);
-}
 
 export interface SheetDialogProps {
 	/** Shown on the dialog's one folder tab, as its heading and accessible name. */
@@ -223,12 +55,7 @@ export interface SheetDialogProps {
  */
 export function SheetDialog({ title, icon, children, isOpen, onOpenChange }: SheetDialogProps) {
 	return (
-		<ModalOverlay
-			isOpen={isOpen}
-			onOpenChange={onOpenChange}
-			isDismissable
-			className={dialog.overlay}
-		>
+		<ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={overlay}>
 			<Modal className={sheetDialog.modal}>
 				<AriaDialog className={sheetDialog.dialog}>
 					<div className={sheetDialog.frame}>
