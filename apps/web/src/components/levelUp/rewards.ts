@@ -1,10 +1,9 @@
 import { currentContent, type LevelRow } from "@sunny-pastures/sim";
 
-import { nameAddOn } from "@/components/unlocks";
+import { capitalise, joinWords, nameAddOn, nameBuilding, nameGood } from "@/components/words";
 
 // What reaching a Level gives, as the level-up dialog says it (#607; MUST-05.4): its row of the
-// Level table read into sentences. Content holds ids only, so the names are copy and live with the
-// screen, as the HUD's and the order board's do (GLOSSARY.md, "Goods", "Facility").
+// Level table read into sentences, with the names from `words` (#1015).
 
 /** One Level reached: its level-up coins and what it unlocks, one line each. */
 export interface LevelReward {
@@ -21,37 +20,9 @@ export function listRewards(from: number, to: number): readonly LevelReward[] {
 	});
 }
 
-/** The current content's facilities and pens (`currentContent`), by id. */
-const buildingNames = {
-	feedMill: "Feed mill",
-	bakery: "Bakery",
-	dairy: "Dairy",
-	chickenPen: "Chicken pen",
-	cowPen: "Cow pen",
-} as const satisfies Record<string, string>;
-
-/** The current content's goods (`currentContent`) as a list names them, in lower case. */
-const goodNames = {
-	wheat: "wheat",
-	corn: "corn",
-	strawberries: "strawberries",
-	chickenFeed: "chicken feed",
-	cowFeed: "cow feed",
-	egg: "eggs",
-	milk: "milk",
-	bread: "bread",
-	cookies: "cookies",
-	cream: "cream",
-	butter: "butter",
-	cheese: "cheese",
-	strawberryCake: "strawberry cake",
-} as const satisfies Record<string, string>;
-
-const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
-
 function describeLevel(level: number, row: LevelRow): LevelReward {
 	const unlocks = [
-		...row.crops.map((crop) => `${capitalise(nameGood(crop))}, unlocked to plant`),
+		...row.crops.map((crop) => `${capitalise(nameGood(crop, 2))}, unlocked to plant`),
 		...row.facilities.map((id) => `${nameBuilding(id)}, unlocked to buy`),
 		...row.pens.map((id) => `${nameBuilding(id)}, unlocked to buy`),
 		...row.tiers.map(
@@ -62,25 +33,11 @@ function describeLevel(level: number, row: LevelRow): LevelReward {
 		...countMore(row.orderSlots, "order slot", "on the order board"),
 	];
 	if (row.orderGoods.length > 0) {
-		const goods = listFormat.format(row.orderGoods.map((good) => nameGood(good)));
+		const goods = joinWords(row.orderGoods.map((good) => nameGood(good, 2)));
 		unlocks.push(`Orders may now ask for ${goods}`);
 	}
 
 	return { level, coins: row.coins, unlocks };
-}
-
-/** A facility's or pen's name; an id with no name reads as itself, so new content still shows. */
-function nameBuilding(id: string): string {
-	return findName(buildingNames, id);
-}
-
-/** A good's name in a list; an id with no name reads as itself. */
-function nameGood(id: string): string {
-	return findName(goodNames, id);
-}
-
-function findName(names: Readonly<Record<string, string>>, id: string): string {
-	return Object.hasOwn(names, id) ? (names[id] ?? id) : id;
 }
 
 /** "2 more plots to buy"; nothing for 0. */
@@ -88,8 +45,4 @@ function countMore(count: number, noun: string, rest: string): readonly string[]
 	if (count === 0) return [];
 
 	return [`${String(count)} more ${noun}${count === 1 ? "" : "s"} ${rest}`];
-}
-
-function capitalise(words: string): string {
-	return words.charAt(0).toUpperCase() + words.slice(1);
 }

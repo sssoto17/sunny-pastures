@@ -1,6 +1,8 @@
-// The one owner of player-facing phrasing (#1002, Q4; ADR-0005): names of goods and crops, their
-// plurals, list joining and time left. Content holds ids only, so the names are copy and live here,
-// not in the rules package (GLOSSARY.md, "Goods").
+import type { AddOn } from "@sunny-pastures/sim";
+
+// The one owner of player-facing phrasing (#1002, Q4; ADR-0005): names of goods, crops,
+// buildings and add-ons, their plurals, list joining and time left. Content holds ids only, so the
+// names are copy and live here, not in the rules package (GLOSSARY.md, "Goods", "Facility").
 // Pattern: a shared kernel by concept (ADR-0005, section 3). Rejected: names in sim content (copy
 // in the rules package), a `utils/` drawer, a copy per feature (three good-name tables drifted).
 
@@ -9,6 +11,34 @@ export function nameGood(good: string, count: number): string {
 	if (!isNamed(good)) return good;
 
 	return goodNames[good][pluralRules.select(count) === "one" ? "one" : "other"];
+}
+
+export interface NamedCount {
+	readonly id: string;
+	readonly name: string;
+	readonly count: number;
+}
+
+/**
+ * The goods a store holds, named for their count and in production order; a good with no name here
+ * keeps its id as its name, uncapitalised, and comes last, so content added before its copy still
+ * shows.
+ */
+export function listGoods(goods: Readonly<Record<string, number>>): readonly NamedCount[] {
+	return Object.entries(goods)
+		.map(([id, count]) => ({ id, name: isNamed(id) ? capitalise(nameGood(id, count)) : id, count }))
+		.sort((a, b) => rankGood(a.id) - rankGood(b.id));
+}
+
+/** A facility's or pen's name by its content id ("Feed mill"); an unknown id reads as itself. */
+export function nameBuilding(id: string): string {
+	const names: Readonly<Record<string, string>> = buildingNames;
+	return Object.hasOwn(names, id) ? (names[id] ?? id) : id;
+}
+
+/** An add-on's name, as the glossary spells it ("Loop", "Collector"). */
+export function nameAddOn(addOn: AddOn): string {
+	return addOnNames[addOn];
 }
 
 /**
@@ -63,6 +93,27 @@ const goodNames = {
 	cheese: { one: "cheese", other: "cheese" },
 } as const satisfies Record<string, { readonly one: string; readonly other: string }>;
 
+const goodOrder: readonly string[] = Object.keys(goodNames);
+
+/** The current content's facilities and pens (`currentContent`), by id. */
+const buildingNames = {
+	feedMill: "Feed mill",
+	bakery: "Bakery",
+	dairy: "Dairy",
+	chickenPen: "Chicken pen",
+	cowPen: "Cow pen",
+} as const satisfies Record<string, string>;
+
+const addOnNames = {
+	loop: "Loop",
+	collector: "Collector",
+} as const satisfies Record<AddOn, string>;
+
 function isNamed(good: string): good is keyof typeof goodNames {
 	return Object.hasOwn(goodNames, good);
+}
+
+function rankGood(id: string): number {
+	const index = goodOrder.indexOf(id);
+	return index === -1 ? goodOrder.length : index;
 }
