@@ -8,7 +8,7 @@ import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, focusTargetClass, Popover } from "@/components/ui";
-import { formatTimeLeft } from "@/components/words";
+import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 /**
  * A plot's status popover (ADR-0010, "tap a lot for a status popover"; MUST-01): an empty plot
@@ -93,14 +93,20 @@ function PlotStatus({ index, label }: PlotStatusProps) {
 		);
 	}
 
-	const crop = formatCrop(plot.crop);
+	const crop = nameGood(plot.crop, 2);
 	if (plot.status === "growing") {
-		return <>{renderStatus(`${crop} is growing: ${formatTimeLeft(plot.readyAt - now)} left.`)}</>;
+		return (
+			<>
+				{renderStatus(
+					`${capitalise(crop)} is growing: ${formatTimeLeft(plot.readyAt - now)} left.`,
+				)}
+			</>
+		);
 	}
 
 	return (
 		<>
-			{renderStatus(`${crop} is ready.`)}
+			{renderStatus(`${capitalise(crop)} is ready.`)}
 			<Button
 				variant="primary"
 				isDisabled={isReconnecting}
@@ -108,7 +114,7 @@ function PlotStatus({ index, label }: PlotStatusProps) {
 					handleAct({ type: "harvest", plot: index });
 				}}
 			>
-				Harvest {plot.crop}
+				Harvest {crop}
 			</Button>
 		</>
 	);
@@ -131,7 +137,7 @@ function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptio
 	return (
 		<li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
 			<span className="tabular-nums">
-				{formatCrop(id)}: {String(price)} coins
+				{capitalise(nameGood(id, 2))}: {String(price)} coins
 			</span>
 			{/* A choice among crops, not the one next action, so it isn't barn red (One Red Rule). */}
 			<Button
@@ -140,14 +146,9 @@ function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptio
 					onAct(action);
 				}}
 			>
-				Plant {id}
+				Plant {nameGood(id, 2)}
 			</Button>
 			{!tried.ok && <p className="col-span-2 text-sm text-muted">{tried.reason}</p>}
 		</li>
 	);
-}
-
-/** A crop id as a player reads it at the start of a sentence: `wheat` → "Wheat". */
-function formatCrop(id: string): string {
-	return id.charAt(0).toUpperCase() + id.slice(1);
 }

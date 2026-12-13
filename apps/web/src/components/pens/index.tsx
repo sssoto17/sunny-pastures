@@ -15,12 +15,12 @@ import { checkAction } from "@/client/sim";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Meter, Popover } from "@/components/ui";
-import { formatTimeLeft } from "@/components/words";
+import { capitalise, formatTimeLeft, nameAnimal, nameGood } from "@/components/words";
 
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
  * trough as a `Meter`, the next product's time left from the store's `now`, the products waiting,
- * the "Feed" and "Collect" buttons, named for each pen's animals and product (`penWords`), and the
+ * the "Feed" and "Collect" buttons, named for each pen's animals and product (`words`), and the
  * two upgrades with their next price (MUST-06.3, #862). Waiting products show beside the pen as
  * the map's attention cue (#608).
  * Pattern: a container component over the store's selectors and `act`. Whether a button is off is
@@ -44,30 +44,12 @@ const upgrades = [
 	{ type: "addAnimal", upgrade: "animals" },
 ] as const satisfies readonly { type: Action["type"]; upgrade: PenUpgrade }[];
 
-/** What a pen's popover calls its animals and its product. */
-interface PenWords {
-	readonly animal: { readonly one: string; readonly other: string };
-	readonly product: { readonly one: string; readonly title: string };
-}
-
-/** The current content's pens (`currentContent`), by id; content holds ids only (#859). */
-const penWords = {
-	chickenPen: {
-		animal: { one: "chicken", other: "chickens" },
-		product: { one: "egg", title: "Eggs" },
-	},
-	cowPen: { animal: { one: "cow", other: "cows" }, product: { one: "milk", title: "Milk" } },
-} as const satisfies Record<string, PenWords>;
-
-/** A pen's words; a pen with none reads as animals and its product's id, so new content shows. */
-function findPenWords(id: string, product: string): PenWords {
-	if (isWorded(id)) return penWords[id];
-
-	return { animal: { one: "animal", other: "animals" }, product: { one: product, title: product } };
-}
-
-function isWorded(id: string): id is keyof typeof penWords {
-	return Object.hasOwn(penWords, id);
+/** A pen's animals and its product, one and many, as `words` names them (#1015). */
+function findPenWords(id: string, product: string) {
+	return {
+		animal: { one: nameAnimal(id, 1), other: nameAnimal(id, 2) },
+		product: { one: nameGood(product, 1), title: capitalise(nameGood(product, 2)) },
+	};
 }
 
 export function PenPopover({ index, label, trigger }: PenPopoverProps) {
