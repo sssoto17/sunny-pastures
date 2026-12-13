@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
+import { FarmProvider } from "@/client/store/context";
+import { createHeldStore, holdFarm } from "@/client/store/tests/held";
 
 import { FarmMap } from "../index";
 import { getLotTile } from "./press";
@@ -20,12 +22,17 @@ function SaleMap({
 	level: number;
 	onOpen: () => void;
 }) {
-	const [farm, setFarm] = useState(start);
+	const [store] = useState(() => createHeldStore(start));
 	const handleBuy = (action: Action) => {
-		const result = sim.apply(farm, action, 0);
-		if (result.ok) setFarm(result.state);
+		const { predicted } = store.getState();
+		const result = predicted === null ? null : sim.apply(predicted, action, 0);
+		if (result?.ok === true) holdFarm(store, result.state);
 	};
-	return <FarmMap farm={farm} now={farm.time} level={level} onBuy={handleBuy} onOpen={onOpen} />;
+	return (
+		<FarmProvider value={store}>
+			<FarmMap level={level} onBuy={handleBuy} onOpen={onOpen} />
+		</FarmProvider>
+	);
 }
 
 function newFarm(coins: number): FarmState {

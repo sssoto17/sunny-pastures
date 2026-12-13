@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { clientSim as sim } from "@/client/sim";
+import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize, type LotPlace } from "../lots";
@@ -30,7 +31,7 @@ interface Hittable {
 }
 
 function renderMap(onOpen = vi.fn()) {
-	render(<FarmMap farm={farm} now={farm.time} level={1} onBuy={vi.fn()} onOpen={onOpen} />);
+	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	const map = screen.getByRole("group", { name: "Farm map" });
 	return { map, onOpen };
 }

@@ -1,6 +1,7 @@
 import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
+import type { FarmStore } from "@/client/store";
 
 import { nameGood } from "../orderBoard";
 import { findPlotSprite } from "./crops";
@@ -154,7 +155,7 @@ export interface LotLook {
  * name, the sprite and the attention cue. A ready plot, a finished job and waiting eggs are the
  * cues (ADR-0010, "attention cues").
  */
-export function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
+function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 	if (lot.kind === "plot") return describePlot(lot, farm, now);
 
 	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9).
@@ -169,6 +170,18 @@ export function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 	const cue = describeCue(lot, farm);
 	const name = cue === null ? lot.label : `${lot.label}: ${cue}`;
 	return { name, sprite: lot.sprite, isForSale: false, price: null, cue };
+}
+
+/**
+ * The selector for `lot`'s look, read through `useFarmShallow`: a lot re-renders only when what it
+ * shows changes, never for a tick that changes nothing it shows (#1002, decision 3). Before the
+ * farm loads, a lot shows its label alone.
+ */
+export function selectLotLook(lot: Lot): (store: FarmStore) => LotLook {
+	return ({ predicted, now }) =>
+		predicted === null
+			? { name: lot.label, sprite: null, isForSale: false, price: null, cue: null }
+			: describeLot(lot, predicted, now);
 }
 
 function describeCue(lot: Lot, farm: FarmState): string | null {

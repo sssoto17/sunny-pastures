@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import type { StoreApi } from "zustand/vanilla";
 
 import { selectIsReconnecting, type FarmStore } from "../index";
@@ -32,6 +33,14 @@ export function useProvidedFarm(): StoreApi<FarmStore> | null {
 /** The slice `selector` reads from the provided store; re-renders when it changes (`Object.is`). */
 export function useFarm<T>(selector: (store: FarmStore) => T): T {
 	return useStore(useFarmStore(), selector);
+}
+
+/**
+ * `useFarm` for a selector that builds a new object each call: re-renders only when one of its
+ * fields changes (a shallow compare).
+ */
+export function useFarmShallow<T extends object>(selector: (store: FarmStore) => T): T {
+	return useStore(useFarmStore(), useShallow(selector));
 }
 
 /**
