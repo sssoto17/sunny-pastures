@@ -7,7 +7,7 @@ starting point for the report's requirements chapter and for planning M2–M4.
 Status: **ready for review**. The few points still open are marked _Open_ and listed under
 [Open questions](#open-questions). The grill behind it is on issue #2.
 
-Last changed: 2026-11-08 (MUST-10.5 decided, MUST-07.4 set to 30 days, ADR-0003, #80).
+Last changed: 2026-12-13 (MUST-18 becomes one combined playtest with 3 participants, #968).
 
 ## Objective
 
@@ -37,7 +37,7 @@ Words in **bold** in the criteria, and the terms they use, are defined in
   Issues, PRs and tests refer to criteria by that number.
 - **Numbers live in content data, not in this spec.** Content data covers grow times, prices,
   yields, XP, Level thresholds, capacities and delays. It sits next to the simulation in
-  `packages/sim` and is tuned after playtest 1. A criterion that says "per content" means its test
+  `packages/sim` and is tuned after the playtest. A criterion that says "per content" means its test
   reads the value from content data instead of hard-coding it. This spec fixes only what exists, how
   it connects and the bounds that tests rely on.
 - **Tuning content is a rules change.** A farm is rebuilt by replaying its log (ADR-0001), so a new
@@ -66,7 +66,7 @@ Words in **bold** in the criteria, and the terms they use, are defined in
 | `attack` | Cheat-attack test for a threat in the threat model (MUST-16) |
 | `ui` | Test in a real browser: Playwright in Chromium, Firefox and WebKit ([ADR-0011](../adr/0011-browser-tests.md)) |
 | `ci` | A CI step, ruleset or repo setting that enforces it |
-| `playtest` | Observed in playtest 1 or 2 (MUST-18) |
+| `playtest` | Observed in the combined playtest (MUST-18) |
 | `metric` | Measured and reported (MUST-19) |
 | `review` | Checked by the admin in review |
 
@@ -369,13 +369,27 @@ CI runs the checks on every PR. The game is deployed on Vercel with Supabase Pos
 
 ## Must have: evaluation
 
-### MUST-18 Two playtests
+### MUST-18 One combined playtest
+
+One playtest replaces the two that were planned (admin, 13 Dec 2026, #968). Each participant plays a
+think-aloud session, stays away for at least 8 h and returns, so one person tests both the slice and
+the offline return. The protocol, questionnaire and templates are in
+[`docs/playtests/`](../playtests/playtest.md).
+
+**Why 3 participants.** They are recruited at the admin's school (admin, 13 Dec 2026). The test is
+formative: it looks for usability problems to fix, not for a score to compare. Nielsen's model ("Why
+You Only Need to Test with 5 Users", Nielsen Norman Group, 2000) puts the share of problems one user
+finds at about 31 %, so 5 users find about 85 % of them and 3 users about 67 % (1 − 0.69³). Three is
+below Nielsen's 5: the problems most players meet should still show, but rarer ones are likely
+missed, and SUS and the scale answers describe these 3 people only, with no confidence interval
+worth reporting. The 31 % is an average over Nielsen and Landauer's projects, and a game with more
+varied paths can fall below it.
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-18.1 | **Playtest 1** (think-aloud, vertical slice): 5 participants, 20–30 min each, a task script and a short questionnaire (SUS or custom). | `playtest` |
-| MUST-18.2 | **Playtest 2** (offline return): 5 participants play 15 min, stay away for at least 8 h and return. It measures whether they can tell what happened while they were away (MUST-07.3) and whether it felt fair. | `playtest` |
+| MUST-18.1 | **Combined playtest**: 3 participants, two sessions each. Session 1 is a think-aloud task script, 20–30 min, that ends with starting production that finishes while they are away. Session 2, at least 8 h later and remote on the staging URL, measures whether they can tell what happened while they were away (MUST-07.3) and whether it felt fair, then asks SUS and 3–5 custom questions. Both sessions' times are recorded, so the metrics export (MUST-19) covers them. | `playtest` |
+| MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. | — |
 | MUST-18.3 | Participants are not on the project, and consent is recorded. Notes are anonymised. | `review` |
 
 ### MUST-19 System metrics
