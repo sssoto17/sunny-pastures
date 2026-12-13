@@ -66,6 +66,20 @@ deep modules (a small interface over a larger implementation, `codebase-design`)
 - **Grouping folders** such as `src/rules/plots/`: a folder without an `index.ts` would break the
   rule above, and in a package this size it adds no locality the feature names don't give.
 
+**Amended 13 Dec: `apps/web/src/components`** (the
+[frontend architecture review](https://github.com/sssoto17/sunny-pastures/issues/1002), Q4 and Q6,
+admin). The review found good names written three times, `formatTimeLeft` twice with different
+rules, `capitalise` four times, and `orderBoard/goods.ts` used as a de-facto shared library.
+
+- **A feature is a module (Q6).** Its `index.tsx` holds its one top component, with no re-exports.
+  Its `view.ts` (ADR-0010, section 4a) and sub-components are private siblings, and a group of them
+  becomes a child module, as above. The design system's facade is section 2.
+- **No feature imports another (Q4).** Only `Game` composes features.
+- **`components/words/` is a shared kernel for player-facing phrasing (Q4):** names, plurals
+  (`Intl.PluralRules`), lists (`Intl.ListFormat`) and time formatting. Shared pictures live in
+  `ui/`. _Pattern:_ shared kernel by concept (section 3). _Rejected:_ names in the sim's content
+  (copy in the rules package, and an admin review for each change of wording); a `utils/` drawer.
+
 ## 2. The package entry is the one export list (Q3)
 
 `packages/*/src/index.ts` holds only `export { … } from` and `export type { … } from` lines, and no
@@ -89,6 +103,11 @@ and #125 updates the row's paths to say so.
   `createSim`'s body would then trigger the "Interface change" row.
 - **Subpath exports** (`@sunny-pastures/sim/hash`): a wider interface, and more paths for the row to
   watch.
+
+**Amended 13 Dec: the design system** (#1002, Q6, admin). The facade extends to `components/ui`:
+`ui/index.tsx` holds only exports, over one file per atom, each atom's styles in its own file
+(ADR-0010, section 6). The review found a 558-line `ui/index.tsx`. _Pattern:_ facade, as above.
+_Rejected:_ each atom a top-level module; one big `ui` file.
 
 ## 3. `packages/sim` splits by feature (Q4, Q5, Q6)
 
@@ -391,7 +410,8 @@ plugin for one rule.
 | --- | --- | --- |
 | Module pattern, information hiding | every module folder | Callers see one entry; the rest can change without them. |
 | Deep modules | module interfaces | Much behaviour behind few names, deepened inside the folder. |
-| Facade | `packages/*/src/index.ts` | One export list, so every change to the exported names is a diff to one file. |
+| Facade | `packages/*/src/index.ts`; `apps/web/src/components/ui/index.tsx` (#1002) | One export list, so every change to the exported names is a diff to one file. |
+| Shared kernel by concept | `apps/web/src/components/words/` (#1002) | Player-facing phrasing written once, with no feature importing another. |
 | Package by feature, shared kernel | `packages/sim/src/` | A ticket mostly adds one folder; names match `GLOSSARY.md`. |
 | DRY at the second occurrence, by concept | shared modules such as `storage/` | No copies, and no `utils/` drawer without an owner. |
 | Co-located tests in a subfolder | `<module>/tests/` | Tests move with their module and may test its internal seams. |

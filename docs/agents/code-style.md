@@ -20,6 +20,35 @@ them.
 - `packages/sim/src/` splits by feature, one module per glossary concept; the expected map is in
   ADR-0005, section 3. Create a module's folder in the ticket that needs it.
 
+## apps/web components
+
+From ADR-0010 (sections 4, 4a, 6, 6a and 6b) and ADR-0005 (sections 1 and 2), decided in #1002.
+
+- A feature's `index.tsx` holds its one top component, with no re-exports; `view.ts` and its
+  sub-components are private siblings.
+- No feature imports another; only `Game` composes them.
+- `components/ui/index.tsx` only exports, over one file per atom.
+- Player-facing names, plurals, lists and time formatting live in `components/words/`.
+- Derived values live in the feature's pure `view.ts`, read through memoised selectors; components
+  only render.
+- "Can I do X" goes through the one shared sim check in `src/client/`; no component creates a sim.
+- Read the store with `useFarm(selector)` and write only through its named actions: no `setState`,
+  and no store prop.
+- Memoise selectors on farm slices, never the whole farm; only clock leaves (`<TimeLeft>`) read
+  `now`.
+- Effects only sync with the outside world (the DOM, timers, `localStorage`, focus), never derive or
+  copy state.
+- Ids come from `useId`; no module-global caches; HUD insets come from `Game`'s layout context, not
+  a window event.
+- An atom is game-agnostic (no sim, store, content or `words/`) and named in `DESIGN.md`; a new look
+  is an approved atom variant, never a local copy.
+- Atoms own colour, type, shadow, radius and motion through `tv()` and the tokens; features use
+  layout utilities only.
+- No arbitrary `[...]` values outside `ui`; computed map positions stay inline `style`; a new token
+  needs the admin's approval.
+- Container queries for component layout; React Aria for overlays; CSS for motion; no view
+  transitions on action paths.
+
 ## Shared logic
 
 - Logic moves into a shared module at its **second occurrence**. Name the module for its concept

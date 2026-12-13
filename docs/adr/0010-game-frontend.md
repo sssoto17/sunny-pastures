@@ -22,6 +22,9 @@ The reopened items and the stack were grilled with the admin on 22–23 Nov in a
 [Accessibility bar](https://github.com/sssoto17/sunny-pastures/issues/409) hold the resolutions;
 [Reconsider Zero](https://github.com/sssoto17/sunny-pastures/issues/410) holds the sync question,
 moved to M5. The research behind the libraries is `docs/spikes/frontend/options.md` (PR #412).
+Sections 4a, 6a and 6b and the 13 Dec amendments come from the
+[frontend architecture review](https://github.com/sssoto17/sunny-pastures/issues/1002), grilled with
+the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 are its questions.
 
 ## Settled direction (19 Nov, carried in)
 
@@ -135,6 +138,34 @@ request.
   pattern in about 30 lines, but ours to test and maintain, against the admin's rule to prefer
   maintained dependencies).
 
+**Amended 13 Dec (#1002, Q2, Q3).** The review found the whole `StoreApi` passed as a prop, two
+callers of `setState`, and `Game` subscribed to `predicted` (a new object every 1 s tick) and to
+`now`, so the map and every lot re-rendered each second, against this section.
+
+- **Store access (Q2):** `Game` provides the store through React context; components read it with a
+  bound `useFarm(selector)` hook and write only through the store's named actions. No component
+  calls `setState`, and no component takes the store as a prop. _Pattern:_ provider plus facade.
+  _Rejected:_ a module singleton (shared across tests and server requests); the store as a prop
+  (prop drilling, and an open write surface).
+- **The clock (Q3):** selectors are memoised on farm slices, which keep their identity across ticks,
+  never on the whole farm; only clock leaves (`<TimeLeft>`) read `now`; a re-render test pins it.
+  _Pattern:_ fine-grained subscriptions. _Rejected:_ hand-placed `React.memo` and `useMemo`; React
+  Compiler (a new plugin, and no help while selectors return new objects).
+
+## 4a. Derived values: a presentation model per feature
+
+**Decision (admin, 13 Dec; #1002, Q1).** The review found three components that create their own sim
+and dry-run actions in render, and `map/sale` and `orderBoard/goods` restating rules by hand.
+
+- The values a feature shows are derived in a pure `view.ts` beside its component, read through
+  memoised selectors (section 4).
+- "Can I do X" is answered by one shared sim check in `src/client/`, which runs the sim on the
+  predicted farm; no component creates a sim or restates a rule.
+- Components only render.
+
+**Pattern:** Presentation Model. **Rejected:** every derivation as a store selector (one wide module
+that changes with every UI ticket); deriving in render (today's three sims and restated rules).
+
 ## 5. Sync module: one seam for the server
 
 **Pattern:** a **gateway** module. All server calls live in `src/client/session/` and
@@ -181,6 +212,45 @@ logic, so neither waits for the other.
 - **Rejected:** styling inside each screen ticket (every factory ticket would carry design judgement
   CI can't check, and the screens would wait for tokens); a styled component kit (fights the cosy
   look).
+
+**Amended 13 Dec (#1002, Q5, Q7).** The review found about 130 raw class strings in features, 17
+arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 style entries.
+
+- **Atom vs feature (Q5):** an atom is game-agnostic: it knows no sim, store, content or
+  `components/words/`. It is named in `DESIGN.md`, even with one user. A new look is a variant
+  through an approved atom change, never a local copy in a feature. _Rejected:_ an atom only at its
+  second user; game-aware atoms (they would break the seam above).
+- **Variants and tokens (Q7):** atoms own colour, type, shadow, radius and motion through `tv()` and
+  the tokens (`tv/lite` stays: callers never pass classes). Features use layout utilities only. No
+  arbitrary `[...]` values outside `ui`; computed map positions stay inline `style`. A new token
+  needs the admin's approval. This is doc-only for now (Tooling is frozen); a lint check may come
+  from the Tooling backlog. _Rejected:_ layout primitives (`Stack`, `Cluster`, …) now; loose
+  styling.
+
+## 6a. Platform features
+
+**Decision (admin, 13 Dec; #1002, Q9),** from Modern Web Guidance (`dialog`,
+`position-aware-tooltips`, `size-aware-styling`, `same-document-transitions`):
+
+- **Container queries** for component-level layout (Baseline widely available).
+- **React Aria stays for overlays.** Native `<dialog>`, `popover` and anchor positioning are
+  reconsidered later: `closedby` and anchored-arrow flipping have limited support.
+- **Motion is CSS:** `@starting-style`, with the reduced-motion rule (section 2).
+- **No view transitions on action paths:** BASE-05 applies actions outside transitions (section 4).
+- **Native `<details>`** where a disclosure fits.
+
+## 6b. Patterns the builds drop, and the migration
+
+**Decision (admin, 13 Dec; #1002, Q8, Q10).**
+
+- **Dropped (Q8):** everything sections 4, 4a, 6 and ADR-0005 section 1 replace; effects that derive
+  or copy state (effects only sync with the outside world: the DOM, timers, `localStorage`, focus);
+  state-as-signal focus handshakes; the `hudinset` window event and CSS variables on `<html>` (a
+  `Game`-scoped layout context instead); hand-built ids (`useId` instead); module-global caches; the
+  test-only `loadFarm` and `sendAction`.
+- **Migration (Q10):** the foundations first, each keeping behaviour (#1014 to #1017); then each
+  component build migrates its own feature. _Pattern:_ strangler. _Rejected:_ a big-bang refactor;
+  the new structure for new code only.
 
 ## 7. Assets: placeholders in git, sprites from a bucket
 
