@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import { currentContent } from "@sunny-pastures/sim";
 import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
 import { accept, failure, newEnvelope } from "@/client/store/tests/fakeApi";
+import { renderWithStore } from "@/client/store/tests/held";
 
 import Game from "../../Game";
 import { getLotTile } from "../../map/tests/press";
@@ -26,7 +27,7 @@ function flushFrames() {
 /** Renders the game and answers its load with `envelope`, so the map is on screen. */
 async function renderFarm(envelope = newEnvelope(start)) {
 	const user = userEvent.setup();
-	render(<Game store={harness.store} />);
+	renderWithStore(<Game />, harness.store);
 	await act(() => harness.fake.loads[0]?.answer({ ok: true, farm: envelope }));
 	return { user, envelope };
 }

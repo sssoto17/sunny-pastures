@@ -1,0 +1,54 @@
+"use client";
+
+import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { useStore } from "zustand";
+import type { StoreApi } from "zustand/vanilla";
+
+import type { FarmStore } from "../index";
+
+// CONTEXT: how components reach the store (#1002, decision 2). `Game` provides it; a component
+// reads through `useFarm` and writes through the named actions in the state, so `setState` is
+// never in a component's hands. Pattern: provider + facade. Rejected: a module singleton, shared
+// across tests and server requests, and the store as a prop, drilled and open to any write.
+
+const farmContext = createContext<StoreApi<FarmStore> | null>(null);
+
+export interface FarmProviderProps {
+	/** The farm store of the game below it. */
+	readonly value: StoreApi<FarmStore>;
+	readonly children: ReactNode;
+}
+
+/** Provides `value` to every `useFarm` below it. `Game` provides one; a test may provide its own. */
+export function FarmProvider({ value, children }: FarmProviderProps) {
+	return <farmContext.Provider value={value}>{children}</farmContext.Provider>;
+}
+
+/** The store a `FarmProvider` above provides, or null: `Game` uses a test's, or builds its own. */
+export function useProvidedFarm(): StoreApi<FarmStore> | null {
+	return useContext(farmContext);
+}
+
+/** The slice `selector` reads from the provided store; re-renders when it changes (`Object.is`). */
+export function useFarm<T>(selector: (store: FarmStore) => T): T {
+	return useStore(useFarmStore(), selector);
+}
+
+/**
+ * Calls `listener` with the state now and on every change, outside a render, so two changes
+ * between renders are both heard (#600). Keep `listener` stable: a new one subscribes again.
+ */
+export function useFarmListener(listener: (store: FarmStore) => void): void {
+	const store = useFarmStore();
+	useEffect(() => {
+		listener(store.getState());
+		return store.subscribe(listener);
+	}, [store, listener]);
+}
+
+function useFarmStore(): StoreApi<FarmStore> {
+	const store = useContext(farmContext);
+	if (store === null) throw new Error("useFarm needs a FarmProvider above it: Game provides one.");
+
+	return store;
+}
