@@ -53,12 +53,13 @@ export default function Game() {
 	);
 }
 
-/** The screen for the farm's status, below the store's provider. */
+/**
+ * The screen for the farm's status. It reads neither the predicted farm nor the clock, so the tick
+ * redraws only what shows a slice that changed (#1002, decision 3).
+ */
 function GameScreen() {
 	const status = useFarm((s) => s.status);
 	const error = useFarm((s) => s.error);
-	const predicted = useFarm((s) => s.predicted);
-	const now = useFarm((s) => s.now);
 	const level = useFarm(selectLevel);
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
@@ -91,7 +92,8 @@ function GameScreen() {
 		);
 	}
 
-	if (status === "loading" || predicted === null || level === null) {
+	// The Level is null exactly while the farm has no prediction yet.
+	if (status === "loading" || level === null) {
 		return (
 			<div className={`${waitingClass} font-display text-xl text-muted`}>
 				<p role="status">Loading your farm…</p>
@@ -102,8 +104,6 @@ function GameScreen() {
 	return (
 		<>
 			<FarmMap
-				farm={predicted}
-				now={now}
 				level={level}
 				canAct={!isReconnecting}
 				onBuy={act}

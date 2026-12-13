@@ -3,8 +3,10 @@
 import { Coins } from "lucide-react";
 import type { ReactElement } from "react";
 
-import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, type Action } from "@sunny-pastures/sim";
 
+import { selectCoins } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import { Button, Popover } from "@/components/ui";
 import { findUnlockLevel } from "@/components/unlocks";
 
@@ -19,7 +21,6 @@ import type { Lot } from "./lots";
  */
 export interface LotSaleProps {
 	readonly lot: Lot;
-	readonly farm: FarmState;
 	/** The farm's Level, from 1. */
 	readonly level: number;
 	/** The lot's outline: the `Button` the popover opens from. */
@@ -29,11 +30,13 @@ export interface LotSaleProps {
 	readonly canAct?: boolean;
 }
 
-export function LotSale({ lot, farm, level, trigger, onBuy, canAct = true }: LotSaleProps) {
+export function LotSale({ lot, level, trigger, onBuy, canAct = true }: LotSaleProps) {
+	// The coins alone, so the clock tick doesn't redraw a lot for sale (#1002, decision 3).
+	const coins = useFarm(selectCoins) ?? 0;
 	const offer = findOffer(lot);
 	if (offer === null) return trigger;
 
-	const reason = findReason(offer, farm, level);
+	const reason = findReason(offer, coins, level);
 	const handleBuy = () => {
 		onBuy(offer.action);
 	};
@@ -92,10 +95,10 @@ function unlockLevel(id: string, unlocks: "pens" | "facilities"): number | null 
 }
 
 /** Why "Buy" is off, as a sentence a player reads; null when the farm can buy it. */
-function findReason(offer: Offer, farm: FarmState, level: number): string | null {
+function findReason(offer: Offer, coins: number, level: number): string | null {
 	if (level < offer.level) return `Reach Level ${String(offer.level)} to buy this.`;
-	if (farm.coins < offer.price) {
-		const missing = offer.price - farm.coins;
+	if (coins < offer.price) {
+		const missing = offer.price - coins;
 		return `You need ${String(missing)} more ${missing === 1 ? "coin" : "coins"} to buy this.`;
 	}
 

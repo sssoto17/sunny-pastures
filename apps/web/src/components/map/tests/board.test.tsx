@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { clientSim as sim } from "@/client/sim";
+import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize } from "../lots";
@@ -12,7 +13,7 @@ import { findWorld } from "../world";
 const farm = sim.newFarm("farm-board");
 
 function renderGround(): HTMLElement {
-	render(<FarmMap farm={farm} now={farm.time} level={1} onBuy={vi.fn()} />);
+	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} />, createHeldStore(farm));
 	const content = screen.getByRole("group", { name: "Farm map" }).firstElementChild;
 	const ground = content?.firstElementChild;
 	if (!(ground instanceof HTMLElement)) throw new Error("The map has no ground under its lots.");
