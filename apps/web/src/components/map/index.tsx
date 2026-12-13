@@ -16,7 +16,7 @@ import {
 
 import type { Action } from "@sunny-pastures/sim";
 
-import { isArtSet, readSpriteScale, spriteUrl, type SpriteId } from "@/client/sprites";
+import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
 import { Badge, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
@@ -44,7 +44,7 @@ import {
 	type View,
 	type Visible,
 } from "./view";
-import { findGroundStyle, findWorld } from "./world";
+import { findGroundStyle, findWorld, type Rect } from "./world";
 
 export { nameLot, type Lot } from "./lots";
 
@@ -186,7 +186,7 @@ export function FarmMap({
 			{...gestures}
 		>
 			<div style={{ ...contentStyle, transform: toTransform(view) }}>
-				<div aria-hidden data-ground="" style={findGroundStyle(world, spriteUrl("grassTile"))} />
+				<Ground world={world} />
 				{lots.map((lot) => (
 					<LotButton
 						key={`${lot.kind}-${String(lot.index)}`}
@@ -299,6 +299,24 @@ const footprintHitStyle: CSSProperties = {
 	pointerEvents: "auto",
 };
 
+interface GroundProps {
+	readonly world: Rect;
+}
+
+/**
+ * The grass field, tiled as a CSS background. A background fires no error event, so a hidden
+ * `<img>` inside it loads the same file and carries the event, to swap the field to the
+ * placeholder tile (#1036).
+ */
+function Ground({ world }: GroundProps) {
+	const { src, onError } = useSprite("grassTile");
+	return (
+		<div aria-hidden data-ground="" style={findGroundStyle(world, src)}>
+			<img hidden alt="" src={src} onError={onError} />
+		</div>
+	);
+}
+
 /**
  * Real art (#950, decision 4): its natural size × its manifest scale (#951), with its bottom
  * centre on the footprint's bottom corner. No `width` or `height`, so the browser supplies the size
@@ -359,18 +377,21 @@ function LotButton({
 				{sprite === null ? (
 					<LotOutline name={name} width={width} height={height} />
 				) : (
-					<img
-						src={spriteUrl(sprite)}
+					<Sprite
+						id={sprite}
 						alt={name}
 						draggable={false}
-						// A placeholder keeps a fixed square, as wide as the footprint and centred on it.
-						{...(isArtSet()
-							? { style: findArtStyle(sprite) }
-							: {
-									width,
-									height: width,
-									style: { position: "absolute", top: (height - width) / 2 },
-								})}
+						// A placeholder keeps a fixed square, as wide as the footprint and centred on it;
+						// so does art that failed to load and fell back to one (#1036).
+						sizeFor={(isArt) =>
+							isArt
+								? { style: findArtStyle(sprite) }
+								: {
+										width,
+										height: width,
+										style: { position: "absolute", top: (height - width) / 2 },
+									}
+						}
 					/>
 				)}
 				<span aria-hidden data-lot-tile="" style={{ ...footprintHitStyle, width, height }} />

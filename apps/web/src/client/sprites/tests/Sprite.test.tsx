@@ -1,0 +1,63 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { Sprite } from "../index";
+
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
+
+describe("Sprite", () => {
+	it("draws the placeholder SVG when the art base URL is unset", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
+		render(<Sprite id="chickenPen" alt="Chicken pen" />);
+		expect(screen.getByRole("img", { name: "Chicken pen" }).getAttribute("src")).toBe(
+			"/sprites/placeholder/chicken-pen.svg",
+		);
+	});
+
+	it("switches to its placeholder SVG once when its art fails to load (#1036)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		render(<Sprite id="chickenPen" alt="Chicken pen" />);
+		const sprite = screen.getByRole("img", { name: "Chicken pen" });
+		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/chicken-pen.png");
+
+		fireEvent.error(sprite);
+		expect(sprite.getAttribute("src")).toBe("/sprites/placeholder/chicken-pen.svg");
+
+		// A failing placeholder stays put: no retry loop back to the art.
+		fireEvent.error(sprite);
+		expect(sprite.getAttribute("src")).toBe("/sprites/placeholder/chicken-pen.svg");
+	});
+
+	it("tries the art again for another sprite after one fails, as a crop grows into its next stage", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const { rerender } = render(<Sprite id="wheat1" alt="Wheat" />);
+		fireEvent.error(screen.getByRole("img", { name: "Wheat" }));
+		rerender(<Sprite id="wheat2" alt="Wheat" />);
+		expect(screen.getByRole("img", { name: "Wheat" }).getAttribute("src")).toBe(
+			"https://art.example.test/sprites/wheat-2.png",
+		);
+	});
+
+	it("sizes the drawing by what it shows, so a fallen-back sprite is laid out as a placeholder", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		render(
+			<Sprite
+				id="bakery"
+				alt="Bakery"
+				sizeFor={(isArt) => ({
+					width: isArt ? undefined : 128,
+					className: isArt ? "art" : "placeholder",
+				})}
+			/>,
+		);
+		const sprite = screen.getByRole("img", { name: "Bakery" });
+		expect(sprite.getAttribute("class")).toBe("art");
+		expect(sprite.hasAttribute("width")).toBe(false);
+
+		fireEvent.error(sprite);
+		expect(sprite.getAttribute("class")).toBe("placeholder");
+		expect(sprite.getAttribute("width")).toBe("128");
+	});
+});
