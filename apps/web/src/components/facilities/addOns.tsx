@@ -2,8 +2,9 @@ import { useId } from "react";
 
 import { currentContent, type AddOn } from "@sunny-pastures/sim";
 
+import { findUnlockLevel } from "@/client/unlocks";
 import { Badge, Button } from "@/components/ui";
-import { findUnlockLevel, nameAddOn } from "@/components/unlocks";
+import { nameAddOn } from "@/components/words";
 
 /**
  * What each add-on does, in the glossary's words ("Loop", "Collector"). Content holds only an

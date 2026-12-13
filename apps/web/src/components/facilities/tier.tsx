@@ -2,8 +2,8 @@ import { useId } from "react";
 
 import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
 
+import { findUnlockLevel } from "@/client/unlocks";
 import { Button } from "@/components/ui";
-import { findUnlockLevel } from "@/components/unlocks";
 import { joinWords, nameGood } from "@/components/words";
 
 /** A facility's queue slots and job time at one tier, as content sets them (MUST-03.5, 06.2). */

@@ -7,8 +7,8 @@ import { currentContent, type Action } from "@sunny-pastures/sim";
 
 import { selectCoins } from "@/client/store";
 import { useFarm } from "@/client/store/context";
+import { findUnlockLevel } from "@/client/unlocks";
 import { Button, Popover } from "@/components/ui";
-import { findUnlockLevel } from "@/components/unlocks";
 
 import type { Lot } from "./lots";
 

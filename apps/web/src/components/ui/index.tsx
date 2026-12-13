@@ -4,6 +4,7 @@ export { Badge } from "./badge";
 export { Button, IconButton } from "./button";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
 export { focusFrameClass, focusTargetClass } from "./focus";
+export { GoodPicture } from "./goodPicture";
 export { Meter } from "./meter";
 export { Panel } from "./panel";
 export { PickTile } from "./pickTile";

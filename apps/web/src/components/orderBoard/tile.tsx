@@ -5,8 +5,7 @@ import { Hourglass } from "lucide-react";
 import type { OrderSlot } from "@sunny-pastures/sim";
 
 import { useFarm } from "@/client/store/context";
-import { GoodPicture } from "@/components/hud";
-import { PickTile } from "@/components/ui";
+import { GoodPicture, PickTile } from "@/components/ui";
 import { formatTimeLeft, nameGood } from "@/components/words";
 
 /**

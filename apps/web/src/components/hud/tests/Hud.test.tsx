@@ -8,10 +8,10 @@ import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore } from "@/client/store/tests/held";
-import { ToastRegion } from "@/components/ui";
+import { GoodPicture, ToastRegion } from "@/components/ui";
+import { listGoods } from "@/components/words";
 
-import { listGoods } from "../goods";
-import { GoodPicture, Hud } from "../index";
+import { Hud } from "../index";
 
 const newFarm = sim.newFarm("farm-hud");
 /** What the next load answers with: a new farm, or the farm `changeFarm` made. */

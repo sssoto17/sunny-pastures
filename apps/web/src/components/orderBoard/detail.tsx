@@ -8,8 +8,7 @@ import type { Order, OrderSlot } from "@sunny-pastures/sim";
 import { Sprite } from "@/client/sprites";
 import { listNeeds, selectIsReconnecting, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { GoodPicture } from "@/components/hud";
-import { Button, focusTargetClass } from "@/components/ui";
+import { Button, focusTargetClass, GoodPicture } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 import { findShortfall } from "./goods";
