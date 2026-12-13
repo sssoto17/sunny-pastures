@@ -10,7 +10,6 @@ import { accept, failure, newEnvelope } from "@/client/store/tests/fakeApi";
 
 import Game from "../../Game";
 import { getLotTile } from "../../map/tests/press";
-import { formatTimeLeft } from "../index";
 
 const start = 1_000_000;
 const growMs = currentContent.crops.wheat.growSeconds * 1000;
@@ -188,21 +187,5 @@ describe("PlotPopover", () => {
 		expect(plants.map((plant) => plant.getAttribute("data-variant"))).toEqual(
 			plants.map(() => "secondary"),
 		);
-	});
-});
-
-describe("formatTimeLeft", () => {
-	it("shows the two largest units, rounding a part second up", () => {
-		expect(formatTimeLeft(45_000)).toBe("45 s");
-		expect(formatTimeLeft(400)).toBe("1 s");
-		expect(formatTimeLeft(120_000)).toBe("2 min");
-		expect(formatTimeLeft(90_500)).toBe("1 min 31 s");
-		expect(formatTimeLeft(3_900_000)).toBe("1 h 5 min");
-		expect(formatTimeLeft(3_605_000)).toBe("1 h");
-	});
-
-	it("never shows a negative time", () => {
-		expect(formatTimeLeft(0)).toBe("0 s");
-		expect(formatTimeLeft(-5_000)).toBe("0 s");
 	});
 });

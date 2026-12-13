@@ -8,11 +8,11 @@ import type { StoreApi } from "zustand/vanilla";
 import type { Order, OrderSlot } from "@sunny-pastures/sim";
 
 import { spriteUrl } from "@/client/sprites";
-import { selectIsReconnecting, selectStorage, type FarmStore } from "@/client/store";
-import { GoodPicture } from "@/components/hud";
-import { Button, focusTargetClass } from "@/components/ui";
+import { listNeeds, selectIsReconnecting, selectStorage, type FarmStore } from "@/client/store";
+import { Button, focusTargetClass, GoodPicture } from "@/components/ui";
+import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
-import { findShortfall, formatTimeLeft, listNeeds, nameGood } from "./goods";
+import { findShortfall } from "./goods";
 
 /**
  * The board's side panel (#914): the picked slot's order, with each good's have and need, what it
@@ -167,11 +167,7 @@ function Refill({ store, refillAt }: RefillProps) {
 	return (
 		<p className="flex items-center gap-2 text-muted tabular-nums">
 			<Hourglass aria-hidden className="size-5 shrink-0" />
-			New order in {formatTimeLeft(refillAt, now)}
+			New order in {formatTimeLeft(refillAt - now)}
 		</p>
 	);
-}
-
-function capitalise(text: string): string {
-	return text.charAt(0).toUpperCase() + text.slice(1);
 }

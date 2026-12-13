@@ -1,20 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findShortfall, formatTimeLeft, listNeeds, nameGood } from "../goods";
-
-describe("formatTimeLeft", () => {
-	it("rounds up to the second and drops zero parts", () => {
-		expect(formatTimeLeft(300_000, 0)).toBe("5 min");
-		expect(formatTimeLeft(239_001, 0)).toBe("4 min");
-		expect(formatTimeLeft(59_500, 0)).toBe("1 min");
-		expect(formatTimeLeft(45_000, 0)).toBe("45 s");
-		expect(formatTimeLeft(3_605_000, 0)).toBe("1 h 5 s");
-	});
-
-	it("never goes below 0 s", () => {
-		expect(formatTimeLeft(1_000, 5_000)).toBe("0 s");
-	});
-});
+import { findShortfall } from "../goods";
 
 describe("findShortfall", () => {
 	it("names every short good, joined as a sentence", () => {
@@ -32,46 +18,5 @@ describe("findShortfall", () => {
 
 	it("is null when the farm holds every good", () => {
 		expect(findShortfall([{ good: "wheat", amount: 2, have: 5 }])).toBeNull();
-	});
-});
-
-describe("nameGood", () => {
-	it("uses the singular for one, and the id for a good with no name", () => {
-		expect(nameGood("egg", 1)).toBe("egg");
-		expect(nameGood("truffle", 2)).toBe("truffle");
-	});
-
-	it("names corn and cow feed (#857)", () => {
-		expect(nameGood("corn", 2)).toBe("corn");
-		expect(nameGood("cowFeed", 1)).toBe("cow feed");
-	});
-
-	it("names strawberries and strawberry cake, one and many (#861)", () => {
-		expect(nameGood("strawberries", 1)).toBe("strawberry");
-		expect(nameGood("strawberries", 3)).toBe("strawberries");
-		expect(nameGood("strawberryCake", 1)).toBe("strawberry cake");
-		expect(nameGood("strawberryCake", 2)).toBe("strawberry cakes");
-	});
-});
-
-describe("listNeeds", () => {
-	it("counts a crop in the silo and any other good in the barn, as the sim takes them", () => {
-		const order = {
-			goods: [
-				{ good: "wheat", amount: 2 },
-				{ good: "egg", amount: 1 },
-			],
-			coins: 14,
-			xp: 4,
-		};
-		const storage = {
-			silo: { goods: { wheat: 3, egg: 9 }, used: 12, capacity: 50 },
-			barn: { goods: { wheat: 9 }, used: 9, capacity: 50 },
-		};
-
-		expect(listNeeds(order, storage)).toEqual([
-			{ good: "wheat", amount: 2, have: 3 },
-			{ good: "egg", amount: 1, have: 0 },
-		]);
 	});
 });

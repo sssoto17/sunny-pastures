@@ -7,8 +7,8 @@ import {
 } from "@sunny-pastures/sim";
 
 import { Button } from "@/components/ui";
+import { formatTimeLeft, nameGood } from "@/components/words";
 
-import { formatTimeLeft, nameGood } from "../orderBoard";
 import { findTierStats } from "./tier";
 
 export interface FacilityQueueProps {
@@ -87,5 +87,5 @@ function describeJob(job: Job, before: Job | undefined, index: number, now: numb
 
 	// A job starts when the one before it ends, so a running job behind another one waits.
 	const state = before?.status === "running" ? "waiting" : "running";
-	return `${name}, ${state}, ${formatTimeLeft(job.readyAt, now)} left`;
+	return `${name}, ${state}, ${formatTimeLeft(job.readyAt - now)} left`;
 }

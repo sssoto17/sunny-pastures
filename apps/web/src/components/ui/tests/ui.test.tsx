@@ -6,6 +6,7 @@ import {
 	Badge,
 	Button,
 	Dialog,
+	GoodPicture,
 	IconButton,
 	Meter,
 	Panel,
@@ -192,6 +193,24 @@ describe("Panel", () => {
 		render(<Panel label="Orders">Nothing yet.</Panel>);
 
 		expect(screen.getByRole("region", { name: "Orders" }).textContent).toBe("Nothing yet.");
+	});
+});
+
+describe("GoodPicture", () => {
+	it("shows a good's sprite at the size asked for, hidden from assistive tech", () => {
+		const { container } = render(<GoodPicture id="egg" size="xs" />);
+
+		const picture = container.querySelector("img");
+		expect(picture?.getAttribute("alt")).toBe("");
+		expect(picture?.getAttribute("src")).toMatch(/egg\.svg$/);
+		expect(picture?.getAttribute("class")).toBe("size-8");
+	});
+
+	it("shows a parcel for a good with no sprite yet", () => {
+		const { container } = render(<GoodPicture id="jam" />);
+
+		expect(container.querySelector("img")).toBeNull();
+		expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
 	});
 });
 

@@ -16,8 +16,7 @@ import {
 
 import { selectIsReconnecting, selectPen, type FarmStore } from "@/client/store";
 import { Button, Meter, Popover } from "@/components/ui";
-
-import { formatTimeLeft } from "../orderBoard";
+import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
@@ -50,30 +49,31 @@ const upgrades = [
 	{ type: "addAnimal", upgrade: "animals" },
 ] as const satisfies readonly { type: Action["type"]; upgrade: PenUpgrade }[];
 
-/** What a pen's popover calls its animals and its product. */
-interface PenWords {
-	readonly animal: { readonly one: string; readonly other: string };
-	readonly product: { readonly one: string; readonly title: string };
+/** What a pen's popover calls its animals, one and many. */
+interface AnimalWords {
+	readonly one: string;
+	readonly other: string;
 }
 
 /** The current content's pens (`currentContent`), by id; content holds ids only (#859). */
-const penWords = {
-	chickenPen: {
-		animal: { one: "chicken", other: "chickens" },
-		product: { one: "egg", title: "Eggs" },
-	},
-	cowPen: { animal: { one: "cow", other: "cows" }, product: { one: "milk", title: "Milk" } },
-} as const satisfies Record<string, PenWords>;
+const animalWords = {
+	chickenPen: { one: "chicken", other: "chickens" },
+	cowPen: { one: "cow", other: "cows" },
+} as const satisfies Record<string, AnimalWords>;
 
-/** A pen's words; a pen with none reads as animals and its product's id, so new content shows. */
-function findPenWords(id: string, product: string): PenWords {
-	if (isWorded(id)) return penWords[id];
+const fallbackAnimal: AnimalWords = { one: "animal", other: "animals" };
 
-	return { animal: { one: "animal", other: "animals" }, product: { one: product, title: product } };
-}
-
-function isWorded(id: string): id is keyof typeof penWords {
-	return Object.hasOwn(penWords, id);
+/**
+ * A pen's words: its animals, and its product named by `words` (#1015); a pen with none reads as
+ * animals, so new content shows.
+ */
+function findPenWords(id: string, product: string) {
+	const animals: Readonly<Record<string, AnimalWords>> = animalWords;
+	const animal = Object.hasOwn(animals, id) ? (animals[id] ?? fallbackAnimal) : fallbackAnimal;
+	return {
+		animal,
+		product: { one: nameGood(product, 1), title: capitalise(nameGood(product, 2)) },
+	};
 }
 
 export function PenPopover({ store, index, label, trigger }: PenPopoverProps) {
@@ -141,7 +141,7 @@ function PenStatus({ store, index, label, pen }: PenStatusProps) {
 				<p>
 					{nextProduct === null
 						? `No ${product.one} is coming.`
-						: `Next ${product.one} in ${formatTimeLeft(nextProduct, now)}.`}
+						: `Next ${product.one} in ${formatTimeLeft(nextProduct - now)}.`}
 				</p>
 				<p>
 					{product.title} waiting: {String(pen.products)}

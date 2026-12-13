@@ -5,8 +5,8 @@ import type { ReactElement } from "react";
 
 import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
+import { findUnlockLevel } from "@/client/unlocks";
 import { Button, Popover } from "@/components/ui";
-import { findUnlockLevel } from "@/components/unlocks";
 
 import type { Lot } from "./lots";
 

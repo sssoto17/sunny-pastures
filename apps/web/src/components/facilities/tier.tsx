@@ -2,10 +2,9 @@ import { useId } from "react";
 
 import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
 
+import { findUnlockLevel } from "@/client/unlocks";
 import { Button } from "@/components/ui";
-import { findUnlockLevel } from "@/components/unlocks";
-
-import { nameGood } from "../orderBoard";
+import { joinWords, nameGood } from "@/components/words";
 
 /** A facility's queue slots and job time at one tier, as content sets them (MUST-03.5, 06.2). */
 type TierStats = Pick<TierRow, "slots" | "timePerMille">;
@@ -84,7 +83,7 @@ export function FacilityTierSection({
 					<ul aria-label={`Tier ${String(next)} changes`} className="text-sm tabular-nums">
 						<li>{describeSlots(now.slots, nextRow.slots)}</li>
 						<li>Jobs take {describeTimeSaved(now.timePerMille, nextRow.timePerMille)} less time</li>
-						{unlocked.length > 0 && <li>Unlocks {listFormat.format(unlocked)}</li>}
+						{unlocked.length > 0 && <li>Unlocks {joinWords(unlocked)}</li>}
 					</ul>
 					{/* An upgrade, not the one next action, so oatmeal (One Red Rule, DESIGN.md). */}
 					<Button isDisabled={reason !== null || isReconnecting} onPress={onBuy}>
@@ -96,8 +95,6 @@ export function FacilityTierSection({
 		</section>
 	);
 }
-
-const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 function describeSlots(now: number, next: number): string {
 	return next === now

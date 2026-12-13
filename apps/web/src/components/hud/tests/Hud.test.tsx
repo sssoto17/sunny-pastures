@@ -13,8 +13,7 @@ import type { Api } from "@/client/api";
 import { createFarmStore } from "@/client/store";
 import { ToastRegion } from "@/components/ui";
 
-import { listGoods } from "../goods";
-import { GoodPicture, Hud } from "../index";
+import { Hud } from "../index";
 
 const sim = createSim(currentContent);
 
@@ -219,37 +218,6 @@ describe("Hud", () => {
 		expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
 			refused.reason,
 			refused.reason,
-		]);
-	});
-});
-
-describe("GoodPicture", () => {
-	it("shows a good's sprite at the size asked for, hidden from assistive tech", () => {
-		const { container } = render(<GoodPicture id="egg" size="xs" />);
-
-		const picture = container.querySelector("img");
-		expect(picture?.getAttribute("alt")).toBe("");
-		expect(picture?.getAttribute("src")).toMatch(/egg\.svg$/);
-		expect(picture?.getAttribute("class")).toBe("size-8");
-	});
-
-	it("shows a parcel for a good with no sprite yet", () => {
-		const { container } = render(<GoodPicture id="jam" />);
-
-		expect(container.querySelector("img")).toBeNull();
-		expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-	});
-});
-
-describe("listGoods", () => {
-	it("names strawberries after corn and strawberry cake after cookies (#861)", () => {
-		const goods = listGoods({ strawberryCake: 1, cookies: 2, strawberries: 3, corn: 4 });
-
-		expect(goods.map(({ name, count }) => `${name}: ${String(count)}`)).toEqual([
-			"Corn: 4",
-			"Strawberries: 3",
-			"Cookies: 2",
-			"Strawberry cake: 1",
 		]);
 	});
 });
