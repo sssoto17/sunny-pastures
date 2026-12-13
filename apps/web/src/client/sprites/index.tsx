@@ -115,7 +115,7 @@ export function spriteUrl(id: SpriteId): string {
 	return `${readArtBase().replace(/\/$/, "")}/${spriteManifest[id].name}.png`;
 }
 
-/** What `useSprite` gives an `<img>`: the file to draw, whether it is the real art, and its error handler. */
+/** What `useSprite` gives an `<img>`: the file to draw, whether it is the art, and its error handler. */
 interface SpriteSource {
 	readonly src: string;
 	readonly isArt: boolean;

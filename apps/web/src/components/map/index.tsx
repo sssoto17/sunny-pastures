@@ -299,19 +299,14 @@ const footprintHitStyle: CSSProperties = {
 	pointerEvents: "auto",
 };
 
-/**
- * Real art (#950, decision 4): its natural size × its manifest scale (#951), with its bottom
- * centre on the footprint's bottom corner. No `width` or `height`, so the browser supplies the size
- * and no anchor file is needed; `maxWidth` undoes the reset that would shrink it to the button's
- * box.
- */
 interface GroundProps {
 	readonly world: Rect;
 }
 
 /**
  * The grass field, tiled as a CSS background. A background fires no error event, so a hidden
- * `<img>` inside it loads the same file and carries it, to swap the field to the placeholder tile (#1036).
+ * `<img>` inside it loads the same file and carries the event, to swap the field to the
+ * placeholder tile (#1036).
  */
 function Ground({ world }: GroundProps) {
 	const { src, onError } = useSprite("grassTile");
@@ -322,6 +317,12 @@ function Ground({ world }: GroundProps) {
 	);
 }
 
+/**
+ * Real art (#950, decision 4): its natural size × its manifest scale (#951), with its bottom
+ * centre on the footprint's bottom corner. No `width` or `height`, so the browser supplies the size
+ * and no anchor file is needed; `maxWidth` undoes the reset that would shrink it to the button's
+ * box.
+ */
 function findArtStyle(sprite: SpriteId): CSSProperties {
 	return {
 		position: "absolute",
