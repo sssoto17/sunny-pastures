@@ -3,7 +3,7 @@ import { useId } from "react";
 import { currentContent, type AddOn } from "@sunny-pastures/sim";
 
 import { findUnlockLevel } from "@/client/unlocks";
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, Coin } from "@/components/ui";
 import { nameAddOn } from "@/components/words";
 
 /**
@@ -89,7 +89,7 @@ function AddOnRow({ addOn, isOwned, reason, isReconnecting, onBuy }: AddOnRowPro
 				</h4>
 				<p className="text-sm">{addOnEffects[addOn]}</p>
 				<p className="text-sm text-muted tabular-nums">
-					Costs {price.toLocaleString("en")} coins
+					Costs <Coin size="sm" /> {price.toLocaleString("en")} coins
 					{level === null ? "." : ` and unlocks at Level ${String(level)}.`}
 				</p>
 			</div>

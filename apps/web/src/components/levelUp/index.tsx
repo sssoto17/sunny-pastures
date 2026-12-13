@@ -1,11 +1,10 @@
 "use client";
 
-import { Coins } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { selectConfirmedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
-import { Button, Dialog } from "@/components/ui";
+import { Button, Coin, Dialog } from "@/components/ui";
 
 import { listRewards, type LevelReward } from "./rewards";
 import { readShownLevel, writeShownLevel } from "./shown";
@@ -63,7 +62,7 @@ function RewardDetails({ reward }: RewardDetailsProps) {
 	return (
 		<>
 			<p className="flex items-center gap-2 font-bold tabular-nums">
-				<Coins aria-hidden className="size-5 shrink-0 text-warning" />{" "}
+				<Coin />
 				{reward.coins.toLocaleString("en")} level-up coins
 			</p>
 			{reward.unlocks.length > 0 && (

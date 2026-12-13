@@ -1,6 +1,7 @@
 "use client";
 
 export { Badge } from "./badge";
+export { Coin } from "./coin";
 export { Button, IconButton } from "./button";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
 export { focusFrameClass, focusTargetClass } from "./focus";

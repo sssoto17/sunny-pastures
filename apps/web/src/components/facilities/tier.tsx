@@ -3,7 +3,7 @@ import { useId } from "react";
 import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
 
 import { findUnlockLevel } from "@/client/unlocks";
-import { Button } from "@/components/ui";
+import { Button, Coin } from "@/components/ui";
 import { joinWords, nameGood } from "@/components/words";
 
 /** A facility's queue slots and job time at one tier, as content sets them (MUST-03.5, 06.2). */
@@ -77,7 +77,7 @@ export function FacilityTierSection({
 			) : (
 				<>
 					<p className="text-sm tabular-nums">
-						Tier {String(next)} costs {nextRow.price.toLocaleString("en")} coins
+						Tier {String(next)} costs <Coin size="sm" /> {nextRow.price.toLocaleString("en")} coins
 						{level === null ? "." : ` and unlocks at Level ${String(level)}.`}
 					</p>
 					<ul aria-label={`Tier ${String(next)} changes`} className="text-sm tabular-nums">

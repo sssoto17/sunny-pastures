@@ -8,7 +8,7 @@ import type { Order, OrderSlot } from "@sunny-pastures/sim";
 import { Sprite } from "@/client/sprites";
 import { listNeeds, selectIsReconnecting, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { Button, focusTargetClass, GoodPicture } from "@/components/ui";
+import { Button, Coin, focusTargetClass, GoodPicture } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 import { findShortfall } from "./goods";
@@ -116,7 +116,7 @@ function OpenOrder({ order, index, onDeliver, onDiscard }: OpenOrderProps) {
 					Pays {order.coins} coins and {order.xp} XP
 				</span>
 				<span aria-hidden className="flex items-center gap-1.5">
-					<Sprite id="coins" alt="" className="size-7" />
+					<Coin />
 					{order.coins}
 				</span>
 				<span aria-hidden className="flex items-center gap-1.5">
