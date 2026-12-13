@@ -6,8 +6,10 @@ import {
 	joinWords,
 	listGoods,
 	nameAddOn,
+	nameAnimal,
 	nameFacilityOrPen,
 	nameGood,
+	nameLot,
 } from "../index";
 
 describe("nameGood", () => {
@@ -33,6 +35,26 @@ describe("nameFacilityOrPen", () => {
 		expect(nameFacilityOrPen("feedMill")).toBe("Feed mill");
 		expect(nameFacilityOrPen("cowPen")).toBe("Cow pen");
 		expect(nameFacilityOrPen("windmill")).toBe("windmill");
+	});
+});
+
+describe("nameLot", () => {
+	it("numbers a plot from 1 and names a facility or pen by its content entry", () => {
+		expect(nameLot("plot", 0)).toBe("Plot 1");
+		expect(nameLot("facility", 1)).toBe("Bakery");
+		expect(nameLot("pen", 0)).toBe("Chicken pen");
+	});
+
+	it("numbers a facility or pen past the content's", () => {
+		expect(nameLot("pen", 9)).toBe("Pen 10");
+	});
+});
+
+describe("nameAnimal", () => {
+	it("names a pen's animals, one and many, and an unknown pen's as animals", () => {
+		expect(nameAnimal("cowPen", 1)).toBe("cow");
+		expect(nameAnimal("chickenPen", 3)).toBe("chickens");
+		expect(nameAnimal("goatPen", 2)).toBe("animals");
 	});
 });
 

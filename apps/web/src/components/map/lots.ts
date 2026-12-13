@@ -2,7 +2,7 @@ import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
-import { nameGood } from "@/components/words";
+import { nameGood, nameLot } from "@/components/words";
 
 import { findPlotSprite } from "./crops";
 import { findOffer } from "./sale";
@@ -43,16 +43,64 @@ export interface Lot extends LotFootprint {
  * `currentContent`). Footprints per #950, decision 10; none overlap (lots.test.ts).
  */
 export const lots = [
-	{ kind: "plot", index: 0, label: "Plot 1", sprite: "plotEmpty", col: 0, row: 0, footprint: 1 },
-	{ kind: "plot", index: 1, label: "Plot 2", sprite: "plotEmpty", col: 1, row: 0, footprint: 1 },
-	{ kind: "plot", index: 2, label: "Plot 3", sprite: "plotEmpty", col: 2, row: 0, footprint: 1 },
-	{ kind: "plot", index: 3, label: "Plot 4", sprite: "plotEmpty", col: 0, row: 1, footprint: 1 },
-	{ kind: "plot", index: 4, label: "Plot 5", sprite: "plotEmpty", col: 1, row: 1, footprint: 1 },
-	{ kind: "plot", index: 5, label: "Plot 6", sprite: "plotEmpty", col: 2, row: 1, footprint: 1 },
+	{
+		kind: "plot",
+		index: 0,
+		label: nameLot("plot", 0),
+		sprite: "plotEmpty",
+		col: 0,
+		row: 0,
+		footprint: 1,
+	},
+	{
+		kind: "plot",
+		index: 1,
+		label: nameLot("plot", 1),
+		sprite: "plotEmpty",
+		col: 1,
+		row: 0,
+		footprint: 1,
+	},
+	{
+		kind: "plot",
+		index: 2,
+		label: nameLot("plot", 2),
+		sprite: "plotEmpty",
+		col: 2,
+		row: 0,
+		footprint: 1,
+	},
+	{
+		kind: "plot",
+		index: 3,
+		label: nameLot("plot", 3),
+		sprite: "plotEmpty",
+		col: 0,
+		row: 1,
+		footprint: 1,
+	},
+	{
+		kind: "plot",
+		index: 4,
+		label: nameLot("plot", 4),
+		sprite: "plotEmpty",
+		col: 1,
+		row: 1,
+		footprint: 1,
+	},
+	{
+		kind: "plot",
+		index: 5,
+		label: nameLot("plot", 5),
+		sprite: "plotEmpty",
+		col: 2,
+		row: 1,
+		footprint: 1,
+	},
 	{
 		kind: "pen",
 		index: 0,
-		label: "Chicken pen",
+		label: nameLot("pen", 0),
 		sprite: "chickenPen",
 		col: 4,
 		row: 0,
@@ -61,15 +109,39 @@ export const lots = [
 	{
 		kind: "facility",
 		index: 0,
-		label: "Feed mill",
+		label: nameLot("facility", 0),
 		sprite: "feedMill",
 		col: 4,
 		row: 3,
 		footprint: 1,
 	},
-	{ kind: "facility", index: 1, label: "Bakery", sprite: "bakery", col: 5, row: 3, footprint: 2 },
-	{ kind: "pen", index: 1, label: "Cow pen", sprite: "cowPen", col: 7, row: 0, footprint: 2 },
-	{ kind: "facility", index: 2, label: "Dairy", sprite: "dairy", col: 7, row: 3, footprint: 2 },
+	{
+		kind: "facility",
+		index: 1,
+		label: nameLot("facility", 1),
+		sprite: "bakery",
+		col: 5,
+		row: 3,
+		footprint: 2,
+	},
+	{
+		kind: "pen",
+		index: 1,
+		label: nameLot("pen", 1),
+		sprite: "cowPen",
+		col: 7,
+		row: 0,
+		footprint: 2,
+	},
+	{
+		kind: "facility",
+		index: 2,
+		label: nameLot("facility", 2),
+		sprite: "dairy",
+		col: 7,
+		row: 3,
+		footprint: 2,
+	},
 	{ kind: "barn", index: 0, label: "Barn", sprite: "barnBuilding", col: 0, row: 3, footprint: 2 },
 	{
 		kind: "orderStall",
@@ -81,15 +153,6 @@ export const lots = [
 		footprint: 1,
 	},
 ] as const satisfies readonly Lot[];
-
-/**
- * The name of lot `index` of `kind`, in content order, as the map labels it ("Feed mill"). A lot
- * past the table's, such as a plot bought beyond the start, is numbered from its index.
- */
-export function nameLot(kind: LotKind, index: number): string {
-	const lot = lots.find((l) => l.kind === kind && l.index === index);
-	return lot?.label ?? `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${String(index + 1)}`;
-}
 
 /**
  * A tile's drawn size, in px: the art pack's 768 × 444 grass tile at 1/6, so the diamond is 1.73
@@ -213,5 +276,5 @@ function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
 	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, cue: null };
 
 	const cue = plot.status === "ready" ? "ready" : null;
-	return { ...look, name: `${lot.label}: ${plot.crop}, ${plot.status}`, cue };
+	return { ...look, name: `${lot.label}: ${nameGood(plot.crop, 2)}, ${plot.status}`, cue };
 }
