@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, type ReactElement } from "react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 
-import { selectFacility, type FarmStore } from "@/client/store";
+import { selectFacility } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import { Button, Popover } from "@/components/ui";
 
 import { FacilityDialog } from "./dialog";
@@ -19,7 +18,6 @@ import { FacilityQueue } from "./queue";
  * the popover, which would unmount it with the popover.
  */
 export interface FacilityPopoverProps {
-	readonly store: StoreApi<FarmStore>;
 	/** The facility's index, in content order. */
 	readonly index: number;
 	/** The lot's label ("Feed mill"), which names the popover and the dialog. */
@@ -28,9 +26,8 @@ export interface FacilityPopoverProps {
 	readonly trigger: ReactElement;
 }
 
-export function FacilityPopover({ store, index, label, trigger }: FacilityPopoverProps) {
-	const facility = useStore(store, selectFacility(index));
-	const now = useStore(store, (s) => s.now);
+export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps) {
+	const facility = useFarm(selectFacility(index));
 	const [isOpen, setIsOpen] = useState(false);
 	if (facility === null) return trigger;
 
@@ -40,7 +37,7 @@ export function FacilityPopover({ store, index, label, trigger }: FacilityPopove
 				{(close) => (
 					<>
 						<h3 className="text-lg">{label}</h3>
-						<FacilityQueue facility={facility} index={index} now={now} />
+						<OpenQueue index={index} />
 						<Button
 							variant="primary"
 							onPress={() => {
@@ -53,13 +50,19 @@ export function FacilityPopover({ store, index, label, trigger }: FacilityPopove
 					</>
 				)}
 			</Popover>
-			<FacilityDialog
-				store={store}
-				index={index}
-				label={label}
-				isOpen={isOpen}
-				onOpenChange={setIsOpen}
-			/>
+			<FacilityDialog index={index} label={label} isOpen={isOpen} onOpenChange={setIsOpen} />
 		</>
 	);
+}
+
+/**
+ * The queue in the open popover. Only it reads the clock, so a closed popover's lot doesn't redraw
+ * every second (#1002, decision 3).
+ */
+function OpenQueue({ index }: Pick<FacilityPopoverProps, "index">) {
+	const facility = useFarm(selectFacility(index));
+	const now = useFarm((s) => s.now);
+	if (facility === null) return null;
+
+	return <FacilityQueue facility={facility} index={index} now={now} />;
 }

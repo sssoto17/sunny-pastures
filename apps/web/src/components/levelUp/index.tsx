@@ -1,10 +1,10 @@
 "use client";
 
 import { Coins } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import type { StoreApi } from "zustand/vanilla";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { selectConfirmedLevel, type FarmStore } from "@/client/store";
+import { useFarmListener } from "@/client/store/context";
 import { Button, Dialog } from "@/components/ui";
 
 import { listRewards, type LevelReward } from "./rewards";
@@ -19,12 +19,8 @@ import { readShownLevel, writeShownLevel } from "./shown";
  * browser's, not the farm's: the client knows no farm id, and a player plays one farm in one
  * browser (PRODUCT.md, "Users").
  */
-export interface LevelUpProps {
-	readonly store: StoreApi<FarmStore>;
-}
-
-export function LevelUp({ store }: LevelUpProps) {
-	const { rewards, dismiss } = useLevelUps(store);
+export function LevelUp() {
+	const { rewards, dismiss } = useLevelUps();
 	const top = rewards.at(-1);
 	if (top === undefined) return null;
 
@@ -87,30 +83,33 @@ function RewardDetails({ reward }: RewardDetailsProps) {
  * acts only when the confirmed Level changes, so the clock tick costs nothing. A first visit, or a
  * stored Level above the farm's (another farm in this browser), starts from the farm's Level.
  */
-function useLevelUps(store: StoreApi<FarmStore>) {
+function useLevelUps() {
 	const [rewards, setRewards] = useState<readonly LevelReward[]>([]);
 	// The Level last shown, in memory too, so a browser that blocks storage shows each once a visit.
 	const shown = useRef<number | null>(null);
+	// The confirmed Level last checked, so a change elsewhere in the store costs nothing.
+	const seen = useRef<number | null>(null);
 
+	// Before the listener's effect, which runs after this one: it reads the Level last shown.
 	useEffect(() => {
 		shown.current = readShownLevel();
-		let seen: number | null = null;
-		const check = (state: FarmStore) => {
-			const level = selectConfirmedLevel(state);
-			if (level === null || level === seen) return;
+		seen.current = null;
+	}, []);
 
-			seen = level;
-			if (shown.current === null || shown.current > level) {
-				shown.current = level;
-				writeShownLevel(level);
-				return;
-			}
+	const check = useCallback((state: FarmStore) => {
+		const level = selectConfirmedLevel(state);
+		if (level === null || level === seen.current) return;
 
-			setRewards(listRewards(shown.current + 1, level));
-		};
-		check(store.getState());
-		return store.subscribe(check);
-	}, [store]);
+		seen.current = level;
+		if (shown.current === null || shown.current > level) {
+			shown.current = level;
+			writeShownLevel(level);
+			return;
+		}
+
+		setRewards(listRewards(shown.current + 1, level));
+	}, []);
+	useFarmListener(check);
 
 	const dismiss = () => {
 		const top = rewards.at(-1);

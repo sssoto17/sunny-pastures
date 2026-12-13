@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +6,7 @@ import { currentRulesVersion, type Action, type FarmState } from "@sunny-pasture
 
 import { clientSim as sim } from "@/client/sim";
 import { useFarmHarness } from "@/client/store/tests/clock";
+import { renderWithStore } from "@/client/store/tests/held";
 
 import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
@@ -40,7 +41,7 @@ function buildBusyFarm(at: number): FarmState {
 }
 
 async function loadFarmConfirmedAt(at: number) {
-	render(<Game store={harness.store} />);
+	renderWithStore(<Game />, harness.store);
 	const state = buildBusyFarm(at);
 	await act(() =>
 		harness.fake.loads[0]?.answer({

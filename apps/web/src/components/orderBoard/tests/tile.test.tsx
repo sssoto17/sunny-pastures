@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+
+import { renderWithStore } from "@/client/store/tests/held";
 
 import { OrderTile } from "../tile";
 import { emptySlot, getSlot, loadStore } from "./pieces";
@@ -11,15 +13,15 @@ describe("OrderTile", () => {
 		const onPick = vi.fn();
 		const onDiscard = vi.fn();
 		const store = await loadStore();
-		render(
+		renderWithStore(
 			<OrderTile
-				store={store}
 				slot={getSlot(0)}
 				index={0}
 				isSelected={false}
 				onPick={onPick}
 				onDiscard={onDiscard}
 			/>,
+			store,
 		);
 
 		const tile = screen.getByRole("button", { name: "Order 1: wheat" });
@@ -33,15 +35,9 @@ describe("OrderTile", () => {
 
 	it("shows an empty slot's time to its next order, with no discard", async () => {
 		const store = await loadStore();
-		render(
-			<OrderTile
-				store={store}
-				slot={emptySlot}
-				index={1}
-				isSelected
-				onPick={vi.fn()}
-				onDiscard={vi.fn()}
-			/>,
+		renderWithStore(
+			<OrderTile slot={emptySlot} index={1} isSelected onPick={vi.fn()} onDiscard={vi.fn()} />,
+			store,
 		);
 
 		const tile = screen.getByRole("button", { name: "Order 2: new order in 2 min" });

@@ -14,18 +14,19 @@ import {
 	type UIEvent,
 } from "react";
 
-import type { Action, FarmState } from "@sunny-pastures/sim";
+import type { Action } from "@sunny-pastures/sim";
 
 import { isArtSet, readSpriteScale, spriteUrl, type SpriteId } from "@/client/sprites";
+import { useFarmShallow } from "@/client/store/context";
 import { Badge, IconButton, SpriteButton } from "@/components/ui";
 
 import { useGestures } from "./gestures";
 import {
-	describeLot,
 	findFootprintBox,
 	lotDepth,
 	lots,
 	mapCenter,
+	selectLotLook,
 	tileSize,
 	type Lot,
 } from "./lots";
@@ -57,9 +58,6 @@ export { nameLot, type Lot } from "./lots";
  * Rejected: a canvas, which would need its own hit-testing and accessibility tree.
  */
 export interface FarmMapProps {
-	readonly farm: FarmState;
-	/** The store's clock, in ms: what a growing plot's crop stage is read at (#950, decision 6). */
-	readonly now: number;
 	/**
 	 * Wraps a lot's `Button`, so a screen can open its own UI from it (a plot's popover, #601);
 	 * by default the button stands alone.
@@ -98,8 +96,6 @@ const contentStyle: CSSProperties = {
 const world = findWorld(lots);
 
 export function FarmMap({
-	farm,
-	now,
 	level,
 	onBuy,
 	canAct = true,
@@ -199,8 +195,6 @@ export function FarmMap({
 					<LotButton
 						key={`${lot.kind}-${String(lot.index)}`}
 						lot={lot}
-						farm={farm}
-						now={now}
 						level={level}
 						onBuy={onBuy}
 						canAct={canAct}
@@ -327,8 +321,6 @@ function findArtStyle(sprite: SpriteId): CSSProperties {
 
 interface LotButtonProps {
 	readonly lot: Lot;
-	readonly farm: FarmState;
-	readonly now: number;
 	readonly level: number;
 	readonly onBuy: (action: Action) => void;
 	readonly canAct: boolean;
@@ -347,8 +339,6 @@ function showButton(_lot: Lot, button: ReactElement): ReactNode {
  */
 function LotButton({
 	lot,
-	farm,
-	now,
 	level,
 	onBuy,
 	canAct,
@@ -356,7 +346,9 @@ function LotButton({
 	onFocusVisible,
 	renderLot,
 }: LotButtonProps) {
-	const { name, sprite, isForSale, price, cue } = describeLot(lot, farm, now);
+	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
+	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
+	const { name, sprite, isForSale, price, cue } = useFarmShallow(selectLotLook(lot));
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
@@ -401,14 +393,7 @@ function LotButton({
 			}}
 		>
 			{isForSale ? (
-				<LotSale
-					lot={lot}
-					farm={farm}
-					level={level}
-					trigger={button}
-					onBuy={onBuy}
-					canAct={canAct}
-				/>
+				<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />
 			) : (
 				renderLot(lot, button)
 			)}

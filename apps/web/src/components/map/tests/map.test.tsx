@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { currentContent } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
+import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import { FarmMap } from "../index";
 import { lots } from "../lots";
@@ -34,7 +35,7 @@ afterEach(() => {
 });
 
 function renderMap(state = farm) {
-	render(<FarmMap farm={state} now={state.time} level={1} onBuy={vi.fn()} onOpen={vi.fn()} />);
+	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
 	return screen.getByRole("group", { name: "Farm map" });
 }
 

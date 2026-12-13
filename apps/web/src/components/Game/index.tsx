@@ -2,13 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
-
-import type { Action } from "@sunny-pastures/sim";
 
 import { createBrowserApi } from "@/client/api";
 import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
+import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { Button, Panel, ToastRegion } from "@/components/ui";
 
 import { AwaySummaryBanner } from "../awaySummary";
@@ -24,11 +22,10 @@ import { PlotPopover } from "../plots";
  * The game's client root (ADR-0010): it owns loading the farm through `src/client/` and shows the
  * loading and error states; once the farm is ready, the map fills the screen with the HUD over it
  * (#600), the order board's button and the away summary's banner in the HUD (#606, #612, #867) and
- * the toast region the HUD's refusals show in. A test passes its own `store`; the app builds the real one.
+ * the toast region the HUD's refusals show in. It provides the farm store to every component below
+ * it (#1002, decision 2): the app builds the real one; a test provides its own through a
+ * `FarmContext` above it, so no component takes the store as a prop.
  */
-export interface GameProps {
-	readonly store?: StoreApi<FarmStore>;
-}
 
 /** The loading and error states sit in the middle of the tablecloth, before the field is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
@@ -39,17 +36,9 @@ const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
 const reconnectingClass =
 	"fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-60 rounded-full border border-transparent bg-card px-4 py-2 font-bold text-ink shadow-raised forced-colors:border-[CanvasText]";
 
-export default function Game({ store }: GameProps) {
-	const [farmStore] = useState(() => store ?? createBrowserStore());
-	const status = useStore(farmStore, (s) => s.status);
-	const error = useStore(farmStore, (s) => s.error);
-	const predicted = useStore(farmStore, (s) => s.predicted);
-	const now = useStore(farmStore, (s) => s.now);
-	const level = useStore(farmStore, selectLevel);
-	const isReconnecting = useStore(farmStore, selectIsReconnecting);
-	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
-	const [isStorageOpen, setIsStorageOpen] = useState(false);
-	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
+export default function Game() {
+	const provided = useProvidedFarm();
+	const [farmStore] = useState(() => provided ?? createBrowserStore());
 
 	useEffect(() => {
 		void farmStore.getState().load();
@@ -58,9 +47,27 @@ export default function Game({ store }: GameProps) {
 		};
 	}, [farmStore]);
 
-	const handleBuy = (action: Action) => {
-		farmStore.getState().act(action);
-	};
+	return (
+		<FarmProvider value={farmStore}>
+			<GameScreen />
+		</FarmProvider>
+	);
+}
+
+/**
+ * The screen for the farm's status. It reads neither the predicted farm nor the clock, so the tick
+ * redraws only what shows a slice that changed (#1002, decision 3).
+ */
+function GameScreen() {
+	const status = useFarm((s) => s.status);
+	const error = useFarm((s) => s.error);
+	const level = useFarm(selectLevel);
+	const isReconnecting = useFarm(selectIsReconnecting);
+	const act = useFarm((s) => s.act);
+	const retry = useFarm((s) => s.retry);
+	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
+	const [isStorageOpen, setIsStorageOpen] = useState(false);
+	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
 
 	const handleOpenLot = (lot: Lot) => {
 		if (lot.kind === "barn") setIsStorageOpen(true);
@@ -68,8 +75,7 @@ export default function Game({ store }: GameProps) {
 	};
 
 	const handleRetry = () => {
-		farmStore.setState({ status: "loading", error: null });
-		void farmStore.getState().load();
+		void retry();
 	};
 
 	if (status === "error") {
@@ -87,7 +93,8 @@ export default function Game({ store }: GameProps) {
 		);
 	}
 
-	if (status === "loading" || predicted === null || level === null) {
+	// The Level is null exactly while the farm has no prediction yet.
+	if (status === "loading" || level === null) {
 		return (
 			<div className={`${waitingClass} font-display text-xl text-muted`}>
 				<p role="status">Loading your farm…</p>
@@ -98,48 +105,29 @@ export default function Game({ store }: GameProps) {
 	return (
 		<>
 			<FarmMap
-				farm={predicted}
-				now={now}
 				level={level}
 				canAct={!isReconnecting}
-				onBuy={handleBuy}
+				onBuy={act}
 				onOpen={handleOpenLot}
 				renderLot={(lot, button) => {
 					// The barn and the stall open a dialog through onOpen, not a popover.
 					if (lot.kind === "barn" || lot.kind === "orderStall") return button;
 
 					if (lot.kind === "plot") {
-						return (
-							<PlotPopover store={farmStore} index={lot.index} label={lot.label} trigger={button} />
-						);
+						return <PlotPopover index={lot.index} label={lot.label} trigger={button} />;
 					}
 
 					if (lot.kind === "pen") {
-						return (
-							<PenPopover store={farmStore} index={lot.index} label={lot.label} trigger={button} />
-						);
+						return <PenPopover index={lot.index} label={lot.label} trigger={button} />;
 					}
 
-					return (
-						<FacilityPopover
-							store={farmStore}
-							index={lot.index}
-							label={lot.label}
-							trigger={button}
-						/>
-					);
+					return <FacilityPopover index={lot.index} label={lot.label} trigger={button} />;
 				}}
 			/>
 			<Hud
-				store={farmStore}
 				storageOpen={{ isOpen: isStorageOpen, onOpenChange: setIsStorageOpen }}
-				actions={
-					<OrderBoard
-						store={farmStore}
-						open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }}
-					/>
-				}
-				notice={<AwaySummaryBanner store={farmStore} />}
+				actions={<OrderBoard open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }} />}
+				notice={<AwaySummaryBanner />}
 			/>
 			<ToastRegion />
 			{/* Always in the page, so a screen reader hears the text arrive (MUST-12.5, BASE-03). React
@@ -156,7 +144,7 @@ export default function Game({ store }: GameProps) {
 				</p>,
 				document.body,
 			)}
-			<LevelUp store={farmStore} />
+			<LevelUp />
 		</>
 	);
 }

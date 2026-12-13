@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
 import { accept, createFakeApi, failure, type FakeApi } from "@/client/store/tests/fakeApi";
+import { renderWithStore } from "@/client/store/tests/held";
 import type { FarmEnvelope } from "@/contract";
 
 import { LevelUp } from "../index";
@@ -44,7 +45,7 @@ async function setup(farm: FarmEnvelope, shown: string | null) {
 	if (shown !== null) localStorage.setItem(shownKey, shown);
 	fake = createFakeApi();
 	store = createFarmStore({ api: fake.api });
-	render(<LevelUp store={store} />);
+	renderWithStore(<LevelUp />, store);
 	const loading = state().load();
 	await act(() => fake.loads[0]?.answer({ ok: true, farm }));
 	await act(() => loading);

@@ -1,9 +1,6 @@
 "use client";
 
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
-
-import type { FarmStore } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import { Button, focusTargetClass, Panel } from "@/components/ui";
 
 import { describeEntry, formatTime, listProduced } from "./lines";
@@ -13,19 +10,16 @@ import { describeEntry, formatTime, listProduced } from "./lines";
  * with the timeline at server times behind a disclosure, until dismissed. A banner, not a dialog:
  * the return shows no pop-up (ADR-0010, "Return"; #613), so it never takes focus.
  */
-export interface AwaySummaryBannerProps {
-	readonly store: StoreApi<FarmStore>;
-}
-
 /** Under the HUD's card, in its box (hud/); a long timeline scrolls inside it. */
 const bannerClass = "mt-3 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-lg";
 
-export function AwaySummaryBanner({ store }: AwaySummaryBannerProps) {
-	const summary = useStore(store, (s) => s.awaySummary);
+export function AwaySummaryBanner() {
+	const summary = useFarm((s) => s.awaySummary);
+	const dismiss = useFarm((s) => s.dismissAwaySummary);
 	if (summary === null) return null;
 
 	const handleDismiss = () => {
-		store.getState().dismissAwaySummary();
+		dismiss();
 	};
 	const made = listProduced(summary.produced);
 
