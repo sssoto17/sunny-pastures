@@ -2,20 +2,15 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-	createSim,
-	currentContent,
-	currentRulesVersion,
-	type FarmState,
-} from "@sunny-pastures/sim";
+import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
+import { clientSim as sim } from "@/client/sim";
 import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
 import { accept, createFakeApi, failure, type FakeApi } from "@/client/store/tests/fakeApi";
 import type { FarmEnvelope } from "@/contract";
 
 import { LevelUp } from "../index";
 
-const sim = createSim(currentContent);
 const start = 1_000_000;
 const shownKey = "sunny-pastures:level-shown";
 const harvest = { type: "harvest", plot: 0 } as const;

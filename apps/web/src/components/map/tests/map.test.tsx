@@ -2,14 +2,15 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createSim, currentContent } from "@sunny-pastures/sim";
+import { currentContent } from "@sunny-pastures/sim";
+
+import { clientSim as sim } from "@/client/sim";
 
 import { FarmMap } from "../index";
 import { lots } from "../lots";
 import { zoomRange } from "../view";
 import { findWorld } from "../world";
 
-const sim = createSim(currentContent);
 const farm = sim.newFarm("farm-map");
 /** The farm with its dairy bought, so the dairy's lot draws its sprite (#951). */
 const farmWithDairy = {

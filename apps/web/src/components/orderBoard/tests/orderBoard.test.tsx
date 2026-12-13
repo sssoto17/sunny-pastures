@@ -2,19 +2,14 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-	createSim,
-	currentContent,
-	currentRulesVersion,
-	type FarmState,
-} from "@sunny-pastures/sim";
+import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
+import { clientSim as sim } from "@/client/sim";
 import { createFarmStore, selectCoins, type FarmStore } from "@/client/store";
 
 import { OrderBoard } from "../index";
 
-const sim = createSim(currentContent);
 const start = 1_000_000;
 
 // The seed "farm-test" draws three wheat orders: 3, 4 and 6 wheat. With 4 wheat in the silo, the

@@ -7,8 +7,7 @@ import type { StoreApi } from "zustand/vanilla";
 
 import type { Action } from "@sunny-pastures/sim";
 
-import { createApi } from "@/client/api";
-import { getBrowserSession } from "@/client/session";
+import { createBrowserApi } from "@/client/api";
 import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
 import { Button, Panel, ToastRegion } from "@/components/ui";
 
@@ -164,13 +163,5 @@ export default function Game({ store }: GameProps) {
 
 /** The real store, over the game API and the browser's session; both are read only once it loads. */
 function createBrowserStore(): StoreApi<FarmStore> {
-	return createFarmStore({
-		api: createApi({
-			fetch: (path, init) => fetch(path, init),
-			session: {
-				getAccessToken: () => getBrowserSession().getAccessToken(),
-				refreshAccessToken: () => getBrowserSession().refreshAccessToken(),
-			},
-		}),
-	});
+	return createFarmStore({ api: createBrowserApi() });
 }

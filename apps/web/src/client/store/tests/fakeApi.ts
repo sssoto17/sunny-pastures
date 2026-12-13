@@ -1,13 +1,12 @@
-import { createSim, currentContent, currentRulesVersion, type Action } from "@sunny-pastures/sim";
+import { currentRulesVersion, type Action } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
 import type { ActionRequest, ActionResult, Api, ApiFailure, LoadResult } from "../../api";
+import { clientSim as sim } from "../../sim";
 
 // A fake `api/` for the store's tests: every call waits until the test answers it, so a test can
 // look at the store while a request is in flight.
-
-const sim = createSim(currentContent);
 
 /** One call the store made, answered by the test with `answer`. */
 interface Call<Request, Result> {

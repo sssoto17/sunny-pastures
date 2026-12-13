@@ -2,21 +2,15 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import {
-	createSim,
-	currentContent,
-	currentRulesVersion,
-	type FarmState,
-} from "@sunny-pastures/sim";
+import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
+import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { ToastRegion } from "@/components/ui";
 
 import { listGoods } from "../goods";
 import { GoodPicture, Hud } from "../index";
-
-const sim = createSim(currentContent);
 
 const api: Api = {
 	loadFarm: () =>
