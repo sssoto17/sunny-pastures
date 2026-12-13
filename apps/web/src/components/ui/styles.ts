@@ -1,50 +1,12 @@
 import { tv } from "tailwind-variants/lite";
 
-import type { BadgeTone, ToastTone } from "./index";
+import type { ToastTone } from "./index";
 import { focusRing, raised } from "./shared";
 
 /*
  * The primitives' styles (ADR-0010, section 6; #611), keyed on their existing props through
  * tailwind-variants. Tokens and roles are in DESIGN.md.
  */
-
-/** The attention pulse runs only while data-pulse is set, and only without reduced motion. */
-export const badge = tv({
-	base: "inline-flex min-w-6 items-center justify-center rounded-full border border-transparent px-2 py-0.5 text-xs leading-normal font-bold tabular-nums forced-colors:border-[CanvasText]",
-	variants: {
-		tone: {
-			neutral: "bg-inset text-ink",
-			attention:
-				"bg-accent text-on-accent data-pulse:animate-cue forced-colors:border-2 forced-colors:border-[Highlight]",
-			success: "bg-success text-on-accent",
-		} satisfies Record<BadgeTone, string>,
-	},
-});
-
-/**
- * A HUD button (#911): a picture on a 56 px linen tile, named for assistive tech only, with an
- * optional badge on the top corner. Hover grows it a little, over the calm base duration, and
- * pressing settles it back (admin, 5 Dec). The scale runs under reduced motion too: it is small,
- * follows the pointer and never loops, which is what the Still Stall Rule guards against.
- */
-export const tileButton = {
-	root: `group relative grid size-14 shrink-0 cursor-pointer place-items-center rounded-xl select-none ${focusRing}`,
-	tile: "grid size-14 place-items-center rounded-xl border border-transparent bg-card shadow-raised transition-[scale,box-shadow] duration-(--duration-base) ease-out group-data-hovered:scale-108 group-data-hovered:shadow-float group-data-pressed:scale-97 group-data-pressed:duration-(--duration-instant) forced-colors:border-[ButtonText]",
-	badge: "absolute -top-1.5 -right-1.5",
-};
-
-export const panel = `${raised} grid content-start gap-3 rounded-lg p-4 shadow-raised`;
-
-export const meter = {
-	root: "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1",
-	label: "text-sm font-bold",
-	value: "text-sm text-muted tabular-nums",
-	track:
-		"col-span-2 h-2 overflow-hidden rounded-full border border-transparent bg-inset forced-colors:border-[CanvasText]",
-	// The fill is the meter's information, so in forced colours it keeps a system colour
-	// (Highlight) instead of vanishing into Canvas; that is what forced-color-adjust is for (#842).
-	fill: "h-full rounded-full bg-success forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none",
-};
 
 /** Overlays fade in; they only slide or scale when motion is allowed (DESIGN.md, Motion). */
 const enterExit =
