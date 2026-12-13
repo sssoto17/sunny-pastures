@@ -1,46 +1,12 @@
 import { tv } from "tailwind-variants/lite";
 
 import type { ToastTone } from "./index";
-import { focusRing, raised } from "./shared";
+import { focusRing, folderTab, raised, sheetFrame } from "./shared";
 
 /*
  * The primitives' styles (ADR-0010, section 6; #611), keyed on their existing props through
  * tailwind-variants. Tokens and roles are in DESIGN.md.
  */
-
-/** A folder tab: rounded on top, open at the bottom where it meets the sheet. */
-const folderTab =
-	"relative flex items-center justify-center gap-2 rounded-t-lg border border-b-0 border-transparent font-display text-lg font-semibold select-none";
-
-/**
- * A dialog of tabs (#911), modelled on a game's inventory: folder tabs stand on the sheet's top
- * edge, with the close button at the far end of their row. The modal itself is bare; the sheet
- * under the tabs is the card. An unselected tab is oatmeal, sits a little lower and shows only its
- * picture; the selected one is linen, taller, joins the sheet and shows its name too.
- */
-export const tabbedDialog = {
-	modal:
-		"w-full max-w-2xl transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95",
-	dialog: "grid max-h-[calc(100dvh-2rem)] outline-none",
-	tabs: "grid min-h-0 grid-rows-[auto_minmax(0,1fr)]",
-	// A fixed height, the selected tab's: while one tab shrinks and the other grows, the row and the
-	// sheet under it stay put (#911).
-	bar: "flex h-14 items-end justify-between gap-2 px-4",
-	list: "flex items-end gap-1.5",
-	tab: [
-		`${folderTab} h-11 min-w-14 cursor-pointer bg-inset px-3 text-muted`,
-		"transition-[height,background-color,color] duration-(--duration-base) ease-out data-hovered:text-ink",
-		"data-selected:z-10 data-selected:-mb-px data-selected:h-14 data-selected:bg-card data-selected:px-4 data-selected:text-ink",
-		"forced-colors:border-[CanvasText] forced-colors:data-selected:border-[Highlight]",
-		focusRing,
-	].join(" "),
-	sheet: `${raised} relative min-h-0 overflow-hidden rounded-xl shadow-float`,
-	// One height for every tab, so switching tabs never resizes the sheet and the centred dialog
-	// never moves; the tab's content scrolls inside it.
-	panel: "h-[min(28rem,calc(100dvh-6.5rem))] overflow-auto overscroll-contain outline-none",
-	// Its own classes, not iconButton's quiet ones, whose transparent fill would fight bg-card (no class merger).
-	close: `mb-1.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-transparent bg-card text-ink shadow-raised transition-[background-color,scale] duration-(--duration-fast) ease-out data-hovered:bg-inset motion-safe:data-pressed:scale-[0.97] forced-colors:border-[ButtonText] ${focusRing}`,
-};
 
 export const toast = {
 	// Above the dialog scrim (z-50), so a toast raised while a dialog is open stays readable.
@@ -81,13 +47,13 @@ export const toast = {
  * so the order board looks like the storage dialog without pretending to have tabs.
  */
 export const sheetDialog = {
-	modal: tabbedDialog.modal,
-	dialog: tabbedDialog.dialog,
+	modal: sheetFrame.modal,
+	dialog: sheetFrame.dialog,
 	frame: "grid min-h-0 grid-rows-[auto_minmax(0,1fr)]",
-	bar: tabbedDialog.bar,
+	bar: sheetFrame.bar,
 	title: `${folderTab} z-10 -mb-px h-14 bg-card px-4 text-ink forced-colors:border-[CanvasText]`,
-	close: tabbedDialog.close,
-	sheet: tabbedDialog.sheet,
+	close: sheetFrame.close,
+	sheet: sheetFrame.sheet,
 	// A little taller than TabbedDialog's sheet: its side panel holds an order of up to three goods
 	// with both buttons (#914).
 	body: "h-[min(32rem,calc(100dvh-6.5rem))] max-sm:h-[min(38rem,calc(100dvh-6.5rem))] overflow-auto overscroll-contain outline-none",

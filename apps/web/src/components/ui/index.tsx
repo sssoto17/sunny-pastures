@@ -9,10 +9,6 @@ import {
 	Heading,
 	Modal,
 	ModalOverlay,
-	Tab,
-	TabList,
-	TabPanel,
-	Tabs,
 	Text,
 	UNSTABLE_Toast as Toast,
 	UNSTABLE_ToastContent as ToastContent,
@@ -21,7 +17,7 @@ import {
 
 import { iconButton } from "./button";
 import { overlay } from "./shared";
-import { pickTile, sheetDialog, tabbedDialog, toast } from "./styles";
+import { pickTile, sheetDialog, toast } from "./styles";
 
 export { Badge } from "./badge";
 export { Button, IconButton } from "./button";
@@ -31,6 +27,7 @@ export { Meter } from "./meter";
 export { Panel } from "./panel";
 export { Popover } from "./popover";
 export { SpriteButton } from "./spriteButton";
+export { TabbedDialog } from "./tabbedDialog";
 export { TileButton } from "./tileButton";
 
 /**
@@ -41,77 +38,6 @@ export { TileButton } from "./tileButton";
  */
 
 export type ToastTone = "neutral" | "success" | "danger";
-
-export interface DialogTab {
-	id: string;
-	/** The tab's name: always its accessible name, shown only while the tab is selected. */
-	label: string;
-	/** The tab's picture, hidden from assistive tech. */
-	icon: ReactNode;
-	content: ReactNode;
-}
-
-export interface TabbedDialogProps {
-	/** The dialog's accessible name; it has no visible heading, the tabs are its title. */
-	title: string;
-	/** The tab list's name, apart from the dialog's so it isn't said twice ("Stores"). */
-	tabsLabel: string;
-	tabs: readonly DialogTab[];
-	/** The tab it opens on. */
-	defaultTab: string;
-	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
-}
-
-/**
- * A modal of tabs (#911): folder tabs on the sheet's top edge and a visible close at the end of
- * their row. React Aria's Tabs give the arrow keys and the tab and panel roles.
- */
-export function TabbedDialog({
-	title,
-	tabsLabel,
-	tabs,
-	defaultTab,
-	isOpen,
-	onOpenChange,
-}: TabbedDialogProps) {
-	return (
-		<ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={overlay}>
-			<Modal className={tabbedDialog.modal}>
-				<AriaDialog aria-label={title} className={tabbedDialog.dialog}>
-					<Tabs defaultSelectedKey={defaultTab} className={tabbedDialog.tabs}>
-						<div className={tabbedDialog.bar}>
-							<TabList aria-label={tabsLabel} className={tabbedDialog.list}>
-								{tabs.map((tab) => (
-									<Tab key={tab.id} id={tab.id} aria-label={tab.label} className={tabbedDialog.tab}>
-										{({ isSelected }) => (
-											<>
-												<span aria-hidden className="contents">
-													{tab.icon}
-												</span>
-												{isSelected && <span aria-hidden>{tab.label}</span>}
-											</>
-										)}
-									</Tab>
-								))}
-							</TabList>
-							<AriaButton slot="close" aria-label={`Close ${title}`} className={tabbedDialog.close}>
-								<X size={20} aria-hidden="true" />
-							</AriaButton>
-						</div>
-						<div className={tabbedDialog.sheet}>
-							{tabs.map((tab) => (
-								<TabPanel key={tab.id} id={tab.id} className={tabbedDialog.panel}>
-									{tab.content}
-								</TabPanel>
-							))}
-						</div>
-					</Tabs>
-				</AriaDialog>
-			</Modal>
-		</ModalOverlay>
-	);
-}
 
 export interface SheetDialogProps {
 	/** Shown on the dialog's one folder tab, as its heading and accessible name. */
