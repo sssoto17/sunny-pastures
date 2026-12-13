@@ -129,12 +129,12 @@ describe("FarmMap lots", () => {
 		expect(plot.style.top).toBe(`${String((74 - 128) / 2)}px`);
 	});
 
-	it("draws real art at its natural size × 1/6, bottom centre on the footprint's bottom corner", () => {
+	it("draws real art at its natural size × 5/12 (#1035), bottom centre on the footprint's bottom corner", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		renderMap();
 
 		const plot = screen.getByRole("img", { name: "Plot 1: empty" });
-		expect(plot.getAttribute("src")).toBe("https://art.example.test/sprites/plot-empty.png");
+		expect(plot.getAttribute("src")).toBe("https://art.example.test/sprites/plot-empty.webp");
 		expect(plot.hasAttribute("width") || plot.hasAttribute("height")).toBe(false);
 		const { position, left, bottom, transformOrigin } = plot.style;
 		expect({ position, left, bottom, transformOrigin }).toEqual({
@@ -143,7 +143,7 @@ describe("FarmMap lots", () => {
 			bottom: "0px",
 			transformOrigin: "center bottom",
 		});
-		expect(readArtScale(plot)).toBeCloseTo(1 / 6, 5);
+		expect(readArtScale(plot)).toBeCloseTo(5 / 12, 5);
 	});
 
 	it("draws the dairy's real art at its entry's scale, on the same bottom-centre anchor (#951)", () => {
@@ -151,7 +151,7 @@ describe("FarmMap lots", () => {
 		renderMap(farmWithDairy);
 
 		const dairy = screen.getByRole("img", { name: "Dairy" });
-		expect(dairy.getAttribute("src")).toBe("https://art.example.test/sprites/dairy.png");
+		expect(dairy.getAttribute("src")).toBe("https://art.example.test/sprites/dairy.webp");
 		expect(readArtScale(dairy)).toBeCloseTo(256 / 404, 5);
 		const { left, bottom, transformOrigin } = dairy.style;
 		expect({ left, bottom, transformOrigin }).toEqual({
@@ -188,13 +188,13 @@ describe("FarmMap lots", () => {
 		const ground = map.querySelector<HTMLElement>("[data-ground]");
 		const probe = map.querySelector<HTMLImageElement>("img[hidden]");
 		expect(ground?.style.backgroundImage).toContain(
-			"https://art.example.test/sprites/grass-tile.png",
+			"https://art.example.test/sprites/grass-tile.webp",
 		);
-		expect(probe?.getAttribute("src")).toBe("https://art.example.test/sprites/grass-tile.png");
+		expect(probe?.getAttribute("src")).toBe("https://art.example.test/sprites/grass-tile.webp");
 
 		if (probe !== null) fireEvent.error(probe);
 		expect(ground?.style.backgroundImage).toContain("/sprites/placeholder/grass-tile.svg");
-		expect(ground?.style.backgroundImage).not.toContain(".png");
+		expect(ground?.style.backgroundImage).not.toContain(".webp");
 	});
 
 	it("stacks lots back to front by their coordinates", () => {

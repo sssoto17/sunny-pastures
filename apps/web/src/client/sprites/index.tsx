@@ -2,7 +2,7 @@
 // here, and the id maps to one file name and, where its pack's pixel scale differs, a map scale.
 // The same name is the placeholder's file in git and the real sprite's file in the art bucket, so
 // swapping the art needs no code change. The name carries no extension: the placeholders are SVG
-// and the real art is PNG (#943), so `spriteUrl` adds the one its source serves.
+// and the real art is WebP (#1035; PNG before, #943), so `spriteUrl` adds the one its source serves.
 
 import { useState, type ComponentProps } from "react";
 
@@ -47,7 +47,7 @@ export type SpriteId =
 	| "orderStall";
 
 /**
- * One sprite: its file name without the extension, relative to the art base URL (as `<name>.png`)
+ * One sprite: its file name without the extension, relative to the art base URL (as `<name>.webp`)
  * or to `/sprites/placeholder/` (as `<name>.svg`), and the factor the map draws its real art at.
  * `scale` is set only where a pack's pixel scale doesn't fit the default (#951).
  */
@@ -104,7 +104,7 @@ export const spriteManifest = {
 } as const satisfies Record<SpriteId, SpriteEntry>;
 
 /**
- * Where a sprite's file is served from: the real art, `NEXT_PUBLIC_ART_BASE_URL/<name>.png`, when
+ * Where a sprite's file is served from: the real art, `NEXT_PUBLIC_ART_BASE_URL/<name>.webp`, when
  * that variable is set and not empty, else the placeholder SVG committed under
  * `public/sprites/placeholder/`. A trailing slash on the base URL is ignored. Next inlines the
  * variable into the browser bundle at build time; `pnpm dev` sets it for a local art folder (#943).
@@ -112,7 +112,7 @@ export const spriteManifest = {
 export function spriteUrl(id: SpriteId): string {
 	if (!isArtSet()) return placeholderUrl(id);
 
-	return `${readArtBase().replace(/\/$/, "")}/${spriteManifest[id].name}.png`;
+	return `${readArtBase().replace(/\/$/, "")}/${spriteManifest[id].name}.webp`;
 }
 
 /** What `useSprite` gives an `<img>`: the file to draw, whether it is the art, and its error handler. */
@@ -166,7 +166,8 @@ export function isArtSet(): boolean {
 
 /**
  * The factor the map draws `id`'s real art at, from its natural size: its entry's `scale`, else
- * 1/6, which fits LeviArt's packs to the 128 × 74 px grid (ADR-0010, "Mood"; #950, decision 4).
+ * 5/12. LeviArt's packs fit the 128 × 74 px grid at 1/6 of their size (ADR-0010, "Mood"; #950,
+ * decision 4), and the exports are 0.4 of it (#1035), so (1/6) / 0.4.
  * Placeholders ignore it: they are drawn in a fixed box.
  */
 export function readSpriteScale(id: SpriteId): number {
@@ -179,7 +180,7 @@ export function isSpriteId(id: string): id is SpriteId {
 	return Object.hasOwn(spriteManifest, id);
 }
 
-const defaultArtScale = 1 / 6;
+const defaultArtScale = 5 / 12;
 
 function placeholderUrl(id: SpriteId): string {
 	return `/sprites/placeholder/${spriteManifest[id].name}.svg`;

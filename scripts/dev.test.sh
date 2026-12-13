@@ -35,7 +35,7 @@ done >"$dir/pnpm-env"
 # The art server, as the browser would ask it: the status line and the body of one sprite's file.
 if [[ ${NEXT_PUBLIC_ART_BASE_URL-} =~ ^http://127\.0\.0\.1:([0-9]+)$ ]] &&
   exec 3<>"/dev/tcp/127.0.0.1/${BASH_REMATCH[1]}"; then
-  printf 'GET /wheat.png HTTP/1.0\r\n\r\n' >&3
+  printf 'GET /wheat.webp HTTP/1.0\r\n\r\n' >&3
   tr -d '\r' <&3 >"$dir/pnpm-art"
   exec 3<&-
 fi
@@ -185,7 +185,7 @@ listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 art=$work/art
 port=$(free_port)
-printf 'a text file named like a sprite, not art\n' >"$art/wheat.png"
+printf 'a text file named like a sprite, not art\n' >"$art/wheat.webp"
 base="DATABASE_URL=$db"$'\n'"SUPABASE_URL=$url"$'\n'"SUPABASE_PUBLISHABLE_KEY=$pub"
 
 # Not configured: the checks above ran without LOCAL_ART_DIR; this one keeps .env.example's placeholder.

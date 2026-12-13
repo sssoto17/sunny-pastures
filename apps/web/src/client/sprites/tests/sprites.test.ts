@@ -122,22 +122,22 @@ describe("the sprite manifest", () => {
 		}
 	});
 
-	it("serves the real PNG for every sprite from the art base URL, with or without a trailing slash", () => {
+	it("serves the real WebP for every sprite from the art base URL, with or without a trailing slash (#1035)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
-		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
+		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.webp");
 		for (const [id, { name }] of Object.entries(spriteManifest)) {
-			expect(spriteUrl(id as SpriteId)).toBe(`https://art.example.test/sprites/${name}.png`);
+			expect(spriteUrl(id as SpriteId)).toBe(`https://art.example.test/sprites/${name}.webp`);
 		}
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites/");
-		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.png");
+		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.webp");
 	});
 
-	it("draws a sprite's real art at 1/6 of its natural size when its entry sets no scale (#950)", () => {
-		expect(readSpriteScale("bakery")).toBe(1 / 6);
+	it("draws a sprite's real art at 5/12 of its natural size when its entry sets no scale, since the packs fit the grid at 1/6 and the exports are 0.4 of the pack size (#1035)", () => {
+		expect(readSpriteScale("bakery")).toBe(5 / 12);
 		for (const [id, entry] of Object.entries(spriteManifest)) {
 			if ("scale" in entry) continue;
 
-			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 6);
+			expect(readSpriteScale(id as SpriteId), id).toBe(5 / 12);
 		}
 	});
 
