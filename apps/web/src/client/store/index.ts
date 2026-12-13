@@ -1,7 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {
-	createSim,
 	currentContent,
 	currentRulesVersion,
 	levelOf,
@@ -17,6 +16,7 @@ import {
 import type { FarmEnvelope } from "@/contract";
 
 import type { Api } from "../api";
+import { clientSim as sim } from "../sim";
 import { withoutAction, type PendingAction } from "./pending";
 import { isReconciled, predict } from "./predict";
 import { sendPending, type ReportCounts } from "./sync";
@@ -77,7 +77,6 @@ const reconnectingMessage = "The game is reconnecting to the server. Please wait
 const tickMs = 1000;
 
 export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
-	const sim = createSim(currentContent);
 	let tick: ReturnType<typeof setInterval> | null = null;
 	let isSending = false;
 	// Kept across sends until the server accepts them in a report (MUST-19.2, #966).

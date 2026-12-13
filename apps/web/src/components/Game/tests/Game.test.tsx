@@ -2,7 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createSim, currentContent, currentRulesVersion } from "@sunny-pastures/sim";
+import { currentRulesVersion } from "@sunny-pastures/sim";
 
 import {
 	createApi,
@@ -11,12 +11,12 @@ import {
 	type Api,
 	type LoadResult,
 } from "@/client/api";
+import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 
 import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
 
-const sim = createSim(currentContent);
 const farm: LoadResult = {
 	ok: true,
 	farm: { seq: 0, at: 1_000, state: sim.newFarm("farm-game"), rulesVersion: currentRulesVersion },

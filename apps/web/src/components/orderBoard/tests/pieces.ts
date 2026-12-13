@@ -1,19 +1,13 @@
 import { act } from "@testing-library/react";
 
-import {
-	createSim,
-	currentContent,
-	currentRulesVersion,
-	type FarmState,
-	type OrderSlot,
-} from "@sunny-pastures/sim";
+import { currentRulesVersion, type FarmState, type OrderSlot } from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
+import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 
 // The board's pieces on a loaded farm (#914), for the tile's and the panel's tests.
 
-const sim = createSim(currentContent);
 const start = 1_000_000;
 
 // The seed "farm-test" draws three wheat orders: 3, 4 and 6 wheat. With 4 wheat in the silo, the

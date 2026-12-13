@@ -80,19 +80,17 @@ export function createApi(deps: ApiDeps): Api {
 	};
 }
 
-/** The two calls over the browser's `fetch` and session, as the UI uses them. */
-export function loadFarm(): Promise<LoadResult> {
-	return browserApi().loadFarm();
-}
-
-export function sendAction(request: ActionRequest): Promise<ActionResult> {
-	return browserApi().sendAction(request);
-}
-
-function browserApi(): Api {
+/**
+ * The game API over the browser's `fetch` and session, what `Game` builds its store over. Both are
+ * read only when a call is made, so building it before the farm loads touches neither.
+ */
+export function createBrowserApi(): Api {
 	return createApi({
 		fetch: (path, init) => globalThis.fetch(path, init),
-		session: getBrowserSession(),
+		session: {
+			getAccessToken: () => getBrowserSession().getAccessToken(),
+			refreshAccessToken: () => getBrowserSession().refreshAccessToken(),
+		},
 	});
 }
 
