@@ -276,9 +276,10 @@ and 22 px (`xl`) for popovers. Coins, level tokens and badges are full circles o
 
 ## Components
 
-The primitives in `apps/web/src/components/ui/` wrap React Aria and take their styles from
-`styles.ts` through `tailwind-variants`, keyed on their props (`variant`, `size`, `tone`). Callers
-never pass classes (ADR-0010, section 6; #611).
+The primitives in `apps/web/src/components/ui/` wrap React Aria, one file per atom behind an
+export-only `index.tsx` (#1016). Each file holds its markup and its styles through
+`tailwind-variants`, keyed on its props (`variant`, `size`, `tone`). Callers never pass classes
+(ADR-0010, section 6; #611).
 
 ### Buttons
 
