@@ -294,16 +294,19 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
 - **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
   action beside the screen's primary, where a brick fill would be a second red (the order board's
   Discard, #914). Its confirm dialog then uses the full Danger button.
-- **States:** hover and press darken the fill (accent to accent-ink, oatmeal 8% toward walnut, quiet
-  to oatmeal); a press also shrinks to 97% when motion is allowed. Keyboard focus is a solid 3 px
-  slate-blue ring 2 px out, with a 2 px linen halo in the gap so it holds 6.16:1 over any map
-  colour. Disabled is half opacity with a not-allowed cursor.
+- **States:** hover and press darken the fill (accent to accent-ink; oatmeal 8% and brick 20% toward
+  walnut; quiet to oatmeal; danger quiet to a 10% brick tint); a press also shrinks to 97% when
+  motion is allowed. Keyboard focus is a solid 3 px slate-blue ring 2 px out, with a 2 px linen halo
+  in the gap so it holds 6.16:1 over any map colour. Disabled is half opacity with a not-allowed
+  cursor.
 
 ### Badges
 
 Small pills (12.8 px bold, tabular numerals). Neutral is oatmeal, success is hedge green, and
 attention is barn red, pulsing three times (1600 ms each) when it appears, never under reduced
-motion. A badge always carries its words; the colour is never the only signal.
+motion. A badge always carries its words; the colour is never the only signal. A lifted badge, one
+standing on the map rather than on a card (a lot's cue or price), casts a soft warm drop shadow that
+follows its pill.
 
 ### Cards / Containers
 
@@ -362,6 +365,21 @@ it; under the pointer it turns brick. Its name is for assistive tech, since it s
 
 The label (bold) and its value in words (muted, tabular) share a line above an 8 px oatmeal track.
 The fill is hedge green, which clears 3:1 on the track.
+
+The `hud` variant is the HUD's Level meter (#907): a 48 px hedge-green token, ringed in linen, over
+the left end of a linen pill that holds a 12 px track and the value, short (`n / m XP`). Its label
+is for assistive tech only, which hears the value in words.
+
+### Tally
+
+A count on a HUD pill (#907): its picture (the drawn coin) stands bare on the pill's left end with a
+soft warm drop shadow, and the count is shown in Fredoka on the pill. Its words ("1,234 coins") are
+for assistive tech. It shares the Level meter's pill.
+
+### Tray
+
+A small linen tray of IconButtons, raised, in the bottom right corner of its parent, clear of the
+home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
 
 ### The map (#612)
 

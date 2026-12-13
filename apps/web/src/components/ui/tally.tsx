@@ -1,0 +1,43 @@
+import type { ReactNode } from "react";
+import { tv } from "tailwind-variants/lite";
+
+import { hudPiece, hudPill } from "./shared";
+
+export interface TallyProps {
+	/** The count in words, for assistive tech ("1,234 coins"). */
+	label: string;
+	/** The count as shown on the pill ("1,234"), hidden from assistive tech. */
+	value: string;
+	/** The picture standing on the pill's left end, hidden from assistive tech. */
+	icon: ReactNode;
+}
+
+/**
+ * A count on a HUD pill (#907), with its picture standing bare on the pill's rim, as a piece would,
+ * so it needs no token ring (#1016: the coin meter's look, moved out of the HUD). Pattern: a
+ * presentational atom sharing the Level meter's pill; rejected: a `Meter` variant, since a count
+ * has no maximum and isn't a meter.
+ */
+export function Tally({ label, value, icon }: TallyProps) {
+	const styles = tally();
+	return (
+		<p className={styles.root()}>
+			<span aria-hidden className={styles.icon()}>
+				{icon}
+			</span>
+			<span className={styles.pill()}>
+				<span className="sr-only">{label}</span>
+				<span aria-hidden>{value}</span>
+			</span>
+		</p>
+	);
+}
+
+const tally = tv({
+	slots: {
+		root: "flex min-w-0 items-center",
+		// The warm brown of DESIGN.md's shadows, as a drop shadow that follows the picture's outline.
+		icon: `${hudPiece} drop-shadow-[0_2px_3px_rgb(60_40_20/0.2)]`,
+		pill: `${hudPill} -ml-6 justify-end pr-4 pl-8 font-display text-xl leading-none font-semibold tabular-nums sm:min-w-28`,
+	},
+});

@@ -79,7 +79,7 @@ export function ToastRegion() {
 const toast = tv({
 	slots: {
 		// Above the dialog scrim (z-50), so a toast raised while a dialog is open stays readable.
-		// 4.25 rem above where the map controls' tray sits, max(0.75rem, inset) (map/index.tsx), so it
+		// 4.25 rem above where the map controls' tray sits, max(0.75rem, inset) (`tray.tsx`), so it
 		// clears the tray (about 3.4 rem tall) with a 0.875 rem gap at 360 px (#612, #847). With no
 		// home-bar inset that is 5 rem up.
 		region: `fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg ${focusRing}`,

@@ -6,6 +6,8 @@ export type BadgeTone = "neutral" | "attention" | "success";
 export interface BadgeProps {
 	/** @default "neutral" */
 	tone?: BadgeTone;
+	/** Casts a warm drop shadow, for a badge standing on the map rather than on a card (#1016). */
+	isLifted?: boolean;
 	children: ReactNode;
 }
 
@@ -18,10 +20,15 @@ const pulseCycles = 3;
  * An `attention` badge sets `data-pulse` for its first `pulseCycles` cycles, then rests (ADR-0010,
  * "Accessibility bar"). Under `prefers-reduced-motion: reduce` it never sets it.
  */
-export function Badge({ tone = "neutral", children }: BadgeProps) {
+export function Badge({ tone = "neutral", isLifted = false, children }: BadgeProps) {
 	const isPulsing = usePulse(tone === "attention");
 	return (
-		<span data-tone={tone} {...(isPulsing ? { "data-pulse": "" } : {})} className={badge({ tone })}>
+		<span
+			data-tone={tone}
+			{...(isPulsing ? { "data-pulse": "" } : {})}
+			{...(isLifted ? { "data-lifted": "" } : {})}
+			className={badge({ tone, isLifted })}
+		>
 			{children}
 		</span>
 	);
@@ -57,5 +64,7 @@ const badge = tv({
 				"bg-accent text-on-accent data-pulse:animate-cue forced-colors:border-2 forced-colors:border-[Highlight]",
 			success: "bg-success text-on-accent",
 		} satisfies Record<BadgeTone, string>,
+		// The warm brown of DESIGN.md's shadows, following the pill's outline.
+		isLifted: { true: "drop-shadow-[0_2px_4px_rgb(60_40_20/0.25)]", false: "" },
 	},
 });
