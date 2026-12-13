@@ -48,18 +48,13 @@ export default function Game() {
 
 	return (
 		<FarmProvider value={farmStore}>
-			<GameScreen store={farmStore} />
+			<GameScreen />
 		</FarmProvider>
 	);
 }
 
-interface GameScreenProps {
-	/** For the lots and the order board, until they read the store through `useFarm` too. */
-	readonly store: StoreApi<FarmStore>;
-}
-
 /** The screen for the farm's status, below the store's provider. */
-function GameScreen({ store }: GameScreenProps) {
+function GameScreen() {
 	const status = useFarm((s) => s.status);
 	const error = useFarm((s) => s.error);
 	const predicted = useFarm((s) => s.predicted);
@@ -118,30 +113,19 @@ function GameScreen({ store }: GameScreenProps) {
 					if (lot.kind === "barn" || lot.kind === "orderStall") return button;
 
 					if (lot.kind === "plot") {
-						return (
-							<PlotPopover store={store} index={lot.index} label={lot.label} trigger={button} />
-						);
+						return <PlotPopover index={lot.index} label={lot.label} trigger={button} />;
 					}
 
 					if (lot.kind === "pen") {
-						return (
-							<PenPopover store={store} index={lot.index} label={lot.label} trigger={button} />
-						);
+						return <PenPopover index={lot.index} label={lot.label} trigger={button} />;
 					}
 
-					return (
-						<FacilityPopover store={store} index={lot.index} label={lot.label} trigger={button} />
-					);
+					return <FacilityPopover index={lot.index} label={lot.label} trigger={button} />;
 				}}
 			/>
 			<Hud
 				storageOpen={{ isOpen: isStorageOpen, onOpenChange: setIsStorageOpen }}
-				actions={
-					<OrderBoard
-						store={store}
-						open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }}
-					/>
-				}
+				actions={<OrderBoard open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }} />}
 				notice={<AwaySummaryBanner />}
 			/>
 			<ToastRegion />

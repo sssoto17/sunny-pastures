@@ -1,8 +1,6 @@
 "use client";
 
 import type { ReactElement } from "react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 
 import {
 	currentContent,
@@ -14,7 +12,8 @@ import {
 } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
-import { selectIsReconnecting, selectPen, type FarmStore } from "@/client/store";
+import { selectPen } from "@/client/store";
+import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Meter, Popover } from "@/components/ui";
 
 import { formatTimeLeft } from "../orderBoard";
@@ -32,7 +31,6 @@ import { formatTimeLeft } from "../orderBoard";
  * the barn and the trough here, which would drift from the sim.
  */
 export interface PenPopoverProps {
-	readonly store: StoreApi<FarmStore>;
 	/** The pen's index, in content order. */
 	readonly index: number;
 	/** The lot's label ("Chicken pen"), which names the popover. */
@@ -73,33 +71,30 @@ function isWorded(id: string): id is keyof typeof penWords {
 	return Object.hasOwn(penWords, id);
 }
 
-export function PenPopover({ store, index, label, trigger }: PenPopoverProps) {
-	const pen = useStore(store, selectPen(index));
+export function PenPopover({ index, label, trigger }: PenPopoverProps) {
+	const pen = useFarm(selectPen(index));
 	if (pen === null) return trigger;
 
 	return (
 		<Popover trigger={trigger} label={label}>
-			<PenStatus store={store} index={index} label={label} pen={pen} />
+			<PenStatus index={index} label={label} pen={pen} />
 		</Popover>
 	);
 }
 
 interface PenStatusProps {
-	readonly store: StoreApi<FarmStore>;
 	readonly index: number;
 	readonly label: string;
 	readonly pen: OwnedPen;
 }
 
-function PenStatus({ store, index, label, pen }: PenStatusProps) {
-	const farm = useStore(store, (s) => s.predicted);
-	const now = useStore(store, (s) => s.now);
-	const isReconnecting = useStore(store, selectIsReconnecting);
+function PenStatus({ index, label, pen }: PenStatusProps) {
+	const { farm, now, isReconnecting, act } = useFarmPlay();
 	const rule = currentContent.pens[index];
 	if (farm === null || rule === undefined) return null;
 
 	const handleAct = (action: Action) => {
-		store.getState().act(action);
+		act(action);
 	};
 	const feedAction: Action = { type: "feed", pen: index };
 	const collectAction: Action = { type: "collectProducts", pen: index };

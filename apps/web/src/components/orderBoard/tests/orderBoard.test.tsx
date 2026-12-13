@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore, selectCoins, type FarmStore } from "@/client/store";
+import { renderWithStore } from "@/client/store/tests/held";
 
 import { OrderBoard } from "../index";
 
@@ -60,7 +61,7 @@ afterEach(() => {
 async function setup(farm = seeded) {
 	store = createFarmStore({ api: createFakeServer(farm) });
 	await act(() => state().load());
-	render(<OrderBoard store={store} />);
+	renderWithStore(<OrderBoard />, store);
 	return userEvent.setup();
 }
 

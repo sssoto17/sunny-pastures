@@ -1,12 +1,10 @@
 "use client";
 
 import { Hourglass } from "lucide-react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 
 import type { OrderSlot } from "@sunny-pastures/sim";
 
-import type { FarmStore } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import { GoodPicture } from "@/components/hud";
 import { PickTile } from "@/components/ui";
 
@@ -18,7 +16,6 @@ import { formatTimeLeft, nameGood } from "./goods";
  * pay and Deliver are in the panel, for the slot the player picks.
  */
 export interface OrderTileProps {
-	readonly store: StoreApi<FarmStore>;
 	readonly slot: OrderSlot;
 	readonly index: number;
 	readonly isSelected: boolean;
@@ -26,7 +23,7 @@ export interface OrderTileProps {
 	readonly onDiscard: (index: number) => void;
 }
 
-export function OrderTile({ store, slot, index, isSelected, onPick, onDiscard }: OrderTileProps) {
+export function OrderTile({ slot, index, isSelected, onPick, onDiscard }: OrderTileProps) {
 	const number = String(index + 1);
 	const handlePick = () => {
 		onPick(index);
@@ -38,7 +35,6 @@ export function OrderTile({ store, slot, index, isSelected, onPick, onDiscard }:
 	if (slot.status === "empty") {
 		return (
 			<RefillTile
-				store={store}
 				refillAt={slot.refillAt}
 				number={number}
 				isSelected={isSelected}
@@ -73,7 +69,6 @@ export function OrderTile({ store, slot, index, isSelected, onPick, onDiscard }:
 const pictureSizes = ["md", "sm", "xs"] as const;
 
 interface RefillTileProps {
-	readonly store: StoreApi<FarmStore>;
 	readonly refillAt: number;
 	readonly number: string;
 	readonly isSelected: boolean;
@@ -84,8 +79,8 @@ interface RefillTileProps {
  * Only an empty slot subscribes to the clock, so the rest of the board doesn't redraw every
  * second (ADR-0010, section 4: components subscribe to the slice they show).
  */
-function RefillTile({ store, refillAt, number, isSelected, onPick }: RefillTileProps) {
-	const now = useStore(store, (s) => s.now);
+function RefillTile({ refillAt, number, isSelected, onPick }: RefillTileProps) {
+	const now = useFarm((s) => s.now);
 	const timeLeft = formatTimeLeft(refillAt, now);
 	return (
 		<PickTile

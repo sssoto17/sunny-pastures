@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
 
 import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
-import { selectIsReconnecting, selectPlot, type FarmStore } from "@/client/store";
+import { selectPlot } from "@/client/store";
+import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, focusTargetClass, Popover } from "@/components/ui";
 
 /**
@@ -20,7 +19,6 @@ import { Button, focusTargetClass, Popover } from "@/components/ui";
  * would drift from the sim.
  */
 export interface PlotPopoverProps {
-	readonly store: StoreApi<FarmStore>;
 	/** The plot's index, in content order. */
 	readonly index: number;
 	/** The lot's label ("Plot 1"), which names the popover. */
@@ -29,13 +27,13 @@ export interface PlotPopoverProps {
 	readonly trigger: ReactElement;
 }
 
-export function PlotPopover({ store, index, label, trigger }: PlotPopoverProps) {
-	const isOwned = useStore(store, (s) => selectPlot(index)(s) !== null);
+export function PlotPopover({ index, label, trigger }: PlotPopoverProps) {
+	const isOwned = useFarm((s) => selectPlot(index)(s) !== null);
 	if (!isOwned) return trigger;
 
 	return (
 		<Popover trigger={trigger} label={label}>
-			<PlotStatus store={store} index={index} label={label} />
+			<PlotStatus index={index} label={label} />
 		</Popover>
 	);
 }
@@ -68,11 +66,9 @@ const crops = Object.entries(currentContent.crops).map(([id, crop]) => ({
 type PlotStatusProps = Omit<PlotPopoverProps, "trigger">;
 
 /** The popover's content: mounted only while it is open, so its state starts fresh each time. */
-function PlotStatus({ store, index, label }: PlotStatusProps) {
-	const plot = useStore(store, selectPlot(index));
-	const farm = useStore(store, (s) => s.predicted);
-	const now = useStore(store, (s) => s.now);
-	const isReconnecting = useStore(store, selectIsReconnecting);
+function PlotStatus({ index, label }: PlotStatusProps) {
+	const plot = useFarm(selectPlot(index));
+	const { farm, now, isReconnecting, act } = useFarmPlay();
 	const [hasActed, setHasActed] = useState(false);
 	const statusRef = useRef<HTMLParagraphElement>(null);
 	const status = plot?.status ?? null;
@@ -87,7 +83,7 @@ function PlotStatus({ store, index, label }: PlotStatusProps) {
 
 	const handleAct = (action: Action) => {
 		setHasActed(true);
-		store.getState().act(action);
+		act(action);
 	};
 	const renderStatus = (text: string) => (
 		<p ref={statusRef} tabIndex={-1} className={`font-bold ${focusTargetClass}`}>

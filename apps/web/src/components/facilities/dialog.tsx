@@ -1,18 +1,10 @@
 "use client";
 
-import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
-
 import { currentContent, type Action, type AddOn, type Recipe } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
-import {
-	selectFacility,
-	selectIsReconnecting,
-	selectStorage,
-	type FarmStorage,
-	type FarmStore,
-} from "@/client/store";
+import { selectFacility, selectStorage, type FarmStorage } from "@/client/store";
+import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Dialog } from "@/components/ui";
 
 import { formatTimeLeft, listNeeds, nameGood } from "../orderBoard";
@@ -21,7 +13,6 @@ import { FacilityQueue } from "./queue";
 import { FacilityTierSection, findTierStats } from "./tier";
 
 export interface FacilityDialogProps {
-	readonly store: StoreApi<FarmStore>;
 	/** The facility's index, in content order. */
 	readonly index: number;
 	/** The dialog's title: the facility's name. */
@@ -38,27 +29,25 @@ export interface FacilityDialogProps {
  * sim's own sentence and the client never restates a rule (MUST-12). Rejected: re-deriving the
  * tier, add-on, queue and storage checks here, which would drift from the sim.
  */
-export function FacilityDialog({ store, index, label, isOpen, onOpenChange }: FacilityDialogProps) {
+export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityDialogProps) {
 	return (
 		<Dialog title={label} isOpen={isOpen} onOpenChange={onOpenChange}>
-			<FacilityBody store={store} index={index} />
+			<FacilityBody index={index} />
 		</Dialog>
 	);
 }
 
 /** Mounted only while the dialog is open. */
-function FacilityBody({ store, index }: Pick<FacilityDialogProps, "store" | "index">) {
-	const facility = useStore(store, selectFacility(index));
-	const farm = useStore(store, (s) => s.predicted);
-	const storage = useStore(store, selectStorage);
-	const now = useStore(store, (s) => s.now);
-	const isReconnecting = useStore(store, selectIsReconnecting);
+function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
+	const facility = useFarm(selectFacility(index));
+	const { farm, now, isReconnecting, act } = useFarmPlay();
+	const storage = useFarm(selectStorage);
 	const content = currentContent.facilities[index];
 	const recipes: Readonly<Record<string, Recipe>> = content?.recipes ?? {};
 	if (facility === null || farm === null || storage === null || content === undefined) return null;
 
 	const handleAct = (action: Action) => {
-		store.getState().act(action);
+		act(action);
 	};
 	const collected = checkAction(farm, { type: "collect", facility: index });
 	const tierAction: Action = { type: "buyTier", facility: index, tier: facility.tier + 1 };
