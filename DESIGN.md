@@ -455,9 +455,11 @@ chose no card). Decoration: the caller announces the same words in a live region
 
 Pieces crossing the screen (#1054). A Flight arcs each piece from the map to the Storage tile on a
 high arc, shrinking to 55%, for the Fly duration (850 ms), 140 ms apart. A CoinFountain springs 12
-coins out of a button that fall back with gravity in 850 ms. Both sit in a portal over the HUD and
-are hidden from assistive tech. The Storage tile (a TileButton's `bump`) and the coin meter (a
-Tally's `bumpKey`) bump to 112% when goods land or a number passes.
+coins out of a button that fall back with gravity in 850 ms: a loose spray, never a shape (#1135).
+The coins launch staggered, a few tens of ms apart and all within 200 ms, each on its own reach and
+height, and tumble, turning as they fly. Both sit in a portal over the HUD and are hidden from
+assistive tech. The Storage tile (a TileButton's `bump`) and the coin meter (a Tally's `bumpKey`)
+bump to 112% when goods land or a number passes.
 
 ### Tray
 
