@@ -1,5 +1,5 @@
 import { CircleAlert } from "lucide-react";
-import { useCallback, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { selectIsReconnecting } from "@/client/store";
 import { useFarm, useFarmShallow } from "@/client/store/context";
@@ -61,8 +61,9 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 		>
 			{shown !== null && (
 				<GoodsToken
-					// A new key plays the shake again on each refused tap.
-					key={`${leaving === null ? "rest" : "pop"}-${String(refusals)}`}
+					// One button for as long as goods wait, so keyboard focus stays on it; each refused tap
+					// plays the shake again inside it.
+					motionKey={refusals}
 					label={shown.label}
 					count={shown.count}
 					pictures={shown.pictures.split(",").map((id, index) => (
@@ -80,7 +81,8 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 				</span>
 			)}
 			{refusals > 0 && <FullWords key={refusals} {...full} />}
-			{/* Always in the page, so a screen reader hears "Barn full!" arrive (BASE-03). */}
+			{/* Always in the page, so a screen reader hears what a tap did (BASE-03: what the motion
+			    shows is also in words). */}
 			<span role="status" className="sr-only">
 				{announcement}
 			</span>
@@ -124,9 +126,17 @@ function useCollect(
 	const [added, setAdded] = useState({ count: 0, words: "" });
 	const [full, setFull] = useState<Full>({ side: "right", store: "Barn" });
 	const [announcement, setAnnouncement] = useState("");
+	const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	useEffect(
+		() => () => {
+			if (popTimer.current !== null) clearTimeout(popTimer.current);
+		},
+		[],
+	);
 
 	const handleCollect = useCallback(() => {
-		if (goods === null) return;
+		// A tap while the token pops collects nothing more: its goods are already leaving.
+		if (goods === null || leaving !== null) return;
 
 		const box = place.current?.getBoundingClientRect() ?? null;
 		if (goods.collects === 0) {
@@ -141,17 +151,27 @@ function useCollect(
 		const words = `+${goods.collected}`;
 		setLeaving(goods);
 		setAdded((last) => ({ count: last.count + 1, words }));
-		setAnnouncement("");
-		setTimeout(() => {
+		setAnnouncement(`Collected ${goods.collected}.`);
+		popTimer.current = setTimeout(() => {
+			popTimer.current = null;
 			setLeaving(null);
+			// The token goes once all its goods have left: focus moves to the lot, not the page.
+			if (goods.collectedCount === goods.count) moveFocusToLot(place.current);
 			if (box === null) return;
 
 			const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 			onCollect?.({ from, goods: goods.flying.split(","), words });
 		}, popMs);
-	}, [act, goods, lot, onCollect, place]);
+	}, [act, goods, leaving, lot, onCollect, place]);
 
 	return { leaving, refusals, added, full, announcement, handleCollect };
+}
+
+/** Moves keyboard focus from the token in `place` to its lot's button, if the token had it. */
+function moveFocusToLot(place: HTMLElement | null): void {
+	if (!place?.contains(document.activeElement)) return;
+
+	place.parentElement?.querySelector<HTMLElement>("button")?.focus();
 }
 
 /** The token pops while its goods leave, shakes after a refused tap, and else rests. */

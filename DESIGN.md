@@ -403,10 +403,12 @@ sprites hop 7 px in turn (520 ms each, 90 ms apart). A collect pops it (to 112%,
 
 ### RisingWords
 
-A short line rising off the board (#1054): bold Nunito in the small size, no card or outline. Plain
-("+3 bread", "+18") in ink, rising and fading in 1.2 s; danger ("Barn full!", with the alert icon)
-in the danger red, rising slowly (600 ms) and gone by 2.5 s. Decoration: the caller announces the
-same words where they matter.
+A short line rising off the board (#1054): bold Nunito in the small size. Plain ("+3 bread", "+18")
+in ink with no card, rising and fading in 1.2 s; danger ("Barn full!", with the alert icon) in the
+danger red on a small linen plate, rising slowly (600 ms) and gone by 2.5 s. The plate is there
+because the danger red is 3.6:1 on the grass, under AA for small text; it is 6.2:1 on card (#1069
+review; a decision for the admin, who chose no card). Decoration: the caller announces the same
+words in a live region.
 
 ### Flight and CoinFountain
 

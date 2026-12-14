@@ -157,6 +157,22 @@ describe("FacilityPopover", () => {
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
+	it("keeps keyboard focus on the token through refused presses (WCAG 2.4.3)", async () => {
+		const done = { status: "done", recipe: "chickenFeed" } as const;
+		const user = await renderFarm({
+			barn: { bread: currentContent.barn.capacity },
+			facilities: [owned(1, [done]), owned(2)],
+		});
+		const token = screen.getByRole("button", { name: /^Collect 2 chicken feed/ });
+		token.focus();
+
+		await user.keyboard("{Enter}");
+		await user.keyboard("{Enter}");
+
+		expect(document.activeElement).toBe(token);
+		expect(screen.getByRole("button", { name: /^Collect 2 chicken feed/ })).toBe(token);
+	});
+
 	it("keeps every Start secondary, since a list of recipes has no one next action (the One Red Rule)", async () => {
 		const user = await renderFarm({ barn: { egg: 2 } });
 

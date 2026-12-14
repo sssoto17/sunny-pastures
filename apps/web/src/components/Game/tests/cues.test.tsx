@@ -104,9 +104,24 @@ describe("attention cues", () => {
 		await act(() => waitFor(220));
 
 		expect(screen.queryByRole("button", { name: /^Collect 1 egg/ })).toBeNull();
+		// Said in words, since "+1 egg" is decoration (BASE-03).
+		const said = screen.getAllByRole("status").map((region) => region.textContent);
+		expect(said).toContain("Collected 1 egg.");
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.getByText("ready")).toBeTruthy();
 		expect(screen.getByRole("button", { name: /^Collect 2 chicken feed/ })).toBeTruthy();
+	});
+
+	it("moves keyboard focus to the lot when the token goes (WCAG 2.4.3)", async () => {
+		stubMotion(false);
+		await loadAwayFarm();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+		screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }).focus();
+
+		await user.keyboard("{Enter}");
+		await act(() => waitFor(240));
+
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chicken pen" }));
 	});
 
 	it("flies the collected goods to Storage, which bumps and shows what landed", async () => {

@@ -13,9 +13,14 @@ export interface GoodsTokenProps {
 	readonly count: number;
 	/**
 	 * `rest` waves; `pop` grows, then shrinks to nothing, as the pieces leave; `shake` says no.
-	 * Change the token's `key` to play `shake` again. @default "rest"
+	 * @default "rest"
 	 */
 	readonly motion?: "rest" | "pop" | "shake";
+	/**
+	 * Change it to play `motion` again (a second refused tap). Only the pill inside remounts: the
+	 * button keeps its place, so keyboard focus stays on it. @default 0
+	 */
+	readonly motionKey?: number;
 	readonly onPress?: () => void;
 	readonly isDisabled?: boolean;
 }
@@ -40,6 +45,7 @@ export function GoodsToken({
 	pictures,
 	count,
 	motion = "rest",
+	motionKey = 0,
 	onPress,
 	isDisabled = false,
 }: GoodsTokenProps) {
@@ -50,27 +56,29 @@ export function GoodsToken({
 				aria-label={label}
 				data-motion={motion}
 				className={styles.root()}
-				isDisabled={isDisabled || motion === "pop"}
+				isDisabled={isDisabled}
 				{...(onPress === undefined ? {} : { onPress })}
 			>
-				<span aria-hidden className={styles.fan()}>
-					{pictures.slice(0, fanned).map((picture, index) => (
-						<span
-							// The pictures are a fixed fan, never reordered, so their place is their key.
-							key={index}
-							data-piece=""
-							className={styles.piece()}
-							style={{ animationDelay: `${String(index * waveStepMs)}ms`, rotate: tilts[index] }}
-						>
-							{picture}
-						</span>
-					))}
-				</span>
-				{count >= 2 && (
-					<span aria-hidden className={styles.count()}>
-						×{count}
+				<span key={motionKey} data-pill="" className={styles.pill()}>
+					<span aria-hidden className={styles.fan()}>
+						{pictures.slice(0, fanned).map((picture, index) => (
+							<span
+								// The pictures are a fixed fan, never reordered, so their place is their key.
+								key={index}
+								data-piece=""
+								className={styles.piece()}
+								style={{ animationDelay: `${String(index * waveStepMs)}ms`, rotate: tilts[index] }}
+							>
+								{picture}
+							</span>
+						))}
 					</span>
-				)}
+					{count >= 2 && (
+						<span aria-hidden className={styles.count()}>
+							×{count}
+						</span>
+					)}
+				</span>
 			</AriaButton>
 		</span>
 	);
@@ -89,7 +97,9 @@ const zoomStyle: CSSProperties = {
 const goodsToken = tv({
 	slots: {
 		zoom: "",
-		root: `inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border border-transparent bg-card px-2 py-1 text-ink shadow-raised select-none forced-colors:border-[ButtonText] ${focusRing}`,
+		// The button holds focus and its ring; the pill inside moves, so a replay never remounts it.
+		root: `inline-flex min-h-11 min-w-11 cursor-pointer rounded-full select-none ${focusRing}`,
+		pill: "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-transparent bg-card px-2 py-1 text-ink shadow-raised forced-colors:border-[ButtonText]",
 		fan: "flex items-end",
 		piece:
 			"-mx-1 inline-block animate-[goods-wave_6s_var(--ease-in-out)_infinite] first:ml-0 last:mr-0",
@@ -98,8 +108,8 @@ const goodsToken = tv({
 	variants: {
 		motion: {
 			rest: {},
-			pop: { root: "animate-[token-pop_220ms_var(--ease-out)_forwards]" },
-			shake: { root: "animate-[token-shake_var(--duration-slow)_var(--ease-in-out)]" },
+			pop: { pill: "animate-[token-pop_220ms_var(--ease-out)_forwards]" },
+			shake: { pill: "animate-[token-shake_var(--duration-slow)_var(--ease-in-out)]" },
 		},
 	},
 });

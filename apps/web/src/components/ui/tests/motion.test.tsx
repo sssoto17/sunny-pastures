@@ -53,16 +53,18 @@ describe("GoodsToken", () => {
 		expect(token.parentElement?.style.scale).toBe("max(1, calc(1 / var(--map-zoom, 1)))");
 	});
 
-	it("pops, and can't be pressed again while it does; shakes to say no", () => {
+	it("pops and shakes its pill, keeping one button, so focus stays on it", () => {
 		const { rerender } = render(
 			<GoodsToken label="Collect 1 egg" pictures={[]} count={1} motion="pop" />,
 		);
 		const token = screen.getByRole("button");
-		expect(token.className).toContain("token-pop");
-		expect(token.hasAttribute("disabled")).toBe(true);
+		expect(token.querySelector("[data-pill]")?.className).toContain("token-pop");
 
-		rerender(<GoodsToken label="Collect 1 egg" pictures={[]} count={1} motion="shake" />);
-		expect(screen.getByRole("button").className).toContain("token-shake");
+		rerender(
+			<GoodsToken label="Collect 1 egg" pictures={[]} count={1} motion="shake" motionKey={2} />,
+		);
+		expect(screen.getByRole("button")).toBe(token);
+		expect(token.querySelector("[data-pill]")?.className).toContain("token-shake");
 	});
 });
 
@@ -74,6 +76,8 @@ describe("RisingWords", () => {
 		expect(words.getAttribute("aria-hidden")).toBe("true");
 		expect(words.className).toContain("text-danger");
 		expect(words.className).toContain("words-rise-slow");
+		// On a linen plate, since the danger red is under AA on the grass.
+		expect(words.className).toContain("bg-card");
 	});
 });
 
