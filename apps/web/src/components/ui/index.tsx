@@ -1,6 +1,7 @@
 "use client";
 
 export { Badge } from "./badge";
+export { BubbleButton } from "./bubbleButton";
 export { Button, IconButton } from "./button";
 export { Coin } from "./coin";
 export { CoinFountain } from "./coinFountain";
@@ -22,4 +23,5 @@ export { Tally } from "./tally";
 export { TextField } from "./textField";
 export { TileButton } from "./tileButton";
 export { showToast, ToastRegion } from "./toast";
+export { Tooltip } from "./tooltip";
 export { Tray } from "./tray";

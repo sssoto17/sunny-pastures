@@ -153,8 +153,12 @@ export function FarmMap({
 			frameRect(startingFrame, readVisible(container.current, inset.current), startingFill),
 		);
 	}, [setView]);
+	// Only keyboard focus pans to a lot: opening a plot never pans the map (#1091).
+	const isKeyboard = useIsKeyboard();
 	const handleLotFocus = useCallback(
 		(lot: Lot) => {
+			if (!isKeyboard.current) return;
+
 			const { x, y, width, height } = findFootprintBox(lot);
 			const tile = { x: x + width / 2, y: y + height / 2 };
 			const visible = readVisible(container.current, inset.current);
@@ -270,6 +274,31 @@ export function FarmMap({
  * The part of the map the HUD leaves visible: the container less the inset the HUD publishes from
  * its measured box (#612, #1017).
  */
+/**
+ * Whether the last input was a key, not a pointer. A tap's popover hands focus back to its plot as
+ * it closes, which a browser may count as focus-visible, so the map asks this before it pans to a
+ * focused lot (#1091). Read on the whole page, so the Tab that moves focus from the HUD onto a lot
+ * counts too. Pattern: a hook over two capture listeners, in a ref, so a key never re-renders.
+ */
+function useIsKeyboard(): { readonly current: boolean } {
+	const isKeyboard = useRef(false);
+	useLayoutEffect(() => {
+		const handleKey = () => {
+			isKeyboard.current = true;
+		};
+		const handlePointer = () => {
+			isKeyboard.current = false;
+		};
+		document.addEventListener("keydown", handleKey, true);
+		document.addEventListener("pointerdown", handlePointer, true);
+		return () => {
+			document.removeEventListener("keydown", handleKey, true);
+			document.removeEventListener("pointerdown", handlePointer, true);
+		};
+	}, []);
+	return isKeyboard;
+}
+
 function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
 	if (element === null) return { left: 0, top: 0, right: 0, bottom: 0 };
 
@@ -405,7 +434,11 @@ function LotButton({
 	};
 	const { x, y, width, height } = findFootprintBox(lot);
 	const button = (
-		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
+		<SpriteButton
+			{...(isForSale ? {} : { onPress: handleOpen })}
+			onFocus={handleFocus}
+			{...findPlotLook(lot, cue)}
+		>
 			<span style={{ position: "relative", display: "block", width, height }}>
 				{sprite === null ? (
 					<LotOutline name={name} width={width} height={height} />
@@ -427,7 +460,14 @@ function LotButton({
 						}
 					/>
 				)}
-				<span aria-hidden data-lot-tile="" style={{ ...footprintHitStyle, width, height }} />
+				{/* Named by kind and index, so a swipe across the field finds the plot under the
+				    pointer (#1091). */}
+				<span
+					aria-hidden
+					data-lot-tile={lot.kind}
+					data-lot-index={lot.index}
+					style={{ ...footprintHitStyle, width, height }}
+				/>
 			</span>
 		</SpriteButton>
 	);
@@ -470,6 +510,13 @@ function LotButton({
 			)}
 		</div>
 	);
+}
+
+/** A plot's own look (#1091): it brightens rather than lifts, and its ripe crop hops. */
+function findPlotLook(lot: Lot, cue: string | null): { variant?: "plot"; motion?: "rest" | "hop" } {
+	if (lot.kind !== "plot") return {};
+
+	return { variant: "plot", motion: cue === null ? "rest" : "hop" };
 }
 
 interface LotOutlineProps {

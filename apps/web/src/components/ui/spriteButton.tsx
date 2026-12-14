@@ -9,22 +9,73 @@ export interface SpriteButtonProps {
 	children: ReactNode;
 	onPress?: (event: PressEvent) => void;
 	onFocus?: (event: FocusEvent) => void;
+	/**
+	 * `piece` lifts 2 px on hover; `plot` only brightens, and lifts 6 px with a warm shadow while
+	 * the popover it opens is open (#1091). @default "piece"
+	 */
+	variant?: "piece" | "plot";
+	/**
+	 * `hop` hops 7 px every 6 s, as waiting goods do; `shake` says no once. @default "rest"
+	 */
+	motion?: "rest" | "hop" | "shake";
+	/** Change it to play `shake` again. @default 0 */
+	motionKey?: number;
 }
 
 /** A piece on the map: a button that is only its picture, with the shared focus ring (#612). */
-export function SpriteButton(props: SpriteButtonProps) {
-	return <AriaButton {...props} className={spriteButton()} />;
+export function SpriteButton({
+	children,
+	variant = "piece",
+	motion = "rest",
+	motionKey = 0,
+	...props
+}: SpriteButtonProps) {
+	const styles = spriteButton({ variant, motion });
+	return (
+		<AriaButton {...props} data-variant={variant} data-motion={motion} className={styles.root()}>
+			{/* The motion plays on the inner box, so a replay never remounts the focused button. */}
+			<span key={motionKey} className={styles.motion()}>
+				{children}
+			</span>
+		</AriaButton>
+	);
 }
 
 /**
  * A lot on the map (#612): the sprite is the button, so it has no fill, padding or minimum size;
- * its hit area is the tile inside it. Hover brightens it and, when motion is allowed, lifts it 2 px,
- * like a piece picked up off the board.
+ * its hit area is the tile inside it. A piece brightens on hover and, when motion is allowed,
+ * lifts 2 px, like a piece picked up off the board. A plot (#1091, admin 14 Dec 2026) brightens
+ * a little more (brightness 1.1, saturation 1.05) and stays put, so a swipe across the field
+ * doesn't jitter; the plot whose popover is open lifts 6 px over a warm shadow and stays bright,
+ * in place of an outline.
  */
 const spriteButton = tv({
-	base: [
-		"relative block cursor-pointer rounded-lg select-none",
-		"transition-[translate,filter] duration-(--duration-fast) ease-out data-hovered:brightness-105 motion-safe:data-hovered:-translate-y-0.5 motion-safe:data-pressed:translate-y-0",
-		focusRing,
-	],
+	slots: {
+		root: [
+			"relative block cursor-pointer rounded-lg select-none",
+			"transition-[translate,filter] duration-(--duration-fast) ease-out",
+			focusRing,
+		].join(" "),
+		motion: "block",
+	},
+	variants: {
+		variant: {
+			piece: {
+				root: "data-hovered:brightness-105 motion-safe:data-hovered:-translate-y-0.5 motion-safe:data-pressed:translate-y-0",
+			},
+			plot: {
+				root: [
+					"data-hovered:brightness-110 data-hovered:saturate-105",
+					"aria-expanded:-translate-y-1.5 aria-expanded:brightness-110 aria-expanded:saturate-105",
+					"aria-expanded:drop-shadow-[0_8px_10px_rgb(60_40_20/0.28)]",
+				].join(" "),
+			},
+		},
+		motion: {
+			rest: {},
+			// The goods' wave and shake (#1054), so a ripe crop and a full silo move as goods do.
+			hop: { motion: "animate-[goods-wave_6s_var(--ease-in-out)_infinite]" },
+			shake: { motion: "animate-[token-shake_var(--duration-slow)_var(--ease-in-out)]" },
+		},
+	},
 });

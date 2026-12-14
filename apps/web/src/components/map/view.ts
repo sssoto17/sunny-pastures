@@ -15,8 +15,12 @@ export interface Point {
 	readonly y: number;
 }
 
-/** The zoom range: the smallest and largest `scale`. */
-export const zoomRange = { min: 0.4, max: 3 } as const;
+/**
+ * The zoom range: the smallest and largest `scale`. At the smallest a plot's diamond is still 77 ×
+ * 44 px, so every plot's tap area is at least 44 × 44 CSS px at every zoom (#1091, WCAG 2.5.5):
+ * `tileSize.height × min ≥ 44`.
+ */
+export const zoomRange = { min: 0.6, max: 3 } as const;
 /** What one press of a zoom button or key multiplies the scale by. */
 export const zoomStep = 1.25;
 /** How far an arrow key pans, in px. */

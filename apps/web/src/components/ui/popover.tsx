@@ -17,14 +17,19 @@ export interface PopoverProps {
 	title: string;
 	/** Content, or a function of `close`, for a button inside that closes the popover. */
 	children: ReactNode | ((close: () => void) => ReactNode);
+	/**
+	 * Where it opens; it flips to the other side where that one has no room, and always stays
+	 * inside the screen. `top` keeps a strip over the map piece it acts on (#1091). @default "bottom"
+	 */
+	placement?: "top" | "bottom";
 }
 
-export function Popover({ trigger, title, children }: PopoverProps) {
+export function Popover({ trigger, title, children, placement = "bottom" }: PopoverProps) {
 	const styles = popover();
 	return (
 		<DialogTrigger>
 			{trigger}
-			<AriaPopover offset={12} className={styles.root()}>
+			<AriaPopover offset={12} placement={placement} className={styles.root()}>
 				<OverlayArrow className="group">
 					<svg
 						width={16}
