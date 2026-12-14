@@ -179,6 +179,15 @@ describe("picking the Loop's recipe", () => {
 		);
 	});
 
+	it("is refused for a facility with no Loop, and in content without switches", () => {
+		const pick = { type: "setLoop", facility: bakery, recipe: "bread" } as const;
+		const noLoop = farmWith(null, ownedFacility([], { addOns: { loop: false, collector: true } }));
+		const withLoop = farmWith(null, ownedFacility([], { addOns: bought }));
+
+		expect(sim.attempt(noLoop, pick, 0)).toMatchObject(refused({ kind: "notBought" }));
+		expect(oldSim.attempt(withLoop, pick, 0)).toMatchObject(refused({ kind: "unknown" }));
+	});
+
 	it("keeps the old rules in content without switches: a hand start queues behind the Loop", () => {
 		const mill = ownedFacility([], { addOns: { loop: true, collector: false } });
 		const farm = expectAccepted(oldSim.apply(farmWith(mill, null, { wheat: 4 }), startFeed, 0));

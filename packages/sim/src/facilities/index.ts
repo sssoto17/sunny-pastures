@@ -403,7 +403,16 @@ function setLoop(farm: FarmState, index: number, recipeId: string, rules: Facili
 	const kept = started === -1 ? owned.jobs : owned.jobs.slice(0, started + 1);
 	let current = farm;
 	for (const job of owned.jobs.slice(kept.length)) {
-		for (const input of facility.recipes.get(job.recipe)?.inputs ?? []) {
+		// A queued job's recipe is in content: a version that drops a recipe, or changes its inputs,
+		// settles queued jobs in its `upgrade` (ADR-0006, section 6), so a missing one is a broken
+		// farm, a programmer error (D15), as in `collectOldest`.
+		const queued = facility.recipes.get(job.recipe);
+		if (queued === undefined) {
+			throw new RangeError(
+				`The ${facility.id} has a job of ${job.recipe}, which isn't in content.`,
+			);
+		}
+		for (const input of queued.inputs) {
 			const refunded = put(current, input, `giving back ${job.recipe}'s inputs`, rules.storage);
 			if (!refunded.ok) return refunded;
 
@@ -437,7 +446,7 @@ export function isOn(owned: OwnedFacility, addOn: AddOn): boolean {
 
 /**
  * A running job becomes done at its `readyAt`, keyed by facility index and queue slot (MUST-03.3).
- * In a facility with a Collector, the Collector's step finishes it instead (`createCollecting`).
+ * In a facility whose Auto Collect is on, its step finishes it instead (`createCollecting`).
  */
 export const jobFinishing: StepSource<FarmState> = {
 	steps: (farm) =>
@@ -452,7 +461,7 @@ export const jobFinishing: StepSource<FarmState> = {
 };
 
 /**
- * The Collector (MUST-06.6): a `moveGoods` step, one per facility and time, keyed by the facility
+ * Auto Collect (MUST-06.6; id `collector`), while on (#1144): a `moveGoods` step, one per facility and time, keyed by the facility
  * and slot 0. It falls when one of the facility's jobs finishes, which it finishes in place of
  * `finishJob`, and a ms after the farm's time whenever the facility's oldest job is done and its
  * goods fit, so goods that waited move as soon as the barn has room. It moves the done jobs into the barn,
@@ -519,10 +528,11 @@ function finishDue(farm: FarmState, index: number): FarmState {
 
 /**
  * The Loop (MUST-06.5): while its facility has a free slot and the inputs are in storage, it
- * starts the facility's last recipe again, through `startJob`, so the job stores its finish when it
+ * starts the recipe it loops again (`loopRecipe`, else the last one; #1144) while on, through
+ * `queueJob`, so the job stores its finish when it
  * starts (ADR-0006, section 7). A `restartRecipe` step falls at the farm's time, keyed by the slot
  * it fills, one job a step. Its limit is the queue (the admin, 11 Nov): a done job keeps its slot
- * until collected, by hand or by the Collector, so it stops when every slot is taken, barn room or
+ * until collected, by hand or by Auto Collect, so it stops when every slot is taken, barn room or
  * not, and resumes as soon as one frees; it also stops when the inputs run out (MUST-06.5, 07.2;
  * ADR-0003, section 16).
  */
