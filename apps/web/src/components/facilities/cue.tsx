@@ -1,11 +1,13 @@
 import { CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import type { Refusal } from "@sunny-pastures/sim";
 
 import { GoodPicture, RisingWords } from "@/components/ui";
 import { capitalise, nameGood, phraseRefusal, shortenRefusal } from "@/components/words";
+
+import { LotFloat } from "./float";
 
 /** What the panel's last press did, shown by the building: a recipe queued, or why it wasn't. */
 type Cue =
@@ -36,20 +38,22 @@ export function useLotCue() {
 
 /**
  * The cue's words over the building's right, and a live region with the sentence (BASE-03): the
- * rising words are decoration. On the body with React Aria's top-layer mark, so the open panel
- * doesn't hide it from assistive tech.
+ * rising words are decoration. Both on the body: the words in a `LotFloat`, so the lots in front
+ * never cover them, and the live region with React Aria's top-layer mark, so the open panel doesn't
+ * hide it from assistive tech.
  */
 export function LotCue({
+	anchor,
 	cue,
 	announcement,
-}: Pick<ReturnType<typeof useLotCue>, "cue" | "announcement">) {
+}: Pick<ReturnType<typeof useLotCue>, "cue" | "announcement"> & {
+	/** The lot's box, which the words rise beside. */
+	readonly anchor: RefObject<HTMLElement | null>;
+}) {
 	return (
 		<>
 			{cue !== null && (
-				<span
-					key={cue.key}
-					className="pointer-events-none absolute bottom-3/4 left-full z-30 -ml-4"
-				>
+				<LotFloat key={cue.key} anchor={anchor} at="beside">
 					{cue.kind === "queued" ? (
 						<RisingWords>
 							+1 <GoodPicture id={cue.good} size="xs" /> queued
@@ -59,7 +63,7 @@ export function LotCue({
 							{cue.words}
 						</RisingWords>
 					)}
-				</span>
+				</LotFloat>
 			)}
 			{createPortal(
 				<p aria-live="polite" data-react-aria-top-layer="true" className="sr-only">

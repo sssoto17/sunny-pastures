@@ -16,6 +16,7 @@ import { GoodPicture, RingBadge } from "@/components/ui";
 
 import { LotCue, useLotCue } from "./cue";
 import { FacilityDialog } from "./dialog";
+import { LotFloat } from "./float";
 import { FacilityHover } from "./hover";
 import { findHead } from "./view";
 
@@ -44,12 +45,6 @@ const longPressSlop = 10;
 /** The hover card stays this long after the pointer leaves, so it can cross onto the card. */
 const hoverCloseMs = 300;
 
-/**
- * Where the hover card stands: its disc's middle (8 px plus 24 px in) on the badge's, which sits
- * over the lot's top right corner, 12 px past it and 24 px above.
- */
-const hoverPlace = { pointerEvents: "auto", translate: "-44px 8px" } as const;
-
 /** The props of the map's `SpriteButton` the facility sets. */
 interface FacilityButtonProps {
 	readonly onPress?: () => void;
@@ -63,6 +58,7 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 	const hover = useHover();
 	const press = useLongPress();
 	const cue = useLotCue();
+	const lot = useRef<HTMLSpanElement>(null);
 	if (facility === null) return trigger;
 
 	const isWorking = facility.jobs.some((job) => job.status === "running");
@@ -78,13 +74,11 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 		...(isWorking ? { motion: "breathe" as const } : {}),
 	});
 	return (
-		<span className="relative block" {...press.handlers}>
+		<span ref={lot} className="relative block" {...press.handlers}>
 			{isWorking && !hover.isShown && <WorkingBadge index={index} />}
 			{button}
 			{hover.isShown && !isOpen && (
-				// The card's disc lands on the badge: 8 px in from the card's corner. The lot lets presses
-				// through (#699); the card takes them.
-				<span className="absolute bottom-full left-full z-20" style={hoverPlace}>
+				<LotFloat anchor={lot} at="badge">
 					<FacilityHover
 						index={index}
 						label={label}
@@ -93,17 +87,14 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 						onPointerEnter={hover.keep}
 						onPointerLeave={hover.leave}
 					/>
-				</span>
+				</LotFloat>
 			)}
 			{press.isShown && !isOpen && (
-				<span
-					className="absolute top-full left-1/2 z-20 mt-2 -translate-x-1/2"
-					style={{ pointerEvents: "auto" }}
-				>
+				<LotFloat anchor={lot} at="below">
 					<FacilityHover index={index} label={label} />
-				</span>
+				</LotFloat>
 			)}
-			<LotCue cue={cue.cue} announcement={cue.announcement} />
+			<LotCue anchor={lot} cue={cue.cue} announcement={cue.announcement} />
 			<FacilityDialog
 				index={index}
 				label={label}
