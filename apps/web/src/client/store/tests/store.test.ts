@@ -16,7 +16,7 @@ import {
 	selectStorage,
 	type FarmStore,
 } from "../index";
-import { accept, createFakeApi, failure, newEnvelope, type FakeApi } from "./fakeApi";
+import { accept, createFakeApi, failure, fakeName, newEnvelope, type FakeApi } from "./fakeApi";
 
 const start = 1_000_000;
 const plant0: Action = { type: "plant", plot: 0, crop: "wheat" };
@@ -163,6 +163,46 @@ describe("load", () => {
 		expect(state().predicted).toBeNull();
 		vi.advanceTimersByTime(5_000);
 		expect(state().now).toBe(0);
+	});
+});
+
+describe("the display name (MUST-08.1, MUST-09.1; #872)", () => {
+	it("holds no name until the farm loads, then the name the server answered", async () => {
+		expect(state().name).toBeNull();
+
+		await loadReady();
+
+		expect(state().name).toBe(fakeName);
+	});
+
+	it("holds null for a first visit, then the name the server kept once it is set", async () => {
+		const loading = state().load();
+		await fake.loads[0]?.answer({ ok: true, farm: newEnvelope(start), name: null });
+		await loading;
+		expect(state().name).toBeNull();
+
+		const setting = state().setName(" Clover ");
+		expect(fake.names[0]?.request).toBe(" Clover ");
+		await fake.names[0]?.answer({ ok: true, name: "Clover" });
+
+		expect(await setting).toBeNull();
+		expect(state().name).toBe("Clover");
+	});
+
+	it("returns the server's reason, and keeps no name, when the name is refused", async () => {
+		const setting = state().setName("");
+		await fake.names[0]?.answer(failure("bad_request"));
+
+		expect(await setting).toBe("The server said bad_request.");
+		expect(state().name).toBeNull();
+	});
+
+	it("returns a sentence, not a rejection, when the call throws", async () => {
+		const logged = catchErrorLogs();
+		vi.spyOn(fake.api, "setName").mockRejectedValue(new Error("A fake sign-in error."));
+
+		expect(await state().setName("Sam")).toBe("Your name could not be saved. Please try again.");
+		expect(logged).toHaveLength(1);
 	});
 });
 

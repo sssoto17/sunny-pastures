@@ -48,3 +48,11 @@ export interface BatchReport {
 	readonly predicted: number;
 	readonly reconciled: number;
 }
+
+/**
+ * The player as the game API shows them (MUST-08.1; #872): beside the farm on `GET /api/farm`, and
+ * the body of `PUT /api/player`. `name` is `null` until the player picks one on first play.
+ */
+export interface PlayerProfile {
+	readonly name: string | null;
+}

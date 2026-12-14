@@ -1,6 +1,6 @@
 import type { Action } from "@sunny-pastures/sim";
 
-import type { Answer, BatchReport, ErrorCode, FarmEnvelope } from "@/contract";
+import type { Answer, BatchReport, ErrorCode, FarmEnvelope, PlayerProfile } from "@/contract";
 
 import { getBrowserSession, type Session } from "../session";
 
@@ -16,7 +16,13 @@ export interface ApiFailure {
 	readonly retryAfterMs: number | null;
 }
 
-export type LoadResult = { readonly ok: true; readonly farm: FarmEnvelope } | ApiFailure;
+/** The farm, and the player's display name beside it: `null` until they pick one (#872). */
+export type LoadResult =
+	| { readonly ok: true; readonly farm: FarmEnvelope; readonly name: PlayerProfile["name"] }
+	| ApiFailure;
+
+/** The display name the server kept: trimmed, with each run of spaces as one (#872). */
+export type NameResult = { readonly ok: true; readonly name: string } | ApiFailure;
 
 export type ActionResult =
 	{ readonly ok: true; readonly answer: Answer; readonly farm: FarmEnvelope } | ApiFailure;
@@ -38,6 +44,8 @@ export interface ApiDeps {
 export interface Api {
 	loadFarm(): Promise<LoadResult>;
 	sendAction(request: ActionRequest): Promise<ActionResult>;
+	/** Sets the player's display name with `PUT /api/player` (MUST-08.1). */
+	setName(name: string): Promise<NameResult>;
 }
 
 // A table, not a switch over strings: `satisfies Record<ErrorCode, true>` fails tsc when the
@@ -59,7 +67,7 @@ export function createApi(deps: ApiDeps): Api {
 			const outcome = await callWithRetry(deps, "/api/farm", { method: "GET" });
 			if (outcome.kind === "failed") return outcome.failure;
 			const farm = readFarm(outcome.body);
-			return farm === null ? badResponse() : { ok: true, farm };
+			return farm === null ? badResponse() : { ok: true, farm, name: readName(outcome.body) };
 		},
 		sendAction: async ({ action, expectedSeq, idempotencyKey, report }) => {
 			const outcome = await callWithRetry(deps, "/api/farm/actions", {
@@ -76,6 +84,16 @@ export function createApi(deps: ApiDeps): Api {
 			const farm = readFarm(outcome.body);
 			const answer = readAnswer(outcome.body);
 			return farm === null || answer === null ? badResponse() : { ok: true, answer, farm };
+		},
+		setName: async (name) => {
+			const outcome = await callWithRetry(deps, "/api/player", {
+				method: "PUT",
+				body: JSON.stringify({ name }),
+				headers: new Headers({ "Content-Type": "application/json" }),
+			});
+			if (outcome.kind === "failed") return outcome.failure;
+			const kept = readName(outcome.body);
+			return kept === null ? badResponse() : { ok: true, name: kept };
 		},
 	};
 }
@@ -203,6 +221,13 @@ function readRetryAfter(response: Response): number | null {
 function readFarm(body: unknown): FarmEnvelope | null {
 	const farm = isRecord(body) ? body["farm"] : null;
 	return isRecord(farm) ? (farm as unknown as FarmEnvelope) : null;
+}
+
+/** `player.name`, or null when the player has none yet (or the body names none). */
+function readName(body: unknown): string | null {
+	const player = isRecord(body) ? body["player"] : null;
+	const name = isRecord(player) ? player["name"] : null;
+	return typeof name === "string" ? name : null;
 }
 
 function readAnswer(body: unknown): Answer | null {

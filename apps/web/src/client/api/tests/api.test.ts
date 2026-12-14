@@ -40,8 +40,8 @@ function setup(responses: (Response | Error)[]) {
 
 describe("loadFarm", () => {
 	it("sends a GET with the bearer token and returns the farm", async () => {
-		const { api, calls } = setup([json({ farm })]);
-		expect(await api.loadFarm()).toEqual({ ok: true, farm });
+		const { api, calls } = setup([json({ farm, player: { name: "Clover" } })]);
+		expect(await api.loadFarm()).toEqual({ ok: true, farm, name: "Clover" });
 		expect(calls[0]?.input).toBe("/api/farm");
 		expect(calls[0]?.init.method).toBe("GET");
 		expect(calls[0]?.headers.get("Authorization")).toBe("Bearer token-1");
@@ -63,6 +63,38 @@ describe("loadFarm", () => {
 		session.getAccessToken.mockResolvedValue(null);
 		session.refreshAccessToken.mockResolvedValue(null);
 		expect(await api.loadFarm()).toMatchObject({ ok: false, error: "unauthorized" });
+	});
+});
+
+describe("loadFarm's display name (#872)", () => {
+	it("reads null for a player who hasn't picked a name, or a body with no player", async () => {
+		const { api } = setup([json({ farm, player: { name: null } }), json({ farm })]);
+		expect(await api.loadFarm()).toEqual({ ok: true, farm, name: null });
+		expect(await api.loadFarm()).toEqual({ ok: true, farm, name: null });
+	});
+});
+
+describe("setName", () => {
+	it("puts the name as JSON with the bearer token and returns the name the server kept", async () => {
+		const { api, calls } = setup([json({ player: { name: "Clover Hill" } })]);
+		expect(await api.setName(" Clover  Hill")).toEqual({ ok: true, name: "Clover Hill" });
+		const call = calls[0];
+		expect(call?.input).toBe("/api/player");
+		expect(call?.init.method).toBe("PUT");
+		expect(JSON.parse(call?.init.body as string)).toEqual({ name: " Clover  Hill" });
+		expect(call?.headers.get("Content-Type")).toBe("application/json");
+		expect(call?.headers.get("Authorization")).toBe("Bearer token-1");
+	});
+
+	it("answers a refusal with the server's message, and a body with no name as internal", async () => {
+		const refused = { error: "bad_request", message: "A name must be 1 to 24 characters." };
+		const { api } = setup([json(refused, 400), json({ player: {} })]);
+		expect(await api.setName("")).toMatchObject({
+			ok: false,
+			error: "bad_request",
+			message: refused.message,
+		});
+		expect(await api.setName("Sam")).toMatchObject({ ok: false, error: "internal" });
 	});
 });
 

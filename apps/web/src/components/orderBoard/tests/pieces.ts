@@ -25,8 +25,10 @@ export async function loadStore() {
 			Promise.resolve({
 				ok: true,
 				farm: { seq: 0, at: start, state: seeded, rulesVersion: currentRulesVersion },
+				name: "Clover",
 			}),
 		sendAction: () => Promise.reject(new Error("The pieces send nothing.")),
+		setName: () => Promise.reject(new Error("The pieces name no one.")),
 	};
 	const store = createFarmStore({ api });
 	await act(() => store.getState().load());
