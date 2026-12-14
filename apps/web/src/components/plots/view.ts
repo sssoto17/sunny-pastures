@@ -1,10 +1,58 @@
-import type { FarmState } from "@sunny-pastures/sim";
+import { currentContent, type FarmState, type Refusal } from "@sunny-pastures/sim";
 
-import { capitalise, nameGood } from "@/components/words";
+import { checkAction } from "@/client/sim";
+import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
 
-// The plots' derived values (#1091): what a harvest added, pure, so the tests read them without a
-// layout or a clock; and where on the screen the field and its plots are, read from the drawn
-// tiles.
+// The plots' derived values (#1091): what a crop bubble says and what a harvest added, pure, so the
+// tests read them without a layout or a clock; and where on the screen the field and its plots
+// are, read from the drawn tiles. Whether a
+// crop can be planted is the sim's dry run of the very `plant` action a tap sends (MUST-12).
+
+/** A crop bubble in an empty plot's strip, as plain values. */
+export interface CropBubble {
+	readonly crop: string;
+	/** Its accessible name: "Plant wheat, 2 coins, 2 min". */
+	readonly label: string;
+	readonly price: number;
+	/** The grow time in the game's words ("2 min"). */
+	readonly time: string;
+	/** `open` plants; `locked` waits for a Level; `short` can't be afforded now. */
+	readonly state: "open" | "locked" | "short";
+	/** Why it can't be planted: "Reach Level N to unlock", or a short one's reason line. */
+	readonly reason: string | null;
+}
+
+const crops = Object.entries(currentContent.crops);
+
+/** Every crop, in content order, as a bubble for planting plot `index` on `farm`. */
+export function listCropBubbles(farm: FarmState, index: number): readonly CropBubble[] {
+	return crops.map(([crop, { seedPrice, growSeconds }]) => {
+		const time = formatTimeLeft(growSeconds * 1000);
+		const price: number = seedPrice;
+		const coins = `${String(price)} ${price === 1 ? "coin" : "coins"}`;
+		const tried = checkAction(farm, { type: "plant", plot: index, crop });
+		const refusal = tried.ok ? null : tried.refusal;
+		const state = findBubbleState(refusal);
+		const label = `Plant ${nameGood(crop, 2)}, ${coins}, ${time}${state === "locked" ? ", locked" : ""}`;
+		return { crop, label, price, time, state, reason: phraseBubble(refusal) };
+	});
+}
+
+function findBubbleState(refusal: Refusal | null): CropBubble["state"] {
+	if (refusal === null) return "open";
+
+	return refusal.kind === "locked" ? "locked" : "short";
+}
+
+/** A locked crop's tooltip, in the decision's words; any other refusal in `words/`'s (#1052). */
+function phraseBubble(refusal: Refusal | null): string | null {
+	if (refusal === null) return null;
+
+	if (refusal.kind === "locked" && refusal.level !== null) {
+		return `Reach Level ${String(refusal.level)} to unlock`;
+	}
+	return phraseRefusal(refusal);
+}
 
 /** What a harvest put in the silo: its crop, how many and the words that rise ("+2 wheat"). */
 export interface Harvested {

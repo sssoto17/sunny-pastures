@@ -48,15 +48,16 @@ interface FieldNotice {
 }
 
 /**
- * The field's one place to act and to say what happened (#1091): a ripe plot's tap goes through
- * `harvest`, one action per plot, dry-run first on the farm the last one left (MUST-12). A step
- * returns that farm, or null once the sim refuses; the refusal shakes the plot or rises above the
- * field.
+ * The field's one place to act and to say what happened (#1091): every plot's tap goes through
+ * `harvest` and `plant`, one action per plot, dry-run first on the farm the last one left
+ * (MUST-12). A step returns that farm, or null once the sim refuses; the refusal shakes the plot or
+ * rises above the field.
  */
 export interface Field {
 	/** The predicted farm now, read at a press, so no plot re-renders on a tick (#1002, decision 3). */
 	readonly readFarm: () => FarmState | null;
 	readonly harvest: (farm: FarmState, index: number) => FarmState | null;
+	readonly plant: (farm: FarmState, index: number, crop: string) => FarmState | null;
 	/** The last harvest's "+n", over its plot. */
 	readonly added: PlotCue | null;
 	/** The last plot the silo couldn't take, which shakes. */
@@ -144,6 +145,19 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 				setAnnouncement(`Harvested ${words.slice(1)}.`);
 				const from = findPlotMiddle(index);
 				if (from !== null) onHarvest({ from, goods: Array<string>(count).fill(crop), words });
+				return tried.state;
+			},
+			plant: (farm, index, crop) => {
+				if (isReconnecting) return null;
+
+				const action = { type: "plant", plot: index, crop } as const;
+				const tried = checkAction(farm, action);
+				if (!tried.ok) {
+					refuse(farm, index, tried.refusal);
+					return null;
+				}
+
+				act(action);
 				return tried.state;
 			},
 			added,

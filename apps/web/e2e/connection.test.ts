@@ -44,7 +44,7 @@ test.describe("the connection", () => {
 		// The client gives up after 3 retries, 1 s apart (ADR-0010, section 5), so the checks
 		// while offline stay short.
 		const other = await openPlot(page, 5);
-		await expect(other.getByRole("button", { name: "Plant wheat" })).toBeDisabled();
+		await expect(other.getByRole("button", { name: wheatBubble })).toBeDisabled();
 
 		// The retry after reconnecting is the one answered: the client didn't give up and undo it.
 		const landed = page.waitForResponse(
@@ -54,7 +54,7 @@ test.describe("the connection", () => {
 		await context.setOffline(false);
 		await landed;
 		await expect(status).toHaveText("");
-		await expect(other.getByRole("button", { name: "Plant wheat" })).toBeEnabled();
+		await expect(other.getByRole("button", { name: wheatBubble })).toBeEnabled();
 		// No "the action was undone" toast: the retries didn't give up (store/sync.ts).
 		await expect(page.getByText("The game server did not answer", { exact: false })).toHaveCount(0);
 		await page.keyboard.press("Escape");
@@ -93,6 +93,9 @@ test.describe("the connection", () => {
 	});
 });
 
+/** The wheat bubble in an empty plot's strip (#1091). */
+const wheatBubble = "Plant wheat, 2 coins, 2 min";
+
 /**
  * Opens Plot `n`'s popover with the keyboard: a tap on a lot's middle can land on the lot in front
  * of it (e2e/farm.test.ts), so the lot is focused instead.
@@ -109,8 +112,8 @@ async function openPlot(page: Page, n: number) {
 /** Plants wheat on empty Plot `n` from its popover; the prediction shows before any answer. */
 async function plantWheat(page: Page, n: number): Promise<void> {
 	const dialog = await openPlot(page, n);
-	await dialog.getByRole("button", { name: "Plant wheat" }).press("Enter");
-	// Planting closes the popover (#1091); the plot shows the prediction at once.
+	await dialog.getByRole("button", { name: wheatBubble }).press("Enter");
+	// The bubble plants and closes the strip (#1091); the plot shows the prediction at once.
 	await expect(dialog).toBeHidden();
 	await expect(
 		page.getByRole("button", { name: `Plot ${String(n)}: wheat, growing` }),
