@@ -33,10 +33,9 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 
 	return (
 		<>
-			<Popover trigger={trigger} label={label}>
+			<Popover trigger={trigger} title={label}>
 				{(close) => (
 					<>
-						<h3 className="text-lg">{label}</h3>
 						<OpenQueue index={index} />
 						<Button
 							variant="primary"

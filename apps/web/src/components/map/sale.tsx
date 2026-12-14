@@ -40,8 +40,7 @@ export function LotSale({ lot, level, trigger, onBuy, canAct = true }: LotSalePr
 		onBuy(offer.action);
 	};
 	return (
-		<Popover trigger={trigger} label={lot.label}>
-			<h3 className="text-lg">{lot.label}</h3>
+		<Popover trigger={trigger} title={lot.label}>
 			<div className="grid gap-0.5">
 				<p className="flex items-center gap-2 font-bold tabular-nums">
 					<Coin />

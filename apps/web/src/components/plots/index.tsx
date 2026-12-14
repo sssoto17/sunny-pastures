@@ -33,7 +33,7 @@ export function PlotPopover({ index, label, trigger }: PlotPopoverProps) {
 	if (!isOwned) return trigger;
 
 	return (
-		<Popover trigger={trigger} label={label}>
+		<Popover trigger={trigger} title={label}>
 			<PlotStatus index={index} label={label} />
 		</Popover>
 	);
@@ -67,7 +67,7 @@ function PlotStatus({ index, label }: PlotStatusProps) {
 		act(action);
 	};
 	const renderStatus = (text: string) => (
-		<p ref={statusRef} tabIndex={-1} className={`font-bold ${focusTargetClass}`}>
+		<p ref={statusRef} tabIndex={-1} className={focusTargetClass}>
 			{text}
 		</p>
 	);

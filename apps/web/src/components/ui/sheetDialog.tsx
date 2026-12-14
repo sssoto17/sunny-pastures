@@ -1,31 +1,24 @@
-import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-	Button as AriaButton,
-	Dialog as AriaDialog,
-	Heading,
-	Modal,
-	ModalOverlay,
-} from "react-aria-components";
+import { Dialog as AriaDialog, Modal, ModalOverlay } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
-import { folderTab, overlay, sheetFrame } from "./shared";
+import { ModalHeader } from "./modalHeader";
+import { overlay, raised } from "./shared";
 
 export interface SheetDialogProps {
-	/** Shown on the dialog's one folder tab, as its heading and accessible name. */
+	/** Shown in the shared header, as the dialog's heading and accessible name. */
 	title: string;
-	/** The tab's picture, hidden from assistive tech. */
-	icon: ReactNode;
 	children: ReactNode;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 }
 
 /**
- * A modal in TabbedDialog's frame with a single folder tab, its heading (#914): one sheet height,
- * whose content scrolls inside it, and the same visible close.
+ * A wide modal of one fixed height (#914), whose content scrolls inside it: the order board's
+ * frame. It opens on the header every overlay shares (#1051), the title with the × close in the
+ * top corner, above content that runs to the sheet's edges.
  */
-export function SheetDialog({ title, icon, children, isOpen, onOpenChange }: SheetDialogProps) {
+export function SheetDialog({ title, children, isOpen, onOpenChange }: SheetDialogProps) {
 	const styles = sheetDialog();
 	return (
 		<ModalOverlay
@@ -36,40 +29,25 @@ export function SheetDialog({ title, icon, children, isOpen, onOpenChange }: She
 		>
 			<Modal className={styles.modal()}>
 				<AriaDialog className={styles.dialog()}>
-					<div className={styles.frame()}>
-						<div className={styles.bar()}>
-							<div className={styles.title()}>
-								<span aria-hidden className="contents">
-									{icon}
-								</span>
-								<Heading slot="title">{title}</Heading>
-							</div>
-							<AriaButton slot="close" aria-label={`Close ${title}`} className={styles.close()}>
-								<X size={20} aria-hidden="true" />
-							</AriaButton>
-						</div>
-						<div className={styles.sheet()}>
-							<div className={styles.body()}>{children}</div>
-						</div>
+					<div className={styles.header()}>
+						<ModalHeader title={title} />
 					</div>
+					<div className={styles.body()}>{children}</div>
 				</AriaDialog>
 			</Modal>
 		</ModalOverlay>
 	);
 }
 
-/**
- * TabbedDialog's frame with one folder tab, which is the dialog's heading, so the order board looks
- * like the storage dialog without pretending to have tabs.
- */
 const sheetDialog = tv({
 	slots: {
 		overlay,
-		...sheetFrame,
-		frame: "grid min-h-0 grid-rows-[auto_minmax(0,1fr)]",
-		title: `${folderTab} z-10 -mb-px h-14 bg-card px-4 text-ink forced-colors:border-[CanvasText]`,
-		// A little taller than TabbedDialog's sheet: its side panel holds an order of up to three goods
-		// with both buttons (#914).
-		body: "h-[min(32rem,calc(100dvh-6.5rem))] max-sm:h-[min(38rem,calc(100dvh-6.5rem))] overflow-auto overscroll-contain outline-none",
+		modal: `${raised} w-full max-w-2xl overflow-hidden rounded-xl shadow-float transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95`,
+		dialog: "grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] outline-none",
+		// Dialog's padding on the header's three sides, so its close sits in the same corner.
+		header: "px-6 pt-6 pb-4",
+		// Tall enough for an order of up to three goods with both buttons beside the slots (#914); a
+		// phone stacks them, so its sheet is taller, never past the screen.
+		body: "h-[min(32rem,calc(100dvh-7rem))] max-sm:h-[min(38rem,calc(100dvh-7rem))] overflow-auto overscroll-contain outline-none",
 	},
 });
