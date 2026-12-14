@@ -129,7 +129,7 @@ describe("FarmMap lots", () => {
 		expect(plot.style.top).toBe(`${String((74 - 128) / 2)}px`);
 	});
 
-	it("draws real art at its natural size × 5/12 (#1035), bottom centre on the footprint's bottom corner", () => {
+	it("draws real art at its natural size × 1/6 (#1067), bottom centre on the footprint's bottom corner", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		renderMap();
 
@@ -143,7 +143,7 @@ describe("FarmMap lots", () => {
 			bottom: "0px",
 			transformOrigin: "center bottom",
 		});
-		expect(readArtScale(plot)).toBeCloseTo(5 / 12, 5);
+		expect(readArtScale(plot)).toBeCloseTo(1 / 6, 5);
 	});
 
 	it("draws the dairy's real art at its entry's scale, on the same bottom-centre anchor (#951)", () => {

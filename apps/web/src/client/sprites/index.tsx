@@ -166,8 +166,8 @@ export function isArtSet(): boolean {
 
 /**
  * The factor the map draws `id`'s real art at, from its natural size: its entry's `scale`, else
- * 5/12. LeviArt's packs fit the 128 × 74 px grid at 1/6 of their size (ADR-0010, "Mood"; #950,
- * decision 4), and the exports are 0.4 of it (#1035), so (1/6) / 0.4.
+ * 1/6, which fits LeviArt's packs to the 128 × 74 px grid (ADR-0010, "Mood"; #950, decision 4).
+ * The WebP exports are the same pixel size as the pack exports, only converted (#1067).
  * Placeholders ignore it: they are drawn in a fixed box.
  */
 export function readSpriteScale(id: SpriteId): number {
@@ -180,7 +180,7 @@ export function isSpriteId(id: string): id is SpriteId {
 	return Object.hasOwn(spriteManifest, id);
 }
 
-const defaultArtScale = 5 / 12;
+const defaultArtScale = 1 / 6;
 
 function placeholderUrl(id: SpriteId): string {
 	return `/sprites/placeholder/${spriteManifest[id].name}.svg`;

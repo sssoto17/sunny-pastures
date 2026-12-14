@@ -132,12 +132,12 @@ describe("the sprite manifest", () => {
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.webp");
 	});
 
-	it("draws a sprite's real art at 5/12 of its natural size when its entry sets no scale, since the packs fit the grid at 1/6 and the exports are 0.4 of the pack size (#1035)", () => {
-		expect(readSpriteScale("bakery")).toBe(5 / 12);
+	it("draws a sprite's real art at 1/6 of its natural size when its entry sets no scale, since the WebP exports are the pack exports' pixel size (#950, #1067)", () => {
+		expect(readSpriteScale("bakery")).toBe(1 / 6);
 		for (const [id, entry] of Object.entries(spriteManifest)) {
 			if ("scale" in entry) continue;
 
-			expect(readSpriteScale(id as SpriteId), id).toBe(5 / 12);
+			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 6);
 		}
 	});
 
