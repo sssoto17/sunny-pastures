@@ -13,7 +13,10 @@ import { raised } from "./shared";
 export interface PopoverProps {
 	/** The element that opens it: a `Button` or an `IconButton`. */
 	trigger: ReactElement;
-	/** Shown in the shared header (#1051), as its heading and accessible name. */
+	/**
+	 * Shown in the shared header (#1051), as its heading and accessible name; only the accessible
+	 * name when `isHeadingHidden`.
+	 */
 	title: string;
 	/** Content, or a function of `close`, for a button inside that closes the popover. */
 	children: ReactNode | ((close: () => void) => ReactNode);
@@ -22,9 +25,21 @@ export interface PopoverProps {
 	 * inside the screen. `top` keeps a strip over the map piece it acts on (#1091). @default "bottom"
 	 */
 	placement?: "top" | "bottom";
+	/**
+	 * Drops the whole header, heading and × both, for a strip of choices over the piece it acts on,
+	 * whose trigger already says what it is (#1139). It still closes on a press outside it and on
+	 * Escape. @default false
+	 */
+	isHeadingHidden?: boolean;
 }
 
-export function Popover({ trigger, title, children, placement = "bottom" }: PopoverProps) {
+export function Popover({
+	trigger,
+	title,
+	children,
+	placement = "bottom",
+	isHeadingHidden = false,
+}: PopoverProps) {
 	const styles = popover();
 	return (
 		<DialogTrigger>
@@ -46,7 +61,7 @@ export function Popover({ trigger, title, children, placement = "bottom" }: Popo
 				<AriaDialog aria-label={title} className={styles.dialog()}>
 					{({ close }) => (
 						<>
-							<ModalHeader title={title} />
+							{!isHeadingHidden && <ModalHeader title={title} />}
 							{typeof children === "function" ? children(close) : children}
 						</>
 					)}

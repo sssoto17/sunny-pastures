@@ -551,6 +551,40 @@ describe("Popover's close", () => {
 	});
 });
 
+describe("Popover with its heading hidden (#1139)", () => {
+	it("drops the whole header but keeps its name, and closes on Escape and an outside click", async () => {
+		const user = userEvent.setup();
+		render(
+			<>
+				<Popover trigger={<Button>Info</Button>} title="Plant on plot 1" isHeadingHidden>
+					<p>Wheat</p>
+				</Popover>
+				<p>Outside</p>
+			</>,
+		);
+		const trigger = screen.getByRole("button", { name: "Info" });
+
+		await user.click(trigger);
+		const dialog = screen.getByRole("dialog", { name: "Plant on plot 1" });
+		expect(dialog.textContent).toBe("Wheat");
+		expect(screen.queryByRole("heading")).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
+
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await waitFor(() => {
+			expect(document.activeElement).toBe(trigger);
+		});
+
+		await user.click(trigger);
+		expect(screen.getByRole("dialog")).toBeTruthy();
+		await user.click(screen.getByText("Outside"));
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+	});
+});
+
 describe("showToast", () => {
 	// The queue outlives a render, so each test dismisses its toasts before Testing Library unmounts
 	// the region (`afterEach` hooks run in reverse, so this one runs first).
