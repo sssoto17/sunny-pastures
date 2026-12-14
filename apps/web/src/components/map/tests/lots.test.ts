@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findStartingFrame, lots } from "../lots";
+import { findFootprintBox, findStartingFrame, lots } from "../lots";
 
 /** Every tile a lot covers, as "col,row". */
 function listTiles(lot: (typeof lots)[number]): string[] {
@@ -48,9 +48,22 @@ describe("lots", () => {
 });
 
 describe("findStartingFrame", () => {
-	it("frames the plots, the barn and the order stall, with room above for their art (#1039)", () => {
+	it("is as large as the starting lots with room for their art, centred on every lot (#1039, #1084)", () => {
 		// Plots span x -64..256, the barn -256..0 and the stall -64..64; the plots start at y 0 and
-		// the barn and stall end at 259. Half a tile's width of headroom sits above for tall art.
-		expect(findStartingFrame()).toEqual({ x: -256, y: -64, width: 512, height: 323 });
+		// the barn and stall end at 259. Half a tile's width of headroom sits above for tall art, and
+		// as much below: 512 × 387. Every lot spans x -256..640 and y 0..518, centre (192, 259).
+		expect(findStartingFrame()).toEqual({ x: -64, y: 65.5, width: 512, height: 387 });
+	});
+
+	it("is centred on the middle of every lot on the map, bought or for sale (#1084)", () => {
+		const boxes = lots.map(findFootprintBox);
+		const top = Math.min(...boxes.map((b) => b.y));
+		const bottom = Math.max(...boxes.map((b) => b.y + b.height));
+		const left = Math.min(...boxes.map((b) => b.x));
+		const right = Math.max(...boxes.map((b) => b.x + b.width));
+		const frame = findStartingFrame();
+
+		expect(frame.x + frame.width / 2).toBe((left + right) / 2);
+		expect(frame.y + frame.height / 2).toBe((top + bottom) / 2);
 	});
 });

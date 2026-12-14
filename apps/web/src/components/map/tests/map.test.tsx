@@ -213,16 +213,17 @@ describe("FarmMap lots", () => {
 });
 
 describe("FarmMap camera", () => {
-	it("opens on the starting lots, filling most of a desktop screen (#1039)", () => {
+	it("opens on the starting lots' zoom, centred on the middle of every lot (#1039, #1084)", () => {
 		layOutMap(1440, 900);
 		const map = renderMap();
 
-		// The starting lots' frame is 512 × 323 px around (0, 97.5); 900 px is the tighter side.
+		// The starting lots' frame is 512 × 387 px, centred on every lot's middle (192, 259);
+		// 900 px is the tighter side.
 		const scale = readScale(map);
 		const offset = readOffset(map);
-		expect(scale).toBeCloseTo((0.85 * 900) / 323);
-		expect(offset.x).toBeCloseTo(720);
-		expect(offset.y + 97.5 * scale).toBeCloseTo(450, 2);
+		expect(scale).toBeCloseTo((0.875 * 900) / 387);
+		expect(offset.x + 192 * scale).toBeCloseTo(720, 2);
+		expect(offset.y + 259 * scale).toBeCloseTo(450, 2);
 	});
 
 	it("zooms with the buttons and the keys, within the range", async () => {
@@ -247,7 +248,8 @@ describe("FarmMap camera", () => {
 		expect(readScale(map)).toBe(zoomRange.min);
 	});
 
-	it("pans with the arrow keys and recentres with 0 or the button", async () => {
+	it("pans with the arrow keys and recentres to the first view with 0 or the button (#1080, #1084)", async () => {
+		layOutMap(1440, 900);
 		const map = renderMap();
 		const start = readTransform(map);
 
