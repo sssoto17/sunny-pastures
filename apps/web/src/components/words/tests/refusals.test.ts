@@ -49,6 +49,7 @@ const refusals = {
 	tier: [{ kind: "tier", tier: 99 }],
 	bought: [{ kind: "bought" }],
 	notBought: [{ kind: "notBought" }],
+	off: [{ kind: "off" }],
 	maxed: [{ kind: "maxed" }],
 	nothingToCollect: [{ kind: "nothingToCollect" }],
 	notEmpty: [{ kind: "notEmpty" }],
