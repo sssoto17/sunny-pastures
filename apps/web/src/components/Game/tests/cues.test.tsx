@@ -129,6 +129,32 @@ describe("attention cues", () => {
 		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chicken pen" }));
 	});
 
+	it("stands the token above its pen's art with a gap, at any zoom (#1133)", async () => {
+		// jsdom lays nothing out, so the boxes are stubbed: a 256 px lot drawn at zoom 0.5, its art's
+		// top 90 screen px above the lot's, so 180 of the lot's px.
+		const boxes = vi
+			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+			.mockImplementation(function (this: HTMLElement) {
+				return this instanceof HTMLImageElement
+					? DOMRect.fromRect({ x: 0, y: 110, width: 100, height: 160 })
+					: DOMRect.fromRect({ x: 0, y: 200, width: 128, height: 74 });
+			});
+		const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
+		try {
+			stubMotion(false);
+			await loadAwayFarm();
+
+			const token = screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" });
+			const place = token.closest<HTMLElement>("[data-goods-place]");
+			// Its bottom edge (translated up by its own height) 4 px above the art's top.
+			expect(place?.style.top).toBe("-184px");
+			expect(place?.className).toContain("-translate-y-full");
+		} finally {
+			boxes.mockRestore();
+			width.mockRestore();
+		}
+	});
+
 	it("flies the collected goods to Storage, which bumps and shows what landed", async () => {
 		await loadAndCollectEgg();
 		// The egg's picture and "+1" rise at the pen, with no goods name (#1133).

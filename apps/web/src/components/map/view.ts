@@ -160,6 +160,25 @@ export function findBleed(view: View, visible: Visible): number {
 	return Math.max(0, visible.top, visible.left) / view.scale;
 }
 
+/** A box as measured on screen (`getBoundingClientRect`), the camera's scale included. */
+export interface ScreenBox {
+	readonly top: number;
+	readonly width: number;
+	readonly height: number;
+}
+
+/**
+ * How far below the top of a lot's box its `art` starts, in the lot's own px, before the camera's
+ * scale; negative where the art stands above the box, as a building does (#1133). Both boxes are
+ * measured on screen, so the scale is undone by the lot's drawn width over `lotWidth`, its laid-out
+ * one, and the answer holds at every zoom. `null` until both are drawn.
+ */
+export function findArtTop(lot: ScreenBox, lotWidth: number, art: ScreenBox): number | null {
+	if (lot.width === 0 || lotWidth === 0 || art.height === 0) return null;
+
+	return ((art.top - lot.top) * lotWidth) / lot.width;
+}
+
 function clampTo(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
 }
