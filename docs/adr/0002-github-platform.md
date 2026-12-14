@@ -324,7 +324,7 @@ has a row here, `guard / code-owned` and `guard / acceptance` included; ADR-0004
 | `guard / pr-body` | a body that says `Part of #N` and also links #N with a closing keyword (#270), or a closing keyword that names an issue other than the PR's own `<N>` outside an `Also closes #M` line (#512); required since 16 Nov (`main checks`, 10 checks) |
 | `guard / stack-base` | a PR whose base isn't `main` and isn't in a native stack: a hand-chained PR (#264); required once the admin adds it after #264 merges |
 | `guard / code-owned` | a held PR (it touches a code-owned path in `.github/CODEOWNERS`, or has ever carried `review:admin`) needs the admin to remove `review:admin` on its head (#337, #565; "Solo-admin approvals"); required in `main checks` |
-| `guard / acceptance` | `guard / protected-paths` as built: fails a `[bot]`-authored PR that touches `tests/acceptance/**` (MUST-15.2; #384, [ADR-0007](0007-apps-web-and-game-api.md), section 6), except the release PR, base `release` and head this repository's `main` (#989; "Release gate", decision 7.2); required in `main checks` |
+| `guard / acceptance` | `guard / protected-paths` as built: fails a `[bot]`-authored PR that touches `tests/acceptance/**` (MUST-15.2; #384, [ADR-0007](0007-apps-web-and-game-api.md), section 6), unless every commit in it that touches the folder has the admin as author and committer (#1085; "Admin-authored pins on a bot PR"), and except the release PR, base `release` and head this repository's `main` (#989; "Release gate", decision 7.2); required in `main checks` |
 | `guard / secrets` | the gitleaks CLI over the PR's commits (area 8) |
 | `guard / code-scan` | Semgrep (area 8) |
 | `preview / lighthouse`, `preview / axe`, `preview / bundle`, `preview / latency` | page performance, BASE-03 (axe), the bundle ratchet and BASE-04 (latency smoke), measured on the Vercel preview (below; #43) |
@@ -2003,7 +2003,9 @@ bypass too. **The interim rule (decided 8 Nov): no unattended factory runs until
   App, it checks the author. (Amended 19 Nov: the App opens agent PRs, so the check, built as
   `guard / acceptance`, reads only the PR's author: a `[bot]` author fails it, and trailers aren't
   read, because they would also catch the admin's own commissioned runs;
-  [ADR-0007](0007-apps-web-and-game-api.md), section 6.)
+  [ADR-0007](0007-apps-web-and-game-api.md), section 6. Amended 14 Dec, #1085: on a bot PR that
+  touches the folder it also reads each commit's GitHub author and committer, and passes when every
+  commit there is the admin's; "Admin-authored pins on a bot PR".)
 
 **No merge guard for unattended sessions (decided 8 Nov).** On 7 Nov the admin allowed one only
 "once #37 shows how to detect them", and map #59 kept it open in case the factory got no App of its
@@ -2238,6 +2240,53 @@ its PR as the admin instead.
 environment, where an issue number covers one issue. Detecting the admin's runs by commit trailer or
 branch: ADR-0007 rejects it, it's easy to fake. `gh pr create`: GraphQL, which the cloud proxy
 refuses, and an `ask` rule already.
+
+### Admin-authored pins on a bot PR (#1085)
+
+**Decided 14 Dec 2026** (weekly retro #1012, decision 2; #1085). A product PR that opens a rules
+version needs the admin's pin under `tests/acceptance/` (ADR-0006), and the factory opens that PR.
+The admin pushed the pin onto the bot's branch, `guard / acceptance` failed the PR for its author,
+and the admin had to close it and reopen it as their own: #906 for #856, #982 for #946, and on 14
+Dec #1094 for #1082 and #1105 for #1090. Every new rules version repeats it. #989 fixed the same
+block for the release PR only.
+
+- **The rule.** A `[bot]`-authored PR whose file list touches `tests/acceptance/**` passes when
+  every commit in the PR that touches the folder has the admin as both author and committer; one by
+  the bot, a lane or anyone else fails it. "The admin" is the GitHub user REST maps the commit's
+  author and committer to (`author.login`, `committer.login`, a `User`), compared with `ADMIN`, the
+  one copy in `.github/scripts/diff.mjs` that `guard / code-owned` also reads; the free-text git
+  name is never read, and a commit that maps to no GitHub user on either side fails. MUST-15.2's
+  contract is unchanged: only the admin authors a change to the acceptance tests.
+- **How it reads.** Only a bot PR that touches the folder costs more requests: the PR's commits
+  (`GET pulls/{n}/commits`, paged 100 at a time, at most 250, so a PR with more exits 2), then, for
+  each commit that isn't wholly the admin's, its files (`GET commits/{sha}`, paged 100 at a time; a
+  list of 3000, REST's most, exits 2). A merge's files are REST's diff from its first parent, so a
+  lane's merge that brings a change under the folder in fails, the safe reading. The workflow, its
+  token and its read-only scopes are unchanged; the release PR and the admin's PRs still pass
+  without these requests.
+- **Pattern: an allowlist of verified identities per change unit** (a guard clause per commit). The
+  PR-author rule stays the coarse filter; the commit check only narrows what a bot PR may carry.
+- **The honest limit.** GitHub maps an unsigned commit to a user by its email, which a commit can
+  name freely, so a lane that writes the admin's email as author and committer passes this check. It
+  can't pass the next one: the folder is code-owned, so `guard / code-owned` holds the PR until the
+  admin removes `review:admin` on its head, and any later push puts the label back (#565). The check
+  moves the reopen out of the admin's way; the admin's read of the PR is still the boundary, as for
+  the accepted limit in ADR-0007, section 6 (#425).
+
+**Alternatives considered.**
+
+- **A label** (`acceptance:admin`, say) that lets the PR pass: any lane can add a label, so it would
+  turn the guard off for a PR by request.
+- **Only an admin-opened PR** (today's rule): it stays safe, but it is the reopen this decision
+  removes, once per rules version.
+- **A signed-commit check** (the admin's commits must carry a verified signature): the admin's pin
+  0f1f253 on #946 isn't signed, and lane commits made in a cloud session are signed by GitHub
+  (`verification.verified` is true on them), so a signature says who signed, not who wrote it. It
+  would make the admin set up commit signing first; it stays the way to close the honest limit above
+  if the admin wants it.
+- **Trailers or the git name:** free text an agent writes, rejected since #384 (ADR-0007, section
+  6).
+- **Reading the commits only by the PR's pushers:** REST doesn't say who pushed a commit.
 
 ## 3. Merge methods
 

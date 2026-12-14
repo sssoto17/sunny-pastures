@@ -52,10 +52,11 @@ import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { CannotRun, isMain, readEvent } from "./diff.mjs";
+import { ADMIN, CannotRun, isMain, readEvent } from "./diff.mjs";
 
 export const LABEL = "review:admin";
-export const ADMIN = "sssoto17";
+// The admin's login lives in diff.mjs, shared with acceptance-guard.mjs (#1085).
+export { ADMIN };
 export const CHECK = "guard / code-owned";
 export const SIGN_OFF = "code-owned / sign-off";
 export const WORKFLOW = ".github/workflows/code-owned.yml";

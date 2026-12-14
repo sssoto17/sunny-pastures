@@ -660,6 +660,12 @@ sim type-only (#383).
   `[bot]`-authored PR touches `tests/acceptance/**`. The App's token sets the author, so an agent
   can't fake it. The check runs the default branch's copy, as `guard / floor` does. The spec's
   MUST-15.2 is reworded from "an agent branch" to the PR's author.
+- **A bot PR may carry the admin's commits** (#1085; ADR-0002, area 2, "Admin-authored pins on a bot
+  PR"). It passes when every commit in it that touches the folder has the admin, as GitHub maps the
+  commit's author and committer, on both sides, so a rules version's pin no longer needs the admin
+  to reopen the bot's PR. The guarantee is unchanged: the factory can't author a change to the
+  acceptance tests. Its limit (an unsigned commit can name any email) is covered as the limit below
+  is, by `guard / code-owned`.
 - **The release PR passes** (#989; ADR-0002, "Release gate", decision 7.2). The bot opens it, base
   `release` and head this repository's `main`, and its range is only PRs that already merged into
   `main`, each judged by this guard on its own PR. Both the event and GitHub's current answer must
