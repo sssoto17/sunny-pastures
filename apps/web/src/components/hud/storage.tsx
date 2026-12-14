@@ -14,7 +14,8 @@ type StoredGoods = FarmStorage["silo"];
 type StoreId = "barn" | "silo";
 
 /**
- * The stores in tab order: the barn first, since the button is the barn and opens on it (#911).
+ * The stores in tab order: the barn first, since the button is the barn (#911); the dialog opens
+ * on the first that holds goods (#1052).
  * The labels are the glossary's names (GLOSSARY.md, "Barn", "Silo").
  */
 const stores = [
@@ -51,7 +52,7 @@ export function StorageButton({ storage, open }: StorageProps) {
 			<TabbedDialog
 				title="Storage"
 				tabsLabel="Stores"
-				defaultTab="barn"
+				defaultTab={findFirstFilled(storage)}
 				isOpen={isOpen}
 				onOpenChange={onOpenChange}
 				tabs={stores.map((store) => ({
@@ -63,6 +64,11 @@ export function StorageButton({ storage, open }: StorageProps) {
 			/>
 		</>
 	);
+}
+
+/** The first store in tab order that holds goods, so it opens on them; the barn when both are empty (#1052). */
+function findFirstFilled(storage: FarmStorage): StoreId {
+	return stores.find((store) => storage[store.id].used > 0)?.id ?? "barn";
 }
 
 interface StorePanelProps {
