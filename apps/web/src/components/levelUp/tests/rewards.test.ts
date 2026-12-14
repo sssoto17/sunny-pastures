@@ -55,7 +55,7 @@ describe("listRewards", () => {
 			"Dairy, unlocked to buy",
 			"Cow pen, unlocked to buy",
 			"Bakery tier 2, unlocked to buy",
-			"The Collector add-on, unlocked to buy",
+			"The Auto Collect add-on, unlocked to buy",
 			"2 more plots to buy",
 			"2 more order slots on the order board",
 			"Orders may now ask for milk and cream",
