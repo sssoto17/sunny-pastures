@@ -7,7 +7,14 @@ import type { Action, FarmState } from "@sunny-pastures/sim";
 import type { Answer, BatchReport } from "@/contract";
 import type { Db } from "@/server/db";
 
-import { actions, latencySamples, reconciliationReports, snapshots, unlockEvents } from "./schema";
+import {
+	actions,
+	latencySamples,
+	players,
+	reconciliationReports,
+	snapshots,
+	unlockEvents,
+} from "./schema";
 
 /**
  * The game store (ADR-0001, "Store interface"): B100, an append-only action log per farm plus a
@@ -255,6 +262,42 @@ export function createMetricsStore(db: Db): MetricsStore {
 				from ${actions} as first,
 					jsonb_to_recordset(${JSON.stringify(unlocks)}::jsonb) as unlock(kind text, reached text)
 				where first.farm_id = ${farmId}::uuid and first.seq = 1`);
+		},
+	};
+}
+
+// PROFILES (MUST-08.1; #872)
+
+/**
+ * The player's display name, beside the farm rather than in it: a name isn't farm history, so it
+ * has no action, no seq and no replay (ADR-0001). A Repository of its own, as `MetricsStore` is,
+ * so the farm's store and its fakes don't carry it.
+ */
+export interface ProfileStore {
+	/** The player's display name, or `null` until they pick one. */
+	readonly readName: (playerId: string) => Promise<string | null>;
+	/**
+	 * Sets the player's display name, replacing any earlier one. Throws when the database refuses
+	 * it: a name `http/` would refuse, or a player with no `auth.users` row.
+	 */
+	readonly writeName: (playerId: string, name: string) => Promise<void>;
+}
+
+export function createProfileStore(db: Db): ProfileStore {
+	return {
+		async readName(playerId) {
+			const [row] = await db
+				.select({ name: players.displayName })
+				.from(players)
+				.where(eq(players.playerId, playerId));
+			return row?.name ?? null;
+		},
+
+		async writeName(playerId, name) {
+			await db
+				.insert(players)
+				.values({ playerId, displayName: name })
+				.onConflictDoUpdate({ target: players.playerId, set: { displayName: name } });
 		},
 	};
 }

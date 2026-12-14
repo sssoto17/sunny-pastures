@@ -398,7 +398,10 @@ expose it. Only the server reaches it, over `DATABASE_URL`.
 **Q3. No farms table.** `farm_id` is a `uuid` referencing `auth.users(id)` with `on delete cascade`,
 through `authUsers` from `drizzle-orm/supabase`, so drizzle-kit doesn't manage `auth`. A farm with
 no actions has no row and loads as `newFarm` at seq 0. M4's display name adds a players table when
-it needs one.
+it needs one: `game.players` (#872), `player_id` → `auth.users` with `on delete cascade` and
+`display_name text` checked to 1–24 characters, the same rule `http/` applies. A profile, not farm
+history, so `game_api` may `select`, `insert` and `update` it (never `delete`), and a player with no
+row has no name yet. Its `ProfileStore` sits beside `GameStore` in `store/`, as `MetricsStore` does.
 
 **Q4, Q4b. Columns.** Every column is `not null`.
 

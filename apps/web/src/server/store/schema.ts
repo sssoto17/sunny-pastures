@@ -81,6 +81,27 @@ export const snapshots = game
 	)
 	.enableRLS();
 
+/**
+ * The player's profile (MUST-08.1; #872): the display name they picked on first play, not unique,
+ * and editable. A row only once a name is set, so a player with none reads as `null`. Not farm
+ * history: game_api may update it, unlike the log (ADR-0001 doesn't apply). The check is the same
+ * rule `http/` applies, so a write that skips it still can't store a blank or oversized name.
+ */
+export const players = game
+	.table(
+		"players",
+		{
+			playerId: uuid("player_id")
+				.primaryKey()
+				.references(() => authUsers.id, { onDelete: "cascade" }),
+			displayName: text("display_name").notNull(),
+		},
+		(table) => [
+			check("players_display_name_check", sql`char_length(${table.displayName}) between 1 and 24`),
+		],
+	)
+	.enableRLS();
+
 // METRICS (MUST-19; #966): telemetry, not farm history (ADR-0001 doesn't apply). game_api may only
 // insert, and no foreign key reaches the farm log or auth.users. `at` is the database's clock at the
 // insert, for the export's window. No expiry: the admin truncates them once the thesis is graded.
@@ -102,7 +123,7 @@ export const latencySamples = game
 		(table) => [
 			check(
 				"latency_samples_route_check",
-				sql`${table.route} in ('GET /api/farm', 'POST /api/farm/actions')`,
+				sql`${table.route} in ('GET /api/farm', 'POST /api/farm/actions', 'PUT /api/player')`,
 			),
 			check("latency_samples_status_check", sql`${table.status} between 100 and 599`),
 		],
