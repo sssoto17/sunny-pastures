@@ -83,14 +83,20 @@
 	--shadow-raised: 0 1px 0 var(--color-edge), 0 6px 18px rgb(60 40 20 / 0.08);
 	--shadow-float: 0 1px 0 var(--color-edge), 0 10px 24px rgb(60 40 20 / 0.18);
 	--shadow-sheet: 0 -8px 24px rgb(60 40 20 / 0.12);
+	/* Rise (admin, 14 Dec 2026; #1133): white words rising off the map, and their picture, read
+	   on busy art through a soft, blurred warm shadow, never a hard outline. */
+	--text-shadow-rise: 0 1px 4px rgb(60 40 20 / 0.85), 0 1px 2px rgb(60 40 20 / 0.6);
+	--drop-shadow-*: initial;
+	--drop-shadow-rise: 0 1px 3px rgb(60 40 20 / 0.5);
 
 	/* MOTION. Calm durations (admin, 4 Dec); use as duration-(--duration-base). */
 	--duration-instant: 80ms;
 	--duration-fast: 150ms;
 	--duration-base: 240ms;
 	--duration-slow: 400ms;
-	/* Goods flying from the map to the Storage tile (admin, 14 Dec 2026; #1054). */
-	--duration-fly: 650ms;
+	/* Goods flying from the map to the Storage tile (admin, 14 Dec 2026; #1054, #1133): the
+	   CoinFountain's length. Flight's `flyMs` sets it too; a test keeps the two equal. */
+	--duration-fly: 850ms;
 	--duration-cue: 1600ms;
 	--duration-ambient: 2400ms;
 

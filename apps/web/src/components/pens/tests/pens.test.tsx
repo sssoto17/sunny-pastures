@@ -118,10 +118,10 @@ describe("PenPopover", () => {
 		// One tap on the map's token collects, with no popover (#1054).
 		await user.click(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
 		expect(selectStorage(harness.store.getState())?.barn.goods["egg"]).toBe(1);
-		// The token pops as the eggs leave it, and "+1 egg" rises at the pen.
+		// The token pops as the eggs leave it, and the egg's picture and "+1" rise at the pen (#1133).
 		const token = screen.getByRole("button", { name: /^Collect 1 egg/ });
 		expect(token.getAttribute("data-motion")).toBe("pop");
-		expect(screen.getByText("+1 egg")).toBeTruthy();
+		expect(readRisingGoods()).toEqual({ words: "+1", pictures: ["egg"] });
 		expect(harness.store.getState().predicted?.pens[0]?.products).toBe(0);
 	});
 
@@ -217,9 +217,19 @@ describe("PenPopover, the cow pen (#859)", () => {
 
 		await user.click(screen.getByRole("button", { name: "Collect 1 milk from the cow pen" }));
 		expect(selectStorage(harness.store.getState())?.barn.goods["milk"]).toBe(1);
-		expect(screen.getByText("+1 milk")).toBeTruthy();
+		expect(readRisingGoods()).toEqual({ words: "+1", pictures: ["milk"] });
 	});
 });
+
+/** The words and pictures rising off the board, with each picture's sprite name. */
+function readRisingGoods(): { words: string; pictures: readonly string[] } {
+	const rising = document.querySelector('[data-tone="plain"]');
+	const pictures = [...(rising?.querySelectorAll("img") ?? [])];
+	return {
+		words: rising?.textContent ?? "",
+		pictures: pictures.map((picture) => /([\w-]+)\.svg$/.exec(picture.src)?.[1] ?? ""),
+	};
+}
 
 // Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
 // Level last shown is kept in localStorage (#607).

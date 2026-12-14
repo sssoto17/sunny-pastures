@@ -12,7 +12,7 @@ import {
 	GoodPicture,
 	Meter,
 	Reason,
-	RisingWords,
+	RisingGoods,
 	TabbedDialog,
 	TileButton,
 	useOpenState,
@@ -39,14 +39,15 @@ export interface StorageProps {
 	readonly open?: OpenState;
 	/** The tile's element, where collected goods fly to (#1054). */
 	readonly tileRef?: Ref<HTMLButtonElement>;
-	/** Goods that landed on the tile: each landing bumps it and shows its words ("+3 bread"). */
+	/** Goods that landed on the tile: each landing bumps it and shows each good's picture and "+n". */
 	readonly landed?: Landed;
 }
 
 /** How many times goods have landed on Storage, and what the last landing brought. */
 export interface Landed {
 	readonly count: number;
-	readonly words: string;
+	/** One good id per piece that landed last. */
+	readonly goods: readonly string[];
 }
 
 /**
@@ -73,9 +74,10 @@ export function StorageButton({ storage, open, tileRef, landed }: StorageProps) 
 					{...(tileRef === undefined ? {} : { ref: tileRef })}
 				/>
 				{landed !== undefined && landed.count > 0 && (
-					// Under the tile, clear of the screen's top edge (#1054).
-					<span className="absolute top-full left-1/2 -translate-x-1/2">
-						<RisingWords key={landed.count}>{landed.words}</RisingWords>
+					// Under the tile, clear of the screen's top edge (#1054), and right-aligned to it, since
+					// the tile stands at the screen's right edge and the pictures would cross it (#1133).
+					<span className="absolute top-full right-0">
+						<RisingGoods key={landed.count} goods={landed.goods} />
 					</span>
 				)}
 			</span>

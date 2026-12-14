@@ -256,6 +256,9 @@ shadow. Shadows are warm brown (`rgb(60 40 20)`), never grey or coloured.
 - **Raised** (`0 1px 0 edge, 0 6px 18px rgb(60 40 20 / 0.08)`): panels and the away banner.
 - **Float** (`0 1px 0 edge, 0 10px 24px rgb(60 40 20 / 0.18)`): popovers over the map.
 - **Sheet** (`0 -8px 24px rgb(60 40 20 / 0.12)`): the phone's bottom sheet, casting upward.
+- **Rise** (`--text-shadow-rise`: `0 1px 4px rgb(60 40 20 / 0.85), 0 1px 2px rgb(60 40 20 / 0.6)`;
+  `--drop-shadow-rise`: `0 1px 3px rgb(60 40 20 / 0.5)` on its pictures): white RisingWords over the
+  map and the HUD, soft and blurred so they read on busy art, never a hard outline (#1133).
 
 ### Named Rules
 
@@ -374,14 +377,14 @@ used.
 
 ### GoodPicture
 
-A good's picture (#914; #1002): its sprite, square, in one of three boxes. `md` (48 px) is the
-default, for a good on its own: a storage slot, an order of one good on the order board. An order's
-tile shrinks it as the order grows, `sm` (40 px) for two goods and `xs` (32 px) for three or more,
-and the order's detail lists each need at `sm` beside its count. A good with no sprite yet shows
-Lucide's `Package` in `muted` ink in the same box, inset 6 px so its line sits like a drawing, and a
-sprite whose art file is missing shows its placeholder (#1036), so new content always shows
-something. It is decoration: the good's name is always text beside it, so the picture is hidden from
-assistive tech.
+A good's picture (#914; #1002): its sprite in one of three square boxes, contained, so a sprite that
+isn't square keeps its shape and is never stretched (#1133). `md` (48 px) is the default, for a good
+on its own: a storage slot, an order of one good on the order board. An order's tile shrinks it as
+the order grows, `sm` (40 px) for two goods and `xs` (32 px) for three or more, and the order's
+detail lists each need at `sm` beside its count. A good with no sprite yet shows Lucide's `Package`
+in `muted` ink in the same box, inset 6 px so its line sits like a drawing, and a sprite whose art
+file is missing shows its placeholder (#1036), so new content always shows something. It is
+decoration: the good's name is always text beside it, so the picture is hidden from assistive tech.
 
 ### TextField
 
@@ -435,17 +438,21 @@ sprites hop 7 px in turn (520 ms each, 90 ms apart). A collect pops it (to 112%,
 
 ### RisingWords
 
-A short line rising off the board (#1054): bold Nunito in the small size. Plain ("+3 bread", "+18")
-in ink with no card, rising and fading in 1.2 s; danger ("Barn full!", with the alert icon) in the
-danger red on a small linen plate, rising slowly (600 ms) and gone by 2.5 s. The plate is there
-because the danger red is 3.6:1 on the grass, under AA for small text; it is 6.2:1 on card (#1069
-review; a decision for the admin, who chose no card). Decoration: the caller announces the same
-words in a live region.
+A short line rising off the board (#1054). Plain is bold Nunito in white at the large size (20 px,
+large text) over the soft warm Rise shadow, with no card or outline, rising and fading in 1.2 s:
+collected goods as each good's GoodPicture (`xs`, casting the same shadow lighter) then "+n", with
+no goods name (RisingGoods; #1133, admin 14 Dec 2026), and an order's coins as the Coin then "+18".
+It rises from the GoodsToken's place, over its footprint, and under the Storage tile where the goods
+land. Under forced colours the shadows drop and the text takes `CanvasText`. Danger ("Barn full!",
+with the alert icon) is bold Nunito at the small size in the danger red on a small linen plate,
+rising slowly (600 ms) and gone by 2.5 s. The plate is there because the danger red is 3.6:1 on the
+grass, under AA for small text; it is 6.2:1 on card (#1069 review; a decision for the admin, who
+chose no card). Decoration: the caller announces the same words in a live region.
 
 ### Flight and CoinFountain
 
 Pieces crossing the screen (#1054). A Flight arcs each piece from the map to the Storage tile on a
-high arc, shrinking to 55%, for the Fly duration (650 ms), 110 ms apart. A CoinFountain springs 12
+high arc, shrinking to 55%, for the Fly duration (850 ms), 140 ms apart. A CoinFountain springs 12
 coins out of a button that fall back with gravity in 850 ms. Both sit in a portal over the HUD and
 are hidden from assistive tech. The Storage tile (a TileButton's `bump`) and the coin meter (a
 Tally's `bumpKey`) bump to 112% when goods land or a number passes.
@@ -485,7 +492,8 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Fast** (150 ms): hover, colour and focus changes.
 - **Base** (240 ms): a popover or panel coming in.
 - **Slow** (400 ms): dialogs.
-- **Fly** (650 ms): each piece of goods arcing from the map to the Storage tile (#1054).
+- **Fly** (850 ms, the CoinFountain's length): each piece of goods arcing from the map to the
+  Storage tile (#1054; slowed from 650 ms, #1133).
 - **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`). An attention
   Badge pulses three cycles of it, then rests.
 - **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).

@@ -3,17 +3,16 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 import { selectIsReconnecting } from "@/client/store";
 import { useFarm, useFarmShallow } from "@/client/store/context";
-import { GoodPicture, GoodsToken, RisingWords } from "@/components/ui";
+import { GoodPicture, GoodsToken, RisingGoods, RisingWords } from "@/components/ui";
 
 import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
 import type { Lot } from "./lots";
 
-/** What a collect sends to the screen: where the pieces take off, which goods fly, and the words. */
+/** What a collect sends to the screen: where the pieces take off, and which goods fly. */
 export interface GoodsFlight {
 	readonly from: { readonly x: number; readonly y: number };
+	/** One good id per piece: what flies, and what the Storage tile shows landing. */
 	readonly goods: readonly string[];
-	/** What landed, in words ("+3 bread"), for the Storage tile. */
-	readonly words: string;
 }
 
 export interface LotGoodsProps {
@@ -77,7 +76,7 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 			)}
 			{added.count > 0 && (
 				<span className="absolute bottom-full left-1/2 -translate-x-1/2">
-					<RisingWords key={added.count}>{added.words}</RisingWords>
+					<RisingGoods key={added.count} goods={added.goods} />
 				</span>
 			)}
 			{refusals > 0 && <FullWords key={refusals} {...full} />}
@@ -123,7 +122,10 @@ function useCollect(
 	// The goods just collected, shown popping until they leave; the farm no longer holds them.
 	const [leaving, setLeaving] = useState<LotGoods | null>(null);
 	const [refusals, setRefusals] = useState(0);
-	const [added, setAdded] = useState({ count: 0, words: "" });
+	const [added, setAdded] = useState<{ count: number; goods: readonly string[] }>({
+		count: 0,
+		goods: [],
+	});
 	const [full, setFull] = useState<Full>({ side: "right", store: "Barn" });
 	const [announcement, setAnnouncement] = useState("");
 	const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,9 +150,9 @@ function useCollect(
 		}
 
 		for (const action of listCollectActions(lot, goods.collects)) act(action);
-		const words = `+${goods.collected}`;
+		const flying = goods.flying.split(",");
 		setLeaving(goods);
-		setAdded((last) => ({ count: last.count + 1, words }));
+		setAdded((last) => ({ count: last.count + 1, goods: flying }));
 		setAnnouncement(`Collected ${goods.collected}.`);
 		popTimer.current = setTimeout(() => {
 			popTimer.current = null;
@@ -160,7 +162,7 @@ function useCollect(
 			if (box === null) return;
 
 			const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-			onCollect?.({ from, goods: goods.flying.split(","), words });
+			onCollect?.({ from, goods: flying });
 		}, popMs);
 	}, [act, goods, leaving, lot, onCollect, place]);
 

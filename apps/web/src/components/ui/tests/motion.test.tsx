@@ -1,8 +1,18 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { CoinFountain, Flight, GoodsToken, RisingWords, Tally, TileButton } from "../index";
+import {
+	CoinFountain,
+	Flight,
+	GoodsToken,
+	RisingGoods,
+	RisingWords,
+	Tally,
+	TileButton,
+} from "../index";
 
 // The map's goods and coins (#1054): the atoms that move. jsdom runs no CSS animation, so these
 // read the classes and custom properties the keyframes use, and the timers that end each effect.
@@ -69,6 +79,25 @@ describe("GoodsToken", () => {
 });
 
 describe("RisingWords", () => {
+	it("is bold white large text with the warm text shadow, its picture shadowed too (#1133)", () => {
+		render(<RisingWords icon={<i data-testid="coin" />}>+18</RisingWords>);
+
+		const classes = screen.getByText("+18").className.split(" ");
+		expect(classes).toEqual(
+			expect.arrayContaining(["font-bold", "text-lg", "text-[#fff]", "text-shadow-rise"]),
+		);
+		// The picture takes the same warm shadow at a lower opacity; forced colours drop both.
+		expect(classes).toEqual(
+			expect.arrayContaining([
+				"[&_img]:drop-shadow-rise",
+				"[&_svg]:drop-shadow-rise",
+				"forced-colors:text-[CanvasText]",
+				"forced-colors:text-shadow-none",
+			]),
+		);
+		expect(classes).not.toContain("text-ink");
+	});
+
 	it("is decoration, in the danger red when it says no", () => {
 		render(<RisingWords tone="danger">Barn full!</RisingWords>);
 
@@ -81,8 +110,40 @@ describe("RisingWords", () => {
 	});
 });
 
+describe("RisingGoods", () => {
+	it("shows each good's picture and +n, with no goods name, as decoration (#1133)", () => {
+		const { container } = render(<RisingGoods goods={["bread", "bread", "cream"]} />);
+
+		const words = container.firstElementChild;
+		expect(words?.getAttribute("aria-hidden")).toBe("true");
+		expect(words?.textContent).toBe("+2+1");
+		const pictures = [...container.querySelectorAll("img")];
+		expect(pictures.map((picture) => picture.getAttribute("src"))).toEqual([
+			"/sprites/placeholder/bread.svg",
+			"/sprites/placeholder/cream.svg",
+		]);
+		expect(pictures.every((picture) => picture.getAttribute("alt") === "")).toBe(true);
+	});
+});
+
 describe("Flight", () => {
-	it("flies each piece from one point to the other, 110 ms apart, and lands after the last", () => {
+	it("flies for the named Fly duration, 850 ms, which globals.css holds too (#1133)", () => {
+		render(
+			<Flight
+				from={{ x: 0, y: 0 }}
+				to={{ x: 1, y: 1 }}
+				pieces={[<i key="a" />]}
+				onLand={vi.fn()}
+			/>,
+		);
+
+		const root = document.querySelector<HTMLElement>("[data-flight]");
+		expect(root?.style.getPropertyValue("--duration-fly")).toBe("850ms");
+		const css = readFileSync(join(import.meta.dirname, "../../../app/globals.css"), "utf8");
+		expect(css).toMatch(/--duration-fly: 850ms;/);
+	});
+
+	it("flies each piece from one point to the other, 140 ms apart, and lands after the last", () => {
 		vi.useFakeTimers();
 		try {
 			const onLand = vi.fn();
@@ -96,15 +157,15 @@ describe("Flight", () => {
 			);
 
 			const pieces = [...document.querySelectorAll<HTMLElement>("[data-flight] > span")];
-			expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "110ms", "220ms"]);
+			expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "140ms", "280ms"]);
 			// Centred on its point by `fly-across` itself: a translate utility would lose to the keyframes.
 			expect(pieces.every((piece) => !/(^|\s)-?translate-/.test(piece.className))).toBe(true);
 			expect(pieces[0]?.style.getPropertyValue("--fly-x")).toBe("300px");
 			expect(pieces[0]?.firstElementChild?.getAttribute("style")).toContain("--fly-y: -260px");
 
-			// 650 ms for the last piece, which leaves 220 ms after the first.
+			// 850 ms for the last piece, which leaves 280 ms after the first.
 			act(() => {
-				vi.advanceTimersByTime(869);
+				vi.advanceTimersByTime(1129);
 			});
 			expect(onLand).not.toHaveBeenCalled();
 			act(() => {
