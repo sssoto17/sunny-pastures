@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -125,7 +127,23 @@ describe("RisingGoods", () => {
 });
 
 describe("Flight", () => {
-	it("flies each piece from one point to the other, 110 ms apart, and lands after the last", () => {
+	it("flies for the named Fly duration, 850 ms, which globals.css holds too (#1133)", () => {
+		render(
+			<Flight
+				from={{ x: 0, y: 0 }}
+				to={{ x: 1, y: 1 }}
+				pieces={[<i key="a" />]}
+				onLand={vi.fn()}
+			/>,
+		);
+
+		const root = document.querySelector<HTMLElement>("[data-flight]");
+		expect(root?.style.getPropertyValue("--duration-fly")).toBe("850ms");
+		const css = readFileSync(join(import.meta.dirname, "../../../app/globals.css"), "utf8");
+		expect(css).toMatch(/--duration-fly: 850ms;/);
+	});
+
+	it("flies each piece from one point to the other, 140 ms apart, and lands after the last", () => {
 		vi.useFakeTimers();
 		try {
 			const onLand = vi.fn();
@@ -139,15 +157,15 @@ describe("Flight", () => {
 			);
 
 			const pieces = [...document.querySelectorAll<HTMLElement>("[data-flight] > span")];
-			expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "110ms", "220ms"]);
+			expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "140ms", "280ms"]);
 			// Centred on its point by `fly-across` itself: a translate utility would lose to the keyframes.
 			expect(pieces.every((piece) => !/(^|\s)-?translate-/.test(piece.className))).toBe(true);
 			expect(pieces[0]?.style.getPropertyValue("--fly-x")).toBe("300px");
 			expect(pieces[0]?.firstElementChild?.getAttribute("style")).toContain("--fly-y: -260px");
 
-			// 650 ms for the last piece, which leaves 220 ms after the first.
+			// 850 ms for the last piece, which leaves 280 ms after the first.
 			act(() => {
-				vi.advanceTimersByTime(869);
+				vi.advanceTimersByTime(1129);
 			});
 			expect(onLand).not.toHaveBeenCalled();
 			act(() => {

@@ -452,7 +452,7 @@ chose no card). Decoration: the caller announces the same words in a live region
 ### Flight and CoinFountain
 
 Pieces crossing the screen (#1054). A Flight arcs each piece from the map to the Storage tile on a
-high arc, shrinking to 55%, for the Fly duration (650 ms), 110 ms apart. A CoinFountain springs 12
+high arc, shrinking to 55%, for the Fly duration (850 ms), 140 ms apart. A CoinFountain springs 12
 coins out of a button that fall back with gravity in 850 ms. Both sit in a portal over the HUD and
 are hidden from assistive tech. The Storage tile (a TileButton's `bump`) and the coin meter (a
 Tally's `bumpKey`) bump to 112% when goods land or a number passes.
@@ -492,7 +492,8 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Fast** (150 ms): hover, colour and focus changes.
 - **Base** (240 ms): a popover or panel coming in.
 - **Slow** (400 ms): dialogs.
-- **Fly** (650 ms): each piece of goods arcing from the map to the Storage tile (#1054).
+- **Fly** (850 ms, the CoinFountain's length): each piece of goods arcing from the map to the
+  Storage tile (#1054; slowed from 650 ms, #1133).
 - **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`). An attention
   Badge pulses three cycles of it, then rests.
 - **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).

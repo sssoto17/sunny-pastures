@@ -134,10 +134,10 @@ describe("attention cues", () => {
 		// The egg's picture and "+1" rise at the pen, with no goods name (#1133).
 		expect(listRisingWords()).toEqual(["+1"]);
 		expect(screen.queryByText(/\+1 egg/)).toBeNull();
-		// After the 220 ms pop, one piece flies for 650 ms (real timers).
+		// After the 220 ms pop, one piece flies for 850 ms (real timers).
 		await act(() => waitFor(240));
 		expect(document.querySelectorAll("[data-flight] > span")).toHaveLength(1);
-		await act(() => waitFor(680));
+		await act(() => waitFor(880));
 
 		expect(document.querySelector("[data-flight]")).toBeNull();
 		expect(listRisingWords()).toEqual(["+1", "+1"]);
