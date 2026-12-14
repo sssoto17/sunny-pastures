@@ -160,6 +160,11 @@ export function findBleed(view: View, visible: Visible): number {
 	return Math.max(0, visible.top, visible.left) / view.scale;
 }
 
+/** The content point under `point`, a point in the container's px: undoes the pan and the zoom. */
+export function fromScreen(view: View, point: Point): Point {
+	return { x: (point.x - view.x) / view.scale, y: (point.y - view.y) / view.scale };
+}
+
 /** A box as measured on screen (`getBoundingClientRect`), the camera's scale included. */
 export interface ScreenBox {
 	readonly top: number;

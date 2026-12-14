@@ -8,7 +8,7 @@ import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import { FarmMap } from "../index";
-import { lots } from "../lots";
+import { findFootprintBox, lots } from "../lots";
 import { zoomRange } from "../view";
 import { findWorld } from "../world";
 import { renderMapWithHud } from "./hud";
@@ -368,6 +368,39 @@ describe("FarmMap camera", () => {
 		});
 
 		expect(readTransform(map) !== start).toBe(isPanned);
+	});
+
+	it("pans to a goods token that takes keyboard focus, which stands above its lot (#1133)", () => {
+		layOutMap();
+		const pen = { trough: 0, animals: [{ status: "idle" as const }], products: 1 };
+		const map = renderMap({ ...farm, pens: [pen] });
+		const start = readOffset(map);
+		const scale = readScale(map);
+		// The token's middle stands 150 content px above the chicken pen's footprint's middle.
+		const penLot = lots.find((lot) => lot.kind === "pen" && lot.index === 0);
+		if (penLot === undefined) throw new Error("The chicken pen has no lot.");
+		const { x, y, width, height } = findFootprintBox(penLot);
+		const above = { x: x + width / 2, y: y + height / 2 - 150 };
+		const token = screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" });
+		// Its own box: a spy on the instance would reuse layOutMap's spy on the prototype.
+		const box = DOMRect.fromRect({
+			x: start.x + above.x * scale - 20,
+			y: start.y + above.y * scale - 20,
+			width: 40,
+			height: 40,
+		});
+		token.getBoundingClientRect = () => box;
+		answerFocusVisible(token, () => true);
+		fireEvent.keyDown(document.body, { key: "Tab" });
+
+		act(() => {
+			token.focus();
+		});
+
+		// The token's middle, not the footprint's, now sits in the visible part's middle, (50, 50).
+		const offset = readOffset(map);
+		expect(offset.x + above.x * scale).toBeCloseTo(50);
+		expect(offset.y + above.y * scale).toBeCloseTo(50);
 	});
 
 	it("doesn't pan to a focused lot when the browser can't tell keyboard focus", () => {
