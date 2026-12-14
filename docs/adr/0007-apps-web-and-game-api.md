@@ -188,6 +188,7 @@ tests assume on every 500).
 | --- | --- |
 | `GET /api/farm` | Reads the caller's own farm. Never writes (MUST-11.5). |
 | `POST /api/farm/actions` | Runs one action on the caller's own farm (ADR-0001's loop). |
+| `PUT /api/player` | Sets the caller's own display name, `{ name }` → 200 `{ player: { name } }` (MUST-08.1; #872). The 415 → 413 → 400 checks, then exactly `{ name }`: 1 to 24 characters once trimmed, no control or bidi override character, else 400. No `Idempotency-Key`: setting a name twice is the same as once. |
 
 No farm id travels in the path, the query or the body: the farm is the verified token's `sub`. A
 player has one farm, and the farm's id is the player's id. Another player's farm can't be named, so
@@ -236,6 +237,7 @@ type FarmEnvelope = { seq: number; at: number; state: FarmState; rulesVersion: n
 // GET /api/farm → 200
 {
 	farm: FarmEnvelope;
+	player: PlayerProfile; // { name: string | null }: null until picked on first play (#872)
 }
 
 // POST /api/farm/actions → 200

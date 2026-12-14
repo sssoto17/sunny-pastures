@@ -8,7 +8,7 @@ import { createAuth } from "@/server/auth";
 import { readConfig, type Env } from "@/server/config";
 import { createDb } from "@/server/db";
 import { createRules, type Rules } from "@/server/rules";
-import { createMetricsStore, createStore } from "@/server/store";
+import { createMetricsStore, createProfileStore, createStore } from "@/server/store";
 
 import { createFarmRoutes, type Connection, type FarmRoutes } from "./farmRoutes";
 import { memoise } from "./memoise";
@@ -61,7 +61,9 @@ export function connectFromEnv(env: Env): Connector {
 		const { readPlayer } = createAuth(config);
 		// The same client: a metrics write is a single insert, never in a farm's transaction (#966).
 		const metrics = config.metricsEnabled ? createMetricsStore(db) : null;
-		return { readPlayer, store, metrics };
+		// Names sit beside the farm, on the same client (#872).
+		const profiles = createProfileStore(db);
+		return { readPlayer, store, metrics, profiles };
 	};
 }
 

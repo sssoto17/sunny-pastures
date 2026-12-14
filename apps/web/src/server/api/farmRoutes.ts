@@ -5,10 +5,11 @@ import {
 	buildJsonResponse,
 	readActionRequest,
 	readFarmRequest,
+	readNameRequest,
 	type Problem,
 	type ResponseMeta,
 } from "@/server/http";
-import type { GameStore, LatencySample, MetricsStore } from "@/server/store";
+import type { GameStore, LatencySample, MetricsStore, ProfileStore } from "@/server/store";
 import { createTiming, type Timing } from "@/server/timing";
 
 /**
@@ -36,14 +37,18 @@ export interface Connection {
 	readonly store: GameStore;
 	/** The metrics' writes (MUST-19), or null while `METRICS_ENABLED` is off (#966). */
 	readonly metrics: MetricsStore | null;
+	/** The players' display names (MUST-08.1; #872). */
+	readonly profiles: ProfileStore;
 }
 
-/** The two game routes, each from a `Request` to its `Response` (ADR-0007, section 3). */
+/** The game routes, each from a `Request` to its `Response` (ADR-0007, section 3). */
 export interface FarmRoutes {
-	/** `GET /api/farm`: 200 `{ farm }`. Never writes (MUST-11.5). */
+	/** `GET /api/farm`: 200 `{ farm, player }`. Never writes (MUST-11.5). */
 	getFarm(request: Request): Promise<Response>;
 	/** `POST /api/farm/actions`: 200 `{ answer, farm }`, or 422 with the sim's reason. */
 	postAction(request: Request): Promise<Response>;
+	/** `PUT /api/player`: sets the player's display name; 200 `{ player }` (MUST-08.1; #872). */
+	putPlayer(request: Request): Promise<Response>;
 }
 
 /**
@@ -57,21 +62,26 @@ export interface FarmRoutes {
 export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 	return {
 		getFarm: async (request) =>
-			await respond(deps, "GET /api/farm", async (readPlayer, game) => {
+			await respond(deps, "GET /api/farm", async ({ readPlayer, profiles }, game) => {
 				const player = await readPlayer(request);
 				if (!player.ok) return unauthorized;
 
 				const checked = readFarmRequest(request);
 				if (!checked.ok) return { ok: false, problem: checked.problem };
 
-				const loaded = await loadFarm(game, player.playerId);
+				// The name rides with the farm, so a first visit knows to ask for one (MUST-09.1).
+				const [loaded, name] = await Promise.all([
+					loadFarm(game, player.playerId),
+					profiles.readName(player.playerId),
+				]);
 				if (loaded.kind === "busy") return answerBusy(deps, loaded);
 
-				return { ok: true, body: { farm: loaded.farm } };
+				// The body's `player` is the contract's `PlayerProfile` (#872).
+				return { ok: true, body: { farm: loaded.farm, player: { name } } };
 			}),
 
 		postAction: async (request) =>
-			await respond(deps, "POST /api/farm/actions", async (readPlayer, game) => {
+			await respond(deps, "POST /api/farm/actions", async ({ readPlayer }, game) => {
 				const player = await readPlayer(request);
 				if (!player.ok) return unauthorized;
 
@@ -92,6 +102,19 @@ export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 						return answerBusy(deps, result);
 				}
 			}),
+
+		putPlayer: async (request) =>
+			await respond(deps, "PUT /api/player", async ({ readPlayer, profiles }) => {
+				const player = await readPlayer(request);
+				if (!player.ok) return unauthorized;
+
+				const checked = await readNameRequest(request);
+				if (!checked.ok) return { ok: false, problem: checked.problem };
+
+				// Names aren't unique (MUST-08.1), so a write has nothing to refuse past the checks.
+				await profiles.writeName(player.playerId, checked.value.name);
+				return { ok: true, body: { player: { name: checked.value.name } } };
+			}),
 	};
 }
 
@@ -110,7 +133,7 @@ const unauthorized: Outcome = { ok: false, problem: { error: "unauthorized" } };
 async function respond(
 	deps: FarmRouteDeps,
 	route: LatencySample["route"],
-	handle: (readPlayer: Connection["readPlayer"], game: GameDeps) => Promise<Outcome>,
+	handle: (connection: Connection, game: GameDeps) => Promise<Outcome>,
 ): Promise<Response> {
 	// One recorder per request (#394): it accumulates this request's phases only.
 	const timing = createTiming();
@@ -125,7 +148,8 @@ async function respond(
 	const connected: { metrics: MetricsStore | null } = { metrics: null };
 	try {
 		outcome = await timing.withTiming("total", async () => {
-			const { readPlayer, store, metrics } = deps.connect();
+			const connection = deps.connect();
+			const { store, metrics } = connection;
 			connected.metrics = metrics;
 			const game: GameDeps = {
 				store,
@@ -134,7 +158,7 @@ async function respond(
 				serverTime: deps.serverTime,
 				metrics: metrics && { store: metrics, defer: deferWrite.bind(null, deps) },
 			};
-			return await handle(readPlayer, game);
+			return await handle(connection, game);
 		});
 	} catch (error) {
 		deps.logError(error);

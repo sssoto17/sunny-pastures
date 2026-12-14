@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlayerId } from "@/server/auth";
 import type { Rules } from "@/server/rules";
 
+import { createMemoryProfiles } from "../../store/tests/memoryProfiles";
 import { createMemoryStore } from "../../store/tests/memoryStore";
 import { createApi, type Connector } from "../index";
 import { buildGetRequest, buildPlantRequest, spyOnLog } from "./helpers";
@@ -98,6 +99,7 @@ function connectMemory(options: MemoryOptions = {}): { connect: Connector; build
 			store,
 			readPlayer: () => Promise.resolve({ ok: true, playerId }),
 			metrics: null,
+			profiles: createMemoryProfiles(),
 		};
 	};
 	return { connect, builds };

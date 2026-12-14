@@ -54,17 +54,8 @@ export interface ResponseMeta {
  * a bad `report` or a bad `Idempotency-Key` is 400. It reads the body, so it runs once per request.
  */
 export async function readActionRequest(request: Request): Promise<Checked<ActionRequest>> {
-	if (!isJson(request.headers.get("Content-Type"))) return refuse("notJson");
-
-	const length = request.headers.get("Content-Length");
-	if (length !== null && !/^\d+$/.test(length)) return refuse("badLength");
-	if (length !== null && Number(length) > maxBodyBytes) return refuse("tooLarge");
-
-	const read = await readBodyText(request.body, maxBodyBytes);
-	if (!read.ok) return refuse(readFailures[read.reason]);
-
-	const parsed = parseJson(read.text);
-	if (!parsed.ok) return refuse("badJson");
+	const parsed = await readJsonBody(request);
+	if (!parsed.ok) return parsed;
 
 	const body = parsed.value;
 	if (!isJsonObject(body) || !hasExactKeys(body, readBodyKeys(body))) return refuse("badBody");
@@ -88,6 +79,31 @@ export async function readActionRequest(request: Request): Promise<Checked<Actio
 			report: report.value,
 		},
 	};
+}
+
+/** The display name to set, read from `PUT /api/player` (MUST-08.1; #872). */
+export interface NameRequest {
+	/** Trimmed, each run of white space one space, 1 to 24 characters (code points). */
+	readonly name: string;
+}
+
+/**
+ * Checks `PUT /api/player` with the action route's 415 → 413 → 400 order, then its body: exactly
+ * `{ name }`, a string that is 1 to 24 characters once trimmed, with no control or bidi override
+ * character (which could hide or reorder it on a friend's screen). A query is 400, so no other
+ * player can be named (T5). Names are 400, not 422, since their rule is shape, not game (T8).
+ */
+export async function readNameRequest(request: Request): Promise<Checked<NameRequest>> {
+	const parsed = await readJsonBody(request);
+	if (!parsed.ok) return parsed;
+
+	const body = parsed.value;
+	if (!isJsonObject(body) || !hasExactKeys(body, ["name"])) return refuse("badNameBody");
+
+	const name = typeof body["name"] === "string" ? normaliseName(body["name"]) : null;
+	if (name === null) return refuse("badName");
+
+	return readFarmRequest(request).ok ? { ok: true, value: { name } } : refuse("query");
 }
 
 /**
@@ -128,6 +144,16 @@ const maxReportCount = 1000;
 // A table, not a ternary, to keep readActionRequest's branches within the complexity limit (#503).
 const readFailures = { too_large: "tooLarge", not_utf8: "notUtf8" } as const;
 
+// 1 to 24 characters: with the `u` flag `.` is one code point, as the database's `char_length`
+// counts it (#872), and `s` lets it match any of them.
+const nameLength = /^.{1,24}$/su;
+
+// C0 and C1 controls; the bidi marks, embeddings, overrides and isolates (U+061C, U+200E–U+200F,
+// U+202A–U+202E, U+2066–U+2069), which can reorder the text around a name; and the invisible
+// spaces (U+200B, U+2060, U+FEFF), which could make a name that looks blank. The zero-width joiner
+// (U+200D) stays: emoji are built with it.
+const hiddenCharacters = /[\p{Cc}\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/u;
+
 // RFC 9562's text form, any version, either case (the client sends crypto.randomUUID()).
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -155,6 +181,14 @@ const requestProblems = {
 	},
 	badKey: { error: "bad_request", message: "The Idempotency-Key header must be a UUID." },
 	query: { error: "bad_request", message: "This route takes no query parameters." },
+	badNameBody: {
+		error: "bad_request",
+		message: "The request body must hold name, and nothing else.",
+	},
+	badName: {
+		error: "bad_request",
+		message: "A name must be 1 to 24 characters, with no control characters.",
+	},
 } as const satisfies Record<string, { error: ErrorCode; message: string }>;
 
 const statuses = {
@@ -185,6 +219,31 @@ function buildHeaders(meta: ResponseMeta): Headers {
 	const timing = meta.serverTiming();
 	if (timing !== null) headers.set("Server-Timing", timing);
 	return headers;
+}
+
+/**
+ * The body as JSON, after the checks every body takes in the contract's order (#330, "Request"): a
+ * `Content-Type` other than JSON is 415; a body over 4 KiB is 413, from `Content-Length` first and
+ * then by capping the bytes read; bytes that aren't UTF-8 or JSON are 400.
+ */
+async function readJsonBody(request: Request): Promise<Checked<unknown>> {
+	if (!isJson(request.headers.get("Content-Type"))) return refuse("notJson");
+
+	const length = request.headers.get("Content-Length");
+	if (length !== null && !/^\d+$/.test(length)) return refuse("badLength");
+	if (length !== null && Number(length) > maxBodyBytes) return refuse("tooLarge");
+
+	const read = await readBodyText(request.body, maxBodyBytes);
+	if (!read.ok) return refuse(readFailures[read.reason]);
+
+	const parsed = parseJson(read.text);
+	return parsed.ok ? { ok: true, value: parsed.value } : refuse("badJson");
+}
+
+/** `raw` trimmed, with each run of white space as one space; null when it breaks the name rule. */
+function normaliseName(raw: string): string | null {
+	const name = raw.trim().replace(/\s+/g, " ");
+	return nameLength.test(name) && !hiddenCharacters.test(name) ? name : null;
 }
 
 function refuse(problem: keyof typeof requestProblems): { ok: false; problem: RequestProblem } {
