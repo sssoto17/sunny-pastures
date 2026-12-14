@@ -20,7 +20,7 @@ function PublishOnPress({ inset }: { readonly inset: HudInset }) {
 		<button
 			type="button"
 			onClick={() => {
-				publish(inset);
+				publish?.(inset);
 			}}
 		>
 			Publish
@@ -77,18 +77,21 @@ describe("the layout context", () => {
 		expect(renders).toBe(before);
 	});
 
-	it("holds no inset and ignores a publish without a provider, as a feature tested alone", () => {
+	it("holds no inset and gives nothing to publish to without a provider, as a feature tested alone", () => {
+		let publish: ReturnType<typeof usePublishHudInset> | undefined;
+		function ReadPublish() {
+			publish = usePublishHudInset();
+			return null;
+		}
+
 		render(
 			<>
-				<PublishOnPress inset={{ top: 80, left: 0 }} />
+				<ReadPublish />
 				<ShowInset />
 			</>,
 		);
 
-		act(() => {
-			screen.getByRole("button", { name: "Publish" }).click();
-		});
-
+		expect(publish).toBeNull();
 		expect(screen.getByText("none")).toBeDefined();
 	});
 });

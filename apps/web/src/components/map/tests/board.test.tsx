@@ -1,8 +1,12 @@
-import { act, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { clientSim as sim } from "@/client/sim";
-import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
+import { FarmProvider } from "@/client/store/context";
+import { createHeldStore } from "@/client/store/tests/held";
+import { LayoutProvider, type HudInset } from "@/components/layout";
+import { PublishHudInset } from "@/components/layout/tests/publish";
 
 import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize } from "../lots";
@@ -12,8 +16,21 @@ import { findWorld } from "../world";
 
 const farm = sim.newFarm("farm-board");
 
-function renderGround(): HTMLElement {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} />, createHeldStore(farm));
+/** Renders the map under the store and the layout context, with the HUD's inset at `inset`. */
+function renderGround(inset: HudInset | null = null): HTMLElement {
+	const store = createHeldStore(farm);
+	const wrapper = ({ children }: { readonly children: ReactNode }) => (
+		<FarmProvider value={store}>
+			<LayoutProvider>{children}</LayoutProvider>
+		</FarmProvider>
+	);
+	render(
+		<>
+			<FarmMap level={1} onBuy={vi.fn()} />
+			<PublishHudInset inset={inset} />
+		</>,
+		{ wrapper },
+	);
 	const content = screen.getByRole("group", { name: "Farm map" }).firstElementChild;
 	const ground = content?.firstElementChild;
 	if (!(ground instanceof HTMLElement)) throw new Error("The map has no ground under its lots.");
@@ -43,14 +60,8 @@ describe("the map's ground", () => {
 	});
 
 	it("reaches past the world's top edge by the HUD's box, so no plain band shows behind it (#1038)", () => {
-		const ground = renderGround();
+		const ground = renderGround({ top: 200, left: 0 });
 		const world = findWorld(lots);
-		const map = screen.getByRole("group", { name: "Farm map" });
-
-		act(() => {
-			map.style.setProperty("--hud-inset-top", "200px");
-			window.dispatchEvent(new Event("hudinset"));
-		});
 
 		expect(Number.parseFloat(ground.style.top)).toBeLessThanOrEqual(world.y - 200);
 	});

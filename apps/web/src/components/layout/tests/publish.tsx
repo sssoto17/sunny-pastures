@@ -9,7 +9,7 @@ import { usePublishHudInset, type HudInset } from "../index";
 export function PublishHudInset({ inset }: { readonly inset: HudInset | null }) {
 	const publish = usePublishHudInset();
 	useLayoutEffect(() => {
-		if (inset !== null) publish(inset);
+		if (inset !== null) publish?.(inset);
 	}, [inset, publish]);
 	return null;
 }

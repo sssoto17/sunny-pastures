@@ -1,11 +1,15 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { currentContent } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
+import { FarmProvider } from "@/client/store/context";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
+import { LayoutProvider, type HudInset } from "@/components/layout";
+import { PublishHudInset } from "@/components/layout/tests/publish";
 
 import { FarmMap } from "../index";
 import { lots } from "../lots";
@@ -37,6 +41,30 @@ afterEach(() => {
 function renderMap(state = farm) {
 	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
 	return screen.getByRole("group", { name: "Farm map" });
+}
+
+/**
+ * Renders the map under the layout context `Game` provides, with the HUD's inset at none; the
+ * returned function publishes a new one, as the HUD does when its box changes.
+ */
+function renderMapWithHud() {
+	const store = createHeldStore(farm);
+	const wrapper = ({ children }: { readonly children: ReactNode }) => (
+		<FarmProvider value={store}>
+			<LayoutProvider>{children}</LayoutProvider>
+		</FarmProvider>
+	);
+	const showMap = (inset: HudInset | null) => (
+		<>
+			<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />
+			<PublishHudInset inset={inset} />
+		</>
+	);
+	const { rerender } = render(showMap(null), { wrapper });
+	const publish = (inset: HudInset) => {
+		rerender(showMap(inset));
+	};
+	return { map: screen.getByRole("group", { name: "Farm map" }), publish };
 }
 
 /** The moving content: the container's only child that isn't the controls. */
@@ -262,6 +290,39 @@ describe("FarmMap camera", () => {
 		fireEvent.keyDown(map, { key: "ArrowDown" });
 		await userEvent.click(screen.getByRole("button", { name: "Recentre" }));
 		expect(readTransform(map)).toBe(start);
+	});
+
+	it("frames the starting lots below the HUD once it first publishes its box, then only clamps (#612)", async () => {
+		layOutMap(1280, 800);
+		const { map, publish } = renderMapWithHud();
+		const start = readOffset(map);
+
+		publish({ top: 200, left: 0 });
+		const framed = readOffset(map);
+		expect(framed.y).toBeGreaterThan(start.y);
+
+		fireEvent.keyDown(map, { key: "ArrowLeft" });
+		const panned = readOffset(map);
+		publish({ top: 240, left: 0 });
+		expect(readOffset(map).x).toBe(panned.x);
+
+		await userEvent.click(screen.getByRole("button", { name: "Recentre" }));
+		expect(readOffset(map).x).not.toBe(panned.x);
+	});
+
+	it("clamps again when the HUD's box shrinks, so no plain band shows above the world (#950)", () => {
+		layOutMap(1280, 800);
+		const world = findWorld(lots);
+		const { map, publish } = renderMapWithHud();
+		const readWorldTop = () => readOffset(map).y + world.y * readScale(map);
+		// The away summary grows the HUD's box: the camera can pan the world's top down to its edge.
+		publish({ top: 300, left: 0 });
+		for (let i = 0; i < 30; i++) fireEvent.keyDown(map, { key: "ArrowUp" });
+		expect(readWorldTop()).toBeCloseTo(300);
+
+		publish({ top: 100, left: 0 });
+
+		expect(readWorldTop()).toBeCloseTo(100);
 	});
 
 	it("pans each way with its arrow key, and back again with the opposite one", () => {

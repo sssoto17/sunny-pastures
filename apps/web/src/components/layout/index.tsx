@@ -14,7 +14,7 @@ export interface HudInset {
 }
 
 const insetContext = createContext<HudInset | null>(null);
-const publishContext = createContext<(inset: HudInset) => void>(ignoreInset);
+const publishContext = createContext<((inset: HudInset) => void) | null>(null);
 
 /** Holds the HUD's inset for the game below it. `Game` provides one. */
 export function LayoutProvider({ children }: { readonly children: ReactNode }) {
@@ -38,11 +38,10 @@ export function useHudInset(): HudInset | null {
 	return useContext(insetContext);
 }
 
-/** Publishes the HUD's inset; a stable function, which does nothing with no provider above. */
-export function usePublishHudInset(): (inset: HudInset) => void {
+/**
+ * Publishes the HUD's inset: a stable function, or null with no provider above (a feature tested
+ * alone has no layout to publish to).
+ */
+export function usePublishHudInset(): ((inset: HudInset) => void) | null {
 	return useContext(publishContext);
-}
-
-function ignoreInset(): void {
-	// A feature tested alone has no layout to publish to.
 }
