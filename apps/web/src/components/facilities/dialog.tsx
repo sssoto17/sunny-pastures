@@ -26,8 +26,9 @@ export interface FacilityDialogProps {
  * queue with "Collect", its tier with a "Buy" for the next (#941), and its add-ons with a "Buy" each
  * (#942). Whether a recipe can start, the oldest job be collected, or the next tier or an add-on be
  * bought is asked of the shared sim by a dry run of the same action, so a disabled button shows the
- * sim's own refusal, phrased by `words/` (#1052), and the client never restates a rule (MUST-12). Rejected: re-deriving the
- * tier, add-on, queue and storage checks here, which would drift from the sim.
+ * sim's own refusal, phrased by `words/` (#1052), and the client never restates a rule (MUST-12).
+ * Rejected: re-deriving the tier, add-on, queue and storage checks here, which would drift from
+ * the sim.
  */
 export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityDialogProps) {
 	return (

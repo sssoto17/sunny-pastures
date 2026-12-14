@@ -16,8 +16,8 @@ import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/component
  * from the store's `now`, and a ready plot a Harvest button. Pattern: a container component over
  * the store's selectors and `act`. Whether a crop can be planted is asked of the shared sim by a
  * dry run of the same `plant` action, so the reason shown is the sim's own refusal, phrased by
- * `words/` (#1052), and the client never restates a rule (MUST-12). Rejected: re-deriving the lock and price checks here, which
- * would drift from the sim.
+ * `words/` (#1052), and the client never restates a rule (MUST-12). Rejected: re-deriving the lock
+ * and price checks here, which would drift from the sim.
  */
 export interface PlotPopoverProps {
 	/** The plot's index, in content order. */

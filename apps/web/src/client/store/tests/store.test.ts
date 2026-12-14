@@ -212,6 +212,20 @@ describe("act", () => {
 		expect(state().lastRefusal).toBe("The farm had changed, so that action was undone.");
 	});
 
+	it("rolls a 422 back and says why when the rolled-back prediction refuses it too (#1052)", async () => {
+		const envelope = await loadReady();
+		state().act(plant0);
+		state().act(plant1);
+		// The server's farm already has plot 2 planted, from another device, so it refuses plant1.
+		const elsewhere = accept(envelope, plant1, start);
+		if (!elsewhere.ok) throw new Error("unreachable");
+		await fake.sends[0]?.answer(accept(elsewhere.farm, plant0, start + 40));
+		await fake.sends[1]?.answer(failure("refused"));
+
+		expect(state().pending).toEqual([]);
+		expect(state().lastRefusal).toEqual({ kind: "notEmpty" });
+	});
+
 	it("never sends an action the local sim refuses", async () => {
 		await loadReady();
 		state().act({ type: "harvest", plot: 0 });
