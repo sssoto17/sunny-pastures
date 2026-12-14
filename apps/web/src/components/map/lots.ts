@@ -292,6 +292,10 @@ function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
 	const look = { sprite, isForSale: false, price: null };
 	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, cue: null };
 
-	const cue = plot.status === "ready" ? "ready" : null;
-	return { ...look, name: `${lot.label}: ${nameGood(plot.crop, 2)}, ${plot.status}`, cue };
+	const crop = nameGood(plot.crop, 2);
+	// A ripe plot's tap harvests it, so its name says what a press does (#1091).
+	if (plot.status === "ready") {
+		return { ...look, name: `Harvest the ${crop} on ${lot.label.toLowerCase()}`, cue: "ready" };
+	}
+	return { ...look, name: `${lot.label}: ${crop}, ${plot.status}`, cue: null };
 }

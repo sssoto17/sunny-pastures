@@ -15,8 +15,13 @@ import {
 
 export const clientSim: Sim = createSim(currentContent);
 
-/** Whether an action can apply, and if not, the sim's refusal as data, which `words/` phrases. */
-export type ActionCheck = { readonly ok: true } | { readonly ok: false; readonly refusal: Refusal };
+/**
+ * Whether an action can apply: if so, the farm it would leave, which the next check of a run starts
+ * from (a swipe across the field, #1091); if not, the sim's refusal as data, which `words/` phrases.
+ */
+export type ActionCheck =
+	| { readonly ok: true; readonly state: FarmState }
+	| { readonly ok: false; readonly refusal: Refusal };
 
 /**
  * Dry-runs `action` on `farm` at the farm's own time, so a disabled button shows the sim's reason
@@ -24,7 +29,7 @@ export type ActionCheck = { readonly ok: true } | { readonly ok: false; readonly
  */
 export function checkAction(farm: FarmState, action: Action): ActionCheck {
 	const result = clientSim.attempt(farm, action, farm.time);
-	return result.ok ? { ok: true } : { ok: false, refusal: result.refusal };
+	return result.ok ? { ok: true, state: result.state } : { ok: false, refusal: result.refusal };
 }
 
 /** How many of a run of actions apply, in order, before the first refusal. */

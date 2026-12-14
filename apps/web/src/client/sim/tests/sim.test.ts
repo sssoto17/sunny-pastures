@@ -8,7 +8,16 @@ const farm = newEnvelope(1_000_000).state;
 
 describe("checkAction", () => {
 	it("says an action the sim takes can apply", () => {
-		expect(checkAction(farm, { type: "plant", plot: 0, crop: "wheat" })).toEqual({ ok: true });
+		const tried = checkAction(farm, { type: "plant", plot: 0, crop: "wheat" });
+		expect(tried.ok).toBe(true);
+	});
+
+	it("gives the farm the action would leave, so a run of them chains (#1091)", () => {
+		const tried = checkAction(farm, { type: "plant", plot: 0, crop: "wheat" });
+		if (!tried.ok) throw new Error("Planting wheat should apply.");
+
+		expect(tried.state.plots[0]?.status).toBe("growing");
+		expect(tried.state.coins).toBe(farm.coins - 2);
 	});
 
 	it("gives the sim's own refusal for an action it refuses", () => {
