@@ -38,17 +38,19 @@ const controlCharacter = /\p{Cc}/u;
 
 /**
  * `whole`: a whole number (an index or a tier). `id`: a content id. `addOn`: an add-on's id.
- * `store`: a store's id (#866).
+ * `store`: a store's id (#866). `flag`: true or false (an add-on's switch, #1144).
  */
-type Field = "whole" | "id" | "addOn" | "store";
+type Field = "whole" | "id" | "addOn" | "store" | "flag";
 
 type FieldValue<F extends Field> = F extends "whole"
 	? number
-	: F extends "addOn"
-		? AddOn
-		: F extends "store"
-			? StoreId
-			: string;
+	: F extends "flag"
+		? boolean
+		: F extends "addOn"
+			? AddOn
+			: F extends "store"
+				? StoreId
+				: string;
 
 // The gift actions are no variant here: they come only through the gift routes (#874), which fill
 // a claim's goods from the inbox, so a client never sends goods or amounts (ADR-0001, T2).
@@ -66,6 +68,8 @@ const guards = {
 	startJob: guard("startJob", { facility: "whole", recipe: "id" }),
 	collect: guard("collect", { facility: "whole" }),
 	buyAddOn: guard("buyAddOn", { facility: "whole", addOn: "addOn" }),
+	setAddOn: guard("setAddOn", { facility: "whole", addOn: "addOn", on: "flag" }),
+	setLoop: guard("setLoop", { facility: "whole", recipe: "id" }),
 	buyTier: guard("buyTier", { facility: "whole", tier: "whole" }),
 	buyPen: guard("buyPen", { pen: "whole" }),
 	feed: guard("feed", { pen: "whole" }),
@@ -103,6 +107,7 @@ function guard<const T extends RoutedType, const S extends Readonly<Record<strin
 // ("There is no add-on …", a 422), so the guard stays shape only (#330).
 function isField(value: unknown, field: Field): boolean {
 	if (field === "whole") return isWholeNumber(value);
+	if (field === "flag") return typeof value === "boolean";
 
 	return (
 		typeof value === "string" &&

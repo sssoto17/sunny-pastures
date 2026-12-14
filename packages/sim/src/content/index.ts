@@ -46,6 +46,12 @@ export interface Content {
 	/** Each add-on's price in coins, the same for every facility (MUST-06.5, 06.6; #88). */
 	readonly addOns: Readonly<Record<AddOn, { readonly price: number }>>;
 	/**
+	 * Each bought add-on has its own on/off switch, and the Loop loops a recipe the player picks
+	 * (#1144). Absent before rules version 4: add-ons are always on and the Loop restarts the last
+	 * recipe, a missing switch meaning the old behaviour (ADR-0006, section 8).
+	 */
+	readonly addOnSwitches?: boolean;
+	/**
 	 * What orders may ask for and pay (MUST-04.2), in content order: draws pick from this order,
 	 * never from object keys (MUST-10.6).
 	 */
@@ -53,8 +59,8 @@ export interface Content {
 }
 
 /**
- * The add-ons a facility can have (`GLOSSARY.md`, "Add-on"): the Loop starts its last recipe again
- * (MUST-06.5), and the Collector moves its finished goods into storage (MUST-06.6).
+ * The add-ons a facility can have (`GLOSSARY.md`, "Add-on"): the Loop starts its recipe again
+ * (MUST-06.5), and Auto Collect (id `collector`) moves its finished goods into storage (MUST-06.6).
  */
 export type AddOn = "loop" | "collector";
 

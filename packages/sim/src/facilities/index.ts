@@ -7,7 +7,7 @@ import { findOwned, findUnowned, replaceOwned } from "../owned/index.js";
 import { firstListedLevels, gainXp, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { refuse } from "../state/index.js";
-import type { Attempt, FarmState } from "../state/index.js";
+import type { Attempt, FarmState, Refused } from "../state/index.js";
 import { put, take } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
@@ -24,6 +24,17 @@ export interface OwnedFacility {
 	readonly lastRecipe: string | null;
 	/** Whether the farm has bought each add-on for this facility; none when bought, since an add-on exists on the farm only once bought (MUST-05.6). */
 	readonly addOns: Readonly<Record<AddOn, boolean>>;
+	/**
+	 * Whether each bought add-on is switched on (#1144), written by `buyAddOn` and `setAddOn` in
+	 * content with `addOnSwitches`. Absent: every bought add-on is on, as before rules version 4
+	 * (ADR-0006, section 8). Read it with `isOn`.
+	 */
+	readonly enabled?: Readonly<Record<AddOn, boolean>>;
+	/**
+	 * The recipe the Loop starts again, once picked (#1144). Absent: `lastRecipe`, as before rules
+	 * version 4 and until a pick.
+	 */
+	readonly loopRecipe?: string;
 }
 
 /** One run of a recipe in a facility's queue (`GLOSSARY.md`, "Job"). */
@@ -43,8 +54,61 @@ export type FacilityAction =
 	/** Collects the oldest job, in the first slot, once it is done. */
 	| { readonly type: "collect"; readonly facility: number }
 	| { readonly type: "buyAddOn"; readonly facility: number; readonly addOn: AddOn }
+	/** Switches a bought add-on on or off (#1144). */
+	| {
+			readonly type: "setAddOn";
+			readonly facility: number;
+			readonly addOn: AddOn;
+			readonly on: boolean;
+	  }
+	/** Picks the recipe the facility's Loop loops (#1144). */
+	| { readonly type: "setLoop"; readonly facility: number; readonly recipe: string }
 	/** Buys `tier`, which must be the facility's next, so an action sent twice buys it once. */
 	| { readonly type: "buyTier"; readonly facility: number; readonly tier: number };
+
+/**
+ * Applies a facility action (MUST-03), so `apply`'s dispatch stays one branch per feature. The
+ * table's `satisfies` fails the build when a variant is missing.
+ */
+export function applyFacilityAction(
+	farm: FarmState,
+	action: FacilityAction,
+	rules: FacilityRules,
+): Attempt {
+	switch (action.type) {
+		case "buyFacility":
+			return buyFacility(farm, action.facility, rules);
+		case "startJob":
+			return startJob(farm, action.facility, action.recipe, rules);
+		case "collect":
+			return collect(farm, action.facility, rules);
+		case "buyAddOn":
+			return buyAddOn(farm, action.facility, action.addOn, rules);
+		case "setAddOn":
+			return setAddOn(farm, action.facility, action.addOn, action.on, rules);
+		case "setLoop":
+			return setLoop(farm, action.facility, action.recipe, rules);
+		case "buyTier":
+			return buyTier(farm, action.facility, action.tier, rules);
+	}
+}
+
+/** Whether `action` is a facility action, by its type. */
+export function isFacilityAction<A extends { readonly type: string }>(
+	action: A,
+): action is A & FacilityAction {
+	return Object.hasOwn(facilityActionTypes, action.type);
+}
+
+const facilityActionTypes = {
+	buyFacility: true,
+	startJob: true,
+	collect: true,
+	buyAddOn: true,
+	setAddOn: true,
+	setLoop: true,
+	buyTier: true,
+} as const satisfies Record<FacilityAction["type"], true>;
 
 /** The facility rules for one content, prepared once in createSim. */
 export interface FacilityRules {
@@ -54,6 +118,8 @@ export interface FacilityRules {
 	readonly storage: StorageRules;
 	/** Each add-on's price and unlock Level, by add-on. */
 	readonly addOns: ReadonlyMap<string, AddOnRule>;
+	/** Content's `addOnSwitches`: add-ons switch on and off, and the Loop's recipe is picked. */
+	readonly switches: boolean;
 }
 
 /**
@@ -105,7 +171,7 @@ export function prepareFacilityRules(
 			{ name: addOnNames[id as AddOn], price, level: addOnLevels.get(id) ?? null },
 		]),
 	);
-	return { facilities, progress, storage, addOns };
+	return { facilities, progress, storage, addOns, switches: content.addOnSwitches === true };
 }
 
 /** One string per facility tier: JSON quotes the id, so no two tiers share one, whatever the id. */
@@ -123,7 +189,7 @@ export function newFacilities(rules: FacilityRules): readonly (OwnedFacility | n
  * purchase rule (spec decision 1, MUST-05.6). Refused if the farm already has it, so an action
  * sent twice buys it once.
  */
-export function buyFacility(farm: FarmState, index: number, rules: FacilityRules): Attempt {
+function buyFacility(farm: FarmState, index: number, rules: FacilityRules): Attempt {
 	const facility = findUnowned(farm.facilities, rules.facilities, index, describeNoFacility);
 	if ("refusal" in facility) return facility;
 
@@ -145,7 +211,7 @@ export function buyFacility(farm: FarmState, index: number, rules: FacilityRules
  * purchase rule (spec decision 1, MUST-06.2). Its jobs keep their stored finish times: only jobs
  * started after it take the new tier's time and slots (MUST-03.3, 06.7; ADR-0006, section 7).
  */
-export function buyTier(
+function buyTier(
 	farm: FarmState,
 	index: number,
 	tier: number,
@@ -196,7 +262,7 @@ export function buyTier(
  * (MUST-03.3; ADR-0006, section 7), so a tier bought later never moves it (MUST-06.7). The recipe
  * becomes the facility's last, which its Loop starts again (MUST-06.5).
  */
-export function startJob(
+function startJob(
 	farm: FarmState,
 	index: number,
 	recipeId: string,
@@ -205,18 +271,21 @@ export function startJob(
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
 	if ("refusal" in found) return found;
 
-	const { rule: facility, owned } = found;
+	// With the switches, a hand start while the Loop is on picks the Loop's recipe (#1144).
+	if (rules.switches && isOn(found.owned, "loop")) return setLoop(farm, index, recipeId, rules);
 
-	const recipe = facility.recipes.get(recipeId);
-	if (recipe === undefined) {
-		return refuse(`The ${facility.id} has no recipe ${recipeId}.`, { kind: "unknown" });
-	}
-	if (recipe.tier > owned.tier) {
-		return refuse(
-			`The ${facility.id} makes ${recipe.id} from tier ${String(recipe.tier)}, and it is at tier ${String(owned.tier)}.`,
-			{ kind: "tier", tier: recipe.tier },
-		);
-	}
+	return queueJob(farm, index, recipeId, rules);
+}
+
+/** `startJob` without the pick: the Loop's restart queues through it too. */
+function queueJob(farm: FarmState, index: number, recipeId: string, rules: FacilityRules): Attempt {
+	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
+	if ("refusal" in found) return found;
+
+	const { rule: facility, owned } = found;
+	const recipe = findRecipe(facility, owned, recipeId);
+	if ("refusal" in recipe) return recipe;
+
 	const { slots } = findTier(facility, facility.tiers, owned.tier);
 	if (owned.jobs.length >= slots) {
 		return refuse(
@@ -244,7 +313,7 @@ export function startJob(
  * and it gives XP, with the level-up coins of any Level it reaches (MUST-03.4, 05.2, 05.4). The
  * jobs behind it move up a slot.
  */
-export function collect(farm: FarmState, index: number, rules: FacilityRules): Attempt {
+function collect(farm: FarmState, index: number, rules: FacilityRules): Attempt {
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
 	if ("refusal" in found) return found;
 
@@ -264,18 +333,16 @@ export function collect(farm: FarmState, index: number, rules: FacilityRules): A
  * once. It works from the next automated step on: work already running keeps its finish time
  * (MUST-06.7).
  */
-export function buyAddOn(
+function buyAddOn(
 	farm: FarmState,
 	index: number,
 	addOn: AddOn,
 	rules: FacilityRules,
 ): Attempt {
-	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
+	const found = findAddOn(farm, index, addOn, rules);
 	if ("refusal" in found) return found;
 
-	const { rule: facility, owned } = found;
-	const rule = rules.addOns.get(addOn);
-	if (rule === undefined) return refuse(`There is no add-on ${addOn}.`, { kind: "unknown" });
+	const { facility, owned, rule } = found;
 	if (owned.addOns[addOn]) {
 		return refuse(`The ${facility.id} already has a ${rule.name}.`, { kind: "bought" });
 	}
@@ -285,7 +352,107 @@ export function buyAddOn(
 	if (!bought.ok) return bought;
 
 	const equipped = { ...owned, addOns: { ...owned.addOns, [addOn]: true } };
-	return { ok: true, state: replaceFacility(bought.state, index, equipped) };
+	// With the switches, it starts on, and a Loop loops the recipe started last (#1144).
+	const switched: OwnedFacility = rules.switches
+		? {
+				...equipped,
+				enabled: { ...(owned.enabled ?? owned.addOns), [addOn]: true },
+				...(addOn === "loop" && owned.lastRecipe !== null ? { loopRecipe: owned.lastRecipe } : {}),
+			}
+		: equipped;
+	return { ok: true, state: replaceFacility(bought.state, index, switched) };
+}
+
+/**
+ * Switches a bought add-on on or off (#1144). Off, the Loop starts nothing and Auto Collect moves
+ * nothing: jobs finish and their goods wait, as without it. Refused in content without
+ * `addOnSwitches`, where add-ons are always on (ADR-0006, section 8).
+ */
+function setAddOn(
+	farm: FarmState,
+	index: number,
+	addOn: AddOn,
+	isSwitchedOn: boolean,
+	rules: FacilityRules,
+): Attempt {
+	if (!rules.switches) {
+		return refuse("Add-ons can't be switched in this rules version.", { kind: "unknown" });
+	}
+
+	const found = findAddOn(farm, index, addOn, rules);
+	if ("refusal" in found) return found;
+
+	const { facility, owned, rule } = found;
+	if (!owned.addOns[addOn]) {
+		return refuse(`The ${facility.id} has no ${rule.name}.`, { kind: "notBought" });
+	}
+
+	const enabled = { ...(owned.enabled ?? owned.addOns), [addOn]: isSwitchedOn };
+	return { ok: true, state: replaceFacility(farm, index, { ...owned, enabled }) };
+}
+
+/**
+ * Picks the recipe the facility's Loop loops, which must be on (#1144). Jobs queued but not
+ * started leave and give their inputs back, refused if they don't fit; the running job finishes,
+ * and the Loop starts the picked recipe behind it.
+ */
+function setLoop(
+	farm: FarmState,
+	index: number,
+	recipeId: string,
+	rules: FacilityRules,
+): Attempt {
+	if (!rules.switches) {
+		return refuse("The Loop's recipe can't be picked in this rules version.", { kind: "unknown" });
+	}
+
+	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
+	if ("refusal" in found) return found;
+
+	const { rule: facility, owned } = found;
+	if (!owned.addOns.loop) {
+		return refuse(`The ${facility.id} has no Loop.`, { kind: "notBought" });
+	}
+	if (!isOn(owned, "loop")) return refuse(`The ${facility.id}'s Loop is off.`, { kind: "off" });
+
+	const recipe = findRecipe(facility, owned, recipeId);
+	if ("refusal" in recipe) return recipe;
+
+	// A running job behind another running job hasn't started (MUST-03.3): the first one has.
+	const started = owned.jobs.findIndex((job) => job.status === "running");
+	const kept = started === -1 ? owned.jobs : owned.jobs.slice(0, started + 1);
+	let current = farm;
+	for (const job of owned.jobs.slice(kept.length)) {
+		for (const input of facility.recipes.get(job.recipe)?.inputs ?? []) {
+			const refunded = put(current, input, `giving back ${job.recipe}'s inputs`, rules.storage);
+			if (!refunded.ok) return refunded;
+
+			current = refunded.state;
+		}
+	}
+	const picked = { ...owned, jobs: kept, loopRecipe: recipe.id };
+	return { ok: true, state: replaceFacility(current, index, picked) };
+}
+
+/** The bought facility at `index` and the add-on's rule, or why there's none. */
+function findAddOn(
+	farm: FarmState,
+	index: number,
+	addOn: AddOn,
+	rules: FacilityRules,
+): { facility: FacilityRule; owned: OwnedFacility; rule: AddOnRule } | Refused {
+	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
+	if ("refusal" in found) return found;
+
+	const rule = rules.addOns.get(addOn);
+	if (rule === undefined) return refuse(`There is no add-on ${addOn}.`, { kind: "unknown" });
+
+	return { facility: found.rule, owned: found.owned, rule };
+}
+
+/** Whether the facility has `addOn` and it is switched on (#1144; on unless switched off). */
+export function isOn(owned: OwnedFacility, addOn: AddOn): boolean {
+	return owned.addOns[addOn] && (owned.enabled?.[addOn] ?? true);
 }
 
 /**
@@ -295,7 +462,7 @@ export function buyAddOn(
 export const jobFinishing: StepSource<FarmState> = {
 	steps: (farm) =>
 		farm.facilities.flatMap((owned, index): AutomatedStep[] =>
-			owned === null || owned.addOns.collector
+			owned === null || isOn(owned, "collector")
 				? []
 				: owned.jobs.flatMap((job, slot): AutomatedStep[] =>
 						job.status === "running" ? [{ at: job.readyAt, kind: "finishJob", index, slot }] : [],
@@ -315,7 +482,7 @@ export function createCollecting(rules: FacilityRules): StepSource<FarmState> {
 	return {
 		steps: (farm) =>
 			farm.facilities.flatMap((owned, index): AutomatedStep[] => {
-				if (owned?.addOns.collector !== true) return [];
+				if (owned === null || !isOn(owned, "collector")) return [];
 
 				// Waiting goods that fit move a ms after the farm's time: room a step or an action frees
 				// at a time is then used at the next, never behind a step already run at it (MUST-10.6).
@@ -394,9 +561,10 @@ export function createLooping(rules: FacilityRules): StepSource<FarmState> {
 /** The farm with the facility's Loop restarted, or null if it has no Loop or can't restart. */
 function restart(farm: FarmState, index: number, rules: FacilityRules): FarmState | null {
 	const owned = farm.facilities[index] ?? null;
-	if (owned?.addOns.loop !== true || owned.lastRecipe === null) return null;
+	const recipe = owned?.loopRecipe ?? owned?.lastRecipe ?? null;
+	if (owned === null || !isOn(owned, "loop") || recipe === null) return null;
 
-	const started = startJob(farm, index, owned.lastRecipe, rules);
+	const started = queueJob(farm, index, recipe, rules);
 	return started.ok ? started.state : null;
 }
 
@@ -440,6 +608,26 @@ function finishJob(farm: FarmState, step: AutomatedStep): FarmState {
 	return replaceFacility(farm, step.index, { ...owned, jobs });
 }
 
+/** The recipe if the facility makes it at its tier, or why not. */
+function findRecipe(
+	facility: FacilityRule,
+	owned: OwnedFacility,
+	recipeId: string,
+): RecipeRule | Refused {
+	const recipe = facility.recipes.get(recipeId);
+	if (recipe === undefined) {
+		return refuse(`The ${facility.id} has no recipe ${recipeId}.`, { kind: "unknown" });
+	}
+	if (recipe.tier > owned.tier) {
+		return refuse(
+			`The ${facility.id} makes ${recipe.id} from tier ${String(recipe.tier)}, and it is at tier ${String(owned.tier)}.`,
+			{ kind: "tier", tier: recipe.tier },
+		);
+	}
+
+	return recipe;
+}
+
 interface FacilityRule {
 	readonly id: string;
 	readonly price: number;
@@ -459,7 +647,7 @@ interface AddOnRule {
 }
 
 /** The names players read, fixed in the rules: content holds prices and Levels, not words. */
-const addOnNames = { loop: "Loop", collector: "Collector" } as const satisfies Record<
+const addOnNames = { loop: "Loop", collector: "Auto Collect" } as const satisfies Record<
 	AddOn,
 	string
 >;
