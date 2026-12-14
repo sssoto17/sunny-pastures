@@ -314,18 +314,25 @@ describe("FarmMap camera", () => {
 		expect(readTransform(map)).toBe(start);
 	});
 
-	it("pans to a lot that takes keyboard focus", () => {
+	// A browser may count the focus a closing popover restores as focus-visible, so after a tap
+	// the lot's focus pans nothing: opening a plot never pans the map (#1091).
+	it.each([
+		{ input: "a key", isPointer: false, pans: true },
+		{ input: "a tap", isPointer: true, pans: false },
+	])("pans to a lot that takes focus after $input: $pans", ({ isPointer, pans }) => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
 		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
 		answerFocusVisible(lot, () => true);
+		fireEvent.keyDown(map, { key: "Tab" });
+		if (isPointer) fireEvent.pointerDown(lot);
 
 		act(() => {
 			lot.focus();
 		});
 
-		expect(readTransform(map)).not.toBe(start);
+		expect(readTransform(map) !== start).toBe(pans);
 	});
 
 	it("doesn't pan to a focused lot when the browser can't tell keyboard focus", () => {
@@ -336,6 +343,7 @@ describe("FarmMap camera", () => {
 		answerFocusVisible(lot, () => {
 			throw new SyntaxError("':focus-visible' is not a valid selector");
 		});
+		fireEvent.keyDown(map, { key: "Tab" });
 
 		act(() => {
 			lot.focus();

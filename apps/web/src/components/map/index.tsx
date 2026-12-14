@@ -144,8 +144,14 @@ export function FarmMap({
 		// screen (#612), at a zoom that follows its size (#1039).
 		setView(() => frameRect(startingFrame, readVisible(container.current), startingFill));
 	}, [setView]);
+	// Whether the last input was a key, not a pointer: only keyboard focus pans to a lot. A tap's
+	// popover hands focus back to its plot as it closes, which a browser may count as focus-visible,
+	// and opening a plot never pans the map (#1091).
+	const isKeyboard = useRef(false);
 	const handleLotFocus = useCallback(
 		(lot: Lot) => {
+			if (!isKeyboard.current) return;
+
 			const { x, y, width, height } = findFootprintBox(lot);
 			const tile = { x: x + width / 2, y: y + height / 2 };
 			const visible = readVisible(container.current);
@@ -210,6 +216,12 @@ export function FarmMap({
 			tabIndex={0}
 			className={containerClass}
 			onKeyDown={handleKeyDown}
+			onKeyDownCapture={() => {
+				isKeyboard.current = true;
+			}}
+			onPointerDownCapture={() => {
+				isKeyboard.current = false;
+			}}
 			onScroll={handleScroll}
 			{...gestures}
 		>
@@ -404,7 +416,11 @@ function LotButton({
 	};
 	const { x, y, width, height } = findFootprintBox(lot);
 	const button = (
-		<SpriteButton {...(isForSale ? {} : { onPress: handleOpen })} onFocus={handleFocus}>
+		<SpriteButton
+			{...(isForSale ? {} : { onPress: handleOpen })}
+			onFocus={handleFocus}
+			{...findPlotLook(lot, cue)}
+		>
 			<span style={{ position: "relative", display: "block", width, height }}>
 				{sprite === null ? (
 					<LotOutline name={name} width={width} height={height} />
@@ -426,7 +442,14 @@ function LotButton({
 						}
 					/>
 				)}
-				<span aria-hidden data-lot-tile="" style={{ ...footprintHitStyle, width, height }} />
+				{/* Named by kind and index, so a swipe across the field finds the plot under the
+				    pointer (#1091). */}
+				<span
+					aria-hidden
+					data-lot-tile={lot.kind}
+					data-lot-index={lot.index}
+					style={{ ...footprintHitStyle, width, height }}
+				/>
 			</span>
 		</SpriteButton>
 	);
@@ -469,6 +492,13 @@ function LotButton({
 			)}
 		</div>
 	);
+}
+
+/** A plot's own look (#1091): it brightens rather than lifts, and its ripe crop hops. */
+function findPlotLook(lot: Lot, cue: string | null): { variant?: "plot"; motion?: "rest" | "hop" } {
+	if (lot.kind !== "plot") return {};
+
+	return { variant: "plot", motion: cue === null ? "rest" : "hop" };
 }
 
 interface LotOutlineProps {
