@@ -23,9 +23,9 @@ import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/
 import { useGestures } from "./gestures";
 import {
 	findFootprintBox,
+	findStartingFrame,
 	lotDepth,
 	lots,
-	mapCenter,
 	selectLotLook,
 	tileSize,
 	type Lot,
@@ -35,10 +35,10 @@ import {
 	bringIntoView,
 	clampView,
 	findBleed,
-	middleOf,
+	frameRect,
 	panBy,
 	panStep,
-	recentre,
+	startingFill,
 	toTransform,
 	zoomAt,
 	zoomStep,
@@ -91,6 +91,7 @@ const contentStyle: CSSProperties = {
 };
 
 const world = findWorld(lots);
+const startingFrame = findStartingFrame();
 
 /** The view and how far the ground reaches past the world at it, set together by the clamp. */
 interface Camera {
@@ -126,9 +127,9 @@ export function FarmMap({
 		return { x: (rect?.width ?? 0) / 2, y: (rect?.height ?? 0) / 2 };
 	}, []);
 	const handleRecentre = useCallback(() => {
-		// Centred in the part of the map the HUD leaves visible, not on the whole screen (#612).
-		const middle = middleOf(readVisible(container.current));
-		setView(() => recentre({ x: middle.x * 2, y: middle.y * 2 }, mapCenter()));
+		// The starting lots, framed in the part of the map the HUD leaves visible, not on the whole
+		// screen (#612), at a zoom that follows its size (#1039).
+		setView(() => frameRect(startingFrame, readVisible(container.current), startingFill));
 	}, [setView]);
 	const handleLotFocus = useCallback(
 		(lot: Lot) => {
@@ -149,7 +150,7 @@ export function FarmMap({
 		setView((v) => zoomAt(v, factor, containerCenter()));
 	};
 
-	// Once, before the first paint, so the farm opens in the middle of the screen; and once more
+	// Once, before the first paint, so the farm opens on the starting lots; and once more
 	// when the HUD, mounted after the map, first publishes the box it covers (#612).
 	useLayoutEffect(() => {
 		handleRecentre();

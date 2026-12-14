@@ -189,12 +189,26 @@ export function lotDepth(lot: LotFootprint): number {
 	return lot.col + lot.row + 2 * (lot.footprint - 1);
 }
 
-/** The middle of the lots' footprints: the point the camera centres on. */
-export function mapCenter(): { x: number; y: number } {
-	const boxes = lots.map(findFootprintBox);
+/** The lots every farm starts with: the six plots, the barn and the order stall (#1039). */
+const startingKinds: ReadonlySet<LotKind> = new Set(["plot", "barn", "orderStall"]);
+
+/** How far a building's art may stand above its footprint's box, in px: half a tile's width. */
+const artHeadroom = tileSize.width / 2;
+
+/**
+ * The box the first view frames (#1039): around the starting lots' footprints, with `artHeadroom`
+ * above them, since a building's art stands taller than its footprint (the barn's
+ * roof) and its exact height is only known once the art loads.
+ */
+export function findStartingFrame(): Rect {
+	const boxes = lots.filter((lot) => startingKinds.has(lot.kind)).map(findFootprintBox);
+	const left = Math.min(...boxes.map((b) => b.x));
+	const top = Math.min(...boxes.map((b) => b.y)) - artHeadroom;
 	return {
-		x: (Math.min(...boxes.map((b) => b.x)) + Math.max(...boxes.map((b) => b.x + b.width))) / 2,
-		y: (Math.min(...boxes.map((b) => b.y)) + Math.max(...boxes.map((b) => b.y + b.height))) / 2,
+		x: left,
+		y: top,
+		width: Math.max(...boxes.map((b) => b.x + b.width)) - left,
+		height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
 	};
 }
 
