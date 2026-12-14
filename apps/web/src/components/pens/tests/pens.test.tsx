@@ -64,9 +64,7 @@ describe("PenPopover", () => {
 		const user = await renderFarm({});
 		const popover = await openPopover(user);
 		expect(isOff(popover, "Feed")).toBe(true);
-		expect(
-			within(popover).getByText("Feeding the chickenPen needs 1 chickenFeed, and the barn has 0."),
-		).toBeTruthy();
+		expect(within(popover).getByText("Needs 1 chicken feed from the feed mill.")).toBeTruthy();
 		expect(isOff(popover, "Collect eggs")).toBe(true);
 		expect(harness.fake.sends).toHaveLength(0);
 	});
@@ -91,7 +89,7 @@ describe("PenPopover", () => {
 		const popover = await openPopover(user);
 
 		expect(isOff(popover, "Feed")).toBe(true);
-		expect(within(popover).getByText(/trough is full/)).toBeTruthy();
+		expect(within(popover).getByText("The trough is full.")).toBeTruthy();
 	});
 
 	it("feeds, lays an egg after the production time, and collect puts it in the barn", async () => {
@@ -173,12 +171,8 @@ describe("PenPopover", () => {
 
 		expect(isOff(popover, "Larger trough")).toBe(true);
 		expect(isOff(popover, "Add a chicken")).toBe(true);
-		expect(
-			within(popover).getByText("The chickenPen's trough is as large as it gets."),
-		).toBeTruthy();
-		expect(
-			within(popover).getByText("The chickenPen holds as many animals as it can."),
-		).toBeTruthy();
+		expect(within(popover).getAllByText("Fully upgraded.")).toHaveLength(2);
+		expect(within(popover).queryByText(/chickenPen/)).toBeNull();
 	});
 });
 
@@ -219,15 +213,7 @@ describe("PenPopover, below the upgrades' Levels (#862)", () => {
 
 		expect(isOff(popover, "Larger trough, 40 coins")).toBe(true);
 		expect(isOff(popover, "Add a chicken, 50 coins")).toBe(true);
-		expect(
-			within(popover).getByText(
-				"The chickenPen's trough upgrade 1 isn't unlocked: it unlocks at Level 3, and you're at Level 2.",
-			),
-		).toBeTruthy();
-		expect(
-			within(popover).getByText(
-				"The chickenPen's animal 4 isn't unlocked: it unlocks at Level 4, and you're at Level 2.",
-			),
-		).toBeTruthy();
+		expect(within(popover).getByText("Unlocks at Level 3.")).toBeTruthy();
+		expect(within(popover).getByText("Unlocks at Level 4.")).toBeTruthy();
 	});
 });

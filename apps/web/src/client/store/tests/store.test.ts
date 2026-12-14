@@ -197,7 +197,7 @@ describe("act", () => {
 		});
 	});
 
-	it("rolls a 422 back and shows the sim's message", async () => {
+	it("rolls a 422 back and says the farm had changed when the prediction still takes it (#1052)", async () => {
 		await loadReady();
 		state().act(plant0);
 		await fake.sends[0]?.answer({
@@ -209,7 +209,7 @@ describe("act", () => {
 		expect(state().pending).toEqual([]);
 		expect(selectPlot(0)(state())).toEqual({ status: "empty" });
 		expect(selectCoins(state())).toBe(50);
-		expect(state().lastRefusal).toBe("Plot 1 is not empty.");
+		expect(state().lastRefusal).toBe("The farm had changed, so that action was undone.");
 	});
 
 	it("never sends an action the local sim refuses", async () => {
@@ -217,7 +217,7 @@ describe("act", () => {
 		state().act({ type: "harvest", plot: 0 });
 		expect(fake.sends).toHaveLength(0);
 		expect(state().pending).toEqual([]);
-		expect(state().lastRefusal).toMatch(/\.$/);
+		expect(state().lastRefusal).toEqual({ kind: "notReady" });
 	});
 
 	it("refuses an action before the farm has loaded", () => {

@@ -9,7 +9,7 @@ import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore } from "@/client/store/tests/held";
 import { GoodPicture, ToastRegion } from "@/components/ui";
-import { listGoods } from "@/components/words";
+import { listGoods, phraseRefusal } from "@/components/words";
 
 import { Hud } from "../index";
 
@@ -38,6 +38,20 @@ async function loadStore() {
 type FarmStoreApi = Awaited<ReturnType<typeof loadStore>>;
 
 /** Replaces part of the predicted farm, as a confirmed answer would: the store loads it. */
+/** Renders the HUD on a farm changed by `change` and opens Storage. */
+async function openStorage(change: Partial<FarmState>) {
+	const user = userEvent.setup();
+	const store = await loadStore();
+	renderWithStore(<Hud />, store);
+	await changeFarm(store, change);
+	await user.click(screen.getByRole("button", { name: "Storage" }));
+	return { user, dialog: screen.getByRole("dialog", { name: "Storage" }) };
+}
+
+function isSelected(dialog: HTMLElement, tab: string): boolean {
+	return within(dialog).getByRole("tab", { name: tab }).getAttribute("aria-selected") === "true";
+}
+
 async function changeFarm(store: FarmStoreApi, change: Partial<FarmState>) {
 	const { predicted } = store.getState();
 	if (predicted === null) throw new Error("The store has no farm.");
@@ -117,17 +131,9 @@ describe("Hud", () => {
 	});
 
 	it("opens the storage dialog on the barn, with its goods and how full it is", async () => {
-		const user = userEvent.setup();
-		const store = await loadStore();
-		renderWithStore(<Hud />, store);
-		await changeFarm(store, { silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
+		const { dialog } = await openStorage({ silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
 
-		await user.click(screen.getByRole("button", { name: "Storage" }));
-
-		const dialog = screen.getByRole("dialog", { name: "Storage" });
-		expect(within(dialog).getByRole("tab", { name: "Barn" }).getAttribute("aria-selected")).toBe(
-			"true",
-		);
+		expect(isSelected(dialog, "Barn")).toBe(true);
 		const barn = within(dialog).getByRole("list", { name: "Barn" });
 		expect(
 			within(barn)
@@ -139,23 +145,19 @@ describe("Hud", () => {
 		expect(meter.getAttribute("aria-valuenow")).toBe("7");
 	});
 
-	it("shows the silo's goods and fill on its tab, and says when a store is empty", async () => {
-		const user = userEvent.setup();
-		const store = await loadStore();
-		renderWithStore(<Hud />, store);
-		await changeFarm(store, { silo: { wheat: 50 }, barn: {} });
+	it("opens on the silo when only it holds goods, and says when a store is empty (#1052)", async () => {
+		const { user, dialog } = await openStorage({ silo: { wheat: 50 }, barn: {} });
 
-		await user.click(screen.getByRole("button", { name: "Storage" }));
-		const dialog = screen.getByRole("dialog", { name: "Storage" });
-		const barn = within(dialog).getByRole("list", { name: "Barn" });
-		expect(within(barn).getByRole("listitem").textContent).toBe("Empty");
-
-		await user.click(within(dialog).getByRole("tab", { name: "Silo" }));
+		expect(isSelected(dialog, "Silo")).toBe(true);
 
 		const silo = within(dialog).getByRole("list", { name: "Silo" });
 		expect(within(silo).getByRole("listitem").textContent).toBe("Wheat: 50");
 		const meter = within(dialog).getByRole("meter", { name: "Silo" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("50 of 50");
+
+		await user.click(within(dialog).getByRole("tab", { name: "Barn" }));
+		const barn = within(dialog).getByRole("list", { name: "Barn" });
+		expect(within(barn).getByRole("listitem").textContent).toBe("Empty");
 	});
 
 	it("names corn in the silo and cow feed in the barn (#857)", async () => {
@@ -200,24 +202,22 @@ describe("Hud", () => {
 		);
 		const harvest = { type: "harvest", plot: 0 } as const;
 		const { predicted, now } = store.getState();
-		const refused = predicted === null ? null : sim.apply(predicted, harvest, now);
+		const refused = predicted === null ? null : sim.attempt(predicted, harvest, now);
 		if (refused === null || refused.ok) throw new Error("Harvesting an empty plot was allowed.");
+		const line = phraseRefusal(refused.refusal);
 
 		act(() => {
 			store.getState().act(harvest);
 		});
 
-		expect(screen.getByRole("alert").textContent).toBe(refused.reason);
+		expect(screen.getByRole("alert").textContent).toBe(line);
 		expect(store.getState().lastRefusal).toBeNull();
 
 		act(() => {
 			store.getState().act(harvest);
 		});
 
-		expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
-			refused.reason,
-			refused.reason,
-		]);
+		expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([line, line]);
 	});
 });
 

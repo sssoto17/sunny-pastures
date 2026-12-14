@@ -51,7 +51,7 @@ export function StorageButton({ storage, open }: StorageProps) {
 			<TabbedDialog
 				title="Storage"
 				tabsLabel="Stores"
-				defaultTab="barn"
+				defaultTab={findFirstFilled(storage)}
 				isOpen={isOpen}
 				onOpenChange={onOpenChange}
 				tabs={stores.map((store) => ({
@@ -63,6 +63,11 @@ export function StorageButton({ storage, open }: StorageProps) {
 			/>
 		</>
 	);
+}
+
+/** The first store in tab order that holds goods, so it opens on them; the barn when both are empty (#1052). */
+function findFirstFilled(storage: FarmStorage): StoreId {
+	return stores.find((store) => storage[store.id].used > 0)?.id ?? "barn";
 }
 
 interface StorePanelProps {

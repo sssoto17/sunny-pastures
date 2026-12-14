@@ -6,7 +6,7 @@ import { checkAction } from "@/client/sim";
 import { listNeeds, selectFacility, selectStorage, type FarmStorage } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Dialog } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
+import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
 
 import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
@@ -67,7 +67,7 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 							recipe={recipe}
 							storage={storage}
 							seconds={Math.floor((recipe.seconds * perMille) / 1000)}
-							reason={tried.ok ? null : tried.reason}
+							reason={tried.ok ? null : phraseRefusal(tried.refusal)}
 							isReconnecting={isReconnecting}
 							onStart={() => {
 								handleAct(action);
@@ -83,12 +83,12 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				now={now}
 				onCollect={handleAct}
 				isReconnecting={isReconnecting}
-				collectReason={collected.ok ? null : collected.reason}
+				collectReason={collected.ok ? null : phraseRefusal(collected.refusal)}
 			/>
 			<FacilityTierSection
 				index={index}
 				tier={facility.tier}
-				reason={tierBought.ok ? null : tierBought.reason}
+				reason={tierBought.ok ? null : phraseRefusal(tierBought.refusal)}
 				isReconnecting={isReconnecting}
 				onBuy={() => {
 					handleAct(tierAction);
@@ -98,7 +98,7 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				owned={facility.addOns}
 				findReason={(addOn) => {
 					const tried = checkAction(farm, addOnAction(index, addOn));
-					return tried.ok ? null : tried.reason;
+					return tried.ok ? null : phraseRefusal(tried.refusal);
 				}}
 				isReconnecting={isReconnecting}
 				onBuy={(addOn) => {

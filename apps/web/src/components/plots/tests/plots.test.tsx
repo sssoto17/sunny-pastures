@@ -54,11 +54,7 @@ describe("PlotPopover", () => {
 		expect(
 			within(dialog).getByRole("button", { name: "Plant corn" }).hasAttribute("disabled"),
 		).toBe(true);
-		expect(
-			within(dialog).getByText(
-				"The crop corn isn't unlocked: it unlocks at Level 3, and you're at Level 1.",
-			),
-		).toBeTruthy();
+		expect(within(dialog).getByText("Unlocks at Level 3.")).toBeTruthy();
 		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
 
 		// The prediction shows at once, before the server answers (MUST-12).
@@ -111,8 +107,11 @@ describe("PlotPopover", () => {
 		expect(within(dialog).getByRole("button", { name: "Plant wheat" })).toBeTruthy();
 		await user.keyboard("{Escape}");
 		expect(screen.getByRole("button", { name: "Plot 2: empty" })).toBeTruthy();
-		// The HUD is the one reader of `lastRefusal` (#600): it shows the reason as a toast.
-		expect(screen.getByRole("alert").textContent).toBe("The server said refused.");
+		// The HUD is the one reader of `lastRefusal` (#600): it shows the reason as a toast. The
+		// prediction still plants, so the farms differ (#1052).
+		expect(screen.getByRole("alert").textContent).toBe(
+			"The farm had changed, so that action was undone.",
+		);
 	});
 
 	it("announces Reconnecting… and disables Plant while a lost connection retries (MUST-12.5)", async () => {
@@ -149,9 +148,7 @@ describe("PlotPopover", () => {
 
 		const plant = within(dialog).getByRole("button", { name: "Plant wheat" });
 		expect(plant.hasAttribute("disabled")).toBe(true);
-		expect(
-			within(dialog).getByText("Planting wheat costs 2 coins, and the farm has 1."),
-		).toBeTruthy();
+		expect(within(dialog).getByText("Needs 1 more coin.")).toBeTruthy();
 		await user.click(plant);
 		expect(harness.fake.sends).toHaveLength(0);
 	});

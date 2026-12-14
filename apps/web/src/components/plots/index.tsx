@@ -8,7 +8,7 @@ import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, focusTargetClass, Popover } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
+import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
 
 /**
  * A plot's status popover (ADR-0010, "tap a lot for a status popover"; MUST-01): an empty plot
@@ -148,7 +148,7 @@ function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptio
 			>
 				Plant {nameGood(id, 2)}
 			</Button>
-			{!tried.ok && <p className="col-span-2 text-sm text-muted">{tried.reason}</p>}
+			{!tried.ok && <p className="col-span-2 text-sm text-muted">{phraseRefusal(tried.refusal)}</p>}
 		</li>
 	);
 }

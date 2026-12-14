@@ -13,6 +13,7 @@ import {
 	type OwnedFacility,
 	type OwnedPen,
 	type Plot,
+	type Refusal,
 } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
@@ -50,8 +51,11 @@ export interface FarmStore {
 	readonly status: "loading" | "ready" | "error";
 	/** Why `status` is `"error"`, as a sentence a player reads; null otherwise. */
 	readonly error: string | null;
-	/** Why the last action was refused or undone, as a sentence a player reads; null otherwise. */
-	readonly lastRefusal: string | null;
+	/**
+	 * Why the last action was refused or undone: a sentence a player reads, or the sim's refusal,
+	 * which `words/` phrases (#1052); null otherwise.
+	 */
+	readonly lastRefusal: string | Refusal | null;
 	/**
 	 * True while the action in flight lost its connection and is retried with the same key; `act`
 	 * refuses meanwhile (MUST-12.5, WONT-07: no play without a connection).
@@ -87,6 +91,7 @@ export interface FarmStoreDeps {
 const reloadMessage = "The game has been updated. Please reload to update.";
 const loadFailedMessage = "Your farm could not be loaded. Please try again.";
 const reconnectingMessage = "The game is reconnecting to the server. Please wait a moment.";
+const serverRefusedMessage = "The farm had changed, so that action was undone.";
 const tickMs = 1000;
 
 export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
@@ -126,13 +131,19 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			return true;
 		};
 
-		/** Drops the pending action with `key`, so the prediction rolls back, and shows why. */
-		const undo = (key: string, reason: string) => {
+		/**
+		 * Drops the pending action with `key`, so the prediction rolls back, and shows why. A null
+		 * `reason` is the server's sim refusing it: the rolled-back prediction says why, if it refuses
+		 * it too (#1052).
+		 */
+		const undo = (key: string, reason: string | null) => {
 			const { confirmed, now } = get();
+			const undone = get().pending.find((entry) => entry.idempotencyKey === key);
 			const pending = withoutAction(get().pending, key);
 			const predicted =
-				confirmed === null ? {} : withPredicted(predict(sim, confirmed, pending, now));
-			set({ pending, ...predicted, lastRefusal: reason });
+				confirmed === null ? null : withPredicted(predict(sim, confirmed, pending, now));
+			const lastRefusal = reason ?? findRefusal(predicted?.predicted ?? null, undone);
+			set({ pending, ...predicted, lastRefusal });
 		};
 
 		/**
@@ -229,9 +240,9 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 				}
 
 				const at = readNow();
-				const result = sim.apply(predicted, action, at);
+				const result = sim.attempt(predicted, action, at);
 				if (!result.ok) {
-					set({ lastRefusal: result.reason });
+					set({ lastRefusal: result.refusal });
 					return;
 				}
 
@@ -335,3 +346,11 @@ const noOrders: readonly OrderSlot[] = [];
 /** The order board's slots; empty before the farm loads. */
 export const selectOrders = (store: FarmStore): readonly OrderSlot[] =>
 	store.predicted?.board ?? noOrders;
+
+/** Why `farm` refuses the undone action, or that the farm had changed if it doesn't (#1052). */
+function findRefusal(farm: FarmState | null, undone: PendingAction | undefined): string | Refusal {
+	if (farm === null || undone === undefined) return serverRefusedMessage;
+
+	const result = sim.attempt(farm, undone.action, farm.time);
+	return result.ok ? serverRefusedMessage : result.refusal;
+}

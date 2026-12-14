@@ -114,15 +114,15 @@ describe("FacilityPopover", () => {
 		expect(
 			within(mill).getByRole("button", { name: "Start chicken feed" }).hasAttribute("disabled"),
 		).toBe(true);
-		expect(within(mill).getByText(/queue is full/)).toBeTruthy();
+		expect(within(mill).getByText("The queue is full.")).toBeTruthy();
 		await user.keyboard("{Escape}");
 
 		const bakery = await openDialog(user, "Bakery");
 		expect(
 			within(bakery).getByRole("button", { name: "Start cookies" }).hasAttribute("disabled"),
 		).toBe(true);
-		expect(within(bakery).getByText(/makes cookies from tier 2/)).toBeTruthy();
-		expect(within(bakery).getByText(/Making bread/)).toBeTruthy();
+		expect(within(bakery).getByText("Needs tier 2.")).toBeTruthy();
+		expect(within(bakery).getByText(/^Needs \d+ wheat from a plot\.$/)).toBeTruthy();
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
@@ -218,12 +218,12 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 	});
 
 	it.each([
-		{ why: "coins fall short", xp: 100, coins: 40, reason: /costs 100 coins, and the farm has 40/ },
+		{ why: "coins fall short", xp: 100, coins: 40, reason: "Needs 60 more coins." },
 		{
 			why: "the Level is too low",
 			xp: 30,
 			coins: 500,
-			reason: /unlocks at Level 4, and you're at Level 3/,
+			reason: "Unlocks at Level 4.",
 		},
 	])("disables Buy with the sim's reason when $why", async ({ xp, coins, reason }) => {
 		const user = await renderFarm({ xp, coins, facilities: [owned(1), owned(1)] });
@@ -267,12 +267,12 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 	});
 
 	it.each([
-		{ why: "coins fall short", xp: 100, coins: 30, reason: /costs 80 coins, and the farm has 30/ },
+		{ why: "coins fall short", xp: 100, coins: 30, reason: "Needs 50 more coins." },
 		{
 			why: "the Level is too low",
 			xp: 60,
 			coins: 500,
-			reason: /unlocks at Level 5, and you're at Level 4/,
+			reason: "Unlocks at Level 5.",
 		},
 	])("disables Buy the Loop with the sim's reason when $why", async ({ xp, coins, reason }) => {
 		const user = await renderFarm({ xp, coins });
