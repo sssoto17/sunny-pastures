@@ -300,10 +300,9 @@ describe("PlotField", () => {
 		expect(statuses()).toEqual(["empty", "empty", "empty", "empty", "empty", "empty"]);
 		expect(sentActions()).toEqual([{ type: "harvest", plot: 0 }]);
 		// The last plot passed rises as its picture and "+n" (#1140).
-		expect(readPlotRise(2)).toEqual({
-			words: expect.stringMatching(/^\+\d+$/),
-			pictures: ["wheat"],
-		});
+		const rise = readPlotRise(2);
+		expect(rise?.words).toMatch(/^\+\d+$/);
+		expect(rise?.pictures).toEqual(["wheat"]);
 	});
 
 	it("stops a swipe at the first plot that doesn't fit the silo", async () => {
