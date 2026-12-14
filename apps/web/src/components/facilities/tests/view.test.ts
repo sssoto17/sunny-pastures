@@ -67,13 +67,21 @@ describe("listSlots", () => {
 			["done", "Bread, done"],
 			["running", "Bread, running, 1 min left"],
 		]);
+		expect(listSlots(bake, bakery, start).map(({ caption }) => caption)).toEqual([
+			"Ready",
+			"1 min",
+		]);
 		expect(listSlots(owned([]), bakery, start).map(({ state }) => state)).toEqual(["free", "free"]);
 	});
 
 	it("marks a job behind a running one as waiting", () => {
 		const bake = owned([running("bread", start + 60_000), running("bread", start + 360_000)]);
 
-		expect(listSlots(bake, bakery, start)[1]).toMatchObject({ state: "waiting", progress: 0 });
+		expect(listSlots(bake, bakery, start)[1]).toMatchObject({
+			state: "waiting",
+			progress: 0,
+			caption: "Next",
+		});
 	});
 });
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import { currentContent, type Action, type Refusal } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
@@ -62,9 +64,10 @@ function FacilityBody({
 	onRefused,
 }: Omit<FacilityDialogProps, "isOpen" | "onOpenChange">) {
 	const facility = useFarm(selectFacility(index));
-	const { farm, now, isReconnecting, act } = useFarmPlay();
+	const { farm, isReconnecting, act } = useFarmPlay();
 	const storage = useFarm(selectStorage);
 	const level = useFarm(selectLevel) ?? 1;
+	const recipes = useRef<HTMLUListElement>(null);
 	if (facility === null || farm === null || storage === null) return null;
 
 	const handleAct = (action: Action) => {
@@ -74,13 +77,20 @@ function FacilityBody({
 	const tierBought = checkAction(farm, tierAction);
 	return (
 		<>
-			{/* Finished jobs wait in a token over the facility on the map, which one tap collects
-			    (#1054), so the queue only reads. */}
-			<h3 className="text-lg">Queue</h3>
-			<FacilityQueue facility={facility} index={index} now={now} />
+			{/* On a phone only: on a desktop the hover has the queue (the prototype, admin 14 Dec 2026). */}
+			<div className="sm:hidden">
+				<FacilityQueue
+					index={index}
+					hasCaptions
+					onAdd={() => {
+						// The recipes are right below: the first tile takes focus.
+						recipes.current?.querySelector("button")?.focus();
+					}}
+				/>
+			</div>
 			<h3 className="text-lg">Recipes</h3>
 			{/* Three across, each row as tall as its tallest card, so the cards line up (#1055). */}
-			<ul aria-label="Recipes" className="-mt-2 grid auto-rows-fr grid-cols-3 gap-2">
+			<ul ref={recipes} aria-label="Recipes" className="-mt-2 grid auto-rows-fr grid-cols-3 gap-2">
 				{listRecipeCards(farm, storage, index, level).map((card) => (
 					<li key={card.recipe}>
 						<RecipeTile

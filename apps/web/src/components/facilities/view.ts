@@ -68,6 +68,8 @@ export interface QueueSlot {
 	readonly label: string;
 	/** The running job's progress for its ring; 0 for any other slot. */
 	readonly progress: number;
+	/** The panel's word under the disc: "Add", the time left, "Next" or "Ready". */
+	readonly caption: string;
 }
 
 /** The facility's slots at its tier now (MUST-03.5), a free one for each slot with no job. */
@@ -75,22 +77,33 @@ export function listSlots(facility: OwnedFacility, index: number, now: number): 
 	const slots = findTierStats(index, facility.tier)?.slots ?? facility.jobs.length;
 	return Array.from({ length: Math.max(slots, facility.jobs.length) }, (_, slot) => {
 		const job = facility.jobs[slot];
-		if (job === undefined) return { state: "free", good: null, label: "Free slot", progress: 0 };
+		if (job === undefined) {
+			return { state: "free", good: null, label: "Free slot", progress: 0, caption: "Add" };
+		}
 
 		const good = findOutput(index, job.recipe);
 		const name = capitalise(nameGood(good, 2));
-		if (job.status === "done") return { state: "done", good, label: `${name}, done`, progress: 0 };
+		if (job.status === "done") {
+			return { state: "done", good, label: `${name}, done`, progress: 0, caption: "Ready" };
+		}
 
 		// A job starts when the one before it ends, so a running job behind another one waits.
 		const isWaiting = facility.jobs[slot - 1]?.status === "running";
-		const left = `${formatTimeLeft(job.readyAt - now)} left`;
+		const time = formatTimeLeft(job.readyAt - now);
 		return isWaiting
-			? { state: "waiting", good, label: `${name}, waiting, ${left}`, progress: 0 }
+			? {
+					state: "waiting",
+					good,
+					label: `${name}, waiting, ${time} left`,
+					progress: 0,
+					caption: "Next",
+				}
 			: {
 					state: "running",
 					good,
-					label: `${name}, running, ${left}`,
+					label: `${name}, running, ${time} left`,
 					progress: findProgress(facility, index, job, now),
+					caption: time,
 				};
 	});
 }

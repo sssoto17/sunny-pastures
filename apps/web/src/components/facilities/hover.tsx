@@ -1,11 +1,11 @@
 import { currentContent } from "@sunny-pastures/sim";
 
-import { selectFacility, selectStorage } from "@/client/store";
-import { useFarm, useFarmPlay } from "@/client/store/context";
-import { GoodPicture, HoverCard, LoopPill, RingBadge, SlotDisc } from "@/components/ui";
-import { capitalise, nameGood } from "@/components/words";
+import { selectFacility } from "@/client/store";
+import { useFarm } from "@/client/store/context";
+import { GoodPicture, HoverCard, RingBadge } from "@/components/ui";
 
-import { findHead, findLoopCard, listSlots } from "./view";
+import { FacilityQueue } from "./queue";
+import { findHead } from "./view";
 
 export interface FacilityHoverProps {
 	/** The facility's index, in content order. */
@@ -46,50 +46,8 @@ export function FacilityHover({ index, label, body, onAdd, ...handlers }: Facili
 			{...handlers}
 		>
 			{body === "queue" && (
-				<QueueOrLoop index={index} {...(onAdd === undefined ? {} : { onAdd })} />
+				<FacilityQueue index={index} {...(onAdd === undefined ? {} : { onAdd })} />
 			)}
 		</HoverCard>
-	);
-}
-
-/** The queue's discs, or the Loop's card while the Loop is on. */
-function QueueOrLoop({ index, onAdd }: Pick<FacilityHoverProps, "index" | "onAdd">) {
-	const { farm, now } = useFarmPlay();
-	const storage = useFarm(selectStorage);
-	const facility = farm?.facilities[index] ?? null;
-	if (farm === null || storage === null || facility === null) return null;
-
-	const loop = findLoopCard(farm, storage, index);
-	if (loop !== null) {
-		return (
-			<LoopPill
-				label={`${loop.name}, looped${loop.isStopped ? ", stopped" : ""}`}
-				picture={<GoodPicture id={loop.good} size="xs" />}
-				isStopped={loop.isStopped}
-				needs={loop.needs.map((need) => ({
-					id: need.good,
-					label: `${capitalise(nameGood(need.good, 2))}: ${String(need.have)} of ${String(need.amount)}`,
-					picture: <GoodPicture id={need.good} size="xs" />,
-					have: need.have,
-					amount: need.amount,
-				}))}
-			/>
-		);
-	}
-
-	return (
-		<ol aria-label="Queue" className="flex gap-3">
-			{listSlots(facility, index, now).map((slot, at) => (
-				<li key={at}>
-					<SlotDisc
-						label={slot.state === "free" ? "Free slot: add a recipe" : slot.label}
-						state={slot.state}
-						progress={slot.progress}
-						{...(slot.good === null ? {} : { picture: <GoodPicture id={slot.good} size="xs" /> })}
-						{...(onAdd === undefined ? {} : { onAdd })}
-					/>
-				</li>
-			))}
-		</ol>
 	);
 }
