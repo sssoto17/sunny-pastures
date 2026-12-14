@@ -12,7 +12,7 @@ import { checkOrderGoods, checkOrderSlots, checkOrderXp, checkRefillDelays } fro
 import { checkPens } from "./pens.js";
 import { checkCrops, checkGoodsUsed, checkRoutes, checkSliceRecipes } from "./production.js";
 import { checkPlotPrices, checkThresholds, checkWheat } from "./progression.js";
-import { checkOrderFits, checkStartBarn } from "./storage.js";
+import { checkOrderFits, checkStartBarn, checkStorageSteps } from "./storage.js";
 import { checkTiers, checkTierTimes } from "./tiers.js";
 import { checkUnlockOrder } from "./unlockOrder.js";
 
@@ -21,9 +21,9 @@ export interface Content {
 	/** A new farm (spec decision 5). */
 	readonly start: { readonly coins: number; readonly plots: number };
 	/** The silo holds at most `capacity` crops in all (MUST-06.4). */
-	readonly silo: { readonly capacity: number };
+	readonly silo: Store;
 	/** The barn holds at most `capacity` goods in all: every good that isn't a crop (MUST-06.4). */
-	readonly barn: { readonly capacity: number };
+	readonly barn: Store;
 	/** Crops by good id. */
 	readonly crops: Readonly<Record<string, Crop>>;
 	/**
@@ -85,6 +85,8 @@ export interface LevelRow {
 	 * has no pen upgrades: a missing switch means the old behaviour (ADR-0006, section 8).
 	 */
 	readonly penUpgrades?: readonly PenUpgradeStep[];
+	/** Storage upgrade steps it unlocks for buying (MUST-05.5, 06.4); absent before version 3. */
+	readonly storageUpgrades?: readonly StorageUpgradeStep[];
 	/**
 	 * Whole seconds an order slot waits at this Level before it refills, after a delivery and after a
 	 * discard (MUST-04.5, MUST-10.4); createSim converts them to ms once (D7).
@@ -101,6 +103,26 @@ export interface FacilityTier {
 	readonly facility: string;
 	/** From 2: tier 1 comes with the facility. */
 	readonly tier: number;
+}
+
+/** A store's capacity at the start, and its upgrade steps (MUST-06.4). */
+export interface Store {
+	readonly capacity: number;
+	/**
+	 * Each step's price and the capacity after it, rising from `capacity`, bought in order once a
+	 * Level unlocks it (#866). Absent in rules versions 1 and 2, which have none (ADR-0006, section 8).
+	 */
+	readonly upgrades?: readonly { readonly price: number; readonly capacity: number }[];
+}
+
+/** The two stores (MUST-06.4): crops go to the silo, every other good to the barn. */
+export type StoreId = "silo" | "barn";
+
+/** One step of one store's upgrades, as the Level table names it. */
+export interface StorageUpgradeStep {
+	readonly store: StoreId;
+	/** From 1: the store's first step is 1, and each is bought after the one before. */
+	readonly step: number;
 }
 
 /** One step of one pen's upgrades, as the Level table names it. */
@@ -245,6 +267,7 @@ export type ContentRule =
 	| "penSize"
 	| "penGoods"
 	| "penUpgradeOrder"
+	| "storageSize"
 	| "animals"
 	| "startBarn"
 	| "orderFits"
@@ -290,6 +313,7 @@ const contentChecks: readonly ((content: Content) => readonly ContentFailure[])[
 	checkPens,
 	checkStartBarn,
 	checkOrderFits,
+	checkStorageSteps,
 	checkThresholds,
 	checkWheat,
 	checkPlotPrices,
@@ -586,6 +610,10 @@ export const v2Content = {
 } as const satisfies Content;
 
 const [v2Level1, v2Level2, v2Level3, v2Level4, v2Level5] = v2Content.levels;
+const storageSteps = [
+	{ price: 60, capacity: 75 },
+	{ price: 150, capacity: 100 },
+] as const;
 const [v2FeedMill, v2Bakery, v2Dairy] = v2Content.facilities;
 
 /**
@@ -595,6 +623,8 @@ const [v2FeedMill, v2Bakery, v2Dairy] = v2Content.facilities;
  * factory's proposal for the admin): strawberries unlock at Level 4, so they grow before bakery
  * tier 3 makes the cake at Level 5 (R14), and the cake takes a crop, an animal good and a dairy
  * good (MUST-03.6). Levels 4 and 5 give two order slots each, so the board reaches MUST-04.1's 9.
+ * Storage upgrades (#866, the same): each store to 75 and then 100, the barn at Levels 2 and 4,
+ * when the pens and the dairy fill it, the silo at Levels 3 and 5, with corn and strawberries.
  */
 export const v3Content = {
 	...v2Content,
@@ -609,12 +639,19 @@ export const v3Content = {
 			xp: 3,
 		},
 	},
+	silo: { ...v2Content.silo, upgrades: storageSteps },
+	barn: { ...v2Content.barn, upgrades: storageSteps },
 	levels: [
 		v2Level1,
-		v2Level2,
-		v2Level3,
-		{ ...v2Level4, crops: ["strawberries"], orderSlots: 2 },
-		{ ...v2Level5, orderSlots: 2 },
+		{ ...v2Level2, storageUpgrades: [{ store: "barn", step: 1 }] },
+		{ ...v2Level3, storageUpgrades: [{ store: "silo", step: 1 }] },
+		{
+			...v2Level4,
+			crops: ["strawberries"],
+			orderSlots: 2,
+			storageUpgrades: [{ store: "barn", step: 2 }],
+		},
+		{ ...v2Level5, orderSlots: 2, storageUpgrades: [{ store: "silo", step: 2 }] },
 	],
 	facilities: [
 		v2FeedMill,
