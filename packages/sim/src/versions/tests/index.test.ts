@@ -72,7 +72,7 @@ describe("registry", () => {
 			facilities: [
 				{ ...looping, addOns: { loop: true, collector: false } },
 				{ ...looping, lastRecipe: null, addOns: { loop: true, collector: true } },
-				null,
+				{ ...looping, lastRecipe: "cream", addOns: { loop: false, collector: true } },
 			],
 		};
 
@@ -89,8 +89,30 @@ describe("registry", () => {
 				addOns: { loop: true, collector: true },
 				enabled: { loop: true, collector: true },
 			},
-			null,
+			{
+				...looping,
+				lastRecipe: "cream",
+				addOns: { loop: false, collector: true },
+				enabled: { loop: false, collector: true },
+			},
 		]);
+		// A Loop not bought has nothing to loop: a later purchase picks from the recipe started last.
+		expect(switchAddOnsOn(v4Content)(saved).facilities[2]).not.toHaveProperty("loopRecipe");
+	});
+
+	it("migrates a farm with no add-ons to both switches off and no Loop recipe (#1144)", () => {
+		const farm = createSim(v3Content).newFarm(farmId);
+		const plain = {
+			tier: 1,
+			jobs: [],
+			lastRecipe: "bread",
+			addOns: { loop: false, collector: false },
+		};
+		const saved: FarmState = { ...farm, facilities: [null, plain, null] };
+
+		const [, bakery] = switchAddOnsOn(v4Content)(saved).facilities;
+		expect(bakery).toEqual({ ...plain, enabled: { loop: false, collector: false } });
+		expect(bakery).not.toHaveProperty("loopRecipe");
 	});
 
 	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese and the chicken pen's upgrades added (#862)", () => {
