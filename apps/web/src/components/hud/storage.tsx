@@ -1,8 +1,11 @@
+import type { Ref } from "react";
+
 import { Sprite } from "@/client/sprites";
 import type { FarmStorage } from "@/client/store";
 import {
 	GoodPicture,
 	Meter,
+	RisingWords,
 	TabbedDialog,
 	TileButton,
 	useOpenState,
@@ -27,6 +30,16 @@ export interface StorageProps {
 	readonly storage: FarmStorage;
 	/** Shared with the map's barn, which opens the same dialog (#950); the button's own if left out. */
 	readonly open?: OpenState;
+	/** The tile's element, where collected goods fly to (#1054). */
+	readonly tileRef?: Ref<HTMLButtonElement>;
+	/** Goods that landed on the tile: each landing bumps it and shows its words ("+3 bread"). */
+	readonly landed?: Landed;
+}
+
+/** How many times goods have landed on Storage, and what the last landing brought. */
+export interface Landed {
+	readonly count: number;
+	readonly words: string;
 }
 
 /**
@@ -35,7 +48,7 @@ export interface StorageProps {
  * store's level and upgrade button go with #866. Pattern: a modal over the map, as the order board
  * is, since the player reads it rather than acting on the farm behind it.
  */
-export function StorageButton({ storage, open }: StorageProps) {
+export function StorageButton({ storage, open, tileRef, landed }: StorageProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
 
 	function handleOpen() {
@@ -44,11 +57,21 @@ export function StorageButton({ storage, open }: StorageProps) {
 
 	return (
 		<>
-			<TileButton
-				label="Storage"
-				icon={<Sprite id="barn" alt="" className="size-11" />}
-				onPress={handleOpen}
-			/>
+			<span className="relative">
+				<TileButton
+					label="Storage"
+					icon={<Sprite id="barn" alt="" className="size-11" />}
+					onPress={handleOpen}
+					bump={landed?.count ?? 0}
+					{...(tileRef === undefined ? {} : { ref: tileRef })}
+				/>
+				{landed !== undefined && landed.count > 0 && (
+					// Under the tile, clear of the screen's top edge (#1054).
+					<span className="absolute top-full left-1/2 -translate-x-1/2">
+						<RisingWords key={landed.count}>{landed.words}</RisingWords>
+					</span>
+				)}
+			</span>
 			<TabbedDialog
 				title="Storage"
 				tabsLabel="Stores"

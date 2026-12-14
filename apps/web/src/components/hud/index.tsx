@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { selectCoins, selectLevelProgress, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
@@ -8,7 +8,9 @@ import type { OpenState } from "@/components/ui";
 
 import { CoinMeter, LevelMeter } from "./meters";
 import { useRefusalToasts } from "./refusals";
-import { StorageButton } from "./storage";
+import { StorageButton, type Landed } from "./storage";
+
+export type { Landed } from "./storage";
 
 /**
  * The HUD (ADR-0010; #600): the farm's coins, its Level with the XP toward the next one, and its
@@ -29,9 +31,13 @@ export interface HudProps {
 	readonly notice?: ReactNode;
 	/** The storage dialog's open state, shared with the map's barn (#950). */
 	readonly storageOpen?: OpenState;
+	/** The Storage tile's element, where the map's collected goods fly to (#1054). */
+	readonly storageRef?: Ref<HTMLButtonElement>;
+	/** Goods landed on Storage: each landing bumps the tile and shows its words (#1054). */
+	readonly landed?: Landed;
 }
 
-export function Hud({ actions, notice, storageOpen }: HudProps) {
+export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const storage = useFarm(selectStorage);
@@ -77,7 +83,12 @@ export function Hud({ actions, notice, storageOpen }: HudProps) {
 					</div>
 					<div className="pointer-events-auto col-start-2 row-start-2 flex gap-2 justify-self-end">
 						{actions}
-						<StorageButton storage={storage} {...(storageOpen ? { open: storageOpen } : {})} />
+						<StorageButton
+							storage={storage}
+							{...(storageOpen ? { open: storageOpen } : {})}
+							{...(storageRef === undefined ? {} : { tileRef: storageRef })}
+							{...(landed === undefined ? {} : { landed })}
+						/>
 					</div>
 				</div>
 			</div>
