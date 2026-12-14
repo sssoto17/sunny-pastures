@@ -63,7 +63,7 @@ describe("T7: action spam on one farm", () => {
 
 			// Nothing committed: the farm reads as the 10th action left it, at seq 16.
 			const loaded = await loadFarm(player);
-			expect(loaded.body).toStrictEqual({ farm: readFarm(tenth?.body) });
+			expect(readFarm(loaded.body)).toStrictEqual(readFarm(tenth?.body));
 			expect(loaded.body).toMatchObject({ farm: { seq: plots.length + limit } });
 
 			// A limit, not a ban: after Retry-After, the client's resend with the same key commits.
