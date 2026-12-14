@@ -429,6 +429,14 @@ because the danger red is 3.6:1 on the grass, under AA for small text; it is 6.2
 review; a decision for the admin, who chose no card). Decoration: the caller announces the same
 words in a live region.
 
+### Flight and CoinFountain
+
+Pieces crossing the screen (#1054). A Flight arcs each piece from the map to the Storage tile on a
+high arc, shrinking to 55%, for the Fly duration (650 ms), 110 ms apart. A CoinFountain springs 12
+coins out of a button that fall back with gravity in 850 ms. Both sit in a portal over the HUD and
+are hidden from assistive tech. The Storage tile (a TileButton's `bump`) and the coin meter (a
+Tally's `bumpKey`) bump to 112% when goods land or a number passes.
+
 ### Tray
 
 A small linen tray of IconButtons, raised, in the bottom right corner of its parent, clear of the

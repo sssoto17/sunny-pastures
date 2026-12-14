@@ -128,7 +128,12 @@
 /* The map's goods and coins (#1054, admin 14 Dec 2026): motion always on (BASE-03), so these run
    under `prefers-reduced-motion: reduce` too. The atoms in components/ui apply them with their
    timings (`animate-[goods-wave_6s_…]`), from the decision: the wave hops 7 px for 520 ms of every
-   6 s; the token pops in 220 ms; "Barn full!" rises in 600 ms and is gone by 2.5 s. */
+   6 s; the token pops in 220 ms; "Barn full!" rises in 600 ms and is gone by 2.5 s; the coin
+   fountain falls in 850 ms; each piece of goods flies for `--duration-fly`. A flying piece's outer
+   element moves across and its inner one up and down on a high arc, shrinking to 55%; the
+   `--fly-x`, `--fly-y` and `--fly-peak` they read are set inline per piece. `fly-across` also
+   centres the piece on its point (the -50%s), since a `translate` utility beside it would be
+   overridden from the first frame by the keyframes' `both` fill (#1097 review). */
 @keyframes goods-wave {
 	0%,
 	8.667%,
@@ -157,6 +162,12 @@
 	40%,
 	80% {
 		translate: 4px 0;
+	}
+}
+
+@keyframes piece-bump {
+	40% {
+		scale: 1.12;
 	}
 }
 
@@ -193,6 +204,50 @@
 	100% {
 		opacity: 0;
 		translate: 0 0;
+	}
+}
+
+@keyframes fly-across {
+	from {
+		translate: -50% -50%;
+	}
+	to {
+		translate: calc(-50% + var(--fly-x)) -50%;
+	}
+}
+
+@keyframes fly-arc {
+	0% {
+		translate: 0 0;
+		scale: 1;
+		animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+	}
+	40% {
+		translate: 0 var(--fly-peak);
+		animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+	}
+	100% {
+		translate: 0 var(--fly-y);
+		scale: 0.55;
+	}
+}
+
+@keyframes fountain-arc {
+	0% {
+		translate: 0 0;
+		opacity: 1;
+		animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+	}
+	45% {
+		translate: 0 var(--fly-peak);
+		animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+	}
+	85% {
+		opacity: 1;
+	}
+	100% {
+		translate: 0 var(--fly-y);
+		opacity: 0;
 	}
 }
 

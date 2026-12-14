@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { GoodsToken, RisingWords } from "../index";
+import { CoinFountain, Flight, GoodsToken, RisingWords, Tally, TileButton } from "../index";
 
 // The map's goods and coins (#1054): the atoms that move. jsdom runs no CSS animation, so these
-// read the classes and custom properties the keyframes use.
+// read the classes and custom properties the keyframes use, and the timers that end each effect.
 
 describe("GoodsToken", () => {
 	it("is a button named in words, fanning at most three pictures with ×n beside them", async () => {
@@ -78,5 +78,90 @@ describe("RisingWords", () => {
 		expect(words.className).toContain("words-rise-slow");
 		// On a linen plate, since the danger red is under AA on the grass.
 		expect(words.className).toContain("bg-card");
+	});
+});
+
+describe("Flight", () => {
+	it("flies each piece from one point to the other, 110 ms apart, and lands after the last", () => {
+		vi.useFakeTimers();
+		try {
+			const onLand = vi.fn();
+			render(
+				<Flight
+					from={{ x: 100, y: 300 }}
+					to={{ x: 400, y: 40 }}
+					pieces={[<i key="a" />, <i key="b" />, <i key="c" />]}
+					onLand={onLand}
+				/>,
+			);
+
+			const pieces = [...document.querySelectorAll<HTMLElement>("[data-flight] > span")];
+			expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "110ms", "220ms"]);
+			// Centred on its point by `fly-across` itself: a translate utility would lose to the keyframes.
+			expect(pieces.every((piece) => !/(^|\s)-?translate-/.test(piece.className))).toBe(true);
+			expect(pieces[0]?.style.getPropertyValue("--fly-x")).toBe("300px");
+			expect(pieces[0]?.firstElementChild?.getAttribute("style")).toContain("--fly-y: -260px");
+
+			// 650 ms for the last piece, which leaves 220 ms after the first.
+			act(() => {
+				vi.advanceTimersByTime(869);
+			});
+			expect(onLand).not.toHaveBeenCalled();
+			act(() => {
+				vi.advanceTimersByTime(1);
+			});
+			expect(onLand).toHaveBeenCalledOnce();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
+
+describe("CoinFountain", () => {
+	it("springs 12 coins and is done after 850 ms", () => {
+		vi.useFakeTimers();
+		try {
+			const onDone = vi.fn();
+			render(<CoinFountain at={{ x: 50, y: 50 }} onDone={onDone} />);
+
+			expect(document.querySelectorAll("[data-fountain] svg")).toHaveLength(12);
+			const coins = [...document.querySelectorAll<HTMLElement>("[data-fountain] > span")];
+			expect(coins.every((coin) => coin.className.includes("fly-across"))).toBe(true);
+			expect(coins.every((coin) => !/(^|\s)-?translate-/.test(coin.className))).toBe(true);
+			act(() => {
+				vi.advanceTimersByTime(850);
+			});
+			expect(onDone).toHaveBeenCalledOnce();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
+
+describe("bumps", () => {
+	it("bumps a Tally's pill and a TileButton's tile when asked", () => {
+		render(
+			<>
+				<Tally label="18 coins" value="18" icon={null} bumpKey="18" />
+				<TileButton label="Storage" icon={null} bump={1} />
+			</>,
+		);
+
+		expect(screen.getByText("18 coins").parentElement?.className).toContain("piece-bump");
+		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
+		expect(tile?.className).toContain("piece-bump");
+	});
+
+	it("leaves them still otherwise", () => {
+		render(
+			<>
+				<Tally label="18 coins" value="18" icon={null} />
+				<TileButton label="Storage" icon={null} />
+			</>,
+		);
+
+		expect(screen.getByText("18 coins").parentElement?.className).not.toContain("piece-bump");
+		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
+		expect(tile?.className).not.toContain("piece-bump");
 	});
 });
