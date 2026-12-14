@@ -203,7 +203,7 @@ gate", decision 2; appendix A3).
 | Requirement | What is checked |
 |---|---|
 | BASE-01 | The UI is in English. |
-| BASE-03 | The WCAG 2.2 AA criteria axe can't see (it covers roughly a third) on the interface: keyboard order, focus visible, meaningful labels, target size. On the map scene: ambient animation stills under `prefers-reduced-motion`, attention cues rest after a few pulses, pan and zoom work by keys and buttons (ADR-0010, section 2). |
+| BASE-03 | The WCAG 2.2 AA criteria axe can't see (it covers roughly a third) on the interface: keyboard order, focus visible, meaningful labels, target size. On the map scene: its animation runs for every player (no reduced-motion version, admin 14 Dec 2026, #1054), what it shows is also in words (names and announcements), pan and zoom work by keys and buttons (ADR-0010, section 2). |
 | Migrations: expand/contract (#64 decision 6) | Every new migration works with the previous release's code: a release only adds (tables, nullable or defaulted columns, indexes, grants), and a drop or a rename takes two releases, the first stopping the code's use of it and the second removing it. That keeps the old code safe on a schema migrated ahead of it (staging's `db push` runs beside Vercel's deploy of `main`) or part way (a failed `db push` keeps the files before the failing one), and keeps Vercel's Instant Rollback safe. A mechanical check follows if a miss happens twice (`AGENTS.md`, "Rules"). |
 
 ## Stages
@@ -482,7 +482,6 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| E33 | config-loosened | .prettierignore | #848: Prettier skips Impeccable's local hook cache (`.impeccable/hook.cache.json`) and critique snapshots (`.impeccable/critique/`), because it reads neither `.git/info/exclude` nor a nested `.gitignore`. #892 retires these two entries. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 

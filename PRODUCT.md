@@ -81,5 +81,6 @@ not a pop-up: attention cues on the map show what is ready.
 
 ADR-0010, section 2: WCAG 2.2 AA for the interface (the HUD, buttons, popovers, dialogs, the order
 board and all text). The map scene follows the Game Accessibility Guidelines' basic tier: no time
-pressure, alternative inputs for pan and zoom, and no information by colour alone. Ambient map
-animation runs by default and is stilled under `prefers-reduced-motion`. No orientation lock.
+pressure, alternative inputs for pan and zoom, and no information by colour alone. The map's
+animation runs for every player, under `prefers-reduced-motion` too (admin, 14 Dec 2026, #1054), and
+what it shows is also in words. No orientation lock.

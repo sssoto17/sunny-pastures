@@ -89,6 +89,8 @@
 	--duration-fast: 150ms;
 	--duration-base: 240ms;
 	--duration-slow: 400ms;
+	/* Goods flying from the map to the Storage tile (admin, 14 Dec 2026; #1054). */
+	--duration-fly: 650ms;
 	--duration-cue: 1600ms;
 	--duration-ambient: 2400ms;
 
@@ -120,6 +122,77 @@
 @keyframes ambient-bob {
 	50% {
 		translate: 0 -3px;
+	}
+}
+
+/* The map's goods and coins (#1054, admin 14 Dec 2026): motion always on (BASE-03), so these run
+   under `prefers-reduced-motion: reduce` too. The atoms in components/ui apply them with their
+   timings (`animate-[goods-wave_6s_…]`), from the decision: the wave hops 7 px for 520 ms of every
+   6 s; the token pops in 220 ms; "Barn full!" rises in 600 ms and is gone by 2.5 s. */
+@keyframes goods-wave {
+	0%,
+	8.667%,
+	100% {
+		translate: 0 0;
+	}
+	4.333% {
+		translate: 0 -7px;
+	}
+}
+
+@keyframes token-pop {
+	45% {
+		scale: 1.12;
+	}
+	100% {
+		scale: 0;
+	}
+}
+
+@keyframes token-shake {
+	20%,
+	60% {
+		translate: -4px 0;
+	}
+	40%,
+	80% {
+		translate: 4px 0;
+	}
+}
+
+@keyframes words-rise {
+	0% {
+		opacity: 0;
+		translate: 0 4px;
+	}
+	20% {
+		opacity: 1;
+	}
+	75% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		translate: 0 -24px;
+	}
+}
+
+@keyframes words-rise-slow {
+	0% {
+		opacity: 0;
+		translate: 0 12px;
+	}
+	24% {
+		opacity: 1;
+		translate: 0 0;
+	}
+	80% {
+		opacity: 1;
+		translate: 0 0;
+	}
+	100% {
+		opacity: 0;
+		translate: 0 0;
 	}
 }
 

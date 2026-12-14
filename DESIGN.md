@@ -99,7 +99,8 @@ every surface.
 - One warm accent (barn red) for the next action; everything else is earth and grain.
 - Rounded type and soft, rounded pieces, like a board game's cards and tokens.
 - Warm, soft shadows with a 1 px edge; no hard or coloured halos.
-- Slow motion that never loops for a player who prefers reduced motion.
+- Slow motion; the map's own motion plays for every player, the interface's rests under reduced
+  motion.
 
 ## Colors
 
@@ -411,6 +412,23 @@ A count on a HUD pill (#907): its picture (the drawn coin) stands bare on the pi
 soft warm drop shadow, and the count is shown in Fredoka on the pill. Its words ("1,234 coins") are
 for assistive tech. It shares the Level meter's pill.
 
+### GoodsToken
+
+Finished goods waiting on the map (#1054): a linen pill, raised, with up to three of the pieces'
+sprites fanned in it, each leaning a little, and "×n" in Fredoka beside them from 2 on. Its tap area
+is at least 44 × 44 px at every map zoom: it grows back by `max(1, 1 / --map-zoom)`. Every 6 s its
+sprites hop 7 px in turn (520 ms each, 90 ms apart). A collect pops it (to 112%, then to nothing,
+220 ms); a refused tap shakes it. Its name says what a tap does ("Collect 3 bread from the bakery").
+
+### RisingWords
+
+A short line rising off the board (#1054): bold Nunito in the small size. Plain ("+3 bread", "+18")
+in ink with no card, rising and fading in 1.2 s; danger ("Barn full!", with the alert icon) in the
+danger red on a small linen plate, rising slowly (600 ms) and gone by 2.5 s. The plate is there
+because the danger red is 3.6:1 on the grass, under AA for small text; it is 6.2:1 on card (#1069
+review; a decision for the admin, who chose no card). Decoration: the caller announces the same
+words in a live region.
+
 ### Tray
 
 A small linen tray of IconButtons, raised, in the bottom right corner of its parent, clear of the
@@ -441,7 +459,8 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Instant** (80 ms): press feedback.
 - **Fast** (150 ms): hover, colour and focus changes.
 - **Base** (240 ms): a popover or panel coming in.
-- **Slow** (400 ms): dialogs, and goods flying to storage.
+- **Slow** (400 ms): dialogs.
+- **Fly** (650 ms): each piece of goods arcing from the map to the Storage tile (#1054).
 - **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`). An attention
   Badge pulses three cycles of it, then rests.
 - **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).
@@ -451,10 +470,12 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 
 ### Named Rules
 
-**The Still Stall Rule.** The cue and ambient loops run only under
-`prefers-reduced-motion: no-preference`. Under `reduce` they never start, and the element rests in
-its static state. Colour and opacity transitions stay; movement and scaling in a primitive are
-turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
+**The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
+BASE-03): the goods' wave loops while goods wait, and the collect flight, the "Barn full!" line, the
+coin fountain and the count-up play under `prefers-reduced-motion: reduce` too, with what they show
+also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the movement and
+scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in that
+primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 
@@ -471,6 +492,7 @@ turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms
 
 - **Don't** use `edge` or a scene colour as text, or as a component's only boundary.
 - **Don't** put a second barn-red element on a screen that already has one.
-- **Don't** start a loop without `animate-cue` or `animate-ambient`, which respect reduced motion.
+- **Don't** start an interface loop without `animate-cue` or `animate-ambient`, which respect
+  reduced motion; the map's own motion (the goods' wave) runs for every player (#1054).
 - **Don't** use grey or coloured shadows, or a zero-offset glow.
 - **Don't** use all-caps for emphasis.
