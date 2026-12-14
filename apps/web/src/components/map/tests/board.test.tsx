@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { clientSim as sim } from "@/client/sim";
@@ -7,6 +7,7 @@ import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize } from "../lots";
 import { findWorld } from "../world";
+import { renderMapWithHud } from "./hud";
 
 // The ground under the lots (#950): it took the drawn board's place, so its tests took this file's.
 
@@ -14,7 +15,11 @@ const farm = sim.newFarm("farm-board");
 
 function renderGround(): HTMLElement {
 	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} />, createHeldStore(farm));
-	const content = screen.getByRole("group", { name: "Farm map" }).firstElementChild;
+	return findGround(screen.getByRole("group", { name: "Farm map" }));
+}
+
+function findGround(map: HTMLElement): HTMLElement {
+	const content = map.firstElementChild;
 	const ground = content?.firstElementChild;
 	if (!(ground instanceof HTMLElement)) throw new Error("The map has no ground under its lots.");
 
@@ -43,14 +48,11 @@ describe("the map's ground", () => {
 	});
 
 	it("reaches past the world's top edge by the HUD's box, so no plain band shows behind it (#1038)", () => {
-		const ground = renderGround();
+		const { map, publish } = renderMapWithHud(farm);
 		const world = findWorld(lots);
-		const map = screen.getByRole("group", { name: "Farm map" });
 
-		act(() => {
-			map.style.setProperty("--hud-inset-top", "200px");
-			window.dispatchEvent(new Event("hudinset"));
-		});
+		publish({ top: 200, left: 0 });
+		const ground = findGround(map);
 
 		expect(Number.parseFloat(ground.style.top)).toBeLessThanOrEqual(world.y - 200);
 	});

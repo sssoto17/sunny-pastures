@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode, Ref } from "react";
+import { useCallback, type ReactNode, type Ref } from "react";
 
 import { selectCoins, selectLevelProgress, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
+import { usePublishHudInset, type HudInset } from "@/components/layout";
 import type { OpenState } from "@/components/ui";
 
 import { CoinMeter, LevelMeter } from "./meters";
@@ -42,6 +43,11 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 	const progress = useFarm(selectLevelProgress);
 	const storage = useFarm(selectStorage);
 	useRefusalToasts();
+	const publish = usePublishHudInset();
+	const publishInset = useCallback(
+		(element: HTMLElement | null) => measureInset(element, publish),
+		[publish],
+	);
 
 	if (coins === null || progress === null || storage === null) return null;
 
@@ -50,7 +56,7 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 			aria-label="Farm status"
 			className="pointer-events-none fixed inset-x-0 top-0 z-40 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
 		>
-			{/* The measured box (publishInset), a strip across the top at every width. Only its pieces
+			{/* The measured box (measureInset), a strip across the top at every width. Only its pieces
 			    take the pointer, so the map between them stays playable. On a phone the two sides
 			    dissolve (`contents`) into one grid: the Level and the coins on the first row, the note
 			    and the buttons on the second. On a short screen (a phone on its side, 400% zoom) it
@@ -97,31 +103,31 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 }
 
 /**
- * Publishes the box the HUD covers on the root as `--hud-inset-top` or `--hud-inset-left`, in px,
- * so the map centres the farm and keyboard-focused lots in what is left (#612; WCAG 2.4.11). A
- * strip across the top insets the top; a corner card, beside the farm, insets the left. A ref
- * callback, so it measures as the HUD mounts, in the same commit as the map; the map recentres
- * once on the first `hudinset` event, before the first paint.
+ * Measures the box the HUD covers and publishes it to `Game`'s layout context, in px, so the map
+ * centres the farm and keyboard-focused lots in what is left (#612, #1017; WCAG 2.4.11). A strip
+ * across the top insets the top; a corner card, beside the farm, insets the left. A ref callback,
+ * so it measures as the HUD mounts, in the same commit as the map, which recentres on the first
+ * inset before the first paint. With no layout above (the HUD tested alone), it measures nothing.
  */
-function publishInset(element: HTMLElement | null): (() => void) | undefined {
-	if (element === null) return undefined;
+function measureInset(
+	element: HTMLElement | null,
+	publish: ((inset: HudInset) => void) | null,
+): (() => void) | undefined {
+	if (element === null || publish === null) return undefined;
 
-	const root = document.documentElement;
-	const publish = () => {
+	const measure = () => {
 		const box = element.getBoundingClientRect();
 		const isStrip = box.width > window.innerWidth * 0.6;
-		root.style.setProperty("--hud-inset-top", `${String(isStrip ? Math.ceil(box.bottom) : 0)}px`);
-		root.style.setProperty("--hud-inset-left", `${String(isStrip ? 0 : Math.ceil(box.right))}px`);
-		window.dispatchEvent(new Event("hudinset"));
+		publish({ top: isStrip ? Math.ceil(box.bottom) : 0, left: isStrip ? 0 : Math.ceil(box.right) });
 	};
-	publish();
-	const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
+	measure();
+	const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
 	observer?.observe(element);
-	window.addEventListener("resize", publish);
+	window.addEventListener("resize", measure);
 	return () => {
 		observer?.disconnect();
-		window.removeEventListener("resize", publish);
-		root.style.removeProperty("--hud-inset-top");
-		root.style.removeProperty("--hud-inset-left");
+		window.removeEventListener("resize", measure);
+		// The HUD's box is gone, so it covers nothing (the map's camera clamps to the whole screen).
+		publish({ top: 0, left: 0 });
 	};
 }

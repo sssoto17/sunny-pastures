@@ -234,11 +234,11 @@ The map fills the viewport and the interface floats over it (#612):
   (`max(0.75rem, env(safe-area-inset-bottom))`), so they clear the tray at 360 px: 5 rem up with no
   home bar, and higher with one (#847).
 - **Popovers and dialogs** on demand; the HUD sits at `z-40`, under the dialogs' scrim (`z-50`).
-- **What the HUD covers:** the HUD measures its own box and publishes it as `--hud-inset-top` (a
-  strip across the top) or `--hud-inset-left` (a corner card). The map centres the farm in what is
-  left, and pans a lot that gets keyboard focus out from under the HUD (WCAG 2.4.11). On a short
-  screen (under 32 rem tall) the HUD scrolls, and popovers scroll inside the height React Aria gives
-  them, so no button falls off the screen (WCAG 1.4.10).
+- **What the HUD covers:** the HUD measures its own box (a strip across the top or a corner card)
+  and publishes it through `Game`'s layout context. The map centres the farm in what is left, and
+  pans a lot that gets keyboard focus out from under the HUD (WCAG 2.4.11). On a short screen (under
+  32 rem tall) the HUD scrolls, and popovers scroll inside the height React Aria gives them, so no
+  button falls off the screen (WCAG 1.4.10).
 
 Spacing follows Tailwind's 4 px step (`--spacing: 0.25rem`): 8 px inside tight groups, 12 to 16 px
 inside cards, and 16 px or more between cards and the screen's edge. Sizes are in rem, so text can

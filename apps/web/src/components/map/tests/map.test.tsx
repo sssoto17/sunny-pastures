@@ -11,6 +11,7 @@ import { FarmMap } from "../index";
 import { lots } from "../lots";
 import { zoomRange } from "../view";
 import { findWorld } from "../world";
+import { renderMapWithHud } from "./hud";
 
 const farm = sim.newFarm("farm-map");
 /** The farm with its dairy bought, so the dairy's lot draws its sprite (#951). */
@@ -262,6 +263,39 @@ describe("FarmMap camera", () => {
 		fireEvent.keyDown(map, { key: "ArrowDown" });
 		await userEvent.click(screen.getByRole("button", { name: "Recentre" }));
 		expect(readTransform(map)).toBe(start);
+	});
+
+	it("frames the starting lots below the HUD once it first publishes its box, then only clamps (#612)", async () => {
+		layOutMap(1280, 800);
+		const { map, publish } = renderMapWithHud(farm);
+		const start = readOffset(map);
+
+		publish({ top: 200, left: 0 });
+		const framed = readOffset(map);
+		expect(framed.y).toBeGreaterThan(start.y);
+
+		fireEvent.keyDown(map, { key: "ArrowLeft" });
+		const panned = readOffset(map);
+		publish({ top: 240, left: 0 });
+		expect(readOffset(map).x).toBe(panned.x);
+
+		await userEvent.click(screen.getByRole("button", { name: "Recentre" }));
+		expect(readOffset(map).x).not.toBe(panned.x);
+	});
+
+	it("clamps again when the HUD's box shrinks, so no plain band shows above the world (#950)", () => {
+		layOutMap(1280, 800);
+		const world = findWorld(lots);
+		const { map, publish } = renderMapWithHud(farm);
+		const readWorldTop = () => readOffset(map).y + world.y * readScale(map);
+		// The away summary grows the HUD's box: the camera can pan the world's top down to its edge.
+		publish({ top: 300, left: 0 });
+		for (let i = 0; i < 30; i++) fireEvent.keyDown(map, { key: "ArrowUp" });
+		expect(readWorldTop()).toBeCloseTo(300);
+
+		publish({ top: 100, left: 0 });
+
+		expect(readWorldTop()).toBeCloseTo(100);
 	});
 
 	it("pans each way with its arrow key, and back again with the opposite one", () => {

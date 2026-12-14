@@ -7,6 +7,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { createBrowserApi } from "@/client/api";
 import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
+import { LayoutProvider } from "@/components/layout";
 import { Button, Flight, GoodPicture, Panel, ToastRegion } from "@/components/ui";
 
 import { FacilityPopover } from "../facilities";
@@ -33,7 +34,8 @@ const reconnectingClass =
  * (#600), the order board's button in the HUD (#606, #612) and the toast region the HUD's
  * refusals show in. It provides the farm store to every component below it (#1002, decision 2):
  * the app builds the real one; a test provides its own through a `FarmProvider` above it, so no
- * component takes the store as a prop.
+ * component takes the store as a prop. It provides the layout context too, through which the HUD
+ * tells the map the box it covers (#1017).
  */
 export default function Game() {
 	const provided = useProvidedFarm();
@@ -48,7 +50,9 @@ export default function Game() {
 
 	return (
 		<FarmProvider value={farmStore}>
-			<GameScreen />
+			<LayoutProvider>
+				<GameScreen />
+			</LayoutProvider>
 		</FarmProvider>
 	);
 }

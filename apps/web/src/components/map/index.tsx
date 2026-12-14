@@ -18,6 +18,7 @@ import type { Action } from "@sunny-pastures/sim";
 
 import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
+import { useHudInset, type HudInset } from "@/components/layout";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
 import { LotGoodsToken, type GoodsFlight } from "./collect";
@@ -113,6 +114,8 @@ interface Camera {
 
 const initialCamera: Camera = { view: { x: 0, y: 0, scale: 1 }, bleed: 0 };
 
+const noInset: HudInset = { top: 0, left: 0 };
+
 export function FarmMap({
 	level,
 	onBuy,
@@ -122,13 +125,17 @@ export function FarmMap({
 	renderLot = showButton,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
+	// The HUD's box, from `Game`'s layout context (#1017): null until the HUD first publishes it.
+	const hudInset = useHudInset();
+	// The inset the camera last framed or clamped in, read by the camera's callbacks.
+	const inset = useRef(noInset);
 	const [{ view, bleed }, setCamera] = useState<Camera>(initialCamera);
 	// Every camera move goes through the clamp (#950, decision 2): the gestures, the keys, the
 	// buttons, recentring, bringing a lot into view, a resize and a change to the HUD's box. The
 	// ground's bleed is set with it, from the same visible part (#1038).
 	const setView = useCallback((update: (view: View) => View) => {
 		setCamera((camera) => {
-			const visible = readVisible(container.current);
+			const visible = readVisible(container.current, inset.current);
 			const next = clampView(update(camera.view), visible, world);
 			return { view: next, bleed: findBleed(next, visible) };
 		});
@@ -142,13 +149,15 @@ export function FarmMap({
 	const handleRecentre = useCallback(() => {
 		// The starting lots, framed in the part of the map the HUD leaves visible, not on the whole
 		// screen (#612), at a zoom that follows its size (#1039).
-		setView(() => frameRect(startingFrame, readVisible(container.current), startingFill));
+		setView(() =>
+			frameRect(startingFrame, readVisible(container.current, inset.current), startingFill),
+		);
 	}, [setView]);
 	const handleLotFocus = useCallback(
 		(lot: Lot) => {
 			const { x, y, width, height } = findFootprintBox(lot);
 			const tile = { x: x + width / 2, y: y + height / 2 };
-			const visible = readVisible(container.current);
+			const visible = readVisible(container.current, inset.current);
 			setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
 		},
 		[setView],
@@ -163,28 +172,30 @@ export function FarmMap({
 		setView((v) => zoomAt(v, factor, containerCenter()));
 	};
 
-	// Once, before the first paint, so the farm opens on the starting lots; and once more
-	// when the HUD, mounted after the map, first publishes the box it covers (#612).
+	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
+	// HUD's box can grow and shrink, as its rows wrap (#950). First of the effects, so the recentre
+	// below frames in the new box too.
+	useLayoutEffect(() => {
+		inset.current = hudInset ?? noInset;
+		setView((v) => v);
+	}, [hudInset, setView]);
+
+	// Once, before the first paint, so the farm opens on the starting lots; and once more when the
+	// HUD, mounted after the map, first publishes the box it covers (#612).
+	const hasHudInset = hudInset !== null;
 	useLayoutEffect(() => {
 		handleRecentre();
-		window.addEventListener("hudinset", handleRecentre, { once: true });
-		return () => {
-			window.removeEventListener("hudinset", handleRecentre);
-		};
-	}, [handleRecentre]);
+	}, [handleRecentre, hasHudInset]);
 
-	// A resize or a new HUD box changes the part of the map that is visible, so the view is clamped
-	// again: the HUD's box can grow and shrink, as its rows wrap (#950).
+	// A resize changes the part of the map that is visible too, so the view is clamped again.
 	useLayoutEffect(() => {
-		const handleChange = () => {
+		const handleResize = () => {
 			setView((v) => v);
 		};
-		window.addEventListener("hudinset", handleChange);
 		const element = container.current;
-		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleChange) : null;
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleResize) : null;
 		if (element !== null) observer?.observe(element);
 		return () => {
-			window.removeEventListener("hudinset", handleChange);
 			observer?.disconnect();
 		};
 	}, [setView]);
@@ -256,24 +267,14 @@ export function FarmMap({
 }
 
 /**
- * The part of the map the HUD leaves visible: the container less `--hud-inset-top` and
- * `--hud-inset-left`, which the HUD publishes from its measured box (#612); none when unset.
+ * The part of the map the HUD leaves visible: the container less the inset the HUD publishes from
+ * its measured box (#612, #1017).
  */
-function readVisible(element: HTMLElement | null): Visible {
+function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
 	if (element === null) return { left: 0, top: 0, right: 0, bottom: 0 };
 
-	const style = getComputedStyle(element);
-	const readPx = (name: string) => {
-		const px = Number.parseFloat(style.getPropertyValue(name));
-		return Number.isFinite(px) ? px : 0;
-	};
 	const rect = element.getBoundingClientRect();
-	return {
-		left: readPx("--hud-inset-left"),
-		top: readPx("--hud-inset-top"),
-		right: rect.width,
-		bottom: rect.height,
-	};
+	return { left: inset.left, top: inset.top, right: rect.width, bottom: rect.height };
 }
 
 /** Keyboard focus only: a tap already sees the lot, and panning would pull it from its popover. */
