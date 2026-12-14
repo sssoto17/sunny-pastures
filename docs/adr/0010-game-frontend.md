@@ -45,8 +45,8 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   world's edge).
 - **Interaction:** tap a lot for a status popover; its button opens a dialog for actions. Finished
   goods wait beside the building that made them and are collected with a tap.
-- **Return:** attention cues on the map instead of a pop-up. The away summary (MUST-07.3) sits
-  behind a banner, stretch for M4. Levelling up is the one dialog that opens by itself.
+- **Return:** attention cues on the map instead of a pop-up, and no away summary (dropped, #1053).
+  Levelling up is the one dialog that opens by itself.
 - **Buying:** pens and facilities are bought on predefined lots, each shown for sale as a dashed
   outline of its footprint with a price badge (#950); drag-and-drop placement is a stretch goal.
 - **Art:** LeviArt's Isometric Cartoon Farm and Cartoon Farm Items Pack; files kept out of git; a
