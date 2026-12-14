@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
 
 import { selectIsReconnecting, selectPlot } from "@/client/store";
 import { useFarm } from "@/client/store/context";
@@ -62,11 +62,23 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 	const status = useFarm((s) => selectPlot(index)(s)?.status ?? null);
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const { readFarm, harvest, added, shake } = useField();
+	const place = useRef<HTMLSpanElement>(null);
+	const refocus = useRef(false);
+	// A plant or harvest swaps the plot's button for its next status's, so keyboard focus moves to
+	// the new one instead of falling to the page (WCAG 2.4.3); the old code did the same with its
+	// status line. Pattern: an effect syncing focus with the DOM the status change left.
+	useLayoutEffect(() => {
+		if (!refocus.current) return;
+
+		refocus.current = false;
+		place.current?.querySelector("button")?.focus();
+	}, [status]);
 	if (status === null) return trigger;
 
 	const words = added?.index === index ? added : null;
 	return (
 		<span
+			ref={place}
 			className="group relative block"
 			// What the plot holds, for the e2e probe that times the prediction (BASE-05).
 			data-plot={index}
@@ -83,13 +95,21 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 				cloneElement(trigger as ReactElement<PlotButtonProps>, {
 					onPress: () => {
 						const farm = readFarm();
-						if (farm !== null) harvest(farm, index);
+						if (farm !== null && harvest(farm, index) !== null) refocus.current = true;
 					},
 					...(shake?.index === index ? { motion: "shake" as const, motionKey: shake.key } : {}),
 				})}
 			{status === "empty" && (
 				<Popover trigger={trigger} title={label} placement="top">
-					{(close) => <CropStrip index={index} onClose={close} />}
+					{(close) => (
+						<CropStrip
+							index={index}
+							onClose={() => {
+								refocus.current = true;
+								close();
+							}}
+						/>
+					)}
 				</Popover>
 			)}
 			{status === "growing" && (

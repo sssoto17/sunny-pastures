@@ -406,9 +406,10 @@ it; under the pointer it turns brick. Its name is for assistive tech, since it s
 
 A round choice in a strip over the map (#1091): a 56 px linen bubble, raised, holding a picture,
 with two short lines under it in bold extra-small ink (a price with the coin, a time). Hover grows
-the bubble to 105%; a press shrinks it to 97%. A locked one is faded with a small walnut lock badge
-on its top corner; one the player can't afford now is only faded. Its name is for assistive tech
-("Plant wheat, 2 coins, 2 min"), since what it shows is pictures and short lines.
+the bubble to 105%; a press shrinks it to 97%. A locked one has its picture faded and greyed, with a
+small walnut lock badge on its top corner; one the player can't afford now only has its picture
+faded. The lines and the lock never fade, so they keep their contrast. Its name is for assistive
+tech ("Plant wheat, 2 coins, 2 min"), since what it shows is pictures and short lines.
 
 ### Meter
 
@@ -465,7 +466,10 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
 - **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
   a neutral Badge with a coin and the price where the cue stands.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
-  motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699).
+  motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699). A plot
+  (#1091) only brightens on hover (brightness 1.1, saturation 1.05), and while its popover is open
+  it lifts 6 px over a warm drop shadow and stays bright, with no outline. A ripe crop hops 7 px
+  every 6 s, as waiting goods do; a harvest the silo can't take shakes it.
 - **Cue:** the attention Badge stands over a ready plot's top corner, like a flag on the piece, with
   its words. A building or pen with finished goods shows a GoodsToken there instead (#1054). "Barn
   full!" rises to the right of the building, or to the left where the right has no room.

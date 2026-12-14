@@ -31,6 +31,10 @@ export interface Sweep {
  * button handles.
  */
 export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void {
+	// Only the primary button sweeps: a right-click's menu takes its pointerup, which would leave
+	// the sweep running under a hovering mouse.
+	if (event.button !== 0) return;
+
 	const { pointerId } = event;
 	const origin = { x: event.clientX, y: event.clientY };
 	const visited = new Set<number>();
@@ -46,6 +50,12 @@ export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void
 	const handleMove = (move: globalThis.PointerEvent) => {
 		if (move.pointerId !== pointerId) return;
 
+		// A lost pointerup: no button is down any more, so the sweep is over.
+		if (move.buttons === 0) {
+			stop();
+			return;
+		}
+
 		if (!isSweeping) {
 			if (Math.hypot(move.clientX - origin.x, move.clientY - origin.y) < sweepThreshold) return;
 
@@ -57,12 +67,13 @@ export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void
 		if (index !== null) visit(index);
 	};
 	const handleEnd = (end: globalThis.PointerEvent) => {
-		if (end.pointerId !== pointerId) return;
-
+		if (end.pointerId === pointerId) stop();
+	};
+	function stop() {
 		window.removeEventListener("pointermove", handleMove);
 		window.removeEventListener("pointerup", handleEnd);
 		window.removeEventListener("pointercancel", handleEnd);
-	};
+	}
 	window.addEventListener("pointermove", handleMove);
 	window.addEventListener("pointerup", handleEnd);
 	window.addEventListener("pointercancel", handleEnd);

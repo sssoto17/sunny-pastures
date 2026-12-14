@@ -3,8 +3,9 @@ import { currentContent, type FarmState, type Refusal } from "@sunny-pastures/si
 import { checkAction } from "@/client/sim";
 import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
 
-// The plots' derived values (#1091): what a crop bubble says, what a harvest added, and where on
-// the screen the field is. Pure, so the tests read them without a layout or a clock. Whether a
+// The plots' derived values (#1091): what a crop bubble says and what a harvest added, pure, so the
+// tests read them without a layout or a clock; and where on the screen the field and its plots
+// are, read from the drawn tiles. Whether a
 // crop can be planted is the sim's dry run of the very `plant` action a tap sends (MUST-12).
 
 /** A crop bubble in an empty plot's strip, as plain values. */

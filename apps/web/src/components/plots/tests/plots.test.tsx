@@ -74,7 +74,12 @@ function sweep(from: HTMLElement, indexes: readonly number[]) {
 	fireEvent.pointerDown(from, { pointerId: 1, clientX: 0, clientY: 0 });
 	for (const [step, index] of indexes.entries()) {
 		under = plotTile(index);
-		fireEvent.pointerMove(window, { pointerId: 1, clientX: 20 * (step + 1), clientY: 0 });
+		fireEvent.pointerMove(window, {
+			pointerId: 1,
+			clientX: 20 * (step + 1),
+			clientY: 0,
+			buttons: 1,
+		});
 	}
 	fireEvent.pointerUp(window, { pointerId: 1 });
 }
@@ -271,6 +276,42 @@ describe("the plots", () => {
 		const plant = { type: "plant", plot: 0, crop: "wheat" } as const;
 		await act(() => harness.fake.sends[1]?.answer(accept(envelope, plant, start)));
 		expect(wheat.hasAttribute("disabled")).toBe(false);
+	});
+
+	it("keeps keyboard focus on the plot after a plant from a bubble and a harvest (WCAG 2.4.3)", async () => {
+		const { user } = await renderFarm(withRipe(1));
+		screen.getByRole("button", { name: "Plot 1: empty" }).focus();
+		await user.keyboard("{Enter}");
+		const strip = screen.getByRole("dialog", { name: "Plot 1" });
+		within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }).focus();
+		await user.keyboard("{Enter}");
+		act(() => {
+			vi.advanceTimersByTime(100);
+		});
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "Plot 1: wheat, growing" }),
+		);
+
+		screen.getByRole("button", { name: "Harvest the wheat on plot 2" }).focus();
+		await user.keyboard("{Enter}");
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Plot 2: empty" }));
+	});
+
+	it("sweeps only with the primary button, and ends once no button is down", async () => {
+		await renderFarm(withRipe(0, 1, 2));
+		let under: Element | null = plotTile(1);
+		document.elementFromPoint = () => under;
+
+		// A right-click's menu takes its pointerup: no sweep starts.
+		fireEvent.pointerDown(plotTile(0), { pointerId: 1, button: 2, buttons: 2 });
+		fireEvent.pointerMove(window, { pointerId: 1, clientX: 40, clientY: 0, buttons: 0 });
+		// A lost pointerup: the first move with no button down ends the sweep.
+		fireEvent.pointerDown(plotTile(2), { pointerId: 1, button: 0, buttons: 1 });
+		fireEvent.pointerMove(window, { pointerId: 1, clientX: 40, clientY: 0, buttons: 0 });
+		under = plotTile(0);
+		fireEvent.pointerMove(window, { pointerId: 1, clientX: 80, clientY: 0, buttons: 0 });
+
+		expect(statuses()).toEqual(["ready", "ready", "ready", "empty", "empty", "empty"]);
 	});
 
 	it("opens from the keyboard, and Escape returns focus to the lot", async () => {

@@ -13,8 +13,9 @@ export interface BubbleButtonProps {
 	/** The short lines under it: a price, a time. */
 	readonly lines: readonly ReactNode[];
 	/**
-	 * `locked` fades it and pins a small lock on its corner; `short` only fades it. Neither disables
-	 * it: its owner says why, in a tooltip or a reason line. @default "open"
+	 * `locked` fades its picture and pins a small lock on its corner; `short` only fades its picture.
+	 * Its owner says why, in a tooltip or a reason line, and decides whether it is disabled.
+	 * @default "open"
 	 */
 	readonly state?: "open" | "locked" | "short";
 	readonly onPress?: () => void;
@@ -45,7 +46,7 @@ export function BubbleButton({
 			{...(onPress === undefined ? {} : { onPress })}
 		>
 			<span aria-hidden className={styles.bubble()}>
-				{picture}
+				<span className={styles.picture()}>{picture}</span>
 				{state === "locked" && (
 					<span className={styles.lock()}>
 						<Lock size={12} aria-hidden />
@@ -71,11 +72,13 @@ const bubbleButton = tv({
 			"forced-colors:border-[ButtonText]",
 		].join(" "),
 		lock: "absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-ink text-card",
+		picture: "grid place-items-center",
 		line: "inline-flex items-center gap-0.5 text-xs leading-tight font-semibold whitespace-nowrap text-ink tabular-nums",
 	},
 	variants: {
+		// Only the picture fades: the lines and the lock keep their contrast (WCAG 1.4.3, 1.4.11).
 		isFaded: {
-			true: { bubble: "opacity-50", line: "opacity-60" },
+			true: { picture: "opacity-45 grayscale" },
 			false: {},
 		},
 	},
