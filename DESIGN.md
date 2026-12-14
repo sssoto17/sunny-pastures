@@ -367,6 +367,17 @@ colours. Every price and reward shows it beside its number (16 px in text and on
 px beside a reward, 48 px on the coin meter), and the words carry the value; Lucide's `Coins` is not
 used.
 
+### GoodPicture
+
+A good's picture (#914; #1002): its sprite, square, in one of three boxes. `md` (48 px) is the
+default, for a good on its own: a storage slot, an order of one good on the order board. An order's
+tile shrinks it as the order grows, `sm` (40 px) for two goods and `xs` (32 px) for three or more,
+and the order's detail lists each need at `sm` beside its count. A good with no sprite yet shows
+Lucide's `Package` in `muted` ink in the same box, inset 6 px so its line sits like a drawing, and a
+sprite whose art file is missing shows its placeholder (#1036), so new content always shows
+something. It is decoration: the good's name is always text beside it, so the picture is hidden from
+assistive tech.
+
 ### TextField
 
 One line of text (#872): a bold 14 px label above an oatmeal field, 44 px tall like an `md` button,
