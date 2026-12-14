@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 
+import { answerNamePrompt } from "./firstVisit";
+
 // The BASE-05 timing spec (#674; ADR-0011, section 3; CONSTRAINTS.md, "Prediction (BASE-05)"): a
 // tap's prediction shows within 100 ms, before the server answers (MUST-12.1). It runs only in the
 // three `*-phone-timing` projects, one at a time and after every other spec (playwright.config.mts;
@@ -35,6 +37,8 @@ test.describe("the prediction (BASE-05)", () => {
 		await page.addInitScript(installProbe);
 		const answers = await holdActionAnswers(page);
 		const tapper = createTapper(page, answers);
+		// Each new farm (every six taps) is a first visit, which asks for a name (#872).
+		await answerNamePrompt(page);
 		await page.goto("/");
 
 		for (let i = 0; i < warmUpTaps; i += 1) await tapper.tapNext();

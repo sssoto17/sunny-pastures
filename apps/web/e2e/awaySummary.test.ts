@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { answerNamePrompt } from "./firstVisit";
+
 // The away summary on return (#867; MUST-07.3), each test a fresh context, so a new player and farm
 // (e2e/farm.test.ts). Times show in the browser's time zone, pinned so the test can name them.
 test.use({ timezoneId: "UTC" });
@@ -10,6 +12,10 @@ const recipeMs = minute;
 const timeFormat = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "UTC" });
 
 test.describe("the away summary", () => {
+	test.beforeEach(async ({ page }) => {
+		await answerNamePrompt(page);
+	});
+
 	test("shows a job that finished while the page was closed, with its count and time", async ({
 		page,
 	}) => {

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { answerNamePrompt } from "./firstVisit";
+
 // The connection specs (#868; MUST-12.5, MUST-12.6): a lost connection shows "Reconnecting…" and
 // blocks new actions until the same key gets its answer, and two tabs on one farm each show the
 // server's farm after their next answer. Both run in the six engine projects, each test with a
@@ -33,6 +35,7 @@ test.describe("the connection", () => {
 				else await route.continue();
 			},
 		);
+		await answerNamePrompt(page);
 		await page.goto("/");
 
 		await plantWheat(page, 6);
@@ -71,6 +74,7 @@ test.describe("the connection", () => {
 		// The session lives in the context's `localStorage`, so the second page opens the same farm
 		// once the first has signed in.
 		const first = await context.newPage();
+		await answerNamePrompt(first);
 		await first.goto("/");
 		await expect(first.getByRole("button", { name: "Plot 6: empty" })).toBeVisible();
 		const second = await context.newPage();
