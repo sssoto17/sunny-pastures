@@ -7,6 +7,7 @@ import type { GiftAction } from "../gifts/index.js";
 import type { OrderAction, OrderSlot } from "../orders/index.js";
 import type { OwnedPen, PenAction } from "../pens/index.js";
 import type { Plot, PlotAction } from "../plots/index.js";
+import type { StorageAction } from "../storage/index.js";
 
 /** A farm at a server time. Facts only: Level and unlocks are derived from content (D12). */
 export interface FarmState {
@@ -18,6 +19,13 @@ export interface FarmState {
 	readonly silo: Readonly<Record<string, number>>;
 	/** Every other good by good id, keyed as the silo is (MUST-06.4). */
 	readonly barn: Readonly<Record<string, number>>;
+	/**
+	 * Each store's capacity once an upgrade step is bought, stored then (ADR-0006, section 7; #866).
+	 * Absent until then: the content's capacity, so a farm of rules versions 1 and 2, which have no
+	 * storage upgrades, keeps its shape (ADR-0006, section 8). Read it with `capacityOf`.
+	 */
+	readonly siloCapacity?: number;
+	readonly barnCapacity?: number;
 	/** In content order. */
 	readonly plots: readonly Plot[];
 	/** One entry per content facility, in content order: null until bought (MUST-05.6). */
@@ -34,7 +42,8 @@ export interface FarmState {
 }
 
 /** Something a player chooses to do, applied at a server time (`GLOSSARY.md`). */
-export type Action = PlotAction | FacilityAction | PenAction | OrderAction | GiftAction;
+export type Action =
+	PlotAction | FacilityAction | PenAction | StorageAction | OrderAction | GiftAction;
 
 /** A refusal is data, not a throw, and carries no state (ADR-0003, section 4, D15). */
 export type ApplyResult =

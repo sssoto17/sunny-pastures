@@ -5,7 +5,7 @@
 import fc from "fast-check";
 import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
 
-import { createSim, sliceContent, stateHash } from "../../index.js";
+import { capacityOf, createSim, sliceContent, stateHash } from "../../index.js";
 import type { Action, Content, FarmState, Order, OwnedPen, Sim } from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
 import {
@@ -85,6 +85,17 @@ const animalSteps = [
 	{ price: 50, level: 4 },
 	{ price: 100, level: 5 },
 ];
+// The test content's barn steps (#866): each step's price, unlock Level and the barn's capacity after.
+const barnSteps = [
+	{ price: 30, level: 2, capacity: 6 },
+	{ price: 60, level: 4, capacity: 8 },
+];
+/** The barn steps a farm has bought: those its stored capacity has reached. */
+const countBarnSteps = (farm: FarmState): number =>
+	barnSteps.filter(({ capacity }) => capacity <= (farm.barnCapacity ?? 0)).length;
+/** The goods a store holds, in all. */
+const sumCounts = (goods: Readonly<Record<string, number>>): number =>
+	Object.values(goods).reduce((total, count) => total + count, 0);
 /** The trough steps a pen has bought: those its stored capacity has reached. */
 const countTroughSteps = (pen: OwnedPen | null): number =>
 	troughSteps.filter(({ capacity }) => capacity <= (pen?.troughCapacity ?? 1)).length;
@@ -697,6 +708,25 @@ describe("the generated farms", () => {
 		}
 	});
 
+	it("upgrade the barn, are refused at its last step and fill it past the content's capacity, so the storage properties aren't vacuous (#866)", () => {
+		const counts = countReached(
+			richContent,
+			({ action, before, after }) => [
+				...(action.type === "upgradeStorage" && after.barnCapacity !== before.barnCapacity
+					? ["upgradeStorage"]
+					: []),
+				...(sumCounts(after.barn) > richContent.barn.capacity
+					? ["past the content's capacity"]
+					: []),
+			],
+			(reason) => (reason === "The barn holds as much as it can." ? ["at the last step"] : []),
+		);
+
+		for (const key of ["upgradeStorage", "at the last step", "past the content's capacity"]) {
+			expect(counts.get(key) ?? 0, key).toBeGreaterThanOrEqual(reachMargin(params.numRuns));
+		}
+	});
+
 	it("bake cookies with eggs at bakery tier 2, are refused at tier 1, and collect them across a Level, so the cookie branches aren't vacuous (#85, #197)", () => {
 		const cookieSim = createSim(cookieContent);
 		const counts = countReached(
@@ -877,13 +907,14 @@ describe.each([
 					assertSafeIntegers(farm);
 					expect(farm.coins).toBeGreaterThanOrEqual(0);
 					expect(farm.plots.length).toBeLessThanOrEqual(mostPlots[levelAt(farm.xp) - 1] ?? 0);
+					// The stored capacity once a step is bought (#866), never more than the last step's.
 					for (const [goods, capacity] of [
-						[farm.silo, content.silo.capacity],
-						[farm.barn, content.barn.capacity],
+						[farm.silo, capacityOf(farm, "silo", content.silo)],
+						[farm.barn, capacityOf(farm, "barn", content.barn)],
 					] as const) {
 						const counts = Object.values(goods);
 						expect(counts.every((count) => count > 0)).toBe(true);
-						expect(counts.reduce((total, count) => total + count, 0)).toBeLessThanOrEqual(capacity);
+						expect(sumCounts(goods)).toBeLessThanOrEqual(capacity);
 					}
 					for (const owned of farm.facilities) {
 						const jobs = owned?.jobs ?? [];
@@ -1043,6 +1074,16 @@ describe.each([
 							(pen?.animals.length ?? NaN) + (isTrough ? 0 : 1),
 						);
 						expect(after.xp).toBe(before.xp);
+						expect(gained).toBe(0);
+					} else if (action.type === "upgradeStorage") {
+						// The barn's next step, for its price, once its Level is reached (MUST-06.4); the
+						// test content's silo has none, so a silo step is always refused.
+						const step = barnSteps[countBarnSteps(before)];
+						expect(action.store).toBe("barn");
+						expect(after.coins).toBe(before.coins - (step?.price ?? NaN));
+						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(step?.level ?? NaN);
+						expect(after.barnCapacity).toBe(step?.capacity);
+						expect(after.barn).toEqual(before.barn);
 						expect(gained).toBe(0);
 					} else if (action.type === "startJob") {
 						// The inputs leave the silo, and the job ends the recipe's time at the facility's
@@ -1241,12 +1282,17 @@ describe.each([
 				const tiers = final.facilities.flatMap((owned, i) =>
 					(tierPrices[i] ?? []).slice(0, (owned?.tier ?? 1) - 1),
 				);
+				const stores = barnSteps.slice(0, countBarnSteps(final)).map(({ price }) => price);
 				const spent =
 					seeds * crop.seedPrice +
-					[...plotPrices.slice(0, plots), ...facilities, ...addOns, ...tiers, ...upgrades].reduce(
-						(sum, p) => sum + p,
-						0,
-					) +
+					[
+						...plotPrices.slice(0, plots),
+						...facilities,
+						...addOns,
+						...tiers,
+						...upgrades,
+						...stores,
+					].reduce((sum, p) => sum + p, 0) +
 					pens * penPrice;
 
 				expect(final.coins).toBe(content.start.coins - spent + earned + paidAt(final.xp));

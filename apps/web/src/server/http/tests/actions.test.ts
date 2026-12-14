@@ -20,6 +20,7 @@ const goodActions = {
 	collectProducts: { type: "collectProducts", pen: 1 },
 	upgradeTrough: { type: "upgradeTrough", pen: 0 },
 	addAnimal: { type: "addAnimal", pen: 2 },
+	upgradeStorage: { type: "upgradeStorage", store: "barn" },
 	deliver: { type: "deliver", slot: 4 },
 	discard: { type: "discard", slot: 0 },
 } as const satisfies {
