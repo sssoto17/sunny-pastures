@@ -36,6 +36,7 @@ export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void
 	if (event.button !== 0) return;
 
 	const { pointerId } = event;
+	const pressed = event.currentTarget;
 	const origin = { x: event.clientX, y: event.clientY };
 	const visited = new Set<number>();
 	let { farm }: { farm: FarmState | null } = sweep;
@@ -69,14 +70,37 @@ export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void
 	const handleEnd = (end: globalThis.PointerEvent) => {
 		if (end.pointerId === pointerId) stop();
 	};
+	// A touch's events stay with the element it pressed (implicit pointer capture), and a bubble
+	// leaves the page as its strip closes: from then on they reach that element alone, never the
+	// window, so it listens there too (#1134). While it is on the page, the window hears them.
+	const handleDetached = (detached: globalThis.PointerEvent) => {
+		if (pressed.isConnected) return;
+
+		if (detached.type === "pointermove") handleMove(detached);
+		else handleEnd(detached);
+	};
+	// A bubble's picture is an image, which a mouse would drag as the browser's own drag: that
+	// cancels the pointer before the sweep plants (#1134).
+	const handleDragStart = (drag: DragEvent) => {
+		drag.preventDefault();
+	};
+	const listeners = [
+		[window, "pointermove", handleMove],
+		[window, "pointerup", handleEnd],
+		[window, "pointercancel", handleEnd],
+		[window, "dragstart", handleDragStart],
+		[pressed, "pointermove", handleDetached],
+		[pressed, "pointerup", handleDetached],
+		[pressed, "pointercancel", handleDetached],
+	] as const;
 	function stop() {
-		window.removeEventListener("pointermove", handleMove);
-		window.removeEventListener("pointerup", handleEnd);
-		window.removeEventListener("pointercancel", handleEnd);
+		for (const [target, type, listener] of listeners) {
+			target.removeEventListener(type, listener as EventListener);
+		}
 	}
-	window.addEventListener("pointermove", handleMove);
-	window.addEventListener("pointerup", handleEnd);
-	window.addEventListener("pointercancel", handleEnd);
+	for (const [target, type, listener] of listeners) {
+		target.addEventListener(type, listener as EventListener);
+	}
 }
 
 /** A ripe plot, which a swipe harvests. */

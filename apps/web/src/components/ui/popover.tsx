@@ -71,9 +71,12 @@ export function Popover({
 	);
 }
 
-/** Overlays fade in; they only slide or scale when motion is allowed (DESIGN.md, Motion). */
+/**
+ * Overlays fade in; they only slide or scale when motion is allowed (DESIGN.md, Motion). A fading
+ * popover takes no pointer, so a gesture that closed it hits what lies under it (#1134).
+ */
 const enterExit =
-	"transition-[opacity,translate,scale] duration-(--duration-base) ease-out data-entering:opacity-0 data-exiting:opacity-0";
+	"transition-[opacity,translate,scale] duration-(--duration-base) ease-out data-entering:opacity-0 data-exiting:pointer-events-none data-exiting:opacity-0";
 
 const popover = tv({
 	slots: {
