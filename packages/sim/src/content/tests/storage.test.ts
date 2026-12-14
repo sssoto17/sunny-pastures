@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { checkContent, v2Content } from "../index.js";
 import type { Content } from "../index.js";
-import { draftSlice, listFailures } from "./draft.js";
+import { draftSlice, findLevel, listFailures } from "./draft.js";
 
 describe("R24 startBarn", () => {
 	function withStartBarn(barn: unknown): Content {
@@ -52,5 +52,33 @@ describe("R30 orderFits", () => {
 		content.silo.capacity = 11;
 
 		expect(listFailures(content)).toEqual([]);
+	});
+});
+
+describe("the storage upgrades (MUST-05.5, 06.4; #866)", () => {
+	it("accepts the current content's steps", () => {
+		expect(listFailures(draftSlice())).toEqual([]);
+	});
+
+	it("rejects a step that doesn't raise the capacity (storageSize)", () => {
+		const content = draftSlice();
+		const steps = content.silo.upgrades ?? [];
+		steps[1] = { price: 150, capacity: 75 };
+
+		expect(listFailures(content)).toEqual([["storageSize", "silo.upgrades[1].capacity"]]);
+	});
+
+	it("rejects a step no Level lists, which is never reachable (listedSomewhere)", () => {
+		const content = draftSlice();
+		findLevel(content, 4).storageUpgrades = [];
+
+		expect(listFailures(content)).toEqual([["listedSomewhere", "barn.upgrades[1]"]]);
+	});
+
+	it("rejects a listed step content doesn't define (unlockExists)", () => {
+		const content = draftSlice();
+		findLevel(content, 5).storageUpgrades?.push({ store: "barn", step: 3 });
+
+		expect(listFailures(content)).toEqual([["unlockExists", "levels[4].storageUpgrades[1]"]]);
 	});
 });

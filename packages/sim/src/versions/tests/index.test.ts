@@ -82,15 +82,17 @@ describe("registry", () => {
 	});
 
 	// The values themselves are written out in sim/tests/strawberries.test.ts.
-	it("gives version 3 version 2's content with strawberries, strawberry cake and two order slots at Levels 4 and 5 (#861)", () => {
+	it("gives version 3 version 2's content with strawberries, strawberry cake, two order slots at Levels 4 and 5 (#861) and storage upgrades (#866)", () => {
 		const omitKey = (record: object, id: string) =>
 			Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 		const withoutAdditions = {
 			...v3Content,
 			crops: omitKey(v3Content.crops, "strawberries"),
+			silo: v2Content.silo,
+			barn: v2Content.barn,
 			levels: v3Content.levels.map((level, i) => {
 				const { crops, orderSlots } = v2Content.levels[i] ?? level;
-				return { ...level, crops, orderSlots };
+				return { ...omitKey(level, "storageUpgrades"), crops, orderSlots };
 			}),
 			facilities: v3Content.facilities.map((facility) => ({
 				...facility,
@@ -103,6 +105,10 @@ describe("registry", () => {
 		expect(v3Content.facilities[1].recipes.strawberryCake.tier).toBe(3);
 		expect(v3Content.levels[3].crops).toEqual(["strawberries"]);
 		expect(v3Content.levels.map(({ orderSlots }) => orderSlots)).toEqual([3, 1, 1, 2, 2]);
+		expect(v3Content.barn.upgrades).toEqual([
+			{ price: 60, capacity: 75 },
+			{ price: 150, capacity: 100 },
+		]);
 	});
 
 	it("gives version 1 no pen upgrades, as it was played (#856)", () => {

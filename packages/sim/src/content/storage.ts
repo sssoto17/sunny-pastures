@@ -2,6 +2,8 @@
 import { fail } from "./failure.js";
 import type { Content, ContentFailure } from "./index.js";
 
+const storeIds = ["silo", "barn"] as const;
+
 /** MUST-04.2: an order asks for 1–3 kinds of goods. */
 const mostKinds = 3;
 
@@ -54,7 +56,7 @@ export function checkStartBarn(content: Content): ContentFailure[] {
  * every other good in the barn, MUST-06.4). Otherwise that order could never be delivered.
  */
 export function checkOrderFits(content: Content): ContentFailure[] {
-	return (["silo", "barn"] as const).flatMap((store) => {
+	return storeIds.flatMap((store) => {
 		const largest = content.orderGoods
 			.filter(({ good }) => Object.hasOwn(content.crops, good) === (store === "silo"))
 			.map(({ max }) => max)
@@ -73,4 +75,22 @@ export function checkOrderFits(content: Content): ContentFailure[] {
 					),
 				];
 	});
+}
+
+/** #866 (MUST-06.4): each storage upgrade step raises its store's capacity. */
+export function checkStorageSteps(content: Content): ContentFailure[] {
+	return storeIds.flatMap((store) =>
+		(content[store].upgrades ?? []).flatMap((step, j, steps) =>
+			step.capacity > (steps[j - 1]?.capacity ?? content[store].capacity)
+				? []
+				: [
+						fail(
+							"storageSize",
+							`${store}.upgrades[${String(j)}].capacity`,
+							step.capacity,
+							"each storage upgrade raises the store's capacity (MUST-06.4).",
+						),
+					],
+		),
+	);
 }
