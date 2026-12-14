@@ -2,7 +2,7 @@
 // section 3). Harvesting, starting jobs and collecting them share these rules (#84).
 import type { Content, GoodCount } from "../content/index.js";
 import { refuse } from "../state/index.js";
-import type { ApplyResult, FarmState } from "../state/index.js";
+import type { Attempt, FarmState } from "../state/index.js";
 
 /** The storage rules for one content, prepared once in createSim. */
 export interface StorageRules {
@@ -25,18 +25,14 @@ export function prepareStorageRules(content: Content): StorageRules {
  * Puts `goods` in the good's store. Refused if the store can't hold them all; `what` names the
  * cause in the refusal, as the subject of a sentence ("the harvest").
  */
-export function put(
-	farm: FarmState,
-	goods: GoodCount,
-	what: string,
-	rules: StorageRules,
-): ApplyResult {
+export function put(farm: FarmState, goods: GoodCount, what: string, rules: StorageRules): Attempt {
 	const store = findStore(goods.good, rules);
 	const room = findCapacity(store, rules) - sumGoods(farm[store]);
 	if (goods.amount > room) {
 		const unit = store === "silo" ? "crop" : "good";
 		return refuse(
 			`The ${store} has room for ${String(room)} more ${unit}${room === 1 ? "" : "s"}, and ${what} needs room for ${String(goods.amount)} ${goods.good}.`,
+			{ kind: "room", store, short: goods.amount - room },
 		);
 	}
 
@@ -55,7 +51,7 @@ export function take(
 	inputs: readonly GoodCount[],
 	what: string,
 	rules: StorageRules,
-): ApplyResult {
+): Attempt {
 	let current = farm;
 	for (const { good, amount } of inputs) {
 		const store = findStore(good, rules);
@@ -63,6 +59,7 @@ export function take(
 		if (held < amount) {
 			return refuse(
 				`${what} needs ${String(amount)} ${good}, and the ${store} has ${String(held)}.`,
+				{ kind: "goods", good, short: amount - held },
 			);
 		}
 

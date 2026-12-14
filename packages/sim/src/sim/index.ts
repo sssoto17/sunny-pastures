@@ -37,7 +37,7 @@ import { buyPlot, harvest, plant, preparePlotRules, ripening } from "../plots/in
 import { prepareProgressRules } from "../progress/index.js";
 import { streamSeed } from "../random/index.js";
 import { refuse } from "../state/index.js";
-import type { Action, ApplyResult, FarmState } from "../state/index.js";
+import type { Action, ApplyResult, Attempt, FarmState } from "../state/index.js";
 import { prepareStorageRules } from "../storage/index.js";
 import { summarizeAdvance } from "../summary/index.js";
 import type { Summarized } from "../summary/index.js";
@@ -53,6 +53,11 @@ export interface Sim {
 	 * RangeError if `at` isn't a safe integer.
 	 */
 	apply(state: FarmState, action: Action, at: number): ApplyResult;
+	/**
+	 * `apply`, with a refusal's `Refusal`: the data the client phrases for the player (#1052).
+	 * `apply` keeps its sentence-only result, which the 422 body and replay read (MUST-12.3).
+	 */
+	attempt(state: FarmState, action: Action, at: number): Attempt;
 	/**
 	 * Runs every automated step up to and including `to` (D6). Returns `state` itself if `to` is
 	 * before its time (D7). Throws a RangeError if `to` isn't a safe integer.
@@ -106,25 +111,32 @@ export function createSim(content: Content): Sim {
 				orderRules,
 			),
 		apply: (state, action, at) => {
-			assertTime(at);
-			if (at < state.time) {
-				return refuse(
-					`The action is at ${String(at)} ms, before the farm's time of ${String(state.time)} ms.`,
-				);
-			}
-
-			// An action can make automated steps due at its own time, such as the order slots a Level it
-			// crosses adds, or a Loop restarting into the slot a collect freed or a tier added, so the
-			// farm is advanced to `at` again after it: every farm the rules return has run its steps up
-			// to its time (D6; MUST-04.1; ADR-0003, sections 15 and 16).
-			const result = applyAction(advance(state, at), action);
-			return result.ok ? { ok: true, state: advance(result.state, at) } : result;
+			const result = attempt(state, action, at);
+			return result.ok ? result : { ok: false, reason: result.reason };
 		},
+		attempt,
 		advance,
 		summarize: (state, to) => summarizeAdvance(state, to, sources, content),
 	};
 
-	function applyAction(farm: FarmState, action: Action): ApplyResult {
+	function attempt(state: FarmState, action: Action, at: number): Attempt {
+		assertTime(at);
+		if (at < state.time) {
+			return refuse(
+				`The action is at ${String(at)} ms, before the farm's time of ${String(state.time)} ms.`,
+				{ kind: "unknown" },
+			);
+		}
+
+		// An action can make automated steps due at its own time, such as the order slots a Level it
+		// crosses adds, or a Loop restarting into the slot a collect freed or a tier added, so the
+		// farm is advanced to `at` again after it: every farm the rules return has run its steps up
+		// to its time (D6; MUST-04.1; ADR-0003, sections 15 and 16).
+		const result = applyAction(advance(state, at), action);
+		return result.ok ? { ok: true, state: advance(result.state, at) } : result;
+	}
+
+	function applyAction(farm: FarmState, action: Action): Attempt {
 		switch (action.type) {
 			case "plant":
 				return plant(farm, action.plot, action.crop, plotRules);

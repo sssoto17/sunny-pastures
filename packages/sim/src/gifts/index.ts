@@ -6,7 +6,7 @@
 // a coins field, which MUST-08.3 rules out by type.
 import type { Content, GoodCount } from "../content/index.js";
 import { refuse } from "../state/index.js";
-import type { ApplyResult, FarmState } from "../state/index.js";
+import type { Attempt, FarmState } from "../state/index.js";
 import { put, take } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
@@ -39,19 +39,19 @@ export function prepareGiftRules(content: Content, storage: StorageRules): GiftR
 }
 
 /** Sends a gift: its goods leave the farm, in list order (MUST-08.3). */
-export function sendGift(farm: FarmState, goods: unknown, rules: GiftRules): ApplyResult {
+export function sendGift(farm: FarmState, goods: unknown, rules: GiftRules): Attempt {
 	const fault = findFault(goods, rules);
-	if (fault !== null) return refuse(fault);
+	if (fault !== null) return refuse(fault, { kind: "unknown" });
 
 	return take(farm, goods as readonly GoodCount[], "The gift", rules.storage);
 }
 
 /** Claims a gift: every good goes into its store, or none does (MUST-08.4). */
-export function claimGift(farm: FarmState, goods: unknown, rules: GiftRules): ApplyResult {
+export function claimGift(farm: FarmState, goods: unknown, rules: GiftRules): Attempt {
 	const fault = findFault(goods, rules);
-	if (fault !== null) return refuse(fault);
+	if (fault !== null) return refuse(fault, { kind: "unknown" });
 
-	let current: ApplyResult = { ok: true, state: farm };
+	let current: Attempt = { ok: true, state: farm };
 	for (const count of goods as readonly GoodCount[]) {
 		if (!current.ok) break;
 		current = put(current.state, count, "the gift", rules.storage);
