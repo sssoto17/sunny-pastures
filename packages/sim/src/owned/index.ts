@@ -1,6 +1,8 @@
 // The owned list: one entry per content item of a kind, null until the farm buys it (facilities
 // and pens; ADR-0003, section 18). Lookup, the "isn't bought" and "already bought" refusals,
 // buy-once and replace are written once here (#541).
+import { refuse } from "../state/index.js";
+import type { Refused } from "../state/index.js";
 
 /** What the list needs of a content item's rule: its id, to name it in a sentence. */
 interface Ruled {
@@ -39,7 +41,7 @@ function readOwned<Owned>(
 }
 
 /**
- * The bought entry at `index` and its rule, or why there is none, as a sentence. `describeNone`
+ * The bought entry at `index` and its rule, or the refusal saying why there is none. `describeNone`
  * words the refusal for an index that names no content item.
  */
 export function findOwned<Rule extends Ruled, Owned>(
@@ -47,18 +49,18 @@ export function findOwned<Rule extends Ruled, Owned>(
 	rules: readonly Rule[],
 	index: number,
 	describeNone: (index: number) => string,
-): Found<Rule, Owned> | string {
+): Found<Rule, Owned> | Refused {
 	const rule = findRule(rules, index);
-	if (rule === null) return describeNone(index);
+	if (rule === null) return refuse(describeNone(index), { kind: "unknown" });
 
 	const owned = readOwned(entries, index, rule);
-	if (owned === null) return `The ${rule.id} isn't bought.`;
+	if (owned === null) return refuse(`The ${rule.id} isn't bought.`, { kind: "notBought" });
 
 	return { rule, owned };
 }
 
 /**
- * The rule at `index` if the farm hasn't bought it yet, or why not, as a sentence: buy-once, so an
+ * The rule at `index` if the farm hasn't bought it yet, or the refusal saying why not: buy-once, so an
  * action sent twice buys one.
  */
 export function findUnowned<Rule extends Ruled>(
@@ -66,10 +68,12 @@ export function findUnowned<Rule extends Ruled>(
 	rules: readonly Rule[],
 	index: number,
 	describeNone: (index: number) => string,
-): Rule | string {
+): Rule | Refused {
 	const rule = findRule(rules, index);
-	if (rule === null) return describeNone(index);
-	if (readOwned(entries, index, rule) !== null) return `The ${rule.id} is already bought.`;
+	if (rule === null) return refuse(describeNone(index), { kind: "unknown" });
+	if (readOwned(entries, index, rule) !== null) {
+		return refuse(`The ${rule.id} is already bought.`, { kind: "bought" });
+	}
 
 	return rule;
 }

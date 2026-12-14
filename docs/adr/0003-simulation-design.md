@@ -32,6 +32,7 @@ type ApplyResult = { ok: true; state: FarmState } | { ok: false; reason: string 
 function createSim(content: Content): {
 	newFarm(farmId: string): FarmState;
 	apply(state: FarmState, action: Action, at: number): ApplyResult;
+	attempt(state: FarmState, action: Action, at: number): Attempt; // section 20
 	advance(state: FarmState, to: number): FarmState;
 	summarize(state: FarmState, to: number): { state: FarmState; summary: AwaySummary }; // section 19
 };
@@ -735,6 +736,27 @@ Alternatives considered:
 - Diffing the farm before and after the whole advance: it loses times and order, and a Collector's
   moves are gone once a Loop refills the slot.
 
+## 20. Refusals as data (#1052)
+
+A refusal carries a `Refusal` beside its sentence: a kind and the numbers and ids that explain it,
+with no words, such as `{ kind: "goods", good: "chickenFeed", short: 1 }`. A number is what's short,
+not what's held. `attempt(state, action, at)` returns `apply`'s result with the `Refusal` added;
+`apply` keeps `{ ok: false, reason }`, which the 422 body and replay read (MUST-12.3, section 4).
+The client asks `attempt`, and `components/words/` phrases each kind in one short line with player
+names and, for a short good, where to get it (ADR-0010; #1015). The rules still decide: the client
+never restates one (MUST-12).
+
+Pattern: error codes as data, phrased at the edge (a message catalogue keyed by kind), checked
+exhaustively by a table over `Refusal["kind"]`.
+
+Alternatives considered:
+
+- Player names in the sim's content, so its sentences read well: names are copy, and #1002 (Q4) put
+  them in `components/words/`, not the rules package.
+- The `Refusal` on `apply`'s result itself: one function instead of two, but every refusal test and
+  the 422 body change shape for data only the client reads.
+- Rewording the sim's sentence in the web: parsing a sentence breaks when it changes.
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no
@@ -750,6 +772,7 @@ action behind it. Code and tickets say _automated step_, never "event", "tick" o
 | Discrete-event simulation, next-event time advance | `advance` | Work scales with automated steps, not elapsed time, and time-splitting holds by construction. |
 | Total ordering by a single tie key | MUST-10.6's key | Simultaneous automated steps run in one order on every machine. |
 | Result-typed refusals | `apply` | A refusal is an expected outcome, returned as data; throws are for programmer errors. |
+| Error codes as data, phrased at the edge | `Refusal`, `attempt` | The client words a refusal with player names, and the rules package holds no copy (section 20). |
 | Functional core, imperative shell | the sim and its callers | The sim is pure; the handler (ADR-0001) does I/O and supplies time. |
 | Plain immutable data, discriminated unions | `FarmState` | It survives JSON for snapshots and hashing, and statuses can't be half-set. |
 | Single source of truth for derived values | Level, unlocks, producibility | Computed from content, so they can't disagree with the stored facts. |
