@@ -453,8 +453,9 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
   a neutral Badge with a coin and the price where the cue stands.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
   motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699).
-- **Cue:** the attention Badge stands over its footprint's top corner, like a flag on the piece,
-  with its words.
+- **Cue:** the attention Badge stands over a ready plot's top corner, like a flag on the piece, with
+  its words. A building or pen with finished goods shows a GoodsToken there instead (#1054). "Barn
+  full!" rises to the right of the building, or to the left where the right has no room.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

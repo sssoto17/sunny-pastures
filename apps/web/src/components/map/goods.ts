@@ -1,14 +1,15 @@
 import { currentContent, type Action, type FarmState, type Recipe } from "@sunny-pastures/sim";
 
 import { checkRun } from "@/client/sim";
+import type { FarmStore } from "@/client/store";
 import { joinWords, nameGood } from "@/components/words";
 
 import type { Lot } from "./lots";
 
 // The goods waiting on the map (#1054, admin 14 Dec 2026): what a building or pen has finished,
-// the token over it shows, and what one tap on the token collects. Pure, so the test reads it
-// directly. Whether the barn has room is the sim's dry run of the very actions the tap sends
-// (MUST-12).
+// the token over it shows, and what one tap on the token collects. Pure, so the lot reads it
+// through a memo-free selector of plain values (#1002, decision 3) and the test reads it directly.
+// Whether the barn has room is the sim's dry run of the very actions the tap sends (MUST-12).
 
 /** What waits on a lot, as plain values, so a shallow compare holds it across clock ticks. */
 export interface LotGoods {
@@ -28,6 +29,25 @@ export interface LotGoods {
 	/** The store the goods go to, as the word on a full one ("Barn"). */
 	readonly store: "Barn" | "Silo";
 }
+
+/**
+ * The selector for what waits on `lot`, read through `useFarmShallow`: `count` is 0 for a plot, the
+ * barn or the stall, an unbought lot, or one with nothing finished.
+ */
+export function selectLotGoods(lot: Lot): (store: FarmStore) => LotGoods {
+	return ({ predicted }) => (predicted === null ? null : findLotGoods(lot, predicted)) ?? noGoods;
+}
+
+const noGoods: LotGoods = {
+	pictures: "",
+	count: 0,
+	label: "",
+	collects: 0,
+	collected: "",
+	collectedCount: 0,
+	flying: "",
+	store: "Barn",
+};
 
 /** The actions one tap sends to collect `collects` of what waits on `lot`, oldest first. */
 export function listCollectActions(lot: Lot, collects: number): readonly Action[] {

@@ -1,0 +1,161 @@
+import { CircleAlert } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+
+import { selectIsReconnecting } from "@/client/store";
+import { useFarm, useFarmShallow } from "@/client/store/context";
+import { GoodPicture, GoodsToken, RisingWords } from "@/components/ui";
+
+import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
+import type { Lot } from "./lots";
+
+export interface LotGoodsProps {
+	readonly lot: Lot;
+}
+
+/** The token pops for this long before the pieces leave it (#1054). */
+const popMs = 220;
+/** "Barn full!" needs about this much room to the right of the token, in px. */
+const fullWordsWidth = 140;
+
+/**
+ * The goods waiting on a building or pen (#1054, admin 14 Dec 2026): the token over it, which one
+ * tap collects with no popover or dialog. A collect pops the token, with "+n" rising at the lot; a
+ * tap on a full store shakes it, "Barn full!" rises beside it, and a live region says so. Pattern: a container over the store's selector and `act`, the
+ * look in the `GoodsToken` atom. The actions it sends are those the sim's dry run accepts
+ * (`goods.ts`), so goods that don't fit stay in the token (MUST-12).
+ */
+export function LotGoodsToken({ lot }: LotGoodsProps) {
+	const look = useFarmShallow(selectLotGoods(lot));
+	const goods = look.count === 0 ? null : look;
+	const isReconnecting = useFarm(selectIsReconnecting);
+	const place = useRef<HTMLSpanElement>(null);
+	const { leaving, refusals, added, full, announcement, handleCollect } = useCollect(
+		lot,
+		goods,
+		place,
+	);
+
+	const shown = leaving ?? goods;
+	// A plot, the barn and the stall make no goods; their selector is always empty.
+	if (lot.kind !== "pen" && lot.kind !== "facility") return null;
+
+	return (
+		// Over the footprint's top corner, like a flag on the piece, where the attention Badge stood.
+		// The lot lets presses through (#699); the token takes them.
+		<span
+			ref={place}
+			className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-3/4"
+			style={{ pointerEvents: "auto" }}
+		>
+			{shown !== null && (
+				<GoodsToken
+					// One button for as long as goods wait, so keyboard focus stays on it; each refused tap
+					// plays the shake again inside it.
+					motionKey={refusals}
+					label={shown.label}
+					count={shown.count}
+					pictures={shown.pictures.split(",").map((id, index) => (
+						// The fan never reorders, so a picture's place is its key.
+						<GoodPicture key={`${id}-${String(index)}`} id={id} size="xs" />
+					))}
+					motion={findMotion(leaving !== null, refusals)}
+					isDisabled={isReconnecting}
+					onPress={handleCollect}
+				/>
+			)}
+			{added.count > 0 && (
+				<span className="absolute bottom-full left-1/2 -translate-x-1/2">
+					<RisingWords key={added.count}>{added.words}</RisingWords>
+				</span>
+			)}
+			{refusals > 0 && <FullWords key={refusals} {...full} />}
+			{/* Always in the page, so a screen reader hears what a tap did (BASE-03: what the motion
+			    shows is also in words). */}
+			<span role="status" className="sr-only">
+				{announcement}
+			</span>
+		</span>
+	);
+}
+
+interface Full {
+	/** Beside the token on the right, or on the left where the right has no room (#1054). */
+	readonly side: "right" | "left";
+	readonly store: LotGoods["store"];
+}
+
+/** "Barn full!" with the alert icon, rising slowly beside the building (#1054). */
+function FullWords({ side, store }: Full) {
+	return (
+		<span
+			className={`absolute top-1/2 -translate-y-1/2 ${side === "right" ? "left-full ml-2" : "right-full mr-2"}`}
+		>
+			<RisingWords tone="danger" icon={<CircleAlert aria-hidden size={16} />}>
+				{store} full!
+			</RisingWords>
+		</span>
+	);
+}
+
+/**
+ * A tap's effect: the collect actions the sim accepts, then the pop; or, with none,
+ * the shake and "Barn full!". Each refusal and each collect counts up, so its words play again.
+ */
+function useCollect(lot: Lot, goods: LotGoods | null, place: RefObject<HTMLSpanElement | null>) {
+	const act = useFarm((s) => s.act);
+	// The goods just collected, shown popping until they leave; the farm no longer holds them.
+	const [leaving, setLeaving] = useState<LotGoods | null>(null);
+	const [refusals, setRefusals] = useState(0);
+	const [added, setAdded] = useState({ count: 0, words: "" });
+	const [full, setFull] = useState<Full>({ side: "right", store: "Barn" });
+	const [announcement, setAnnouncement] = useState("");
+	const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	useEffect(
+		() => () => {
+			if (popTimer.current !== null) clearTimeout(popTimer.current);
+		},
+		[],
+	);
+
+	const handleCollect = useCallback(() => {
+		// A tap while the token pops collects nothing more: its goods are already leaving.
+		if (goods === null || leaving !== null) return;
+
+		const box = place.current?.getBoundingClientRect() ?? null;
+		if (goods.collects === 0) {
+			const isRoomRight = box === null || box.right + fullWordsWidth <= window.innerWidth;
+			setFull({ side: isRoomRight ? "right" : "left", store: goods.store });
+			setRefusals((count) => count + 1);
+			setAnnouncement(`${goods.store} full! The goods stay at the ${lot.label.toLowerCase()}.`);
+			return;
+		}
+
+		for (const action of listCollectActions(lot, goods.collects)) act(action);
+		const words = `+${goods.collected}`;
+		setLeaving(goods);
+		setAdded((last) => ({ count: last.count + 1, words }));
+		setAnnouncement(`Collected ${goods.collected}.`);
+		popTimer.current = setTimeout(() => {
+			popTimer.current = null;
+			setLeaving(null);
+			// The token goes once all its goods have left: focus moves to the lot, not the page.
+			if (goods.collectedCount === goods.count) moveFocusToLot(place.current);
+		}, popMs);
+	}, [act, goods, leaving, lot, place]);
+
+	return { leaving, refusals, added, full, announcement, handleCollect };
+}
+
+/** Moves keyboard focus from the token in `place` to its lot's button, if the token had it. */
+function moveFocusToLot(place: HTMLElement | null): void {
+	if (!place?.contains(document.activeElement)) return;
+
+	place.parentElement?.querySelector<HTMLElement>("button")?.focus();
+}
+
+/** The token pops while its goods leave, shakes after a refused tap, and else rests. */
+function findMotion(isLeaving: boolean, refusals: number): "rest" | "pop" | "shake" {
+	if (isLeaving) return "pop";
+
+	return refusals > 0 ? "shake" : "rest";
+}

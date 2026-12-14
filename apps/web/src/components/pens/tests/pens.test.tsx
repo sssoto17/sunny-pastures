@@ -104,12 +104,14 @@ describe("PenPopover", () => {
 			vi.advanceTimersByTime(180_000);
 		});
 		expect(within(popover).getByText("Eggs waiting: 1")).toBeTruthy();
-		expect(screen.getByText("1 egg waiting")).toBeTruthy();
+		// The egg waits in a token over the pen (#1054); the popover hides the map from assistive tech.
+		const token = { hidden: true, name: "Collect 1 egg from the chicken pen" } as const;
+		expect(screen.getByRole("button", token)).toBeTruthy();
 
 		await user.click(within(popover).getByRole("button", { name: "Collect eggs" }));
 		expect(selectStorage(harness.store.getState())?.barn.goods["egg"]).toBe(1);
 		expect(within(popover).getByText("Eggs waiting: 0")).toBeTruthy();
-		expect(screen.queryByText("1 egg waiting")).toBeNull();
+		expect(screen.queryByRole("button", token)).toBeNull();
 	});
 
 	it("makes Collect eggs primary while eggs wait, and Feed secondary (the One Red Rule)", async () => {
@@ -199,7 +201,8 @@ describe("PenPopover, the cow pen (#859)", () => {
 			vi.advanceTimersByTime(300_000);
 		});
 		expect(within(popover).getByText("Milk waiting: 1")).toBeTruthy();
-		expect(screen.getByText("1 milk waiting")).toBeTruthy();
+		const token = { hidden: true, name: "Collect 1 milk from the cow pen" } as const;
+		expect(screen.getByRole("button", token)).toBeTruthy();
 
 		await user.click(within(popover).getByRole("button", { name: "Collect milk" }));
 		expect(selectStorage(harness.store.getState())?.barn.goods["milk"]).toBe(1);
