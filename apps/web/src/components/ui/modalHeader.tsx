@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button as AriaButton, Heading } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
@@ -9,6 +10,10 @@ export interface ModalHeaderProps {
 	readonly title: string;
 	/** False for an overlay the player must answer, which has no × (#872). @default true */
 	readonly canClose?: boolean;
+	/** A 40 px picture before the title: the facility's building in its panel (#1144). */
+	readonly picture?: ReactNode;
+	/** One muted line under the title: "Tier 1 of 3 · 2 slots" (#1144). */
+	readonly subtitle?: string;
 }
 
 /**
@@ -19,13 +24,30 @@ export interface ModalHeaderProps {
  * dialog and the button closes it. Pattern: a private part the frames compose, not exported from the
  * facade; rejected: a `header` prop on each frame, which would let the four drift apart again.
  */
-export function ModalHeader({ title, canClose = true }: ModalHeaderProps) {
-	const styles = modalHeader();
+export function ModalHeader({ title, canClose = true, picture, subtitle }: ModalHeaderProps) {
+	const styles = modalHeader({ hasPicture: picture !== undefined });
+	const heading = (
+		<Heading slot="title" level={3} className={styles.heading()}>
+			{title}
+		</Heading>
+	);
 	return (
 		<div className={styles.root()}>
-			<Heading slot="title" level={3} className={styles.heading()}>
-				{title}
-			</Heading>
+			{picture === undefined && subtitle === undefined ? (
+				heading
+			) : (
+				<div className={styles.lead()}>
+					{picture !== undefined && (
+						<span aria-hidden className={styles.picture()}>
+							{picture}
+						</span>
+					)}
+					<div className="min-w-0">
+						{heading}
+						{subtitle !== undefined && <p className={styles.subtitle()}>{subtitle}</p>}
+					</div>
+				</div>
+			)}
 			{canClose && (
 				<AriaButton
 					slot="close"
@@ -42,7 +64,17 @@ export function ModalHeader({ title, canClose = true }: ModalHeaderProps) {
 const modalHeader = tv({
 	slots: {
 		// The close button is pulled into the frame's padding, so the title keeps its line.
-		root: "-mt-2 -mr-2 flex items-start justify-between gap-3",
-		heading: "pt-2.5 text-lg",
+		root: "-mt-2 -mr-2 flex justify-between gap-3",
+		heading: "text-lg",
+		lead: "flex min-w-0 items-center gap-2.5",
+		picture: "grid size-10 shrink-0 place-items-center *:max-h-full *:max-w-full *:object-contain",
+		subtitle: "text-xs font-bold text-muted tabular-nums",
+	},
+	variants: {
+		// Beside a picture, the title sits on its line with the subtitle under it, centred on the picture.
+		hasPicture: {
+			true: { root: "items-center", heading: "truncate leading-tight" },
+			false: { root: "items-start", heading: "pt-2.5" },
+		},
 	},
 });

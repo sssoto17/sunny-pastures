@@ -3,6 +3,7 @@
 import { currentContent, type Action, type AddOn, type Recipe } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
+import { isSpriteId, Sprite } from "@/client/sprites";
 import { listNeeds, selectFacility, selectStorage, type FarmStorage } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Dialog, Reason } from "@/components/ui";
@@ -11,6 +12,7 @@ import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/component
 import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
 import { FacilityTierSection, findTierStats } from "./tier";
+import { findPanelLine } from "./view";
 
 export interface FacilityDialogProps {
 	/** The facility's index, in content order. */
@@ -31,8 +33,17 @@ export interface FacilityDialogProps {
  * the sim.
  */
 export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityDialogProps) {
+	const facility = useFarm(selectFacility(index));
+	const id = currentContent.facilities[index]?.id ?? "";
 	return (
-		<Dialog title={label} isOpen={isOpen} onOpenChange={onOpenChange}>
+		<Dialog
+			title={label}
+			placement="dock"
+			{...(isSpriteId(id) ? { picture: <Sprite id={id} alt="" /> } : {})}
+			{...(facility === null ? {} : { subtitle: findPanelLine(index, facility.tier) })}
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+		>
 			<FacilityBody index={index} />
 		</Dialog>
 	);
