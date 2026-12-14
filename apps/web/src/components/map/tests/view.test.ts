@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { findStartingFrame } from "../lots";
 import {
 	bringIntoView,
 	clampView,
 	findBleed,
+	frameRect,
 	middleOf,
 	panBy,
-	recentre,
+	startingFill,
 	zoomAt,
 	zoomRange,
 	type View,
@@ -20,6 +22,43 @@ const visible = { left: 0, top: 226, right: 360, bottom: 640 };
 describe("middleOf", () => {
 	it("is the middle of the part the HUD leaves visible", () => {
 		expect(middleOf(visible)).toEqual({ x: 180, y: 433 });
+	});
+});
+
+describe("frameRect", () => {
+	it("fills the given share of the visible part's tighter side, centred in it (#1039)", () => {
+		const frame = { x: -100, y: 0, width: 200, height: 200 };
+
+		// A laptop below a 100 px HUD: 1280 × 700 visible, so the height is the tighter side.
+		const view = frameRect(frame, screen(1280, 800, 100), 0.8);
+
+		expect(view.scale).toBeCloseTo(2.8);
+		expect(view.x).toBeCloseTo(640);
+		expect(view.y + 100 * view.scale).toBeCloseTo(450);
+	});
+
+	it("is limited by the width on a phone held upright", () => {
+		const view = frameRect({ x: 0, y: 0, width: 200, height: 100 }, phone, 0.5);
+
+		expect(view.scale).toBeCloseTo(0.9);
+		expect(view.x + 100 * view.scale).toBeCloseTo(180);
+	});
+
+	it("stays within the zoom range", () => {
+		const frame = { x: 0, y: 0, width: 10, height: 10 };
+
+		expect(frameRect(frame, fourK, 1).scale).toBe(zoomRange.max);
+		expect(frameRect({ ...frame, width: 10_000 }, phone, 1).scale).toBe(zoomRange.min);
+	});
+
+	it("frames at scale 1 while the map has no area", () => {
+		const empty = { left: 0, top: 0, right: 0, bottom: 0 };
+
+		expect(frameRect({ x: 0, y: 0, width: 200, height: 100 }, empty, 0.8)).toEqual({
+			scale: 1,
+			x: -100,
+			y: -50,
+		});
 	});
 });
 
@@ -125,7 +164,7 @@ describe("clampView", () => {
 			const moves: (() => View)[] = [
 				() => panBy(view, (next() - 0.5) * 4000, (next() - 0.5) * 4000),
 				() => zoomAt(view, Math.exp((next() - 0.5) * 6), { x: 300, y: 200 }),
-				() => recentre({ x: viewport.right, y: viewport.bottom }, { x: 160, y: 166 }),
+				() => frameRect(findStartingFrame(), viewport, startingFill),
 				() => bringIntoView(view, { x: next() * 2000 - 600, y: next() * 900 }, viewport, 64),
 				() => {
 					viewport = sizes[Math.floor(next() * sizes.length)] ?? start;

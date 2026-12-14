@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lots } from "../lots";
+import { findStartingFrame, lots } from "../lots";
 
 /** Every tile a lot covers, as "col,row". */
 function listTiles(lot: (typeof lots)[number]): string[] {
@@ -44,5 +44,13 @@ describe("lots", () => {
 			.map((lot) => `${String(lot.col)},${String(lot.row)}`);
 
 		expect(plots).toEqual(["0,0", "1,0", "2,0", "0,1", "1,1", "2,1"]);
+	});
+});
+
+describe("findStartingFrame", () => {
+	it("frames the plots, the barn and the order stall, with room above for their art (#1039)", () => {
+		// Plots span x -64..256, the barn -256..0 and the stall -64..64; the plots start at y 0 and
+		// the barn and stall end at 259. Half a tile's width of headroom sits above for tall art.
+		expect(findStartingFrame()).toEqual({ x: -256, y: -64, width: 512, height: 323 });
 	});
 });

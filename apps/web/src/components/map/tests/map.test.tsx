@@ -75,6 +75,12 @@ function readScale(map: HTMLElement): number {
 	return Number(/scale\(([\d.]+)\)/.exec(readTransform(map))?.[1]);
 }
 
+/** Where the content's origin sits in the map, in px: the transform's `translate`. */
+function readOffset(map: HTMLElement): { x: number; y: number } {
+	const [x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(readTransform(map))?.slice(1) ?? [];
+	return { x: Number(x), y: Number(y) };
+}
+
 describe("FarmMap lots", () => {
 	it("puts every lot in the Tab order, each with an accessible name", async () => {
 		renderMap();
@@ -207,6 +213,18 @@ describe("FarmMap lots", () => {
 });
 
 describe("FarmMap camera", () => {
+	it("opens on the starting lots, filling most of a desktop screen (#1039)", () => {
+		layOutMap(1440, 900);
+		const map = renderMap();
+
+		// The starting lots' frame is 512 × 323 px around (0, 97.5); 900 px is the tighter side.
+		const scale = readScale(map);
+		const offset = readOffset(map);
+		expect(scale).toBeCloseTo((0.85 * 900) / 323);
+		expect(offset.x).toBeCloseTo(720);
+		expect(offset.y + 97.5 * scale).toBeCloseTo(450, 2);
+	});
+
 	it("zooms with the buttons and the keys, within the range", async () => {
 		const map = renderMap();
 		const start = readScale(map);
@@ -246,26 +264,21 @@ describe("FarmMap camera", () => {
 
 	it("pans each way with its arrow key, and back again with the opposite one", () => {
 		const map = renderMap();
-		const readOffset = () => {
-			const [x, y] =
-				/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(readTransform(map))?.slice(1) ?? [];
-			return { x: Number(x), y: Number(y) };
-		};
-		const start = readOffset();
+		const start = readOffset(map);
 
 		fireEvent.keyDown(map, { key: "ArrowLeft" });
-		const left = readOffset();
+		const left = readOffset(map);
 		expect(left.x).toBeGreaterThan(start.x);
 		expect(left.y).toBe(start.y);
 		fireEvent.keyDown(map, { key: "ArrowRight" });
-		expect(readOffset()).toEqual(start);
+		expect(readOffset(map)).toEqual(start);
 
 		fireEvent.keyDown(map, { key: "ArrowDown" });
-		const down = readOffset();
+		const down = readOffset(map);
 		expect(down.y).toBeLessThan(start.y);
 		expect(down.x).toBe(start.x);
 		fireEvent.keyDown(map, { key: "ArrowUp" });
-		expect(readOffset()).toEqual(start);
+		expect(readOffset(map)).toEqual(start);
 	});
 
 	it("zooms out no further than the world filling the screen, and clamps again on a resize", () => {

@@ -21,6 +21,12 @@ export const zoomRange = { min: 0.4, max: 3 } as const;
 export const zoomStep = 1.25;
 /** How far an arrow key pans, in px. */
 export const panStep = 60;
+/**
+ * How much of the visible part's tighter side the starting lots fill in the first view (#1039):
+ * most of a desktop screen. On a phone held upright the world's own fit (`clampView`) sets the
+ * floor, which keeps the lots across the screen's width.
+ */
+export const startingFill = 0.85;
 /** How far a pointer travels before a press becomes a drag, in px. */
 export const dragThreshold = 4;
 
@@ -43,11 +49,6 @@ export function zoomAt(view: View, factor: number, around: Point): View {
 	};
 }
 
-/** Puts the content point `center` in the middle of a container of `size`, at scale 1. */
-export function recentre(size: Point, center: Point): View {
-	return { scale: 1, x: size.x / 2 - center.x, y: size.y / 2 - center.y };
-}
-
 /** The part of the container the map is seen through, in px: what the HUD leaves visible (#612). */
 export interface Visible {
 	readonly left: number;
@@ -59,6 +60,26 @@ export interface Visible {
 /** The middle of the visible part, where the camera centres things. */
 export function middleOf(visible: Visible): Point {
 	return { x: (visible.left + visible.right) / 2, y: (visible.top + visible.bottom) / 2 };
+}
+
+/**
+ * Scales and pans so the content rectangle `frame` fills `fill` of the visible part's tighter side,
+ * centred in it, within `zoomRange`: the zoom follows the screen's size (#1039). While the map has
+ * no area yet, it frames at scale 1.
+ */
+export function frameRect(frame: Rect, visible: Visible, fill: number): View {
+	const width = visible.right - visible.left;
+	const height = visible.bottom - visible.top;
+	const isEmpty = width <= 0 || height <= 0;
+	const scale = isEmpty
+		? 1
+		: clampScale(fill * Math.min(width / frame.width, height / frame.height));
+	const middle = middleOf(visible);
+	return {
+		scale,
+		x: middle.x - (frame.x + frame.width / 2) * scale,
+		y: middle.y - (frame.y + frame.height / 2) * scale,
+	};
 }
 
 /**
