@@ -80,7 +80,7 @@ const tabbedDialog = tv({
 			"flex h-11 min-w-14 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-3 font-display text-lg font-semibold text-muted select-none",
 			"transition-[background-color,color] duration-(--duration-base) ease-out data-hovered:text-ink",
 			"data-selected:bg-card data-selected:text-ink data-selected:shadow-flat",
-			"forced-colors:data-selected:border-[Highlight]",
+			"forced-colors:border-[CanvasText] forced-colors:data-selected:border-[Highlight]",
 			focusRing,
 		].join(" "),
 		// One height for every tab, so switching tabs never resizes the dialog and the centred dialog

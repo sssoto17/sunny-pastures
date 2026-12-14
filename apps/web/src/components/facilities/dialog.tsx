@@ -5,7 +5,7 @@ import { currentContent, type Action, type AddOn, type Recipe } from "@sunny-pas
 import { checkAction } from "@/client/sim";
 import { listNeeds, selectFacility, selectStorage, type FarmStorage } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Dialog } from "@/components/ui";
+import { Button, Dialog, Reason } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 import { FacilityAddOnSection } from "./addOns";
@@ -153,7 +153,7 @@ function RecipeRow({ recipe, storage, seconds, reason, isReconnecting, onStart }
 			<Button isDisabled={reason !== null || isReconnecting} onPress={onStart}>
 				Start {output}
 			</Button>
-			{reason !== null && <p className="text-sm text-muted sm:col-span-2">{reason}</p>}
+			{reason !== null && <Reason>{reason}</Reason>}
 		</li>
 	);
 }

@@ -7,7 +7,7 @@ import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim
 import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Coin, focusTargetClass, Popover } from "@/components/ui";
+import { Button, Coin, focusTargetClass, Popover, Reason } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 /**
@@ -148,7 +148,7 @@ function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptio
 			>
 				Plant {nameGood(id, 2)}
 			</Button>
-			{!tried.ok && <p className="col-span-2 text-sm text-muted">{tried.reason}</p>}
+			{!tried.ok && <Reason>{tried.reason}</Reason>}
 		</li>
 	);
 }
