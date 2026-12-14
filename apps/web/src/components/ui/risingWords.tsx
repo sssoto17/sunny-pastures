@@ -33,8 +33,8 @@ const risingWords = tv({
 	variants: {
 		tone: {
 			// Ink on the grass or the HUD, as every text on the map is (DESIGN.md, "Scene").
-			plain: "animate-rise text-ink",
-			danger: "animate-rise-slow text-danger",
+			plain: "animate-[words-rise_1200ms_var(--ease-out)_forwards] text-ink",
+			danger: "animate-[words-rise-slow_2500ms_var(--ease-out)_forwards] text-danger",
 		},
 	},
 });

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { tv } from "tailwind-variants/lite";
 
-import { hudPiece, hudPill } from "./shared";
+import { bump, hudPiece, hudPill } from "./shared";
 
 export interface TallyProps {
 	/** The count in words, for assistive tech ("1,234 coins"). */
@@ -43,5 +43,5 @@ const tally = tv({
 		icon: `${hudPiece} drop-shadow-[0_2px_3px_rgb(60_40_20/0.2)]`,
 		pill: `${hudPill} -ml-6 justify-end pr-4 pl-8 font-display text-xl leading-none font-semibold tabular-nums sm:min-w-28`,
 	},
-	variants: { isBumping: { true: { pill: "animate-bump" }, false: {} } },
+	variants: { isBumping: { true: { pill: bump }, false: {} } },
 });

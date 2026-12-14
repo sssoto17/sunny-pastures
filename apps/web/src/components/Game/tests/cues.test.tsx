@@ -60,6 +60,14 @@ function stubMotion(isReduced: boolean) {
 	}));
 }
 
+/** Loads the away farm and taps the chicken pen's token, which holds its one egg. */
+async function loadAndCollectEgg() {
+	stubMotion(false);
+	await loadAwayFarm();
+	const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+	await user.click(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
+}
+
 /** Waits `ms` of real time: the harness fakes only the clock and the intervals. */
 function waitFor(ms: number): Promise<void> {
 	return new Promise((resolve) => {
@@ -91,11 +99,7 @@ describe("attention cues", () => {
 	});
 
 	it("removes a token once one tap collects its goods", async () => {
-		stubMotion(false);
-		await loadAwayFarm();
-		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
-
-		await user.click(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
+		await loadAndCollectEgg();
 		// The token pops for 220 ms (a real timer), then is gone.
 		await act(() => waitFor(220));
 
@@ -103,6 +107,20 @@ describe("attention cues", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.getByText("ready")).toBeTruthy();
 		expect(screen.getByRole("button", { name: /^Collect 2 chicken feed/ })).toBeTruthy();
+	});
+
+	it("flies the collected goods to Storage, which bumps and shows what landed", async () => {
+		await loadAndCollectEgg();
+		expect(screen.getAllByText("+1 egg")).toHaveLength(1);
+		// After the 220 ms pop, one piece flies for 650 ms (real timers).
+		await act(() => waitFor(240));
+		expect(document.querySelectorAll("[data-flight] > span")).toHaveLength(1);
+		await act(() => waitFor(680));
+
+		expect(document.querySelector("[data-flight]")).toBeNull();
+		expect(screen.getAllByText("+1 egg")).toHaveLength(2);
+		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
+		expect(tile?.className).toContain("piece-bump");
 	});
 
 	it("sets no data-pulse under reduced motion, but still shows the cue and waves the tokens", async () => {
@@ -117,7 +135,7 @@ describe("attention cues", () => {
 		// The map's motion is on for every player (BASE-03, changed 14 Dec 2026).
 		const pieces = map.querySelectorAll("[data-piece]");
 		expect(pieces.length).toBeGreaterThan(0);
-		for (const piece of pieces) expect(piece.className).toContain("animate-wave");
+		for (const piece of pieces) expect(piece.className).toContain("goods-wave");
 	});
 
 	it("shows no cue or token on a growing plot, a running job or a pen with no eggs waiting", async () => {

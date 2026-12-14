@@ -91,14 +91,15 @@ const goodsToken = tv({
 		zoom: "",
 		root: `inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border border-transparent bg-card px-2 py-1 text-ink shadow-raised select-none forced-colors:border-[ButtonText] ${focusRing}`,
 		fan: "flex items-end",
-		piece: "-mx-1 inline-block animate-wave first:ml-0 last:mr-0",
+		piece:
+			"-mx-1 inline-block animate-[goods-wave_6s_var(--ease-in-out)_infinite] first:ml-0 last:mr-0",
 		count: "font-display text-base leading-none font-semibold tabular-nums",
 	},
 	variants: {
 		motion: {
 			rest: {},
-			pop: { root: "animate-pop" },
-			shake: { root: "animate-shake" },
+			pop: { root: "animate-[token-pop_220ms_var(--ease-out)_forwards]" },
+			shake: { root: "animate-[token-shake_var(--duration-slow)_var(--ease-in-out)]" },
 		},
 	},
 });

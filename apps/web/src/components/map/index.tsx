@@ -446,9 +446,8 @@ function LotButton({
 			) : (
 				renderLot(lot, button)
 			)}
-			{(lot.kind === "pen" || lot.kind === "facility") && !isForSale && (
-				<LotGoodsToken lot={lot} onCollect={onCollect} />
-			)}
+			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
+			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
 			{(cue !== null || price !== null) && (
 				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
 				// Never Colour Alone). A lot for sale's shows a coin and its price, which its name says;

@@ -48,6 +48,9 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 	);
 
 	const shown = leaving ?? goods;
+	// A plot, the barn and the stall make no goods; their selector is always empty.
+	if (lot.kind !== "pen" && lot.kind !== "facility") return null;
+
 	return (
 		// Over the footprint's top corner, like a flag on the piece, where the attention Badge stood.
 		// The lot lets presses through (#699); the token takes them.

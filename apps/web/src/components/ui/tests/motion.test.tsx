@@ -40,7 +40,7 @@ describe("GoodsToken", () => {
 		);
 
 		const pieces = [...screen.getByRole("button").querySelectorAll<HTMLElement>("[data-piece]")];
-		expect(pieces.every((piece) => piece.className.includes("animate-wave"))).toBe(true);
+		expect(pieces.every((piece) => piece.className.includes("goods-wave"))).toBe(true);
 		expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "90ms"]);
 	});
 
@@ -58,11 +58,11 @@ describe("GoodsToken", () => {
 			<GoodsToken label="Collect 1 egg" pictures={[]} count={1} motion="pop" />,
 		);
 		const token = screen.getByRole("button");
-		expect(token.className).toContain("animate-pop");
+		expect(token.className).toContain("token-pop");
 		expect(token.hasAttribute("disabled")).toBe(true);
 
 		rerender(<GoodsToken label="Collect 1 egg" pictures={[]} count={1} motion="shake" />);
-		expect(screen.getByRole("button").className).toContain("animate-shake");
+		expect(screen.getByRole("button").className).toContain("token-shake");
 	});
 });
 
@@ -73,7 +73,7 @@ describe("RisingWords", () => {
 		const words = screen.getByText("Barn full!");
 		expect(words.getAttribute("aria-hidden")).toBe("true");
 		expect(words.className).toContain("text-danger");
-		expect(words.className).toContain("animate-rise-slow");
+		expect(words.className).toContain("words-rise-slow");
 	});
 });
 
@@ -138,9 +138,9 @@ describe("bumps", () => {
 			</>,
 		);
 
-		expect(screen.getByText("18 coins").parentElement?.className).toContain("animate-bump");
+		expect(screen.getByText("18 coins").parentElement?.className).toContain("piece-bump");
 		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
-		expect(tile?.className).toContain("animate-bump");
+		expect(tile?.className).toContain("piece-bump");
 	});
 
 	it("leaves them still otherwise", () => {
@@ -151,8 +151,8 @@ describe("bumps", () => {
 			</>,
 		);
 
-		expect(screen.getByText("18 coins").parentElement?.className).not.toContain("animate-bump");
+		expect(screen.getByText("18 coins").parentElement?.className).not.toContain("piece-bump");
 		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
-		expect(tile?.className).not.toContain("animate-bump");
+		expect(tile?.className).not.toContain("piece-bump");
 	});
 });

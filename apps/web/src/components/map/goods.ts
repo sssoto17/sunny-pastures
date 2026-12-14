@@ -84,17 +84,23 @@ export function findLotGoods(lot: Lot, farm: FarmState): LotGoods | null {
  * pen's waiting products, all collected at once; a facility's done jobs, oldest first, one at a time.
  */
 function listBatches(lot: Lot, farm: FarmState): readonly (readonly string[])[] {
-	if (lot.kind === "pen") {
-		const waiting = farm.pens[lot.index]?.products ?? 0;
-		const product = currentContent.pens[lot.index]?.product;
-		return waiting === 0 || product === undefined ? [] : [Array<string>(waiting).fill(product)];
-	}
+	if (lot.kind === "pen") return listPenBatches(lot.index, farm);
 
-	if (lot.kind !== "facility") return [];
+	return lot.kind === "facility" ? listJobBatches(lot.index, farm) : [];
+}
 
+/** A pen's waiting products: one batch, since one `collectProducts` takes them all. */
+function listPenBatches(index: number, farm: FarmState): readonly (readonly string[])[] {
+	const waiting = farm.pens[index]?.products ?? 0;
+	const product = currentContent.pens[index]?.product;
+	return waiting === 0 || product === undefined ? [] : [Array<string>(waiting).fill(product)];
+}
+
+/** A facility's done jobs, oldest first: a batch each, since one `collect` takes the oldest. */
+function listJobBatches(index: number, farm: FarmState): readonly (readonly string[])[] {
 	const recipes: Readonly<Record<string, Recipe | undefined>> =
-		currentContent.facilities[lot.index]?.recipes ?? {};
-	const jobs = farm.facilities[lot.index]?.jobs ?? [];
+		currentContent.facilities[index]?.recipes ?? {};
+	const jobs = farm.facilities[index]?.jobs ?? [];
 	return jobs.flatMap((job) => {
 		const output = job.status === "done" ? recipes[job.recipe]?.output : undefined;
 		return output === undefined ? [] : [Array<string>(output.amount).fill(output.good)];

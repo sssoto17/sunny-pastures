@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { createPortal } from "react-dom";
 import { tv } from "tailwind-variants/lite";
 
@@ -24,12 +24,14 @@ const fountainMs = 850;
  * is a fixed table, so every fountain looks the same and no randomness reaches the UI.
  */
 export function CoinFountain({ at, onDone }: CoinFountainProps) {
+	// An effect event, so a parent's new `onDone` on each render doesn't restart the timer.
+	const handleDone = useEffectEvent(onDone);
 	useEffect(() => {
-		const timer = setTimeout(onDone, fountainMs);
+		const timer = setTimeout(handleDone, fountainMs);
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [onDone]);
+	}, []);
 
 	const styles = coinFountain();
 	return createPortal(
@@ -61,7 +63,7 @@ const coinFountain = tv({
 	slots: {
 		// Over the dialogs' scrim (z-50), level with the reconnecting notice.
 		root: "pointer-events-none fixed inset-0 z-60",
-		across: "absolute -translate-1/2 animate-fountain-across",
-		arc: "block animate-fountain-arc",
+		across: "absolute -translate-1/2 animate-[fly-across_850ms_linear_both]",
+		arc: "block animate-[fountain-arc_850ms_linear_both]",
 	},
 });

@@ -5,7 +5,7 @@ export { Button, IconButton } from "./button";
 export { Coin } from "./coin";
 export { CoinFountain } from "./coinFountain";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
-export { Flight } from "./flight";
+export { Flight, type ScreenPoint } from "./flight";
 export { focusFrameClass, focusTargetClass } from "./focus";
 export { GoodPicture } from "./goodPicture";
 export { GoodsToken } from "./goodsToken";

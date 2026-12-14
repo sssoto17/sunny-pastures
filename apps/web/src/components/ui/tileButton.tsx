@@ -3,7 +3,7 @@ import { Button as AriaButton, type PressEvent } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
 import { Badge } from "./badge";
-import { focusRing } from "./shared";
+import { bump, focusRing } from "./shared";
 
 export interface TileButtonProps {
 	/** The button's name, for assistive tech: the tile shows only its picture. */
@@ -54,5 +54,5 @@ const tileButton = tv({
 		tile: "grid size-14 place-items-center rounded-xl border border-transparent bg-card shadow-raised transition-[scale,box-shadow] duration-(--duration-base) ease-out group-data-hovered:scale-108 group-data-hovered:shadow-float group-data-pressed:scale-97 group-data-pressed:duration-(--duration-instant) forced-colors:border-[ButtonText]",
 		badge: "absolute -top-1.5 -right-1.5",
 	},
-	variants: { isBumping: { true: { tile: "animate-bump" }, false: {} } },
+	variants: { isBumping: { true: { tile: bump }, false: {} } },
 });

@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { tv } from "tailwind-variants/lite";
 
@@ -38,12 +38,14 @@ const arcHeight = 90;
  */
 export function Flight({ from, to, pieces, onLand }: FlightProps) {
 	const total = flyMs + flyStepMs * Math.max(0, pieces.length - 1);
+	// An effect event, so a parent's new `onLand` on each render doesn't restart the timer.
+	const handleLand = useEffectEvent(onLand);
 	useEffect(() => {
-		const timer = setTimeout(onLand, total);
+		const timer = setTimeout(handleLand, total);
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [onLand, total]);
+	}, [total]);
 
 	const across: CustomStyle = { "--fly-x": `${String(to.x - from.x)}px` };
 	const arc: CustomStyle = {
@@ -77,7 +79,7 @@ const flight = tv({
 	slots: {
 		// Over the HUD (z-40) and under the dialogs' scrim (z-50).
 		root: "pointer-events-none fixed inset-0 z-45",
-		across: "absolute -translate-1/2 animate-fly-across",
-		arc: "block animate-fly-arc",
+		across: "absolute -translate-1/2 animate-[fly-across_var(--duration-fly)_linear_both]",
+		arc: "block animate-[fly-arc_var(--duration-fly)_linear_both]",
 	},
 });
