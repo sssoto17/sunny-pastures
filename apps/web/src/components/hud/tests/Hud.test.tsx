@@ -72,6 +72,17 @@ function ShowInset() {
 	return <p>{inset === null ? "no inset" : `inset ${String(inset.top)} ${String(inset.left)}`}</p>;
 }
 
+/** Renders the HUD on a new farm under the layout context `Game` provides, beside its reader. */
+async function renderHudWithLayout() {
+	renderWithStore(
+		<LayoutProvider>
+			<Hud />
+			<ShowInset />
+		</LayoutProvider>,
+		await loadStore(),
+	);
+}
+
 /** Gives the HUD's measured box `box`, as a laid-out page has; jsdom lays out nothing. */
 function layOutHud(box: { width: number; right: number; bottom: number }) {
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
@@ -91,30 +102,16 @@ describe("Hud", () => {
 	});
 
 	it("publishes a strip's box as an inset from the top, to the layout context only (#612, #1017)", async () => {
-		const store = await loadStore();
 		layOutHud({ width: window.innerWidth, right: window.innerWidth, bottom: 120.4 });
-		renderWithStore(
-			<LayoutProvider>
-				<Hud />
-				<ShowInset />
-			</LayoutProvider>,
-			store,
-		);
+		await renderHudWithLayout();
 
 		expect(screen.getByText("inset 121 0")).toBeTruthy();
 		expect(document.documentElement.getAttribute("style")).toBeNull();
 	});
 
 	it("publishes a corner card's box as an inset from the left, again when the window resizes", async () => {
-		const store = await loadStore();
 		layOutHud({ width: window.innerWidth, right: window.innerWidth, bottom: 96 });
-		renderWithStore(
-			<LayoutProvider>
-				<Hud />
-				<ShowInset />
-			</LayoutProvider>,
-			store,
-		);
+		await renderHudWithLayout();
 
 		layOutHud({ width: 300, right: 320.2, bottom: 600 });
 		act(() => {

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { LayoutProvider, useHudInset, usePublishHudInset, type HudInset } from "../index";
@@ -13,68 +13,39 @@ function ShowInset() {
 	return <p>{inset === null ? "none" : `${String(inset.top)} ${String(inset.left)}`}</p>;
 }
 
-/** Publishes `inset` on a press, as the HUD does from its measured box. */
-function PublishOnPress({ inset }: { readonly inset: HudInset }) {
-	const publish = usePublishHudInset();
+function showLayout(inset: HudInset | null) {
 	return (
-		<button
-			type="button"
-			onClick={() => {
-				publish?.(inset);
-			}}
-		>
-			Publish
-		</button>
+		<LayoutProvider>
+			<PublishHudInset inset={inset} />
+			<ShowInset />
+		</LayoutProvider>
 	);
 }
 
 describe("the layout context", () => {
 	it("holds no HUD inset until the HUD publishes one", () => {
-		render(
-			<LayoutProvider>
-				<ShowInset />
-			</LayoutProvider>,
-		);
+		render(showLayout(null));
 
 		expect(screen.getByText("none")).toBeDefined();
 	});
 
 	it("gives every reader the inset the HUD last published", () => {
-		const { rerender } = render(
-			<LayoutProvider>
-				<PublishHudInset inset={{ top: 120, left: 0 }} />
-				<ShowInset />
-			</LayoutProvider>,
-		);
+		const { rerender } = render(showLayout({ top: 120, left: 0 }));
 		expect(screen.getByText("120 0")).toBeDefined();
 
-		rerender(
-			<LayoutProvider>
-				<PublishHudInset inset={{ top: 0, left: 340 }} />
-				<ShowInset />
-			</LayoutProvider>,
-		);
+		rerender(showLayout({ top: 0, left: 340 }));
 		expect(screen.getByText("0 340")).toBeDefined();
 	});
 
-	it("re-renders no reader when the HUD publishes the same inset again", () => {
-		render(
-			<LayoutProvider>
-				<PublishOnPress inset={{ top: 80, left: 0 }} />
-				<ShowInset />
-			</LayoutProvider>,
-		);
-		act(() => {
-			screen.getByRole("button", { name: "Publish" }).click();
-		});
+	it("re-renders no reader when the HUD publishes the same box again", () => {
+		const { rerender } = render(showLayout({ top: 80, left: 0 }));
 		const before = renders;
 
-		act(() => {
-			screen.getByRole("button", { name: "Publish" }).click();
-		});
+		rerender(showLayout({ top: 80, left: 0 }));
 
 		expect(screen.getByText("80 0")).toBeDefined();
-		expect(renders).toBe(before);
+		// One render from the rerender itself, none from the publish.
+		expect(renders).toBe(before + 1);
 	});
 
 	it("holds no inset and gives nothing to publish to without a provider, as a feature tested alone", () => {
