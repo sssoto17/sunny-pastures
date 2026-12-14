@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { findFootprintBox, findStartingFrame, lots } from "../lots";
+import { zoomRange } from "../view";
 
 /** Every tile a lot covers, as "col,row". */
 function listTiles(lot: (typeof lots)[number]): string[] {
@@ -44,6 +45,13 @@ describe("lots", () => {
 			.map((lot) => `${String(lot.col)},${String(lot.row)}`);
 
 		expect(plots).toEqual(["0,0", "1,0", "2,0", "0,1", "1,1", "2,1"]);
+	});
+
+	it("keeps every plot's tap area at least 44 × 44 CSS px at the farthest zoom (#1091)", () => {
+		for (const lot of lots.filter((each) => each.kind === "plot")) {
+			const { width, height } = findFootprintBox(lot);
+			expect(Math.min(width, height) * zoomRange.min).toBeGreaterThanOrEqual(44);
+		}
 	});
 });
 
