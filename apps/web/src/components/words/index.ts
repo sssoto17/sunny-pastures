@@ -55,7 +55,7 @@ export function nameAnimal(pen: string, count: number): string {
 	return name[pluralRules.select(count) === "one" ? "one" : "other"];
 }
 
-/** An add-on's name, as the glossary spells it ("Loop", "Collector"). */
+/** An add-on's name, as the glossary spells it ("Loop", "Auto Collect"). */
 export function nameAddOn(addOn: AddOn): string {
 	return addOnNames[addOn];
 }
@@ -167,7 +167,7 @@ const animalNames = {
 
 const addOnNames = {
 	loop: "Loop",
-	collector: "Collector",
+	collector: "Auto Collect",
 } as const satisfies Record<AddOn, string>;
 
 /** The refusals that carry no numbers, one line each. */

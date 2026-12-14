@@ -349,7 +349,7 @@ function buyAddOn(farm: FarmState, index: number, addOn: AddOn, rules: FacilityR
 }
 
 /**
- * Switches a bought add-on on or off (#1144). Off, the Loop starts nothing and the Collector
+ * Switches a bought add-on on or off (#1144). Off, the Loop starts nothing and Auto Collect
  * moves nothing: jobs finish and their goods wait, as without it. Refused in content without
  * `addOnSwitches`, where add-ons are always on (ADR-0006, section 8).
  */
@@ -446,7 +446,7 @@ function isOn(owned: OwnedFacility, addOn: AddOn): boolean {
 
 /**
  * A running job becomes done at its `readyAt`, keyed by facility index and queue slot (MUST-03.3).
- * In a facility whose Collector is on, the Collector's step finishes it instead (`createCollecting`).
+ * In a facility whose Auto Collect is on, its step finishes it instead (`createCollecting`).
  */
 export const jobFinishing: StepSource<FarmState> = {
 	steps: (farm) =>
@@ -461,7 +461,7 @@ export const jobFinishing: StepSource<FarmState> = {
 };
 
 /**
- * The Collector (MUST-06.6): a `moveGoods` step, one per facility and time, keyed by the facility
+ * Auto Collect (MUST-06.6, id `collector`): a `moveGoods` step, one per facility and time, keyed by the facility
  * and slot 0, while it is on (#1144). It falls when one of the facility's jobs finishes, which it
  * finishes in place of `finishJob`, and a ms after the farm's time whenever the facility's oldest
  * job is done and its goods fit, so goods that waited move as soon as the barn has room. It moves
@@ -513,7 +513,7 @@ function collectFirst(farm: FarmState, index: number, rules: FacilityRules): Att
 	return collectOldest(farm, index, owned, facility, rules);
 }
 
-/** Marks the facility's running jobs that end by the farm's time done (#88's Collector). */
+/** Marks the facility's running jobs that end by the farm's time done (#88's Auto Collect). */
 function finishDue(farm: FarmState, index: number): FarmState {
 	const owned = farm.facilities[index] ?? null;
 	if (owned === null) return farm;
@@ -531,7 +531,7 @@ function finishDue(farm: FarmState, index: number): FarmState {
  * storage, it starts the recipe it loops again (`loopRecipe`, else the last one), through
  * `queueJob`, so the job stores its finish when it starts (ADR-0006, section 7). A `restartRecipe`
  * step falls at the farm's time, keyed by the slot it fills, one job a step. Its limit is the queue
- * (the admin, 11 Nov): a done job keeps its slot until collected, by hand or by the Collector, so it
+ * (the admin, 11 Nov): a done job keeps its slot until collected, by hand or by Auto Collect, so it
  * stops when every slot is taken, barn room or not, and resumes as soon as one frees; it also stops
  * when the inputs run out (MUST-06.5, 07.2; ADR-0003, section 16).
  */
@@ -560,7 +560,7 @@ function restart(farm: FarmState, index: number, rules: FacilityRules): FarmStat
 /**
  * Collects the job in slot 0, which must be done: its goods go to the barn, refused if they don't
  * fit, and it gives XP through gainXp (MUST-03.4, 05.2). The jobs behind it move up a slot.
- * Collecting by hand and the Collector share it.
+ * Collecting by hand and Auto Collect share it.
  */
 function collectOldest(
 	farm: FarmState,
@@ -636,7 +636,7 @@ interface AddOnRule {
 }
 
 /** The names players read, fixed in the rules: content holds prices and Levels, not words. */
-const addOnNames = { loop: "Loop", collector: "Collector" } as const satisfies Record<
+const addOnNames = { loop: "Loop", collector: "Auto Collect" } as const satisfies Record<
 	AddOn,
 	string
 >;

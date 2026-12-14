@@ -7,7 +7,7 @@ import { Badge, Button, Coin, Reason } from "@/components/ui";
 import { nameAddOn } from "@/components/words";
 
 /**
- * What each add-on does, in the glossary's words ("Loop", "Collector"). Content holds only an
+ * What each add-on does, in the glossary's words ("Loop", "Auto Collect"). Content holds only an
  * add-on's price and the Level row that unlocks it, so this is copy; every number stays content's
  * (MUST-12).
  */

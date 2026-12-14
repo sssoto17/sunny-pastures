@@ -300,7 +300,7 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 		localStorage.clear();
 	});
 
-	it("lists the Loop and the Collector with their cost, Level and what each does", async () => {
+	it("lists the Loop and Auto Collect with their cost, Level and what each does", async () => {
 		const user = await renderFarm({ coins: 500 });
 		const dialog = await openDialog(user, "Feed mill");
 		const addOns = within(dialog).getByRole("region", { name: "Add-ons" });
@@ -308,7 +308,7 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 		const loop = within(addOns).getByRole("listitem", { name: "Loop" });
 		expect(within(loop).getByText("Costs 80 coins and unlocks at Level 5.")).toBeTruthy();
 		expect(within(loop).getByText(/Starts the facility's last recipe again/)).toBeTruthy();
-		const collector = within(addOns).getByRole("listitem", { name: "Collector" });
+		const collector = within(addOns).getByRole("listitem", { name: "Auto Collect" });
 		expect(within(collector).getByText("Costs 60 coins and unlocks at Level 4.")).toBeTruthy();
 		expect(
 			within(collector).getByText(/Moves finished goods from the facility into storage/),
@@ -346,12 +346,12 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 		expect(within(loop).queryByRole("button")).toBeNull();
 	});
 
-	it("buys the Collector, which moves a finished job's goods into the barn with no Collect", async () => {
+	it("buys Auto Collect, which moves a finished job's goods into the barn with no Collect", async () => {
 		const user = await renderFarm({ coins: 500 });
 		const dialog = await openDialog(user, "Feed mill");
-		const collector = within(dialog).getByRole("listitem", { name: "Collector" });
+		const collector = within(dialog).getByRole("listitem", { name: "Auto Collect" });
 
-		await user.click(within(collector).getByRole("button", { name: "Buy the Collector" }));
+		await user.click(within(collector).getByRole("button", { name: "Buy the Auto Collect" }));
 		expect(harness.fake.sends[0]?.request.action).toEqual({
 			type: "buyAddOn",
 			facility: 0,
