@@ -153,14 +153,52 @@ describe("PlotField", () => {
 		expect(wheat.hasAttribute("disabled")).toBe(false);
 	});
 
-	it("fades a locked crop with its lock, and a tap on it sends nothing", async () => {
+	it("fades a locked crop with its lock, and a tap shows Reach Level 3 to unlock", async () => {
 		const { user } = await renderFarm();
 		const strip = await openPlot(user, 1);
-
 		const corn = within(strip).getByRole("button", { name: /^Plant corn, 4 coins, .*, locked$/ });
 		expect(corn.getAttribute("data-state")).toBe("locked");
-		await user.click(corn);
+
+		// A tap on touch, where there is no hover to open it.
+		await user.pointer({ keys: "[TouchA]", target: corn });
+
+		// The open strip hides the rest of the page from assistive tech, the portalled tooltip too;
+		// the bubble's `aria-describedby` still reads it.
+		const tooltip = screen.getByRole("tooltip", { hidden: true });
+		expect(tooltip.textContent).toBe("Reach Level 3 to unlock");
+		expect(corn.getAttribute("aria-describedby")).toBe(tooltip.id);
 		expect(harness.fake.sends).toHaveLength(0);
+		// It goes after about 2 s; `setTimeout` is real here (the farm clock fakes only the clock).
+		await waitFor(
+			() => {
+				expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+			},
+			{ timeout: 3_000 },
+		);
+	});
+
+	it("shows the locked crop's tooltip on hover and on keyboard focus, and hides it when focus moves on", async () => {
+		const { user } = await renderFarm();
+		const strip = await openPlot(user, 1);
+		const corn = within(strip).getByRole("button", { name: /^Plant corn, 4 coins, .*, locked$/ });
+		const findTooltip = () => screen.findByRole("tooltip", { hidden: true }, { timeout: 2_000 });
+
+		await user.hover(corn);
+		expect((await findTooltip()).textContent).toBe("Reach Level 3 to unlock");
+		await user.unhover(corn);
+		await waitFor(() => {
+			expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+		});
+
+		while (document.activeElement !== corn) await user.tab();
+		expect((await findTooltip()).textContent).toBe("Reach Level 3 to unlock");
+		await user.tab();
+		// The next tab stop is strawberries, locked too: corn's tooltip gives way to its own.
+		await waitFor(() => {
+			expect(
+				screen.getAllByRole("tooltip", { hidden: true }).map((tip) => tip.textContent),
+			).toEqual(["Reach Level 4 to unlock"]);
+		});
 	});
 
 	it("fades a crop the farm can't afford, with one reason line, and never sends it", async () => {
