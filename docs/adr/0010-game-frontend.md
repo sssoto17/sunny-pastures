@@ -44,7 +44,12 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   the player could pan into nothing), and keeping the drawn slab on the tablecloth (it shows the
   world's edge).
 - **Interaction:** tap a lot for a status popover; its button opens a dialog for actions. Finished
-  goods wait beside the building that made them and are collected with a tap.
+  goods wait beside the building that made them and are collected with a tap. Plots act on the tap
+  itself (#1091, admin 14 Dec 2026): an empty plot's tap opens a strip of crop bubbles, and a tap on
+  a bubble plants it; a ripe plot's tap harvests it, with no popover; only a growing plot opens a
+  status popover, its time left on a Meter. A drag from a bubble plants every empty plot it passes,
+  and a swipe harvests every ripe plot it passes, one action per plot; a tap does each, so no plot
+  needs the gesture (WCAG 2.5.7). Opening a plot never pans the map; only keyboard focus does.
 - **Return:** attention cues on the map instead of a pop-up, and no away summary (dropped, #1053).
   Levelling up is the one dialog that opens by itself.
 - **Buying:** pens and facilities are bought on predefined lots, each shown for sale as a dashed

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -55,6 +55,51 @@ function readLiveRegion(): string | null | undefined {
 
 function spriteOf(name: string): string | null {
 	return screen.getByRole("button", { name }).querySelector("img")?.getAttribute("src") ?? null;
+}
+
+/** A new farm, changed by `change`, to load. */
+function farmWith(change: (farm: FarmState) => FarmState) {
+	const envelope = newEnvelope(start);
+	return { ...envelope, state: change(envelope.state) };
+}
+
+/** The tile of plot `index` (from 0), which a pointer over the field hits. */
+function plotTile(index: number): HTMLElement {
+	const tile = document.querySelector<HTMLElement>(
+		`[data-lot-tile="plot"][data-lot-index="${String(index)}"]`,
+	);
+	if (tile === null) throw new Error(`No tile for plot ${String(index)}.`);
+
+	return tile;
+}
+
+/**
+ * Presses `from`, then moves across the plots at `indexes` in turn: jsdom has no layout, so the
+ * plot under the pointer is answered by a stubbed `elementFromPoint`.
+ */
+function sweep(from: HTMLElement, indexes: readonly number[]) {
+	let under: Element | null = null;
+	document.elementFromPoint = () => under;
+	fireEvent.pointerDown(from, { pointerId: 1, clientX: 0, clientY: 0 });
+	for (const [step, index] of indexes.entries()) {
+		under = plotTile(index);
+		fireEvent.pointerMove(window, {
+			pointerId: 1,
+			clientX: 20 * (step + 1),
+			clientY: 0,
+			buttons: 1,
+		});
+	}
+	fireEvent.pointerUp(window, { pointerId: 1 });
+}
+
+/** The predicted plots' statuses, in content order. */
+function statuses() {
+	return harness.store.getState().predicted?.plots.map((plot) => plot.status);
+}
+
+function sentActions() {
+	return harness.fake.sends.map((send) => send.request.action);
 }
 
 describe("PlotField", () => {
@@ -228,6 +273,77 @@ describe("PlotField", () => {
 		expect(plot.getAttribute("data-motion")).toBe("shake");
 		expect(screen.getAllByText("Silo full!")).toHaveLength(1);
 		expect(readLiveRegion()).toBe("Silo full! The wheat stays on plot 1.");
+	});
+
+	it("harvests each ripe plot a swipe passes, and skips the rest", async () => {
+		await renderFarm(farmWith(withRipe(0, 1, 2)));
+
+		sweep(plotTile(0), [1, 3, 2]);
+
+		// One action per plot, predicted at once; the sends go one after another.
+		expect(statuses()).toEqual(["empty", "empty", "empty", "empty", "empty", "empty"]);
+		expect(sentActions()).toEqual([{ type: "harvest", plot: 0 }]);
+	});
+
+	it("stops a swipe at the first plot that doesn't fit the silo", async () => {
+		// Room for one harvest of two or three wheat, not two.
+		await renderFarm(
+			farmWith((farm) => ({
+				...withRipe(0, 1, 2)(farm),
+				silo: { wheat: currentContent.silo.capacity - 3 },
+			})),
+		);
+
+		sweep(plotTile(0), [1, 2]);
+
+		expect(statuses()).toEqual(["empty", "ready", "ready", "empty", "empty", "empty"]);
+		expect(screen.getAllByText("Silo full!")).toHaveLength(1);
+	});
+
+	it("plants each empty plot a drag from a bubble passes, one seed price each", async () => {
+		const { user, envelope } = await renderFarm();
+		const strip = await openPlot(user, 1);
+		const wheat = within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
+
+		sweep(wheat, [1, 2, 3, 4, 5]);
+
+		// The strip gets out of the way as the drag starts; the plot it opened on is planted first.
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+		expect(statuses()).toEqual(Array(6).fill("growing"));
+		expect(harness.store.getState().predicted?.coins).toBe(envelope.state.coins - 12);
+	});
+
+	it("stops a drag that runs out of coins and says why once", async () => {
+		const { user } = await renderFarm(farmWith((farm) => ({ ...farm, coins: 4 })));
+		const strip = await openPlot(user, 1);
+
+		sweep(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }), [1, 2, 3]);
+
+		expect(statuses()).toEqual(["growing", "growing", "empty", "empty", "empty", "empty"]);
+		// Once above the field; the live region says it too.
+		const shown = screen
+			.getAllByText("Needs 2 more coins.")
+			.filter((element) => !element.hasAttribute("aria-live"));
+		expect(shown).toHaveLength(1);
+	});
+
+	it("sweeps only with the primary button, and ends once no button is down", async () => {
+		await renderFarm(farmWith(withRipe(0, 1, 2)));
+		let under: Element | null = plotTile(1);
+		document.elementFromPoint = () => under;
+
+		// A right-click's menu takes its pointerup: no sweep starts.
+		fireEvent.pointerDown(plotTile(0), { pointerId: 1, button: 2, buttons: 2 });
+		fireEvent.pointerMove(window, { pointerId: 1, clientX: 40, clientY: 0, buttons: 2 });
+		// A lost pointerup: the first move with no button down ends the sweep.
+		fireEvent.pointerDown(plotTile(2), { pointerId: 1, button: 0, buttons: 1 });
+		fireEvent.pointerMove(window, { pointerId: 1, clientX: 40, clientY: 0, buttons: 0 });
+		under = plotTile(0);
+		fireEvent.pointerMove(window, { pointerId: 1, clientX: 80, clientY: 0, buttons: 0 });
+
+		expect(statuses()).toEqual(["ready", "ready", "ready", "empty", "empty", "empty"]);
 	});
 
 	it("keeps keyboard focus on the plot after a plant from a bubble and a harvest (WCAG 2.4.3)", async () => {

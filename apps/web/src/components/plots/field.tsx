@@ -40,7 +40,7 @@ interface PlotCue {
 	readonly words: string;
 }
 
-/** What rises above the field: "Silo full!", or another refusal's words. */
+/** What rises above the field: "Silo full!", or why a drag stopped planting. */
 interface FieldNotice {
 	readonly key: number;
 	readonly text: string;
@@ -48,10 +48,10 @@ interface FieldNotice {
 }
 
 /**
- * The field's one place to act and to say what happened (#1091): every plot's tap goes through
- * `harvest` and `plant`, one action per plot, dry-run first on the farm the last one left
- * (MUST-12). A step returns that farm, or null once the sim refuses; the refusal shakes the plot or
- * rises above the field.
+ * The field's one place to act and to say what happened (#1091): every plot's tap, a swipe across
+ * ripe plots and a drag across empty ones go through `harvest` and `plant`, each one action per
+ * plot, dry-run first on the farm the last one left (MUST-12). A step returns that farm, or null
+ * once the sim refuses, which stops a swipe; the refusal shakes the plot or rises above the field.
  */
 export interface Field {
 	/** The predicted farm now, read at a press, so no plot re-renders on a tick (#1002, decision 3). */
