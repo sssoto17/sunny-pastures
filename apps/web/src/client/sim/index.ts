@@ -25,3 +25,26 @@ export function checkAction(farm: FarmState, action: Action): ActionCheck {
 	const result = clientSim.apply(farm, action, farm.time);
 	return result.ok ? { ok: true } : { ok: false, reason: result.reason };
 }
+
+/** How many of a run of actions apply, in order, before the first refusal. */
+export interface RunCheck {
+	readonly applied: number;
+	/** The first refusal's sentence; null when every action applies. */
+	readonly reason: string | null;
+}
+
+/**
+ * Dry-runs `actions` one after another from `farm`, each on the state the one before left, so a
+ * tap that sends several (collecting a facility's finished jobs, #1054) sends only those the sim
+ * accepts: whether the barn has room is the sim's answer, never the client's (MUST-12).
+ */
+export function checkRun(farm: FarmState, actions: readonly Action[]): RunCheck {
+	let state = farm;
+	for (const [applied, action] of actions.entries()) {
+		const result = clientSim.apply(state, action, state.time);
+		if (!result.ok) return { applied, reason: result.reason };
+
+		({ state } = result);
+	}
+	return { applied: actions.length, reason: null };
+}

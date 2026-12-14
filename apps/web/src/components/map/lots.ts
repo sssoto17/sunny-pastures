@@ -207,16 +207,16 @@ export interface LotLook {
 	/** The lot's price in coins while it is for sale and can be bought; else null. */
 	readonly price: number | null;
 	/**
-	 * What waits to be collected on the lot, as a short phrase ("ready", "2 eggs waiting"), or null
-	 * when nothing does. It is in `name` and is the text of the lot's attention cue (#608).
+	 * "ready" on a plot whose crop is ready, or null: it is in `name` and is the text of the lot's
+	 * attention cue (#608). A building's or pen's finished goods show in a token instead (#1054).
 	 */
 	readonly cue: string | null;
 }
 
 /**
  * What a lot shows and is called, from the farm at `now` (ms, the store's clock): the accessible
- * name, the sprite and the attention cue. A ready plot, a finished job and waiting eggs are the
- * cues (ADR-0010, "attention cues").
+ * name, the sprite and the attention cue. A ready plot is the one cue (ADR-0010, "attention cues");
+ * finished jobs and waiting products are the goods token's (#1054, `goods.ts`).
  */
 function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 	if (lot.kind === "plot") return describePlot(lot, farm, now);
@@ -230,9 +230,8 @@ function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 	const entry = (lot.kind === "pen" ? farm.pens : farm.facilities)[lot.index] ?? null;
 	if (entry === null) return forSale(lot);
 
-	const cue = describeCue(lot, farm);
-	const name = cue === null ? lot.label : `${lot.label}: ${cue}`;
-	return { name, sprite: lot.sprite, isForSale: false, price: null, cue };
+	// Its finished goods wait in a token over it, not in its name or a cue (#1054).
+	return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, cue: null };
 }
 
 /**
@@ -245,19 +244,6 @@ export function selectLotLook(lot: Lot): (store: FarmStore) => LotLook {
 		predicted === null
 			? { name: lot.label, sprite: null, isForSale: false, price: null, cue: null }
 			: describeLot(lot, predicted, now);
-}
-
-function describeCue(lot: Lot, farm: FarmState): string | null {
-	if (lot.kind === "pen") {
-		const waiting = farm.pens[lot.index]?.products ?? 0;
-		if (waiting === 0) return null;
-
-		const product = currentContent.pens[lot.index]?.product ?? "";
-		return `${String(waiting)} ${nameGood(product, waiting)} waiting`;
-	}
-
-	const done = (farm.facilities[lot.index]?.jobs ?? []).filter((job) => job.status === "done");
-	return done.length === 0 ? null : `${String(done.length)} ready`;
 }
 
 /** A lot for sale is named with its price, which its badge shows beside a coin (#950, decision 8). */

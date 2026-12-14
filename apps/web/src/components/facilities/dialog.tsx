@@ -49,7 +49,6 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 	const handleAct = (action: Action) => {
 		act(action);
 	};
-	const collected = checkAction(farm, { type: "collect", facility: index });
 	const tierAction: Action = { type: "buyTier", facility: index, tier: facility.tier + 1 };
 	const tierBought = checkAction(farm, tierAction);
 	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
@@ -77,14 +76,9 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				})}
 			</ul>
 			<h3 className="text-lg">Queue</h3>
-			<FacilityQueue
-				facility={facility}
-				index={index}
-				now={now}
-				onCollect={handleAct}
-				isReconnecting={isReconnecting}
-				collectReason={collected.ok ? null : collected.reason}
-			/>
+			{/* Finished jobs wait in a token over the facility on the map, which one tap collects
+			    (#1054), so the queue only reads. */}
+			<FacilityQueue facility={facility} index={index} now={now} />
 			<FacilityTierSection
 				index={index}
 				tier={facility.tier}

@@ -20,9 +20,9 @@ import { capitalise, formatTimeLeft, nameAnimal, nameGood } from "@/components/w
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
  * trough as a `Meter`, the next product's time left from the store's `now`, the products waiting,
- * the "Feed" and "Collect" buttons, named for each pen's animals and product (`words`), and the
- * two upgrades with their next price (MUST-06.3, #862). Waiting products show beside the pen as
- * the map's attention cue (#608).
+ * the "Feed" button, named for each pen's animals and product (`words`), and the two upgrades with
+ * their next price (MUST-06.3, #862). Waiting products wait in a token over the pen on the map,
+ * which one tap collects (#1054), so the popover has no "Collect".
  * Pattern: a container component over the store's selectors and `act`. Whether a button is off is
  * asked of the shared sim by a dry run of the same action, so the reason shown is the sim's own
  * sentence and the client never restates a rule (MUST-12), as in the plot popover; an upgrade's
@@ -77,9 +77,7 @@ function PenStatus({ index, pen }: PenStatusProps) {
 		act(action);
 	};
 	const feedAction: Action = { type: "feed", pen: index };
-	const collectAction: Action = { type: "collectProducts", pen: index };
 	const feedTried = checkAction(farm, feedAction);
-	const collectTried = checkAction(farm, collectAction);
 	const { animal, product } = findPenWords(rule.id, rule.product);
 	const upgradesTried = upgrades.map(({ type, upgrade }) => {
 		const action: Action = { type, pen: index };
@@ -91,10 +89,6 @@ function PenStatus({ index, pen }: PenStatusProps) {
 	const capacity = troughCapacityOf(pen, rule);
 	const nextProduct = findNextReadyAt(pen);
 	const waiting = pen.animals.filter((animal) => animal.status === "idle").length;
-	// One barn-red button, on the next thing to do: collect the products when there are some, else
-	// feed. Chosen from the pen, not from whether the action is allowed, so an off button keeps its
-	// colour, faded (#1051).
-	const isCollectNext = pen.products > 0;
 	return (
 		<>
 			<div className="grid gap-0.5">
@@ -120,8 +114,10 @@ function PenStatus({ index, pen }: PenStatusProps) {
 				</p>
 			</div>
 			<div className="flex flex-wrap gap-2">
+				{/* The one barn-red button: collecting is the map token's now (#1054). An off button
+				    keeps its colour, faded (#1051). */}
 				<Button
-					variant={isCollectNext ? "secondary" : "primary"}
+					variant="primary"
 					isDisabled={!feedTried.ok || isReconnecting}
 					onPress={() => {
 						handleAct(feedAction);
@@ -129,18 +125,8 @@ function PenStatus({ index, pen }: PenStatusProps) {
 				>
 					Feed
 				</Button>
-				<Button
-					variant={isCollectNext ? "primary" : "secondary"}
-					isDisabled={!collectTried.ok || isReconnecting}
-					onPress={() => {
-						handleAct(collectAction);
-					}}
-				>
-					Collect {product.title.toLowerCase()}
-				</Button>
 			</div>
 			{!feedTried.ok && <Reason>{feedTried.reason}</Reason>}
-			{!collectTried.ok && <Reason>{collectTried.reason}</Reason>}
 			<div className="flex flex-wrap gap-2">
 				{upgradesTried.map(({ action, offer, price, tried }) => (
 					<Button

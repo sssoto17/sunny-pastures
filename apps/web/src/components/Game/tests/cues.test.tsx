@@ -8,7 +8,6 @@ import { clientSim as sim } from "@/client/sim";
 import { useFarmHarness } from "@/client/store/tests/clock";
 import { renderWithStore } from "@/client/store/tests/held";
 
-import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
 
 const hour = 3_600_000;
@@ -61,6 +60,13 @@ function stubMotion(isReduced: boolean) {
 	}));
 }
 
+/** Waits `ms` of real time: the harness fakes only the clock and the intervals. */
+function waitFor(ms: number): Promise<void> {
+	return new Promise((resolve) => {
+		setTimeout(resolve, ms);
+	});
+}
+
 afterEach(() => {
 	vi.unstubAllGlobals();
 });
@@ -70,62 +76,62 @@ describe("attention cues", () => {
 		stubMotion(false);
 		await loadAwayFarm();
 
-		for (const [name, text] of [
-			[/^Plot 1: wheat, ready$/, "ready"],
-			[/^Feed mill: 1 ready$/, "1 ready"],
-			[/^Chicken pen: 1 egg waiting$/, "1 egg waiting"],
-		] as const) {
-			const lot = screen.getByRole("button", { name });
-			const cue = lot.parentElement?.querySelector("[data-tone='attention']");
-			expect(cue?.textContent).toBe(text);
-			expect(cue?.hasAttribute("data-pulse")).toBe(true);
-		}
+		const plot = screen.getByRole("button", { name: /^Plot 1: wheat, ready$/ });
+		const cue = plot.parentElement?.querySelector("[data-tone='attention']");
+		expect(cue?.textContent).toBe("ready");
+		expect(cue?.hasAttribute("data-pulse")).toBe(true);
+		// A building's and a pen's finished goods wait in a token, with no "N ready" badge (#1054).
+		expect(screen.getByRole("button", { name: "Collect 2 chicken feed from the feed mill" }));
+		expect(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
+		expect(screen.queryByText(/\d+ ready$/)).toBeNull();
 
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 		expect(screen.getByRole("region", { name: "While you were away" })).toBeTruthy();
 	});
 
-	it("removes a cue once it is collected", async () => {
+	it("removes a token once one tap collects its goods", async () => {
 		stubMotion(false);
 		await loadAwayFarm();
-		const user = userEvent.setup();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
 
-		await user.click(getLotTile(/^Chicken pen/));
-		await user.click(screen.getByRole("button", { name: "Collect eggs" }));
+		await user.click(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
+		// The token pops for 220 ms (a real timer), then is gone.
+		await act(() => waitFor(220));
 
-		// The popover hides the map from the accessibility tree while it is open.
-		const lots = { hidden: true } as const;
-		expect(screen.queryByRole("button", { ...lots, name: /^Chicken pen: / })).toBeNull();
-		expect(screen.getByRole("button", { ...lots, name: "Chicken pen" })).toBeTruthy();
-		expect(screen.queryByText("1 egg waiting")).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Collect 1 egg/ })).toBeNull();
+		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.getByText("ready")).toBeTruthy();
-		expect(screen.getByText("1 ready")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Collect 2 chicken feed/ })).toBeTruthy();
 	});
 
-	it("sets no data-pulse under reduced motion, but still shows the cues", async () => {
+	it("sets no data-pulse under reduced motion, but still shows the cue and waves the tokens", async () => {
 		stubMotion(true);
 		await loadAwayFarm();
 
 		// The order board's own badge is not a lot's cue.
 		const map = screen.getByRole("group", { name: "Farm map" });
 		const cues = map.querySelectorAll("[data-tone='attention']");
-		expect(cues).toHaveLength(3);
+		expect(cues).toHaveLength(1);
 		for (const cue of cues) expect(cue.hasAttribute("data-pulse")).toBe(false);
+		// The map's motion is on for every player (BASE-03, changed 14 Dec 2026).
+		const pieces = map.querySelectorAll("[data-piece]");
+		expect(pieces.length).toBeGreaterThan(0);
+		for (const piece of pieces) expect(piece.className).toContain("animate-wave");
 	});
 
-	it("shows no cue on a growing plot, a running job or a pen with no eggs waiting", async () => {
+	it("shows no cue or token on a growing plot, a running job or a pen with no eggs waiting", async () => {
 		stubMotion(false);
 		// Confirmed at the clock's own time: nothing has had time to finish.
 		await loadFarmConfirmedAt(confirmedAt + away);
 
 		const map = screen.getByRole("group", { name: "Farm map" });
 		expect(map.querySelectorAll("[data-tone='attention']")).toHaveLength(0);
+		expect(screen.queryByRole("button", { name: /^Collect / })).toBeNull();
 
 		for (const name of [/^Plot 1: wheat, growing$/, /^Feed mill$/, /^Chicken pen$/]) {
 			expect(screen.getByRole("button", { name })).toBeTruthy();
 		}
 		expect(screen.queryByText("ready")).toBeNull();
-		expect(screen.queryByText(/waiting$/)).toBeNull();
 	});
 });

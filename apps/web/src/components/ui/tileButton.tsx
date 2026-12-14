@@ -23,13 +23,7 @@ export interface TileButtonProps {
  * A HUD button (#911): a picture on a linen tile. With `attention` the badge shows the count, and
  * the name reads it in words ("Orders 2 to deliver").
  */
-export function TileButton({
-	label,
-	icon,
-	attention = null,
-	bump = 0,
-	...rest
-}: TileButtonProps) {
+export function TileButton({ label, icon, attention = null, bump = 0, ...rest }: TileButtonProps) {
 	const name =
 		attention === null ? label : `${label} ${String(attention.count)} ${attention.words}`;
 	const styles = tileButton({ isBumping: bump > 0 });

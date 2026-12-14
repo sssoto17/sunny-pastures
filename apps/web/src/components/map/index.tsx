@@ -20,6 +20,7 @@ import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/spri
 import { useFarmShallow } from "@/client/store/context";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
+import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { useGestures } from "./gestures";
 import {
 	findFootprintBox,
@@ -47,6 +48,7 @@ import {
 } from "./view";
 import { findGroundStyle, findWorld, type Rect } from "./world";
 
+export type { GoodsFlight } from "./collect";
 export type { Lot } from "./lots";
 
 /**
@@ -75,6 +77,8 @@ export interface FarmMapProps {
 	 * until those exist.
 	 */
 	readonly onOpen?: (lot: Lot) => void;
+	/** Called as a tap on a goods token sends its pieces flying to Storage (#1054). */
+	readonly onCollect?: (flight: GoodsFlight) => void;
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
@@ -92,6 +96,14 @@ const contentStyle: CSSProperties = {
 
 const world = findWorld(lots);
 
+/**
+ * The content moved by the camera, with the zoom as `--map-zoom`, by which the goods tokens grow
+ * back so they keep a 44 px tap area at every zoom (#1054).
+ */
+function findContentStyle(view: View): CSSProperties & Record<"--map-zoom", string> {
+	return { ...contentStyle, transform: toTransform(view), "--map-zoom": String(view.scale) };
+}
+
 /** The view and how far the ground reaches past the world at it, set together by the clamp. */
 interface Camera {
 	readonly view: View;
@@ -105,6 +117,7 @@ export function FarmMap({
 	onBuy,
 	canAct = true,
 	onOpen,
+	onCollect,
 	renderLot = showButton,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
@@ -199,7 +212,7 @@ export function FarmMap({
 			onScroll={handleScroll}
 			{...gestures}
 		>
-			<div style={{ ...contentStyle, transform: toTransform(view) }}>
+			<div style={findContentStyle(view)}>
 				<Ground world={world} bleed={bleed} />
 				{lots.map((lot) => (
 					<LotButton
@@ -209,6 +222,7 @@ export function FarmMap({
 						onBuy={onBuy}
 						canAct={canAct}
 						onOpen={onOpen}
+						onCollect={onCollect}
 						onFocusVisible={handleLotFocus}
 						renderLot={renderLot}
 					/>
@@ -355,6 +369,7 @@ interface LotButtonProps {
 	readonly onBuy: (action: Action) => void;
 	readonly canAct: boolean;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
+	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
 	readonly onFocusVisible: (lot: Lot) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
 }
@@ -373,6 +388,7 @@ function LotButton({
 	onBuy,
 	canAct,
 	onOpen,
+	onCollect,
 	onFocusVisible,
 	renderLot,
 }: LotButtonProps) {
@@ -429,6 +445,9 @@ function LotButton({
 				<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />
 			) : (
 				renderLot(lot, button)
+			)}
+			{(lot.kind === "pen" || lot.kind === "facility") && !isForSale && (
+				<LotGoodsToken lot={lot} onCollect={onCollect} />
 			)}
 			{(cue !== null || price !== null) && (
 				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
