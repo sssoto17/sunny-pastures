@@ -38,12 +38,14 @@ import {
 	clampView,
 	findBleed,
 	frameRect,
+	fromScreen,
 	panBy,
 	panStep,
 	startingFill,
 	toTransform,
 	zoomAt,
 	zoomStep,
+	type Point,
 	type View,
 	type Visible,
 } from "./view";
@@ -155,14 +157,20 @@ export function FarmMap({
 	}, [setView]);
 	// Only keyboard focus pans to a lot: opening a plot never pans the map (#1091).
 	const isKeyboard = useIsKeyboard();
+	// A goods token stands above its lot's art (#1133), so its focus pans to the token's own middle,
+	// read from its box on screen; the lot's own focus pans to its footprint's middle.
 	const handleLotFocus = useCallback(
-		(lot: Lot) => {
+		(lot: Lot, token: Element | null) => {
 			if (!isKeyboard.current) return;
 
 			const { x, y, width, height } = findFootprintBox(lot);
 			const tile = { x: x + width / 2, y: y + height / 2 };
 			const visible = readVisible(container.current, inset.current);
-			setView((v) => bringIntoView(v, tile, visible, (tileSize.width / 2) * v.scale));
+			const middle = token === null ? null : findScreenMiddle(token, container.current);
+			setView((v) => {
+				const point = middle === null ? tile : fromScreen(v, middle);
+				return bringIntoView(v, point, visible, (tileSize.width / 2) * v.scale);
+			});
 		},
 		[setView],
 	);
@@ -299,6 +307,15 @@ function useIsKeyboard(): { readonly current: boolean } {
 	return isKeyboard;
 }
 
+/** The middle of `element`'s box on screen, in `container`'s px. */
+function findScreenMiddle(element: Element, container: HTMLElement | null): Point | null {
+	if (container === null) return null;
+
+	const box = element.getBoundingClientRect();
+	const origin = container.getBoundingClientRect();
+	return { x: box.left + box.width / 2 - origin.left, y: box.top + box.height / 2 - origin.top };
+}
+
 function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
 	if (element === null) return { left: 0, top: 0, right: 0, bottom: 0 };
 
@@ -401,7 +418,8 @@ interface LotButtonProps {
 	readonly canAct: boolean;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
 	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
-	readonly onFocusVisible: (lot: Lot) => void;
+	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
+	readonly onFocusVisible: (lot: Lot, token: Element | null) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
 }
 
@@ -430,7 +448,12 @@ function LotButton({
 		onOpen?.(lot);
 	};
 	const handleFocus = (event: FocusEvent) => {
-		if (isFocusVisible(event.target)) onFocusVisible(lot);
+		if (isFocusVisible(event.target)) onFocusVisible(lot, null);
+	};
+	// The token is a sibling of the lot's button, so its focus reaches the lot's box instead.
+	const handleTokenFocus = (event: FocusEvent<HTMLDivElement>) => {
+		const isToken = event.target.closest("[data-goods-place]") !== null;
+		if (isToken && isFocusVisible(event.target)) onFocusVisible(lot, event.target);
 	};
 	const { x, y, width, height } = findFootprintBox(lot);
 	const button = (
@@ -482,6 +505,7 @@ function LotButton({
 				// The sprite reaches over the lots behind it, so only the footprint takes a press (#699).
 				pointerEvents: "none",
 			}}
+			onFocus={handleTokenFocus}
 		>
 			{isForSale ? (
 				<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />

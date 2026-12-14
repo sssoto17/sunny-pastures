@@ -7,6 +7,7 @@ import {
 	findArtTop,
 	findBleed,
 	frameRect,
+	fromScreen,
 	middleOf,
 	panBy,
 	startingFill,
@@ -238,5 +239,13 @@ describe("findArtTop", () => {
 		expect(findArtTop(empty, 256, drawn)).toBeNull();
 		expect(findArtTop(drawn, 0, drawn)).toBeNull();
 		expect(findArtTop(drawn, 256, empty)).toBeNull();
+	});
+});
+
+describe("fromScreen", () => {
+	it("finds the content point under a point in the container, undoing the pan and the zoom", () => {
+		const view: View = { x: 40, y: -60, scale: 2 };
+
+		expect(fromScreen(view, { x: 240, y: 140 })).toEqual({ x: 100, y: 100 });
 	});
 });
