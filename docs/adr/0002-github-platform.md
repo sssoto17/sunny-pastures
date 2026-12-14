@@ -261,7 +261,7 @@ Target: the default branch. Enforcement: active.
 | ↳ Require branches to be up to date | off for now | With parallel factory PRs and no merge queue (area 3), strict mode means updating and rerunning CI after every merge. Auto-merge of bot-approved PRs makes two green PRs that break `main` together more likely. **Ratchets too:** two PRs can each pass the bundle or coverage ratchet and together go past it. Accepted: the next PR's ratchet run measures `main` as it is and fails, which shows the drift a PR later. Turn on if either happens twice (the self-improving rule). |
 | Require linear history | **off** | Area 3 keeps merge commits for evidence PRs. |
 | Require signed commits | off | Cloud-session commits are signed, but local commits aren't. Checked 7 Nov (`verification.verified` on every commit of `main`, `prototype/persistence` and this PR's branch): all 54 cloud-session commits (author Claude, `Claude-Session:` trailer) and all 14 merges made on github.com are verified. All 43 local commits, the admin's and local sessions', are unsigned. The rule would block every local push until the admin sets up signing, for little gain in a solo repo. |
-| Require deployments to succeed | off; revisit at M4 | Could require the Vercel preview to deploy before merge. Decided together with the `preview / …` checks, which need a preview to measure (below). |
+| Require deployments to succeed | off; revisit at M4 | Could require the Vercel preview to deploy before merge. Decided together with the `preview / …` checks, which need a preview to measure (below). Since 14 Dec 2026 (#1110) PR branches get no Vercel deployment, so this would block every PR: keep it off ("Preview checks", below). |
 | Bypass list | Repository admin, mode **"For pull requests only"** | The admin can merge a PR past a rule (an admin-review PR the factory opened as the admin, or a red check during an outage) but can't push straight to `main`. **Until the reviewer App exists (checklist step 12), nobody can give the required approval, so every merge is a bypass merge, and any session can make one.** Decided (Q15): the ruleset starts with 0 required approvals and goes to 1 at step 12; code-owner review stays on throughout (Consequences). Rulesets accept "Repository admins" as bypass actors with no organization condition; the "organization only" limit in the docs is for classic branch protection ([creating rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#granting-bypass-permissions-for-your-branch-or-tag-ruleset), checked 7 Nov). |
 
 **Decided 22 Nov 2026, #495:** "Require review from Code Owners" and "Require conversation
@@ -354,6 +354,18 @@ header
 ([Protection Bypass for Automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation),
 checked 7 Nov). It's an Actions secret, set without echoing it (area 4). The preview checks become
 required together with "Require deployments to succeed", at M4 (ruleset table above).
+
+**Amended 14 Dec 2026 (#1110): no PR has a Vercel preview.** Vercel's Git integration deploys `main`
+only (area 4, "Git deploys: `main` only"), so a PR branch gets no Vercel deployment. _Not verified:_
+that it then gets no GitHub `Preview` deployment and no `Vercel` commit status either; #63 saw only
+what a skipped build posts, and the admin checks it on the first PR after #1110 merges. A
+`preview / …` check built as above would report "no preview, nothing to measure" on every PR, which
+keeps the merge unblocked but measures nothing. The checks are not built yet (#43). Neither "Require
+deployments to succeed" nor the `Vercel` status is required (checked 14 Dec: `gh api` of rulesets
+`main`, 26810726, and `main checks`, 26816327, which require only `ci / …` and `guard / …` checks).
+Keep it that way: either one made required would wait on every PR forever (#63, Resolution 2), so
+"become required together … at M4" above no longer holds for them. What #43 measures instead,
+`main`'s deployment after the merge or a preview the check deploys itself, is #43's to decide.
 
 Every required check must report on **every** PR, so none of them may use a path filter: a check
 that doesn't apply reports success and says why. A required check is matched by its **job name**,
@@ -2385,7 +2397,9 @@ pushes to PR branches, as a preview, and deploys the production branch (usually 
 production. It keeps its own environment variables per environment (Production, Preview,
 Development), and a Preview variable can be limited to one branch
 ([Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github),
-[environment variables](https://vercel.com/docs/environment-variables), checked 7 Nov). So:
+[environment variables](https://vercel.com/docs/environment-variables), checked 7 Nov). So (amended
+14 Dec 2026, #1110: PR branches no longer deploy, so MUST-17.3 is unmet; "Git deploys: `main` only",
+below):
 
 - **MUST-17.3** (each PR gets a preview on the staging Supabase project) stays a Vercel setting:
   preview variables point at staging.
@@ -2395,6 +2409,43 @@ Development), and a Preview variable can be limited to one branch
   ([Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github), checked 7 Nov). The docs
   don't give the names of the GitHub environments those deployments use. Check them once Vercel is
   connected (Q10).
+
+### Git deploys: `main` only (admin, 14 Dec 2026, #1110)
+
+**The decision.** Vercel's Git integration deploys `main` and no other branch.
+`apps/web/vercel.json` (the project's Root Directory is `apps/web`, #63) sets
+`"git": { "deploymentEnabled": { "**": false, "main": true } }`, with `$schema` set to
+`https://openapi.vercel.sh/vercel.json`. "If a branch matches multiple rules and at least one rule
+is `true`, a deployment will occur"
+([Git configuration, `git.deploymentEnabled`](https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled),
+quoted in #1110 on 14 Dec), so `main` matches both keys and still deploys. A push to any other
+branch, every PR branch and every stack part included, starts no Vercel deployment.
+
+- **Why.** Vercel Hobby allows 100 deployments a day ([Limits](https://vercel.com/docs/limits), read
+  14 Dec). On 14 Dec the project hit it: of 91 deployments in the 24 hours before, 77 were PR
+  previews, mostly stack parts and their rebases, and 13 were `main`. From then on staging (`main`,
+  the playtest URL) missed every merge, with playtests on 15–17 and 21–23 Dec.
+- **A one-off preview** is the admin's `vercel deploy` from the CLI, or local dev. There is no
+  opt-in branch pattern.
+- **The Ignored Build Step stays as it is.** A build it skips is `CANCELED` and still counts toward
+  the deployment quota
+  ([Project settings, Ignored Build Step](https://vercel.com/docs/project-configuration/project-settings#ignored-build-step),
+  quoted in #1110), so no ignore rule can save quota; only `deploymentEnabled` does. The rule
+  (`git diff --quiet HEAD^ HEAD -- ../../apps ../../packages`, #63) now runs on `main` alone, where
+  `HEAD^` of a merge commit is the previous `main`. It still skips a docs-only merge, and it still
+  misses a change to the root `package.json` or `pnpm-lock.yaml` (#63). Deciding it stays with #562.
+- **`release` is not in the list.** Vercel still tracks `main` as its production branch (#1110:
+  "staging (`main`, Vercel's Production, the playtest URL)"). When it moves to `release` (area 2,
+  "Release gate", decision 1), the same change adds `"release": true` to this file, or the release
+  doesn't deploy. _Inference:_ Vercel reads `vercel.json` from the commit it builds, so the entry
+  has to be on `main` before the release PR merges.
+- **What it costs.** No PR has a Vercel preview, so MUST-17.3 ("each PR gets a Vercel preview")
+  isn't met by Git deploys while this holds, and the `preview / …` checks (#43) have nothing to
+  measure on a PR ("Preview checks", area 2). PRs no longer get a `Vercel` commit status;
+  `main checks` doesn't require it, nor any deployment.
+- **Rejected:** Vercel Pro for December (admin, 14 Dec); a stricter Ignored Build Step (skipped
+  builds still count); an opt-in branch pattern for previews (a stack would still deploy every
+  part).
 
 ### Only a release tag ships to production (decided 7 Nov)
 
@@ -2412,7 +2463,7 @@ decisions 1 and 5, Consequence 8).
 <!-- prettier-ignore -->
 | Where | Deployed by | Data |
 |---|---|---|
-| Each PR | Vercel's Git integration, as a preview (MUST-17.3) | staging Supabase |
+| Each PR | Vercel's Git integration, as a preview (MUST-17.3); none since 14 Dec 2026 (#1110) | staging Supabase |
 | `main` | Vercel's Git integration, as a preview branch with its own fixed staging domain | staging Supabase |
 | A `v*` tag on `main` | The `deploy` workflow in Actions | production Supabase |
 
@@ -2421,7 +2472,11 @@ integration deploys `main` as Vercel's **Production**, and the Production scope 
 **staging** variables, `DATABASE_URL` included (#591). That URL is the playtest URL. The
 `staging / migrate` workflow migrates staging on each push to `main` (below). The plan in this
 section, `main` as a preview phase and production from a tag, is M7's, with #562's full answer and
-#590; the Preview-scope wording under "Hosted Supabase migrations" is that plan too.
+#590; the Preview-scope wording under "Hosted Supabase migrations" is that plan too. (Amended 14 Dec
+2026, #1110: Vercel's Git deploys are now `main` only, through `git.deploymentEnabled` in
+`apps/web/vercel.json`, "Git deploys: `main` only" above. Every option #562 weighs starts from that
+file: one that turns off `main`'s Git deploys, or moves Vercel's production branch, edits its
+`deploymentEnabled` keys.)
 
 - **`main` becomes staging.** Vercel lets a branch be a "preview phase" with its own domain and its
   own variables ([Git deployments, "Multiple preview phases"](https://vercel.com/docs/git), checked
