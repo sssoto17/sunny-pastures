@@ -1,4 +1,5 @@
 import { Package } from "lucide-react";
+import { tv } from "tailwind-variants/lite";
 
 import { Sprite, spriteManifest, type SpriteId } from "@/client/sprites";
 
@@ -15,16 +16,27 @@ export interface GoodPictureProps {
  * picture in `ui` (#1002, Q4).
  */
 export function GoodPicture({ id, size = "md" }: GoodPictureProps) {
-	const box = goodPictureSizes[size];
-	if (!isSpriteId(id)) return <Package aria-hidden className={`${box} p-1.5 text-muted`} />;
+	const { sprite, parcel } = goodPicture({ size });
+	if (!isSpriteId(id)) return <Package aria-hidden className={parcel()} />;
 
-	return <Sprite id={id} alt="" className={box} />;
+	return <Sprite id={id} alt="" className={sprite()} />;
 }
 
-const goodPictureSizes = { xs: "size-8", sm: "size-10", md: "size-12" } as const satisfies Record<
-	NonNullable<GoodPictureProps["size"]>,
-	string
->;
+/** One box per size for both pictures, so a good keeps its place when its sprite arrives (DESIGN.md). */
+const goodPicture = tv({
+	slots: {
+		sprite: "",
+		// The parcel is a line icon: inset so its strokes sit inside the sprite's box, in muted ink.
+		parcel: "p-1.5 text-muted",
+	},
+	variants: {
+		size: {
+			xs: { sprite: "size-8", parcel: "size-8" },
+			sm: { sprite: "size-10", parcel: "size-10" },
+			md: { sprite: "size-12", parcel: "size-12" },
+		} satisfies Record<NonNullable<GoodPictureProps["size"]>, object>,
+	},
+});
 
 function isSpriteId(id: string): id is SpriteId {
 	return Object.hasOwn(spriteManifest, id);
