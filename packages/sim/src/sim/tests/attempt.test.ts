@@ -19,10 +19,28 @@ describe("attempt", () => {
 	it.each([
 		["a short good, by how many", withMill, startFeed, { kind: "goods", good: "wheat", short: 2 }],
 		[
+			"short coins, by how many",
+			{ ...newFarm, coins: 1 },
+			{ type: "plant", plot: 3, crop: "wheat" },
+			{ kind: "coins", short: 1 },
+		],
+		[
 			"the Level that unlocks it",
 			{ ...newFarm, coins: 1_000 },
 			{ type: "buyFacility", facility: 1 },
 			{ kind: "locked", level: 3 },
+		],
+		[
+			"the next tier to buy",
+			{ ...newFarm, coins: 1_000, facilities: [ownedFacility(), null, null] },
+			{ type: "buyTier", facility: 0, tier: 3 },
+			{ kind: "order", what: "tier", next: 2 },
+		],
+		[
+			"an action before the farm's time as unknown",
+			{ ...newFarm, time: 5_000 },
+			startFeed,
+			{ kind: "unknown" },
 		],
 	] satisfies [string, FarmState, Action, unknown][])(
 		"refuses with %s as data, and apply with the same sentence alone",

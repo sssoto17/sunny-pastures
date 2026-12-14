@@ -7,7 +7,7 @@ import { findOwned, findUnowned, replaceOwned } from "../owned/index.js";
 import { firstListedLevels, gainXp, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { refuse } from "../state/index.js";
-import type { ApplyResult, FarmState } from "../state/index.js";
+import type { Attempt, FarmState } from "../state/index.js";
 import { put, take } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
@@ -123,9 +123,9 @@ export function newFacilities(rules: FacilityRules): readonly (OwnedFacility | n
  * purchase rule (spec decision 1, MUST-05.6). Refused if the farm already has it, so an action
  * sent twice buys it once.
  */
-export function buyFacility(farm: FarmState, index: number, rules: FacilityRules): ApplyResult {
+export function buyFacility(farm: FarmState, index: number, rules: FacilityRules): Attempt {
 	const facility = findUnowned(farm.facilities, rules.facilities, index, describeNoFacility);
-	if (typeof facility === "string") return refuse(facility);
+	if ("refusal" in facility) return facility;
 
 	const offer = { what: `The ${facility.id}`, level: facility.level, price: facility.price };
 	const bought = purchase(farm, offer, rules.progress);
@@ -150,26 +150,30 @@ export function buyTier(
 	index: number,
 	tier: number,
 	rules: FacilityRules,
-): ApplyResult {
+): Attempt {
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
-	if (typeof found === "string") return refuse(found);
+	if ("refusal" in found) return found;
 
 	const { rule: facility, owned } = found;
-	if (!Number.isSafeInteger(tier)) return refuse("A tier is a whole number.");
+	if (!Number.isSafeInteger(tier)) return refuse("A tier is a whole number.", { kind: "unknown" });
 
 	if (tier <= owned.tier) {
-		return refuse(`The ${facility.id} is already at tier ${String(owned.tier)}.`);
+		return refuse(`The ${facility.id} is already at tier ${String(owned.tier)}.`, {
+			kind: "bought",
+		});
 	}
 
 	const highest = facility.tiers.length;
 	if (tier > highest) {
 		return refuse(
 			`The ${facility.id} has no tier ${String(tier)}: its highest is ${String(highest)}.`,
+			{ kind: "maxed" },
 		);
 	}
 	if (tier > owned.tier + 1) {
 		return refuse(
 			`The ${facility.id} is at tier ${String(owned.tier)}, so the next tier it can buy is ${String(owned.tier + 1)}.`,
+			{ kind: "order", what: "tier", next: owned.tier + 1 },
 		);
 	}
 
@@ -197,23 +201,27 @@ export function startJob(
 	index: number,
 	recipeId: string,
 	rules: FacilityRules,
-): ApplyResult {
+): Attempt {
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
-	if (typeof found === "string") return refuse(found);
+	if ("refusal" in found) return found;
 
 	const { rule: facility, owned } = found;
 
 	const recipe = facility.recipes.get(recipeId);
-	if (recipe === undefined) return refuse(`The ${facility.id} has no recipe ${recipeId}.`);
+	if (recipe === undefined) {
+		return refuse(`The ${facility.id} has no recipe ${recipeId}.`, { kind: "unknown" });
+	}
 	if (recipe.tier > owned.tier) {
 		return refuse(
 			`The ${facility.id} makes ${recipe.id} from tier ${String(recipe.tier)}, and it is at tier ${String(owned.tier)}.`,
+			{ kind: "tier", tier: recipe.tier },
 		);
 	}
 	const { slots } = findTier(facility, facility.tiers, owned.tier);
 	if (owned.jobs.length >= slots) {
 		return refuse(
 			`The ${facility.id}'s queue is full: ${String(owned.jobs.length)} of ${String(slots)} slots.`,
+			{ kind: "full", what: "queue" },
 		);
 	}
 
@@ -236,13 +244,15 @@ export function startJob(
  * and it gives XP, with the level-up coins of any Level it reaches (MUST-03.4, 05.2, 05.4). The
  * jobs behind it move up a slot.
  */
-export function collect(farm: FarmState, index: number, rules: FacilityRules): ApplyResult {
+export function collect(farm: FarmState, index: number, rules: FacilityRules): Attempt {
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
-	if (typeof found === "string") return refuse(found);
+	if ("refusal" in found) return found;
 
 	const { rule: facility, owned } = found;
 	if (owned.jobs[0]?.status !== "done") {
-		return refuse(`The ${facility.id} has no finished job to collect.`);
+		return refuse(`The ${facility.id} has no finished job to collect.`, {
+			kind: "nothingToCollect",
+		});
 	}
 
 	return collectOldest(farm, index, owned, facility, rules);
@@ -259,14 +269,16 @@ export function buyAddOn(
 	index: number,
 	addOn: AddOn,
 	rules: FacilityRules,
-): ApplyResult {
+): Attempt {
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
-	if (typeof found === "string") return refuse(found);
+	if ("refusal" in found) return found;
 
 	const { rule: facility, owned } = found;
 	const rule = rules.addOns.get(addOn);
-	if (rule === undefined) return refuse(`There is no add-on ${addOn}.`);
-	if (owned.addOns[addOn]) return refuse(`The ${facility.id} already has a ${rule.name}.`);
+	if (rule === undefined) return refuse(`There is no add-on ${addOn}.`, { kind: "unknown" });
+	if (owned.addOns[addOn]) {
+		return refuse(`The ${facility.id} already has a ${rule.name}.`, { kind: "bought" });
+	}
 
 	const offer = { what: `The ${facility.id}'s ${rule.name}`, level: rule.level, price: rule.price };
 	const bought = purchase(farm, offer, rules.progress);
@@ -337,7 +349,7 @@ export function createCollecting(rules: FacilityRules): StepSource<FarmState> {
 }
 
 /** Collecting the facility's oldest job, or null if it isn't done (or there's none). */
-function collectFirst(farm: FarmState, index: number, rules: FacilityRules): ApplyResult | null {
+function collectFirst(farm: FarmState, index: number, rules: FacilityRules): Attempt | null {
 	const owned = farm.facilities[index] ?? null;
 	const facility = rules.facilities[index];
 	if (owned?.jobs[0]?.status !== "done" || facility === undefined) return null;
@@ -399,7 +411,7 @@ function collectOldest(
 	owned: OwnedFacility,
 	facility: FacilityRule,
 	rules: FacilityRules,
-): ApplyResult {
+): Attempt {
 	const [job, ...rest] = owned.jobs;
 	// A done job's recipe is in content: a version that drops a recipe settles its jobs in its
 	// `upgrade` (ADR-0006, section 6), so a missing one is a programmer error.
