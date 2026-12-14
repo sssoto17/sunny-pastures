@@ -43,10 +43,12 @@ describe("put", () => {
 		expect(put(farm, { good: "bread", amount: 4 }, "the job", own)).toEqual({
 			ok: false,
 			reason: "The barn has room for 3 more goods, and the job needs room for 4 bread.",
+			refusal: { kind: "room", store: "barn", short: 1 },
 		});
 		expect(put(farm, { good: "wheat", amount: 11 }, "the harvest", own)).toEqual({
 			ok: false,
 			reason: "The silo has room for 10 more crops, and the harvest needs room for 11 wheat.",
+			refusal: { kind: "room", store: "silo", short: 1 },
 		});
 	});
 
@@ -57,6 +59,7 @@ describe("put", () => {
 			{ good: "wheat", amount: 2 },
 			"the harvest",
 			"The silo has room for 1 more crop, and the harvest needs room for 2 wheat.",
+			"silo",
 		],
 		[
 			"the barn",
@@ -64,10 +67,15 @@ describe("put", () => {
 			{ good: "bread", amount: 4 },
 			"collecting the job",
 			"The barn has room for 3 more goods, and collecting the job needs room for 4 bread.",
+			"barn",
 		],
-	])("is refused if %s can't hold it all (MUST-03.4)", (_name, farm, goods, what, reason) => {
-		expect(put(farm, goods, what, rules)).toEqual({ ok: false, reason });
-	});
+	])(
+		"is refused if %s can't hold it all (MUST-03.4)",
+		(_name, farm, goods, what, reason, store) => {
+			const refusal = { kind: "room", store, short: 1 };
+			expect(put(farm, goods, what, rules)).toEqual({ ok: false, reason, refusal });
+		},
+	);
 });
 
 describe("take", () => {
@@ -94,6 +102,7 @@ describe("take", () => {
 		expect(take(farm, inputs, "Making cake", rules)).toEqual({
 			ok: false,
 			reason: "Making cake needs 1 chickenFeed, and the barn has 0.",
+			refusal: { kind: "goods", good: "chickenFeed", short: 1 },
 		});
 	});
 
@@ -107,6 +116,7 @@ describe("take", () => {
 		expect(take(farm, inputs, "Making bread", rules)).toEqual({
 			ok: false,
 			reason: "Making bread needs 2 wheat, and the silo has 1.",
+			refusal: { kind: "goods", good: "wheat", short: 1 },
 		});
 	});
 });

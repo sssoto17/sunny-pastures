@@ -41,9 +41,48 @@ export type ApplyResult =
 	| { readonly ok: true; readonly state: FarmState }
 	| { readonly ok: false; readonly reason: string };
 
-/** A refusal (D15). `reason` is a full sentence a player reads, ending in a full stop. */
-export function refuse(reason: string): ApplyResult {
-	return { ok: false, reason };
+/** `apply`'s result with why a refusal happened as data (ADR-0003, section 20; #1052). */
+export type Attempt = { readonly ok: true; readonly state: FarmState } | Refused;
+
+export interface Refused {
+	readonly ok: false;
+	/** A full sentence, ending in a full stop: the 422's message and replay's error (MUST-12.3). */
+	readonly reason: string;
+	/** Optional while the refusal sites move over (#1052, the next part makes it required). */
+	readonly refusal?: Refusal;
+}
+
+/**
+ * Why the rules refused, with no words: the client phrases it with player names (#1052). Numbers
+ * are what's short, never what's held; goods and stores are content ids.
+ */
+export type Refusal =
+	/** Unlocked at `level`; null when no Level unlocks it. */
+	| { readonly kind: "locked"; readonly level: number | null }
+	| { readonly kind: "coins"; readonly short: number }
+	| { readonly kind: "goods"; readonly good: string; readonly short: number }
+	| { readonly kind: "room"; readonly store: "silo" | "barn"; readonly short: number }
+	/** The trough, or the facility's queue, has no room left. */
+	| { readonly kind: "full"; readonly what: "trough" | "queue" }
+	/** A tier or plot must be bought before this one: `next` is the one to buy. */
+	| { readonly kind: "order"; readonly what: "plot" | "tier"; readonly next: number }
+	/** A recipe made from a higher tier than the facility has. */
+	| { readonly kind: "tier"; readonly tier: number }
+	| {
+			readonly kind:
+				| "bought"
+				| "notBought"
+				| "maxed"
+				| "nothingToCollect"
+				| "notEmpty"
+				| "notReady"
+				| "noOrder"
+				| "unknown";
+	  };
+
+/** A refusal (D15) with its sentence and its data. */
+export function refuse(reason: string, refusal?: Refusal): Refused {
+	return refusal === undefined ? { ok: false, reason } : { ok: false, reason, refusal };
 }
 
 /**
