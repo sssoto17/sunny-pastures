@@ -26,12 +26,12 @@ export interface FacilityDialogProps {
 /**
  * The facility's panel, docked beside the map with no tabs (#1144, admin 14 Dec 2026, decided in
  * #1055): the queue, which only reads (the map's token collects, #1054), the recipes as tiles three
- * across with a press to start, its tier with a "Buy" for the next (#941), and its add-ons (#942).
- * Whether a recipe can start, or the next tier or an add-on be bought is asked of the shared sim by
- * a dry run of the same action, so a tile that can't start shows the sim's own refusal, phrased by
- * `words/` (#1052), and the client never restates a rule (MUST-12). Rejected: re-deriving the tier,
- * add-on, queue and storage checks here, which would drift from the sim; tabs for recipes, add-ons
- * and upgrade (#1055), which hid two of the three.
+ * across with a press to start, its add-ons (#942), and last its tier with the next one's upgrade
+ * (#941). Whether a recipe can start, or the next tier or an add-on be bought is asked of the
+ * shared sim by a dry run of the same action, so a tile that can't start shows the sim's own
+ * refusal, phrased by `words/` (#1052), and the client never restates a rule (MUST-12). Rejected:
+ * re-deriving the tier, add-on, queue and storage checks here, which would drift from the sim; tabs
+ * for recipes, add-ons and upgrade (#1055), which hid two of the three.
  */
 export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityDialogProps) {
 	const facility = useFarm(selectFacility(index));
@@ -45,13 +45,13 @@ export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityD
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}
 		>
-			<FacilityBody index={index} />
+			<FacilityBody index={index} label={label} />
 		</Dialog>
 	);
 }
 
 /** Mounted only while the dialog is open. */
-function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
+function FacilityBody({ index, label }: Pick<FacilityDialogProps, "index" | "label">) {
 	const facility = useFarm(selectFacility(index));
 	const { farm, now, isReconnecting, act } = useFarmPlay();
 	const storage = useFarm(selectStorage);
@@ -98,15 +98,6 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 					</li>
 				))}
 			</ul>
-			<FacilityTierSection
-				index={index}
-				tier={facility.tier}
-				reason={tierBought.ok ? null : phraseRefusal(tierBought.refusal)}
-				isReconnecting={isReconnecting}
-				onBuy={() => {
-					handleAct(tierAction);
-				}}
-			/>
 			<FacilityAddOnSection
 				addOns={listAddOns(farm, index, level)}
 				isReconnecting={isReconnecting}
@@ -115,6 +106,17 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				}}
 				onSwitch={(addOn, isOn) => {
 					handleAct({ type: "setAddOn", facility: index, addOn, on: isOn });
+				}}
+			/>
+			<FacilityTierSection
+				index={index}
+				label={label}
+				tier={facility.tier}
+				coins={farm.coins}
+				reason={tierBought.ok ? null : phraseRefusal(tierBought.refusal)}
+				isReconnecting={isReconnecting}
+				onBuy={() => {
+					handleAct(tierAction);
 				}}
 			/>
 		</>

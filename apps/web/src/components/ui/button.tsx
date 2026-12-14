@@ -22,17 +22,31 @@ export interface ButtonProps {
 	children: ReactNode;
 	onPress?: (event: PressEvent) => void;
 	isDisabled?: boolean;
+	/**
+	 * Off, as `isDisabled` looks, but still focusable and pressable (`aria-disabled`), so a Tooltip
+	 * on it can say why; its `onPress` opens that Tooltip rather than acting. @default false
+	 */
+	isRefused?: boolean;
+	/** The row's whole width at 52 px tall, in place of `size`: a panel's last action. @default false */
+	isWide?: boolean;
 	/** `"submit"` sends the form it sits in, so Enter in a field presses it too. @default "button" */
 	type?: "button" | "submit";
 }
 
-export function Button({ variant = "secondary", size = "md", ...rest }: ButtonProps) {
+export function Button({
+	variant = "secondary",
+	size = "md",
+	isRefused = false,
+	isWide = false,
+	...rest
+}: ButtonProps) {
 	return (
 		<AriaButton
 			{...rest}
+			{...(isRefused ? { "aria-disabled": true } : {})}
 			data-variant={variant}
 			data-size={size}
-			className={button({ variant, size })}
+			className={isWide ? button({ variant, isWide }) : button({ variant, size })}
 		/>
 	);
 }
@@ -65,7 +79,7 @@ export function IconButton({ label, variant = "quiet", size = "md", ...rest }: I
 const pressable = [
 	"inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent font-bold leading-none select-none",
 	"transition-[background-color,scale] duration-(--duration-fast) ease-out motion-safe:data-pressed:scale-[0.97]",
-	"data-disabled:cursor-not-allowed data-disabled:opacity-50",
+	"data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
 	"forced-colors:border-[ButtonText] forced-colors:data-disabled:border-[GrayText] forced-colors:data-disabled:text-[GrayText] forced-colors:data-disabled:opacity-100",
 	focusRing,
 ].join(" ");
@@ -97,6 +111,7 @@ const button = tv({
 			sm: "min-h-8 min-w-8 px-3 text-sm",
 			md: "min-h-11 min-w-11 px-4 text-base",
 		} satisfies Record<ButtonSize, string>,
+		isWide: { true: "min-h-13 w-full px-4 text-base", false: "" },
 	},
 });
 

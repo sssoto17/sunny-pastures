@@ -294,6 +294,11 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
 - **Secondary:** oatmeal on the flat edge, for ordinary actions. Oatmeal rather than linen, so it
   still reads as a button inside a linen card.
 - **Quiet:** no fill until hovered, for actions inside a card (close, more).
+- **Refused:** faded like a disabled button but still focusable (`aria-disabled`), so the light
+  Tooltip on it can say why on hover, focus or a press (the panel's upgrade, #1144).
+- **Wide:** the row's whole width at 52 px tall, its content centred, in place of a size: a panel's
+  last action under a hairline, like the facility panel's "Upgrade to tier 2 | 60" with a 1 px
+  divider before the price (#1144).
 - **Danger:** brick with white text, for selling or discarding.
 - **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
   action beside the screen's primary, where a brick fill would be a second red (the order board's

@@ -323,32 +323,39 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 		localStorage.clear();
 	});
 
-	it("shows the next tier's cost, Level and changes, and Buy sends buyTier and unlocks cookies", async () => {
+	it("shows the wide Upgrade with its price and what the tier brings, asks in place, then sends buyTier and unlocks cookies", async () => {
 		const user = await renderFarm({
 			coins: 150,
 			barn: { egg: 2 },
 			facilities: [owned(1), owned(1)],
 		});
 		const dialog = await openDialog(user, "Bakery");
-		const tier = within(dialog).getByRole("region", { name: "Tier" });
-		expect(within(tier).getByText("Tier 1 of 3")).toBeTruthy();
-		expect(within(tier).getByText("Tier 2 costs 100 coins and unlocks at Level 4.")).toBeTruthy();
-		expect(within(tier).getByText("Queue slots: 2, then 3")).toBeTruthy();
-		expect(within(tier).getByText("Jobs take 20% less time")).toBeTruthy();
-		expect(within(tier).getByText("Unlocks cookies")).toBeTruthy();
+		const tier = within(dialog).getByRole("region", { name: "Upgrade" });
+		// The button and one line: no Tier heading or block of changes (admin, 14 Dec 2026).
+		expect(within(dialog).queryByRole("heading", { name: "Tier" })).toBeNull();
+		expect(within(tier).getByText("Tier 2: 3 slots · 20% faster · unlocks cookies")).toBeTruthy();
 		expect(
 			within(dialog).getByRole("button", { name: "Start cookies" }).getAttribute("aria-disabled"),
 		).toBe("true");
 
-		await user.click(within(tier).getByRole("button", { name: "Buy tier 2" }));
+		await user.click(within(tier).getByRole("button", { name: "Upgrade to tier 2 for 100 coins" }));
+		expect(tier.textContent).toMatch(/Upgrade the bakery to tier 2 for\s*100\?/);
+		expect(within(tier).getByText(/· 150 → 50 coins$/)).toBeTruthy();
+		const ask = within(tier).getByRole("group", { name: "Upgrade to tier 2?" });
+		await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+		expect(harness.fake.sends).toHaveLength(0);
+		await user.click(within(tier).getByRole("button", { name: "Upgrade to tier 2 for 100 coins" }));
+		await user.click(within(tier).getByRole("button", { name: "Upgrade" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({
 			type: "buyTier",
 			facility: 1,
 			tier: 2,
 		});
-		expect(within(tier).getByText("Tier 2 of 3")).toBeTruthy();
-		expect(within(tier).getByRole("button", { name: "Buy tier 3" })).toBeTruthy();
+		expect(within(dialog).getByText("Tier 2 of 3 · 3 slots")).toBeTruthy();
+		expect(
+			within(tier).getByRole("button", { name: "Upgrade to tier 3 for 200 coins" }),
+		).toBeTruthy();
 		expect(within(dialog).getByText("Slot 3: empty")).toBeTruthy();
 		await user.click(within(dialog).getByRole("button", { name: "Start cookies" }));
 		expect(within(dialog).getByText(/Slot 1: cookies, running/)).toBeTruthy();
@@ -362,24 +369,33 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 			coins: 500,
 			reason: "Unlocks at Level 4.",
 		},
-	])("disables Buy with the sim's reason when $why", async ({ xp, coins, reason }) => {
-		const user = await renderFarm({ xp, coins, facilities: [owned(1), owned(1)] });
-		const tier = within(await openDialog(user, "Bakery")).getByRole("region", { name: "Tier" });
+	])(
+		"turns Upgrade off, with the sim's reason in its tooltip, when $why",
+		async ({ xp, coins, reason }) => {
+			const user = await renderFarm({ xp, coins, facilities: [owned(1), owned(1)] });
+			const tier = within(await openDialog(user, "Bakery")).getByRole("region", {
+				name: "Upgrade",
+			});
 
-		expect(within(tier).getByRole("button", { name: "Buy tier 2" }).hasAttribute("disabled")).toBe(
+			const upgrade = within(tier).getByRole("button", { name: "Upgrade to tier 2 for 100 coins" });
+			expect(upgrade.getAttribute("aria-disabled")).toBe("true");
+			await user.click(upgrade);
+			expect(screen.getByRole("tooltip", { hidden: true }).textContent).toBe(reason);
+			expect(within(tier).queryByRole("group")).toBeNull();
+			expect(harness.fake.sends).toHaveLength(0);
+		},
+	);
+
+	it("says Fully upgraded at the top tier, on a button that is off", async () => {
+		const user = await renderFarm({ coins: 500, facilities: [owned(3), owned(1)] });
+		const tier = within(await openDialog(user, "Feed mill")).getByRole("region", {
+			name: "Upgrade",
+		});
+
+		expect(within(tier).getByRole("button", { name: "Fully upgraded" })).toHaveProperty(
+			"disabled",
 			true,
 		);
-		expect(within(tier).getByText(reason)).toBeTruthy();
-		expect(harness.fake.sends).toHaveLength(0);
-	});
-
-	it("says the top tier is reached and offers no Buy", async () => {
-		const user = await renderFarm({ coins: 500, facilities: [owned(3), owned(1)] });
-		const tier = within(await openDialog(user, "Feed mill")).getByRole("region", { name: "Tier" });
-
-		expect(within(tier).getByText("Tier 3 of 3")).toBeTruthy();
-		expect(within(tier).getByText("This is the highest tier.")).toBeTruthy();
-		expect(within(tier).queryByRole("button")).toBeNull();
 	});
 });
 
