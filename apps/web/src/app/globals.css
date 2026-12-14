@@ -172,6 +172,13 @@
 	}
 }
 
+/* A working building breathes from its base (#1144): a slow swell, on the ambient beat. */
+@keyframes building-breathe {
+	50% {
+		scale: 1.012 0.985;
+	}
+}
+
 @keyframes piece-bump {
 	40% {
 		scale: 1.12;

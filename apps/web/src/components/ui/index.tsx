@@ -15,6 +15,7 @@ export { Panel } from "./panel";
 export { PickTile } from "./pickTile";
 export { Popover } from "./popover";
 export { Reason } from "./reason";
+export { RingBadge } from "./ringBadge";
 export { RisingGoods } from "./risingGoods";
 export { RisingWords } from "./risingWords";
 export { SheetDialog } from "./sheetDialog";
