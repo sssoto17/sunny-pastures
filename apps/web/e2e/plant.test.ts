@@ -5,7 +5,14 @@ import { answerNamePrompt } from "./firstVisit";
 // Drag to plant (#1091, #1134): a press on a crop bubble in an empty plot's strip, dragged across
 // the field, plants the plot the strip opened on and every empty plot it passes. The unit tests
 // stub the hit-testing, so this spec drags through the real popover and the real layout, as a
-// mouse at desktop width and as a touch at phone width.
+// mouse at desktop width and as a touch at phone width. It passes on 4af8855 in Chromium, which
+// neither starts its own drag of the bubble's picture under Playwright's mouse nor keeps a touch's
+// events on a bubble that left the page; the unit tests hold those causes. Only Chromium gives a
+// trusted touch here: Firefox and WebKit drag with a mouse at phone width too.
+
+// A new farm starts with 50 coins, and a wheat seed costs 2 (sliceContent).
+const startCoins = 50;
+const seedPrice = 2;
 
 interface Point {
 	readonly x: number;
@@ -84,5 +91,9 @@ test.describe("drag to plant", () => {
 				page.getByRole("button", { name: `Plot ${String(n)}: wheat, growing` }),
 			).toBeVisible();
 		}
+		// One seed price per planted plot, so no plot was planted twice. The path may cross another
+		// plot's footprint on the way, so the count is read, not assumed.
+		const planted = await page.getByRole("button", { name: /^Plot \d: wheat, growing$/ }).count();
+		await expect(page.getByText(`${String(startCoins - seedPrice * planted)} coins`)).toBeVisible();
 	});
 });
