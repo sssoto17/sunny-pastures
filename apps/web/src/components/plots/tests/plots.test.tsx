@@ -110,11 +110,13 @@ describe("PlotField", () => {
 		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBeUndefined();
 		await user.click(getLotTile("Harvest the wheat on plot 1"));
 
-		// No popover: the tap harvests, "+n" rises at the plot and the live region says it (#1091).
+		// No popover: the tap harvests, the crop flies to Storage, "+n" rises at the plot and the
+		// live region says it (#1091).
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(harness.fake.sends[1]?.request.action).toEqual({ type: "harvest", plot: 0 });
 		const silo = selectStorage(harness.store.getState())?.silo.goods["wheat"] ?? 0;
 		expect(silo).toBeGreaterThanOrEqual(2);
+		expect(document.querySelector("[data-flight]")).not.toBeNull();
 		expect(screen.getByText(`+${String(silo)} wheat`)).toBeTruthy();
 		expect(readLiveRegion()).toBe(`Harvested ${String(silo)} wheat.`);
 		expect(spriteOf("Plot 1: empty")).toMatch(/plot-empty/);
@@ -176,7 +178,7 @@ describe("PlotField", () => {
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
-	it("says in the live region why the sim refuses a harvest, and sends nothing", async () => {
+	it("leaves a ripe plot the silo can't hold, shakes it and says Silo full! once", async () => {
 		const full = newEnvelope(start);
 		const { user } = await renderFarm({
 			...full,
@@ -186,7 +188,10 @@ describe("PlotField", () => {
 		await user.click(getLotTile("Harvest the wheat on plot 1"));
 
 		expect(harness.fake.sends).toHaveLength(0);
-		expect(readLiveRegion()).toMatch(/^Needs room for \d+ more in the silo\.$/);
+		const plot = screen.getByRole("button", { name: "Harvest the wheat on plot 1" });
+		expect(plot.getAttribute("data-motion")).toBe("shake");
+		expect(screen.getAllByText("Silo full!")).toHaveLength(1);
+		expect(readLiveRegion()).toBe("Silo full! The wheat stays on plot 1.");
 	});
 
 	it("keeps keyboard focus on the plot after a harvest (WCAG 2.4.3)", async () => {
