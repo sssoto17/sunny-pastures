@@ -154,6 +154,8 @@ export interface RecipeCard {
 	readonly state: "open" | "locked" | "short";
 	/** "Reach Level 5 to unlock", "Needs tier 2.", or a short one's reason; null when it starts. */
 	readonly reason: string | null;
+	/** A locked one's wait, after its lock: "Level 5" while a Level is ahead, else "Tier 2". */
+	readonly lock: string | null;
 	/** The Loop loops it. */
 	readonly isLooped: boolean;
 	readonly needs: readonly GoodNeed[];
@@ -188,14 +190,17 @@ export function listRecipeCards(
 			const action: Action = { type: "startJob", facility: index, recipe };
 			const tried = checkAction(farm, action);
 			const refusal = tried.ok ? null : tried.refusal;
+			const levelAhead = unlock !== null && unlock > level ? unlock : null;
+			const state = findState(refusal);
 			return [
 				{
 					recipe,
 					good: output.good,
 					name: capitalise(nameGood(output.good, 2)),
 					time: formatTimeLeft(Math.floor((seconds * perMille) / 1000) * 1000),
-					state: findState(refusal),
-					reason: phraseLocked(refusal, unlock !== null && unlock > level ? unlock : null),
+					state,
+					reason: phraseLocked(refusal, levelAhead),
+					lock: state === "locked" ? phraseLock(tier, levelAhead) : null,
 					isLooped: loop?.recipe === recipe,
 					needs: listNeeds({ goods: inputs }, storage),
 					action,
@@ -227,6 +232,11 @@ function findState(refusal: Refusal | null): RecipeCard["state"] {
 	if (refusal === null) return "open";
 
 	return refusal.kind === "tier" ? "locked" : "short";
+}
+
+/** The words after a locked card's lock: the Level still to reach, else the tier it needs. */
+function phraseLock(tier: number, level: number | null): string {
+	return level === null ? `Tier ${String(tier)}` : `Level ${String(level)}`;
 }
 
 /** A Level still to reach in the decision's words (#1055); any other refusal in `words/`'s. */

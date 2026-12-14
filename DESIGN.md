@@ -472,6 +472,19 @@ turns accent on hover and opens the facility's panel. Its name says the slot in 
 running, 2 min left", "Free slot: add a recipe"). A long press on a phone shows the hover's head
 alone, centred below the building.
 
+### RecipeTile
+
+A recipe in a facility's panel (#1144, the prototype's card, admin 14 Dec 2026): an oatmeal card
+(radius `lg`), three across at an 8 px gap, each row as tall as its tallest card. In its top left
+the job's time in bold muted figures after a small clock; then the good (GoodPicture, 44 px), its
+name in Fredoka on up to two lines (never cut to one), and its inputs inside the card as small
+pictures with "have/need", a short have in the danger red. A locked card fades to half and reads
+"Tier 2" or "Level 5" after a lock in the inputs' place; a card that can't start now greys its
+picture. A press on either opens a Tooltip with the sim's reason ("Reach Level 5 to unlock", "The
+queue is full.") instead of starting; it stays focusable (`aria-disabled`). The inputs also follow
+as a visually hidden list for assistive tech. The looped recipe carries the loop mark on its corner.
+Hover lifts it to 104%, a press presses it to 97%.
+
 ### RisingWords
 
 A short line rising off the board (#1054). Plain is bold Nunito in white at the large size (20 px,
