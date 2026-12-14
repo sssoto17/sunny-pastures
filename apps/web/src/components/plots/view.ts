@@ -54,11 +54,12 @@ function phraseBubble(refusal: Refusal | null): string | null {
 	return phraseRefusal(refusal);
 }
 
-/** What a harvest put in the silo: its crop, how many and the words that rise ("+2 wheat"). */
+/** What a harvest put in the silo: one good id per piece, and the live region's words. */
 export interface Harvested {
-	readonly crop: string;
-	readonly count: number;
-	readonly words: string;
+	/** The crop, once per piece, as `RisingGoods` and the flight to Storage take it (#1140). */
+	readonly goods: readonly string[];
+	/** "Harvested 2 wheat.": the rise shows no crop name, so the live region says it. */
+	readonly announcement: string;
 }
 
 /** What harvesting plot `index` of `before` added, read from the farm it left, `after`. */
@@ -66,7 +67,10 @@ export function findHarvested(before: FarmState, after: FarmState, index: number
 	const plot = before.plots[index];
 	const crop = plot === undefined || plot.status === "empty" ? "" : plot.crop;
 	const count = (after.silo[crop] ?? 0) - (before.silo[crop] ?? 0);
-	return { crop, count, words: `+${String(count)} ${nameGood(crop, count)}` };
+	return {
+		goods: Array<string>(count).fill(crop),
+		announcement: `Harvested ${String(count)} ${nameGood(crop, count)}.`,
+	};
 }
 
 /** "Silo full! The wheat stays on plot 1.", for the live region. */

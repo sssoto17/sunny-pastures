@@ -4,7 +4,7 @@ import { cloneElement, useLayoutEffect, useRef, type ReactElement, type ReactNod
 
 import { selectIsReconnecting, selectPlot } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { Popover, RisingWords } from "@/components/ui";
+import { Popover, RisingGoods } from "@/components/ui";
 
 import { FieldProvider, useField, type HarvestFlight } from "./field";
 import { GrowingStatus, TimePill } from "./growing";
@@ -57,7 +57,7 @@ interface PlotButtonProps {
 	readonly motionKey?: number;
 }
 
-/** One plot: its button, what it opens or does by the crop's status, and its "+n". */
+/** One plot: its button, what it opens or does by the crop's status, and its harvest's rise. */
 function PlotLot({ index, label, trigger }: PlotLotProps) {
 	const status = useFarm((s) => selectPlot(index)(s)?.status ?? null);
 	const isReconnecting = useFarm(selectIsReconnecting);
@@ -75,7 +75,7 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 	}, [status]);
 	if (status === null) return trigger;
 
-	const words = added?.index === index ? added : null;
+	const rise = added?.index === index ? added : null;
 	return (
 		<span
 			ref={place}
@@ -127,9 +127,10 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 					<TimePill index={index} />
 				</>
 			)}
-			{words !== null && (
+			{/* The crop's picture and "+n", as collected goods rise (#1140, admin 14 Dec 2026). */}
+			{rise !== null && (
 				<span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2">
-					<RisingWords key={words.key}>{words.words}</RisingWords>
+					<RisingGoods key={rise.key} goods={rise.goods} />
 				</span>
 			)}
 		</span>

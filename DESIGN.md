@@ -446,14 +446,15 @@ tap does ("Collect 3 bread from the bakery").
 
 A short line rising off the board (#1054). Plain is bold Nunito in white at the large size (20 px,
 large text) over the soft warm Rise shadow, with no card or outline, rising and fading in 1.2 s:
-collected goods as each good's GoodPicture (`xs`, casting the same shadow lighter) then "+n", with
-no goods name (RisingGoods; #1133, admin 14 Dec 2026), and an order's coins as the Coin then "+18".
-It rises from the GoodsToken's place, above the building, and under the Storage tile where the goods
-land. Under forced colours the shadows drop and the text takes `CanvasText`. Danger ("Barn full!",
-with the alert icon) is bold Nunito at the small size in the danger red on a small linen plate,
-rising slowly (600 ms) and gone by 2.5 s. The plate is there because the danger red is 3.6:1 on the
-grass, under AA for small text; it is 6.2:1 on card (#1069 review; a decision for the admin, who
-chose no card). Decoration: the caller announces the same words in a live region.
+collected goods and a plot's harvest as each good's GoodPicture (`xs`, casting the same shadow
+lighter) then "+n", with no goods name (RisingGoods; #1133, and #1140 for the harvest, admin 14 Dec
+2026), and an order's coins as the Coin then "+18". It rises from the GoodsToken's place, above the
+building, above the harvested plot, and under the Storage tile where the goods land. Under forced
+colours the shadows drop and the text takes `CanvasText`. Danger ("Barn full!", with the alert icon)
+is bold Nunito at the small size in the danger red on a small linen plate, rising slowly (600 ms)
+and gone by 2.5 s. The plate is there because the danger red is 3.6:1 on the grass, under AA for
+small text; it is 6.2:1 on card (#1069 review; a decision for the admin, who chose no card).
+Decoration: the caller announces the same words in a live region.
 
 ### Flight and CoinFountain
 
