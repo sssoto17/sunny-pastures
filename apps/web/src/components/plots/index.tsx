@@ -1,21 +1,13 @@
 "use client";
 
-import {
-	cloneElement,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-	type ReactElement,
-	type ReactNode,
-} from "react";
+import { cloneElement, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
 
 import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Coin, focusTargetClass, Popover, Reason, RisingWords } from "@/components/ui";
+import { Button, Coin, Popover, Reason, RisingWords } from "@/components/ui";
 import { capitalise, nameGood, phraseRefusal } from "@/components/words";
 
 import { FieldProvider, useField, type HarvestFlight } from "./field";
@@ -72,9 +64,9 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 	const { readFarm, harvest, added, shake } = useField();
 	const place = useRef<HTMLSpanElement>(null);
 	const refocus = useRef(false);
-	// A harvest swaps the plot's button for its next status's, so keyboard focus moves to the new
-	// one instead of falling to the page (WCAG 2.4.3). Pattern: an effect syncing focus with the DOM
-	// the status change left.
+	// A plant or harvest swaps the plot's button for its next status's, so keyboard focus moves to
+	// the new one instead of falling to the page (WCAG 2.4.3). Pattern: an effect syncing focus with
+	// the DOM the status change left.
 	useLayoutEffect(() => {
 		if (!refocus.current) return;
 
@@ -85,21 +77,40 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 
 	const words = added?.index === index ? added : null;
 	return (
-		<span ref={place} className="group relative block">
-			{status === "ready" ? (
+		<span
+			ref={place}
+			className="group relative block"
+			// What the plot holds, for the e2e probe that times the prediction (BASE-05).
+			data-plot={index}
+			data-status={status}
+		>
+			{status === "ready" &&
 				cloneElement(trigger as ReactElement<PlotButtonProps>, {
 					onPress: () => {
 						const farm = readFarm();
 						if (farm !== null && harvest(farm, index) !== null) refocus.current = true;
 					},
 					...(shake?.index === index ? { motion: "shake" as const, motionKey: shake.key } : {}),
-				})
-			) : (
+				})}
+			{status === "empty" && (
 				<Popover trigger={trigger} title={label} placement="top">
-					<PlotStatus index={index} label={label} />
+					<PlotStatus
+						index={index}
+						label={label}
+						onPlant={() => {
+							refocus.current = true;
+						}}
+					/>
 				</Popover>
 			)}
-			{status === "growing" && <TimePill index={index} />}
+			{status === "growing" && (
+				<>
+					<Popover trigger={trigger} title={label} placement="top">
+						<GrowingStatus index={index} />
+					</Popover>
+					<TimePill index={index} />
+				</>
+			)}
 			{words !== null && (
 				<span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2">
 					<RisingWords key={words.key}>{words.words}</RisingWords>
@@ -114,66 +125,39 @@ const crops = Object.entries(currentContent.crops).map(([id, crop]) => ({
 	price: crop.seedPrice,
 }));
 
-type PlotStatusProps = Omit<PlotLotProps, "trigger">;
+interface PlotStatusProps extends Omit<PlotLotProps, "trigger"> {
+	/** Called as a crop is planted: the popover closes, and focus goes back to the plot. */
+	readonly onPlant: () => void;
+}
 
-/** The popover's content: mounted only while it is open, so its state starts fresh each time. */
-function PlotStatus({ index, label }: PlotStatusProps) {
+/** An empty plot's popover: the crops to plant, mounted only while it is open. */
+function PlotStatus({ index, label, onPlant }: PlotStatusProps) {
 	const plot = useFarm(selectPlot(index));
 	const { farm, isReconnecting, act } = useFarmPlay();
-	const [hasActed, setHasActed] = useState(false);
-	const statusRef = useRef<HTMLParagraphElement>(null);
-	const status = plot?.status ?? null;
-
-	// The pressed button leaves with the state it acted on, so focus moves to the new status line
-	// and a screen reader reads it, instead of falling back to the page.
-	useEffect(() => {
-		if (hasActed) statusRef.current?.focus();
-	}, [hasActed, status]);
-
-	if (plot === null || farm === null) return null;
+	if (plot?.status !== "empty" || farm === null) return null;
 
 	const handleAct = (action: Action) => {
-		setHasActed(true);
+		onPlant();
 		act(action);
 	};
-	const renderStatus = (text: string) => (
-		<p ref={statusRef} tabIndex={-1} className={focusTargetClass}>
-			{text}
-		</p>
+	return (
+		<>
+			<p>{label} is empty.</p>
+			<ul className="grid gap-2">
+				{crops.map(({ id, price }) => (
+					<CropOption
+						key={id}
+						id={id}
+						price={price}
+						farm={farm}
+						index={index}
+						isReconnecting={isReconnecting}
+						onAct={handleAct}
+					/>
+				))}
+			</ul>
+		</>
 	);
-
-	if (plot.status === "empty") {
-		return (
-			<>
-				{renderStatus(`${label} is empty.`)}
-				<ul className="grid gap-2">
-					{crops.map(({ id, price }) => (
-						<CropOption
-							key={id}
-							id={id}
-							price={price}
-							farm={farm}
-							index={index}
-							isReconnecting={isReconnecting}
-							onAct={handleAct}
-						/>
-					))}
-				</ul>
-			</>
-		);
-	}
-
-	if (plot.status === "growing") {
-		return (
-			<>
-				{renderStatus(`${capitalise(nameGood(plot.crop, 2))} is growing.`)}
-				<GrowingStatus index={index} />
-			</>
-		);
-	}
-
-	// A ripe plot's tap harvests it, so it opens no popover.
-	return null;
 }
 
 interface CropOptionProps {

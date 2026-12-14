@@ -110,8 +110,11 @@ async function openPlot(page: Page, n: number) {
 async function plantWheat(page: Page, n: number): Promise<void> {
 	const dialog = await openPlot(page, n);
 	await dialog.getByRole("button", { name: "Plant wheat" }).press("Enter");
-	await expect(dialog.getByText("Wheat is growing", { exact: false })).toBeVisible();
-	await page.keyboard.press("Escape");
+	// Planting closes the popover (#1091); the plot shows the prediction at once.
+	await expect(dialog).toBeHidden();
+	await expect(
+		page.getByRole("button", { name: `Plot ${String(n)}: wheat, growing` }),
+	).toBeVisible();
 }
 
 /** `plantWheat`, then waits for the server's answer to it. */
