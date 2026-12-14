@@ -82,9 +82,12 @@ coordinates in a lot table. WONT-02 stands for M4.
 - **WCAG 2.2 AA applies to the interface:** the HUD, buttons, popovers, dialogs, the order board and
   all text. The axe gate and the review row in `CONSTRAINTS.md` stay.
 - **The map scene follows the genre's conventions.** Ambient animation (swaying wheat, pecking
-  chickens) is allowed and runs by default, stilled only under `prefers-reduced-motion`: a recorded
-  exception to 2.2.2 (Pause, Stop, Hide) for the map scene. Attention cues pulse a few times, then
-  rest.
+  chickens) is allowed and runs for every player: a recorded exception to 2.2.2 (Pause, Stop, Hide)
+  for the map scene. _Changed 14 Dec 2026 (admin, #1054):_ the map's motion is always on, with no
+  reduced-motion version: the goods' wave loops while goods wait, and the collect flight, the "Barn
+  full!" line, the coin fountain and the count-up play under `prefers-reduced-motion` too. What the
+  motion shows is also in words: the token's name and the announcements. Until then the map stilled
+  under `prefers-reduced-motion` and attention cues rested after a few pulses.
 - **Reference for the map:** the Game Accessibility Guidelines' basic tier (no time pressure,
   alternative inputs for pan and zoom, no information by colour alone).
 - **No orientation lock in M4.** iOS Safari can't lock orientation (`screen.orientation.lock()`

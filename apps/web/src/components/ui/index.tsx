@@ -3,14 +3,18 @@
 export { Badge } from "./badge";
 export { Button, IconButton } from "./button";
 export { Coin } from "./coin";
+export { CoinFountain } from "./coinFountain";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
+export { Flight } from "./flight";
 export { focusFrameClass, focusTargetClass } from "./focus";
 export { GoodPicture } from "./goodPicture";
+export { GoodsToken } from "./goodsToken";
 export { Meter } from "./meter";
 export { Panel } from "./panel";
 export { PickTile } from "./pickTile";
 export { Popover } from "./popover";
 export { Reason } from "./reason";
+export { RisingWords } from "./risingWords";
 export { SheetDialog } from "./sheetDialog";
 export { SpriteButton } from "./spriteButton";
 export { TabbedDialog } from "./tabbedDialog";

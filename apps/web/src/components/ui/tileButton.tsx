@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Button as AriaButton, type PressEvent } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
@@ -13,19 +13,30 @@ export interface TileButtonProps {
 	/** A count waiting on the player, as an attention badge, and the words it stands for. */
 	attention?: { count: number; words: string } | null;
 	onPress?: (event: PressEvent) => void;
+	/** Bumps the tile once each time it goes up: goods landing on Storage (#1054). @default 0 */
+	bump?: number;
+	/** The button's element, for a caller that needs its place on the screen. */
+	ref?: Ref<HTMLButtonElement>;
 }
 
 /**
  * A HUD button (#911): a picture on a linen tile. With `attention` the badge shows the count, and
  * the name reads it in words ("Orders 2 to deliver").
  */
-export function TileButton({ label, icon, attention = null, ...rest }: TileButtonProps) {
+export function TileButton({
+	label,
+	icon,
+	attention = null,
+	bump = 0,
+	...rest
+}: TileButtonProps) {
 	const name =
 		attention === null ? label : `${label} ${String(attention.count)} ${attention.words}`;
-	const styles = tileButton();
+	const styles = tileButton({ isBumping: bump > 0 });
 	return (
 		<AriaButton {...rest} aria-label={name} className={styles.root()}>
-			<span aria-hidden className={styles.tile()}>
+			{/* A new key remounts the tile, which plays the bump again. */}
+			<span key={bump} aria-hidden className={styles.tile()}>
 				{icon}
 			</span>
 			{attention !== null && (
@@ -49,4 +60,5 @@ const tileButton = tv({
 		tile: "grid size-14 place-items-center rounded-xl border border-transparent bg-card shadow-raised transition-[scale,box-shadow] duration-(--duration-base) ease-out group-data-hovered:scale-108 group-data-hovered:shadow-float group-data-pressed:scale-97 group-data-pressed:duration-(--duration-instant) forced-colors:border-[ButtonText]",
 		badge: "absolute -top-1.5 -right-1.5",
 	},
+	variants: { isBumping: { true: { tile: "animate-bump" }, false: {} } },
 });
