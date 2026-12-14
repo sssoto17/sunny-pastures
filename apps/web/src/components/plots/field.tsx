@@ -26,11 +26,10 @@ import {
 	type ScreenPoint,
 } from "./view";
 
-/** What a harvest sends to the screen: where its crop takes off, the pieces, and the words. */
+/** What a harvest sends to the screen: where its crop takes off, and the pieces. */
 export interface HarvestFlight {
 	readonly from: ScreenPoint;
 	readonly goods: readonly string[];
-	readonly words: string;
 }
 
 /** One plot's harvest or refusal, keyed so its words or shake play again. */
@@ -144,7 +143,7 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 				setAdded({ index, key: nextKey(), words });
 				setAnnouncement(`Harvested ${words.slice(1)}.`);
 				const from = findPlotMiddle(index);
-				if (from !== null) onHarvest({ from, goods: Array<string>(count).fill(crop), words });
+				if (from !== null) onHarvest({ from, goods: Array<string>(count).fill(crop) });
 				return tried.state;
 			},
 			plant: (farm, index, crop) => {

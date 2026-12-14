@@ -34,7 +34,7 @@ export interface HudProps {
 	readonly storageOpen?: OpenState;
 	/** The Storage tile's element, where the map's collected goods fly to (#1054). */
 	readonly storageRef?: Ref<HTMLButtonElement>;
-	/** Goods landed on Storage: each landing bumps the tile and shows its words (#1054). */
+	/** Goods landed on Storage: each landing bumps the tile and shows what landed (#1054, #1133). */
 	readonly landed?: Landed;
 }
 
