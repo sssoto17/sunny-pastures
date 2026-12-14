@@ -118,6 +118,15 @@ gets a fresh farm. `http://127.0.0.1:3000` works too; any other address, such as
 the dev server prints, stays on "Loading your farm…" unless you add it to `allowedDevOrigins` in
 [`apps/web/next.config.mjs`](apps/web/next.config.mjs). Stop the server with Ctrl+C.
 
+A hydration warning on `<html>` in the dev overlay means something outside the app changed `<html>`
+before React hydrated it. The app sets that element's class only in the root layout, a server
+component, so the server's HTML and what React renders on the client carry the same font classes
+(#1042). The overlay cuts the server's line (`-`) short with `...`, so an extra class looks like it
+is on the client's line (`+`). Type `document.documentElement.className` in the browser console to
+see the extra class: its name points at what added it, such as a browser extension (some run in
+private windows too) or the browser's own page translation. Turn that off for `localhost` rather
+than adding `suppressHydrationWarning` to the layout.
+
 ### Run the checks
 
 ```bash
