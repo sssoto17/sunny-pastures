@@ -440,7 +440,7 @@ function findAddOn(
 }
 
 /** Whether the facility has `addOn` and it is switched on (#1144; on unless switched off). */
-function isOn(owned: OwnedFacility, addOn: AddOn): boolean {
+export function isOn(owned: OwnedFacility, addOn: AddOn): boolean {
 	return owned.addOns[addOn] && (owned.enabled?.[addOn] ?? true);
 }
 

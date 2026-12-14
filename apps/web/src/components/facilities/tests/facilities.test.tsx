@@ -67,6 +67,17 @@ describe("FacilityPopover", () => {
 		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();
 	});
 
+	it("shows the Loop's card with its counts in the hover while the Loop is on (#1144)", async () => {
+		const looping = { loop: true, collector: false } as const;
+		const mill = { ...owned(1), addOns: looping, enabled: looping, loopRecipe: "chickenFeed" };
+		const user = await renderFarm({ silo: { wheat: 1 }, facilities: [mill, owned(2)] });
+
+		await user.hover(getLotTile(/^Feed mill/));
+		const card = screen.getByRole("group", { name: "Feed mill" });
+		expect(within(card).getByRole("group", { name: "Chicken feed, looped, stopped" })).toBeTruthy();
+		expect(within(card).getByRole("listitem", { name: "Wheat: 1 of 2" })).toBeTruthy();
+		expect(within(card).queryByRole("list", { name: "Queue" })).toBeNull();
+	});
 	it("shows the head alone below the building on a long touch, and a press opens the dialog", async () => {
 		const user = await renderFarm({});
 		const tile = getLotTile(/^Bakery/);
