@@ -219,7 +219,7 @@ export function findStartingFrame(): Rect {
 		lots.filter((lot) => startingKinds.has(lot.kind)).map(findFootprintBox),
 	);
 	const all = findBounds(lots.map(findFootprintBox));
-	const width = starting.width;
+	const { width } = starting;
 	const height = starting.height + 2 * artHeadroom;
 	return {
 		x: all.x + (all.width - width) / 2,
