@@ -1,4 +1,4 @@
-import { currentContent, type AddOn } from "@sunny-pastures/sim";
+import { currentContent, type AddOn, type Recipe, type Refusal } from "@sunny-pastures/sim";
 
 // The one owner of player-facing phrasing (#1002, Q4; ADR-0005): names of goods, crops, lots,
 // facilities, pens, animals and add-ons, their plurals, list joining and time left. Content holds
@@ -82,6 +82,41 @@ export function formatTimeLeft(ms: number): string {
 		.join(" ");
 }
 
+/**
+ * The sim's refusal as one short line a player reads, with names, never content ids (#1052): what
+ * is short, how many, and for a good, where it comes from. It has no subject, since it shows beside
+ * the button it explains, or as a toast just after the press.
+ */
+export function phraseRefusal(refusal: Refusal): string {
+	switch (refusal.kind) {
+		case "locked":
+			return refusal.level === null
+				? "No Level unlocks this yet."
+				: `Unlocks at Level ${String(refusal.level)}.`;
+		case "coins":
+			return `Needs ${formatCount(refusal.short)} more ${refusal.short === 1 ? "coin" : "coins"}.`;
+		case "goods":
+			return phraseShortGood(refusal.good, refusal.short);
+		case "room":
+			return `Needs room for ${formatCount(refusal.short)} more in the ${refusal.store}.`;
+		case "full":
+			return `The ${refusal.what} is full.`;
+		case "order":
+			return `Buy ${refusal.what} ${String(refusal.next)} first.`;
+		case "tier":
+			return `Needs tier ${String(refusal.tier)}.`;
+		case "bought":
+		case "notBought":
+		case "maxed":
+		case "nothingToCollect":
+		case "notEmpty":
+		case "notReady":
+		case "noOrder":
+		case "unknown":
+			return refusalLines[refusal.kind];
+	}
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);
@@ -133,6 +168,42 @@ const addOnNames = {
 	loop: "Loop",
 	collector: "Collector",
 } as const satisfies Record<AddOn, string>;
+
+/** The refusals that carry no numbers, one line each. */
+const refusalLines = {
+	bought: "Already bought.",
+	notBought: "Not bought yet.",
+	maxed: "No more to buy.",
+	nothingToCollect: "Nothing to collect yet.",
+	notEmpty: "The plot isn't empty.",
+	notReady: "Not ready to harvest yet.",
+	noOrder: "No order here yet.",
+	unknown: "That can't be done right now.",
+} as const satisfies Record<Exclude<Refusal["kind"], WithData>, string>;
+
+type WithData = "locked" | "coins" | "goods" | "room" | "full" | "order" | "tier";
+
+/** "Needs 1 chicken feed from the feed mill.": where a good comes from, read from content. */
+function phraseShortGood(good: string, short: number): string {
+	const needs = `Needs ${formatCount(short)} ${nameGood(good, short)}`;
+	const source = findSource(good);
+	return source === null ? `${needs}.` : `${needs} from ${source}.`;
+}
+
+/** Where `good` is made: a plot for a crop, else the facility or pen that makes it; null if none. */
+function findSource(good: string): string | null {
+	if (Object.hasOwn(currentContent.crops, good)) return "a plot";
+
+	const maker =
+		currentContent.facilities.find((facility) =>
+			Object.values(facility.recipes).some((recipe: Recipe) => recipe.output.good === good),
+		) ?? currentContent.pens.find((pen) => pen.product === good);
+	return maker === undefined ? null : `the ${nameFacilityOrPen(maker.id).toLowerCase()}`;
+}
+
+function formatCount(count: number): string {
+	return count.toLocaleString("en-GB");
+}
 
 function isNamed(good: string): good is keyof typeof goodNames {
 	return Object.hasOwn(goodNames, good);

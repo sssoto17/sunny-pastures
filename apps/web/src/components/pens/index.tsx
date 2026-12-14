@@ -15,7 +15,13 @@ import { checkAction } from "@/client/sim";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Coin, Meter, Popover, Reason } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameAnimal, nameGood } from "@/components/words";
+import {
+	capitalise,
+	formatTimeLeft,
+	nameAnimal,
+	nameGood,
+	phraseRefusal,
+} from "@/components/words";
 
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
@@ -139,8 +145,8 @@ function PenStatus({ index, pen }: PenStatusProps) {
 					Collect {product.title.toLowerCase()}
 				</Button>
 			</div>
-			{!feedTried.ok && <Reason>{feedTried.reason}</Reason>}
-			{!collectTried.ok && <Reason>{collectTried.reason}</Reason>}
+			{!feedTried.ok && <Reason>{phraseRefusal(feedTried.refusal)}</Reason>}
+			{!collectTried.ok && <Reason>{phraseRefusal(collectTried.refusal)}</Reason>}
 			<div className="flex flex-wrap gap-2">
 				{upgradesTried.map(({ action, offer, price, tried }) => (
 					<Button
@@ -162,7 +168,7 @@ function PenStatus({ index, pen }: PenStatusProps) {
 				))}
 			</div>
 			{upgradesTried.map(({ action, tried }) =>
-				tried.ok ? null : <Reason key={action.type}>{tried.reason}</Reason>,
+				tried.ok ? null : <Reason key={action.type}>{phraseRefusal(tried.refusal)}</Reason>,
 			)}
 		</>
 	);

@@ -11,10 +11,14 @@ describe("checkAction", () => {
 		expect(checkAction(farm, { type: "plant", plot: 0, crop: "wheat" })).toEqual({ ok: true });
 	});
 
-	it("gives the sim's own sentence for an action it refuses", () => {
+	it("gives the sim's own refusal for an action it refuses", () => {
 		expect(checkAction(farm, { type: "harvest", plot: 0 })).toEqual({
 			ok: false,
-			reason: expect.stringMatching(/\.$/) as unknown,
+			refusal: { kind: "notReady" },
+		});
+		expect(checkAction({ ...farm, coins: 0 }, { type: "plant", plot: 1, crop: "wheat" })).toEqual({
+			ok: false,
+			refusal: { kind: "coins", short: 2 },
 		});
 	});
 

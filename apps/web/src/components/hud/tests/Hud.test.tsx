@@ -9,7 +9,7 @@ import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore } from "@/client/store/tests/held";
 import { GoodPicture, ToastRegion } from "@/components/ui";
-import { listGoods } from "@/components/words";
+import { listGoods, phraseRefusal } from "@/components/words";
 
 import { Hud } from "../index";
 
@@ -202,24 +202,22 @@ describe("Hud", () => {
 		);
 		const harvest = { type: "harvest", plot: 0 } as const;
 		const { predicted, now } = store.getState();
-		const refused = predicted === null ? null : sim.apply(predicted, harvest, now);
+		const refused = predicted === null ? null : sim.attempt(predicted, harvest, now);
 		if (refused === null || refused.ok) throw new Error("Harvesting an empty plot was allowed.");
+		const line = phraseRefusal(refused.refusal);
 
 		act(() => {
 			store.getState().act(harvest);
 		});
 
-		expect(screen.getByRole("alert").textContent).toBe(refused.reason);
+		expect(screen.getByRole("alert").textContent).toBe(line);
 		expect(store.getState().lastRefusal).toBeNull();
 
 		act(() => {
 			store.getState().act(harvest);
 		});
 
-		expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
-			refused.reason,
-			refused.reason,
-		]);
+		expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([line, line]);
 	});
 });
 
