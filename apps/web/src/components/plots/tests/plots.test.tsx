@@ -75,22 +75,36 @@ function plotTile(index: number): HTMLElement {
 
 /**
  * Presses `from`, then moves across the plots at `indexes` in turn: jsdom has no layout, so the
- * plot under the pointer is answered by a stubbed `elementFromPoint`.
+ * plot under the pointer is answered by a stubbed `elementFromPoint`. A mouse's moves go to what
+ * is under it; a touch's stay with the element it pressed (implicit pointer capture), even once
+ * that element has left the page, as a bubble does when its strip closes (#1134).
  */
-function sweep(from: HTMLElement, indexes: readonly number[]) {
+function sweep(from: HTMLElement, indexes: readonly number[], pointerType = "mouse") {
 	let under: Element | null = null;
 	document.elementFromPoint = () => under;
-	fireEvent.pointerDown(from, { pointerId: 1, clientX: 0, clientY: 0 });
+	const target = pointerType === "touch" ? from : window;
+	fireEvent.pointerDown(from, { pointerId: 1, pointerType, clientX: 0, clientY: 0 });
 	for (const [step, index] of indexes.entries()) {
 		under = plotTile(index);
-		fireEvent.pointerMove(window, {
+		fireEvent.pointerMove(target, {
 			pointerId: 1,
+			pointerType,
 			clientX: 20 * (step + 1),
 			clientY: 0,
 			buttons: 1,
 		});
 	}
-	fireEvent.pointerUp(window, { pointerId: 1 });
+	fireEvent.pointerUp(target, { pointerId: 1, pointerType });
+}
+
+/** Renders a new farm and opens Plot 1's strip, for its wheat bubble. */
+async function openWheatBubble() {
+	const { user, envelope } = await renderFarm();
+	const strip = await openPlot(user, 1);
+	return {
+		envelope,
+		wheat: within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }),
+	};
 }
 
 /** The predicted plots' statuses, in content order. */
@@ -300,19 +314,34 @@ describe("PlotField", () => {
 		expect(screen.getAllByText("Silo full!")).toHaveLength(1);
 	});
 
-	it("plants each empty plot a drag from a bubble passes, one seed price each", async () => {
-		const { user, envelope } = await renderFarm();
-		const strip = await openPlot(user, 1);
-		const wheat = within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
+	// A touch's moves stay with the bubble it pressed, which leaves the page as the strip closes.
+	it.each(["mouse", "touch"])(
+		"plants each empty plot a drag from a bubble passes, one seed price each, by %s",
+		async (pointerType) => {
+			const { envelope, wheat } = await openWheatBubble();
 
-		sweep(wheat, [1, 2, 3, 4, 5]);
+			sweep(wheat, [1, 2, 3, 4, 5], pointerType);
 
-		// The strip gets out of the way as the drag starts; the plot it opened on is planted first.
-		await waitFor(() => {
-			expect(screen.queryByRole("dialog")).toBeNull();
-		});
-		expect(statuses()).toEqual(Array(6).fill("growing"));
-		expect(harness.store.getState().predicted?.coins).toBe(envelope.state.coins - 12);
+			// The strip gets out of the way as the drag starts; the plot it opened on is planted first.
+			await waitFor(() => {
+				expect(screen.queryByRole("dialog")).toBeNull();
+			});
+			expect(wheat.isConnected).toBe(false);
+			expect(statuses()).toEqual(Array(6).fill("growing"));
+			expect(harness.store.getState().predicted?.coins).toBe(envelope.state.coins - 12);
+		},
+	);
+
+	it("keeps a drag from a bubble from becoming the browser's own drag of its picture", async () => {
+		const { wheat } = await openWheatBubble();
+		const picture = wheat.querySelector("img");
+		if (picture === null) throw new Error("The wheat bubble has no picture.");
+
+		fireEvent.pointerDown(picture, { pointerId: 1, clientX: 0, clientY: 0 });
+
+		// A native drag would cancel the pointer and end the sweep before it plants (#1134).
+		expect(fireEvent.dragStart(picture)).toBe(false);
+		fireEvent.pointerUp(window, { pointerId: 1 });
 	});
 
 	it("stops a drag that runs out of coins and says why once", async () => {
