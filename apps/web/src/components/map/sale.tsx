@@ -1,6 +1,5 @@
 "use client";
 
-import { Coins } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { currentContent, type Action } from "@sunny-pastures/sim";
@@ -8,7 +7,7 @@ import { currentContent, type Action } from "@sunny-pastures/sim";
 import { selectCoins } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { findUnlockLevel } from "@/client/unlocks";
-import { Button, Popover } from "@/components/ui";
+import { Button, Coin, Popover } from "@/components/ui";
 
 import type { Lot } from "./lots";
 
@@ -45,7 +44,7 @@ export function LotSale({ lot, level, trigger, onBuy, canAct = true }: LotSalePr
 			<h3 className="text-lg">{lot.label}</h3>
 			<div className="grid gap-0.5">
 				<p className="flex items-center gap-2 font-bold tabular-nums">
-					<Coins aria-hidden className="size-5 shrink-0 text-warning" />{" "}
+					<Coin />
 					{offer.price.toLocaleString("en")} coins
 				</p>
 				<p className="text-sm text-muted">Unlocks at Level {String(offer.level)}</p>

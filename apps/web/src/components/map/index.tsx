@@ -1,6 +1,6 @@
 "use client";
 
-import { Coins, LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
+import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
 import {
 	useCallback,
 	useLayoutEffect,
@@ -18,7 +18,7 @@ import type { Action } from "@sunny-pastures/sim";
 
 import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
-import { Badge, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
+import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
 import { useGestures } from "./gestures";
 import {
@@ -441,7 +441,7 @@ function LotButton({
 					<Badge tone={cue === null ? "neutral" : "attention"} isLifted>
 						{cue ?? (
 							<span className="inline-flex items-center gap-1">
-								<Coins aria-hidden className="size-3.5" />
+								<Coin size="sm" />
 								{price?.toLocaleString("en")}
 							</span>
 						)}

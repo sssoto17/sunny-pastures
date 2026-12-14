@@ -14,7 +14,7 @@ import {
 import { checkAction } from "@/client/sim";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Meter, Popover } from "@/components/ui";
+import { Button, Coin, Meter, Popover } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameAnimal, nameGood } from "@/components/words";
 
 /**
@@ -86,8 +86,8 @@ function PenStatus({ index, label, pen }: PenStatusProps) {
 		const action: Action = { type, pen: index };
 		const next = findNextUpgrade(rule, pen, upgrade);
 		const offer = upgrade === "trough" ? "Larger trough" : `Add a ${animal.one}`;
-		const name = next === null ? offer : `${offer}, ${String(next.price)} coins`;
-		return { action, name, tried: checkAction(farm, action) };
+		const price = next === null ? null : next.price;
+		return { action, offer, price, tried: checkAction(farm, action) };
 	});
 	const capacity = troughCapacityOf(pen, rule);
 	const nextProduct = findNextReadyAt(pen);
@@ -143,7 +143,7 @@ function PenStatus({ index, label, pen }: PenStatusProps) {
 			{!feedTried.ok && <p className="text-sm text-muted">{feedTried.reason}</p>}
 			{!collectTried.ok && <p className="text-sm text-muted">{collectTried.reason}</p>}
 			<div className="flex flex-wrap gap-2">
-				{upgradesTried.map(({ action, name, tried }) => (
+				{upgradesTried.map(({ action, offer, price, tried }) => (
 					<Button
 						key={action.type}
 						variant="secondary"
@@ -152,7 +152,13 @@ function PenStatus({ index, label, pen }: PenStatusProps) {
 							handleAct(action);
 						}}
 					>
-						{name}
+						{price === null ? (
+							offer
+						) : (
+							<>
+								{offer}, <Coin size="sm" /> {String(price)} coins
+							</>
+						)}
 					</Button>
 				))}
 			</div>
