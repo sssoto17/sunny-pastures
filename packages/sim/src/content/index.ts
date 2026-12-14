@@ -46,6 +46,11 @@ export interface Content {
 	/** Each add-on's price in coins, the same for every facility (MUST-06.5, 06.6; #88). */
 	readonly addOns: Readonly<Record<AddOn, { readonly price: number }>>;
 	/**
+	 * Each bought add-on has its own on/off switch (#1144). Absent before rules version 4: add-ons
+	 * are always on, a missing switch meaning the old behaviour (ADR-0006, section 8).
+	 */
+	readonly addOnSwitches?: boolean;
+	/**
 	 * What orders may ask for and pay (MUST-04.2), in content order: draws pick from this order,
 	 * never from object keys (MUST-10.6).
 	 */
