@@ -383,69 +383,59 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 	});
 });
 
-describe("FacilityPopover, buying an add-on (#942)", () => {
+describe("FacilityPopover, the add-ons (#942, #1144)", () => {
 	afterEach(() => {
 		localStorage.clear();
 	});
 
-	it("lists the Loop and Auto Collect with their cost, Level and what each does", async () => {
-		const user = await renderFarm({ coins: 500 });
+	it("shows a locked add-on with a lock and the Level to reach on a press", async () => {
+		const user = await renderFarm({ xp: 30, coins: 500 });
 		const dialog = await openDialog(user, "Feed mill");
 		const addOns = within(dialog).getByRole("region", { name: "Add-ons" });
 
-		const loop = within(addOns).getByRole("listitem", { name: "Loop" });
-		expect(within(loop).getByText("Costs 80 coins and unlocks at Level 5.")).toBeTruthy();
-		expect(within(loop).getByText(/Starts the facility's last recipe again/)).toBeTruthy();
-		const collector = within(addOns).getByRole("listitem", { name: "Auto Collect" });
-		expect(within(collector).getByText("Costs 60 coins and unlocks at Level 4.")).toBeTruthy();
-		expect(
-			within(collector).getByText(/Moves finished goods from the facility into storage/),
-		).toBeTruthy();
-	});
-
-	it.each([
-		{ why: "coins fall short", xp: 100, coins: 30, reason: "Needs 50 more coins." },
-		{
-			why: "the Level is too low",
-			xp: 60,
-			coins: 500,
-			reason: "Unlocks at Level 5.",
-		},
-	])("disables Buy the Loop with the sim's reason when $why", async ({ xp, coins, reason }) => {
-		const user = await renderFarm({ xp, coins });
-		const dialog = await openDialog(user, "Feed mill");
-		const loop = within(dialog).getByRole("listitem", { name: "Loop" });
-
-		expect(
-			within(loop).getByRole("button", { name: "Buy the Loop" }).hasAttribute("disabled"),
-		).toBe(true);
-		expect(within(loop).getByText(reason)).toBeTruthy();
+		const loop = within(addOns).getByRole("button", { name: "Loop, locked" });
+		expect(loop.getAttribute("aria-disabled")).toBe("true");
+		expect(within(addOns).getByRole("button", { name: "Auto Collect, locked" })).toBeTruthy();
+		await user.click(loop);
+		expect(screen.getByRole("tooltip", { hidden: true }).textContent).toBe(
+			"Reach Level 5 to unlock",
+		);
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
-	it("shows an owned add-on as owned, with no Buy", async () => {
-		const equipped = { ...owned(1), addOns: { loop: true, collector: false } };
-		const user = await renderFarm({ coins: 500, facilities: [equipped, owned(2)] });
-		const loop = within(await openDialog(user, "Feed mill")).getByRole("listitem", {
-			name: "Loop",
-		});
+	it("says why it can't be bought on a press when coins fall short, with no confirm", async () => {
+		const user = await renderFarm({ xp: 100, coins: 30 });
+		const dialog = await openDialog(user, "Feed mill");
 
-		expect(within(loop).getByText("Owned")).toBeTruthy();
-		expect(within(loop).queryByRole("button")).toBeNull();
+		await user.click(within(dialog).getByRole("button", { name: "Buy Loop" }));
+
+		expect(screen.getByRole("tooltip", { hidden: true }).textContent).toMatch(
+			/^Loop · 80 coins\. .+ Needs 50 more coins\.$/,
+		);
+		expect(within(dialog).queryByRole("group", { name: "Buy Loop?" })).toBeNull();
+		expect(harness.fake.sends).toHaveLength(0);
 	});
 
-	it("buys Auto Collect, which moves a finished job's goods into the barn with no Collect", async () => {
-		const user = await renderFarm({ coins: 500 });
+	it("buys Auto Collect after a confirm under its icon, which moves finished goods with no Collect", async () => {
+		const user = await renderFarm({ xp: 100, coins: 500 });
 		const dialog = await openDialog(user, "Feed mill");
-		const collector = within(dialog).getByRole("listitem", { name: "Auto Collect" });
 
-		await user.click(within(collector).getByRole("button", { name: "Buy the Auto Collect" }));
+		await user.click(within(dialog).getByRole("button", { name: "Buy Auto Collect" }));
+		const ask = within(dialog).getByRole("group", { name: "Buy Auto Collect?" });
+		expect(ask.textContent).toContain("60");
+		await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+		expect(harness.fake.sends).toHaveLength(0);
+		await user.click(within(dialog).getByRole("button", { name: "Buy Auto Collect" }));
+		await user.click(within(dialog).getByRole("button", { name: "Buy Auto Collect for 60 coins" }));
 		expect(harness.fake.sends[0]?.request.action).toEqual({
 			type: "buyAddOn",
 			facility: 0,
 			addOn: "collector",
 		});
-		expect(within(collector).getByText("Owned")).toBeTruthy();
+		expect(within(dialog).getByRole("switch", { name: "Auto Collect" })).toHaveProperty(
+			"checked",
+			true,
+		);
 		expect(harness.store.getState().predicted?.coins).toBe(440);
 
 		await user.click(within(dialog).getByRole("button", { name: "Start chicken feed" }));
@@ -458,12 +448,31 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 		expect(screen.queryByRole("button", { hidden: true, name: /^Collect / })).toBeNull();
 	});
 
-	it("buys the Loop, which starts the last recipe again in a free slot and after a Collect", async () => {
-		const user = await renderFarm({ coins: 500 });
+	it("switches a bought add-on off and on with setAddOn", async () => {
+		const looping = { loop: true, collector: false } as const;
+		const mill = { ...owned(1), addOns: looping, enabled: looping, loopRecipe: "chickenFeed" };
+		const user = await renderFarm({ xp: 100, facilities: [mill, owned(2)] });
 		const dialog = await openDialog(user, "Feed mill");
-		const loop = within(dialog).getByRole("listitem", { name: "Loop" });
+		const loop = within(dialog).getByRole("switch", { name: "Loop" });
+		expect(loop).toHaveProperty("checked", true);
 
-		await user.click(within(loop).getByRole("button", { name: "Buy the Loop" }));
+		await user.click(loop);
+
+		expect(harness.fake.sends[0]?.request.action).toEqual({
+			type: "setAddOn",
+			facility: 0,
+			addOn: "loop",
+			on: false,
+		});
+		expect(within(dialog).getByRole("switch", { name: "Loop" })).toHaveProperty("checked", false);
+	});
+
+	it("buys the Loop, which loops the recipe started, in a free slot and after a Collect", async () => {
+		const user = await renderFarm({ xp: 100, coins: 500 });
+		const dialog = await openDialog(user, "Feed mill");
+
+		await user.click(within(dialog).getByRole("button", { name: "Buy Loop" }));
+		await user.click(within(dialog).getByRole("button", { name: "Buy Loop for 80 coins" }));
 		expect(harness.fake.sends[0]?.request.action).toEqual({
 			type: "buyAddOn",
 			facility: 0,
