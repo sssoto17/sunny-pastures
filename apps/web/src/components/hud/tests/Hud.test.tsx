@@ -364,3 +364,38 @@ describe("listGoods", () => {
 		]);
 	});
 });
+
+describe("Storage's upgrades (MUST-06.4; #866)", () => {
+	/** Whether the store's upgrade button named `name` is off. */
+	function isOff(dialog: HTMLElement, name: string): boolean {
+		return within(dialog).getByRole("button", { name }).hasAttribute("disabled");
+	}
+
+	it("offers the barn's next step with its price, and the sim's reason while it is locked", async () => {
+		const { dialog } = await openStorage({ xp: 0, coins: 500 });
+
+		expect(isOff(dialog, "Larger barn, 60 coins")).toBe(true);
+		expect(within(dialog).getByText("Unlocks at Level 2.")).toBeTruthy();
+	});
+
+	it("offers the step once its Level is reached and the farm has the coins", async () => {
+		const { dialog } = await openStorage({ xp: 10, coins: 60 });
+
+		expect(isOff(dialog, "Larger barn, 60 coins")).toBe(false);
+	});
+
+	it("shows the bought capacity and the next step's price", async () => {
+		const { dialog } = await openStorage({ xp: 10, coins: 0, barnCapacity: 75 });
+
+		expect(within(dialog).getByText("0 of 75")).toBeTruthy();
+		expect(isOff(dialog, "Larger barn, 150 coins")).toBe(true);
+		expect(within(dialog).getByText(phraseRefusal({ kind: "locked", level: 4 }))).toBeTruthy();
+	});
+
+	it("offers no price at the last step", async () => {
+		const { dialog } = await openStorage({ xp: 100, coins: 500, barnCapacity: 100 });
+
+		expect(isOff(dialog, "Larger barn")).toBe(true);
+		expect(within(dialog).getByText("No more to buy.")).toBeTruthy();
+	});
+});
