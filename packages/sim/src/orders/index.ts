@@ -7,7 +7,7 @@ import { firstListedLevels, gainXp, levelOf } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { mulberry32 } from "../random/index.js";
 import { refuse } from "../state/index.js";
-import type { ApplyResult, FarmState } from "../state/index.js";
+import type { Attempt, FarmState, Refused } from "../state/index.js";
 import { take } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
@@ -91,9 +91,9 @@ export function fillNewBoard(farm: FarmState, rules: OrderRules): FarmState {
  * any good is short (spec decision 2). The slot empties until the delivered delay of the farm's
  * Level after the delivery, stored now (MUST-04.5; ADR-0006, section 7).
  */
-export function deliver(farm: FarmState, index: number, rules: OrderRules): ApplyResult {
+export function deliver(farm: FarmState, index: number, rules: OrderRules): Attempt {
 	const order = findOrder(farm, index);
-	if (typeof order === "string") return refuse(order);
+	if ("refusal" in order) return order;
 
 	const what = `Delivering order ${formatSlotNumber(index)}`;
 	const taken = take(farm, order.goods, what, rules.storage);
@@ -108,9 +108,9 @@ export function deliver(farm: FarmState, index: number, rules: OrderRules): Appl
 }
 
 /** Discards the order in slot `index`: it empties until the longer, discarded delay (MUST-04.5). */
-export function discard(farm: FarmState, index: number, rules: OrderRules): ApplyResult {
+export function discard(farm: FarmState, index: number, rules: OrderRules): Attempt {
 	const order = findOrder(farm, index);
-	if (typeof order === "string") return refuse(order);
+	if ("refusal" in order) return order;
 
 	return { ok: true, state: empty(farm, index, findLevel(farm, rules).discardedMs) };
 }
@@ -258,15 +258,19 @@ function drawInto(farm: FarmState, index: number, rules: OrderRules): FarmState 
 	return { ...filled, streams: { ...farm.streams, orders: stream } };
 }
 
-/** The open order in `index`, or why there is none, as a sentence. */
-function findOrder(farm: FarmState, index: number): Order | string {
+/** The open order in `index`, or the refusal saying why there is none. */
+function findOrder(farm: FarmState, index: number): Order | Refused {
 	const slot = Number.isSafeInteger(index) && index >= 0 ? farm.board[index] : undefined;
 	if (slot === undefined) {
-		return Number.isSafeInteger(index) && index >= 0
-			? `There is no order slot ${formatSlotNumber(index)}.`
-			: "There is no such order slot.";
+		const reason =
+			Number.isSafeInteger(index) && index >= 0
+				? `There is no order slot ${formatSlotNumber(index)}.`
+				: "There is no such order slot.";
+		return refuse(reason, { kind: "unknown" });
 	}
-	if (slot.status !== "open") return `Order slot ${formatSlotNumber(index)} is empty.`;
+	if (slot.status !== "open") {
+		return refuse(`Order slot ${formatSlotNumber(index)} is empty.`, { kind: "noOrder" });
+	}
 
 	return slot.order;
 }

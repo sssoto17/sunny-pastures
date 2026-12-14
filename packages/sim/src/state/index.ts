@@ -48,8 +48,7 @@ export interface Refused {
 	readonly ok: false;
 	/** A full sentence, ending in a full stop: the 422's message and replay's error (MUST-12.3). */
 	readonly reason: string;
-	/** Optional while the refusal sites move over (#1052, the next part makes it required). */
-	readonly refusal?: Refusal;
+	readonly refusal: Refusal;
 }
 
 /**
@@ -81,8 +80,8 @@ export type Refusal =
 	  };
 
 /** A refusal (D15) with its sentence and its data. */
-export function refuse(reason: string, refusal?: Refusal): Refused {
-	return refusal === undefined ? { ok: false, reason } : { ok: false, reason, refusal };
+export function refuse(reason: string, refusal: Refusal): Refused {
+	return { ok: false, reason, refusal };
 }
 
 /**

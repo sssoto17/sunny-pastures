@@ -7,7 +7,7 @@ import { findOwned, findUnowned, replaceOwned } from "../owned/index.js";
 import { firstListedLevels, gainXp, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { refuse } from "../state/index.js";
-import type { ApplyResult, FarmState } from "../state/index.js";
+import type { Attempt, FarmState, Refused } from "../state/index.js";
 import { countStored, put, take } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
@@ -106,9 +106,9 @@ export function newPens(rules: PenRules): readonly (OwnedPen | null)[] {
  * Buys a pen with an empty trough, idle animals and no products, once the farm's Level unlocks
  * it, through the purchase rule (spec decision 1, MUST-05.6).
  */
-export function buyPen(farm: FarmState, index: number, rules: PenRules): ApplyResult {
+export function buyPen(farm: FarmState, index: number, rules: PenRules): Attempt {
 	const rule = findUnowned(farm.pens, rules.pens, index, describeNoPen);
-	if (typeof rule === "string") return refuse(rule);
+	if ("refusal" in rule) return rule;
 
 	const offer = { what: `The ${rule.id}`, level: rule.level, price: rule.price };
 	const bought = purchase(farm, offer, rules.progress);
@@ -122,13 +122,15 @@ export function buyPen(farm: FarmState, index: number, rules: PenRules): ApplyRe
  * Moves feed from the barn into the trough, up to its capacity, and idle animals eat from it at
  * once (MUST-02.2, 02.3). Refused if the trough is full or the barn holds none of its feed.
  */
-export function feed(farm: FarmState, index: number, rules: PenRules): ApplyResult {
+export function feed(farm: FarmState, index: number, rules: PenRules): Attempt {
 	const found = findPen(farm, index, rules);
-	if (typeof found === "string") return refuse(found);
+	if ("refusal" in found) return found;
 
 	const { rule, pen } = found;
 	const room = troughCapacityOf(pen, rule) - pen.trough;
-	if (room <= 0) return refuse(`The ${rule.id}'s trough is full.`);
+	if (room <= 0) {
+		return refuse(`The ${rule.id}'s trough is full.`, { kind: "full", what: "trough" });
+	}
 
 	// As much as fits and the barn holds. With none held, ask for a full trough, so take's
 	// refusal names the shortage.
@@ -145,12 +147,14 @@ export function feed(farm: FarmState, index: number, rules: PenRules): ApplyResu
  * Moves every waiting product to the barn and gives XP for each, with the level-up coins of any
  * Level it reaches (MUST-02.4, 05.2, 05.4). Refused if there are none or the barn can't hold them.
  */
-export function collectProducts(farm: FarmState, index: number, rules: PenRules): ApplyResult {
+export function collectProducts(farm: FarmState, index: number, rules: PenRules): Attempt {
 	const found = findPen(farm, index, rules);
-	if (typeof found === "string") return refuse(found);
+	if ("refusal" in found) return found;
 
 	const { rule, pen } = found;
-	if (pen.products === 0) return refuse(`The ${rule.id} has nothing to collect.`);
+	if (pen.products === 0) {
+		return refuse(`The ${rule.id} has nothing to collect.`, { kind: "nothingToCollect" });
+	}
 
 	const goods = { good: rule.product, amount: pen.products };
 	const stored = put(farm, goods, `collecting from the ${rule.id}`, rules.storage);
@@ -165,7 +169,7 @@ export function collectProducts(farm: FarmState, index: number, rules: PenRules)
  * (MUST-05.6, 06.3). The trough keeps its feed and every animal its stored finish time: only
  * production started after it can use the larger trough (MUST-06.7).
  */
-export function upgradeTrough(farm: FarmState, index: number, rules: PenRules): ApplyResult {
+export function upgradeTrough(farm: FarmState, index: number, rules: PenRules): Attempt {
 	return buyUpgrade(farm, index, rules, "trough", (pen, rule, step) => ({
 		...pen,
 		troughCapacity: rule.upgrades.trough[step - 1]?.capacity ?? troughCapacityOf(pen, rule),
@@ -177,7 +181,7 @@ export function upgradeTrough(farm: FarmState, index: number, rules: PenRules): 
  * (MUST-05.6, 06.3). The new animal eats at once if the trough holds feed (MUST-02.3); the others
  * keep their stored finish times (MUST-06.7).
  */
-export function addAnimal(farm: FarmState, index: number, rules: PenRules): ApplyResult {
+export function addAnimal(farm: FarmState, index: number, rules: PenRules): Attempt {
 	return buyUpgrade(farm, index, rules, "animals", (pen, rule) =>
 		eat({ ...pen, animals: [...pen.animals, idle] }, rule, farm.time),
 	);
@@ -286,13 +290,13 @@ function buyUpgrade(
 	rules: PenRules,
 	upgrade: PenUpgrade,
 	upgraded: (pen: OwnedPen, rule: PenRule, step: number) => OwnedPen,
-): ApplyResult {
+): Attempt {
 	const found = findPen(farm, index, rules);
-	if (typeof found === "string") return refuse(found);
+	if ("refusal" in found) return found;
 
 	const { rule, pen } = found;
 	const next = findNextUpgrade(rule, pen, upgrade);
-	if (next === null) return refuse(upgradeNames[upgrade].maximum(rule.id));
+	if (next === null) return refuse(upgradeNames[upgrade].maximum(rule.id), { kind: "maxed" });
 
 	const offer = {
 		what: `The ${rule.id}'s ${upgradeNames[upgrade].step(next.step, rule)}`,
@@ -347,14 +351,14 @@ function describeNoPen(index: number): string {
 		: "There is no such pen.";
 }
 
-/** The bought pen at `index` and its rule, or why there is none, as a sentence. */
+/** The bought pen at `index` and its rule, or the refusal saying why there is none. */
 function findPen(
 	farm: FarmState,
 	index: number,
 	rules: PenRules,
-): { rule: PenRule; pen: OwnedPen } | string {
+): { rule: PenRule; pen: OwnedPen } | Refused {
 	const found = findOwned(farm.pens, rules.pens, index, describeNoPen);
-	return typeof found === "string" ? found : { rule: found.rule, pen: found.owned };
+	return "refusal" in found ? found : { rule: found.rule, pen: found.owned };
 }
 
 /** Sets the pen at `index` (see `replaceOwned`). */
