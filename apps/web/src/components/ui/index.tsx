@@ -2,6 +2,7 @@
 
 export { Badge } from "./badge";
 export { Button, IconButton } from "./button";
+export { Coin } from "./coin";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
 export { focusFrameClass, focusTargetClass } from "./focus";
 export { GoodPicture } from "./goodPicture";

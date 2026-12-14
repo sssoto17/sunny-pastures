@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	Badge,
 	Button,
+	Coin,
 	Dialog,
 	IconButton,
 	Meter,
@@ -257,6 +258,16 @@ describe("Meter", () => {
 
 			expect(fill?.style.width).toBe("25%");
 		});
+	});
+});
+
+describe("Coin", () => {
+	it("is a picture hidden from assistive tech, sized by its prop (#1051)", () => {
+		const { container } = render(<Coin size="sm" />);
+
+		const coin = container.querySelector("svg");
+		expect(coin?.getAttribute("aria-hidden")).toBe("true");
+		expect(coin?.getAttribute("data-size")).toBe("sm");
 	});
 });
 
