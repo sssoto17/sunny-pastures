@@ -256,6 +256,9 @@ shadow. Shadows are warm brown (`rgb(60 40 20)`), never grey or coloured.
 - **Raised** (`0 1px 0 edge, 0 6px 18px rgb(60 40 20 / 0.08)`): panels and the away banner.
 - **Float** (`0 1px 0 edge, 0 10px 24px rgb(60 40 20 / 0.18)`): popovers over the map.
 - **Sheet** (`0 -8px 24px rgb(60 40 20 / 0.12)`): the phone's bottom sheet, casting upward.
+- **Rise** (`--text-shadow-rise`: `0 1px 4px rgb(60 40 20 / 0.85), 0 1px 2px rgb(60 40 20 / 0.6)`;
+  `--drop-shadow-rise`: `0 1px 3px rgb(60 40 20 / 0.5)` on its pictures): white RisingWords over the
+  map and the HUD, soft and blurred so they read on busy art, never a hard outline (#1133).
 
 ### Named Rules
 
@@ -374,14 +377,14 @@ used.
 
 ### GoodPicture
 
-A good's picture (#914; #1002): its sprite, square, in one of three boxes. `md` (48 px) is the
-default, for a good on its own: a storage slot, an order of one good on the order board. An order's
-tile shrinks it as the order grows, `sm` (40 px) for two goods and `xs` (32 px) for three or more,
-and the order's detail lists each need at `sm` beside its count. A good with no sprite yet shows
-Lucide's `Package` in `muted` ink in the same box, inset 6 px so its line sits like a drawing, and a
-sprite whose art file is missing shows its placeholder (#1036), so new content always shows
-something. It is decoration: the good's name is always text beside it, so the picture is hidden from
-assistive tech.
+A good's picture (#914; #1002): its sprite in one of three square boxes, contained, so a sprite that
+isn't square keeps its shape and is never stretched (#1133). `md` (48 px) is the default, for a good
+on its own: a storage slot, an order of one good on the order board. An order's tile shrinks it as
+the order grows, `sm` (40 px) for two goods and `xs` (32 px) for three or more, and the order's
+detail lists each need at `sm` beside its count. A good with no sprite yet shows Lucide's `Package`
+in `muted` ink in the same box, inset 6 px so its line sits like a drawing, and a sprite whose art
+file is missing shows its placeholder (#1036), so new content always shows something. It is
+decoration: the good's name is always text beside it, so the picture is hidden from assistive tech.
 
 ### TextField
 
@@ -427,20 +430,26 @@ for assistive tech. It shares the Level meter's pill.
 
 ### GoodsToken
 
-Finished goods waiting on the map (#1054): a linen pill, raised, with up to three of the pieces'
-sprites fanned in it, each leaning a little, and "×n" in Fredoka beside them from 2 on. Its tap area
-is at least 44 × 44 px at every map zoom: it grows back by `max(1, 1 / --map-zoom)`. Every 6 s its
-sprites hop 7 px in turn (520 ms each, 90 ms apart). A collect pops it (to 112%, then to nothing,
-220 ms); a refused tap shakes it. Its name says what a tap does ("Collect 3 bread from the bakery").
+Finished goods waiting on the map (#1054): standing above its building's or pen's art, its bottom
+edge 4 px clear of the picture's top at every zoom (#1133), a linen pill, raised, with up to three
+of the pieces' sprites fanned in it, each leaning a little, and "×n" in Fredoka beside them from 2
+on. Its tap area is at least 44 × 44 px at every map zoom: it grows back by
+`max(1, 1 / --map-zoom)`. Every 6 s its sprites hop 7 px in turn (520 ms each, 90 ms apart). A
+collect pops it (to 112%, then to nothing, 220 ms); a refused tap shakes it. Its name says what a
+tap does ("Collect 3 bread from the bakery").
 
 ### RisingWords
 
-A short line rising off the board (#1054): bold Nunito in the small size. Plain ("+3 bread", "+18")
-in ink with no card, rising and fading in 1.2 s; danger ("Barn full!", with the alert icon) in the
-danger red on a small linen plate, rising slowly (600 ms) and gone by 2.5 s. The plate is there
-because the danger red is 3.6:1 on the grass, under AA for small text; it is 6.2:1 on card (#1069
-review; a decision for the admin, who chose no card). Decoration: the caller announces the same
-words in a live region.
+A short line rising off the board (#1054). Plain is bold Nunito in white at the large size (20 px,
+large text) over the soft warm Rise shadow, with no card or outline, rising and fading in 1.2 s:
+collected goods as each good's GoodPicture (`xs`, casting the same shadow lighter) then "+n", with
+no goods name (RisingGoods; #1133, admin 14 Dec 2026), and an order's coins as the Coin then "+18".
+It rises from the GoodsToken's place, above the building, and under the Storage tile where the goods
+land. Under forced colours the shadows drop and the text takes `CanvasText`. Danger ("Barn full!",
+with the alert icon) is bold Nunito at the small size in the danger red on a small linen plate,
+rising slowly (600 ms) and gone by 2.5 s. The plate is there because the danger red is 3.6:1 on the
+grass, under AA for small text; it is 6.2:1 on card (#1069 review; a decision for the admin, who
+chose no card). Decoration: the caller announces the same words in a live region.
 
 ### Flight and CoinFountain
 
@@ -470,8 +479,9 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
   it lifts 6 px over a warm drop shadow and stays bright, with no outline. A ripe crop hops 7 px
   every 6 s, as waiting goods do; a harvest the silo can't take shakes it.
 - **Cue:** the attention Badge stands over a ready plot's top corner, like a flag on the piece, with
-  its words. A building or pen with finished goods shows a GoodsToken there instead (#1054). "Barn
-  full!" rises to the right of the building, or to the left where the right has no room.
+  its words. A building or pen with finished goods shows a GoodsToken above its art instead (#1054,
+  #1133). "Barn full!" rises to the right of the building, or to the left where the right has no
+  room.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
