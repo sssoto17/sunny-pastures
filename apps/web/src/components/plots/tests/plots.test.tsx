@@ -62,22 +62,13 @@ describe("PlotField", () => {
 		const { user, envelope } = await renderFarm();
 		expect(spriteOf("Plot 1: empty")).toMatch(/plot-empty/);
 
-		const dialog = await openPlot(user, 1);
-		expect(within(dialog).getByText("Wheat: 2 coins")).toBeTruthy();
-		// Corn is listed by name, locked until Level 3 with the sim's reason (#857).
-		expect(within(dialog).getByText("Corn: 4 coins")).toBeTruthy();
-		expect(
-			within(dialog).getByRole("button", { name: "Plant corn" }).hasAttribute("disabled"),
-		).toBe(true);
-		expect(within(dialog).getByText("Unlocks at Level 3.")).toBeTruthy();
-		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
+		const strip = await openPlot(user, 1);
+		// Bubbles only: picture, price and time, named for what a tap does (#1091).
+		expect(within(strip).queryByText(/is empty/)).toBeNull();
+		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
 
-		// Planting closes the popover, and the prediction shows at once, before the server answers
-		// (MUST-12); focus stays on the plot (#1091).
+		// A tap plants the plot and closes the strip; the prediction shows at once (MUST-12).
 		expect(screen.queryByRole("dialog")).toBeNull();
-		expect(document.activeElement).toBe(
-			screen.getByRole("button", { name: "Plot 1: wheat, growing" }),
-		);
 		expect(harness.fake.sends[0]?.request.action).toEqual({
 			type: "plant",
 			plot: 0,
@@ -127,8 +118,8 @@ describe("PlotField", () => {
 
 	it("rolls the plot back when the server refuses a planting, and the HUD shows why", async () => {
 		const { user } = await renderFarm();
-		const dialog = await openPlot(user, 2);
-		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
+		const strip = await openPlot(user, 2);
+		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
 
 		await act(() => harness.fake.sends[0]?.answer(failure("refused")));
 
@@ -140,20 +131,18 @@ describe("PlotField", () => {
 		);
 	});
 
-	it("announces Reconnecting… and disables Plant while a lost connection retries (MUST-12.5)", async () => {
+	it("announces Reconnecting… and disables the bubbles while a lost connection retries (MUST-12.5)", async () => {
 		const { user, envelope } = await renderFarm();
 		expect(screen.getByRole("status").textContent).toBe("");
-		const dialog = await openPlot(user, 1);
-		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
+		const strip = await openPlot(user, 1);
+		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
 		// The farm clock is fake, but the retry's wait is a real timer: 1 ms here.
 		await act(() => harness.fake.sends[0]?.answer(failure("network", 1)));
 
 		expect(screen.getByRole("status").textContent).toBe("Reconnecting…");
-		await user.keyboard("{Escape}");
 		const other = await openPlot(user, 2);
-		expect(
-			within(other).getByRole("button", { name: "Plant wheat" }).hasAttribute("disabled"),
-		).toBe(true);
+		const wheat = within(other).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
+		expect(wheat.hasAttribute("disabled")).toBe(true);
 
 		await waitFor(() => {
 			expect(harness.fake.sends).toHaveLength(2);
@@ -161,21 +150,29 @@ describe("PlotField", () => {
 		const plant = { type: "plant", plot: 0, crop: "wheat" } as const;
 		await act(() => harness.fake.sends[1]?.answer(accept(envelope, plant, start)));
 		expect(screen.getByRole("status").textContent).toBe("");
-		expect(
-			within(other).getByRole("button", { name: "Plant wheat" }).hasAttribute("disabled"),
-		).toBe(false);
-		await user.keyboard("{Escape}");
+		expect(wheat.hasAttribute("disabled")).toBe(false);
 	});
 
-	it("disables a crop the farm can't afford, says why, and never sends it", async () => {
+	it("fades a locked crop with its lock, and a tap on it sends nothing", async () => {
+		const { user } = await renderFarm();
+		const strip = await openPlot(user, 1);
+
+		const corn = within(strip).getByRole("button", { name: /^Plant corn, 4 coins, .*, locked$/ });
+		expect(corn.getAttribute("data-state")).toBe("locked");
+		await user.click(corn);
+		expect(harness.fake.sends).toHaveLength(0);
+	});
+
+	it("fades a crop the farm can't afford, with one reason line, and never sends it", async () => {
 		const poor = newEnvelope(start);
 		const { user } = await renderFarm({ ...poor, state: { ...poor.state, coins: 1 } });
-		const dialog = await openPlot(user, 1);
+		const strip = await openPlot(user, 1);
 
-		const plant = within(dialog).getByRole("button", { name: "Plant wheat" });
-		expect(plant.hasAttribute("disabled")).toBe(true);
-		expect(within(dialog).getByText("Needs 1 more coin.")).toBeTruthy();
-		await user.click(plant);
+		const wheat = within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
+		expect(wheat.getAttribute("data-state")).toBe("short");
+		expect(wheat.hasAttribute("disabled")).toBe(true);
+		expect(within(strip).getAllByText(/^Needs \d more coins?\.$/)).toHaveLength(1);
+		await user.click(wheat);
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
@@ -195,9 +192,18 @@ describe("PlotField", () => {
 		expect(readLiveRegion()).toBe("Silo full! The wheat stays on plot 1.");
 	});
 
-	it("keeps keyboard focus on the plot after a harvest (WCAG 2.4.3)", async () => {
+	it("keeps keyboard focus on the plot after a plant from a bubble and a harvest (WCAG 2.4.3)", async () => {
 		const ripe = newEnvelope(start);
 		const { user } = await renderFarm({ ...ripe, state: withRipe(1)(ripe.state) });
+		screen.getByRole("button", { name: "Plot 1: empty" }).focus();
+		await user.keyboard("{Enter}");
+		const strip = screen.getByRole("dialog", { name: "Plot 1" });
+		within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }).focus();
+		await user.keyboard("{Enter}");
+		flushFrames();
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "Plot 1: wheat, growing" }),
+		);
 
 		screen.getByRole("button", { name: "Harvest the wheat on plot 2" }).focus();
 		await user.keyboard("{Enter}");
@@ -219,25 +225,12 @@ describe("PlotField", () => {
 		// Keys pressed in the popover stay there: the map behind it doesn't pan or zoom.
 		const map = screen.getByRole("group", { name: "Farm map", hidden: true });
 		const { transform } = (map.firstElementChild as HTMLElement).style;
-		act(() => {
-			within(dialog).getByText("Plot 1 is empty.").focus();
-		});
 		await user.keyboard("{ArrowLeft}+0");
 		expect((map.firstElementChild as HTMLElement).style.transform).toBe(transform);
 		await user.keyboard("{Escape}");
 		expect(screen.queryByRole("dialog")).toBeNull();
 		flushFrames();
 		expect(document.activeElement).toBe(lot);
-	});
-
-	it("keeps every Plant secondary, since a list of crops has no one next action (the One Red Rule)", async () => {
-		const { user } = await renderFarm();
-		const dialog = await openPlot(user, 1);
-
-		const plants = within(dialog).getAllByRole("button", { name: /^Plant / });
-		expect(plants.map((plant) => plant.getAttribute("data-variant"))).toEqual(
-			plants.map(() => "secondary"),
-		);
 	});
 });
 
