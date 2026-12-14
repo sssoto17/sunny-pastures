@@ -32,10 +32,13 @@ async function renderFarm(envelope = newEnvelope(start)) {
 	return { user, envelope };
 }
 
-/** Opens Plot `n`'s popover by its lot, whatever its state, and returns the dialog. */
+/**
+ * Opens Plot `n`'s popover by its lot, whatever its state, and returns the dialog: an empty plot's
+ * strip is "Plant on plot n" (#1139), a growing plot's popover "Plot n".
+ */
 async function openPlot(user: ReturnType<typeof userEvent.setup>, n: number) {
 	await user.click(getLotTile(new RegExp(`^Plot ${String(n)}:`)));
-	return screen.getByRole("dialog", { name: `Plot ${String(n)}` });
+	return screen.getByRole("dialog", { name: new RegExp(`^(Plant on )?plot ${String(n)}$`, "i") });
 }
 
 /** A farm whose plots at `indexes` hold ripe wheat. */
@@ -108,8 +111,13 @@ describe("PlotField", () => {
 		expect(spriteOf("Plot 1: empty")).toMatch(/plot-empty/);
 
 		const strip = await openPlot(user, 1);
-		// Bubbles only: picture, price and time, named for what a tap does (#1091).
+		// Bubbles only: picture, price and time, named for what a tap does (#1091), with no header,
+		// no "Plot 1" and no ×, but still named for a screen reader (#1139).
 		expect(within(strip).queryByText(/is empty/)).toBeNull();
+		expect(strip.getAttribute("aria-label")).toBe("Plant on plot 1");
+		expect(within(strip).queryByRole("heading")).toBeNull();
+		expect(within(strip).queryByText(/Plot 1/i)).toBeNull();
+		expect(within(strip).queryByRole("button", { name: /^Close/ })).toBeNull();
 		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
 
 		// A tap plants the plot and closes the strip; the prediction shows at once (MUST-12).
@@ -127,6 +135,9 @@ describe("PlotField", () => {
 			vi.advanceTimersByTime(30_000);
 		});
 		const growing = await openPlot(user, 1);
+		// A growing plot's popover keeps its header (#1139).
+		expect(within(growing).getByRole("heading", { name: "Plot 1" })).toBeTruthy();
+		expect(within(growing).getByRole("button", { name: "Close Plot 1" })).toBeTruthy();
 		const meter = within(growing).getByRole("meter", { name: "Wheat" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("ready in 1 min 30 s");
 		await user.keyboard("{Escape}");
@@ -351,7 +362,7 @@ describe("PlotField", () => {
 		const { user } = await renderFarm({ ...ripe, state: withRipe(1)(ripe.state) });
 		screen.getByRole("button", { name: "Plot 1: empty" }).focus();
 		await user.keyboard("{Enter}");
-		const strip = screen.getByRole("dialog", { name: "Plot 1" });
+		const strip = screen.getByRole("dialog", { name: "Plant on plot 1" });
 		within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }).focus();
 		await user.keyboard("{Enter}");
 		flushFrames();
@@ -373,7 +384,7 @@ describe("PlotField", () => {
 		expect(document.activeElement).toBe(lot);
 		await user.keyboard("{Enter}");
 
-		const dialog = screen.getByRole("dialog", { name: "Plot 1" });
+		const dialog = screen.getByRole("dialog", { name: "Plant on plot 1" });
 		await user.tab();
 		expect(dialog.contains(document.activeElement)).toBe(true);
 		// Keys pressed in the popover stay there: the map behind it doesn't pan or zoom.
@@ -383,6 +394,21 @@ describe("PlotField", () => {
 		expect((map.firstElementChild as HTMLElement).style.transform).toBe(transform);
 		await user.keyboard("{Escape}");
 		expect(screen.queryByRole("dialog")).toBeNull();
+		flushFrames();
+		expect(document.activeElement).toBe(lot);
+	});
+
+	it("closes the strip, which has no ×, on a click outside it, and focus returns to the lot (#1139)", async () => {
+		const { user } = await renderFarm();
+		const lot = screen.getByRole("button", { name: "Plot 1: empty" });
+		lot.focus();
+		await user.keyboard("{Enter}");
+		expect(screen.getByRole("dialog", { name: "Plant on plot 1" })).toBeTruthy();
+
+		await user.click(document.body);
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
 		flushFrames();
 		expect(document.activeElement).toBe(lot);
 	});

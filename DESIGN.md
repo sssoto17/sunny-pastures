@@ -321,7 +321,11 @@ follows its pill.
   Fredoka at 18 px, and a quiet 44 px × close in the top corner, because Escape doesn't exist on
   touch. A frame never draws its own title.
 - **Popover:** linen, 22 px corners, float shadow, with an arrow toward its trigger 12 px away,
-  under the header. It fades in, and slides 4 px only when motion is allowed.
+  under the header. It fades in, and slides 4 px only when motion is allowed. A popover may drop its
+  whole header, title and × both (`isHeadingHidden`, #1139), only when it is a strip of choices over
+  the piece its trigger already names, such as an empty plot's crop bubbles: it keeps an accessible
+  name ("Plant on plot 1"), and closes on a tap outside it and on Escape. Every other popover keeps
+  its header.
 - **Tooltip (#1091):** a few words on a light card above its trigger, 8 px away: linen, ink text, 12
   px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
   lighter than a popover. Hover (after 400 ms) or keyboard focus opens it; on touch its owner opens
