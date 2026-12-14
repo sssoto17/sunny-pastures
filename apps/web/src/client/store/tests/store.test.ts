@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { currentRulesVersion, type Action } from "@sunny-pastures/sim";
+import { currentRulesVersion, type Action, type Sim } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
+import { clientSim } from "../../sim";
 import {
 	createFarmStore,
 	selectCoins,
@@ -74,24 +75,16 @@ describe("load", () => {
 		expect(fake.sends).toHaveLength(0);
 	});
 
-	it("holds the away summary of a farm loaded after time away (MUST-07.3)", async () => {
-		const plantedAt = start - 600_000;
-		const planted = accept(newEnvelope(plantedAt), plant0, plantedAt);
+	it("runs the sim once to load a farm after time away: one advance, nothing else (#909)", async () => {
+		const planted = accept(newEnvelope(start - 600_000), plant0, start - 600_000);
 		if (!planted.ok) throw new Error("unreachable");
+		const spies = (Object.keys(clientSim) as (keyof Sim)[]).map(
+			(name) => [name, vi.spyOn(clientSim, name)] as const,
+		);
 
 		await loadReady(planted.farm);
-		expect(state().awaySummary).toEqual({
-			produced: {},
-			timeline: [{ at: plantedAt + 120_000, kind: "ripen", plot: 0, crop: "wheat" }],
-		});
-	});
-
-	it("holds no away summary when nothing happened since the last action", async () => {
-		const planted = accept(newEnvelope(start - 60_000), plant0, start - 60_000);
-		if (!planted.ok) throw new Error("unreachable");
-
-		await loadReady(planted.farm);
-		expect(state().awaySummary).toBeNull();
+		const ran = spies.flatMap(([name, spy]) => spy.mock.calls.map(() => name));
+		expect(ran).toEqual(["advance"]);
 	});
 
 	it("never sets now before the farm's time (MUST-11.3)", async () => {
