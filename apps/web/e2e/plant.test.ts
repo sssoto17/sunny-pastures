@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 import { answerNamePrompt } from "./firstVisit";
 
@@ -9,6 +9,22 @@ import { answerNamePrompt } from "./firstVisit";
 // neither starts its own drag of the bubble's picture under Playwright's mouse nor keeps a touch's
 // events on a bubble that left the page; the unit tests hold those causes. Only Chromium gives a
 // trusted touch here: Firefox and WebKit drag with a mouse at phone width too.
+
+/**
+ * Firefox's phone project drags in a touch-capable page without Playwright's `isMobile`, which
+ * Playwright documents as unsupported in Firefox (#1134). There it puts the tab in Responsive
+ * Design Mode (`inRDMPane`), where we saw Firefox send no pointer events for mouse input, as if
+ * DevTools were to turn the mouse into touches, which Playwright doesn't. So the press never reached
+ * the sweep, and the bubble's picture started the browser's own drag. No page a player opens runs in
+ * that mode.
+ * Without `isMobile` the page keeps its touch (`hasTouch`, a coarse pointer), as on a laptop with a
+ * touch screen and a mouse, and the mouse drag is the one a real Firefox delivers.
+ */
+const test = base.extend({
+	isMobile: async ({ isMobile, browserName }, use) => {
+		await use(isMobile && browserName !== "firefox");
+	},
+});
 
 // A new farm starts with 50 coins, and a wheat seed costs 2 (sliceContent).
 const startCoins = 50;
@@ -74,6 +90,10 @@ test.describe("drag to plant", () => {
 		await page.goto("/");
 		const plot = page.getByRole("button", { name: "Plot 6: empty" });
 		await expect(plot).toBeVisible();
+		// A touch project's page stays touch-capable, in Firefox too (see `test` above).
+		if (hasTouch) {
+			expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
+		}
 		// Plot 6 is the front-most plot; the drag runs back across Plots 5 and 4.
 		const path = [await findPlot(page, 4), await findPlot(page, 3)];
 
