@@ -18,6 +18,7 @@ import { useFarm, useFarmListener } from "@/client/store/context";
 import { RisingWords } from "@/components/ui";
 import { nameLot, phraseRefusal } from "@/components/words";
 
+import { useCarry, type Carry } from "./carried";
 import {
 	findFieldTop,
 	findHarvested,
@@ -65,6 +66,8 @@ export interface Field {
 	readonly added: HarvestCue | null;
 	/** The last plot the silo couldn't take, which shakes. */
 	readonly shake: PlotCue | null;
+	/** What a drag from a crop bubble carries under the pointer (#1158). */
+	readonly carry: Carry;
 }
 
 const fieldContext = createContext<Field | null>(null);
@@ -97,6 +100,7 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 	const [shake, setShake] = useState<PlotCue | null>(null);
 	const [notice, setNotice] = useState<FieldNotice | null>(null);
 	const [announcement, setAnnouncement] = useState("");
+	const { carry, carried } = useCarry();
 	const farm = useRef<FarmState | null>(null);
 	useFarmListener(
 		useCallback((store: { readonly predicted: FarmState | null }) => {
@@ -165,13 +169,15 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 			},
 			added,
 			shake,
+			carry,
 		}),
-		[act, added, isReconnecting, onHarvest, refuse, shake],
+		[act, added, carry, isReconnecting, onHarvest, refuse, shake],
 	);
 
 	return (
 		<fieldContext.Provider value={field}>
 			{children}
+			{carried}
 			{notice !== null &&
 				createPortal(
 					<span

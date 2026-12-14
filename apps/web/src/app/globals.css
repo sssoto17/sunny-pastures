@@ -298,3 +298,10 @@
 		color: var(--color-ink);
 	}
 }
+
+/* A mouse drag from a crop bubble carries the crop's picture in place of the cursor (#1158): the
+   plots mark <html> for the drag. Outside every layer, so it beats each utility's `cursor-*`. */
+html[data-carrying],
+html[data-carrying] * {
+	cursor: none;
+}

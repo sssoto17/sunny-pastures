@@ -53,12 +53,23 @@ export function CropStrip({ index, onClose }: CropStripProps) {
 	const handleDrag = (bubble: CropBubble) => (event: PointerEvent<HTMLElement>) => {
 		if (bubble.state !== "open" || isReconnecting) return;
 
+		// The crop's picture follows the drag, and says so once it stops planting (#1158).
+		const { carry } = field;
 		startSweep(event, {
 			farm,
 			isTarget: isEmpty,
-			step: (state, plot) => field.plant(state, plot, bubble.crop),
+			step: (state, plot) => {
+				const next = field.plant(state, plot, bubble.crop);
+				if (next === null) carry.refuse();
+				return next;
+			},
 			first: index,
-			onStart: onClose,
+			onStart: (at) => {
+				onClose();
+				carry.start(bubble.crop, at);
+			},
+			onMove: carry.move,
+			onEnd: carry.end,
 		});
 	};
 

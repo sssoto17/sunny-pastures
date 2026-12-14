@@ -57,24 +57,37 @@ function walk(from: Point, to: Point): Point[] {
 }
 
 /**
- * Presses at `from` and moves through `to` in turn, then lets go. A trusted touch where the engine
- * gives one (Chromium's DevTools protocol), so the touch keeps its implicit capture on the bubble
- * it pressed; a mouse otherwise, since Playwright's touchscreen only taps.
+ * Presses at `from` and moves through `to` in turn, then lets go, calling `during` once the first
+ * stretch is walked, while the drag still holds. A trusted touch where the engine gives one
+ * (Chromium's DevTools protocol), so the touch keeps its implicit capture on the bubble it pressed;
+ * a mouse otherwise, since Playwright's touchscreen only taps.
  */
-async function drag(page: Page, from: Point, to: readonly Point[], isTouch: boolean) {
-	const path = to.flatMap((point, i) => walk(i === 0 ? from : (to[i - 1] ?? from), point));
+async function drag(
+	page: Page,
+	from: Point,
+	to: readonly Point[],
+	isTouch: boolean,
+	during: () => Promise<void>,
+) {
+	const stretches = to.map((point, i) => walk(i === 0 ? from : (to[i - 1] ?? from), point));
 	if (!isTouch) {
 		await page.mouse.move(from.x, from.y);
 		await page.mouse.down();
-		for (const point of path) await page.mouse.move(point.x, point.y);
+		for (const [i, stretch] of stretches.entries()) {
+			for (const point of stretch) await page.mouse.move(point.x, point.y);
+			if (i === 0) await during();
+		}
 		await page.mouse.up();
 		return;
 	}
 
 	const session = await page.context().newCDPSession(page);
 	await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-	for (const point of path) {
-		await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
+	for (const [i, stretch] of stretches.entries()) {
+		for (const point of stretch) {
+			await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
+		}
+		if (i === 0) await during();
 	}
 	await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 	await session.detach();
@@ -102,9 +115,19 @@ test.describe("drag to plant", () => {
 		const strip = page.getByRole("dialog", { name: "Plot 6" });
 		const wheat = strip.getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
 		await expect(wheat).toBeVisible();
-		await drag(page, await findMiddle(wheat), path, hasTouch && browserName === "chromium");
+		// While the drag holds, the crop's picture follows the pointer (#1158).
+		const carried = page.locator("[data-carried='wheat']");
+		// A mouse's cursor gives way to it; Firefox and WebKit drag with a mouse at phone width too.
+		const isTouch = hasTouch && browserName === "chromium";
+		await drag(page, await findMiddle(wheat), path, isTouch, async () => {
+			await expect(carried).toBeVisible();
+			await expect(page.locator("html[data-carrying]")).toHaveCount(isTouch ? 0 : 1);
+		});
 
-		// The strip got out of the way, and each plot the drag passed holds wheat.
+		// The picture went with the drag, and the cursor is back; the strip got out of the way,
+		// and each plot the drag passed holds wheat.
+		await expect(carried).toHaveCount(0);
+		await expect(page.locator("html[data-carrying]")).toHaveCount(0);
 		await expect(strip).toBeHidden();
 		for (const n of [6, 5, 4]) {
 			await expect(
