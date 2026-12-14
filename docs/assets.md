@@ -1,7 +1,8 @@
 # Game assets
 
 Candidate art packs for SHOULD-02 (free game assets instead of placeholder UI). Only human-made art:
-no generative-AI packs. Assets that end up in the game are credited in `CREDITS.md`.
+no generative-AI packs. Assets that end up in the game are credited in
+[`CREDITS.md`](../CREDITS.md).
 
 Source: a deep-research run on 2026-10-26 that covered several cosy-game themes. This list keeps the
 packs that fit Sunny Pastures' farm and bakery. Licences are as reported then and have not been
@@ -24,7 +25,8 @@ Decided 19 Nov 2026 (meeting with Dannie, #127) and 22 Nov (ADR-0010, section 7)
   a folder of them from outside the repo when `.env` sets `LOCAL_ART_DIR` (`.env.example`).
 - **Placeholders** in `apps/web/public/sprites/placeholder/` are hand-written SVGs, committed; the
   game falls back to them when the variable is unset, as in CI.
-- The packs are credited in `CREDITS.md` when their sprites first ship.
+- The packs are credited in [`CREDITS.md`](../CREDITS.md), since their sprites shipped on staging
+  (#653, #1044).
 
 ## Candidates
 
