@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { currentContent } from "@sunny-pastures/sim";
+import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
@@ -38,16 +38,31 @@ async function openPlot(user: ReturnType<typeof userEvent.setup>, n: number) {
 	return screen.getByRole("dialog", { name: `Plot ${String(n)}` });
 }
 
+/** A farm whose plots at `indexes` hold ripe wheat. */
+function withRipe(...indexes: number[]) {
+	return (farm: FarmState): FarmState => ({
+		...farm,
+		plots: farm.plots.map((plot, index) =>
+			indexes.includes(index) ? { status: "ready", crop: "wheat" } : plot,
+		),
+	});
+}
+
+/** What the field's polite live region says now. */
+function readLiveRegion(): string | null | undefined {
+	return document.querySelector("[aria-live='polite']")?.textContent;
+}
+
 function spriteOf(name: string): string | null {
 	return screen.getByRole("button", { name }).querySelector("img")?.getAttribute("src") ?? null;
 }
 
-describe("PlotPopover", () => {
+describe("PlotField", () => {
 	it("plants wheat, counts down, ripens on the clock and harvests into the silo", async () => {
 		const { user, envelope } = await renderFarm();
 		expect(spriteOf("Plot 1: empty")).toMatch(/plot-empty/);
 
-		let dialog = await openPlot(user, 1);
+		const dialog = await openPlot(user, 1);
 		expect(within(dialog).getByText("Wheat: 2 coins")).toBeTruthy();
 		// Corn is listed by name, locked until Level 3 with the sim's reason (#857).
 		expect(within(dialog).getByText("Corn: 4 coins")).toBeTruthy();
@@ -89,16 +104,19 @@ describe("PlotPopover", () => {
 		act(() => {
 			vi.advanceTimersByTime(growMs / 2);
 		});
-		expect(spriteOf("Plot 1: wheat, ready")).toMatch(/wheat-3/);
-		dialog = await openPlot(user, 1);
-		expect(within(dialog).getByText("Wheat is ready.")).toBeTruthy();
+		expect(spriteOf("Harvest the wheat on plot 1")).toMatch(/wheat-3/);
+		const ripe = screen.getByRole("button", { name: "Harvest the wheat on plot 1" });
+		expect(ripe.getAttribute("data-motion")).toBe("hop");
 		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBeUndefined();
-		await user.click(within(dialog).getByRole("button", { name: "Harvest wheat" }));
+		await user.click(getLotTile("Harvest the wheat on plot 1"));
 
+		// No popover: the tap harvests, "+n" rises at the plot and the live region says it (#1091).
+		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(harness.fake.sends[1]?.request.action).toEqual({ type: "harvest", plot: 0 });
-		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBeGreaterThanOrEqual(2);
-		expect(within(dialog).getByText("Plot 1 is empty.")).toBeTruthy();
-		await user.keyboard("{Escape}");
+		const silo = selectStorage(harness.store.getState())?.silo.goods["wheat"] ?? 0;
+		expect(silo).toBeGreaterThanOrEqual(2);
+		expect(screen.getByText(`+${String(silo)} wheat`)).toBeTruthy();
+		expect(readLiveRegion()).toBe(`Harvested ${String(silo)} wheat.`);
 		expect(spriteOf("Plot 1: empty")).toMatch(/plot-empty/);
 	});
 
@@ -156,6 +174,29 @@ describe("PlotPopover", () => {
 		expect(within(dialog).getByText("Needs 1 more coin.")).toBeTruthy();
 		await user.click(plant);
 		expect(harness.fake.sends).toHaveLength(0);
+	});
+
+	it("says in the live region why the sim refuses a harvest, and sends nothing", async () => {
+		const full = newEnvelope(start);
+		const { user } = await renderFarm({
+			...full,
+			state: { ...withRipe(0)(full.state), silo: { wheat: currentContent.silo.capacity } },
+		});
+
+		await user.click(getLotTile("Harvest the wheat on plot 1"));
+
+		expect(harness.fake.sends).toHaveLength(0);
+		expect(readLiveRegion()).toMatch(/^Needs room for \d+ more in the silo\.$/);
+	});
+
+	it("keeps keyboard focus on the plot after a harvest (WCAG 2.4.3)", async () => {
+		const ripe = newEnvelope(start);
+		const { user } = await renderFarm({ ...ripe, state: withRipe(1)(ripe.state) });
+
+		screen.getByRole("button", { name: "Harvest the wheat on plot 2" }).focus();
+		await user.keyboard("{Enter}");
+
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Plot 2: empty" }));
 	});
 
 	it("opens from the keyboard, keeps its keys from the map, and Escape returns focus to the lot", async () => {
