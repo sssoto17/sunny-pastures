@@ -242,8 +242,15 @@ async function readJsonBody(request: Request): Promise<Checked<unknown>> {
 
 /** `raw` trimmed, with each run of white space as one space; null when it breaks the name rule. */
 function normaliseName(raw: string): string | null {
-	const name = raw.trim().replace(/\s+/g, " ");
-	return nameLength.test(name) && !hiddenCharacters.test(name) ? name : null;
+	// Tabs and line breaks are white space, collapsed below; every other control is refused. The
+	// check runs before trimming, since `\s` and `trim()` count U+FEFF as white space too and would
+	// pass it as a space. A lone surrogate is one code point here but no character to Postgres (#872
+	// review).
+	const spaced = raw.replace(/[\t\n\r]/g, " ");
+	if (!spaced.isWellFormed() || hiddenCharacters.test(spaced)) return null;
+
+	const name = spaced.trim().replace(/\s+/g, " ");
+	return nameLength.test(name) ? name : null;
 }
 
 function refuse(problem: keyof typeof requestProblems): { ok: false; problem: RequestProblem } {

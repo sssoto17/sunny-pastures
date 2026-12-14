@@ -42,10 +42,24 @@ describe("readNameRequest", () => {
 		}
 	});
 
-	it("refuses control and bidi override characters, which would hide or reorder a name", async () => {
-		for (const name of ["Sam\u0000", "Sam\u202Emas", "\u2066Sam", "\u200B\u200B", "Sam\u200F"]) {
-			expect(await refusal(put(JSON.stringify({ name })))).toBe("bad_request");
-		}
+	// Every code point the rule refuses, each written out, so dropping one from the class fails a case.
+	const hidden = [
+		...["\u0000", "\u001F", "\u007F", "\u0080", "\u009F"], // C0 and C1 controls
+		...["\u061C", "\u200E", "\u200F"], // bidi marks
+		...["\u202A", "\u202B", "\u202C", "\u202D", "\u202E"], // embeddings and overrides
+		...["\u2066", "\u2067", "\u2068", "\u2069"], // isolates
+		...["\u200B", "\u2060", "\uFEFF"], // invisible spaces
+	];
+
+	it.each(hidden.map((c) => [c.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0"), c]))(
+		"refuses U+%s inside a name, which could hide or reorder it",
+		async (_, c) => {
+			expect(await refusal(put(JSON.stringify({ name: `Sa${c}m` })))).toBe("bad_request");
+		},
+	);
+
+	it("refuses a lone surrogate, which isn't a character the database can store", async () => {
+		expect(await refusal(put('{"name":"Sa\\ud800m"}'))).toBe("bad_request");
 	});
 
 	it("refuses a body that isn't exactly { name }: an extra key, bad JSON, a non-object", async () => {
