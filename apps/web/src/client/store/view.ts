@@ -1,4 +1,4 @@
-import { currentContent, levelOf, type FarmState } from "@sunny-pastures/sim";
+import { capacityOf, currentContent, levelOf, type FarmState } from "@sunny-pastures/sim";
 
 import { shareEqual } from "./share";
 
@@ -59,11 +59,14 @@ function deriveLevelProgress(xp: number): LevelProgress {
 	};
 }
 
+/** Each store's capacity is the farm's once an upgrade is bought, the content's until then (#866). */
 function deriveStorage(farm: FarmState): FarmStorage {
-	return {
-		silo: { goods: farm.silo, used: countGoods(farm.silo), capacity: currentContent.silo.capacity },
-		barn: { goods: farm.barn, used: countGoods(farm.barn), capacity: currentContent.barn.capacity },
-	};
+	const derive = (id: "silo" | "barn") => ({
+		goods: farm[id],
+		used: countGoods(farm[id]),
+		capacity: capacityOf(farm, id, currentContent[id]),
+	});
+	return { silo: derive("silo"), barn: derive("barn") };
 }
 
 function countGoods(goods: Readonly<Record<string, number>>): number {
