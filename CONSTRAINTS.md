@@ -323,10 +323,12 @@ ask for a split, suggests where to cut, and doesn't review the lines.
   A fix for a part that merged early can ride in a later part's fix commit. After a part merges,
   `scripts/stack.sh refresh` rebases the open parts onto `main` and force-pushes them with a lease
   (GitHub retargets the next part but doesn't rebase it), and an edit to a lower part reaches the
-  parts above with `scripts/stack.sh update`, the same way. Only the stack's own part branches are
-  force-pushed, never `main`. GitHub records `Closes #N` only while the base is `main`, so the
-  closing part's `closingIssuesReferences` is checked once its base is `main`; if it's empty, the
-  admin re-links the issue in the UI.
+  parts above with `scripts/stack.sh update`, the same way. A fix for an open part goes into the
+  part that breaks and reaches the parts above that way, never into a new part on top: a stack
+  merges only when every part is green at its own head (retro 2026-12-13, #1005 on #991). Only the
+  stack's own part branches are force-pushed, never `main`. GitHub records `Closes #N` only while
+  the base is `main`, so the closing part's `closingIssuesReferences` is checked once its base is
+  `main`; if it's empty, the admin re-links the issue in the UI.
 - **The one entry point:** every lane and the coordinator opens, extends, updates and reads a stack
   with `scripts/stack.sh` (`open`, `add`, `update`, `refresh`, `status`), local or cloud. Never
   hand-chain bases: `guard / stack-base` fails a PR on another PR's branch outside a native stack. A

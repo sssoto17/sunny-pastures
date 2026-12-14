@@ -215,7 +215,8 @@ instead of crowding the dated milestones.
 - **Example** (26 Nov): #654, the follow-ups to #566, went to Tooling backlog. #646 and #659,
   factory bugs that stopped the M4 frontend chain, went into M4.
 - **Follow-ups from a review** land here too, unless they block the PR's own milestone (`REVIEW.md`,
-  Report).
+  Report). While the backlog is frozen, until the admin lifts the freeze after the playtests, they
+  go to the Retro inbox (#55) as one-line comments instead.
 - **A repeated mistake** is first a note in the Retro inbox while a product milestone is active
   (`docs/diagrams/workflow.md`, "Self-improving loops").
 - `scripts/new-issue.sh` prints a note when an `area:ci-cd` or `area:tools` issue is filed into a

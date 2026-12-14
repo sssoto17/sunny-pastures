@@ -217,4 +217,8 @@ Follow-ups: <one line each, or none>
 - Follow-ups: a follow-up issue you suggest is filed in the **Tooling backlog** milestone unless it
   blocks the PR's own milestone; say which for each (`docs/agents/issue-tracker.md`, "Tooling
   backlog"). Example: #566's follow-ups became #654 in Tooling backlog, while #646 and #659, factory
-  bugs that stopped the M4 frontend chain, went into M4.
+  bugs that stopped the M4 frontend chain, went into M4. While the Tooling backlog is frozen, until
+  the admin lifts the freeze after the playtests (retro 2026-12-13, #1012), a Follow-up that doesn't
+  block the PR's own milestone isn't filed: the lane or the coordinator, never the reviewer App,
+  posts it as a one-line comment on the Retro inbox (#55) that names the PR, and the next retro
+  lists them.
