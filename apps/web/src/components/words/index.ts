@@ -118,6 +118,16 @@ export function phraseRefusal(refusal: Refusal): string {
 	}
 }
 
+/**
+ * A refusal in a plate's few words over the building (#1144): "Full!", "No wheat!", or "Can't
+ * start!"; the live region says the sentence `phraseRefusal` gives.
+ */
+export function shortenRefusal(refusal: Refusal): string {
+	if (refusal.kind === "full") return "Full!";
+
+	return refusal.kind === "goods" ? `No ${nameGood(refusal.good, 2)}!` : "Can't start!";
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);

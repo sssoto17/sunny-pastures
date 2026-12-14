@@ -152,6 +152,9 @@ describe("FacilityPopover", () => {
 			facility: 0,
 			recipe: "chickenFeed",
 		});
+		// "+1 queued" rises by the building (#1144), and the live region says it.
+		expect(document.querySelector('[data-tone="plain"]')?.textContent).toMatch(/^\+1\s+queued$/);
+		expect(screen.getByText("Chicken feed queued.")).toBeTruthy();
 		expect(within(dialog).getByText("Wheat: have 8, need 2")).toBeTruthy();
 		expect(within(dialog).getByText("Slot 1: chicken feed, running, 1 min left")).toBeTruthy();
 
@@ -206,7 +209,7 @@ describe("FacilityPopover", () => {
 		expect(within(dialog).getByText(/Slot 1: cookies, running/)).toBeTruthy();
 	});
 
-	it("shows the sim's reason on a press for a missing input, a locked recipe and a full queue", async () => {
+	it("answers a refused press beside the building, not in the panel, shakes the tile, and a locked one in its tooltip (#1144)", async () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
 		const user = await renderFarm({
 			silo: { wheat: 1 },
@@ -217,8 +220,13 @@ describe("FacilityPopover", () => {
 		const feed = within(mill).getByRole("button", { name: "Start chicken feed" });
 		expect(feed.getAttribute("aria-disabled")).toBe("true");
 		await user.click(feed);
-		expect(screen.getByRole("tooltip", { hidden: true }).textContent).toBe("The queue is full.");
-		await user.keyboard("{Escape}");
+		const full = screen.getByText("Full!");
+		// The tile shakes as it refuses (#1144).
+		expect(feed.className).toContain("token-shake");
+		// On the map by the building: the panel doesn't move under the pointer.
+		expect(full.closest('[role="dialog"]')).toBeNull();
+		expect(mill.contains(full)).toBe(false);
+		expect(screen.getByText("The queue is full.").getAttribute("aria-live")).toBe("polite");
 		await user.keyboard("{Escape}");
 
 		const bakery = await openDialog(user, "Bakery");
@@ -230,9 +238,8 @@ describe("FacilityPopover", () => {
 			/^(Needs tier 2\.|Reach Level \d to unlock)$/,
 		);
 		await user.click(within(bakery).getByRole("button", { name: "Start bread" }));
-		expect(screen.getByRole("tooltip", { hidden: true }).textContent).toMatch(
-			/^Needs \d+ wheat from a plot\.$/,
-		);
+		expect(screen.getByText("No wheat!")).toBeTruthy();
+		expect(screen.getByText(/^Needs \d+ wheat from a plot\.$/)).toBeTruthy();
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 

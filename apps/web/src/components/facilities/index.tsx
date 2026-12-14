@@ -14,6 +14,7 @@ import { selectFacility } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { GoodPicture, RingBadge } from "@/components/ui";
 
+import { LotCue, useLotCue } from "./cue";
 import { FacilityDialog } from "./dialog";
 import { FacilityHover } from "./hover";
 import { findHead } from "./view";
@@ -61,6 +62,7 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 	const [isOpen, setIsOpen] = useState(false);
 	const hover = useHover();
 	const press = useLongPress();
+	const cue = useLotCue();
 	if (facility === null) return trigger;
 
 	const isWorking = facility.jobs.some((job) => job.status === "running");
@@ -101,7 +103,15 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 					<FacilityHover index={index} label={label} />
 				</span>
 			)}
-			<FacilityDialog index={index} label={label} isOpen={isOpen} onOpenChange={setIsOpen} />
+			<LotCue cue={cue.cue} announcement={cue.announcement} />
+			<FacilityDialog
+				index={index}
+				label={label}
+				isOpen={isOpen}
+				onOpenChange={setIsOpen}
+				onQueued={cue.queued}
+				onRefused={cue.refused}
+			/>
 		</span>
 	);
 }
