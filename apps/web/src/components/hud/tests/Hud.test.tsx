@@ -1,6 +1,6 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
@@ -224,20 +224,44 @@ describe("Hud", () => {
 });
 
 describe("GoodPicture", () => {
-	it("shows a good's sprite at the size asked for, hidden from assistive tech", () => {
-		const { container } = render(<GoodPicture id="egg" size="xs" />);
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it.each([
+		["xs", "size-8"],
+		["sm", "size-10"],
+		["md", "size-12"],
+	] as const)("shows a good's sprite at size %s as %s, hidden from assistive tech", (size, box) => {
+		const { container } = render(<GoodPicture id="egg" size={size} />);
 
 		const picture = container.querySelector("img");
 		expect(picture?.getAttribute("alt")).toBe("");
 		expect(picture?.getAttribute("src")).toMatch(/egg\.svg$/);
-		expect(picture?.getAttribute("class")).toBe("size-8");
+		expect(picture?.getAttribute("class")).toBe(box);
 	});
 
-	it("shows a parcel for a good with no sprite yet", () => {
-		const { container } = render(<GoodPicture id="jam" />);
+	it("shows a parcel for a good with no sprite yet, inset in muted ink at the same box", () => {
+		const { container } = render(<GoodPicture id="jam" size="sm" />);
 
 		expect(container.querySelector("img")).toBeNull();
-		expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+		const parcel = container.querySelector("svg");
+		expect(parcel?.getAttribute("aria-hidden")).toBe("true");
+		expect(parcel?.getAttribute("class")?.split(" ")).toEqual(
+			expect.arrayContaining(["size-10", "p-1.5", "text-muted"]),
+		);
+	});
+
+	it("still swaps to its placeholder when its art file is missing (#1057)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const { container } = render(<GoodPicture id="egg" />);
+		const picture = container.querySelector("img");
+		expect(picture?.getAttribute("src")).toBe("https://art.example.test/sprites/egg.webp");
+
+		if (picture) fireEvent.error(picture);
+
+		expect(picture?.getAttribute("src")).toBe("/sprites/placeholder/egg.svg");
+		expect(picture?.getAttribute("class")).toBe("size-12");
 	});
 });
 
