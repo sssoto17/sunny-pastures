@@ -420,7 +420,7 @@ describe("PlotField", () => {
 		expect(readCarried()).toBeNull();
 		drag.move(20, 1);
 		const carried = readCarried();
-		expect(carried?.dataset.carried).toBe("wheat");
+		expect(carried?.getAttribute("data-carried")).toBe("wheat");
 		expect(carried?.getAttribute("aria-hidden")).toBe("true");
 		expect(carried?.className).toContain("pointer-events-none");
 		expect(carried?.parentElement).toBe(document.body);
