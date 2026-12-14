@@ -160,7 +160,7 @@ describe("OrderBoard", () => {
 		expect(state().confirmed?.state.coins).toBe(50 + 9);
 	});
 
-	it("disables Deliver on a short order, keeps it out of barn red and says what is missing", async () => {
+	it("disables Deliver on a short order in its own barn red, faded, and says what is missing (#1051)", async () => {
 		const user = await setup();
 		const board = await openBoard(user);
 		await user.click(getTile(board, 3));
@@ -168,18 +168,19 @@ describe("OrderBoard", () => {
 
 		const deliver = within(panel).getByRole("button", { name: "Deliver" });
 		expect(deliver.hasAttribute("disabled")).toBe(true);
-		expect(deliver.getAttribute("data-variant")).toBe("secondary");
+		expect(deliver.getAttribute("data-variant")).toBe("primary");
 		expect(within(panel).getByText("You need 2 more wheat to deliver this order.")).toBeTruthy();
 		await user.click(deliver);
 		expect(state().pending).toEqual([]);
 	});
 
-	it("opens on the first open order, with no barn red, when the farm can deliver none", async () => {
+	it("opens on the first open order, its Deliver disabled, when the farm can deliver none", async () => {
 		const user = await setup(sim.advance(sim.newFarm("farm-test"), start));
 		const board = await openBoard(user);
 
 		const deliver = within(getPanel(board, 1)).getByRole("button", { name: "Deliver" });
-		expect(deliver.getAttribute("data-variant")).toBe("secondary");
+		expect(deliver.hasAttribute("disabled")).toBe(true);
+		expect(deliver.getAttribute("data-variant")).toBe("primary");
 	});
 
 	it("draws the panel's Discard in brick, not as a second barn-red button", async () => {

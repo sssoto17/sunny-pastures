@@ -211,22 +211,23 @@ The map fills the viewport and the interface floats over it (#612):
 - **HUD:** the player's own board along the top edge, in pieces rather than one card. On the left,
   the Level meter (#907): a linen pill with a hedge-green Level token over its left end, the XP bar
   and `n / m XP`; under it, the note that the farm is saved in this browser only (MUST-09.3). On the
-  right: the coin meter (a drawn gold coin on a pill), then the Orders and Storage tiles, Storage at
-  the edge (#911). The away summary (#867) sits under the note when there is one. On a phone the
-  Level and the coins share the first row, the note and the tiles the second.
-- **Storage dialog (#911):** the Storage tile opens a TabbedDialog with a folder tab per store, Barn
-  first. Each tab holds a grid of oatmeal tiles, one per good (picture, name, `×n` in the corner),
-  and an oatmeal sidebar the sheet's full height on the right (a band across the top on a phone)
-  with the store's picture and its meter. The store's level and upgrade button will join the sidebar
-  with #866.
-- **Order board (#914):** the Orders tile opens a SheetDialog, "Orders" on its one folder tab. A
-  grid of oatmeal slot tiles fills the sheet, with an oatmeal panel the sheet's full height on the
-  right (under the grid on a phone). An open order's tile shows only the pictures of the goods it
-  asks for, with a linen × on its corner to discard it; an empty slot's tile shows an hourglass and
-  the time to its next order. The picked tile is linen with a barn-red edge. The panel shows the
-  picked order: each good's picture with `have / need` and a hedge-green check once it is met, the
-  pay as the coin and XP sprites with their numbers, the shortfall sentence when it is short, and,
-  at its foot, Deliver and a brick Discard. Discarding, from the panel or a tile's ×, asks first.
+  right: the coin meter (the Coin on a pill), then the Orders and Storage tiles, Storage at the edge
+  (#911). The away summary (#867) sits under the note when there is one. On a phone the Level and
+  the coins share the first row, the note and the tiles the second.
+- **Storage dialog (#911):** the Storage tile opens a TabbedDialog, "Storage" in its header, with a
+  tab per store, Barn first. Each tab holds a grid of oatmeal tiles, one per good (picture, name,
+  `×n` in the corner), and an oatmeal sidebar the panel's full height on the right (a band across
+  the top on a phone) with the store's picture and its meter. The store's level and upgrade button
+  will join the sidebar with #866.
+- **Order board (#914):** the Orders tile opens a SheetDialog, "Orders" in its header. A grid of
+  oatmeal slot tiles fills the sheet, with an oatmeal panel the sheet's full height on the right
+  (under the grid on a phone). An open order's tile shows only the pictures of the goods it asks
+  for, with a linen × on its corner to discard it; an empty slot's tile shows an hourglass and the
+  time to its next order. The picked tile is linen with a barn-red edge. The panel shows the picked
+  order: each good's picture with `have / need` and a hedge-green check once it is met, the pay as
+  the Coin and the XP sprite with their numbers, the shortfall as a Reason when it is short, and, at
+  its foot, Deliver (barn red, faded while the order is short) and a brick Discard. Discarding, from
+  the panel or a tile's ×, asks first.
 - **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
   clear of the home bar (`env(safe-area-inset-bottom)`).
 - **Toasts:** bottom centre, 4.25 rem above where the map controls' tray sits
@@ -297,8 +298,10 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
 - **States:** hover and press darken the fill (accent to accent-ink; oatmeal 8% and brick 20% toward
   walnut; quiet to oatmeal; danger quiet to a 10% brick tint); a press also shrinks to 97% when
   motion is allowed. Keyboard focus is a solid 3 px slate-blue ring 2 px out, with a 2 px linen halo
-  in the gap so it holds 6.16:1 over any map colour. Disabled is half opacity with a not-allowed
-  cursor.
+  in the gap so it holds 6.16:1 over any map colour.
+- **Disabled (#1051):** one look for every button: its own variant's colour at half opacity, with a
+  not-allowed cursor, and a Reason beside it saying why. A button never changes variant because it
+  is off: a short order's Deliver stays barn red, faded.
 
 ### Badges
 
@@ -311,11 +314,13 @@ follows its pill.
 ### Cards / Containers
 
 - **Panel:** linen, 16 px corners, raised shadow, 16 px padding, 12 px gaps.
-- **Popover:** linen, 22 px corners, float shadow, with an arrow toward its trigger 12 px away. It
-  fades in, and slides 4 px only when motion is allowed.
-- **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim. It
-  fades in, and scales up from 95% only when motion is allowed. The title is a headline, with a
-  quiet 44 px close button in the top corner, because Escape doesn't exist on touch.
+- **The header (#1051):** every popover and dialog opens on the same header: its title, an `h3` in
+  Fredoka at 18 px, and a quiet 44 px × close in the top corner, because Escape doesn't exist on
+  touch. A frame never draws its own title.
+- **Popover:** linen, 22 px corners, float shadow, with an arrow toward its trigger 12 px away,
+  under the header. It fades in, and slides 4 px only when motion is allowed.
+- **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim,
+  under the header. It fades in, and scales up from 95% only when motion is allowed.
 - **Toast:** a raised linen card at the bottom centre, with a quiet close button; up to three stack.
   `showToast(message, { tone })` takes one of three tones, `neutral` by default (#847). Each pairs
   its colour with a leading 20 px icon and the message's words (The Never Colour Alone Rule); the
@@ -341,18 +346,29 @@ pointer and never loops (admin, 5 Dec).
 
 ### TabbedDialog
 
-A modal of tabs (#911), modelled on a game inventory. Folder tabs stand on the sheet's top edge,
-with no heading above them: the tabs are the title, and the dialog is named for assistive tech. An
-unselected tab is oatmeal, shorter and shows only its picture; the selected one is linen, taller,
-joins the sheet and shows its name in Fredoka beside its picture. The close button, a linen circle,
-ends the tab row on the right. The sheet is a linen card with the float shadow, and its content
-scrolls inside it.
+A Dialog of tabs (#911; #1051): the Dialog frame and header, then the tabs in an oatmeal well, like
+pieces in a tray. An unselected tab shows only its picture in muted ink; the selected one is a linen
+piece on the flat edge that shows its name in Fredoka beside its picture. The panel has one height
+for every tab, and its content scrolls inside it.
 
 ### SheetDialog
 
-TabbedDialog's frame with a single folder tab (#914), which is the dialog's heading rather than a
-tab: the order board looks like the storage dialog without pretending to have tabs. Its sheet is a
-little taller (32 rem, 38 rem on a phone, never past the screen), and its content scrolls inside it.
+A wide linen sheet (#914) at most 42 rem wide with the float shadow, for the order board: the
+header, with Dialog's padding so its close sits in the same corner, then content that runs to the
+sheet's edges in one fixed height (32 rem, 38 rem on a phone, never past the screen), scrolling
+inside it.
+
+### Coin
+
+The one picture of money (#1051): a gold coin with a stamped rim and a sprig, drawn in the scene
+colours. Every price and reward shows it beside its number (16 px in text and on the sale badge, 28
+px beside a reward, 48 px on the coin meter), and the words carry the value; Lucide's `Coins` is not
+used.
+
+### Reason
+
+Why a button is off (#1051; BASE-03): a short line of 14 px text in body colour, not muted, on its
+own row under the button. Its wording is the sim's or the feature's sentence.
 
 ### PickTile
 
@@ -396,7 +412,7 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
   with its words.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
-  piece. Reasons a button is off are small muted text under it.
+  piece. Reasons a button is off are a Reason under it.
 
 ## Motion
 

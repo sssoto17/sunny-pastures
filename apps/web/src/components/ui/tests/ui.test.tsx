@@ -12,6 +12,7 @@ import {
 	Panel,
 	PickTile,
 	Popover,
+	Reason,
 	SheetDialog,
 	showToast,
 	TabbedDialog,
@@ -268,6 +269,16 @@ describe("Coin", () => {
 		const coin = container.querySelector("svg");
 		expect(coin?.getAttribute("aria-hidden")).toBe("true");
 		expect(coin?.getAttribute("data-size")).toBe("sm");
+	});
+});
+
+describe("Reason", () => {
+	it("says why a button is off as a short line of text (#1051)", () => {
+		render(<Reason>Reach Level 3 to buy this.</Reason>);
+
+		const reason = screen.getByText("Reach Level 3 to buy this.");
+		expect(reason.tagName).toBe("P");
+		expect(reason.className).not.toContain("text-muted");
 	});
 });
 

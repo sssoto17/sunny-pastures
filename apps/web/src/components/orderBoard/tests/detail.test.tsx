@@ -33,7 +33,7 @@ describe("OrderDetail", () => {
 		expect(handlers.onDiscard).toHaveBeenCalledWith(0);
 	});
 
-	it("disables a short order's Deliver, out of barn red, and says what is missing", async () => {
+	it("disables a short order's Deliver in its own barn red, faded, and says what is missing (#1051)", async () => {
 		const store = await loadStore();
 		renderWithStore(
 			<OrderDetail slot={getSlot(2)} index={2} isFocusDue={false} {...actions()} />,
@@ -42,7 +42,7 @@ describe("OrderDetail", () => {
 
 		const deliver = screen.getByRole("button", { name: "Deliver" });
 		expect(deliver.hasAttribute("disabled")).toBe(true);
-		expect(deliver.getAttribute("data-variant")).toBe("secondary");
+		expect(deliver.getAttribute("data-variant")).toBe("primary");
 		expect(screen.getByText("You need 2 more wheat to deliver this order.")).toBeTruthy();
 	});
 

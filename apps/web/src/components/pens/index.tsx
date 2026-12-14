@@ -14,7 +14,7 @@ import {
 import { checkAction } from "@/client/sim";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Coin, Meter, Popover } from "@/components/ui";
+import { Button, Coin, Meter, Popover, Reason } from "@/components/ui";
 import { capitalise, formatTimeLeft, nameAnimal, nameGood } from "@/components/words";
 
 /**
@@ -92,8 +92,9 @@ function PenStatus({ index, pen }: PenStatusProps) {
 	const nextProduct = findNextReadyAt(pen);
 	const waiting = pen.animals.filter((animal) => animal.status === "idle").length;
 	// One barn-red button, on the next thing to do: collect the products when there are some, else
-	// feed.
-	const isFeedNext = !collectTried.ok && feedTried.ok;
+	// feed. Chosen from the pen, not from whether the action is allowed, so an off button keeps its
+	// colour, faded (#1051).
+	const isCollectNext = pen.products > 0;
 	return (
 		<>
 			<div className="grid gap-0.5">
@@ -120,7 +121,7 @@ function PenStatus({ index, pen }: PenStatusProps) {
 			</div>
 			<div className="flex flex-wrap gap-2">
 				<Button
-					variant={isFeedNext ? "primary" : "secondary"}
+					variant={isCollectNext ? "secondary" : "primary"}
 					isDisabled={!feedTried.ok || isReconnecting}
 					onPress={() => {
 						handleAct(feedAction);
@@ -129,7 +130,7 @@ function PenStatus({ index, pen }: PenStatusProps) {
 					Feed
 				</Button>
 				<Button
-					variant={collectTried.ok ? "primary" : "secondary"}
+					variant={isCollectNext ? "primary" : "secondary"}
 					isDisabled={!collectTried.ok || isReconnecting}
 					onPress={() => {
 						handleAct(collectAction);
@@ -138,8 +139,8 @@ function PenStatus({ index, pen }: PenStatusProps) {
 					Collect {product.title.toLowerCase()}
 				</Button>
 			</div>
-			{!feedTried.ok && <p className="text-sm text-muted">{feedTried.reason}</p>}
-			{!collectTried.ok && <p className="text-sm text-muted">{collectTried.reason}</p>}
+			{!feedTried.ok && <Reason>{feedTried.reason}</Reason>}
+			{!collectTried.ok && <Reason>{collectTried.reason}</Reason>}
 			<div className="flex flex-wrap gap-2">
 				{upgradesTried.map(({ action, offer, price, tried }) => (
 					<Button
@@ -161,11 +162,7 @@ function PenStatus({ index, pen }: PenStatusProps) {
 				))}
 			</div>
 			{upgradesTried.map(({ action, tried }) =>
-				tried.ok ? null : (
-					<p key={action.type} className="text-sm text-muted">
-						{tried.reason}
-					</p>
-				),
+				tried.ok ? null : <Reason key={action.type}>{tried.reason}</Reason>,
 			)}
 		</>
 	);
