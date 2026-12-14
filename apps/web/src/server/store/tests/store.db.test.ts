@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 const makeB100: MakeStore = (rules = {}) =>
-	createStore({ db, newFarm, replay, rulesVersion: 1, ...rules });
+	createStore({ db, newFarm, replay, rulesVersion: 1, actionsPerSecond: 10, ...rules });
 
 const checkViolation = { cause: { code: "23514" } };
 
@@ -73,7 +73,7 @@ describe("createStore (B100) over the game schema", () => {
 	it("stamps every row and every 100th-action snapshot with the rules version it was given", async () => {
 		const farmId = await createPlayer();
 		// Not 1, so a constant left in the store would fail this (#443).
-		const store = createStore({ db, newFarm, replay, rulesVersion: 2 });
+		const store = createStore({ db, newFarm, replay, rulesVersion: 2, actionsPerSecond: 10 });
 		await playActions(store, farmId, 100);
 
 		const [rows, snapshotRows] = await Promise.all([

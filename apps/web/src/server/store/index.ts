@@ -40,7 +40,8 @@ export interface GameStore {
 	 * nothing (MUST-13.2); a farm no longer at `expectedSeq` gives `conflict` and writes nothing
 	 * (MUST-13.3). `conflict` means this call wrote nothing, not that the key is unused: a commit
 	 * with the same key may still be in flight, so retry with the same key, which then finds it as
-	 * `duplicate`.
+	 * `duplicate`. A farm that already has `actionsPerSecond` actions in the second up to `at` gives
+	 * `rateLimited` and writes nothing (T7; #871); a key it already used still gives `duplicate`.
 	 * Throws a `RangeError` when `expectedSeq` isn't a non-negative safe integer, and throws when the
 	 * database refuses the row it writes, such as one with an `at` above 2^53 - 1.
 	 */
@@ -71,7 +72,8 @@ export interface CommitEntry {
 export type CommitResult =
 	| { readonly kind: "committed"; readonly seq: number }
 	| { readonly kind: "duplicate"; readonly answer: Answer }
-	| { readonly kind: "conflict" };
+	| { readonly kind: "conflict" }
+	| { readonly kind: "rateLimited" };
 
 /** A snapshot as the store hands it to `replay`: the farm after `seq`, under `rulesVersion`. */
 interface StoredSnapshot {
@@ -100,6 +102,11 @@ export interface StoreDeps {
 	 * (`Rules.rulesVersion`), so a rules bump can't leave rows stamped with a stale one (#443).
 	 */
 	readonly rulesVersion: number;
+	/**
+	 * The per-farm rate limit (T7; #871), from `config/`: the most actions a farm may have accepted
+	 * in any second. The commit counts the farm's log rows in the second up to the new action's `at`.
+	 */
+	readonly actionsPerSecond: number;
 	/** A new farm for `farmId` under the current version: the farm before its first action. */
 	readonly newFarm: (farmId: string) => FarmState;
 	/**
@@ -125,6 +132,9 @@ const snapshotEvery = 100;
  */
 const readCommitted = { isolationLevel: "read committed" } as const;
 
+/** The rate limit's window (T7; #340): `actionsPerSecond` counts the rows within this many ms. */
+export const rateWindowMs = 1000;
+
 export function createStore(deps: StoreDeps): GameStore {
 	const { db, rulesVersion } = deps;
 	return {
@@ -148,6 +158,17 @@ export function createStore(deps: StoreDeps): GameStore {
 				// row never changes, so this read can't go stale before the insert below decides.
 				const latest = expectedSeq === 0 ? null : await findVersion(tx, playerId, expectedSeq);
 				checkForward(latest, rulesVersion);
+				// The rate limit counts the rows up to expectedSeq, so they must all be visible: the row
+				// at expectedSeq is, and a log row is written only after its predecessor (#871). A farm
+				// not at expectedSeq would conflict at the insert below anyway.
+				if (expectedSeq > 0 && latest === null) {
+					return await settleUnwritten(tx, playerId, entry.idempotencyKey, { kind: "conflict" });
+				}
+
+				if (await isOverRate(tx, playerId, entry, deps.actionsPerSecond)) {
+					return await settleUnwritten(tx, playerId, entry.idempotencyKey, { kind: "rateLimited" });
+				}
+
 				// The farm's first action under this version: its base snapshot is the farm `load` gives
 				// at expectedSeq, read before the row below is in the log (ADR-0006, section 3).
 				const base =
@@ -171,10 +192,7 @@ export function createStore(deps: StoreDeps): GameStore {
 					on conflict do nothing
 					returning 1`);
 				if (appended.length === 0) {
-					// Nothing was written. A key committed by now is visible to this new statement
-					// under read committed; one still in flight isn't, so that call gets `conflict`.
-					const answer = await findAnswer(tx, playerId, entry.idempotencyKey);
-					return answer === null ? { kind: "conflict" } : { kind: "duplicate", answer };
+					return await settleUnwritten(tx, playerId, entry.idempotencyKey, { kind: "conflict" });
 				}
 
 				// The append above won this seq, so no other commit for this farm races these writes,
@@ -317,6 +335,48 @@ async function findSnapshot(
 		.orderBy(desc(snapshots.seq), desc(snapshots.rulesVersion))
 		.limit(1);
 	return snapshot === undefined ? null : { ...snapshot, state: readState(snapshot.state) };
+}
+
+/**
+ * What a commit that wrote nothing answers: `duplicate` with the first answer when a commit already
+ * used the key, otherwise `unwritten`. A key committed by now is visible to this new statement
+ * under read committed; one still in flight isn't, so that call gets `unwritten`.
+ */
+async function settleUnwritten(
+	handle: Pick<Db, "select">,
+	playerId: string,
+	idempotencyKey: string,
+	unwritten: Extract<CommitResult, { kind: "conflict" | "rateLimited" }>,
+): Promise<CommitResult> {
+	const answer = await findAnswer(handle, playerId, idempotencyKey);
+	return answer === null ? unwritten : { kind: "duplicate", answer };
+}
+
+/**
+ * True when the farm already has `limit` actions in the second up to `entry.at` (T7; #340): the
+ * rows after `entry.at - rateWindowMs`, among the `limit` rows up to `expectedSeq`. A row's `at`
+ * never falls below its predecessor's (the rules refuse a time before the farm's), so no older row
+ * can be in the window, and the count reads at most `limit` rows by the primary key.
+ */
+async function isOverRate(
+	handle: Pick<Db, "select">,
+	playerId: string,
+	{ expectedSeq, at }: Pick<CommitEntry, "expectedSeq" | "at">,
+	limit: number,
+): Promise<boolean> {
+	if (expectedSeq < limit) return false;
+
+	const [row] = await handle
+		.select({ recent: sql<number>`count(*)::integer` })
+		.from(actions)
+		.where(
+			and(
+				eq(actions.farmId, playerId),
+				gt(actions.seq, expectedSeq - limit),
+				gt(actions.at, at - rateWindowMs),
+			),
+		);
+	return (row?.recent ?? 0) >= limit;
 }
 
 /** The rules version of the farm's row at `seq`, or `null` when there is none. */

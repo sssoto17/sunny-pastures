@@ -29,6 +29,7 @@ Nov, and each resolution comment was written to become one section here:
 | [4. Auth](#4-auth-from-a-request-to-a-player) | [Auth seam: from a request to a player and a farm](https://github.com/sssoto17/sunny-pastures/issues/332) | 17–18 Nov (Q1–Q4) |
 | [5. Schema](#5-schema-and-migrations) | [Schema and migrations for the B100 store](https://github.com/sssoto17/sunny-pastures/issues/331) | 17–18 Nov (Q1–Q11) |
 | [6. Tests](#6-test-architecture) | [Test architecture for the game API](https://github.com/sssoto17/sunny-pastures/issues/333) | 18–19 Nov |
+| [5. The per-farm rate limit](#the-per-farm-rate-limit-t7-871) (amendment) | [Decide the T7 action rate limit: number and counter](https://github.com/sssoto17/sunny-pastures/issues/340), built in [#871](https://github.com/sssoto17/sunny-pastures/issues/871) | 4 Dec 2026 |
 
 The research the grills started from:
 [Research: Supabase anonymous sign-in verified in Next.js route handlers](https://github.com/sssoto17/sunny-pastures/issues/328)
@@ -264,7 +265,7 @@ M4 client to switch on exhaustively. One builder makes every error, so no stack 
 | 413 | `too_large` | a body over 4 KiB | don't retry |
 | 415 | `unsupported_media_type` | not `application/json` | don't retry |
 | 422 | `refused` | the sim (or, from M6, the inbox) refused; `message` is the sim's reason word for word, a sentence a player reads (ADR-0003 section 4, MUST-12.3) | undo the prediction, show `message` |
-| 429 | `rate_limited` | reserved; the limit itself is T7, in M6 | retry after `Retry-After` |
+| 429 | `rate_limited` | the farm already has 10 actions in the second up to this one (T7; section 5, "The per-farm rate limit"); nothing is committed | retry with the same key after `Retry-After: 1` |
 | 503 | `busy` | still conflicting after 3 retries (MUST-13.3), and, per ADR-0006 (sections 5 and 8), a store error such as an unknown rules version | retry with the same key after `Retry-After: 1` |
 | 500 | `internal` | a bug, or a config error on a deploy with a missing variable (#470); a generic message | retry with the same key |
 
@@ -503,9 +504,44 @@ a farm's transaction, and `api/` runs them in Next's `after()` once the response
 writes on; the request checks run either way. A failed write goes to the server's log and never
 changes a response.
 
-Every request writes a sample, an unauthenticated 401 included, so until #871's rate limit lands,
-anonymous traffic can grow `latency_samples` without bound (admin, 10 Dec 2026: kept for the
-playtests, since the limiter will cover both routes).
+Every request writes a sample, an unauthenticated 401 included, so anonymous traffic can grow
+`latency_samples` without bound (admin, 10 Dec 2026: kept for the playtests, since the limiter will
+cover both routes). The limiter #871 built is per farm and counts accepted actions only (below), so
+it covers neither a 401 nor `GET /api/farm`: this stays open for the admin.
+
+### The per-farm rate limit (T7; #871)
+
+Amendment, from #340's decision (admin, 4 Dec 2026, M6 planning session), built in #871:
+
+- **Number:** 10 actions per farm per second. A fast tapper makes 4–5 a second, so this leaves
+  headroom and still stops scripted spam.
+- **Home:** server config (`config/`'s `actionsPerSecond`), not content: it is an operational limit,
+  not a game rule, so changing it is no rules-version change. `RATE_LIMIT_ACTIONS_PER_SECOND` may
+  set another whole number of 1 or more (a load run, say); unset, it is 10.
+- **Counter:** Postgres, inside the commit's transaction. Before the conditional insert, the commit
+  counts the farm's log rows with an `at` in the second up to the new action's `at`
+  (`at - 1000 < row.at`), among the 10 rows up to `expectedSeq`: a row's `at` never falls below its
+  predecessor's, so no older row can be in the window, and the count reads at most 10 rows by the
+  primary key, with no new index or migration. At 10 the commit writes nothing and returns
+  `rateLimited` (a key the farm already used still gets `duplicate`); `game/` doesn't retry it, and
+  the route answers 429 `rate_limited` with `Retry-After: 1`, which the client already retries with
+  the same key (ADR-0010, section 5).
+- **The farm's lock:** the seq guard is the per-farm serialisation (Q6): only one commit writes
+  `expectedSeq + 1`, and it counted the rows up to `expectedSeq`. Those rows are all visible to the
+  count, because the row at `expectedSeq` is (the commit returns `conflict` first when it isn't) and
+  a row is only written after its predecessor. So two racing commits can't both pass on a stale
+  count: one of them conflicts, and its retry counts again.
+- **What counts:** accepted actions, the rows in the log. A refusal (422), a resend answered from
+  its key and a `busy` write no row, so they don't count and aren't limited. #340 said
+  "accepted-or-refused"; counting refusals needs a write per refused request outside the farm's log,
+  which the counter above doesn't make, so it is a question for the admin on #871's PR.
+
+**Rejected** (#340): an in-memory counter (Vercel instances share no memory); a Vercel Firewall rule
+(it limits per IP, not per farm, can't be tested in the local or CI stack, and is dashboard config);
+Upstash Redis with `@upstash/ratelimit` (a new dependency, service and secret, which the acceptance
+stack would need too). Also considered in #871: a fixed-window counter table (a write on every
+action and a second table to keep), and an index on `(farm_id, at)` (the seq range already bounds
+the count).
 
 The batch report rides `POST /api/farm/actions` as an optional `report: { predicted, reconciled }`,
 checked like the rest of the body (exact keys, 0 to 1000, `reconciled ≤ predicted`). `game/` writes
@@ -659,9 +695,10 @@ underneath them but don't count as the evidence.
 | T3 | resend the same `Idempotency-Key` | the identical answer; `seq` advanced once |
 | T4 | 20 concurrent harvests of one ripe plot, each with its own key | exactly one lands; the rest get 422 or 503; `seq` is gap-free |
 | T5 | A's token with `?farm=B` or a body `farmId` | 400; B's farm is byte-identical |
+| T7 | 11 accepted-in-a-row actions on one farm within a second (#871): 5 harvests and 5 replants of ripe wheat, then a 6th harvest | the 11th gets 429 with `Retry-After: 1`; the farm reads as the 10th left it; the same key commits a second later |
 | T8 | bad JSON, extra keys, a 5 KiB body, a wrong content type, a chunked oversize body | 400, 413 or 415, never 500, no write |
 
-T6, T7, T9 and T10 come with M6.
+T7 came with #871; T6, T9 and T10 come with M6.
 
 ### Load and concurrency
 
@@ -746,6 +783,7 @@ Actions minutes are tight.
 | Cache-aside (inside supabase-js) | the JWKS behind `getClaims` | Local verification at near-zero cost per request | `getUser` per request |
 | Event Sourcing with Snapshots (ADR-0001, ADR-0006) | `game.actions`, `game.snapshots` | The log is the truth; snapshots are a cache keyed by version | — (ADR-0001) |
 | Optimistic Offline Lock | the conditional insert | The row for `expectedSeq + 1` is written once, and only after its predecessor | a `prev_seq` self-reference |
+| Rate limiter, sliding-window log (#871) | the commit counts the farm's last 10 log rows within a second of the new one | The action log already is the window's log, and the seq guard serialises the count with the write, so there is no second store to keep in step | an in-memory counter, a Vercel Firewall rule, Upstash Redis (#340); a fixed-window counter table |
 | Repository | `store/` owns `schema.ts` behind `GameStore` | SQL stays behind one interface | the tables in `db/` |
 | Repository, beside the game's | `MetricsStore` beside `GameStore` in `store/` (#966) | The metrics' SQL stays behind one interface, and the farm's store and its fakes don't grow | methods on `GameStore` |
 | Deferred work after the response | `after()` from `next/server`, handed to `createFarmRoutes` as `defer` (#966) | A metrics write adds to neither the response's `total` nor the farm's transaction | writing inside the request, a queue |

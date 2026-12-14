@@ -16,7 +16,7 @@ import { listRows, makeEntry, newFarm, plant, recordReplay, replay } from "./far
  * store at a later version can load and commit to a farm an earlier one wrote (ADR-0006).
  */
 export type MakeStore = (
-	rules?: Partial<Pick<StoreDeps, "newFarm" | "replay" | "rulesVersion">>,
+	rules?: Partial<Pick<StoreDeps, "newFarm" | "replay" | "rulesVersion" | "actionsPerSecond">>,
 ) => GameStore;
 
 /**
@@ -203,6 +203,8 @@ export function describeGameStore(
 
 	describeRulesVersions(makeStore, makePlayer);
 
+	describeRateLimit(makeStore, makePlayer);
+
 	it("refuses a farm id or an idempotency key that isn't a UUID, and writes nothing", async () => {
 		const farmId = await makePlayer();
 		const store = makeStore();
@@ -288,6 +290,96 @@ function describeRulesVersions(makeStore: MakeStore, makePlayer: MakePlayer): vo
 
 		await expect(unknown.load(farmId)).rejects.toThrow("rules version 2 is unknown here");
 	});
+}
+
+/**
+ * The contract's rate-limit cases (T7; #871), on a store built with the config's 10 actions per
+ * second: 10 actions 100 ms apart fill one second, from 10_000 to 10_900.
+ */
+function describeRateLimit(makeStore: MakeStore, makePlayer: MakePlayer): void {
+	const makeLimitedStore = () => makeStore({ actionsPerSecond: 10 });
+
+	it("refuses the 11th action within a second as rateLimited, and writes nothing (T7)", async () => {
+		const farmId = await makePlayer();
+		const store = makeLimitedStore();
+		const farms = await playActionsAt(store, farmId, burst);
+		const eleventh = makeEntry(farms[10] ?? newFarm(), 10, 10_999);
+
+		expect(await store.commit(farmId, eleventh)).toEqual({ kind: "rateLimited" });
+		expect(await store.load(farmId)).toStrictEqual({ state: farms[10], seq: 10, at: 10_900 });
+		expect(await store.processed(farmId, eleventh.idempotencyKey)).toBeNull();
+	});
+
+	it("commits again once the oldest of the 10 is a full second old", async () => {
+		const farmId = await makePlayer();
+		const store = makeLimitedStore();
+		const farms = await playActionsAt(store, farmId, burst);
+
+		// The window is the second up to the action's own time: 10_000 is no longer in (10_000, 11_000].
+		const entry = makeEntry(farms[10] ?? newFarm(), 10, 11_000);
+		expect(await store.commit(farmId, entry)).toEqual({ kind: "committed", seq: 11 });
+	});
+
+	it("answers a key the farm already used with its first answer, even over the limit", async () => {
+		const farmId = await makePlayer();
+		const store = makeLimitedStore();
+		const first = makeEntry(newFarm(), 0, 10_000);
+		await store.commit(farmId, first);
+		const farms = await playActionsAt(store, farmId, burst.slice(1), first.next);
+		const resent = {
+			...makeEntry(farms.at(-1) ?? newFarm(), 10, 10_999),
+			idempotencyKey: first.idempotencyKey,
+		};
+
+		expect(await store.commit(farmId, resent)).toEqual({ kind: "duplicate", answer: first.answer });
+	});
+
+	it("counts each farm's actions apart", async () => {
+		const [farmId, otherId] = await Promise.all([makePlayer(), makePlayer()]);
+		const store = makeLimitedStore();
+		await playActionsAt(store, farmId, burst);
+
+		expect(await store.commit(otherId, makeEntry(newFarm(), 0, 10_999))).toEqual({
+			kind: "committed",
+			seq: 1,
+		});
+	});
+
+	it("takes its limit from the deps it is built with", async () => {
+		const farmId = await makePlayer();
+		const store = makeStore({ actionsPerSecond: 2 });
+		const farms = await playActionsAt(store, farmId, [10_000, 10_500]);
+
+		expect(await store.commit(farmId, makeEntry(farms[2] ?? newFarm(), 2, 10_999))).toEqual({
+			kind: "rateLimited",
+		});
+	});
+}
+
+/** 10 action times 100 ms apart, all within one second: the config's limit, filled. */
+const burst = Array.from({ length: 10 }, (_, i) => 10_000 + i * 100);
+
+/**
+ * Commits one action at each of `ats` to `farmId`, from the seq it is at and the farm `from` (a
+ * new farm by default), and returns the farm after each (index 0 is `from`).
+ */
+async function playActionsAt(
+	store: GameStore,
+	farmId: string,
+	ats: readonly number[],
+	from: FarmState = newFarm(),
+) {
+	const { seq: start } = await store.load(farmId);
+	let farm = from;
+	const farms = [farm];
+	for (const [i, at] of ats.entries()) {
+		const seq = start + i + 1;
+		const entry = makeEntry(farm, seq - 1, at);
+		expect(await store.commit(farmId, entry)).toEqual({ kind: "committed", seq });
+		farm = entry.next;
+		farms.push(farm);
+	}
+	return farms;
 }
 
 /** A stand-in for version 2's rules: the stand-in replay, then a mark for the version upgrade. */

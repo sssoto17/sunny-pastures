@@ -480,8 +480,10 @@ The grill checked three more and kept them independent of the log:
 
 1. ~~**The browser-test tool**~~ Settled 26 Nov (#44): Playwright, `@playwright/test` pinned
    exactly, in Chromium, Firefox and WebKit ([ADR-0011](../adr/0011-browser-tests.md)).
-2. **The rate limit for T7** (actions per farm per second), and whether it lives in config or in
-   content.
+2. ~~**The rate limit for T7**~~ Settled 4 Dec 2026 (#340), built in #871: 10 actions per farm per
+   second, in server config (an operational limit, not content, so no rules-version change), counted
+   from the farm's action log inside the commit's transaction; over it, 429 and nothing committed
+   ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 5, "The per-farm rate limit").
 3. **The OWASP 2025 mapping** in MUST-16: check it against the published list before the report
    cites it.
 4. ~~**Baseline IDs**~~ Settled 7 Nov (#34): BASE-01–05 are Musts in `moscow.md`, keep their BASE

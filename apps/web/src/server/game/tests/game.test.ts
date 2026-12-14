@@ -231,6 +231,30 @@ describe("submitAction", () => {
 		).toMatchObject({ kind: "answered", answer: { seq: 1, retries: 0 } });
 	});
 
+	it("answers rateLimited, without a retry, when the farm already has its second's actions (T7)", async () => {
+		const playerId = newPlayerId();
+		const { newFarm, replay, rulesVersion } = rules;
+		const store = createMemoryStore({ newFarm, replay, rulesVersion, actionsPerSecond: 2 });
+		const deps = makeDeps({ store });
+		await submitAction(deps, playerId, buildRequest(plantWheat(0), 0));
+		await submitAction(deps, playerId, buildRequest(plantWheat(1), 1));
+		const commit = vi.spyOn(store, "commit");
+		const key = crypto.randomUUID();
+
+		const result = await submitAction(deps, playerId, buildRequest(plantWheat(2), 2, key));
+
+		expect(result).toStrictEqual({ kind: "rateLimited" });
+		expect(commit).toHaveBeenCalledTimes(1);
+		expect(await store.processed(playerId, key)).toBeNull();
+		expect((await store.load(playerId)).seq).toBe(2);
+		// A second later the farm has room, and the client's retry with the same key commits.
+		const later = makeDeps({ store, serverTime: () => 2_000 });
+		expect(await submitAction(later, playerId, buildRequest(plantWheat(2), 2, key))).toMatchObject({
+			kind: "answered",
+			answer: { seq: 3 },
+		});
+	});
+
 	it("reads server time once per request, so every retry commits at the same time", async () => {
 		const playerId = newPlayerId();
 		const store = newStore([true, true]);
