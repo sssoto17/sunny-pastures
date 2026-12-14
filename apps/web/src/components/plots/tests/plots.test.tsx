@@ -53,6 +53,21 @@ function readLiveRegion(): string | null | undefined {
 	return document.querySelector("[aria-live='polite']")?.textContent;
 }
 
+/**
+ * What rises over plot `index` (from 0): its words and each picture's sprite name, or null when
+ * nothing rises or the rise isn't hidden from assistive tech, which hears the live region instead.
+ */
+function readPlotRise(index: number): { words: string; pictures: readonly string[] } | null {
+	const rising = document.querySelector(`[data-plot="${String(index)}"] [data-tone="plain"]`);
+	if (rising?.getAttribute("aria-hidden") !== "true") return null;
+
+	const pictures = [...rising.querySelectorAll("img")];
+	return {
+		words: rising.textContent,
+		pictures: pictures.map((picture) => /([\w-]+)\.svg$/.exec(picture.src)?.[1] ?? ""),
+	};
+}
+
 function spriteOf(name: string): string | null {
 	return screen.getByRole("button", { name }).querySelector("img")?.getAttribute("src") ?? null;
 }
@@ -156,7 +171,8 @@ describe("PlotField", () => {
 		const silo = selectStorage(harness.store.getState())?.silo.goods["wheat"] ?? 0;
 		expect(silo).toBeGreaterThanOrEqual(2);
 		expect(document.querySelector("[data-flight]")).not.toBeNull();
-		expect(screen.getByText(`+${String(silo)} wheat`)).toBeTruthy();
+		// The crop's picture and "+n", as collected goods rise, with no crop name (#1140).
+		expect(readPlotRise(0)).toEqual({ words: `+${String(silo)}`, pictures: ["wheat"] });
 		expect(readLiveRegion()).toBe(`Harvested ${String(silo)} wheat.`);
 		expect(spriteOf("Plot 1: empty")).toMatch(/plot-empty/);
 	});
@@ -283,6 +299,11 @@ describe("PlotField", () => {
 		// One action per plot, predicted at once; the sends go one after another.
 		expect(statuses()).toEqual(["empty", "empty", "empty", "empty", "empty", "empty"]);
 		expect(sentActions()).toEqual([{ type: "harvest", plot: 0 }]);
+		// The last plot passed rises as its picture and "+n" (#1140).
+		expect(readPlotRise(2)).toEqual({
+			words: expect.stringMatching(/^\+\d+$/),
+			pictures: ["wheat"],
+		});
 	});
 
 	it("stops a swipe at the first plot that doesn't fit the silo", async () => {

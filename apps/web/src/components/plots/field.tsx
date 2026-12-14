@@ -32,11 +32,15 @@ export interface HarvestFlight {
 	readonly goods: readonly string[];
 }
 
-/** One plot's harvest or refusal, keyed so its words or shake play again. */
+/** One plot's harvest or refusal, keyed so its rise or shake plays again. */
 interface PlotCue {
 	readonly index: number;
 	readonly key: number;
-	readonly words: string;
+}
+
+/** One plot's harvest: the pieces that rise over it as the crop's picture and "+n" (#1140). */
+interface HarvestCue extends PlotCue {
+	readonly goods: readonly string[];
 }
 
 /** What rises above the field: "Silo full!", or why a drag stopped planting. */
@@ -57,8 +61,8 @@ export interface Field {
 	readonly readFarm: () => FarmState | null;
 	readonly harvest: (farm: FarmState, index: number) => FarmState | null;
 	readonly plant: (farm: FarmState, index: number, crop: string) => FarmState | null;
-	/** The last harvest's "+n", over its plot. */
-	readonly added: PlotCue | null;
+	/** The last harvest's picture and "+n", over its plot. */
+	readonly added: HarvestCue | null;
 	/** The last plot the silo couldn't take, which shakes. */
 	readonly shake: PlotCue | null;
 }
@@ -89,7 +93,7 @@ interface FieldProviderProps {
 export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 	const act = useFarm((s) => s.act);
 	const isReconnecting = useFarm((s) => s.isReconnecting);
-	const [added, setAdded] = useState<PlotCue | null>(null);
+	const [added, setAdded] = useState<HarvestCue | null>(null);
 	const [shake, setShake] = useState<PlotCue | null>(null);
 	const [notice, setNotice] = useState<FieldNotice | null>(null);
 	const [announcement, setAnnouncement] = useState("");
@@ -120,7 +124,7 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 		const isSiloFull = refusal.kind === "room" && refusal.store === "silo";
 		const text = isSiloFull ? "Silo full!" : phraseRefusal(refusal);
 		const at = findFieldTop();
-		if (isSiloFull) setShake({ index, key: nextKey(), words: text });
+		if (isSiloFull) setShake({ index, key: nextKey() });
 		if (at !== null) setNotice({ key: nextKey(), text, at });
 		setAnnouncement(isSiloFull ? phraseSiloFull(farm, index, nameLot("plot", index)) : text);
 	}, []);
@@ -139,11 +143,11 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 				}
 
 				act(action);
-				const { crop, count, words } = findHarvested(farm, tried.state, index);
-				setAdded({ index, key: nextKey(), words });
-				setAnnouncement(`Harvested ${words.slice(1)}.`);
+				const { goods, announcement } = findHarvested(farm, tried.state, index);
+				setAdded({ index, key: nextKey(), goods });
+				setAnnouncement(announcement);
 				const from = findPlotMiddle(index);
-				if (from !== null) onHarvest({ from, goods: Array<string>(count).fill(crop) });
+				if (from !== null) onHarvest({ from, goods });
 				return tried.state;
 			},
 			plant: (farm, index, crop) => {
