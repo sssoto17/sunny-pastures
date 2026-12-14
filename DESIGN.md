@@ -326,8 +326,8 @@ follows its pill.
   the piece its trigger already names, such as an empty plot's crop bubbles: it keeps an accessible
   name ("Plant on plot 1"), and closes on a tap outside it and on Escape. Every other popover keeps
   its header. A drag from one of its crop bubbles (#1158) closes it as the press passes 4 px, and
-  from then on the crop's picture (a CarriedGood) follows the pointer until the drag ends: centred on
-  a mouse, whose cursor is hidden for the drag, and 24 px above a finger, so the finger doesn't
+  from then on the crop's picture (a CarriedGood) follows the pointer until the drag ends: centred
+  on a mouse, whose cursor is hidden for the drag, and 24 px above a finger, so the finger doesn't
   cover it. A tap on a bubble shows no picture, and a swipe to harvest carries nothing.
 - **Tooltip (#1091):** a few words on a light card above its trigger, 8 px away: linen, ink text, 12
   px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
@@ -422,12 +422,12 @@ tech ("Plant wheat, 2 coins, 2 min"), since what it shows is pictures and short 
 
 ### CarriedGood
 
-A good held under the pointer while a drag carries it across the map (#1158): its picture at a
-crop bubble's size (40 px), with no frame, over a lifted Badge's soft drop shadow. It never takes
-the pointer, so the plots under it still answer the drag, and it is hidden from assistive tech,
-since the field's live region says what was planted. When the drag stops planting (no coins left,
-or the sim refuses), it fades to half and shakes once; under reduced motion it only fades, and it
-still follows the pointer, since that is direct manipulation, not decoration.
+A good held under the pointer while a drag carries it across the map (#1158): its picture at a crop
+bubble's size (40 px), with no frame, over a lifted Badge's soft drop shadow. It never takes the
+pointer, so the plots under it still answer the drag, and it is hidden from assistive tech, since
+the field's live region says what was planted. When the drag stops planting (no coins left, or the
+sim refuses), it fades to half and shakes once; under reduced motion it only fades, and it still
+follows the pointer, since that is direct manipulation, not decoration.
 
 ### Meter
 
