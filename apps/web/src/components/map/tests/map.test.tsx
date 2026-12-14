@@ -317,9 +317,9 @@ describe("FarmMap camera", () => {
 	// A browser may count the focus a closing popover restores as focus-visible, so after a tap
 	// the lot's focus pans nothing: opening a plot never pans the map (#1091).
 	it.each([
-		{ input: "a key", isPointer: false, pans: true },
-		{ input: "a tap", isPointer: true, pans: false },
-	])("pans to a lot that takes focus after $input: $pans", ({ isPointer, pans }) => {
+		{ input: "a key", isPointer: false, isPanned: true },
+		{ input: "a tap", isPointer: true, isPanned: false },
+	])("pans to a lot that takes focus after $input: $isPanned", ({ isPointer, isPanned }) => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
@@ -332,7 +332,7 @@ describe("FarmMap camera", () => {
 			lot.focus();
 		});
 
-		expect(readTransform(map) !== start).toBe(pans);
+		expect(readTransform(map) !== start).toBe(isPanned);
 	});
 
 	it("doesn't pan to a focused lot when the browser can't tell keyboard focus", () => {

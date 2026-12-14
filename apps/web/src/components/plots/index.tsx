@@ -1,154 +1,107 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 
-import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim";
+import { selectIsReconnecting, selectPlot } from "@/client/store";
+import { useFarm } from "@/client/store/context";
+import { Popover, RisingWords } from "@/components/ui";
 
-import { checkAction } from "@/client/sim";
-import { selectPlot } from "@/client/store";
-import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Coin, focusTargetClass, Popover, Reason } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
+import { FieldProvider, useField, type HarvestFlight } from "./field";
+import { GrowingStatus, TimePill } from "./growing";
+import { CropStrip } from "./strip";
+import { isRipe, startSweep, stopAtField } from "./sweep";
+
+/** Wraps one plot's button with its taps and gestures, for the map's `renderLot`. */
+export type RenderPlot = (index: number, label: string, trigger: ReactElement) => ReactNode;
+
+export interface PlotFieldProps {
+	/** Called as a harvest sends the crop flying to Storage, as collected goods do (#1054). */
+	readonly onHarvest: (flight: HarvestFlight) => void;
+	/** The map, given the function that wraps each plot's button. */
+	readonly children: (renderPlot: RenderPlot) => ReactNode;
+}
 
 /**
- * A plot's status popover (ADR-0010, "tap a lot for a status popover"; MUST-01): an empty plot
- * lists the crops with their seed price and a Plant button each, a growing plot its time left
- * from the store's `now`, and a ready plot a Harvest button. Pattern: a container component over
- * the store's selectors and `act`. Whether a crop can be planted is asked of the shared sim by a
- * dry run of the same `plant` action, so the reason shown is the sim's own refusal, phrased by
- * `words/` (#1052), and the client never restates a rule (MUST-12). Rejected: re-deriving the lock
- * and price checks here, which would drift from the sim.
+ * The field of plots (#1091, admin 14 Dec 2026; ADR-0010, "Interaction"; MUST-01). An empty plot's
+ * tap opens a strip of crop bubbles over it; a ripe plot's tap harvests it, with no popover; a
+ * growing plot's tap opens its time left, and hovering it shows a time pill. A swipe across ripe
+ * plots harvests each, and a drag from a bubble plants each empty plot it passes. Whether a crop can
+ * be planted and whether a harvest fits the silo are the sim's dry runs of the very actions sent,
+ * one per plot (MUST-12). Pattern: a container over the store, with a render prop the map's
+ * `renderLot` calls, so the plots share one field without the map knowing it.
+ * Rejected: a popover with text rows and a Plant button per crop (variant A), and a docked tray
+ * with Plant all and Harvest all (variant B), in #1070.
  */
-export interface PlotPopoverProps {
-	/** The plot's index, in content order. */
+export function PlotField({ onHarvest, children }: PlotFieldProps) {
+	return (
+		<FieldProvider onHarvest={onHarvest}>
+			{children((index, label, trigger) => (
+				<PlotLot index={index} label={label} trigger={trigger} />
+			))}
+		</FieldProvider>
+	);
+}
+
+interface PlotLotProps {
 	readonly index: number;
 	/** The lot's label ("Plot 1"), which names the popover. */
 	readonly label: string;
-	/** The lot's `Button`, which opens the popover. */
+	/** The lot's `SpriteButton`. */
 	readonly trigger: ReactElement;
 }
 
-export function PlotPopover({ index, label, trigger }: PlotPopoverProps) {
-	const isOwned = useFarm((s) => selectPlot(index)(s) !== null);
-	if (!isOwned) return trigger;
-
-	return (
-		<Popover trigger={trigger} title={label}>
-			<PlotStatus index={index} label={label} />
-		</Popover>
-	);
+/** The props of the map's `SpriteButton` a ripe plot sets: its tap harvests, and it can shake. */
+interface PlotButtonProps {
+	readonly onPress?: () => void;
+	readonly motion?: "shake";
+	readonly motionKey?: number;
 }
 
-const crops = Object.entries(currentContent.crops).map(([id, crop]) => ({
-	id,
-	price: crop.seedPrice,
-}));
+/** One plot: its button, what it opens or does by the crop's status, and its "+n". */
+function PlotLot({ index, label, trigger }: PlotLotProps) {
+	const status = useFarm((s) => selectPlot(index)(s)?.status ?? null);
+	const isReconnecting = useFarm(selectIsReconnecting);
+	const { readFarm, harvest, added, shake } = useField();
+	if (status === null) return trigger;
 
-type PlotStatusProps = Omit<PlotPopoverProps, "trigger">;
-
-/** The popover's content: mounted only while it is open, so its state starts fresh each time. */
-function PlotStatus({ index, label }: PlotStatusProps) {
-	const plot = useFarm(selectPlot(index));
-	const { farm, now, isReconnecting, act } = useFarmPlay();
-	const [hasActed, setHasActed] = useState(false);
-	const statusRef = useRef<HTMLParagraphElement>(null);
-	const status = plot?.status ?? null;
-
-	// The pressed button leaves with the state it acted on, so focus moves to the new status line
-	// and a screen reader reads it, instead of falling back to the page.
-	useEffect(() => {
-		if (hasActed) statusRef.current?.focus();
-	}, [hasActed, status]);
-
-	if (plot === null || farm === null) return null;
-
-	const handleAct = (action: Action) => {
-		setHasActed(true);
-		act(action);
-	};
-	const renderStatus = (text: string) => (
-		<p ref={statusRef} tabIndex={-1} className={focusTargetClass}>
-			{text}
-		</p>
-	);
-
-	if (plot.status === "empty") {
-		return (
-			<>
-				{renderStatus(`${label} is empty.`)}
-				<ul className="grid gap-2">
-					{crops.map(({ id, price }) => (
-						<CropOption
-							key={id}
-							id={id}
-							price={price}
-							farm={farm}
-							index={index}
-							isReconnecting={isReconnecting}
-							onAct={handleAct}
-						/>
-					))}
-				</ul>
-			</>
-		);
-	}
-
-	const crop = nameGood(plot.crop, 2);
-	if (plot.status === "growing") {
-		return (
-			<>
-				{renderStatus(
-					`${capitalise(crop)} is growing: ${formatTimeLeft(plot.readyAt - now)} left.`,
-				)}
-			</>
-		);
-	}
-
+	const words = added?.index === index ? added : null;
 	return (
-		<>
-			{renderStatus(`${capitalise(crop)} is ready.`)}
-			<Button
-				variant="primary"
-				isDisabled={isReconnecting}
-				onPress={() => {
-					handleAct({ type: "harvest", plot: index });
-				}}
-			>
-				Harvest {crop}
-			</Button>
-		</>
-	);
-}
+		<span
+			className="group relative block"
+			onPointerDown={status === "ready" ? stopAtField : undefined}
+			onPointerDownCapture={(event) => {
+				const farm = readFarm();
+				if (farm === null || status !== "ready" || isReconnecting) return;
 
-interface CropOptionProps {
-	readonly id: string;
-	/** The seed price, in coins. */
-	readonly price: number;
-	readonly farm: FarmState;
-	readonly index: number;
-	readonly isReconnecting: boolean;
-	readonly onAct: (action: Action) => void;
-}
-
-/** One crop to plant: its seed price and Plant button, disabled with the sim's reason. */
-function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptionProps) {
-	const action: Action = { type: "plant", plot: index, crop: id };
-	const tried = checkAction(farm, action);
-	return (
-		<li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
-			<span className="tabular-nums">
-				{capitalise(nameGood(id, 2))}: <Coin size="sm" /> {String(price)} coins
-			</span>
-			{/* A choice among crops, not the one next action, so it isn't barn red (One Red Rule). */}
-			<Button
-				isDisabled={!tried.ok || isReconnecting}
-				onPress={() => {
-					onAct(action);
-				}}
-			>
-				Plant {nameGood(id, 2)}
-			</Button>
-			{!tried.ok && <Reason>{phraseRefusal(tried.refusal)}</Reason>}
-		</li>
+				startSweep(event, { farm, isTarget: isRipe, step: harvest, first: index });
+			}}
+		>
+			{status === "ready" &&
+				cloneElement(trigger as ReactElement<PlotButtonProps>, {
+					onPress: () => {
+						const farm = readFarm();
+						if (farm !== null) harvest(farm, index);
+					},
+					...(shake?.index === index ? { motion: "shake" as const, motionKey: shake.key } : {}),
+				})}
+			{status === "empty" && (
+				<Popover trigger={trigger} title={label} placement="top">
+					{(close) => <CropStrip index={index} onClose={close} />}
+				</Popover>
+			)}
+			{status === "growing" && (
+				<>
+					<Popover trigger={trigger} title={label} placement="top">
+						<GrowingStatus index={index} />
+					</Popover>
+					<TimePill index={index} />
+				</>
+			)}
+			{words !== null && (
+				<span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2">
+					<RisingWords key={words.key}>{words.words}</RisingWords>
+				</span>
+			)}
+		</span>
 	);
 }

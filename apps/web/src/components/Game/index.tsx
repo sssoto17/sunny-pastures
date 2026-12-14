@@ -17,7 +17,7 @@ import { FarmMap, type GoodsFlight, type Lot } from "../map";
 import { NamePrompt } from "../namePrompt";
 import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
-import { PlotPopover } from "../plots";
+import { PlotField } from "../plots";
 
 /** The loading and error states sit in the middle of the tablecloth, before the field is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
@@ -125,27 +125,29 @@ function FarmScreen({ level }: { readonly level: number }) {
 
 	return (
 		<>
-			<FarmMap
-				level={level}
-				canAct={!isReconnecting}
-				onBuy={act}
-				onOpen={handleOpenLot}
-				onCollect={handleCollect}
-				renderLot={(lot, button) => {
-					// The barn and the stall open a dialog through onOpen, not a popover.
-					if (lot.kind === "barn" || lot.kind === "orderStall") return button;
+			<PlotField onHarvest={handleCollect}>
+				{(renderPlot) => (
+					<FarmMap
+						level={level}
+						canAct={!isReconnecting}
+						onBuy={act}
+						onOpen={handleOpenLot}
+						onCollect={handleCollect}
+						renderLot={(lot, button) => {
+							// The barn and the stall open a dialog through onOpen, not a popover.
+							if (lot.kind === "barn" || lot.kind === "orderStall") return button;
 
-					if (lot.kind === "plot") {
-						return <PlotPopover index={lot.index} label={lot.label} trigger={button} />;
-					}
+							if (lot.kind === "plot") return renderPlot(lot.index, lot.label, button);
 
-					if (lot.kind === "pen") {
-						return <PenPopover index={lot.index} label={lot.label} trigger={button} />;
-					}
+							if (lot.kind === "pen") {
+								return <PenPopover index={lot.index} label={lot.label} trigger={button} />;
+							}
 
-					return <FacilityPopover index={lot.index} label={lot.label} trigger={button} />;
-				}}
-			/>
+							return <FacilityPopover index={lot.index} label={lot.label} trigger={button} />;
+						}}
+					/>
+				)}
+			</PlotField>
 			<Hud
 				storageOpen={{ isOpen: isStorageOpen, onOpenChange: setIsStorageOpen }}
 				actions={<OrderBoard open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }} />}

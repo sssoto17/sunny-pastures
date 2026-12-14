@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { Button, Tooltip } from "..";
+import { Button, Tooltip } from "../index";
 
 describe("Tooltip", () => {
 	it("shows its words on keyboard focus and describes its trigger", async () => {

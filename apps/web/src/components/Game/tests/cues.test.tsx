@@ -84,8 +84,8 @@ describe("attention cues", () => {
 		stubMotion(false);
 		await loadAwayFarm();
 
-		const plot = screen.getByRole("button", { name: /^Plot 1: wheat, ready$/ });
-		const cue = plot.parentElement?.querySelector("[data-tone='attention']");
+		const plot = screen.getByRole("button", { name: /^Harvest the wheat on plot 1$/ });
+		const cue = plot.closest("div")?.querySelector("[data-tone='attention']");
 		expect(cue?.textContent).toBe("ready");
 		expect(cue?.hasAttribute("data-pulse")).toBe(true);
 		// A building's and a pen's finished goods wait in a token, with no "N ready" badge (#1054).

@@ -8,10 +8,11 @@ export interface TooltipProps {
 	/** A few words; they describe the trigger for assistive tech too. */
 	readonly children: ReactNode;
 	/**
-	 * Open from outside, as a tap shows it on touch, where there is no hover; left out, hover and
-	 * keyboard focus open it.
+	 * Open from outside, as a tap shows it on touch, where there is no hover; with `onOpenChange`,
+	 * hover and keyboard focus still ask to open it. Left out, they open it on their own.
 	 */
 	readonly isOpen?: boolean;
+	readonly onOpenChange?: (isOpen: boolean) => void;
 }
 
 /** Hover waits this long before the tooltip shows, so a pointer passing over shows nothing. */
@@ -24,9 +25,14 @@ const hoverDelayMs = 400;
  * an Adapter over React Aria's Tooltip, which wires hover, focus and `aria-describedby`. Rejected:
  * the `title` attribute, which touch and keyboards never show.
  */
-export function Tooltip({ trigger, children, isOpen }: TooltipProps) {
+export function Tooltip({ trigger, children, isOpen, onOpenChange }: TooltipProps) {
 	return (
-		<TooltipTrigger delay={hoverDelayMs} closeDelay={0} {...(isOpen ? { isOpen } : {})}>
+		<TooltipTrigger
+			delay={hoverDelayMs}
+			closeDelay={0}
+			{...(isOpen === undefined ? {} : { isOpen })}
+			{...(onOpenChange === undefined ? {} : { onOpenChange })}
+		>
 			{trigger}
 			<AriaTooltip offset={8} className={tooltip()}>
 				{children}
