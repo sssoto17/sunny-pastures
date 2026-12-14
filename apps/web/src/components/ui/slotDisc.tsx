@@ -46,15 +46,15 @@ export function SlotDisc({ label, state, picture = null, progress = 0, onAdd }: 
 
 const slotDisc = tv({
 	slots: {
-		root: "relative grid size-12 shrink-0 place-items-center rounded-full border-2 border-transparent *:relative",
+		root: "relative grid size-12 shrink-0 place-items-center rounded-full border-2 *:relative",
 	},
 	variants: {
 		state: {
 			running: {
-				root: "bg-[conic-gradient(var(--color-success)_var(--ring),var(--color-inset)_0)] before:absolute before:inset-1 before:rounded-full before:bg-card forced-colors:border-[CanvasText]",
+				root: "border-transparent bg-[conic-gradient(var(--color-success)_var(--ring),var(--color-inset)_0)] before:absolute before:inset-1 before:rounded-full before:bg-card forced-colors:border-[CanvasText]",
 			},
-			waiting: { root: "bg-inset *:opacity-55" },
-			done: { root: "bg-card shadow-raised forced-colors:border-[CanvasText]" },
+			waiting: { root: "border-transparent bg-inset *:opacity-55" },
+			done: { root: "border-transparent bg-card shadow-raised forced-colors:border-[CanvasText]" },
 			free: {
 				root: [
 					"cursor-pointer border-dashed border-muted text-muted",
