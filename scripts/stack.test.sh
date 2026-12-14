@@ -152,7 +152,9 @@ expect_eq "part 3 on part 2" "$(pr_field 403 .base.ref)" 7-p2
 expect_eq "title from the body file's first line" "$(pr_field 401 .title)" "feat: two"
 expect_eq "body without the title line" "$(pr_field 401 .body)" "Part of #264."
 expect_eq "stack holds the parts in order" "$(jq -c .prs "$work/gh/stacks/402.json")" "[400,401,403]"
-expect_eq "part 3 knows its position" "$(pr_field 403 .stack.position)" 3
+# #1167: GitHub no longer puts `stack` on a PR; the stacks API alone places part 3.
+expect_eq "no PR carries the dropped stack field" "$(jq -s 'map(select(has("stack"))) | length' "$work"/gh/pulls/*.json)" 0
+expect_eq "part 3 knows its position" "$(PATH="$work/bin:$PATH" node "$(dirname "$script")/../.github/scripts/stack-base-guard.mjs" --stack-of sssoto17/sunny-pastures 403 | jq .position)" 3
 expect_call "api -X POST repos/sssoto17/sunny-pastures/issues/403/labels --silent -f labels[]=review:admin"
 expect_eq "opened by the App" "$(pr_field 400 .user.login) $(pr_field 403 .user.login)" "sunny-factory[bot] sunny-factory[bot]"
 expect_no_call "api -X POST repos/sssoto17/sunny-pastures/stacks/402/add -F pull_requests[]=403 --jq"
