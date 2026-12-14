@@ -635,6 +635,46 @@ function of section 11 for buying; one rule reused by the player's action and th
 - **A top-level `addOns/` module.** Nothing outside facilities has add-ons yet (ADR-0005, section
   1).
 
+### Amended 14 Dec 2026: the add-on switches (#1144)
+
+Decided in #1055 (admin, 14 Dec 2026) and built in #1144; the lane's calls are marked.
+
+- **Content switch.** `addOnSwitches: true` turns the new rules on, from rules version 4
+  (`v4Content`). Versions 1 to 3 don't carry it, so they replay as before (ADR-0006, section 8).
+- **State.** An owned facility gains two optional facts, written only under the switch:
+  `enabled: { loop, collector }`, whether each bought add-on is on (absent: every bought add-on is
+  on), and `loopRecipe`, the recipe the Loop loops once picked (absent: `lastRecipe`). Absent rather
+  than defaulted, so a farm under versions 1 to 3 keeps its shape and its hash, as `siloCapacity`
+  does (#866).
+- **Actions.** `setAddOn { facility, addOn, on }` switches a bought add-on;
+  `setLoop { facility, recipe }` picks the Loop's recipe, and needs the Loop on (refusal `off`).
+  With the Loop on, a hand `startJob` is a pick. Buying an add-on switches it on, and a Loop starts
+  looping the recipe started last.
+- **The pick.** Jobs queued but not started (a running job behind another running job) leave and
+  their inputs go back to storage, refused as a whole if they don't fit; the running job and the
+  done ones stay; the Loop then fills the free slots with the picked recipe behind the running job,
+  at the action's time, as any restart (section 16).
+- **Off.** A Loop that is off starts nothing; an Auto Collect that is off moves nothing, so its
+  facility's jobs finish through `finishJob` and their goods wait, as without it.
+- **The loop counts (the lane's call).** The view adds back what unstarted jobs of the looped recipe
+  hold while another recipe runs; the sim still takes inputs when a job is queued.
+- **Migration.** Version 4's `upgrade` (`switchAddOnsOn`) writes `enabled` from the bought add-ons,
+  which were always on, and `loopRecipe` from `lastRecipe` where a Loop is bought, so a saved farm
+  keeps what it did. It declares `facilities` as changed.
+- **Name.** Players read "Auto Collect" (`GLOSSARY.md`); the id stays `collector`.
+
+**Patterns:** feature switch in content (ADR-0006, section 8); store facts, optional until written
+(section 5).
+
+**Rejected:**
+
+- **The Loop takes inputs only when a job starts.** It would keep the loop counts in the sim, but
+  changes when every Loop job takes its inputs, a larger rule change with the same view.
+- **Editing version 3 in place.** It may already be released (ADR-0006, amended 6 Dec 2026), and the
+  build can't run the staging query; a new version is the change that can't rewrite a farm's past.
+- **Removing jobs and refunding what fits.** A part refund would lose goods without a word; a
+  refusal says what is short ("Full!").
+
 ## 17. The content check (#89)
 
 Decided by #89's lane on 12 Nov, under the admin's brief; the admin reviews it in #89's PRs

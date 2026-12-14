@@ -57,8 +57,8 @@ describe("the add-on switches", () => {
 			enabled: { loop: false, collector: true },
 			loopRecipe: "chickenFeed",
 		});
-		const setLoop = (on: boolean) =>
-			({ type: "setAddOn", facility: feedMill, addOn: "loop", on }) as const;
+		const setLoop = (isSwitchedOn: boolean) =>
+			({ type: "setAddOn", facility: feedMill, addOn: "loop", on: isSwitchedOn }) as const;
 		const off = sim.advance(farmWith(mill, null, { wheat: 8 }), 1_000);
 
 		expect(off.facilities[feedMill]?.jobs).toEqual([]);

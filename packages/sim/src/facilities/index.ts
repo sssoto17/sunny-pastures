@@ -211,12 +211,7 @@ function buyFacility(farm: FarmState, index: number, rules: FacilityRules): Atte
  * purchase rule (spec decision 1, MUST-06.2). Its jobs keep their stored finish times: only jobs
  * started after it take the new tier's time and slots (MUST-03.3, 06.7; ADR-0006, section 7).
  */
-function buyTier(
-	farm: FarmState,
-	index: number,
-	tier: number,
-	rules: FacilityRules,
-): Attempt {
+function buyTier(farm: FarmState, index: number, tier: number, rules: FacilityRules): Attempt {
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
 	if ("refusal" in found) return found;
 
@@ -262,12 +257,7 @@ function buyTier(
  * (MUST-03.3; ADR-0006, section 7), so a tier bought later never moves it (MUST-06.7). The recipe
  * becomes the facility's last, which its Loop starts again (MUST-06.5).
  */
-function startJob(
-	farm: FarmState,
-	index: number,
-	recipeId: string,
-	rules: FacilityRules,
-): Attempt {
+function startJob(farm: FarmState, index: number, recipeId: string, rules: FacilityRules): Attempt {
 	const found = findOwned(farm.facilities, rules.facilities, index, describeNoFacility);
 	if ("refusal" in found) return found;
 
@@ -333,12 +323,7 @@ function collect(farm: FarmState, index: number, rules: FacilityRules): Attempt 
  * once. It works from the next automated step on: work already running keeps its finish time
  * (MUST-06.7).
  */
-function buyAddOn(
-	farm: FarmState,
-	index: number,
-	addOn: AddOn,
-	rules: FacilityRules,
-): Attempt {
+function buyAddOn(farm: FarmState, index: number, addOn: AddOn, rules: FacilityRules): Attempt {
 	const found = findAddOn(farm, index, addOn, rules);
 	if ("refusal" in found) return found;
 
@@ -396,12 +381,7 @@ function setAddOn(
  * started leave and give their inputs back, refused if they don't fit; the running job finishes,
  * and the Loop starts the picked recipe behind it.
  */
-function setLoop(
-	farm: FarmState,
-	index: number,
-	recipeId: string,
-	rules: FacilityRules,
-): Attempt {
+function setLoop(farm: FarmState, index: number, recipeId: string, rules: FacilityRules): Attempt {
 	if (!rules.switches) {
 		return refuse("The Loop's recipe can't be picked in this rules version.", { kind: "unknown" });
 	}

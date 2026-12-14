@@ -683,11 +683,19 @@ export const v3Content = {
 } as const satisfies Content;
 
 /**
+ * Rules version 4's content (#1144): version 3's with the add-on switches on, so each bought add-on
+ * switches on and off and the Loop loops the recipe the player picks (ADR-0006, section 8: a
+ * behaviour change ships as a new version whose content switches it on). Open: tunings land here
+ * until it is released.
+ */
+export const v4Content = { ...v3Content, addOnSwitches: true } as const satisfies Content;
+
+/**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 3;
+export const currentRulesVersion = 4;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v3Content;
+export const currentContent = v4Content;
