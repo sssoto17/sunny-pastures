@@ -69,6 +69,8 @@ describe("the store gate (B100 with the slice's rules)", () => {
 				newFarm: () => rules.newFarm(script.farmId),
 				replay: (_playerId, snapshot, rows) => rules.replay(script.farmId, snapshot, rows),
 				rulesVersion: rules.rulesVersion,
+				// The script's steps are 5 s or more apart, so the config's limit never applies (T7).
+				actionsPerSecond: 10,
 			});
 			const afterGap = findGap(script.steps);
 			expect(afterGap, "the step after the 8-hour gap").toBeGreaterThan(0);

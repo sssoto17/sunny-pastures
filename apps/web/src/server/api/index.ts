@@ -56,7 +56,13 @@ export function connectFromEnv(env: Env): Connector {
 		const config = readConfig(env);
 		// postgres.js connects on the first query, so building the client touches no network (#372).
 		const db = createDb(config);
-		const store = createStore({ db, newFarm, replay, rulesVersion });
+		const store = createStore({
+			db,
+			newFarm,
+			replay,
+			rulesVersion,
+			actionsPerSecond: config.actionsPerSecond,
+		});
 		// One Supabase client and one JWKS cache per process (#332 decision 4).
 		const { readPlayer } = createAuth(config);
 		// The same client: a metrics write is a single insert, never in a farm's transaction (#966).

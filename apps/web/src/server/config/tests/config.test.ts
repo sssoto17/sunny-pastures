@@ -12,7 +12,31 @@ describe("readConfig", () => {
 			supabaseUrl: "http://supabase.test",
 			supabasePublishableKey: "publishable-key-for-tests",
 			metricsEnabled: false,
+			actionsPerSecond: 10,
 		});
+	});
+
+	describe("the per-farm rate limit (T7, #871)", () => {
+		it("is 10 actions per second when RATE_LIMIT_ACTIONS_PER_SECOND is unset or empty", () => {
+			const base = makeEnv("postgresql://db.test/farm");
+
+			expect(readConfig(base).actionsPerSecond).toBe(10);
+			expect(readConfig(makeEnvWithLimit("")).actionsPerSecond).toBe(10);
+		});
+
+		it.each([
+			["1", 1],
+			["11", 11],
+		])("reads RATE_LIMIT_ACTIONS_PER_SECOND=%j as %i", (value, limit) => {
+			expect(readConfig(makeEnvWithLimit(value)).actionsPerSecond).toBe(limit);
+		});
+
+		it.each([["0"], ["-1"], ["10.5"], ["1e3"], [" 10"], ["ten"], ["9007199254740993"]])(
+			"refuses RATE_LIMIT_ACTIONS_PER_SECOND=%j with a config error that names it",
+			(value) => {
+				expect(() => readConfig(makeEnvWithLimit(value))).toThrow(/RATE_LIMIT_ACTIONS_PER_SECOND/);
+			},
+		);
 	});
 
 	it.each([
@@ -57,3 +81,7 @@ describe("readConfig", () => {
 		expect(() => readConfig(env)).not.toThrow(/secret-ish/);
 	});
 });
+
+function makeEnvWithLimit(value: string) {
+	return { ...makeEnv("postgresql://db.test/farm"), ["RATE_LIMIT_ACTIONS_PER_SECOND"]: value };
+}

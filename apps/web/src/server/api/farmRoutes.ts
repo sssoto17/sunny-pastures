@@ -42,7 +42,10 @@ export interface Connection {
 export interface FarmRoutes {
 	/** `GET /api/farm`: 200 `{ farm }`. Never writes (MUST-11.5). */
 	getFarm(request: Request): Promise<Response>;
-	/** `POST /api/farm/actions`: 200 `{ answer, farm }`, or 422 with the sim's reason. */
+	/**
+	 * `POST /api/farm/actions`: 200 `{ answer, farm }`, 422 with the sim's reason, or 429 over the
+	 * per-farm rate limit (T7).
+	 */
 	postAction(request: Request): Promise<Response>;
 }
 
@@ -88,6 +91,8 @@ export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 						return { ok: true, body: { answer: result.answer, farm: result.farm } };
 					case "refused":
 						return { ok: false, problem: { error: "refused", reason: result.reason } };
+					case "rateLimited":
+						return { ok: false, problem: { error: "rate_limited" } };
 					case "busy":
 						return answerBusy(deps, result);
 				}

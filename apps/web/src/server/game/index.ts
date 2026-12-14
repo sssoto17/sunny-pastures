@@ -45,11 +45,14 @@ export interface SubmitRequest {
 /**
  * What `submitAction` did. `answered`: the action is in the log, now or by an earlier request with
  * the same key; `answer` is the stored one (ADR-0001). `refused`: the rules refused it, nothing was
- * written, and `reason` is the sim's sentence word for word (422, MUST-12.3).
+ * written, and `reason` is the sim's sentence word for word (422, MUST-12.3). `rateLimited`: the
+ * farm already has the most actions a second allows, nothing was written, and the client retries
+ * with the same key (429, T7; #871).
  */
 export type SubmitResult =
 	| { readonly kind: "answered"; readonly answer: Answer; readonly farm: FarmEnvelope }
 	| { readonly kind: "refused"; readonly reason: string }
+	| { readonly kind: "rateLimited" }
 	| Busy;
 
 /** What `loadFarm` found. */
@@ -134,6 +137,9 @@ export async function submitAction(
 
 		// A request with the same key committed between `processed` and this commit.
 		if (outcome.kind === "duplicate") return await answerResend(deps, playerId, outcome.answer);
+
+		// Not retried here: a retry within the second would count against the same farm (T7).
+		if (outcome.kind === "rateLimited") return outcome;
 
 		// `conflict`: another action took the seq and nothing was written, so load it and run again.
 	}

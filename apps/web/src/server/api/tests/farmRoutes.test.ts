@@ -282,6 +282,26 @@ describe("POST /api/farm/actions (postAction)", () => {
 		expect(logged).toEqual([]);
 	});
 
+	it("answers 429 rate_limited with Retry-After over the per-farm rate limit, and writes nothing (T7)", async () => {
+		const { routes, store, logged } = setUp({ actionsPerSecond: 1 });
+		const first = await routes.postAction(buildPostRequest({ action: plantWheat, expectedSeq: 0 }));
+		expect(first.status).toBe(200);
+
+		const response = await routes.postAction(
+			buildPostRequest({ action: { ...plantWheat, plot: 1 }, expectedSeq: 1 }),
+		);
+
+		expect(response.status).toBe(429);
+		expect(response.headers.get("Retry-After")).toBe("1");
+		expect(await response.json()).toEqual({
+			error: "rate_limited",
+			message: "Too many requests. Wait a moment, then try again.",
+		});
+		expectContractHeaders(response, ["load", "sim", "commit", "total"]);
+		expect(store.commit).toHaveBeenCalledTimes(2);
+		expect(logged).toEqual([]);
+	});
+
 	it("answers 503 busy and logs the cause when the store throws", async () => {
 		const error = new Error("Store error: connection lost.");
 		const { routes, store, logged } = setUp();
@@ -328,6 +348,7 @@ interface SetUpOptions {
 	readonly readPlayer?: Connection["readPlayer"];
 	/** The in-memory store's script: entry i makes the i-th commit that would write a conflict. */
 	readonly conflicts?: readonly boolean[];
+	readonly actionsPerSecond?: number;
 	readonly rules?: FarmRouteDeps["rules"];
 	readonly connect?: FarmRouteDeps["connect"];
 	readonly metrics?: MemoryMetrics | null;
@@ -350,6 +371,7 @@ function setUp(options: SetUpOptions = {}): {
 		newFarm: rules.newFarm,
 		replay: rules.replay,
 		conflicts: options.conflicts ?? [],
+		actionsPerSecond: options.actionsPerSecond ?? 10,
 	});
 	for (const method of ["load", "processed", "commit"] as const) vi.spyOn(store, method);
 	const readPlayer = options.readPlayer ?? (() => Promise.resolve(player));

@@ -108,8 +108,11 @@ export function buildErrorResponse(problem: Problem, meta: ResponseMeta): Respon
 		status: statuses[problem.error],
 		headers: buildHeaders(meta),
 	});
-	// MUST-13.3: still conflicting after 3 retries; the client resends with the same key.
-	if (problem.error === "busy") response.headers.set("Retry-After", "1");
+	// MUST-13.3: still conflicting after 3 retries; the client resends with the same key. T7: the
+	// rate limit counts one second's actions, so a second later the farm has room again (#871).
+	if (problem.error === "busy" || problem.error === "rate_limited") {
+		response.headers.set("Retry-After", "1");
+	}
 	return response;
 }
 

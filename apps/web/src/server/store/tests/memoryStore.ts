@@ -2,16 +2,21 @@ import type { Action, FarmState } from "@sunny-pastures/sim";
 
 import type { Answer } from "@/contract";
 
-import { checkForward } from "../index";
+import { checkForward, rateWindowMs } from "../index";
 import type { CommitResult, FarmRecord, GameStore, StoreDeps } from "../index";
 
 /**
  * What the in-memory store is built from: the rules' `newFarm`, `replay` and `rulesVersion`, as
  * B100 takes them, the farms it keeps, and an optional script of injected conflicts.
  */
-export interface MemoryStoreDeps extends Omit<StoreDeps, "db" | "rulesVersion"> {
+export interface MemoryStoreDeps extends Omit<
+	StoreDeps,
+	"db" | "rulesVersion" | "actionsPerSecond"
+> {
 	/** Stamped on every row and snapshot it writes; 1, the game's one version, by default. */
 	readonly rulesVersion?: number;
+	/** The per-farm rate limit (T7); 10, the config's default, by default. */
+	readonly actionsPerSecond?: number;
 	/**
 	 * The farms it reads and writes; a new set by default. Hand two stores the same `MemoryFarms`
 	 * to share them, as two deploys at different rules versions share B100's tables (ADR-0006).
@@ -20,8 +25,8 @@ export interface MemoryStoreDeps extends Omit<StoreDeps, "db" | "rulesVersion"> 
 	/**
 	 * Entry i scripts the i-th commit that would write, counted across the store's farms: `true`
 	 * makes it a `conflict` that writes nothing, as if another commit had just taken the seq
-	 * (`[true, true]`: conflict twice, then commit). A duplicate key or a refused `expectedSeq`
-	 * doesn't use up an entry, and commits past the end of the script aren't touched.
+	 * (`[true, true]`: conflict twice, then commit). A duplicate key, a refused `expectedSeq` or a
+	 * rate-limited commit doesn't use up an entry, and commits past the end of the script aren't touched.
 	 */
 	readonly conflicts?: readonly boolean[];
 }
@@ -39,6 +44,7 @@ export function createMemoryStore({
 	newFarm,
 	replay,
 	rulesVersion = 1,
+	actionsPerSecond = 10,
 	farms = createMemoryFarms(),
 	conflicts = [],
 }: MemoryStoreDeps): GameStore {
@@ -108,6 +114,13 @@ export function createMemoryStore({
 			checkForward(latest, rulesVersion);
 			const answer = findAnswer(farm, entry.idempotencyKey);
 			if (answer !== null) return { kind: "duplicate", answer };
+
+			// B100's order: the rate limit counts the rows up to expectedSeq, before the seq guard.
+			if (expectedSeq > 0 && latest === null) return { kind: "conflict" };
+
+			if (isOverRate(farm.rows.slice(0, expectedSeq), entry.at, actionsPerSecond)) {
+				return { kind: "rateLimited" };
+			}
 
 			if (farm.rows.length !== expectedSeq) return { kind: "conflict" };
 
@@ -180,6 +193,11 @@ function findNewest(snapshots: readonly MemorySnapshot[]): MemorySnapshot | null
 				: newest,
 		null,
 	);
+}
+
+/** B100's rate check (T7): `limit` rows already in the second up to `at`, among the last `limit`. */
+function isOverRate(rows: readonly MemoryRow[], at: number, limit: number): boolean {
+	return rows.slice(-limit).filter((row) => row.at > at - rateWindowMs).length >= limit;
 }
 
 /** B100's snapshot interval (ADR-0001), which the contract's seq-100 case pins. */
