@@ -7,6 +7,8 @@ import { iconButton } from "./button";
 export interface ModalHeaderProps {
 	/** The overlay's title: its heading and its accessible name. */
 	readonly title: string;
+	/** False for an overlay the player must answer, which has no × (#872). @default true */
+	readonly canClose?: boolean;
 }
 
 /**
@@ -17,20 +19,22 @@ export interface ModalHeaderProps {
  * dialog and the button closes it. Pattern: a private part the frames compose, not exported from the
  * facade; rejected: a `header` prop on each frame, which would let the four drift apart again.
  */
-export function ModalHeader({ title }: ModalHeaderProps) {
+export function ModalHeader({ title, canClose = true }: ModalHeaderProps) {
 	const styles = modalHeader();
 	return (
 		<div className={styles.root()}>
 			<Heading slot="title" level={3} className={styles.heading()}>
 				{title}
 			</Heading>
-			<AriaButton
-				slot="close"
-				aria-label={`Close ${title}`}
-				className={iconButton({ variant: "quiet", size: "md" })}
-			>
-				<X size={20} aria-hidden="true" />
-			</AriaButton>
+			{canClose && (
+				<AriaButton
+					slot="close"
+					aria-label={`Close ${title}`}
+					className={iconButton({ variant: "quiet", size: "md" })}
+				>
+					<X size={20} aria-hidden="true" />
+				</AriaButton>
+			)}
 		</div>
 	);
 }

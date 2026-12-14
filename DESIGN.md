@@ -320,7 +320,9 @@ follows its pill.
 - **Popover:** linen, 22 px corners, float shadow, with an arrow toward its trigger 12 px away,
   under the header. It fades in, and slides 4 px only when motion is allowed.
 - **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim,
-  under the header. It fades in, and scales up from 95% only when motion is allowed.
+  under the header. It fades in, and scales up from 95% only when motion is allowed. A question the
+  game waits on (the first visit's name, #872) can't be dismissed: the header drops its ×, and
+  neither Escape nor the scrim closes it.
 - **Toast:** a raised linen card at the bottom centre, with a quiet close button; up to three stack.
   `showToast(message, { tone })` takes one of three tones, `neutral` by default (#847). Each pairs
   its colour with a leading 20 px icon and the message's words (The Never Colour Alone Rule); the
@@ -364,6 +366,12 @@ The one picture of money (#1051): a gold coin with a stamped rim and a sprig, dr
 colours. Every price and reward shows it beside its number (16 px in text and on the sale badge, 28
 px beside a reward, 48 px on the coin meter), and the words carry the value; Lucide's `Coins` is not
 used.
+
+### TextField
+
+One line of text (#872): a bold 14 px label above an oatmeal field, 44 px tall like an `md` button,
+with 12 px corners and the buttons' focus ring. A 1 px `muted` border outlines it (the oatmeal fill
+alone is under 3:1 on linen, and `edge` is decorative), turning `CanvasText` in forced colours.
 
 ### Reason
 
