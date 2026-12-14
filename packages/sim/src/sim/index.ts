@@ -38,7 +38,7 @@ import { prepareProgressRules } from "../progress/index.js";
 import { streamSeed } from "../random/index.js";
 import { refuse } from "../state/index.js";
 import type { Action, ApplyResult, Attempt, FarmState } from "../state/index.js";
-import { prepareStorageRules } from "../storage/index.js";
+import { prepareStorageRules, upgradeStorage } from "../storage/index.js";
 
 /** The simulation for one content. Pure: time arrives as an argument (ADR-0003, "The interface"). */
 export interface Sim {
@@ -154,6 +154,8 @@ export function createSim(content: Content): Sim {
 				return buyAddOn(farm, action.facility, action.addOn, facilityRules);
 			case "buyTier":
 				return buyTier(farm, action.facility, action.tier, facilityRules);
+			case "upgradeStorage":
+				return upgradeStorage(farm, action.store, storage, progress);
 			case "deliver":
 				return deliver(farm, action.slot, orderRules);
 			case "discard":

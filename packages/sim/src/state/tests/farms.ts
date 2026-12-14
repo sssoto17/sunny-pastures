@@ -98,7 +98,7 @@ const giftGoods = fc.array(
 /**
  * Plant, harvest, buy, start jobs, buy tiers, collect and buy add-ons, on plots and facilities in
  * and out of range, mostly wheat, sometimes a crop not in content; buy, feed, collect from and
- * upgrade pens in and out of range (#862); deliver and discard orders in slots in and out of range;
+ * upgrade pens in and out of range (#862); upgrade either store (#866); deliver and discard orders in slots in and out of range;
  * send and claim gifts. A generated buy rarely names the next plot, so it mostly reaches the
  * refusals.
  */
@@ -127,6 +127,10 @@ const action: fc.Arbitrary<Action> = fc.oneof(
 	fc.record({ type: fc.constant("collectProducts" as const), pen: penIndex }),
 	fc.record({ type: fc.constant("upgradeTrough" as const), pen: penIndex }),
 	fc.record({ type: fc.constant("addAnimal" as const), pen: penIndex }),
+	fc.record({
+		type: fc.constant("upgradeStorage" as const),
+		store: fc.constantFrom("silo", "barn"),
+	}),
 	fc.record({ type: fc.constant("deliver" as const), slot: slotIndex }),
 	fc.record({ type: fc.constant("discard" as const), slot: slotIndex }),
 	fc.record({ type: fc.constant("sendGift" as const), goods: giftGoods }),
@@ -282,6 +286,7 @@ const keepChickens = fc
 		{ action: { type: "collectProducts", pen: 0 }, delay: 0 },
 		{ action: { type: "upgradeTrough", pen: 0 }, delay: 0 },
 		{ action: { type: "addAnimal", pen: 0 }, delay: 0 },
+		{ action: { type: "upgradeStorage", store: "barn" }, delay: 0 },
 		...repeat({ type: "feed", pen: 0 }, 4),
 		{ action: { type: "collectProducts", pen: 0 }, delay: Math.abs(third) },
 	]);
