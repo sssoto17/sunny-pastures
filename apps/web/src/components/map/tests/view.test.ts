@@ -62,6 +62,21 @@ describe("frameRect", () => {
 	});
 });
 
+describe("the first view (#1080)", () => {
+	it("frames the starting lots at 0.7 of the visible part's tighter side", () => {
+		expect(startingFill).toBe(0.7);
+	});
+
+	it("puts the starting lots' footprints' centre in the middle of the visible part", () => {
+		// The footprints span x -256..256 and y 0..259, so their centre is (0, 129.5).
+		const view = frameRect(findStartingFrame(), visible, startingFill);
+		const middle = middleOf(visible);
+
+		expect(view.x).toBeCloseTo(middle.x);
+		expect(view.y + 129.5 * view.scale).toBeCloseTo(middle.y);
+	});
+});
+
 describe("bringIntoView", () => {
 	it("leaves the view alone when the point is already inside the visible part", () => {
 		const view = { x: 0, y: 0, scale: 1 };

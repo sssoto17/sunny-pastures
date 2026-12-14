@@ -23,10 +23,11 @@ export const zoomStep = 1.25;
 export const panStep = 60;
 /**
  * How much of the visible part's tighter side the starting lots fill in the first view (#1039):
- * most of a desktop screen. On a phone held upright the world's own fit (`clampView`) sets the
- * floor, which keeps the lots across the screen's width.
+ * a little over half a desktop screen, after the admin's check on staging (#1080). On a phone held
+ * upright the world's own fit (`clampView`) sets the floor, which keeps the lots across the
+ * screen's width.
  */
-export const startingFill = 0.85;
+export const startingFill = 0.7;
 /** How far a pointer travels before a press becomes a drag, in px. */
 export const dragThreshold = 4;
 

@@ -197,18 +197,20 @@ const artHeadroom = tileSize.width / 2;
 
 /**
  * The box the first view frames (#1039): around the starting lots' footprints, with `artHeadroom`
- * above them, since a building's art stands taller than its footprint (the barn's
- * roof) and its exact height is only known once the art loads.
+ * above them, since a building's art stands taller than its footprint (the barn's roof) and its
+ * exact height is only known once the art loads. As much again below keeps the box centred on the
+ * footprints, so the headroom counts in the zoom without moving the view up (#1080).
  */
 export function findStartingFrame(): Rect {
 	const boxes = lots.filter((lot) => startingKinds.has(lot.kind)).map(findFootprintBox);
 	const left = Math.min(...boxes.map((b) => b.x));
 	const top = Math.min(...boxes.map((b) => b.y)) - artHeadroom;
+	const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + artHeadroom;
 	return {
 		x: left,
 		y: top,
 		width: Math.max(...boxes.map((b) => b.x + b.width)) - left,
-		height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
+		height: bottom - top,
 	};
 }
 
