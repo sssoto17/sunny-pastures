@@ -320,6 +320,11 @@ follows its pill.
   touch. A frame never draws its own title.
 - **Popover:** linen, 22 px corners, float shadow, with an arrow toward its trigger 12 px away,
   under the header. It fades in, and slides 4 px only when motion is allowed.
+- **Tooltip (#1091):** a few words on a light card above its trigger, 8 px away: linen, ink text, 12
+  px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
+  lighter than a popover. Hover (after 400 ms) or keyboard focus opens it; on touch its owner opens
+  it on a tap for about 2 s. It only adds words to something that already works, such as a locked
+  crop's "Reach Level 4 to unlock".
 - **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim,
   under the header. It fades in, and scales up from 95% only when motion is allowed. A question the
   game waits on (the first visit's name, #872) can't be dismissed: the header drops its ×, and
