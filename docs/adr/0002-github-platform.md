@@ -302,10 +302,11 @@ and the JSON are in A8.
 The bundle ratchet has no row in that table yet; it reports as `preview / bundle`.
 `guard / pr-title`, `guard / protected-paths` and `guard / no-prototype` are this ADR's own. The
 CI/CD step builds the checks (#40, #42). (Amended 19 Nov: `guard / protected-paths` is built as
-`guard / acceptance`, which fails a `[bot]`-authored PR that touches `tests/acceptance/**`;
-[ADR-0007](0007-apps-web-and-game-api.md), section 6.) (Amended 22 Nov, #308: `guard / floor` reads
-this table's first column as the list of required checks, so every check in ruleset `main checks`
-has a row here, `guard / code-owned` and `guard / acceptance` included; ADR-0004 has the note.)
+`guard / acceptance`, which fails a `[bot]`-authored PR that touches `tests/acceptance/**`, unless
+each commit there is the admin's (#1085); [ADR-0007](0007-apps-web-and-game-api.md), section 6.)
+(Amended 22 Nov, #308: `guard / floor` reads this table's first column as the list of required
+checks, so every check in ruleset `main checks` has a row here, `guard / code-owned` and
+`guard / acceptance` included; ADR-0004 has the note.)
 
 <!-- prettier-ignore -->
 | Check | Covers |
@@ -2253,16 +2254,20 @@ block for the release PR only.
 - **The rule.** A `[bot]`-authored PR whose file list touches `tests/acceptance/**` passes when
   every commit in the PR that touches the folder has the admin as both author and committer; one by
   the bot, a lane or anyone else fails it. "The admin" is the GitHub user REST maps the commit's
-  author and committer to (`author.login`, `committer.login`, a `User`), compared with `ADMIN`, the
-  one copy in `.github/scripts/diff.mjs` that `guard / code-owned` also reads; the free-text git
-  name is never read, and a commit that maps to no GitHub user on either side fails. MUST-15.2's
-  contract is unchanged: only the admin authors a change to the acceptance tests.
+  author and committer to (`author.login`, `committer.login`, a `User`), checked by `isAdmin`
+  against `ADMIN`, the one copy, both in `.github/scripts/diff.mjs`, which `guard / code-owned` also
+  uses for the sign-off; the free-text git name is never read, and a commit that maps to no GitHub
+  user on either side fails. MUST-15.2's contract is unchanged: only the admin authors a change to
+  the acceptance tests.
 - **How it reads.** Only a bot PR that touches the folder costs more requests: the PR's commits
   (`GET pulls/{n}/commits`, paged 100 at a time, at most 250, so a PR with more exits 2), then, for
   each commit that isn't wholly the admin's, its files (`GET commits/{sha}`, paged 100 at a time; a
-  list of 3000, REST's most, exits 2). A merge's files are REST's diff from its first parent, so a
-  lane's merge that brings a change under the folder in fails, the safe reading. The workflow, its
-  token and its read-only scopes are unchanged; the release PR and the admin's PRs still pass
+  list of 3000, REST's most, exits 2). A merge's files are REST's diff from its first parent
+  (checked on #946's merge 43fe3739: 13 files, as a compare from its first parent lists, not 18 from
+  its second), so a lane's merge that brings a change under the folder in fails, the safe reading.
+  The cost: a lane that merges `main` into such a PR after `main` gained an acceptance change fails
+  it again, and the admin merges `main` in (or rebases) as their own commit instead. The workflow,
+  its token and its read-only scopes are unchanged; the release PR and the admin's PRs still pass
   without these requests.
 - **Pattern: an allowlist of verified identities per change unit** (a guard clause per commit). The
   PR-author rule stays the coarse filter; the commit check only narrows what a bot PR may carry.

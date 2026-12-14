@@ -663,9 +663,10 @@ sim type-only (#383).
 - **A bot PR may carry the admin's commits** (#1085; ADR-0002, area 2, "Admin-authored pins on a bot
   PR"). It passes when every commit in it that touches the folder has the admin, as GitHub maps the
   commit's author and committer, on both sides, so a rules version's pin no longer needs the admin
-  to reopen the bot's PR. The guarantee is unchanged: the factory can't author a change to the
-  acceptance tests. Its limit (an unsigned commit can name any email) is covered as the limit below
-  is, by `guard / code-owned`.
+  to reopen the bot's PR. The rule is unchanged, only the admin authors a change to the acceptance
+  tests, but `guard / acceptance` no longer holds it alone: an unsigned commit can name any email,
+  so a lane that writes the admin's passes this check, and the guarantee then rests on the admin's
+  sign-off in `guard / code-owned` (the folder is code-owned), as the limit below does.
 - **The release PR passes** (#989; ADR-0002, "Release gate", decision 7.2). The bot opens it, base
   `release` and head this repository's `main`, and its range is only PRs that already merged into
   `main`, each judged by this guard on its own PR. Both the event and GitHub's current answer must

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { checkAcceptance, inAcceptance, isBot, isReleasePr } from "../acceptance-guard.mjs";
+import { isAdmin } from "../diff.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../acceptance-guard.mjs", import.meta.url));
 const FACTORY = { login: "sunny-factory[bot]", type: "Bot" };
@@ -16,10 +17,10 @@ const TEST = "tests/acceptance/a.test.ts";
 const LANE = { login: "claude", type: "User" };
 const WEB_FLOW = { login: "web-flow", type: "User" };
 
-// A commit as REST gives it: `author` and `committer` are the GitHub users its emails map to (null
-// when none does), and `files` what it changes, each a name or an entry as REST lists it.
 // A commit as the PR's commit list gives it: no files.
 const listedAs = ({ sha, author, committer }) => ({ sha, author, committer });
+// A commit as REST gives it: `author` and `committer` are the GitHub users its emails map to (null
+// when none does), and `files` what it changes, each a name or an entry as REST lists it.
 const commit = (sha, author, committer = author, files = []) => ({
 	sha,
 	author,
@@ -75,6 +76,23 @@ describe("isBot", () => {
 		["a login that only contains bot", { login: "robot-bot", type: "User" }],
 		["a login with [bot] inside it", { login: "a[bot]b", type: "User" }],
 	])("doesn't count %s as a bot", (_, user) => expect(isBot(user)).toBe(false));
+});
+
+// #1085: the admin is a GitHub user, by login in any case and `User` type, never a git name.
+describe("isAdmin", () => {
+	it.each([
+		["the admin", ADMIN],
+		["the admin's login in another case", { login: "SSSoto17", type: "User" }],
+	])("is true for %s", (_, user) => expect(isAdmin(user)).toBe(true));
+
+	it.each([
+		["no user", null],
+		["a bot with the admin's login", { login: "sssoto17", type: "Bot" }],
+		["a login that only starts with the admin's", { login: "sssoto17x", type: "User" }],
+		["the lane's user", LANE],
+		["GitHub's web-UI committer", WEB_FLOW],
+		["a user with no type", { login: "sssoto17" }],
+	])("is false for %s", (_, user) => expect(isAdmin(user)).toBe(false));
 });
 
 describe("inAcceptance", () => {
@@ -192,7 +210,7 @@ describe("checkAcceptance", () => {
 	// #1085: a bot PR passes when every commit that touches the folder is the admin's, as author
 	// and as committer, by the GitHub user each maps to.
 	describe("admin-authored commits on a bot PR (#1085)", () => {
-		const PIN = [
+		const PINS = [
 			"tests/acceptance/actions.test.ts",
 			"tests/acceptance/farm.test.ts",
 			"tests/acceptance/harness/index.ts",
@@ -216,14 +234,14 @@ describe("checkAcceptance", () => {
 				"d2a36c7a",
 				"61a82aef",
 			].map((sha) => commit(sha, LANE, LANE, [SIM])),
-			commit("0f1f2532", ADMIN, ADMIN, PIN),
+			commit("0f1f2532", ADMIN, ADMIN, PINS),
 		];
-		const pr = (commits) => github([SIM, ...PIN], 4, INTO_MAIN, commits);
+		const pr = (commits) => github([SIM, ...PINS], 4, INTO_MAIN, commits);
 
 		it("passes #946 at 0f1f253, whose only commit there is the admin's pin", async () => {
 			const gh = pr(PR_946);
 			const r = await checkAcceptance(event(), gh.deps);
-			expect(r).toMatchObject({ ok: true, touched: PIN, offenders: [] });
+			expect(r).toMatchObject({ ok: true, touched: PINS, offenders: [] });
 			expect(r.message).toContain("sssoto17");
 			// The admin's commit needs no file list: it passes whatever it changes.
 			expect(gh.calls).not.toContain("commit 0f1f2532");
@@ -234,7 +252,7 @@ describe("checkAcceptance", () => {
 			const r = await checkAcceptance(event(), pr([...PR_946, top]).deps);
 			expect(r).toMatchObject({
 				ok: false,
-				touched: PIN,
+				touched: PINS,
 				offenders: [{ sha: "b0710000", author: "claude", committer: "claude" }],
 			});
 			expect(r.message).toContain("b0710000");
@@ -242,7 +260,7 @@ describe("checkAcceptance", () => {
 
 		it("fails #946 with the factory's own commit on top of the pin", async () => {
 			const top = commit("b0710001", FACTORY, FACTORY, [
-				{ filename: "a.ts", previous_filename: PIN[0] },
+				{ filename: "a.ts", previous_filename: PINS[0] },
 			]);
 			const r = await checkAcceptance(event(), pr([...PR_946, top]).deps);
 			expect(r.offenders).toEqual([
@@ -285,14 +303,15 @@ describe("checkAcceptance", () => {
 
 		it("takes the admin's login in any case, as GitHub does", async () => {
 			const admin = { login: "SSSoto17", type: "User" };
-			const r = await checkAcceptance(event(), pr([commit("c5", admin, admin, PIN)]).deps);
+			const r = await checkAcceptance(event(), pr([commit("c5", admin, admin, PINS)]).deps);
 			expect(r.ok).toBe(true);
 		});
 
-		// A merge's files are REST's diff from its first parent: a lane merge that brings a path
-		// under the folder in fails, the safe reading.
-		it("fails a lane merge whose diff from its first parent touches the folder", async () => {
-			const merge = commit("m1", LANE, LANE, [PIN[1]]);
+		// REST gives a merge's files as its diff from its first parent (checked on #946's 43fe3739,
+		// 14 Dec 2026: 13 files, as compare from its first parent lists, not 18 from its second), so
+		// a lane merge that brings a path under the folder in is a lane commit touching it, and fails.
+		it("fails a lane commit whose listed files touch the folder, as a merge's diff would", async () => {
+			const merge = commit("m1", LANE, LANE, [PINS[1]]);
 			const r = await checkAcceptance(event(), pr([...PR_946, merge]).deps);
 			expect(r.offenders.map((o) => o.sha)).toEqual(["m1"]);
 		});
@@ -374,8 +393,10 @@ describe("acceptance-guard.mjs", () => {
 			const size = Number(url.searchParams.get("per_page") ?? 30);
 			const page = Number(url.searchParams.get("page") ?? 1);
 			const slice = (list) => list.slice((page - 1) * size, page * size);
-			// A list pages as itself; a commit pages its `files` ("Get a commit": 300 by default).
-			if (Array.isArray(answer)) answer = slice(answer);
+			// A list pages as itself; a commit pages its `files` ("Get a commit": 300 by default); a
+			// function answers for the page it's given.
+			if (typeof answer === "function") answer = answer(page);
+			else if (Array.isArray(answer)) answer = slice(answer);
 			else if (Array.isArray(answer?.files)) answer = { ...answer, files: slice(answer.files) };
 			res.writeHead(answer ? 200 : 404, { "content-type": "application/json" });
 			res.end(JSON.stringify(answer ?? {}));
@@ -498,6 +519,19 @@ describe("acceptance-guard.mjs", () => {
 			`GET ${P}/commits/b0710000?per_page=100&page=1`,
 			`GET ${P}/commits/b0710000?per_page=100&page=2`,
 		]);
+	});
+
+	// A later page of a commit's files without a list could hide a path: never a pass.
+	it("exits 2 when a later page of a commit's files has no list", async () => {
+		const c = commit("b0710000", LANE, LANE, hundred());
+		// Page 1 is a full page of 100 files; page 2 answers without a `files` list.
+		const api = await serve({
+			...routes([PIN], INTO_MAIN, [c]),
+			[`GET ${P}/commits/b0710000`]: (page) => (page === 1 ? c : { sha: c.sha }),
+		});
+		const r = await run(event(), api.url);
+		expect(r.status).toBe(2);
+		expect(r.out).toContain("no files on page 2 of commit b0710000");
 	});
 
 	it("exits 0 for the bot's release PR that touches it, reading only the PR", async () => {

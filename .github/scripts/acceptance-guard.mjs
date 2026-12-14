@@ -12,7 +12,7 @@
 // touches the folder, every commit of the PR (REST's list, which stops at 250) is read, and one that
 // isn't wholly the admin's has its files read (its diff from its first parent, for a merge). A commit
 // that touches the folder passes only when the GitHub users its author and committer map to are both
-// `ADMIN` (diff.mjs, the one copy), a `User`; the free-text git name is never read, and a
+// `ADMIN` (diff.mjs, the one copy, with `isAdmin`), a `User`; the free-text git name is never read, and a
 // commit with no GitHub user on either side fails. A list GitHub may have cut short exits 2.
 //
 // The release PR passes (#989; ADR-0002, "Release gate", decisions 1 and 7): base `release` and
@@ -25,7 +25,7 @@
 // Exit codes: 0 pass, 1 a bot PR touches tests/acceptance with a commit that isn't the admin's, 2
 // could not run (never reads as a pass). Paths and logins print JSON-quoted, so neither can start a
 // workflow command.
-import { ADMIN, CannotRun, isMain, readEvent } from "./diff.mjs";
+import { ADMIN, CannotRun, isAdmin, isMain, readEvent } from "./diff.mjs";
 
 const FOLDER = "tests/acceptance";
 const RELEASE = { base: "release", head: "main" };
@@ -40,9 +40,6 @@ export const inAcceptance = (path) => {
 	const p = path?.toLowerCase();
 	return p === FOLDER || p?.startsWith(`${FOLDER}/`) === true;
 };
-
-/** Whether a commit's GitHub user (its `author` or `committer` as REST maps it) is the admin. */
-export const isAdmin = (user) => user?.login?.toLowerCase() === ADMIN && user.type === "User";
 
 // The paths under the folder that a list of REST file entries names, a rename's old path included.
 // The Set is kept on purpose (#425): REST's file statuses include `copied`, whose `previous_filename`
@@ -182,7 +179,11 @@ const api = (repo, token) => {
 		const files = [];
 		for (let page = 1; ; page++) {
 			const c = await get(`commits/${encodeURIComponent(sha)}?per_page=100&page=${page}`);
-			if (!Array.isArray(c?.files)) return { ...c, files: page === 1 ? undefined : files };
+			// No list on page 1 is the caller's CannotRun; a later page without one could hide a path.
+			if (!Array.isArray(c?.files)) {
+				if (page === 1) return c;
+				throw new CannotRun(`GitHub gave no files on page ${page} of commit ${sha}`);
+			}
 			files.push(...c.files);
 			if (c.files.length < 100) return { ...c, files };
 		}

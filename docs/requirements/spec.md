@@ -314,7 +314,7 @@ Agent PRs can't modify them.
 | # | Criterion | Verified by |
 | --- | --- | --- |
 | MUST-15.1 | A PR that changes `tests/acceptance/**` can't merge without the admin's approval. `guard / code-owned` enforces it: CODEOWNERS lists the path, and the `main checks` ruleset requires the check, which holds the PR until the admin signs it off. | `ci` |
-| MUST-15.2 | A CI check (`guard / acceptance`) fails any PR authored by a bot (`[bot]`) that touches `tests/acceptance/**`. The author is set by the App's token, so an agent can't change it ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 6). | `ci` |
+| MUST-15.2 | A CI check (`guard / acceptance`) fails any PR authored by a bot (`[bot]`) that touches `tests/acceptance/**`, unless every commit in it that touches the folder has the admin as author and committer (#1085). The author is set by the App's token, so an agent can't change it ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 6). | `ci` |
 | MUST-15.3 | The acceptance tests run on every PR against a fresh stack, and they treat the app as a black box over HTTP. | `ci` |
 
 MUST-15.1 is met in mechanism by CODEOWNERS (ADR-0002, appendix A3) and the required

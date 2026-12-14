@@ -13,6 +13,9 @@ import { fileURLToPath } from "node:url";
 // guard's workflow copies this file beside its script; CODEOWNERS names the same account.
 export const ADMIN = "sssoto17";
 
+/** Whether a GitHub user (REST's shape) is the admin: `ADMIN` in any case, a `User` account. */
+export const isAdmin = (user) => user?.login?.toLowerCase() === ADMIN && user.type === "User";
+
 // Thrown when the change can't be read. Callers exit 2, which must never read as clean.
 export class CannotRun extends Error {}
 
