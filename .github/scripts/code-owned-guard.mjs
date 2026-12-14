@@ -52,10 +52,9 @@ import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { CannotRun, isMain, readEvent } from "./diff.mjs";
+import { CannotRun, isAdmin, isMain, readEvent } from "./diff.mjs";
 
 export const LABEL = "review:admin";
-export const ADMIN = "sssoto17";
 export const CHECK = "guard / code-owned";
 export const SIGN_OFF = "code-owned / sign-off";
 export const WORKFLOW = ".github/workflows/code-owned.yml";
@@ -124,8 +123,7 @@ export const fromMain = (record, { repo, number, head, keys }) => {
 export const isAdminRemoval = (e) =>
 	e?.event === "unlabeled" &&
 	e.label?.name === LABEL &&
-	e.actor?.login?.toLowerCase() === ADMIN &&
-	e.actor.type === "User" &&
+	isAdmin(e.actor) &&
 	!e.performed_via_github_app;
 
 /**

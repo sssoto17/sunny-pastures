@@ -1,10 +1,20 @@
 // Reads the change a PR makes: the diff from the merge base to the working tree, plus untracked
-// files. Also holds `isMain`, the entry check the scripts in .github/scripts/ share. Adapted from
+// files. Also holds `isMain`, the entry check the scripts in .github/scripts/ share, and `ADMIN`,
+// the admin's login they share (#1085). Adapted from
 // the floor-guard reference (.agents/skills/constraint-driven-development/references/floor-guard.md,
 // "Contract").
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+// The admin's GitHub login, the one copy the guards read: `guard / code-owned` takes its removal of
+// `review:admin` as the sign-off, and `guard / acceptance` passes a bot PR's commits under
+// tests/acceptance/ only when it is their author and committer (#1085). It lives here because each
+// guard's workflow copies this file beside its script; CODEOWNERS names the same account.
+export const ADMIN = "sssoto17";
+
+/** Whether a GitHub user (REST's shape) is the admin: `ADMIN` in any case, a `User` account. */
+export const isAdmin = (user) => user?.login?.toLowerCase() === ADMIN && user.type === "User";
 
 // Thrown when the change can't be read. Callers exit 2, which must never read as clean.
 export class CannotRun extends Error {}
