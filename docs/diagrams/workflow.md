@@ -212,7 +212,8 @@ Morning, about 10 minutes:
    Decided: <settled points, with links>.
    Things to know: <code-owned paths, review:admin rows, area label, other lanes on the same files>.
    Filing: a follow-up CI, tooling or workflow issue goes to Tooling backlog unless it blocks
-   <milestone>.
+   <milestone>. While the backlog is frozen, a review's follow-up goes to the Retro inbox (#55)
+   instead (REVIEW.md, Report).
    Deliverable: <one PR or a stack; the checks to run; PR number, head SHA, "close #N?">.
    ```
 
