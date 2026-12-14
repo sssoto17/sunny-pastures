@@ -275,21 +275,20 @@ const makeFeed = (wait: number): TimedAction[] => [
  * the mill or pen is locked or unaffordable, the silo lacks wheat, the trough is full or the barn
  * has no feed or no room, and an upgrade while it is locked, unaffordable or at its maximum.
  */
-const keepChickens = fc
-	.tuple(delay, delay, delay)
-	.map(([first, second, third]): TimedAction[] => [
-		{ action: { type: "buyFacility", facility: 0 }, delay: 0 },
-		{ action: { type: "buyPen", pen: 0 }, delay: 0 },
-		...makeFeed(first),
-		...repeat({ type: "feed", pen: 0 }, 4),
-		...makeFeed(second),
-		{ action: { type: "collectProducts", pen: 0 }, delay: 0 },
-		{ action: { type: "upgradeTrough", pen: 0 }, delay: 0 },
-		{ action: { type: "addAnimal", pen: 0 }, delay: 0 },
-		{ action: { type: "upgradeStorage", store: "barn" }, delay: 0 },
-		...repeat({ type: "feed", pen: 0 }, 4),
-		{ action: { type: "collectProducts", pen: 0 }, delay: Math.abs(third) },
-	]);
+const keepChickens = fc.tuple(delay, delay, delay).map(([first, second, third]): TimedAction[] => [
+	{ action: { type: "buyFacility", facility: 0 }, delay: 0 },
+	{ action: { type: "buyPen", pen: 0 }, delay: 0 },
+	...makeFeed(first),
+	...repeat({ type: "feed", pen: 0 }, 4),
+	...makeFeed(second),
+	{ action: { type: "collectProducts", pen: 0 }, delay: 0 },
+	{ action: { type: "upgradeTrough", pen: 0 }, delay: 0 },
+	{ action: { type: "addAnimal", pen: 0 }, delay: 0 },
+	// Three tries: the barn's two steps, then its last-step refusal (#866).
+	...repeat({ type: "upgradeStorage", store: "barn" }, 3),
+	...repeat({ type: "feed", pen: 0 }, 4),
+	{ action: { type: "collectProducts", pen: 0 }, delay: Math.abs(third) },
+]);
 
 /**
  * Upgrading the facilities (#85): buy both, start a job in each, buy tier 2 while it runs, start
