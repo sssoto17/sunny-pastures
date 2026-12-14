@@ -27,6 +27,15 @@ function renderFarm(changes: Partial<FarmState>) {
 	});
 }
 
+/** The feed mill with one done job (2 chicken feed) and room for `room` more goods in the barn. */
+function renderDoneMill(room: number) {
+	const done = { status: "done", recipe: "chickenFeed" } as const;
+	return renderFarm({
+		barn: { bread: currentContent.barn.capacity - room },
+		facilities: [owned(1, [done]), owned(2)],
+	});
+}
+
 async function openDialog(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(getLotTile(new RegExp(`^${name}`)));
 	const popover = screen.getByRole("dialog", { name });
@@ -126,21 +135,48 @@ describe("FacilityPopover", () => {
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
-	it("refuses to collect into a full barn, says why, and shows the done goods on the map", async () => {
-		const done = { status: "done", recipe: "chickenFeed" } as const;
-		const user = await renderFarm({
-			barn: { bread: currentContent.barn.capacity - 1 },
-			facilities: [owned(1, [done]), owned(2)],
-		});
-		expect(screen.getByText("1 ready")).toBeTruthy();
+	it("says Barn full! on a tap when the done goods don't fit, and leaves them on the map", async () => {
+		const user = await renderDoneMill(1);
+		const name = "Collect 2 chicken feed from the feed mill";
 
-		const dialog = await openDialog(user, "Feed mill");
+		await user.click(screen.getByRole("button", { name }));
 
-		expect(within(dialog).getByRole("button", { name: "Collect" }).hasAttribute("disabled")).toBe(
-			true,
-		);
-		expect(within(dialog).getByText(/barn/i)).toBeTruthy();
+		// To the right of the building, where there is room (jsdom lays the token out at 0, 0).
+		expect(screen.getByText("Barn full!").parentElement?.className).toContain("left-full");
+		const status = screen
+			.getAllByRole("status")
+			.find((region) => region.textContent.startsWith("Barn full!"));
+		expect(status?.textContent).toBe("Barn full! The goods stay at the feed mill.");
+		expect(screen.getByRole("button", { name }).getAttribute("data-motion")).toBe("shake");
 		expect(harness.fake.sends).toHaveLength(0);
+	});
+
+	it("says Barn full! to the left of a building at the screen's right edge", async () => {
+		const user = await renderDoneMill(0);
+		// The token ends 20 px from the right edge: too little room for the words beside it.
+		const box = new DOMRect(window.innerWidth - 60, 100, 40, 40);
+		const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(box);
+		try {
+			await user.click(screen.getByRole("button", { name: /^Collect 2 chicken feed/ }));
+
+			const side = screen.getByText("Barn full!").parentElement?.className;
+			expect(side).toContain("right-full");
+			expect(side).not.toContain("left-full");
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it("keeps keyboard focus on the token through refused presses (WCAG 2.4.3)", async () => {
+		const user = await renderDoneMill(0);
+		const token = screen.getByRole("button", { name: /^Collect 2 chicken feed/ });
+		token.focus();
+
+		await user.keyboard("{Enter}");
+		await user.keyboard("{Enter}");
+
+		expect(document.activeElement).toBe(token);
+		expect(screen.getByRole("button", { name: /^Collect 2 chicken feed/ })).toBe(token);
 	});
 
 	it("keeps every Start secondary, since a list of recipes has no one next action (the One Red Rule)", async () => {

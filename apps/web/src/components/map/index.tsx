@@ -20,6 +20,7 @@ import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/spri
 import { useFarmShallow } from "@/client/store/context";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
+import { LotGoodsToken } from "./collect";
 import { useGestures } from "./gestures";
 import {
 	findFootprintBox,
@@ -92,6 +93,14 @@ const contentStyle: CSSProperties = {
 
 const world = findWorld(lots);
 const startingFrame = findStartingFrame();
+
+/**
+ * The content moved by the camera, with the zoom as `--map-zoom`, by which the goods tokens grow
+ * back so they keep a 44 px tap area at every zoom (#1054).
+ */
+function findContentStyle(view: View): CSSProperties & Record<"--map-zoom", string> {
+	return { ...contentStyle, transform: toTransform(view), "--map-zoom": String(view.scale) };
+}
 
 /** The view and how far the ground reaches past the world at it, set together by the clamp. */
 interface Camera {
@@ -200,7 +209,7 @@ export function FarmMap({
 			onScroll={handleScroll}
 			{...gestures}
 		>
-			<div style={{ ...contentStyle, transform: toTransform(view) }}>
+			<div style={findContentStyle(view)}>
 				<Ground world={world} bleed={bleed} />
 				{lots.map((lot) => (
 					<LotButton
@@ -431,6 +440,8 @@ function LotButton({
 			) : (
 				renderLot(lot, button)
 			)}
+			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
+			{!isForSale && <LotGoodsToken lot={lot} />}
 			{(cue !== null || price !== null) && (
 				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
 				// Never Colour Alone). A lot for sale's shows a coin and its price, which its name says;
