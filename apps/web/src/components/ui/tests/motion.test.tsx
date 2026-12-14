@@ -197,7 +197,64 @@ describe("CoinFountain", () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it("bursts as a loose spray: staggered, irregular and turning, never a shape (#1135)", () => {
+		render(<CoinFountain at={{ x: 50, y: 50 }} onDone={vi.fn()} />);
+
+		const root = document.querySelector<HTMLElement>("[data-fountain]");
+		const flyMs = readMs(root?.style.getPropertyValue("--fountain-fly"));
+		const coins = [...document.querySelectorAll<HTMLElement>("[data-fountain] > span")].map(
+			(across) => {
+				const arc = across.firstElementChild as HTMLElement;
+				expect(arc.style.animationDelay).toBe(across.style.animationDelay);
+				return {
+					x: readPx(across.style.getPropertyValue("--fly-x")),
+					peak: readPx(arc.style.getPropertyValue("--fly-peak")),
+					y: readPx(arc.style.getPropertyValue("--fly-y")),
+					turn: Number.parseFloat(arc.style.getPropertyValue("--fly-turn")),
+					delay: readMs(across.style.animationDelay),
+				};
+			},
+		);
+
+		expect(coins).toHaveLength(12);
+		const delays = coins.map((coin) => coin.delay);
+		expect(new Set(delays).size).toBe(12);
+		expect(Math.max(...delays)).toBeLessThanOrEqual(200);
+		expect(Math.max(...delays) + flyMs).toBeGreaterThanOrEqual(800);
+		expect(Math.max(...delays) + flyMs).toBeLessThanOrEqual(850);
+		expect(coins.every((coin) => coin.turn !== 0)).toBe(true);
+		expect(nearestToLine(coins.map((coin) => [coin.x, coin.peak]))).toBeGreaterThanOrEqual(2);
+		expect(nearestToLine(coins.map((coin) => [coin.x, coin.y]))).toBeGreaterThanOrEqual(2);
+	});
 });
+
+function readPx(value: string | undefined): number {
+	return Number.parseFloat(value?.replace("px", "") ?? "");
+}
+
+function readMs(value: string | undefined): number {
+	return Number.parseFloat(value?.replace("ms", "") ?? "");
+}
+
+/** The smallest distance, in px, of any point from the line through two others. */
+function nearestToLine(points: readonly (readonly [number, number])[]): number {
+	let nearest = Number.POSITIVE_INFINITY;
+	points.forEach((a, i) => {
+		points.slice(i + 1).forEach((b, j) => {
+			points.slice(i + j + 2).forEach((c) => {
+				const twiceArea = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+				const longest = Math.max(
+					Math.hypot(b[0] - a[0], b[1] - a[1]),
+					Math.hypot(c[0] - a[0], c[1] - a[1]),
+					Math.hypot(c[0] - b[0], c[1] - b[1]),
+				);
+				nearest = Math.min(nearest, twiceArea / longest);
+			});
+		});
+	});
+	return nearest;
+}
 
 describe("bumps", () => {
 	it("bumps a Tally's pill and a TileButton's tile when asked", () => {
