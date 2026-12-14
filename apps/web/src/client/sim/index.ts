@@ -3,6 +3,7 @@ import {
 	currentContent,
 	type Action,
 	type FarmState,
+	type Refusal,
 	type Sim,
 } from "@sunny-pastures/sim";
 
@@ -14,14 +15,14 @@ import {
 
 export const clientSim: Sim = createSim(currentContent);
 
-/** Whether an action can apply, and if not, the sim's own sentence. */
-export type ActionCheck = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+/** Whether an action can apply, and if not, the sim's refusal as data, which `words/` phrases. */
+export type ActionCheck = { readonly ok: true } | { readonly ok: false; readonly refusal: Refusal };
 
 /**
  * Dry-runs `action` on `farm` at the farm's own time, so a disabled button shows the sim's reason
  * and the client never restates a rule (MUST-12).
  */
 export function checkAction(farm: FarmState, action: Action): ActionCheck {
-	const result = clientSim.apply(farm, action, farm.time);
-	return result.ok ? { ok: true } : { ok: false, reason: result.reason };
+	const result = clientSim.attempt(farm, action, farm.time);
+	return result.ok ? { ok: true } : { ok: false, refusal: result.refusal };
 }

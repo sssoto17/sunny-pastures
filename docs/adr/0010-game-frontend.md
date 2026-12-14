@@ -181,7 +181,9 @@ that changes with every UI ticket); deriving in render (today's three sims and r
 - `api/`: `loadFarm()` and `sendAction(...)` over native `fetch`, resolving to a result union keyed
   on ADR-0007's `ErrorCode`, never throwing on an HTTP error. A 401 refreshes the token and retries
   once; `busy`, `internal` and network failures retry with the same idempotency key, bounded; a
-  `refused` (422) rolls the prediction back and shows the sim's message.
+  `refused` (422) rolls the prediction back and shows why: the rolled-back prediction's own refusal,
+  phrased by `components/words/`, or that the farm had changed when it still takes the action (the
+  server's sentence names content ids; #1052).
 - **Shared contract types:** `ErrorCode`, `ErrorBody`, `FarmEnvelope` and `Answer` move to
   `apps/web/src/contract/` (types only), imported by both `server/http` and the client, so the
   client never imports server code.

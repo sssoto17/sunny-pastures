@@ -16,8 +16,8 @@ export interface SyncDeps {
 	};
 	/** Takes the server's farm with `pending` still to apply; false when the store stopped. */
 	readonly confirm: (farm: FarmEnvelope, pending: readonly PendingAction[]) => boolean;
-	/** Drops the pending action with `key` and shows `reason`. */
-	readonly undo: (key: string, reason: string) => void;
+	/** Drops the pending action with `key` and shows `reason`; null when the sim refused it (422). */
+	readonly undo: (key: string, reason: string | null) => void;
 	/** Shows or clears "Reconnecting…" (MUST-12.5). */
 	readonly setReconnecting: (isReconnecting: boolean) => void;
 	/** True when the server's farm for `entry` differs from its prediction (MUST-12.4). */
@@ -65,7 +65,8 @@ async function sendWithRetries(deps: SyncDeps, entry: PendingAction): Promise<bo
 		if (result.ok) return settle(deps, entry, result.farm);
 
 		if (!retried.has(result.error)) {
-			deps.undo(entry.idempotencyKey, result.message);
+			// The sim's sentence names content ids, so the store words the refusal itself (#1052).
+			deps.undo(entry.idempotencyKey, result.error === "refused" ? null : result.message);
 			return true;
 		}
 

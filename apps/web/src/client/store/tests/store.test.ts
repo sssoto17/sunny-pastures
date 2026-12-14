@@ -197,7 +197,7 @@ describe("act", () => {
 		});
 	});
 
-	it("rolls a 422 back and shows the sim's message", async () => {
+	it("rolls a 422 back and says the farm had changed when the prediction still takes it (#1052)", async () => {
 		await loadReady();
 		state().act(plant0);
 		await fake.sends[0]?.answer({
@@ -209,7 +209,21 @@ describe("act", () => {
 		expect(state().pending).toEqual([]);
 		expect(selectPlot(0)(state())).toEqual({ status: "empty" });
 		expect(selectCoins(state())).toBe(50);
-		expect(state().lastRefusal).toBe("Plot 1 is not empty.");
+		expect(state().lastRefusal).toBe("The farm had changed, so that action was undone.");
+	});
+
+	it("rolls a 422 back and says why when the rolled-back prediction refuses it too (#1052)", async () => {
+		const envelope = await loadReady();
+		state().act(plant0);
+		state().act(plant1);
+		// The server's farm already has plot 2 planted, from another device, so it refuses plant1.
+		const elsewhere = accept(envelope, plant1, start);
+		if (!elsewhere.ok) throw new Error("unreachable");
+		await fake.sends[0]?.answer(accept(elsewhere.farm, plant0, start + 40));
+		await fake.sends[1]?.answer(failure("refused"));
+
+		expect(state().pending).toEqual([]);
+		expect(state().lastRefusal).toEqual({ kind: "notEmpty" });
 	});
 
 	it("never sends an action the local sim refuses", async () => {
@@ -217,7 +231,7 @@ describe("act", () => {
 		state().act({ type: "harvest", plot: 0 });
 		expect(fake.sends).toHaveLength(0);
 		expect(state().pending).toEqual([]);
-		expect(state().lastRefusal).toMatch(/\.$/);
+		expect(state().lastRefusal).toEqual({ kind: "notReady" });
 	});
 
 	it("refuses an action before the farm has loaded", () => {

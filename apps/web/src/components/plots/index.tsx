@@ -8,16 +8,16 @@ import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Coin, focusTargetClass, Popover, Reason } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
+import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
 
 /**
  * A plot's status popover (ADR-0010, "tap a lot for a status popover"; MUST-01): an empty plot
  * lists the crops with their seed price and a Plant button each, a growing plot its time left
  * from the store's `now`, and a ready plot a Harvest button. Pattern: a container component over
  * the store's selectors and `act`. Whether a crop can be planted is asked of the shared sim by a
- * dry run of the same `plant` action, so the reason shown is the sim's own sentence and the client
- * never restates a rule (MUST-12). Rejected: re-deriving the lock and price checks here, which
- * would drift from the sim.
+ * dry run of the same `plant` action, so the reason shown is the sim's own refusal, phrased by
+ * `words/` (#1052), and the client never restates a rule (MUST-12). Rejected: re-deriving the lock
+ * and price checks here, which would drift from the sim.
  */
 export interface PlotPopoverProps {
 	/** The plot's index, in content order. */
@@ -148,7 +148,7 @@ function CropOption({ id, price, farm, index, isReconnecting, onAct }: CropOptio
 			>
 				Plant {nameGood(id, 2)}
 			</Button>
-			{!tried.ok && <Reason>{tried.reason}</Reason>}
+			{!tried.ok && <Reason>{phraseRefusal(tried.refusal)}</Reason>}
 		</li>
 	);
 }

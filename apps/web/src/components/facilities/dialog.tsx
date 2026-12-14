@@ -6,7 +6,7 @@ import { checkAction } from "@/client/sim";
 import { listNeeds, selectFacility, selectStorage, type FarmStorage } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Dialog, Reason } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
+import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
 
 import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
@@ -26,8 +26,9 @@ export interface FacilityDialogProps {
  * queue with "Collect", its tier with a "Buy" for the next (#941), and its add-ons with a "Buy" each
  * (#942). Whether a recipe can start, the oldest job be collected, or the next tier or an add-on be
  * bought is asked of the shared sim by a dry run of the same action, so a disabled button shows the
- * sim's own sentence and the client never restates a rule (MUST-12). Rejected: re-deriving the
- * tier, add-on, queue and storage checks here, which would drift from the sim.
+ * sim's own refusal, phrased by `words/` (#1052), and the client never restates a rule (MUST-12).
+ * Rejected: re-deriving the tier, add-on, queue and storage checks here, which would drift from
+ * the sim.
  */
 export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityDialogProps) {
 	return (
@@ -67,7 +68,7 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 							recipe={recipe}
 							storage={storage}
 							seconds={Math.floor((recipe.seconds * perMille) / 1000)}
-							reason={tried.ok ? null : tried.reason}
+							reason={tried.ok ? null : phraseRefusal(tried.refusal)}
 							isReconnecting={isReconnecting}
 							onStart={() => {
 								handleAct(action);
@@ -83,12 +84,12 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				now={now}
 				onCollect={handleAct}
 				isReconnecting={isReconnecting}
-				collectReason={collected.ok ? null : collected.reason}
+				collectReason={collected.ok ? null : phraseRefusal(collected.refusal)}
 			/>
 			<FacilityTierSection
 				index={index}
 				tier={facility.tier}
-				reason={tierBought.ok ? null : tierBought.reason}
+				reason={tierBought.ok ? null : phraseRefusal(tierBought.refusal)}
 				isReconnecting={isReconnecting}
 				onBuy={() => {
 					handleAct(tierAction);
@@ -98,7 +99,7 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				owned={facility.addOns}
 				findReason={(addOn) => {
 					const tried = checkAction(farm, addOnAction(index, addOn));
-					return tried.ok ? null : tried.reason;
+					return tried.ok ? null : phraseRefusal(tried.refusal);
 				}}
 				isReconnecting={isReconnecting}
 				onBuy={(addOn) => {
