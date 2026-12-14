@@ -1,5 +1,5 @@
 import { CircleAlert } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { selectIsReconnecting } from "@/client/store";
 import { useFarm, useFarmShallow } from "@/client/store/context";
@@ -7,6 +7,7 @@ import { GoodPicture, GoodsToken, RisingGoods, RisingWords } from "@/components/
 
 import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
 import type { Lot } from "./lots";
+import { findArtTop } from "./view";
 
 /** What a collect sends to the screen: where the pieces take off, and which goods fly. */
 export interface GoodsFlight {
@@ -25,6 +26,8 @@ export interface LotGoodsProps {
 const popMs = 220;
 /** "Barn full!" needs about this much room to the right of the token, in px. */
 const fullWordsWidth = 140;
+/** The gap between the top of the lot's art and the token's bottom edge, in the lot's px (#1133). */
+const artGap = 4;
 
 /**
  * The goods waiting on a building or pen (#1054, admin 14 Dec 2026): the token over it, which one
@@ -39,6 +42,7 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 	const goods = look.count === 0 ? null : look;
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const place = useRef<HTMLSpanElement>(null);
+	const artTop = useArtTop(place);
 	const { leaving, refusals, added, full, announcement, handleCollect } = useCollect(
 		lot,
 		goods,
@@ -51,12 +55,14 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 	if (lot.kind !== "pen" && lot.kind !== "facility") return null;
 
 	return (
-		// Over the footprint's top corner, like a flag on the piece, where the attention Badge stood.
-		// The lot lets presses through (#699); the token takes them.
+		// Standing above the building's or pen's art with a small gap, clear of the picture (#1133);
+		// above the footprint's top corner until the art is drawn. The "+n" rises from here too. The
+		// lot lets presses through (#699); the token takes them.
 		<span
 			ref={place}
-			className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-3/4"
-			style={{ pointerEvents: "auto" }}
+			data-goods-place=""
+			className="absolute left-1/2 -translate-x-1/2 -translate-y-full"
+			style={{ top: (artTop ?? 0) - artGap, pointerEvents: "auto" }}
 		>
 			{shown !== null && (
 				<GoodsToken
@@ -167,6 +173,40 @@ function useCollect(
 	}, [act, goods, leaving, lot, onCollect, place]);
 
 	return { leaving, refusals, added, full, announcement, handleCollect };
+}
+
+/**
+ * The top of the lot's own picture, in the lot's px, from the lot around `place` (`findArtTop`):
+ * measured again whenever the picture's size changes, as its art loads or falls back to the
+ * placeholder; `null` until it is drawn. The camera's zoom moves the lot and its picture alike, so
+ * it needs no measuring again.
+ */
+function useArtTop(place: RefObject<HTMLSpanElement | null>): number | null {
+	const [artTop, setArtTop] = useState<number | null>(null);
+	useLayoutEffect(() => {
+		const token = place.current;
+		const lot = token?.parentElement ?? null;
+		const art = token === null || lot === null ? null : findLotArt(lot, token);
+		if (lot === null || art === null) return;
+
+		const measure = () => {
+			setArtTop(
+				findArtTop(lot.getBoundingClientRect(), lot.offsetWidth, art.getBoundingClientRect()),
+			);
+		};
+		measure();
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+		observer?.observe(art);
+		return () => {
+			observer?.disconnect();
+		};
+	}, [place]);
+	return artTop;
+}
+
+/** The lot's own picture: its first image outside the token, whose fanned pictures are images too. */
+function findLotArt(lot: HTMLElement, token: HTMLElement): HTMLImageElement | null {
+	return [...lot.querySelectorAll("img")].find((image) => !token.contains(image)) ?? null;
 }
 
 /** Moves keyboard focus from the token in `place` to its lot's button, if the token had it. */
