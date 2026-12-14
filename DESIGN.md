@@ -306,6 +306,20 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
   not-allowed cursor, and a Reason beside it saying why. A button never changes variant because it
   is off: a short order's Deliver stays barn red, faded.
 
+### AddOnTile
+
+An add-on in a facility's panel (#1144, the prototype's icon, admin 14 Dec 2026): a 76 px disc with
+the add-on's 32 px icon and no label; a Tooltip carries its name, price and what it does ("Loop · 80
+coins. Starts …"). Its badge sits on the lower right, standing 4 px proud. Locked, the disc is an
+oatmeal well at half opacity, the icon greyed, the badge a 26 px linen circle with a lock; a press
+opens the Tooltip with the Level to reach. To buy, the disc is linen with an edge and the flat
+shadow, the badge a 28 px accent "+" bubble that grows to 120% on hover or focus; a press asks under
+the icon on one line in small type, "Buy **Loop**? 80" with the Coin, over a red × and a green ✓ (30
+px each, with a 46 px target), as wide as it needs. Short of coins, the disc fades, the bubble goes
+linen, and a press opens the Tooltip with the reason. Bought, it is a switch: on, filled hedge green
+with a linen icon, the raised shadow and a 24 px linen check badge; off, a dashed edge outline with
+a muted icon and no badge. The Tooltip says which ("Loop is on. … Click to turn it off.").
+
 ### Badges
 
 Small pills (12.8 px bold, tabular numerals). Neutral is oatmeal, success is hedge green, and

@@ -5,7 +5,14 @@ import type { FarmState, Job, OwnedFacility } from "@sunny-pastures/sim";
 import { newEnvelope } from "@/client/store/tests/fakeApi";
 import { deriveView } from "@/client/store/view";
 
-import { findHead, findLoopCard, findPanelLine, listRecipeCards, listSlots } from "../view";
+import {
+	findHead,
+	findLoopCard,
+	findPanelLine,
+	listAddOns,
+	listRecipeCards,
+	listSlots,
+} from "../view";
 
 const start = 1_000_000;
 const bakery = 1;
@@ -142,5 +149,23 @@ describe("listRecipeCards", () => {
 			state: "short",
 			reason: "Needs 3 wheat from a plot.",
 		});
+	});
+});
+
+describe("listAddOns", () => {
+	it("shows each add-on within 3 Levels: locked, to buy, then its switch (#1055)", () => {
+		const farm = farmWith(owned([]), { coins: 500 });
+
+		expect(
+			listAddOns(farm, bakery, 1).map(({ addOn, state, reason }) => [addOn, state, reason]),
+		).toEqual([["collector", "locked", "Reach Level 4 to unlock"]]);
+		const bought = farmWith(
+			owned([], { addOns: { loop: false, collector: true }, enabled: noAddOns }),
+			{ coins: 0, xp: 60 },
+		);
+		expect(listAddOns(bought, bakery, 4).map(({ addOn, state }) => [addOn, state])).toEqual([
+			["loop", "locked"],
+			["collector", "off"],
+		]);
 	});
 });
