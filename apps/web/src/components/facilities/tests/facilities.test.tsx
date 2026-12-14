@@ -46,23 +46,23 @@ async function closeDialog(user: ReturnType<typeof userEvent.setup>, name: strin
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(getLotTile(new RegExp(`^${name}`)));
-	const popover = screen.getByRole("dialog", { name });
-	await user.click(within(popover).getByRole("button", { name: "Open" }));
 	return screen.getByRole("dialog", { name });
 }
 
 describe("FacilityPopover", () => {
-	it("shows the queue in the popover, and Open opens a dialog titled with the facility", async () => {
+	it("grows the hover card with the head, and a press opens the dialog (#1144)", async () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
 		const user = await renderFarm({ facilities: [owned(1, [running]), owned(2)] });
 
+		await user.hover(getLotTile(/^Feed mill/));
+		const card = screen.getByRole("group", { name: "Feed mill" });
+		expect(within(card).getByText("Making chicken feed · 1 min")).toBeTruthy();
+		await user.hover(getLotTile(/^Bakery/));
+		expect(within(screen.getByRole("group", { name: "Bakery" })).getByText("Idle")).toBeTruthy();
 		await user.click(getLotTile(/^Feed mill/));
-		const popover = screen.getByRole("dialog", { name: "Feed mill" });
-		expect(within(popover).getByText("Slot 1: chicken feed, running, 1 min left")).toBeTruthy();
-		expect(within(popover).getByText("Slot 2: empty")).toBeTruthy();
-		await user.click(within(popover).getByRole("button", { name: "Open" }));
 
-		expect(screen.getByRole("heading", { name: "Feed mill" })).toBeTruthy();
+		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
+		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();
 	});
 
 	it("shows a working building's badge with its ring, and the building breathes (#1144)", async () => {

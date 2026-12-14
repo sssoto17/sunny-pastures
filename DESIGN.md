@@ -450,6 +450,14 @@ the float shadow. It stands over the building's top right while a job runs, and 
 breathes meanwhile (SpriteButton's `breathe`: a slow swell from its base on the ambient beat,
 resting under reduced motion). Decoration: the building's name and its hover say it in words.
 
+### HoverCard
+
+A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
+sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
+RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
+name. It grows out of its disc, a circle opening to the whole card in 260 ms, for every player (a
+jump is harder to follow, #1055). A building's desktop hover stands it with its disc on the badge.
+
 ### RisingWords
 
 A short line rising off the board (#1054). Plain is bold Nunito in white at the large size (20 px,

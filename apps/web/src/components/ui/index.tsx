@@ -10,6 +10,7 @@ export { Flight, type ScreenPoint } from "./flight";
 export { focusFrameClass, focusTargetClass } from "./focus";
 export { GoodPicture } from "./goodPicture";
 export { GoodsToken } from "./goodsToken";
+export { HoverCard } from "./hoverCard";
 export { Meter } from "./meter";
 export { Panel } from "./panel";
 export { PickTile } from "./pickTile";
