@@ -68,6 +68,9 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 	return (
 		<span
 			className="group relative block"
+			// What the plot holds, for the e2e probe that times the prediction (BASE-05).
+			data-plot={index}
+			data-status={status}
 			onPointerDown={status === "ready" ? stopAtField : undefined}
 			onPointerDownCapture={(event) => {
 				const farm = readFarm();

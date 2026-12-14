@@ -83,7 +83,7 @@ test.describe("the away summary", () => {
 		);
 		await page
 			.getByRole("dialog", { name: "Plot 6" })
-			.getByRole("button", { name: "Plant wheat" })
+			.getByRole("button", { name: "Plant wheat, 2 coins, 2 min" })
 			.press("Enter");
 		await answered;
 

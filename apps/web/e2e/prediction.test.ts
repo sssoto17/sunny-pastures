@@ -20,6 +20,9 @@ const plotsPerFarm = 6;
 /** How long the probe may wait for a prediction before the tap fails, in ms: 20× the budget. */
 const probeTimeoutMs = 2_000;
 
+/** The wheat bubble in an empty plot's strip (#1091). */
+const wheatBubble = "Plant wheat, 2 coins, 2 min";
+
 /** What the injected probe puts on `window`. */
 interface Probe {
 	/** Starts watching: the next trusted tap is the start, `text` inside `selector` the end. */
@@ -226,12 +229,16 @@ async function tapPlant(
 	const dialog = await openPopover(page, label);
 	const answeredBefore = answers.answered();
 
-	await page.evaluate((name) => {
-		const probe = (window as ProbeWindow).base05Probe;
-		if (probe === undefined) throw new Error("The probe isn't installed.");
-		probe.arm(`[role="dialog"][aria-label="${name}"]`, "Wheat is growing");
-	}, label);
-	await dialog.getByRole("button", { name: "Plant wheat" }).tap();
+	await page.evaluate(
+		(index) => {
+			const probe = (window as ProbeWindow).base05Probe;
+			if (probe === undefined) throw new Error("The probe isn't installed.");
+			// The plot's wrapper turns growing, with the time left in its hover pill (#1091).
+			probe.arm(`[data-plot="${String(index)}"][data-status="growing"]`, "2 min");
+		},
+		Number(label.replace("Plot ", "")) - 1,
+	);
+	await dialog.getByRole("button", { name: wheatBubble }).tap();
 	// The probe's own limit (#810 review): a prediction that never shows fails here, named, and
 	// not at the test's 180 s timeout.
 	const elapsed = await withinMs(
@@ -250,7 +257,7 @@ async function tapPlant(
 	expect(answers.answered()).toBe(answeredBefore);
 	await answers.release();
 
-	await page.keyboard.press("Escape");
+	// A tap on a bubble plants and closes the strip (#1091).
 	await expect(dialog).toBeHidden();
 	return elapsed;
 }
@@ -265,7 +272,7 @@ async function openPopover(page: Page, label: string): Promise<Locator> {
 	await lot.focus();
 	await page.keyboard.press("Enter");
 	const dialog = page.getByRole("dialog", { name: label });
-	await expect(dialog.getByText(`${label} is empty.`)).toBeVisible();
+	await expect(dialog.getByRole("button", { name: wheatBubble })).toBeVisible();
 	return dialog;
 }
 

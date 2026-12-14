@@ -42,8 +42,10 @@ test.describe("the farm page", () => {
 		if (hasTouch) await plot.tap();
 		else await plot.click();
 
-		// The plot's popover (#683) opens with its status.
+		// The plot's strip of crop bubbles opens (#683, #1091).
 		await expect(popover).toBeVisible();
-		await expect(popover.getByText("Plot 6 is empty.")).toBeVisible();
+		await expect(
+			popover.getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }),
+		).toBeVisible();
 	});
 });
