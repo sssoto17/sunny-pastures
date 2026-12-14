@@ -74,8 +74,9 @@ export function StorageButton({ storage, open, tileRef, landed }: StorageProps) 
 					{...(tileRef === undefined ? {} : { ref: tileRef })}
 				/>
 				{landed !== undefined && landed.count > 0 && (
-					// Under the tile, clear of the screen's top edge (#1054).
-					<span className="absolute top-full left-1/2 -translate-x-1/2">
+					// Under the tile, clear of the screen's top edge (#1054), and right-aligned to it, since
+					// the tile stands at the screen's right edge and the pictures would cross it (#1133).
+					<span className="absolute top-full right-0">
 						<RisingGoods key={landed.count} goods={landed.goods} />
 					</span>
 				)}
