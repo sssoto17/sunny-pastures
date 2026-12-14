@@ -44,7 +44,7 @@ export function PlotField({ onHarvest, children }: PlotFieldProps) {
 
 interface PlotLotProps {
 	readonly index: number;
-	/** The lot's label ("Plot 1"), which names the popover. */
+	/** The lot's label ("Plot 1"), which names the popover ("Plant on plot 1" for the strip). */
 	readonly label: string;
 	/** The lot's `SpriteButton`. */
 	readonly trigger: ReactElement;
@@ -100,7 +100,14 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 					...(shake?.index === index ? { motion: "shake" as const, motionKey: shake.key } : {}),
 				})}
 			{status === "empty" && (
-				<Popover trigger={trigger} title={label} placement="top">
+				// Only the bubbles: the plot just tapped needs no heading, and the strip closes on a tap
+				// outside it or Escape, so it has no × either; the name stays for a screen reader (#1139).
+				<Popover
+					trigger={trigger}
+					title={`Plant on ${label.toLowerCase()}`}
+					placement="top"
+					isHeadingHidden
+				>
 					{(close) => (
 						<CropStrip
 							index={index}
