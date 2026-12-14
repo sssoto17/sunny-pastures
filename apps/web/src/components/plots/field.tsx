@@ -1,7 +1,9 @@
+import { CircleAlert } from "lucide-react";
 import {
 	createContext,
 	useCallback,
 	useContext,
+	useEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -9,25 +11,47 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import type { FarmState } from "@sunny-pastures/sim";
+import type { FarmState, Refusal } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import { useFarm, useFarmListener } from "@/client/store/context";
-import { phraseRefusal } from "@/components/words";
+import { RisingWords } from "@/components/ui";
+import { nameLot, phraseRefusal } from "@/components/words";
 
-import { findHarvested } from "./view";
+import {
+	findFieldTop,
+	findHarvested,
+	findPlotMiddle,
+	phraseSiloFull,
+	type ScreenPoint,
+} from "./view";
 
-/** One plot's harvest, keyed so its words play again. */
+/** What a harvest sends to the screen: where its crop takes off, the pieces, and the words. */
+export interface HarvestFlight {
+	readonly from: ScreenPoint;
+	readonly goods: readonly string[];
+	readonly words: string;
+}
+
+/** One plot's harvest or refusal, keyed so its words or shake play again. */
 interface PlotCue {
 	readonly index: number;
 	readonly key: number;
 	readonly words: string;
 }
 
+/** What rises above the field: "Silo full!", or another refusal's words. */
+interface FieldNotice {
+	readonly key: number;
+	readonly text: string;
+	readonly at: ScreenPoint;
+}
+
 /**
  * The field's one place to act and to say what happened (#1091): a ripe plot's tap goes through
  * `harvest`, one action per plot, dry-run first on the farm the last one left (MUST-12). A step
- * returns that farm, or null once the sim refuses, and the live region says why.
+ * returns that farm, or null once the sim refuses; the refusal shakes the plot or rises above the
+ * field.
  */
 export interface Field {
 	/** The predicted farm now, read at a press, so no plot re-renders on a tick (#1002, decision 3). */
@@ -35,6 +59,8 @@ export interface Field {
 	readonly harvest: (farm: FarmState, index: number) => FarmState | null;
 	/** The last harvest's "+n", over its plot. */
 	readonly added: PlotCue | null;
+	/** The last plot the silo couldn't take, which shakes. */
+	readonly shake: PlotCue | null;
 }
 
 const fieldContext = createContext<Field | null>(null);
@@ -47,19 +73,25 @@ export function useField(): Field {
 	return field;
 }
 
+/** A shaking plot rests again after this long, so its ripe crop goes back to hopping. */
+const shakeMs = 600;
+
 interface FieldProviderProps {
+	readonly onHarvest: (flight: HarvestFlight) => void;
 	readonly children: ReactNode;
 }
 
 /**
- * Holds the field's state and renders its live region. Pattern: a provider
+ * Holds the field's state, renders what rises above it and its live region. Pattern: a provider
  * over the store's `act`, so each plot's tap and a swipe that crosses plots share one place to act
  * and to speak; rejected: each plot saying its own, which a swipe across six would say six times.
  */
-export function FieldProvider({ children }: FieldProviderProps) {
+export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 	const act = useFarm((s) => s.act);
 	const isReconnecting = useFarm((s) => s.isReconnecting);
 	const [added, setAdded] = useState<PlotCue | null>(null);
+	const [shake, setShake] = useState<PlotCue | null>(null);
+	const [notice, setNotice] = useState<FieldNotice | null>(null);
 	const [announcement, setAnnouncement] = useState("");
 	const farm = useRef<FarmState | null>(null);
 	useFarmListener(
@@ -73,6 +105,26 @@ export function FieldProvider({ children }: FieldProviderProps) {
 		return key.current;
 	};
 
+	useEffect(() => {
+		if (shake === null) return;
+
+		const timer = setTimeout(() => {
+			setShake(null);
+		}, shakeMs);
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [shake]);
+
+	const refuse = useCallback((farm: FarmState, index: number, refusal: Refusal) => {
+		const isSiloFull = refusal.kind === "room" && refusal.store === "silo";
+		const text = isSiloFull ? "Silo full!" : phraseRefusal(refusal);
+		const at = findFieldTop();
+		if (isSiloFull) setShake({ index, key: nextKey(), words: text });
+		if (at !== null) setNotice({ key: nextKey(), text, at });
+		setAnnouncement(isSiloFull ? phraseSiloFull(farm, index, nameLot("plot", index)) : text);
+	}, []);
+
 	const field = useMemo<Field>(
 		() => ({
 			readFarm: () => farm.current,
@@ -82,24 +134,40 @@ export function FieldProvider({ children }: FieldProviderProps) {
 				const action = { type: "harvest", plot: index } as const;
 				const tried = checkAction(farm, action);
 				if (!tried.ok) {
-					setAnnouncement(phraseRefusal(tried.refusal));
+					refuse(farm, index, tried.refusal);
 					return null;
 				}
 
 				act(action);
-				const { words } = findHarvested(farm, tried.state, index);
+				const { crop, count, words } = findHarvested(farm, tried.state, index);
 				setAdded({ index, key: nextKey(), words });
 				setAnnouncement(`Harvested ${words.slice(1)}.`);
+				const from = findPlotMiddle(index);
+				if (from !== null) onHarvest({ from, goods: Array<string>(count).fill(crop), words });
 				return tried.state;
 			},
 			added,
+			shake,
 		}),
-		[act, added, isReconnecting],
+		[act, added, isReconnecting, onHarvest, refuse, shake],
 	);
 
 	return (
 		<fieldContext.Provider value={field}>
 			{children}
+			{notice !== null &&
+				createPortal(
+					<span
+						key={notice.key}
+						className="pointer-events-none fixed z-40 -translate-x-1/2 -translate-y-full"
+						style={{ left: notice.at.x, top: notice.at.y }}
+					>
+						<RisingWords tone="danger" icon={<CircleAlert aria-hidden size={16} />}>
+							{notice.text}
+						</RisingWords>
+					</span>,
+					document.body,
+				)}
 			{/* Always in the page, so a screen reader hears what a tap or a swipe did (BASE-03). On
 			    the body with React Aria's top-layer mark, so an open popover doesn't hide it. A live
 			    region, not a second `status` beside the game's "Reconnecting…". */}

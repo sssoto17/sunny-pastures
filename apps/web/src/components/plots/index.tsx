@@ -18,13 +18,15 @@ import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Coin, focusTargetClass, Popover, Reason, RisingWords } from "@/components/ui";
 import { capitalise, nameGood, phraseRefusal } from "@/components/words";
 
-import { FieldProvider, useField } from "./field";
+import { FieldProvider, useField, type HarvestFlight } from "./field";
 import { GrowingStatus, TimePill } from "./growing";
 
 /** Wraps one plot's button with its taps, for the map's `renderLot`. */
 export type RenderPlot = (index: number, label: string, trigger: ReactElement) => ReactNode;
 
 export interface PlotFieldProps {
+	/** Called as a harvest sends the crop flying to Storage, as collected goods do (#1054). */
+	readonly onHarvest: (flight: HarvestFlight) => void;
 	/** The map, given the function that wraps each plot's button. */
 	readonly children: (renderPlot: RenderPlot) => ReactNode;
 }
@@ -39,9 +41,9 @@ export interface PlotFieldProps {
  * the plots share one field without the map knowing it. Rejected: re-deriving the lock, price and
  * room checks here, which would drift from the sim.
  */
-export function PlotField({ children }: PlotFieldProps) {
+export function PlotField({ onHarvest, children }: PlotFieldProps) {
 	return (
-		<FieldProvider>
+		<FieldProvider onHarvest={onHarvest}>
 			{children((index, label, trigger) => (
 				<PlotLot index={index} label={label} trigger={trigger} />
 			))}
@@ -57,15 +59,17 @@ interface PlotLotProps {
 	readonly trigger: ReactElement;
 }
 
-/** The prop of the map's `SpriteButton` a ripe plot sets: its tap harvests. */
+/** The props of the map's `SpriteButton` a ripe plot sets: its tap harvests, and it can shake. */
 interface PlotButtonProps {
 	readonly onPress?: () => void;
+	readonly motion?: "shake";
+	readonly motionKey?: number;
 }
 
 /** One plot: its button, what it opens or does by the crop's status, and its "+n". */
 function PlotLot({ index, label, trigger }: PlotLotProps) {
 	const status = useFarm((s) => selectPlot(index)(s)?.status ?? null);
-	const { readFarm, harvest, added } = useField();
+	const { readFarm, harvest, added, shake } = useField();
 	const place = useRef<HTMLSpanElement>(null);
 	const refocus = useRef(false);
 	// A harvest swaps the plot's button for its next status's, so keyboard focus moves to the new
@@ -88,6 +92,7 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 						const farm = readFarm();
 						if (farm !== null && harvest(farm, index) !== null) refocus.current = true;
 					},
+					...(shake?.index === index ? { motion: "shake" as const, motionKey: shake.key } : {}),
 				})
 			) : (
 				<Popover trigger={trigger} title={label} placement="top">

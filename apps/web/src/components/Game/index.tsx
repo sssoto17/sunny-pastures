@@ -128,7 +128,7 @@ function FarmScreen({ level }: { readonly level: number }) {
 
 	return (
 		<>
-			<PlotField>
+			<PlotField onHarvest={handleCollect}>
 				{(renderPlot) => (
 					<FarmMap
 						level={level}
