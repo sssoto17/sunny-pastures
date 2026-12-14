@@ -10,7 +10,9 @@ minimumReleaseAge: 10080
 allowBuilds:
   esbuild: false
 
-# cross-spawn <7.1.1 has command and argument injection advisories on Windows (GHSA-ghv9-86vm-4v8m,
-# GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f); pinned to the patched 7.1.2 everywhere (#837).
+# cross-spawn before 7.1.1 has command and argument injection advisories on Windows
+# (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f; all patched by 7.1.1). Pinned to
+# 7.1.2 everywhere (#837). The pin also holds back later 7.x patches: bump it when one clears
+# minimumReleaseAge.
 overrides:
   cross-spawn: 7.1.2
