@@ -458,6 +458,15 @@ RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows l
 name. It grows out of its disc, a circle opening to the whole card in 260 ms, for every player (a
 jump is harder to follow, #1055). A building's desktop hover stands it with its disc on the badge.
 
+### SlotDisc
+
+One slot of a facility's queue in its hover (#1144): a 48 px disc. The running job is ringed by its
+progress as the RingBadge is; a job waiting behind it sits faded in a linen well; a done job stands
+raised on the raised shadow; a free slot is a dashed muted well with a "+" (20 px), a button that
+turns accent on hover and opens the facility's panel. Its name says the slot in words ("Bread,
+running, 2 min left", "Free slot: add a recipe"). A long press on a phone shows the hover's head
+alone, centred below the building.
+
 ### RisingWords
 
 A short line rising off the board (#1054). Plain is bold Nunito in white at the large size (20 px,

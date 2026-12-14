@@ -20,6 +20,7 @@ export { RingBadge } from "./ringBadge";
 export { RisingGoods } from "./risingGoods";
 export { RisingWords } from "./risingWords";
 export { SheetDialog } from "./sheetDialog";
+export { SlotDisc } from "./slotDisc";
 export { SpriteButton } from "./spriteButton";
 export { TabbedDialog } from "./tabbedDialog";
 export { Tally } from "./tally";
