@@ -173,8 +173,8 @@ export function FarmMap({
 	};
 
 	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
-	// away summary's banner, say, grows the HUD's box and then frees it (#950). First of the
-	// effects, so the recentre below frames in the new box too.
+	// HUD's box can grow and shrink, as its rows wrap (#950). First of the effects, so the recentre
+	// below frames in the new box too.
 	useLayoutEffect(() => {
 		inset.current = hudInset ?? noInset;
 		setView((v) => v);

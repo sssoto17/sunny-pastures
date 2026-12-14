@@ -5,7 +5,6 @@ import {
 	currentRulesVersion,
 	levelOf,
 	type Action,
-	type AwaySummary,
 	type FarmState,
 	type GoodCount,
 	type Order,
@@ -62,16 +61,11 @@ export interface FarmStore {
 	 */
 	readonly isReconnecting: boolean;
 	/**
-	 * What advancing the loaded farm to `now` did since its last accepted action (MUST-07.3), read
-	 * on load; null when nothing happened, until it loads, and once dismissed.
-	 */
-	readonly awaySummary: AwaySummary | null;
-	/**
 	 * The player's display name (MUST-08.1), read with the farm: null until it loads and on a first
 	 * visit, until the player picks one (MUST-09.1; #872).
 	 */
 	readonly name: string | null;
-	/** Loads the farm, reads its away summary and starts the 1-second clock tick. */
+	/** Loads the farm and starts the 1-second clock tick. */
 	readonly load: () => Promise<void>;
 	/**
 	 * Applies `action` to the prediction at once, as a plain state update and never inside a
@@ -82,8 +76,6 @@ export interface FarmStore {
 	readonly retry: () => Promise<void>;
 	/** Stops the clock tick, when the game unmounts. */
 	readonly stop: () => void;
-	/** Drops the away summary: the player has read it. */
-	readonly dismissAwaySummary: () => void;
 	/** Drops the last refusal: the player has been shown it. */
 	readonly clearRefusal: () => void;
 	/**
@@ -210,7 +202,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			stop();
 			if (!(await loadConfirmed())) return;
 
-			set({ status: "ready", error: null, awaySummary: readAwaySummary(get()) });
+			set({ status: "ready", error: null });
 			// A second load, or a stop while this one was in flight, leaves one tick, never two.
 			stop();
 			tick = setInterval(() => {
@@ -233,7 +225,6 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			error: null,
 			lastRefusal: null,
 			isReconnecting: false,
-			awaySummary: null,
 			name: null,
 			load,
 			retry: () => {
@@ -269,9 +260,6 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 				void drain();
 			},
 			stop,
-			dismissAwaySummary: () => {
-				set({ awaySummary: null });
-			},
 			clearRefusal: () => {
 				set({ lastRefusal: null });
 			},
@@ -290,17 +278,6 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			},
 		};
 	});
-
-	/**
-	 * The away summary from the confirmed farm, at its last accepted action, to `now`: the same run
-	 * the prediction made (#863), so it never disagrees with the map. Null when it did nothing.
-	 */
-	function readAwaySummary({ confirmed, now }: FarmStore): AwaySummary | null {
-		if (confirmed === null) return null;
-
-		const { summary } = sim.summarize(confirmed.state, now);
-		return summary.timeline.length === 0 ? null : summary;
-	}
 }
 
 // SELECTORS: what the screens read, from the predicted farm. Each returns a value already in the

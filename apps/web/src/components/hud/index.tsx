@@ -19,7 +19,7 @@ export type { Landed } from "./storage";
  * changed. It also shows each refusal as a toast. It is the player's own board over the map
  * (#612), pieces along the top edge rather than one card: the Level meter and the saved-here note
  * on the left (#907), and on the right the coin meter with the order board and Storage buttons
- * after it (#911), with the away summary under the note (#867). Its z-index is under the
+ * after it (#911), with any notice under the note. Its z-index is under the
  * dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
@@ -27,7 +27,7 @@ export interface HudProps {
 	readonly actions?: ReactNode;
 	/**
 	 * A notice under the card, inside the box the HUD publishes, so the map keeps keyboard-focused
-	 * lots clear of it too (WCAG 2.4.11): the game puts the away summary here (#867).
+	 * lots clear of it too (WCAG 2.4.11).
 	 */
 	readonly notice?: ReactNode;
 	/** The storage dialog's open state, shared with the map's barn (#950). */
@@ -75,7 +75,7 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 						Your farm is saved in this browser only, so clearing its data or using another browser
 						starts a new farm.
 					</p>
-					{/* The away summary (#867), under the note and inside the measured box, so the map keeps
+					{/* A notice, under the note and inside the measured box, so the map keeps
 					    focused lots clear of it too; empty:hidden drops its row while there is nothing. */}
 					<div className="pointer-events-auto col-span-2 row-start-3 empty:hidden sm:col-span-1">
 						{notice}

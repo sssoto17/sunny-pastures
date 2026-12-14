@@ -33,8 +33,8 @@ not a pop-up: attention cues on the map show what is ready.
 ## Operating Context
 
 - Short sessions, repeated over days: check in, collect, queue the next jobs, leave.
-- The return after time away is a core moment (MUST-07); the away summary sits behind a banner, not
-  in the player's way.
+- The return after time away is a core moment (MUST-07); the farm itself shows what changed, with no
+  pop-up in the player's way (#1053).
 - Played on phone and desktop browsers, in either orientation; no native app (WONT-01).
 
 ## Capabilities and Constraints
