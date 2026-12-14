@@ -174,7 +174,7 @@ export function FarmMap({
 	}, [handleRecentre]);
 
 	// A resize or a new HUD box changes the part of the map that is visible, so the view is clamped
-	// again: the away summary's banner, say, grows the HUD's box and then frees it (#950).
+	// again: the HUD's box can grow and shrink, as its rows wrap (#950).
 	useLayoutEffect(() => {
 		const handleChange = () => {
 			setView((v) => v);
