@@ -355,14 +355,16 @@ checked 7 Nov). It's an Actions secret, set without echoing it (area 4). The pre
 required together with "Require deployments to succeed", at M4 (ruleset table above).
 
 **Amended 14 Dec 2026 (#1110): no PR has a Vercel preview.** Vercel's Git integration deploys `main`
-only (area 4, "Git deploys: `main` only"), so a PR branch gets no deployment, no GitHub `Preview`
-deployment and no `Vercel` commit status. A `preview / …` check built as above would report "no
-preview, nothing to measure" on every PR, which keeps the merge unblocked but measures nothing. The
-checks are not built yet (#43), and none of them, nor "Require deployments to succeed", nor the
-`Vercel` status, is in `main checks` (checked 14 Dec: `gh api` of rulesets `main`, 26810726, and
-`main checks`, 26816327). Keep it that way: any of them made required would wait on a PR forever
-(#63, Resolution 2). What #43 measures instead, `main`'s deployment after the merge or a preview the
-check deploys itself, is #43's to decide.
+only (area 4, "Git deploys: `main` only"), so a PR branch gets no Vercel deployment. _Not verified:_
+that it then gets no GitHub `Preview` deployment and no `Vercel` commit status either; #63 saw only
+what a skipped build posts, and the admin checks it on the first PR after #1110 merges. A
+`preview / …` check built as above would report "no preview, nothing to measure" on every PR, which
+keeps the merge unblocked but measures nothing. The checks are not built yet (#43). Neither "Require
+deployments to succeed" nor the `Vercel` status is required (checked 14 Dec: `gh api` of rulesets
+`main`, 26810726, and `main checks`, 26816327, which require only `ci / …` and `guard / …` checks).
+Keep it that way: either one made required would wait on every PR forever (#63, Resolution 2), so
+"become required together … at M4" above no longer holds for them. What #43 measures instead,
+`main`'s deployment after the merge or a preview the check deploys itself, is #43's to decide.
 
 Every required check must report on **every** PR, so none of them may use a path filter: a check
 that doesn't apply reports success and says why. A required check is matched by its **job name**,
@@ -2341,7 +2343,9 @@ pushes to PR branches, as a preview, and deploys the production branch (usually 
 production. It keeps its own environment variables per environment (Production, Preview,
 Development), and a Preview variable can be limited to one branch
 ([Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github),
-[environment variables](https://vercel.com/docs/environment-variables), checked 7 Nov). So:
+[environment variables](https://vercel.com/docs/environment-variables), checked 7 Nov). So (amended
+14 Dec 2026, #1110: PR branches no longer deploy, so MUST-17.3 is unmet; "Git deploys: `main` only",
+below):
 
 - **MUST-17.3** (each PR gets a preview on the staging Supabase project) stays a Vercel setting:
   preview variables point at staging.
@@ -2379,8 +2383,8 @@ branch, every PR branch and every stack part included, starts no Vercel deployme
 - **`release` is not in the list.** Vercel still tracks `main` as its production branch (#1110:
   "staging (`main`, Vercel's Production, the playtest URL)"). When it moves to `release` (area 2,
   "Release gate", decision 1), the same change adds `"release": true` to this file, or the release
-  doesn't deploy. _Inference, not checked:_ Vercel reads `vercel.json` from the commit it builds, so
-  the entry has to be on `main` before the release PR merges.
+  doesn't deploy. _Inference:_ Vercel reads `vercel.json` from the commit it builds, so the entry
+  has to be on `main` before the release PR merges.
 - **What it costs.** No PR has a Vercel preview, so MUST-17.3 ("each PR gets a Vercel preview")
   isn't met by Git deploys while this holds, and the `preview / …` checks (#43) have nothing to
   measure on a PR ("Preview checks", area 2). PRs no longer get a `Vercel` commit status;
@@ -2405,7 +2409,7 @@ decisions 1 and 5, Consequence 8).
 <!-- prettier-ignore -->
 | Where | Deployed by | Data |
 |---|---|---|
-| Each PR | Vercel's Git integration, as a preview (MUST-17.3) | staging Supabase |
+| Each PR | Vercel's Git integration, as a preview (MUST-17.3); none since 14 Dec 2026 (#1110) | staging Supabase |
 | `main` | Vercel's Git integration, as a preview branch with its own fixed staging domain | staging Supabase |
 | A `v*` tag on `main` | The `deploy` workflow in Actions | production Supabase |
 
