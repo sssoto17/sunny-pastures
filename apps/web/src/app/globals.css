@@ -94,9 +94,10 @@
 	--duration-fast: 150ms;
 	--duration-base: 240ms;
 	--duration-slow: 400ms;
-	/* Goods flying from the map to the Storage tile (admin, 14 Dec 2026; #1054, #1133): the
-	   CoinFountain's length. Flight's `flyMs` sets it too; a test keeps the two equal. */
-	--duration-fly: 850ms;
+	/* Goods flying from the map to the Storage tile (#1054, #1164): the prototype's speed, 650 ms
+	   per 320 px, within 650 and 1,400 ms. Flight sets it on each flight from the flight's length;
+	   this is the floor, a short flight's time, and a test keeps the two equal. */
+	--duration-fly: 650ms;
 	--duration-cue: 1600ms;
 	--duration-ambient: 2400ms;
 
@@ -136,10 +137,16 @@
    timings (`animate-[goods-wave_6s_…]`), from the decision: the wave hops 7 px for 520 ms of every
    6 s; the token pops in 220 ms; "Barn full!" rises in 600 ms and is gone by 2.5 s; the coin
    fountain falls in 850 ms, its coins launched over 200 ms and each turning by `--fly-turn`
-   (#1135); each piece of goods flies for `--duration-fly`. A flying piece's outer
-   element moves across and its inner one up and down on a high arc, shrinking to 55%; the
-   `--fly-x`, `--fly-y` and `--fly-peak` they read are set inline per piece. `fly-across` also
-   centres the piece on its point (the -50%s), since a `translate` utility beside it would be
+   (#1135); each piece of goods flies for `--duration-fly`. A coin's outer element moves across
+   and its inner one up and down; the `--fly-x`, `--fly-y` and `--fly-peak` they read are set
+   inline per coin. A piece of goods takes one path, `fly-path` (#1164): the prototype's quadratic
+   Bézier from its start (0) through the control point (`--fly-peak` up, half way across) to the
+   Storage tile (`--fly-x`, `--fly-y`), sampled at 15 stops. At progress p the piece is p across
+   and 2p(1 - p) of the peak plus p² of the drop down; it shrinks from 1 to 0.55 and fades to 0.5
+   near the end. The one `cubic-bezier(0.45, 0, 0.55, 1)` along the path is baked into the stops'
+   times (each stop sits where the ease reaches its p); the first and last intervals carry the
+   ease's own ends, and the nearly straight middle runs linear. `fly-across` and `fly-path` also
+   centre the piece on its point (the -50%s), since a `translate` utility beside them would be
    overridden from the first frame by the keyframes' `both` fill (#1097 review). */
 @keyframes goods-wave {
 	0%,
@@ -175,6 +182,23 @@
 @keyframes piece-bump {
 	40% {
 		scale: 1.12;
+	}
+}
+
+/* The Storage tile's bump as goods land, the prototype's (#1164): 1 → 1.1 → 1 with ease-out over
+   the whole bump. CSS eases each keyframe interval on its own, so the curve is split where it
+   reaches half way (13.1% of the time), each half its own cubic-bezier. */
+@keyframes tile-bump {
+	0% {
+		scale: 1;
+		animation-timing-function: cubic-bezier(0.346, 0.413, 0.667, 0.74);
+	}
+	13.1% {
+		scale: 1.1;
+		animation-timing-function: cubic-bezier(0.193, 1, 0.415, 1);
+	}
+	100% {
+		scale: 1;
 	}
 }
 
@@ -223,19 +247,84 @@
 	}
 }
 
-@keyframes fly-arc {
+@keyframes fly-path {
 	0% {
-		translate: 0 0;
+		translate: calc(-50% + 0 * var(--fly-x)) calc(-50% + 0 * var(--fly-peak) + 0 * var(--fly-y));
 		scale: 1;
-		animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+		animation-timing-function: cubic-bezier(0.376, 0, 0.704, 0.374);
 	}
-	40% {
-		translate: 0 var(--fly-peak);
-		animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+	19.57% {
+		translate: calc(-50% + 0.0714 * var(--fly-x))
+			calc(-50% + 0.1327 * var(--fly-peak) + 0.0051 * var(--fly-y));
+		scale: 0.9679;
+	}
+	27.12% {
+		translate: calc(-50% + 0.1429 * var(--fly-x))
+			calc(-50% + 0.2449 * var(--fly-peak) + 0.0204 * var(--fly-y));
+		scale: 0.9357;
+	}
+	32.82% {
+		translate: calc(-50% + 0.2143 * var(--fly-x))
+			calc(-50% + 0.3367 * var(--fly-peak) + 0.0459 * var(--fly-y));
+		scale: 0.9036;
+	}
+	37.64% {
+		translate: calc(-50% + 0.2857 * var(--fly-x))
+			calc(-50% + 0.4082 * var(--fly-peak) + 0.0816 * var(--fly-y));
+		scale: 0.8714;
+	}
+	41.98% {
+		translate: calc(-50% + 0.3571 * var(--fly-x))
+			calc(-50% + 0.4592 * var(--fly-peak) + 0.1276 * var(--fly-y));
+		scale: 0.8393;
+	}
+	46.05% {
+		translate: calc(-50% + 0.4286 * var(--fly-x))
+			calc(-50% + 0.4898 * var(--fly-peak) + 0.1837 * var(--fly-y));
+		scale: 0.8071;
+	}
+	50% {
+		translate: calc(-50% + 0.5 * var(--fly-x))
+			calc(-50% + 0.5 * var(--fly-peak) + 0.25 * var(--fly-y));
+		scale: 0.775;
+	}
+	53.95% {
+		translate: calc(-50% + 0.5714 * var(--fly-x))
+			calc(-50% + 0.4898 * var(--fly-peak) + 0.3265 * var(--fly-y));
+		scale: 0.7429;
+	}
+	58.02% {
+		translate: calc(-50% + 0.6429 * var(--fly-x))
+			calc(-50% + 0.4592 * var(--fly-peak) + 0.4133 * var(--fly-y));
+		scale: 0.7107;
+	}
+	62.36% {
+		translate: calc(-50% + 0.7143 * var(--fly-x))
+			calc(-50% + 0.4082 * var(--fly-peak) + 0.5102 * var(--fly-y));
+		scale: 0.6786;
+	}
+	67.18% {
+		translate: calc(-50% + 0.7857 * var(--fly-x))
+			calc(-50% + 0.3367 * var(--fly-peak) + 0.6173 * var(--fly-y));
+		scale: 0.6464;
+	}
+	72.88% {
+		translate: calc(-50% + 0.8571 * var(--fly-x))
+			calc(-50% + 0.2449 * var(--fly-peak) + 0.7347 * var(--fly-y));
+		scale: 0.6143;
+		opacity: 1;
+	}
+	80.43% {
+		translate: calc(-50% + 0.9286 * var(--fly-x))
+			calc(-50% + 0.1327 * var(--fly-peak) + 0.8622 * var(--fly-y));
+		scale: 0.5821;
+		opacity: 0.5;
+		animation-timing-function: cubic-bezier(0.296, 0.626, 0.624, 1);
 	}
 	100% {
-		translate: 0 var(--fly-y);
+		translate: calc(-50% + 1 * var(--fly-x)) calc(-50% + 0 * var(--fly-peak) + 1 * var(--fly-y));
 		scale: 0.55;
+		opacity: 0.5;
 	}
 }
 

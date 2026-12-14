@@ -13,6 +13,7 @@ import {
 	RisingWords,
 	Tally,
 	TileButton,
+	type ScreenPoint,
 } from "../index";
 
 // The map's goods and coins (#1054): the atoms that move. jsdom runs no CSS animation, so these
@@ -128,7 +129,31 @@ describe("RisingGoods", () => {
 });
 
 describe("Flight", () => {
-	it("flies for the named Fly duration, 850 ms, which globals.css holds too (#1133)", () => {
+	it("flies at the prototype's speed, 650 ms per 320 px, within 650 and 1,400 ms (#1164)", () => {
+		// [the flight's length in px, the duration it takes]; 288 by 384 checks it is the straight line.
+		const cases: readonly (readonly [ScreenPoint, string])[] = [
+			[{ x: 0, y: 0 }, "650ms"],
+			[{ x: 160, y: 0 }, "650ms"],
+			[{ x: 320, y: 0 }, "650ms"],
+			[{ x: 288, y: 384 }, "975ms"],
+			[{ x: 640, y: 0 }, "1300ms"],
+			[{ x: 690, y: 0 }, "1400ms"],
+			[{ x: 0, y: 2000 }, "1400ms"],
+		];
+		const durations = cases.map(([to]) => {
+			const { unmount } = render(
+				<Flight from={{ x: 0, y: 0 }} to={to} pieces={[<i key="a" />]} onLand={vi.fn()} />,
+			);
+			const root = document.querySelector<HTMLElement>("[data-flight]");
+			const duration = root?.style.getPropertyValue("--duration-fly");
+			unmount();
+			return duration;
+		});
+
+		expect(durations).toEqual(cases.map(([, duration]) => duration));
+	});
+
+	it("keeps globals.css's Fly token at the shortest flight's duration (#1133, #1164)", () => {
 		render(
 			<Flight
 				from={{ x: 0, y: 0 }}
@@ -139,34 +164,49 @@ describe("Flight", () => {
 		);
 
 		const root = document.querySelector<HTMLElement>("[data-flight]");
-		expect(root?.style.getPropertyValue("--duration-fly")).toBe("850ms");
-		const css = readFileSync(join(import.meta.dirname, "../../../app/globals.css"), "utf8");
-		expect(css).toMatch(/--duration-fly: 850ms;/);
+		expect(root?.style.getPropertyValue("--duration-fly")).toBe("650ms");
+		expect(readGlobalsCss()).toMatch(/--duration-fly: 650ms;/);
 	});
 
-	it("flies each piece from one point to the other, 140 ms apart, and lands after the last", () => {
+	it("fans the pieces 16 px apart 12 px up, sends them 110 ms apart and lands after the last", () => {
 		vi.useFakeTimers();
 		try {
 			const onLand = vi.fn();
 			render(
 				<Flight
 					from={{ x: 100, y: 300 }}
-					to={{ x: 400, y: 40 }}
+					to={{ x: 420, y: 300 }}
 					pieces={[<i key="a" />, <i key="b" />, <i key="c" />]}
 					onLand={onLand}
 				/>,
 			);
 
 			const pieces = [...document.querySelectorAll<HTMLElement>("[data-flight] > span")];
-			expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "140ms", "280ms"]);
-			// Centred on its point by `fly-across` itself: a translate utility would lose to the keyframes.
+			expect(pieces.map((piece) => piece.style.animationDelay)).toEqual(["0ms", "110ms", "220ms"]);
+			expect(pieces.map((piece) => [piece.style.left, piece.style.top])).toEqual([
+				["84px", "288px"],
+				["100px", "288px"],
+				["116px", "288px"],
+			]);
+			// Each piece flies from its own start to the tile's middle, peaking 110 px above the higher end.
+			expect(pieces.map((piece) => piece.style.getPropertyValue("--fly-x"))).toEqual([
+				"336px",
+				"320px",
+				"304px",
+			]);
+			expect(pieces.every((piece) => piece.style.getPropertyValue("--fly-y") === "12px")).toBe(
+				true,
+			);
+			expect(pieces.every((piece) => piece.style.getPropertyValue("--fly-peak") === "-110px")).toBe(
+				true,
+			);
+			// One element on one path: a translate utility would lose to the keyframes' fill.
+			expect(pieces.every((piece) => piece.className.includes("fly-path"))).toBe(true);
 			expect(pieces.every((piece) => !/(^|\s)-?translate-/.test(piece.className))).toBe(true);
-			expect(pieces[0]?.style.getPropertyValue("--fly-x")).toBe("300px");
-			expect(pieces[0]?.firstElementChild?.getAttribute("style")).toContain("--fly-y: -260px");
 
-			// 850 ms for the last piece, which leaves 280 ms after the first.
+			// 650 ms for 320 px, and the last piece leaves 220 ms after the first.
 			act(() => {
-				vi.advanceTimersByTime(1129);
+				vi.advanceTimersByTime(869);
 			});
 			expect(onLand).not.toHaveBeenCalled();
 			act(() => {
@@ -177,7 +217,73 @@ describe("Flight", () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it("moves along the quadratic Bézier, eased once along the path, shrinking to 55% (#1164)", () => {
+		const stops = readFlyPathStops();
+
+		expect(stops).toHaveLength(15);
+		stops.forEach((stop) => {
+			const along = stop.across;
+			expect(easeInOut(stop.offset)).toBeCloseTo(along, 3);
+			expect(stop.peak).toBeCloseTo(2 * along * (1 - along), 3);
+			expect(stop.down).toBeCloseTo(along * along, 3);
+			expect(stop.scale).toBeCloseTo(1 - 0.45 * along, 3);
+		});
+		expect(stops.at(-1)).toMatchObject({ offset: 1, across: 1, scale: 0.55, opacity: 0.5 });
+		expect(stops.filter((stop) => stop.opacity === 0.5).map((stop) => stop.across)).toEqual([
+			0.9286, 1,
+		]);
+		expect(readKeyframes("fly-path")).not.toContain("rotate");
+	});
 });
+
+/** globals.css, where the keyframes live. */
+function readGlobalsCss(): string {
+	return readFileSync(join(import.meta.dirname, "../../../app/globals.css"), "utf8");
+}
+
+function readKeyframes(name: string): string {
+	const css = readGlobalsCss();
+	const start = css.indexOf(`@keyframes ${name} {`);
+	return css.slice(start, css.indexOf("\n}", start));
+}
+
+interface FlyPathStop {
+	readonly offset: number;
+	readonly across: number;
+	readonly peak: number;
+	readonly down: number;
+	readonly scale: number;
+	readonly opacity: number;
+}
+
+/** Each stop of `fly-path`: its time and the weights on the path's three points. */
+function readFlyPathStops(): readonly FlyPathStop[] {
+	const pattern =
+		/([\d.]+)% \{\s*translate: calc\(-50% \+ ([\d.]+) \* var\(--fly-x\)\)\s+calc\(-50% \+ ([\d.]+) \* var\(--fly-peak\) \+ ([\d.]+) \* var\(--fly-y\)\);\s*scale: ([\d.]+);(?:\s*opacity: ([\d.]+);)?/g;
+	return [...readKeyframes("fly-path").matchAll(pattern)].map((match) => ({
+		offset: Number(match[1]) / 100,
+		across: Number(match[2]),
+		peak: Number(match[3]),
+		down: Number(match[4]),
+		scale: Number(match[5]),
+		opacity: match[6] === undefined ? 1 : Number(match[6]),
+	}));
+}
+
+/** The prototype's `cubic-bezier(0.45, 0, 0.55, 1)` at a time from 0 to 1. */
+function easeInOut(time: number): number {
+	const curve = (s: number, a: number, b: number) =>
+		3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+	let low = 0;
+	let high = 1;
+	for (let step = 0; step < 50; step += 1) {
+		const middle = (low + high) / 2;
+		if (curve(middle, 0.45, 0.55) < time) low = middle;
+		else high = middle;
+	}
+	return curve(low, 0, 1);
+}
 
 describe("CoinFountain", () => {
 	it("springs 12 coins and is done after 850 ms", () => {
@@ -258,7 +364,7 @@ function nearestToLine(points: readonly (readonly [number, number])[]): number {
 }
 
 describe("bumps", () => {
-	it("bumps a Tally's pill and a TileButton's tile when asked", () => {
+	it("bumps a Tally's pill, and a TileButton's tile as the prototype's Storage tile does (#1164)", () => {
 		render(
 			<>
 				<Tally label="18 coins" value="18" icon={null} bumpKey="18" />
@@ -268,7 +374,11 @@ describe("bumps", () => {
 
 		expect(screen.getByText("18 coins").parentElement?.className).toContain("piece-bump");
 		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
-		expect(tile?.className).toContain("piece-bump");
+		expect(tile?.className).toContain("animate-[tile-bump_var(--duration-base)_linear]");
+		// To 1.1 and back, eased out over the whole bump: split where the ease reaches half way.
+		const bump = readKeyframes("tile-bump");
+		expect(bump).toMatch(/13\.1% \{\s*scale: 1\.1;/);
+		expect(bump.match(/animation-timing-function: cubic-bezier/g)).toHaveLength(2);
 	});
 
 	it("leaves them still otherwise", () => {
@@ -281,7 +391,7 @@ describe("bumps", () => {
 
 		expect(screen.getByText("18 coins").parentElement?.className).not.toContain("piece-bump");
 		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
-		expect(tile?.className).not.toContain("piece-bump");
+		expect(tile?.className).not.toContain("tile-bump");
 	});
 });
 

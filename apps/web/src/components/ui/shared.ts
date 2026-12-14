@@ -40,5 +40,5 @@ export const hudPill =
 /** The round piece over the pill's left end: 3 rem, standing a little proud of the pill. */
 export const hudPiece = "relative z-10 -my-1 grid size-12 shrink-0 place-items-center";
 
-/** A piece bumping to 112% and back once, as goods land or a count passes a number (#1054). */
+/** A piece bumping to 112% and back once, as a count passes a number (#1054). */
 export const bump = "animate-[piece-bump_var(--duration-base)_var(--ease-out)]";
