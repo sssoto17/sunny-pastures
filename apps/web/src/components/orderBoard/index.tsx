@@ -14,11 +14,13 @@ import {
 import { useFarm } from "@/client/store/context";
 import {
 	Button,
+	CoinFountain,
 	Dialog,
 	SheetDialog,
 	TileButton,
 	useOpenState,
 	type OpenState,
+	type ScreenPoint,
 } from "@/components/ui";
 
 import { OrderDetail } from "./detail";
@@ -49,6 +51,8 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	// The confirm's number outlives `discarding`, so its title holds while the dialog fades out.
 	const [asked, setAsked] = useState(0);
 	const [isFocusDue, setIsFocusDue] = useState(false);
+	// Each delivery springs a fountain of coins from its button (#1054); they fall in 850 ms.
+	const [fountains, setFountains] = useState<readonly { id: number; at: ScreenPoint }[]>([]);
 	const board = useFarm(selectOrders);
 	const storage = useFarm(selectStorage);
 	const isReconnecting = useFarm(selectIsReconnecting);
@@ -63,11 +67,15 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	const handleFocused = useCallback(() => {
 		setIsFocusDue(false);
 	}, []);
-	const handleDeliver = (index: number) => {
+	const handleDeliver = (index: number, at: ScreenPoint) => {
 		setPicked(index);
 		setIsFocusDue(true);
 		act({ type: "deliver", slot: index });
+		setFountains((current) => [...current, { id: (current.at(-1)?.id ?? 0) + 1, at }]);
 	};
+	const handleFountainDone = useCallback((id: number) => {
+		setFountains((current) => current.filter((fountain) => fountain.id !== id));
+	}, []);
 	const handleAskDiscard = (index: number) => {
 		setAsked(index);
 		setDiscarding(index);
@@ -94,6 +102,15 @@ export function OrderBoard({ open }: OrderBoardProps) {
 				attention={deliverable > 0 ? { count: deliverable, words: "to deliver" } : null}
 				onPress={handleOpen}
 			/>
+			{fountains.map(({ id, at }) => (
+				<CoinFountain
+					key={id}
+					at={at}
+					onDone={() => {
+						handleFountainDone(id);
+					}}
+				/>
+			))}
 			<SheetDialog title="Orders" isOpen={isOpen} onOpenChange={onOpenChange}>
 				<div className="grid min-h-full content-start sm:grid-cols-[minmax(0,1fr)_15rem] sm:content-stretch">
 					<ul

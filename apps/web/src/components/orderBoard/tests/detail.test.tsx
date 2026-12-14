@@ -29,7 +29,9 @@ describe("OrderDetail", () => {
 		await user.click(deliver);
 		await user.click(discard);
 
-		expect(handlers.onDeliver).toHaveBeenCalledWith(0);
+		// With the middle of the button, where the coin fountain springs from (#1054).
+		// jsdom lays nothing out, so the button's middle is the origin.
+		expect(handlers.onDeliver).toHaveBeenCalledWith(0, { x: 0, y: 0 });
 		expect(handlers.onDiscard).toHaveBeenCalledWith(0);
 	});
 
