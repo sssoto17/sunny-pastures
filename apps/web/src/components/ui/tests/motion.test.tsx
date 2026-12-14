@@ -2,7 +2,15 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { CoinFountain, Flight, GoodsToken, RisingWords, Tally, TileButton } from "../index";
+import {
+	CoinFountain,
+	Flight,
+	GoodsToken,
+	RisingGoods,
+	RisingWords,
+	Tally,
+	TileButton,
+} from "../index";
 
 // The map's goods and coins (#1054): the atoms that move. jsdom runs no CSS animation, so these
 // read the classes and custom properties the keyframes use, and the timers that end each effect.
@@ -69,6 +77,25 @@ describe("GoodsToken", () => {
 });
 
 describe("RisingWords", () => {
+	it("is bold white large text with the warm text shadow, its picture shadowed too (#1133)", () => {
+		render(<RisingWords icon={<i data-testid="coin" />}>+18</RisingWords>);
+
+		const classes = screen.getByText("+18").className.split(" ");
+		expect(classes).toEqual(
+			expect.arrayContaining(["font-bold", "text-lg", "text-[#fff]", "text-shadow-rise"]),
+		);
+		// The picture takes the same warm shadow at a lower opacity; forced colours drop both.
+		expect(classes).toEqual(
+			expect.arrayContaining([
+				"[&_img]:drop-shadow-rise",
+				"[&_svg]:drop-shadow-rise",
+				"forced-colors:text-[CanvasText]",
+				"forced-colors:text-shadow-none",
+			]),
+		);
+		expect(classes).not.toContain("text-ink");
+	});
+
 	it("is decoration, in the danger red when it says no", () => {
 		render(<RisingWords tone="danger">Barn full!</RisingWords>);
 
@@ -78,6 +105,22 @@ describe("RisingWords", () => {
 		expect(words.className).toContain("words-rise-slow");
 		// On a linen plate, since the danger red is under AA on the grass.
 		expect(words.className).toContain("bg-card");
+	});
+});
+
+describe("RisingGoods", () => {
+	it("shows each good's picture and +n, with no goods name, as decoration (#1133)", () => {
+		const { container } = render(<RisingGoods goods={["bread", "bread", "cream"]} />);
+
+		const words = container.firstElementChild;
+		expect(words?.getAttribute("aria-hidden")).toBe("true");
+		expect(words?.textContent).toBe("+2+1");
+		const pictures = [...container.querySelectorAll("img")];
+		expect(pictures.map((picture) => picture.getAttribute("src"))).toEqual([
+			"/sprites/placeholder/bread.svg",
+			"/sprites/placeholder/cream.svg",
+		]);
+		expect(pictures.every((picture) => picture.getAttribute("alt") === "")).toBe(true);
 	});
 });
 
