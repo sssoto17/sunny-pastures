@@ -25,7 +25,8 @@ export function GoodPicture({ id, size = "md" }: GoodPictureProps) {
 /** One box per size for both pictures, so a good keeps its place when its sprite arrives (DESIGN.md). */
 const goodPicture = tv({
 	slots: {
-		sprite: "",
+		// Contained, so a sprite that isn't square (the wheat bundle) keeps its shape in the box (#1133).
+		sprite: "object-contain",
 		// The parcel is a line icon: inset so its strokes sit inside the sprite's box, in muted ink.
 		parcel: "p-1.5 text-muted",
 	},

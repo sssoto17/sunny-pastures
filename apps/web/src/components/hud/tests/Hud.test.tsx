@@ -325,7 +325,17 @@ describe("GoodPicture", () => {
 		const picture = container.querySelector("img");
 		expect(picture?.getAttribute("alt")).toBe("");
 		expect(picture?.getAttribute("src")).toMatch(/egg\.svg$/);
-		expect(picture?.getAttribute("class")).toBe(box);
+		expect(picture?.getAttribute("class")?.split(" ")).toContain(box);
+	});
+
+	it("keeps a non-square sprite's aspect ratio in its square box (#1133)", () => {
+		// The wheat bundle is taller than it is wide: `object-contain` fits it, never stretches it.
+		const { container } = render(<GoodPicture id="wheat" size="xs" />);
+
+		expect(container.querySelector("img")?.getAttribute("class")?.split(" ")).toEqual([
+			"object-contain",
+			"size-8",
+		]);
 	});
 
 	it("shows a parcel for a good with no sprite yet, inset in muted ink at the same box", () => {
@@ -348,7 +358,7 @@ describe("GoodPicture", () => {
 		if (picture) fireEvent.error(picture);
 
 		expect(picture?.getAttribute("src")).toBe("/sprites/placeholder/egg.svg");
-		expect(picture?.getAttribute("class")).toBe("size-12");
+		expect(picture?.getAttribute("class")).toBe("object-contain size-12");
 	});
 });
 
