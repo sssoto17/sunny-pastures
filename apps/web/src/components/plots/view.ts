@@ -81,6 +81,13 @@ export function nameCrop(crop: string): string {
 	return capitalise(nameGood(crop, 2));
 }
 
+/** The plot under a point on the screen: the index on the plot tile it hits, or null. */
+export function readPlotIndex(element: Element | null): number | null {
+	const tile = element?.closest<HTMLElement>('[data-lot-tile="plot"]') ?? null;
+	const index = Number(tile?.dataset["lotIndex"]);
+	return tile === null || !Number.isInteger(index) ? null : index;
+}
+
 /** A point on the screen, in CSS px from the viewport's top left. */
 export interface ScreenPoint {
 	readonly x: number;
