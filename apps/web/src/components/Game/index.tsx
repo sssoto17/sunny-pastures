@@ -187,7 +187,7 @@ interface FlightOnScreen {
 
 interface GoodsFlightsProps {
 	readonly flights: readonly FlightOnScreen[];
-	readonly onLand: (id: number, words: string) => void;
+	readonly onLand: (id: number, goods: readonly string[]) => void;
 }
 
 /** Each flight on its way to Storage, its pieces drawn as the goods' pictures (#1054). */
@@ -202,7 +202,7 @@ function GoodsFlights({ flights, onLand }: GoodsFlightsProps) {
 				<GoodPicture key={`${good}-${String(index)}`} id={good} size="xs" />
 			))}
 			onLand={() => {
-				onLand(id, flight.words);
+				onLand(id, flight.goods);
 			}}
 		/>
 	));
@@ -217,7 +217,7 @@ function GoodsFlights({ flights, onLand }: GoodsFlightsProps) {
 function useGoodsFlights() {
 	const storageRef = useRef<HTMLButtonElement>(null);
 	const [flights, setFlights] = useState<readonly FlightOnScreen[]>([]);
-	const [landed, setLanded] = useState<Landed>({ count: 0, words: "" });
+	const [landed, setLanded] = useState<Landed>({ count: 0, goods: [] });
 	const nextId = useRef(0);
 
 	const handleCollect = useCallback((flight: GoodsFlight) => {
@@ -230,9 +230,9 @@ function useGoodsFlights() {
 		const id = nextId.current;
 		setFlights((current) => [...current, { id, flight, to }]);
 	}, []);
-	const handleLand = useCallback((id: number, words: string) => {
+	const handleLand = useCallback((id: number, goods: readonly string[]) => {
 		setFlights((current) => current.filter((flight) => flight.id !== id));
-		setLanded((last) => ({ count: last.count + 1, words }));
+		setLanded((last) => ({ count: last.count + 1, goods }));
 	}, []);
 	return { storageRef, flights, landed, handleCollect, handleLand };
 }

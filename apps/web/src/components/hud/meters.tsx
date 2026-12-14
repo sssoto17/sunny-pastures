@@ -62,7 +62,9 @@ export function CoinMeter({ coins }: CoinMeterProps) {
 			/>
 			{rise.count > 0 && (
 				<span className="absolute top-full right-4">
-					<RisingWords key={rise.count}>+{rise.amount.toLocaleString("en")}</RisingWords>
+					<RisingWords key={rise.count} icon={<Coin size="md" />}>
+						+{rise.amount.toLocaleString("en")}
+					</RisingWords>
 				</span>
 			)}
 		</span>

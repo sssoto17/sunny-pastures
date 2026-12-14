@@ -75,6 +75,11 @@ function waitFor(ms: number): Promise<void> {
 	});
 }
 
+/** The text of each plain line rising off the board, in page order. */
+function listRisingWords(): readonly string[] {
+	return [...document.querySelectorAll('[data-tone="plain"]')].map((words) => words.textContent);
+}
+
 afterEach(() => {
 	vi.unstubAllGlobals();
 });
@@ -126,14 +131,18 @@ describe("attention cues", () => {
 
 	it("flies the collected goods to Storage, which bumps and shows what landed", async () => {
 		await loadAndCollectEgg();
-		expect(screen.getAllByText("+1 egg")).toHaveLength(1);
+		// The egg's picture and "+1" rise at the pen, with no goods name (#1133).
+		expect(listRisingWords()).toEqual(["+1"]);
+		expect(screen.queryByText(/\+1 egg/)).toBeNull();
 		// After the 220 ms pop, one piece flies for 650 ms (real timers).
 		await act(() => waitFor(240));
 		expect(document.querySelectorAll("[data-flight] > span")).toHaveLength(1);
 		await act(() => waitFor(680));
 
 		expect(document.querySelector("[data-flight]")).toBeNull();
-		expect(screen.getAllByText("+1 egg")).toHaveLength(2);
+		expect(listRisingWords()).toEqual(["+1", "+1"]);
+		const landed = screen.getByRole("button", { name: "Storage" }).nextElementSibling;
+		expect(landed?.querySelector("img")?.getAttribute("src")).toMatch(/egg\.svg$/);
 		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
 		expect(tile?.className).toContain("piece-bump");
 	});
