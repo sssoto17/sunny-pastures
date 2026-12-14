@@ -2,13 +2,21 @@
 
 import { CircleCheck, Hourglass, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import type { PressEvent } from "react-aria-components";
 
 import type { Order, OrderSlot } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
 import { listNeeds, selectIsReconnecting, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { Button, Coin, focusTargetClass, GoodPicture, Reason } from "@/components/ui";
+import {
+	Button,
+	Coin,
+	focusTargetClass,
+	GoodPicture,
+	Reason,
+	type ScreenPoint,
+} from "@/components/ui";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 import { findShortfall } from "./goods";
@@ -25,7 +33,8 @@ export interface OrderDetailProps {
 	/** The board asked for focus on the heading once the slot empties: after it acted on it. */
 	readonly isFocusDue: boolean;
 	readonly onFocused: () => void;
-	readonly onDeliver: (index: number) => void;
+	/** Called with the slot and the middle of the Deliver button, where the coins spring (#1054). */
+	readonly onDeliver: (index: number, at: ScreenPoint) => void;
 	readonly onDiscard: (index: number) => void;
 }
 
@@ -73,7 +82,7 @@ export function OrderDetail({
 interface OpenOrderProps {
 	readonly order: Order;
 	readonly index: number;
-	readonly onDeliver: (index: number) => void;
+	readonly onDeliver: (index: number, at: ScreenPoint) => void;
 	readonly onDiscard: (index: number) => void;
 }
 
@@ -85,8 +94,9 @@ function OpenOrder({ order, index, onDeliver, onDiscard }: OpenOrderProps) {
 	const needs = listNeeds(order, storage);
 	const shortfall = findShortfall(needs);
 
-	const handleDeliver = () => {
-		onDeliver(index);
+	const handleDeliver = (event: PressEvent) => {
+		const box = event.target.getBoundingClientRect();
+		onDeliver(index, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
 	};
 	const handleDiscard = () => {
 		onDiscard(index);

@@ -150,6 +150,8 @@ describe("OrderBoard", () => {
 		await user.click(within(getPanel(board, 1)).getByRole("button", { name: "Deliver" }));
 
 		expect(selectCoins(state())).toBe(50 + 9);
+		// A fountain of 12 coins springs out of the button (#1054).
+		expect(document.querySelectorAll("[data-fountain] svg")).toHaveLength(12);
 		expect(state().predicted?.silo).toEqual({ wheat: 1 });
 		expect(within(getPanel(board, 1)).getByText("New order in 2 min")).toBeTruthy();
 		expect(getTile(board, 1).getAttribute("aria-label")).toBe("Order 1: new order in 2 min");

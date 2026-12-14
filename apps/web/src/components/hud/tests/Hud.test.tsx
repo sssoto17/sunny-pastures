@@ -96,6 +96,44 @@ describe("Hud", () => {
 		expect(within(hud).getByText("1,234 coins")).toBeTruthy();
 	});
 
+	it("counts the coins up through every number, bumping, with +n under them (#1054)", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		try {
+			const store = await loadStore();
+			renderWithStore(<Hud />, store);
+			const hud = screen.getByRole("region", { name: "Farm status" });
+			const shownCoins = () => within(hud).getByText("68 coins").nextElementSibling?.textContent;
+
+			await changeFarm(store, { coins: 68 });
+
+			// The words say the new total at once; the number counts up 50 ms a number.
+			expect(shownCoins()).toBe("50");
+			expect(within(hud).getByText("+18")).toBeTruthy();
+			act(() => {
+				vi.advanceTimersByTime(50);
+			});
+			expect(shownCoins()).toBe("51");
+			expect(within(hud).getByText("68 coins").parentElement?.className).toContain("piece-bump");
+			act(() => {
+				vi.advanceTimersByTime(17 * 50);
+			});
+			expect(shownCoins()).toBe("68");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("shows a fall in coins at once", async () => {
+		const store = await loadStore();
+		renderWithStore(<Hud />, store);
+
+		await changeFarm(store, { coins: 20 });
+
+		const hud = screen.getByRole("region", { name: "Farm status" });
+		expect(within(hud).getByText("20 coins").nextElementSibling?.textContent).toBe("20");
+		expect(within(hud).queryByText(/^\+/)).toBeNull();
+	});
+
 	it("shows the Level, with the XP toward the next Level as a meter", async () => {
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);
