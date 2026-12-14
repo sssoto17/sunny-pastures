@@ -16,6 +16,10 @@ _Avoid_: game state, save, account
 **Player**: The person who owns one farm, known to the server by their sign-in. Every player has
 exactly one farm. _Avoid_: user, account
 
+**Display name**: The name a player picks on first play, which friends see (MUST-08.1). It isn't
+unique, and the player can change it. It belongs to the player, not the farm, so it has no action
+and no seq. _Avoid_: username, nickname, handle
+
 **Action**: Something a player chooses to do to their farm (plant, harvest, bake), stamped with the
 server time at which it takes effect. An action the rules refuse is rejected and leaves no trace.
 _Avoid_: command, event, move, input

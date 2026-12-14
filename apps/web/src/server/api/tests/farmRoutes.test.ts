@@ -8,6 +8,7 @@ import { createRules, type Rules } from "@/server/rules";
 import type { GameStore } from "@/server/store";
 
 import { createMemoryMetrics, type MemoryMetrics } from "../../store/tests/memoryMetrics";
+import { createMemoryProfiles } from "../../store/tests/memoryProfiles";
 import { createMemoryFarms, createMemoryStore } from "../../store/tests/memoryStore";
 import { createFarmRoutes, type Connection, type FarmRouteDeps } from "../farmRoutes";
 import { expectContract500 } from "./helpers";
@@ -26,8 +27,18 @@ describe("GET /api/farm (getFarm)", () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			farm: { seq: 0, at: 0, state: rules.newFarm(playerId), rulesVersion: currentRulesVersion },
+			player: { name: null },
 		});
 		expectContractHeaders(response, ["load", "total"]);
+	});
+
+	it("returns the player's display name with the farm once they have set one (#872)", async () => {
+		const { routes, playerId, profiles } = setUp();
+		await profiles.writeName(playerId, "Clover");
+
+		const response = await routes.getFarm(buildGetRequest());
+
+		expect(await response.json()).toMatchObject({ player: { name: "Clover" } });
 	});
 
 	it("answers 401 before any other check when the player can't be read (#332, Q4)", async () => {
@@ -98,6 +109,7 @@ describe("GET /api/farm (getFarm)", () => {
 				readPlayer: () => Promise.resolve({ ok: true, playerId }),
 				store,
 				metrics,
+				profiles: createMemoryProfiles(),
 			}),
 		});
 
@@ -364,6 +376,7 @@ function setUp(options: SetUpOptions = {}): {
 	playerId: PlayerId;
 	logged: unknown[];
 	deferred: (() => Promise<void>)[];
+	profiles: ReturnType<typeof createMemoryProfiles>;
 } {
 	const playerId = crypto.randomUUID() as PlayerId;
 	const player = options.player ?? { ok: true, playerId };
@@ -378,8 +391,10 @@ function setUp(options: SetUpOptions = {}): {
 	const logged: unknown[] = [];
 	const deferred: (() => Promise<void>)[] = [];
 	const metrics = options.metrics ?? null;
+	const profiles = createMemoryProfiles();
+	vi.spyOn(profiles, "writeName");
 	const routes = createFarmRoutes({
-		connect: options.connect ?? (() => ({ readPlayer, store, metrics })),
+		connect: options.connect ?? (() => ({ readPlayer, store, metrics, profiles })),
 		defer: (task) => {
 			deferred.push(task);
 		},
@@ -389,8 +404,64 @@ function setUp(options: SetUpOptions = {}): {
 			logged.push(error);
 		},
 	});
-	return { routes, store, playerId, logged, deferred };
+	return { routes, store, playerId, logged, deferred, profiles };
 }
+
+describe("PUT /api/player (putPlayer)", () => {
+	it("sets the player's display name, trimmed, and answers it back (MUST-08.1)", async () => {
+		const { routes, playerId, profiles } = setUp();
+
+		const response = await routes.putPlayer(buildPutRequest({ name: "  Clover  Hill " }));
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ player: { name: "Clover Hill" } });
+		expectContractHeaders(response, ["total"]);
+		expect(profiles.names.get(playerId)).toBe("Clover Hill");
+	});
+
+	it("replaces an earlier name: a name is editable later", async () => {
+		const { routes, playerId, profiles } = setUp();
+
+		await routes.putPlayer(buildPutRequest({ name: "Clover" }));
+		await routes.putPlayer(buildPutRequest({ name: "Bramble" }));
+
+		expect(profiles.names.get(playerId)).toBe("Bramble");
+	});
+
+	it("answers 400, and writes nothing, for a blank or oversized name (T8)", async () => {
+		const { routes, profiles } = setUp();
+
+		for (const name of ["  ", "x".repeat(25)]) {
+			const response = await routes.putPlayer(buildPutRequest({ name }));
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({
+				error: "bad_request",
+				message: "A name must be 1 to 24 characters, with no control characters.",
+			});
+		}
+		expect(profiles.writeName).not.toHaveBeenCalled();
+	});
+
+	it("answers 401 before any other check, and writes nothing (#332, Q4)", async () => {
+		const { routes, profiles } = setUp({ player: { ok: false } });
+
+		const response = await routes.putPlayer(buildPutRequest({ name: "" }));
+
+		expect(response.status).toBe(401);
+		expect(profiles.writeName).not.toHaveBeenCalled();
+	});
+
+	it("answers the contract's 500, and logs the error, when the write throws", async () => {
+		const error = new Error("insert into game.players failed");
+		const { routes, profiles, logged } = setUp();
+		vi.mocked(profiles.writeName).mockRejectedValue(error);
+
+		const response = await routes.putPlayer(buildPutRequest({ name: "Clover" }));
+
+		await expectContract500(response, "game.players");
+		expect(logged).toEqual([error]);
+	});
+});
 
 describe("the latency samples (MUST-19.1, #966)", () => {
 	it("writes one per request on both routes after the response, with its status and phases", async () => {
@@ -483,6 +554,16 @@ const nextVersion: Registry = {
 /** What a store takes from the rules, as the composition root hands it (`connectFromEnv`). */
 function pickStoreRules({ newFarm, replay, rulesVersion }: Rules) {
 	return { newFarm, replay, rulesVersion };
+}
+
+function buildPutRequest(body: unknown): Request {
+	const headers = buildTokenHeaders();
+	headers.set("Content-Type", "application/json");
+	return new Request("http://app.test/api/player", {
+		method: "PUT",
+		headers,
+		body: JSON.stringify(body),
+	});
 }
 
 interface PostOptions {
