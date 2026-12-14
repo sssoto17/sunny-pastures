@@ -1,6 +1,9 @@
-import { Repeat } from "lucide-react";
+import { ChevronUp, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
+
+import { focusRing } from "./shared";
 
 /** One input of the looped recipe: its picture and how many the farm has of how many a job takes. */
 interface LoopNeed {
@@ -21,6 +24,8 @@ export interface LoopPillProps {
 	readonly needs: readonly LoopNeed[];
 	/** Greyed: it can't run (#1055). */
 	readonly isStopped: boolean;
+	/** The phone panel's "Change" chip, which opens the recipes to pick another; none in the hover. */
+	readonly onChange?: () => void;
 }
 
 /**
@@ -30,7 +35,7 @@ export interface LoopPillProps {
  * greys when the recipe can't run. The words are in its name and each need's, never in the colour
  * alone (DESIGN.md, Never Colour Alone). Pattern: a presentational atom; the counts are its owner's.
  */
-export function LoopPill({ label, picture, needs, isStopped }: LoopPillProps) {
+export function LoopPill({ label, picture, needs, isStopped, onChange }: LoopPillProps) {
 	const styles = loopPill({ isStopped });
 	return (
 		<div role="group" aria-label={label} className={styles.root()}>
@@ -49,6 +54,16 @@ export function LoopPill({ label, picture, needs, isStopped }: LoopPillProps) {
 					</li>
 				))}
 			</ul>
+			{onChange !== undefined && (
+				<AriaButton
+					aria-label="Change the looped recipe"
+					onPress={onChange}
+					className={styles.change()}
+				>
+					Change
+					<ChevronUp aria-hidden size={14} />
+				</AriaButton>
+			)}
 		</div>
 	);
 }
@@ -58,6 +73,8 @@ const loopPill = tv({
 		root: "inline-flex items-center gap-3 rounded-full border border-transparent bg-inset py-1.5 pr-3.5 pl-1.5 transition-[opacity,filter] duration-(--duration-base) ease-out forced-colors:border-[CanvasText]",
 		disc: "relative grid size-12 place-items-center rounded-full bg-card",
 		mark: "absolute -top-1 -right-1 grid size-5.5 place-items-center rounded-full bg-accent text-on-accent shadow-flat",
+		// 32 px to the eye, with a 44 px target on a phone (#1144).
+		change: `relative ml-auto inline-flex h-8 cursor-pointer after:absolute after:-inset-y-1.5 after:inset-x-0 items-center gap-0.5 rounded-full border border-transparent bg-card px-3 text-sm font-bold shadow-raised transition-[scale] duration-(--duration-fast) ease-out data-pressed:scale-97 forced-colors:border-[ButtonText] ${focusRing}`,
 		need: "inline-flex items-center gap-0.5 text-sm font-bold tabular-nums [&_img]:size-6",
 	},
 	variants: {

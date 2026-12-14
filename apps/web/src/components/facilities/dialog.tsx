@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { currentContent, type Action, type Refusal } from "@sunny-pastures/sim";
 
@@ -8,7 +8,7 @@ import { checkAction } from "@/client/sim";
 import { isSpriteId, Sprite } from "@/client/sprites";
 import { selectFacility, selectLevel, selectStorage } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Dialog, GoodPicture, RecipeTile } from "@/components/ui";
+import { Dialog, GoodPicture, PhoneSheet, RecipeTile } from "@/components/ui";
 import { capitalise, nameGood, phraseRefusal } from "@/components/words";
 
 import { FacilityAddOnSection } from "./addOns";
@@ -67,7 +67,7 @@ function FacilityBody({
 	const { farm, isReconnecting, act } = useFarmPlay();
 	const storage = useFarm(selectStorage);
 	const level = useFarm(selectLevel) ?? 1;
-	const recipes = useRef<HTMLUListElement>(null);
+	const sheet = useRecipeSheet();
 	if (facility === null || farm === null || storage === null) return null;
 
 	const handleAct = (action: Action) => {
@@ -76,55 +76,56 @@ function FacilityBody({
 	const tierAction: Action = { type: "buyTier", facility: index, tier: facility.tier + 1 };
 	const tierBought = checkAction(farm, tierAction);
 	return (
-		<>
+		// An open sheet needs room for a row of recipes: the panel grows for it on a phone.
+		<div className={`relative grid content-start gap-3.5 ${sheet.isOpen ? "max-sm:min-h-96" : ""}`}>
 			{/* On a phone only: on a desktop the hover has the queue (the prototype, admin 14 Dec 2026). */}
-			<div className="sm:hidden">
-				<FacilityQueue
-					index={index}
-					hasCaptions
-					onAdd={() => {
-						// The recipes are right below: the first tile takes focus.
-						recipes.current?.querySelector("button")?.focus();
-					}}
-				/>
+			<div ref={sheet.queueBox} className="sm:hidden">
+				<FacilityQueue index={index} hasCaptions onAdd={sheet.show} onChange={sheet.show} />
 			</div>
-			<h3 className="text-lg">Recipes</h3>
-			{/* Three across, each row as tall as its tallest card, so the cards line up (#1055). */}
-			<ul ref={recipes} aria-label="Recipes" className="-mt-2 grid auto-rows-fr grid-cols-3 gap-2">
-				{listRecipeCards(farm, storage, index, level).map((card) => (
-					<li key={card.recipe}>
-						<RecipeTile
-							label={`Start ${nameGood(card.good, 2)}`}
-							name={card.name}
-							time={card.time}
-							picture={<GoodPicture id={card.good} />}
-							needs={card.needs.map((need) => ({
-								id: need.good,
-								label: `${capitalise(nameGood(need.good, need.amount))}: have ${String(need.have)}, need ${String(need.amount)}`,
-								picture: <GoodPicture id={need.good} size="xs" />,
-								have: need.have,
-								amount: need.amount,
-							}))}
-							state={card.state}
-							lock={card.lock}
-							reason={card.reason}
-							isLooped={card.isLooped}
-							isDisabled={isReconnecting}
-							onStart={() => {
-								const tried = checkAction(farm, card.action);
-								if (!tried.ok) {
-									onRefused(tried.refusal);
-									return false;
-								}
+			<PhoneSheet label="Recipes" isOpen={sheet.isOpen} top={sheet.top} onClose={sheet.close}>
+				{/* Three across, each row as tall as its tallest card, so the cards line up (#1055). */}
+				<ul
+					ref={sheet.recipes}
+					aria-label="Recipes"
+					className="grid auto-rows-fr grid-cols-3 gap-2"
+				>
+					{listRecipeCards(farm, storage, index, level).map((card) => (
+						<li key={card.recipe}>
+							<RecipeTile
+								label={`Start ${nameGood(card.good, 2)}`}
+								name={card.name}
+								time={card.time}
+								picture={<GoodPicture id={card.good} />}
+								needs={card.needs.map((need) => ({
+									id: need.good,
+									label: `${capitalise(nameGood(need.good, need.amount))}: have ${String(need.have)}, need ${String(need.amount)}`,
+									picture: <GoodPicture id={need.good} size="xs" />,
+									have: need.have,
+									amount: need.amount,
+								}))}
+								state={card.state}
+								lock={card.lock}
+								reason={card.reason}
+								isLooped={card.isLooped}
+								isDisabled={isReconnecting}
+								onStart={() => {
+									const tried = checkAction(farm, card.action);
+									if (!tried.ok) {
+										onRefused(tried.refusal);
+										return false;
+									}
 
-								handleAct(card.action);
-								onQueued(card.good);
-								return true;
-							}}
-						/>
-					</li>
-				))}
-			</ul>
+									handleAct(card.action);
+									onQueued(card.good);
+									// A pick, or a start from a "+", is done with the sheet (#1055).
+									sheet.close();
+									return true;
+								}}
+							/>
+						</li>
+					))}
+				</ul>
+			</PhoneSheet>
 			<FacilityAddOnSection
 				addOns={listAddOns(farm, index, level)}
 				isReconnecting={isReconnecting}
@@ -146,6 +147,40 @@ function FacilityBody({
 					handleAct(tierAction);
 				}}
 			/>
-		</>
+		</div>
 	);
+}
+
+/**
+ * The recipes' sheet on a phone (#1144, decided in #1055): a free slot's "+" or the Loop card's
+ * "Change" slides it up to just under the queue, and the first tile takes focus; on a desktop the
+ * recipes are right below, so only the focus moves.
+ */
+function useRecipeSheet() {
+	// `shown` counts the shows, so a second "+" on a desktop, where the sheet never closes, still
+	// moves the focus.
+	const [sheet, setSheet] = useState({ isOpen: false, top: 0, shown: 0 });
+	const queueBox = useRef<HTMLDivElement>(null);
+	const recipes = useRef<HTMLUListElement>(null);
+	useEffect(() => {
+		if (sheet.shown > 0) recipes.current?.querySelector("button")?.focus();
+	}, [sheet.shown]);
+
+	return {
+		isOpen: sheet.isOpen,
+		top: sheet.top,
+		queueBox,
+		recipes,
+		show: () => {
+			const box = queueBox.current;
+			setSheet((now) => ({
+				isOpen: true,
+				top: box === null ? 0 : box.offsetTop + box.offsetHeight + 8,
+				shown: now.shown + 1,
+			}));
+		},
+		close: () => {
+			setSheet((now) => ({ ...now, isOpen: false }));
+		},
+	};
 }

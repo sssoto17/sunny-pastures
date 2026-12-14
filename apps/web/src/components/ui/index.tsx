@@ -15,6 +15,7 @@ export { HoverCard } from "./hoverCard";
 export { LoopPill } from "./loopPill";
 export { Meter } from "./meter";
 export { Panel } from "./panel";
+export { PhoneSheet } from "./phoneSheet";
 export { PickTile } from "./pickTile";
 export { Popover } from "./popover";
 export { RecipeTile } from "./recipeTile";

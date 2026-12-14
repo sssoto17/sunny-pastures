@@ -494,6 +494,25 @@ disc in 11 px bold: "Add" under a free slot's "+", the time left under the runni
 "Next" under a waiting one, and a green check with "Ready" under a done one (the prototype, admin 14
 Dec 2026).
 
+### LoopPill
+
+The Loop's card, in the queue's place in a facility's hover and panel while the Loop is on (#1144):
+an oatmeal pill with the looped recipe's picture in a 48 px linen disc carrying the loop mark (a 22
+px accent dot with the repeat icon), then each input as its picture (24 px) and "have / need" in
+bold tabular figures, a short have in the danger red. While an input is short and no job of the
+looped recipe is queued, it is stopped: its pictures grey and fade. Its name says it in words
+("Bread, looped, stopped"; "Wheat: 1 of 3"), never in the colour alone. In the panel it ends in a
+raised linen "Change ˄" chip ("Change the looped recipe"), which opens the recipes to pick another.
+
+### PhoneSheet
+
+The recipes' sheet in a facility's panel, on a phone only (#1144): a linen sheet with rounded top
+corners on the float shadow that slides up over the panel's lower rows, edge to edge (slow beat,
+eased out; no slide under reduced motion) to just under the queue. Its 44 px bar holds a short muted
+grab pill in the middle, which a swipe down of more than 48 px closes, by touch or a mouse, and a
+quiet × on the right. Closed, it is out of sight and out of reach. On a desktop it is a plain
+section in the panel's flow, with no bar.
+
 ### RecipeTile
 
 A recipe in a facility's panel (#1144, the prototype's card, admin 14 Dec 2026): an oatmeal card

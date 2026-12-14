@@ -12,6 +12,8 @@ export interface FacilityQueueProps {
 	readonly onAdd?: () => void;
 	/** A word under each disc ("Add", "2 min"), as the panel's queue has. @default false */
 	readonly hasCaptions?: boolean;
+	/** The Loop card's "Change": shows the recipes to pick another (the panel's). */
+	readonly onChange?: () => void;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface FacilityQueueProps {
  * but for a free slot's "+": a finished job's goods wait in the map's token, which one tap collects
  * (#1054). A clock leaf over the predicted farm, so a start shows at once.
  */
-export function FacilityQueue({ index, onAdd, hasCaptions = false }: FacilityQueueProps) {
+export function FacilityQueue({ index, onAdd, onChange, hasCaptions = false }: FacilityQueueProps) {
 	const { farm, now } = useFarmPlay();
 	const storage = useFarm(selectStorage);
 	const facility = farm?.facilities[index] ?? null;
@@ -33,6 +35,7 @@ export function FacilityQueue({ index, onAdd, hasCaptions = false }: FacilityQue
 				label={`${loop.name}, looped${loop.isStopped ? ", stopped" : ""}`}
 				picture={<GoodPicture id={loop.good} size="xs" />}
 				isStopped={loop.isStopped}
+				{...(onChange === undefined ? {} : { onChange })}
 				needs={loop.needs.map((need) => ({
 					id: need.good,
 					label: `${capitalise(nameGood(need.good, 2))}: ${String(need.have)} of ${String(need.amount)}`,
