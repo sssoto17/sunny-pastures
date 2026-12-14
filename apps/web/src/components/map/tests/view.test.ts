@@ -4,6 +4,7 @@ import { findStartingFrame } from "../lots";
 import {
 	bringIntoView,
 	clampView,
+	findArtTop,
 	findBleed,
 	frameRect,
 	middleOf,
@@ -218,5 +219,24 @@ describe("findBleed", () => {
 			expect(-view.x / view.scale).toBeGreaterThanOrEqual(world.x - bleed - 1e-6);
 			expect(-view.y / view.scale).toBeGreaterThanOrEqual(world.y - bleed - 1e-6);
 		}
+	});
+});
+
+describe("findArtTop", () => {
+	// A 256 px wide lot whose art stands 180 px above its box's top, in the lot's own px (#1133).
+	it.each([0.6, 1, 2, 3])("finds the art's top in the lot's px at zoom %s", (zoom) => {
+		const lot = { top: 500, width: 256 * zoom, height: 148 * zoom };
+		const art = { top: 500 - 180 * zoom, width: 200 * zoom, height: 328 * zoom };
+
+		expect(findArtTop(lot, 256, art)).toBeCloseTo(-180);
+	});
+
+	it("is null until the lot and its art are drawn", () => {
+		const drawn = { top: 0, width: 256, height: 148 };
+		const empty = { top: 0, width: 0, height: 0 };
+
+		expect(findArtTop(empty, 256, drawn)).toBeNull();
+		expect(findArtTop(drawn, 0, drawn)).toBeNull();
+		expect(findArtTop(drawn, 256, empty)).toBeNull();
 	});
 });
