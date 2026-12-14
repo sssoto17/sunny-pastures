@@ -48,17 +48,15 @@ describe("lots", () => {
 });
 
 describe("findStartingFrame", () => {
-	it("frames the plots, the barn and the order stall, with room for their art (#1039, #1080)", () => {
+	it("is as large as the starting lots with room for their art, centred on every lot (#1039, #1084)", () => {
 		// Plots span x -64..256, the barn -256..0 and the stall -64..64; the plots start at y 0 and
 		// the barn and stall end at 259. Half a tile's width of headroom sits above for tall art, and
-		// as much below, so the headroom counts in the zoom without moving the centre.
-		expect(findStartingFrame()).toEqual({ x: -256, y: -64, width: 512, height: 387 });
+		// as much below: 512 × 387. Every lot spans x -256..640 and y 0..518, centre (192, 259).
+		expect(findStartingFrame()).toEqual({ x: -64, y: 65.5, width: 512, height: 387 });
 	});
 
-	it("is centred on the starting lots' footprints (#1080)", () => {
-		const boxes = lots
-			.filter((lot) => ["plot", "barn", "orderStall"].includes(lot.kind))
-			.map(findFootprintBox);
+	it("is centred on the middle of every lot on the map, bought or for sale (#1084)", () => {
+		const boxes = lots.map(findFootprintBox);
 		const top = Math.min(...boxes.map((b) => b.y));
 		const bottom = Math.max(...boxes.map((b) => b.y + b.height));
 		const left = Math.min(...boxes.map((b) => b.x));

@@ -11,6 +11,7 @@ import {
 	startingFill,
 	zoomAt,
 	zoomRange,
+	zoomStep,
 	type View,
 	type Visible,
 } from "../view";
@@ -63,17 +64,18 @@ describe("frameRect", () => {
 });
 
 describe("the first view (#1080)", () => {
-	it("frames the starting lots at 0.7 of the visible part's tighter side", () => {
-		expect(startingFill).toBe(0.7);
+	it("frames the starting lots one zoom step in from 0.7 of the visible part's tighter side (#1084)", () => {
+		expect(startingFill).toBe(0.875);
+		expect(startingFill).toBeCloseTo(0.7 * zoomStep);
 	});
 
-	it("puts the starting lots' footprints' centre in the middle of the visible part", () => {
-		// The footprints span x -256..256 and y 0..259, so their centre is (0, 129.5).
+	it("puts the middle of every lot in the middle of the visible part (#1084)", () => {
+		// Every lot's footprint together spans x -256..640 and y 0..518, so the middle is (192, 259).
 		const view = frameRect(findStartingFrame(), visible, startingFill);
 		const middle = middleOf(visible);
 
-		expect(view.x).toBeCloseTo(middle.x);
-		expect(view.y + 129.5 * view.scale).toBeCloseTo(middle.y);
+		expect(view.x + 192 * view.scale).toBeCloseTo(middle.x);
+		expect(view.y + 259 * view.scale).toBeCloseTo(middle.y);
 	});
 });
 

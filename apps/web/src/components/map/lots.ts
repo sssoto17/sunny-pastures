@@ -195,22 +195,37 @@ const startingKinds: ReadonlySet<LotKind> = new Set(["plot", "barn", "orderStall
 /** How far a building's art may stand above its footprint's box, in px: half a tile's width. */
 const artHeadroom = tileSize.width / 2;
 
-/**
- * The box the first view frames (#1039): around the starting lots' footprints, with `artHeadroom`
- * above them, since a building's art stands taller than its footprint (the barn's roof) and its
- * exact height is only known once the art loads. As much again below keeps the box centred on the
- * footprints, so the headroom counts in the zoom without moving the view up (#1080).
- */
-export function findStartingFrame(): Rect {
-	const boxes = lots.filter((lot) => startingKinds.has(lot.kind)).map(findFootprintBox);
+/** The box around every footprint in `boxes`. */
+function findBounds(boxes: readonly Rect[]): Rect {
 	const left = Math.min(...boxes.map((b) => b.x));
-	const top = Math.min(...boxes.map((b) => b.y)) - artHeadroom;
-	const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + artHeadroom;
+	const top = Math.min(...boxes.map((b) => b.y));
 	return {
 		x: left,
 		y: top,
 		width: Math.max(...boxes.map((b) => b.x + b.width)) - left,
-		height: bottom - top,
+		height: Math.max(...boxes.map((b) => b.y + b.height)) - top,
+	};
+}
+
+/**
+ * The box the first view frames (#1039). Its size sets the zoom: the starting lots' footprints,
+ * with `artHeadroom` above and below them, since a building's art stands taller than its footprint
+ * (the barn's roof) and its exact height is only known once the art loads (#1080). Its centre is
+ * the middle of every lot on the map, the starting lots and those for sale, so the view looks
+ * balanced (#1084).
+ */
+export function findStartingFrame(): Rect {
+	const starting = findBounds(
+		lots.filter((lot) => startingKinds.has(lot.kind)).map(findFootprintBox),
+	);
+	const all = findBounds(lots.map(findFootprintBox));
+	const width = starting.width;
+	const height = starting.height + 2 * artHeadroom;
+	return {
+		x: all.x + (all.width - width) / 2,
+		y: all.y + (all.height - height) / 2,
+		width,
+		height,
 	};
 }
 
