@@ -20,7 +20,7 @@ import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/spri
 import { useFarmShallow } from "@/client/store/context";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
-import { LotGoodsToken } from "./collect";
+import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { useGestures } from "./gestures";
 import {
 	findFootprintBox,
@@ -48,6 +48,7 @@ import {
 } from "./view";
 import { findGroundStyle, findWorld, type Rect } from "./world";
 
+export type { GoodsFlight } from "./collect";
 export type { Lot } from "./lots";
 
 /**
@@ -76,6 +77,8 @@ export interface FarmMapProps {
 	 * until those exist.
 	 */
 	readonly onOpen?: (lot: Lot) => void;
+	/** Called as a tap on a goods token sends its pieces flying to Storage (#1054). */
+	readonly onCollect?: (flight: GoodsFlight) => void;
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
@@ -115,6 +118,7 @@ export function FarmMap({
 	onBuy,
 	canAct = true,
 	onOpen,
+	onCollect,
 	renderLot = showButton,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
@@ -219,6 +223,7 @@ export function FarmMap({
 						onBuy={onBuy}
 						canAct={canAct}
 						onOpen={onOpen}
+						onCollect={onCollect}
 						onFocusVisible={handleLotFocus}
 						renderLot={renderLot}
 					/>
@@ -365,6 +370,7 @@ interface LotButtonProps {
 	readonly onBuy: (action: Action) => void;
 	readonly canAct: boolean;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
+	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
 	readonly onFocusVisible: (lot: Lot) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
 }
@@ -383,6 +389,7 @@ function LotButton({
 	onBuy,
 	canAct,
 	onOpen,
+	onCollect,
 	onFocusVisible,
 	renderLot,
 }: LotButtonProps) {
@@ -441,7 +448,7 @@ function LotButton({
 				renderLot(lot, button)
 			)}
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
-			{!isForSale && <LotGoodsToken lot={lot} />}
+			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
 			{(cue !== null || price !== null) && (
 				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
 				// Never Colour Alone). A lot for sale's shows a coin and its price, which its name says;

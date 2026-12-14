@@ -8,8 +8,18 @@ import { GoodPicture, GoodsToken, RisingWords } from "@/components/ui";
 import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
 import type { Lot } from "./lots";
 
+/** What a collect sends to the screen: where the pieces take off, which goods fly, and the words. */
+export interface GoodsFlight {
+	readonly from: { readonly x: number; readonly y: number };
+	readonly goods: readonly string[];
+	/** What landed, in words ("+3 bread"), for the Storage tile. */
+	readonly words: string;
+}
+
 export interface LotGoodsProps {
 	readonly lot: Lot;
+	/** Called as a collect sends its goods flying to Storage. */
+	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
 }
 
 /** The token pops for this long before the pieces leave it (#1054). */
@@ -19,12 +29,13 @@ const fullWordsWidth = 140;
 
 /**
  * The goods waiting on a building or pen (#1054, admin 14 Dec 2026): the token over it, which one
- * tap collects with no popover or dialog. A collect pops the token, with "+n" rising at the lot; a
- * tap on a full store shakes it, "Barn full!" rises beside it, and a live region says so. Pattern: a container over the store's selector and `act`, the
+ * tap collects with no popover or dialog. A collect pops the token and sends the pieces flying to
+ * Storage, with "+n" rising at the lot; a tap on a full store shakes it, "Barn full!" rises beside
+ * it, and a live region says so. Pattern: a container over the store's selector and `act`, the
  * look in the `GoodsToken` atom. The actions it sends are those the sim's dry run accepts
  * (`goods.ts`), so goods that don't fit stay in the token (MUST-12).
  */
-export function LotGoodsToken({ lot }: LotGoodsProps) {
+export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 	const look = useFarmShallow(selectLotGoods(lot));
 	const goods = look.count === 0 ? null : look;
 	const isReconnecting = useFarm(selectIsReconnecting);
@@ -33,6 +44,7 @@ export function LotGoodsToken({ lot }: LotGoodsProps) {
 		lot,
 		goods,
 		place,
+		onCollect,
 	);
 
 	const shown = leaving ?? goods;
@@ -98,10 +110,15 @@ function FullWords({ side, store }: Full) {
 }
 
 /**
- * A tap's effect: the collect actions the sim accepts, then the pop; or, with none,
+ * A tap's effect: the collect actions the sim accepts, then the pop and the flight; or, with none,
  * the shake and "Barn full!". Each refusal and each collect counts up, so its words play again.
  */
-function useCollect(lot: Lot, goods: LotGoods | null, place: RefObject<HTMLSpanElement | null>) {
+function useCollect(
+	lot: Lot,
+	goods: LotGoods | null,
+	place: RefObject<HTMLSpanElement | null>,
+	onCollect: ((flight: GoodsFlight) => void) | undefined,
+) {
 	const act = useFarm((s) => s.act);
 	// The goods just collected, shown popping until they leave; the farm no longer holds them.
 	const [leaving, setLeaving] = useState<LotGoods | null>(null);
@@ -140,8 +157,12 @@ function useCollect(lot: Lot, goods: LotGoods | null, place: RefObject<HTMLSpanE
 			setLeaving(null);
 			// The token goes once all its goods have left: focus moves to the lot, not the page.
 			if (goods.collectedCount === goods.count) moveFocusToLot(place.current);
+			if (box === null) return;
+
+			const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+			onCollect?.({ from, goods: goods.flying.split(","), words });
 		}, popMs);
-	}, [act, goods, leaving, lot, place]);
+	}, [act, goods, leaving, lot, onCollect, place]);
 
 	return { leaving, refusals, added, full, announcement, handleCollect };
 }

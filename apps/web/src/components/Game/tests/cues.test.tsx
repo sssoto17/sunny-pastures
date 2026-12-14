@@ -124,6 +124,20 @@ describe("attention cues", () => {
 		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chicken pen" }));
 	});
 
+	it("flies the collected goods to Storage, which bumps and shows what landed", async () => {
+		await loadAndCollectEgg();
+		expect(screen.getAllByText("+1 egg")).toHaveLength(1);
+		// After the 220 ms pop, one piece flies for 650 ms (real timers).
+		await act(() => waitFor(240));
+		expect(document.querySelectorAll("[data-flight] > span")).toHaveLength(1);
+		await act(() => waitFor(680));
+
+		expect(document.querySelector("[data-flight]")).toBeNull();
+		expect(screen.getAllByText("+1 egg")).toHaveLength(2);
+		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
+		expect(tile?.className).toContain("piece-bump");
+	});
+
 	it("sets no data-pulse under reduced motion, but still shows the cue and waves the tokens", async () => {
 		stubMotion(true);
 		await loadAwayFarm();
