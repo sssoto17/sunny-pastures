@@ -21,6 +21,7 @@ import Game from "../index";
 const farm: LoadResult = {
 	ok: true,
 	farm: { seq: 0, at: 1_000, state: sim.newFarm("farm-game"), rulesVersion: currentRulesVersion },
+	name: "Clover",
 };
 const failed: LoadResult = {
 	ok: false,
@@ -38,6 +39,7 @@ function setup(...results: LoadResult[]) {
 			return Promise.resolve(results[calls.length - 1] ?? failed);
 		},
 		sendAction: () => Promise.reject(new Error("The game sends nothing yet.")),
+		setName: () => Promise.reject(new Error("The game names no one here.")),
 	};
 	renderWithStore(<Game />, createFarmStore({ api }));
 	return calls;
@@ -98,7 +100,8 @@ describe("Game", () => {
 			api: createApi({
 				fetch: (path) => {
 					requests.push(path);
-					return Promise.resolve(Response.json(farm));
+					// The body as the server sends it, the name in `player` (#872).
+					return Promise.resolve(Response.json({ ...farm, player: { name: "Clover" } }));
 				},
 				session: {
 					getAccessToken: () => Promise.resolve(token),
@@ -142,6 +145,7 @@ describe("Game", () => {
 		const api: Api = {
 			loadFarm: () => Promise.resolve(farm),
 			sendAction: () => Promise.reject(new Error("The game sends nothing yet.")),
+			setName: () => Promise.reject(new Error("The game names no one here.")),
 		};
 		const store = createFarmStore({ api });
 		renderWithStore(<Game />, store);
@@ -167,7 +171,9 @@ describe("Game", () => {
 				Promise.resolve({
 					ok: true,
 					farm: { seq: 0, at: 1_000, state: ready, rulesVersion: currentRulesVersion },
+					name: "Clover",
 				}),
+			setName: () => Promise.reject(new Error("The game names no one here.")),
 			sendAction: (request) => {
 				sent.push(request);
 				// Left unanswered: the predicted farm shows the buy before the server confirms it.

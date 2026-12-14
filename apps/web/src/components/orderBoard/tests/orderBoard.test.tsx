@@ -21,7 +21,8 @@ const seeded: FarmState = sim.advance({ ...sim.newFarm("farm-test"), silo: { whe
 function createFakeServer(state: FarmState): Api {
 	let farm = { seq: 0, at: start, state, rulesVersion: currentRulesVersion };
 	return {
-		loadFarm: () => Promise.resolve({ ok: true, farm }),
+		loadFarm: () => Promise.resolve({ ok: true, farm, name: "Clover" }),
+		setName: () => Promise.reject(new Error("The order board names no one.")),
 		sendAction: ({ action }) => {
 			const at = Math.max(Date.now(), farm.at);
 			const result = sim.apply(farm.state, action, at);

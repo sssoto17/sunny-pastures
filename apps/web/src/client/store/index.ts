@@ -66,6 +66,11 @@ export interface FarmStore {
 	 * on load; null when nothing happened, until it loads, and once dismissed.
 	 */
 	readonly awaySummary: AwaySummary | null;
+	/**
+	 * The player's display name (MUST-08.1), read with the farm: null until it loads and on a first
+	 * visit, until the player picks one (MUST-09.1; #872).
+	 */
+	readonly name: string | null;
 	/** Loads the farm, reads its away summary and starts the 1-second clock tick. */
 	readonly load: () => Promise<void>;
 	/**
@@ -81,6 +86,11 @@ export interface FarmStore {
 	readonly dismissAwaySummary: () => void;
 	/** Drops the last refusal: the player has been shown it. */
 	readonly clearRefusal: () => void;
+	/**
+	 * Sets the player's display name on the server and holds the name it kept. Resolves to null
+	 * once it is set, or to why it wasn't, as a sentence a player reads; it never rejects.
+	 */
+	readonly setName: (name: string) => Promise<string | null>;
 }
 
 /** The rest of the client the store reaches: the game API (ADR-0010, section 5). */
@@ -90,6 +100,7 @@ export interface FarmStoreDeps {
 
 const reloadMessage = "The game has been updated. Please reload to update.";
 const loadFailedMessage = "Your farm could not be loaded. Please try again.";
+const nameFailedMessage = "Your name could not be saved. Please try again.";
 const reconnectingMessage = "The game is reconnecting to the server. Please wait a moment.";
 const serverRefusedMessage = "The farm had changed, so that action was undone.";
 const tickMs = 1000;
@@ -160,6 +171,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 					return false;
 				}
 
+				set({ name: result.name });
 				return confirm(result.farm, get().pending);
 			} catch (thrown) {
 				console.error("The farm could not be loaded:", thrown);
@@ -222,6 +234,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			lastRefusal: null,
 			isReconnecting: false,
 			awaySummary: null,
+			name: null,
 			load,
 			retry: () => {
 				set({ status: "loading", error: null });
@@ -261,6 +274,19 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			},
 			clearRefusal: () => {
 				set({ lastRefusal: null });
+			},
+			setName: async (name) => {
+				// As in `loadConfirmed`: a throw (a sign-in that throws) is a sentence, logged (#684).
+				try {
+					const result = await deps.api.setName(name);
+					if (!result.ok) return result.message;
+
+					set({ name: result.name });
+					return null;
+				} catch (thrown) {
+					console.error("The name could not be saved:", thrown);
+					return nameFailedMessage;
+				}
 			},
 		};
 	});

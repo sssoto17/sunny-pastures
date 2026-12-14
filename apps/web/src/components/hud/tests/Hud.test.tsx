@@ -22,8 +22,10 @@ const api: Api = {
 		Promise.resolve({
 			ok: true,
 			farm: { seq: 0, at: 1_000, state: nextFarm, rulesVersion: currentRulesVersion },
+			name: "Clover",
 		}),
 	sendAction: () => Promise.reject(new Error("The HUD sends nothing.")),
+	setName: () => Promise.reject(new Error("The HUD names no one.")),
 };
 
 /** A store that has loaded a new farm, at 1 s. */
