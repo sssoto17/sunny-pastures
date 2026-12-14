@@ -8,6 +8,7 @@ import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore } from "@/client/store/tests/held";
+import { LayoutProvider, useHudInset } from "@/components/layout";
 import { GoodPicture, ToastRegion } from "@/components/ui";
 import { listGoods, phraseRefusal } from "@/components/words";
 
@@ -65,11 +66,62 @@ async function changeFarm(store: FarmStoreApi, change: Partial<FarmState>) {
 	});
 }
 
+/** Shows the HUD's inset the layout context holds, as the map reads it. */
+function ShowInset() {
+	const inset = useHudInset();
+	return <p>{inset === null ? "no inset" : `inset ${String(inset.top)} ${String(inset.left)}`}</p>;
+}
+
+/** Gives the HUD's measured box `box`, as a laid-out page has; jsdom lays out nothing. */
+function layOutHud(box: { width: number; right: number; bottom: number }) {
+	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+		DOMRect.fromRect({ x: box.right - box.width, width: box.width, height: box.bottom }),
+	);
+}
+
 describe("Hud", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	it("shows nothing until the farm loads", () => {
 		renderWithStore(<Hud />, createFarmStore({ api }));
 
 		expect(screen.queryByRole("region", { name: "Farm status" })).toBeNull();
+	});
+
+	it("publishes a strip's box as an inset from the top, to the layout context only (#612, #1017)", async () => {
+		const store = await loadStore();
+		layOutHud({ width: window.innerWidth, right: window.innerWidth, bottom: 120.4 });
+		renderWithStore(
+			<LayoutProvider>
+				<Hud />
+				<ShowInset />
+			</LayoutProvider>,
+			store,
+		);
+
+		expect(screen.getByText("inset 121 0")).toBeTruthy();
+		expect(document.documentElement.getAttribute("style")).toBeNull();
+	});
+
+	it("publishes a corner card's box as an inset from the left, again when the window resizes", async () => {
+		const store = await loadStore();
+		layOutHud({ width: window.innerWidth, right: window.innerWidth, bottom: 96 });
+		renderWithStore(
+			<LayoutProvider>
+				<Hud />
+				<ShowInset />
+			</LayoutProvider>,
+			store,
+		);
+
+		layOutHud({ width: 300, right: 320.2, bottom: 600 });
+		act(() => {
+			window.dispatchEvent(new Event("resize"));
+		});
+
+		expect(screen.getByText("inset 0 321")).toBeTruthy();
 	});
 
 	it("tells the player the farm is saved in this browser only (MUST-09.3)", async () => {
