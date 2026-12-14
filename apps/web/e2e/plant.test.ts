@@ -2,14 +2,13 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 
 import { answerNamePrompt } from "./firstVisit";
 
-// Drag to plant (#1091, #1134, #1158): a press on a crop bubble in an empty plot's strip, dragged
-// across the field, plants the plot the strip opened on and every empty plot it passes, carrying
-// the crop's picture under the pointer while it holds. The unit tests stub the hit-testing, so
-// this spec drags through the real popover and the real layout, as a mouse at desktop width and as
-// a touch at phone width. It passes on 4af8855 in Chromium, which neither starts its own drag of
-// the bubble's picture under Playwright's mouse nor keeps a touch's events on a bubble that left
-// the page; the unit tests hold those causes. Only Chromium gives a trusted touch here: Firefox
-// and WebKit drag with a mouse at phone width too.
+// Drag to plant (#1091, #1134): a press on a crop bubble in an empty plot's strip, dragged across
+// the field, plants the plot the strip opened on and every empty plot it passes. The unit tests
+// stub the hit-testing, so this spec drags through the real popover and the real layout, as a
+// mouse at desktop width and as a touch at phone width. It passes on 4af8855 in Chromium, which
+// neither starts its own drag of the bubble's picture under Playwright's mouse nor keeps a touch's
+// events on a bubble that left the page; the unit tests hold those causes. Only Chromium gives a
+// trusted touch here: Firefox and WebKit drag with a mouse at phone width too.
 
 /**
  * Firefox's phone project drags in a touch-capable page without Playwright's `isMobile`, which
@@ -118,9 +117,12 @@ test.describe("drag to plant", () => {
 		await expect(wheat).toBeVisible();
 		// While the drag holds, the crop's picture follows the pointer (#1158).
 		const carried = page.locator("[data-carried='wheat']");
-		await drag(page, await findMiddle(wheat), path, hasTouch && browserName === "chromium", () =>
-			expect(carried).toBeVisible(),
-		);
+		// A mouse's cursor gives way to it; Firefox and WebKit drag with a mouse at phone width too.
+		const isTouch = hasTouch && browserName === "chromium";
+		await drag(page, await findMiddle(wheat), path, isTouch, async () => {
+			await expect(carried).toBeVisible();
+			await expect(page.locator("html[data-carrying]")).toHaveCount(isTouch ? 0 : 1);
+		});
 
 		// The picture went with the drag, and the cursor is back; the strip got out of the way,
 		// and each plot the drag passed holds wheat.

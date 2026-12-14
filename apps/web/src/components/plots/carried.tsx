@@ -93,7 +93,7 @@ export function useCarry(): { readonly carry: Carry; readonly carried: ReactNode
 				ref={box}
 				aria-hidden
 				data-carried={held.good}
-				className="pointer-events-none fixed top-0 left-0 z-50"
+				className="pointer-events-none fixed top-0 left-0 z-50 will-change-transform"
 			>
 				<CarriedGood id={held.good} isRefused={held.isRefused} />
 			</span>,

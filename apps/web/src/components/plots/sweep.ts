@@ -76,9 +76,10 @@ export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void
 			sweep.onStart?.(at);
 			visit(sweep.first);
 		}
-		sweep.onMove?.(at);
+		// Hit-test before the carried picture moves, so the move forces no style recalculation.
 		const index = readPlotIndex(document.elementFromPoint(move.clientX, move.clientY));
 		if (index !== null) visit(index);
+		sweep.onMove?.(at);
 	};
 	const handleEnd = (end: globalThis.PointerEvent) => {
 		if (end.pointerId === pointerId) stop();
