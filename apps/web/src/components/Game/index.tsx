@@ -14,6 +14,7 @@ import { FacilityPopover } from "../facilities";
 import { Hud } from "../hud";
 import { LevelUp } from "../levelUp";
 import { FarmMap, type Lot } from "../map";
+import { NamePrompt } from "../namePrompt";
 import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
 import { PlotPopover } from "../plots";
@@ -61,6 +62,7 @@ function GameScreen() {
 	const status = useFarm((s) => s.status);
 	const error = useFarm((s) => s.error);
 	const level = useFarm(selectLevel);
+	const hasName = useFarm((s) => s.name !== null);
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
 	const retry = useFarm((s) => s.retry);
@@ -97,6 +99,16 @@ function GameScreen() {
 		return (
 			<div className={`${waitingClass} font-display text-xl text-muted`}>
 				<p role="status">Loading your farm…</p>
+			</div>
+		);
+	}
+
+	// A first visit picks a display name before the farm opens; a return visit has one (MUST-09.1,
+	// MUST-09.2; #872). On the tablecloth, as loading is, so the map isn't laid behind the question.
+	if (!hasName) {
+		return (
+			<div className={waitingClass}>
+				<NamePrompt />
 			</div>
 		);
 	}

@@ -22,6 +22,8 @@ export interface ButtonProps {
 	children: ReactNode;
 	onPress?: (event: PressEvent) => void;
 	isDisabled?: boolean;
+	/** `"submit"` sends the form it sits in, so Enter in a field presses it too. @default "button" */
+	type?: "button" | "submit";
 }
 
 export function Button({ variant = "secondary", size = "md", ...rest }: ButtonProps) {

@@ -1,0 +1,61 @@
+"use client";
+
+import { useState, type SyntheticEvent } from "react";
+
+import { useFarm } from "@/client/store/context";
+import { Button, Dialog, Reason, TextField } from "@/components/ui";
+
+/**
+ * The first visit's one question (MUST-08.1, MUST-09.1; #872): the player's display name, before
+ * the farm opens. One field and one button in a Dialog that can't be dismissed, since the game
+ * waits on the answer. The server trims the name and decides whether it is fine (1 to 24
+ * characters, counted as code points, which an input's UTF-16 `maxLength` can't do); the field only
+ * stops a blank one, with a Reason beside the button (#1051), and shows the server's sentence when
+ * it refuses. `Game` shows it while the loaded farm's player has no name.
+ */
+export function NamePrompt() {
+	const setName = useFarm((s) => s.setName);
+	const [draft, setDraft] = useState("");
+	const [refusal, setRefusal] = useState<string | null>(null);
+	const [isSaving, setIsSaving] = useState(false);
+	const isBlank = draft.trim() === "";
+
+	const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (isBlank || isSaving) return;
+
+		setIsSaving(true);
+		const reason = await setName(draft);
+		// On success the store holds the name and `Game` unmounts this prompt.
+		if (reason !== null) {
+			setRefusal(reason);
+			setIsSaving(false);
+		}
+	};
+
+	return (
+		<Dialog title="What should we call you?" isOpen isDismissable={false}>
+			<form
+				className="grid gap-4"
+				onSubmit={(event) => {
+					void handleSubmit(event);
+				}}
+			>
+				<TextField
+					label="Your name"
+					value={draft}
+					onChange={setDraft}
+					autoComplete="nickname"
+					autoFocus
+				/>
+				{refusal !== null && <p role="alert">{refusal}</p>}
+				<div className="grid gap-2">
+					<Button variant="primary" type="submit" isDisabled={isBlank || isSaving}>
+						Start farming
+					</Button>
+					{isBlank && <Reason>Type a name to start.</Reason>}
+				</div>
+			</form>
+		</Dialog>
+	);
+}

@@ -15,6 +15,7 @@ export { SheetDialog } from "./sheetDialog";
 export { SpriteButton } from "./spriteButton";
 export { TabbedDialog } from "./tabbedDialog";
 export { Tally } from "./tally";
+export { TextField } from "./textField";
 export { TileButton } from "./tileButton";
 export { showToast, ToastRegion } from "./toast";
 export { Tray } from "./tray";

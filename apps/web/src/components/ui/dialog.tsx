@@ -27,22 +27,35 @@ export interface DialogProps {
 	title: string;
 	children: ReactNode;
 	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
+	/** Called when the player closes it; a dialog that can't be dismissed needs none. */
+	onOpenChange?: (isOpen: boolean) => void;
+	/**
+	 * False for a question the player must answer before the game goes on (the first visit's name,
+	 * #872): no ×, and neither Escape nor the scrim closes it. @default true
+	 */
+	isDismissable?: boolean;
 }
 
-/** A modal: focus stays inside while it is open, and Escape closes it. */
-export function Dialog({ title, children, isOpen, onOpenChange }: DialogProps) {
+/** A modal: focus stays inside while it is open, and Escape closes it unless it can't be dismissed. */
+export function Dialog({
+	title,
+	children,
+	isOpen,
+	onOpenChange,
+	isDismissable = true,
+}: DialogProps) {
 	const styles = dialog();
 	return (
 		<ModalOverlay
 			isOpen={isOpen}
-			onOpenChange={onOpenChange}
-			isDismissable
+			{...(onOpenChange === undefined ? {} : { onOpenChange })}
+			isDismissable={isDismissable}
+			isKeyboardDismissDisabled={!isDismissable}
 			className={styles.overlay()}
 		>
 			<Modal className={styles.modal()}>
 				<AriaDialog className={styles.dialog()}>
-					<ModalHeader title={title} />
+					<ModalHeader title={title} canClose={isDismissable} />
 					{children}
 				</AriaDialog>
 			</Modal>
