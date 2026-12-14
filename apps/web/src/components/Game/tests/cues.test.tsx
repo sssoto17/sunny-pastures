@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 describe("attention cues", () => {
-	it("shows every cue on load for a farm confirmed 8 hours ago, with no pop-up", async () => {
+	it("shows every cue on load for a farm confirmed 8 hours ago, with no pop-up or banner (#1053)", async () => {
 		stubMotion(false);
 		await loadAwayFarm();
 
@@ -95,7 +95,7 @@ describe("attention cues", () => {
 
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
-		expect(screen.getByRole("region", { name: "While you were away" })).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "While you were away" })).toBeNull();
 	});
 
 	it("removes a token once one tap collects its goods", async () => {

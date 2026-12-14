@@ -9,7 +9,6 @@ import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } fr
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { Button, Flight, GoodPicture, Panel, ToastRegion } from "@/components/ui";
 
-import { AwaySummaryBanner } from "../awaySummary";
 import { FacilityPopover } from "../facilities";
 import { Hud, type Landed } from "../hud";
 import { LevelUp } from "../levelUp";
@@ -31,10 +30,10 @@ const reconnectingClass =
 /**
  * The game's client root (ADR-0010): it owns loading the farm through `src/client/` and shows the
  * loading and error states; once the farm is ready, the map fills the screen with the HUD over it
- * (#600), the order board's button and the away summary's banner in the HUD (#606, #612, #867) and
- * the toast region the HUD's refusals show in. It provides the farm store to every component below
- * it (#1002, decision 2): the app builds the real one; a test provides its own through a
- * `FarmProvider` above it, so no component takes the store as a prop.
+ * (#600), the order board's button in the HUD (#606, #612) and the toast region the HUD's
+ * refusals show in. It provides the farm store to every component below it (#1002, decision 2):
+ * the app builds the real one; a test provides its own through a `FarmProvider` above it, so no
+ * component takes the store as a prop.
  */
 export default function Game() {
 	const provided = useProvidedFarm();
@@ -149,7 +148,6 @@ function FarmScreen({ level }: { readonly level: number }) {
 			<Hud
 				storageOpen={{ isOpen: isStorageOpen, onOpenChange: setIsStorageOpen }}
 				actions={<OrderBoard open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }} />}
-				notice={<AwaySummaryBanner />}
 				storageRef={storageRef}
 				landed={landed}
 			/>

@@ -145,7 +145,7 @@ describe("clampView", () => {
 	});
 
 	it("brings a lot at the world's top edge out from under the HUD's box on a phone", () => {
-		// The lot's tile centre is the world's top margin below its top; the HUD and a banner cover 300 px.
+		// The lot's tile centre is the world's top margin below its top; the HUD covers 300 px.
 		const visible = screen(360, 640, 300);
 		const lot = { x: 64, y: 37 };
 		const view = clampView({ x: 0, y: 0, scale: 1 }, visible, world);
