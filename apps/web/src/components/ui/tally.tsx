@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { tv } from "tailwind-variants/lite";
 
-import { hudPiece, hudPill } from "./shared";
+import { bump, hudPiece, hudPill } from "./shared";
 
 export interface TallyProps {
 	/** The count in words, for assistive tech ("1,234 coins"). */
@@ -10,6 +10,8 @@ export interface TallyProps {
 	value: string;
 	/** The picture standing on the pill's left end, hidden from assistive tech. */
 	icon: ReactNode;
+	/** Bumps the pill once each time it changes, as a count-up passes a number (#1054). */
+	bumpKey?: string | null;
 }
 
 /**
@@ -18,14 +20,15 @@ export interface TallyProps {
  * presentational atom sharing the Level meter's pill; rejected: a `Meter` variant, since a count
  * has no maximum and isn't a meter.
  */
-export function Tally({ label, value, icon }: TallyProps) {
-	const styles = tally();
+export function Tally({ label, value, icon, bumpKey = null }: TallyProps) {
+	const styles = tally({ isBumping: bumpKey !== null });
 	return (
 		<p className={styles.root()}>
 			<span aria-hidden className={styles.icon()}>
 				{icon}
 			</span>
-			<span className={styles.pill()}>
+			{/* A new key remounts the pill, which plays the bump again. */}
+			<span key={bumpKey ?? "rest"} className={styles.pill()}>
 				<span className="sr-only">{label}</span>
 				<span aria-hidden>{value}</span>
 			</span>
@@ -40,4 +43,5 @@ const tally = tv({
 		icon: `${hudPiece} drop-shadow-[0_2px_3px_rgb(60_40_20/0.2)]`,
 		pill: `${hudPill} -ml-6 justify-end pr-4 pl-8 font-display text-xl leading-none font-semibold tabular-nums sm:min-w-28`,
 	},
+	variants: { isBumping: { true: { pill: bump }, false: {} } },
 });
