@@ -1,17 +1,24 @@
 import type { Ref } from "react";
 
+import { currentContent, findNextStorageUpgrade, type Action } from "@sunny-pastures/sim";
+
+import { checkAction } from "@/client/sim";
 import { Sprite } from "@/client/sprites";
 import type { FarmStorage } from "@/client/store";
+import { useFarmPlay } from "@/client/store/context";
 import {
+	Button,
+	Coin,
 	GoodPicture,
 	Meter,
+	Reason,
 	RisingWords,
 	TabbedDialog,
 	TileButton,
 	useOpenState,
 	type OpenState,
 } from "@/components/ui";
-import { listGoods } from "@/components/words";
+import { listGoods, phraseRefusal } from "@/components/words";
 
 type StoredGoods = FarmStorage["silo"];
 type StoreId = "barn" | "silo";
@@ -44,8 +51,8 @@ export interface Landed {
 
 /**
  * The Storage button, a barn on a HUD tile, and the dialog it opens (#911): a folder tab per store,
- * each with a grid of what it holds and a sidebar with how full it is. The sidebar is where the
- * store's level and upgrade button go with #866. Pattern: a modal over the map, as the order board
+ * each with a grid of what it holds and a sidebar with how full it is and its next upgrade (#866).
+ * Pattern: a modal over the map, as the order board
  * is, since the player reads it rather than acting on the farm behind it.
  */
 export function StorageButton({ storage, open, tileRef, landed }: StorageProps) {
@@ -120,6 +127,7 @@ function StorePanel({ id, label, stored }: StorePanelProps) {
 						valueLabel={`${String(stored.used)} of ${String(stored.capacity)}`}
 					/>
 				</div>
+				<StoreUpgrade id={id} label={label} />
 			</aside>
 			<div className="p-5">
 				<GoodsGrid label={label} stored={stored} />
@@ -161,5 +169,44 @@ function GoodsGrid({ label, stored }: GoodsGridProps) {
 				</li>
 			))}
 		</ul>
+	);
+}
+
+interface StoreUpgradeProps {
+	readonly id: StoreId;
+	readonly label: string;
+}
+
+/**
+ * The store's next upgrade step, a secondary button with its price (MUST-06.4; #866). As in the pen
+ * popover, whether it is off is a dry run of the same action on the shared sim, so the reason is
+ * the sim's (MUST-12), and the price is the sim's `findNextStorageUpgrade`, the lookup it charges by.
+ */
+function StoreUpgrade({ id, label }: StoreUpgradeProps) {
+	const { farm, isReconnecting, act } = useFarmPlay();
+	if (farm === null) return null;
+
+	const action: Action = { type: "upgradeStorage", store: id };
+	const tried = checkAction(farm, action);
+	const next = findNextStorageUpgrade(farm, id, currentContent[id]);
+	const offer = `Larger ${label.toLowerCase()}`;
+
+	function handleUpgrade() {
+		act(action);
+	}
+
+	return (
+		<div className="grid w-full gap-2 max-sm:col-span-2">
+			<Button variant="secondary" isDisabled={!tried.ok || isReconnecting} onPress={handleUpgrade}>
+				{next === null ? (
+					offer
+				) : (
+					<>
+						{offer}, <Coin size="sm" /> {String(next.price)} coins
+					</>
+				)}
+			</Button>
+			{!tried.ok && <Reason>{phraseRefusal(tried.refusal)}</Reason>}
+		</div>
 	);
 }
