@@ -402,6 +402,14 @@ with a 2 px barn-red edge (a 4 px Highlight edge in forced colours), and `aria-p
 Hover grows it to 104%. A 28 px linen circle on its top corner can act on its item without picking
 it; under the pointer it turns brick. Its name is for assistive tech, since it shows only pictures.
 
+### BubbleButton
+
+A round choice in a strip over the map (#1091): a 56 px linen bubble, raised, holding a picture,
+with two short lines under it in bold extra-small ink (a price with the coin, a time). Hover grows
+the bubble to 105%; a press shrinks it to 97%. A locked one is faded with a small walnut lock badge
+on its top corner; one the player can't afford now is only faded. Its name is for assistive tech
+("Plant wheat, 2 coins, 2 min"), since what it shows is pictures and short lines.
+
 ### Meter
 
 The label (bold) and its value in words (muted, tabular) share a line above an 8 px oatmeal track.
