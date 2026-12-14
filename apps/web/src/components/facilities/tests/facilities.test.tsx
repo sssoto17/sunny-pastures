@@ -36,6 +36,14 @@ function renderDoneMill(room: number) {
 	});
 }
 
+/** Closes the open dialog by its close button and runs its exit frames, so the map is back. */
+async function closeDialog(user: ReturnType<typeof userEvent.setup>, name: string) {
+	await user.click(screen.getByRole("button", { name: `Close ${name}` }));
+	act(() => {
+		vi.advanceTimersByTime(100);
+	});
+}
+
 async function openDialog(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(getLotTile(new RegExp(`^${name}`)));
 	const popover = screen.getByRole("dialog", { name });
@@ -76,10 +84,14 @@ describe("FacilityPopover", () => {
 			vi.advanceTimersByTime(60_000);
 		});
 		expect(within(dialog).getByText("Slot 1: chicken feed, done")).toBeTruthy();
-		await user.click(within(dialog).getByRole("button", { name: "Collect" }));
+		// The dialog only reads: one tap on the map's token collects (#1054).
+		expect(within(dialog).queryByRole("button", { name: /^Collect/ })).toBeNull();
+		await closeDialog(user, "Feed mill");
+		await user.click(
+			screen.getByRole("button", { name: "Collect 2 chicken feed from the feed mill" }),
+		);
 
 		expect(selectStorage(harness.store.getState())?.barn.goods["chickenFeed"]).toBe(2);
-		expect(within(dialog).getByText("Slot 1: empty")).toBeTruthy();
 	});
 
 	it("shows the shortened job time and the extra slots of a tier-3 and a tier-2 facility", async () => {
@@ -209,7 +221,8 @@ describe("FacilityPopover, the dairy (#859)", () => {
 		act(() => {
 			vi.advanceTimersByTime(180_000);
 		});
-		await user.click(within(dialog).getByRole("button", { name: "Collect" }));
+		await closeDialog(user, "Dairy");
+		await user.click(screen.getByRole("button", { name: "Collect 1 cream from the dairy" }));
 
 		expect(selectStorage(harness.store.getState())?.barn.goods["cream"]).toBe(1);
 	});
@@ -354,7 +367,7 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 
 		expect(selectStorage(harness.store.getState())?.barn.goods["chickenFeed"]).toBe(2);
 		expect(within(dialog).getByText("Slot 1: empty")).toBeTruthy();
-		expect(within(dialog).queryByRole("button", { name: "Collect" })).toBeNull();
+		expect(screen.queryByRole("button", { hidden: true, name: /^Collect / })).toBeNull();
 	});
 
 	it("buys the Loop, which starts the last recipe again in a free slot and after a Collect", async () => {
@@ -380,8 +393,12 @@ describe("FacilityPopover, buying an add-on (#942)", () => {
 		act(() => {
 			vi.advanceTimersByTime(60_000);
 		});
-		await user.click(within(dialog).getByRole("button", { name: "Collect" }));
-		expect(within(dialog).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
+		await closeDialog(user, "Feed mill");
+		await user.click(
+			screen.getByRole("button", { name: "Collect 2 chicken feed from the feed mill" }),
+		);
+		const reopened = await openDialog(user, "Feed mill");
+		expect(within(reopened).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
 		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBe(4);
 	});
 });

@@ -23,9 +23,9 @@ export interface FacilityDialogProps {
 
 /**
  * The facility's dialog: its recipes with what they need, take and make, a "Start" for each, the
- * queue with "Collect", its tier with a "Buy" for the next (#941), and its add-ons with a "Buy" each
- * (#942). Whether a recipe can start, the oldest job be collected, or the next tier or an add-on be
- * bought is asked of the shared sim by a dry run of the same action, so a disabled button shows the
+ * queue, which only reads (the map's token collects, #1054), its tier with a "Buy" for the next
+ * (#941), and its add-ons with a "Buy" each (#942). Whether a recipe can start, or the next tier or
+ * an add-on be bought is asked of the shared sim by a dry run of the same action, so a disabled button shows the
  * sim's own refusal, phrased by `words/` (#1052), and the client never restates a rule (MUST-12).
  * Rejected: re-deriving the tier, add-on, queue and storage checks here, which would drift from
  * the sim.
@@ -50,7 +50,6 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 	const handleAct = (action: Action) => {
 		act(action);
 	};
-	const collected = checkAction(farm, { type: "collect", facility: index });
 	const tierAction: Action = { type: "buyTier", facility: index, tier: facility.tier + 1 };
 	const tierBought = checkAction(farm, tierAction);
 	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
@@ -78,14 +77,9 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				})}
 			</ul>
 			<h3 className="text-lg">Queue</h3>
-			<FacilityQueue
-				facility={facility}
-				index={index}
-				now={now}
-				onCollect={handleAct}
-				isReconnecting={isReconnecting}
-				collectReason={collected.ok ? null : phraseRefusal(collected.refusal)}
-			/>
+			{/* Finished jobs wait in a token over the facility on the map, which one tap collects
+			    (#1054), so the queue only reads. */}
+			<FacilityQueue facility={facility} index={index} now={now} />
 			<FacilityTierSection
 				index={index}
 				tier={facility.tier}
