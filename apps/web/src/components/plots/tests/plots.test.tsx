@@ -72,11 +72,12 @@ describe("PlotField", () => {
 		expect(within(dialog).getByText("Unlocks at Level 3.")).toBeTruthy();
 		await user.click(within(dialog).getByRole("button", { name: "Plant wheat" }));
 
-		// The prediction shows at once, before the server answers (MUST-12).
-		const growing = within(dialog).getByText("Wheat is growing.");
-		expect(document.activeElement).toBe(growing);
-		const meter = within(dialog).getByRole("meter", { name: "Wheat" });
-		expect(meter.getAttribute("aria-valuetext")).toBe("ready in 2 min");
+		// Planting closes the popover, and the prediction shows at once, before the server answers
+		// (MUST-12); focus stays on the plot (#1091).
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "Plot 1: wheat, growing" }),
+		);
 		expect(harness.fake.sends[0]?.request.action).toEqual({
 			type: "plant",
 			plot: 0,
@@ -89,6 +90,8 @@ describe("PlotField", () => {
 		act(() => {
 			vi.advanceTimersByTime(30_000);
 		});
+		const growing = await openPlot(user, 1);
+		const meter = within(growing).getByRole("meter", { name: "Wheat" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("ready in 1 min 30 s");
 		await user.keyboard("{Escape}");
 		// The hover pill is there for a pointer to show; the popover says it in words (#1091).
@@ -129,8 +132,6 @@ describe("PlotField", () => {
 
 		await act(() => harness.fake.sends[0]?.answer(failure("refused")));
 
-		expect(within(dialog).getByRole("button", { name: "Plant wheat" })).toBeTruthy();
-		await user.keyboard("{Escape}");
 		expect(screen.getByRole("button", { name: "Plot 2: empty" })).toBeTruthy();
 		// The HUD is the one reader of `lastRefusal` (#600): it shows the reason as a toast. The
 		// prediction still plants, so the farms differ (#1052).

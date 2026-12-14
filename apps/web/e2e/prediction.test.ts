@@ -226,11 +226,15 @@ async function tapPlant(
 	const dialog = await openPopover(page, label);
 	const answeredBefore = answers.answered();
 
-	await page.evaluate((name) => {
-		const probe = (window as ProbeWindow).base05Probe;
-		if (probe === undefined) throw new Error("The probe isn't installed.");
-		probe.arm(`[role="dialog"][aria-label="${name}"]`, "Wheat is growing");
-	}, label);
+	await page.evaluate(
+		(index) => {
+			const probe = (window as ProbeWindow).base05Probe;
+			if (probe === undefined) throw new Error("The probe isn't installed.");
+			// The plot's wrapper turns growing, with the time left in its hover pill (#1091).
+			probe.arm(`[data-plot="${String(index)}"][data-status="growing"]`, "2 min");
+		},
+		Number(label.replace("Plot ", "")) - 1,
+	);
 	await dialog.getByRole("button", { name: "Plant wheat" }).tap();
 	// The probe's own limit (#810 review): a prediction that never shows fails here, named, and
 	// not at the test's 180 s timeout.
@@ -250,7 +254,7 @@ async function tapPlant(
 	expect(answers.answered()).toBe(answeredBefore);
 	await answers.release();
 
-	await page.keyboard.press("Escape");
+	// Planting closes the popover (#1091).
 	await expect(dialog).toBeHidden();
 	return elapsed;
 }
