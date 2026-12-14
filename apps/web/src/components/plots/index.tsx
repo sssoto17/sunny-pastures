@@ -8,12 +8,14 @@ import { checkAction } from "@/client/sim";
 import { selectPlot } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Coin, focusTargetClass, Popover, Reason } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
+import { capitalise, nameGood, phraseRefusal } from "@/components/words";
+
+import { GrowingStatus, TimePill } from "./growing";
 
 /**
  * A plot's status popover (ADR-0010, "tap a lot for a status popover"; MUST-01): an empty plot
  * lists the crops with their seed price and a Plant button each, a growing plot its time left
- * from the store's `now`, and a ready plot a Harvest button. Pattern: a container component over
+ * on a Meter, with a time pill on hover (#1091), and a ready plot a Harvest button. Pattern: a container component over
  * the store's selectors and `act`. Whether a crop can be planted is asked of the shared sim by a
  * dry run of the same `plant` action, so the reason shown is the sim's own refusal, phrased by
  * `words/` (#1052), and the client never restates a rule (MUST-12). Rejected: re-deriving the lock
@@ -29,13 +31,16 @@ export interface PlotPopoverProps {
 }
 
 export function PlotPopover({ index, label, trigger }: PlotPopoverProps) {
-	const isOwned = useFarm((s) => selectPlot(index)(s) !== null);
-	if (!isOwned) return trigger;
+	const status = useFarm((s) => selectPlot(index)(s)?.status ?? null);
+	if (status === null) return trigger;
 
 	return (
-		<Popover trigger={trigger} title={label}>
-			<PlotStatus index={index} label={label} />
-		</Popover>
+		<span className="group relative block">
+			<Popover trigger={trigger} title={label} placement="top">
+				<PlotStatus index={index} label={label} />
+			</Popover>
+			{status === "growing" && <TimePill index={index} />}
+		</span>
 	);
 }
 
@@ -49,7 +54,7 @@ type PlotStatusProps = Omit<PlotPopoverProps, "trigger">;
 /** The popover's content: mounted only while it is open, so its state starts fresh each time. */
 function PlotStatus({ index, label }: PlotStatusProps) {
 	const plot = useFarm(selectPlot(index));
-	const { farm, now, isReconnecting, act } = useFarmPlay();
+	const { farm, isReconnecting, act } = useFarmPlay();
 	const [hasActed, setHasActed] = useState(false);
 	const statusRef = useRef<HTMLParagraphElement>(null);
 	const status = plot?.status ?? null;
@@ -97,9 +102,8 @@ function PlotStatus({ index, label }: PlotStatusProps) {
 	if (plot.status === "growing") {
 		return (
 			<>
-				{renderStatus(
-					`${capitalise(crop)} is growing: ${formatTimeLeft(plot.readyAt - now)} left.`,
-				)}
+				{renderStatus(`${capitalise(crop)} is growing.`)}
+				<GrowingStatus index={index} />
 			</>
 		);
 	}
