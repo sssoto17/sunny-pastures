@@ -77,16 +77,6 @@ stack_json() { # n -> the stack as GET stacks/<n> returns it, parts in order
     '{number, base: {ref: .base}, open, pull_requests: [$prs[] | {number, state, merged_at,
       head: {ref: .head.ref, sha: .head.sha}, base: {ref: .base.ref}}]}' <<<"$s"
 }
-set_stack() { # n -> writes .stack on each of its open PRs
-  local s i=0 size n; s=$(cat "$st/stacks/$1.json")
-  size=$(jq '[.prs[] ] | length' <<<"$s")
-  for n in $(jq -r '.prs[]' <<<"$s"); do
-    i=$((i + 1))
-    jq --argjson num "$1" --argjson pos "$i" --argjson size "$size" --arg base "$(jq -r .base <<<"$s")" \
-      '.stack = {number: $num, position: $pos, size: $size, base: {ref: $base}}' \
-      "$st/pulls/$n.json" >"$st/tmp" && mv "$st/tmp" "$st/pulls/$n.json"
-  done
-}
 workflow() { # name payload -> runs its step script as the App and records the run
   local id status=completed conclusion=success script fields title
   case $1 in
@@ -156,7 +146,7 @@ case "$method $path" in
     jq --argjson n "$n" --arg sha "$sha" --arg login "${FAKE_LOGIN:-sssoto17}" '{number: $n, state: "open",
       merged_at: null, title, body, draft: (.draft // false), node_id: "PR_\($n)",
       user: {login: $login}, head: {ref: .head, sha: $sha, repo: {full_name: "sssoto17/sunny-pastures"}},
-      base: {ref: .base}, stack: null}' \
+      base: {ref: .base}}' \
       <<<"$input" >"$st/pulls/$n.json"
     echo "opened $n draft=$(jq .draft "$st/pulls/$n.json")" >>"$st/events"
     pr_event opened "$n"
@@ -194,14 +184,17 @@ case "$method $path" in
     n=$(next)
     jq -n --argjson n "$n" --argjson prs "$prs" --arg base "$base" \
       '{number: $n, base: $base, open: true, prs: $prs}' >"$st/stacks/$n.json"
-    set_stack "$n"
     out=$(stack_json "$n") ;;
   "POST $P/stacks/"*/add)
     n=${path#"$P"/stacks/}; n=${n%/add}
     jq --argjson add "$(jq -c .pull_requests <<<"$input")" '.prs += $add' "$st/stacks/$n.json" >"$st/tmp" &&
       mv "$st/tmp" "$st/stacks/$n.json"
-    set_stack "$n"
     out=$(stack_json "$n") ;;
+  "GET $P/stacks") # every stack on one page; a later page is empty. A PR never carries `stack`:
+    # GitHub stopped serving it (#1167), so only this list says which stack a PR is in.
+    if [[ $query == *page=* && ! $query =~ (^|&)page=1(&|$) ]]; then out='[]'; else
+      out=$(for f in "$st"/stacks/*.json; do [[ -f $f ]] && stack_json "$(basename "$f" .json)"; done | jq -s 'sort_by(.number)')
+    fi ;;
   "GET $P/stacks/"*)
     n=${path#"$P"/stacks/}
     [[ -f $st/stacks/$n.json ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
