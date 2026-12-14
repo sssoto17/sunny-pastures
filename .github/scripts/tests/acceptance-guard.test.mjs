@@ -18,6 +18,8 @@ const WEB_FLOW = { login: "web-flow", type: "User" };
 
 // A commit as REST gives it: `author` and `committer` are the GitHub users its emails map to (null
 // when none does), and `files` what it changes, each a name or an entry as REST lists it.
+// A commit as the PR's commit list gives it: no files.
+const listedAs = ({ sha, author, committer }) => ({ sha, author, committer });
 const commit = (sha, author, committer = author, files = []) => ({
 	sha,
 	author,
@@ -54,10 +56,7 @@ const github = (files, changed = files.length, ends = INTO_MAIN, commits = undef
 	const deps = {
 		getPull: answer("pull", { changed_files: changed, commits: own.length, ...ends }),
 		listFiles: answer("files", listed),
-		listCommits: answer(
-			"commits",
-			own.map(({ files: _, ...c }) => c),
-		),
+		listCommits: answer("commits", own.map(listedAs)),
 		getCommit: async (sha) => (calls.push(`commit ${sha}`), own.find((c) => c.sha === sha)),
 	};
 	return { calls, deps };
@@ -389,7 +388,7 @@ describe("acceptance-guard.mjs", () => {
 	const routes = (files, ends = INTO_MAIN, commits = [commit("c0ffee0", LANE, LANE, files)]) => ({
 		[`GET ${P}/pulls/384`]: { changed_files: files.length, commits: commits.length, ...ends },
 		[`GET ${P}/pulls/384/files`]: files.map((filename) => ({ filename })),
-		[`GET ${P}/pulls/384/commits`]: commits.map(({ files: _, ...c }) => c),
+		[`GET ${P}/pulls/384/commits`]: commits.map(listedAs),
 		...Object.fromEntries(commits.map((c) => [`GET ${P}/commits/${c.sha}`, c])),
 	});
 
