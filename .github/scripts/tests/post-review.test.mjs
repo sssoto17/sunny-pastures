@@ -23,14 +23,14 @@ const CODEOWNERS = fileURLToPath(new URL("../../CODEOWNERS", import.meta.url)); 
 // FAIL_READ_COMMENTS: reading the PR's comments, which answer with `comments.json`).
 // Labels reads one line of `labels` per call. GET pulls/7 runs the script's own --jq filter over
 // the PR it builds from FAKE_HEAD, FAKE_AUTHOR, FAKE_AUTO and FAKE_BASE, merged with `pull.json`
-// (the test's `pull`, e.g. its `stack`), so the filter is under test too (#718's review). GET
-// stacks/<n> answers with `stack.json`.
+// (the test's `pull`), so the filter is under test too (#718's review). GET stacks answers with
+// `stacks.json`: GitHub stopped serving `stack` on GET pulls/<n> (#1167).
 const FAKE_GH = `#!/usr/bin/env bash
 d=$(dirname "$0")
 a="$*"; printf '%s\\n' "\${a//$'\\n'/\\\\n}" >>"$d/calls"
 case "$*" in
   "api repos/o/r/pulls/7 --jq"*) jq -n --arg h "\${FAKE_HEAD:-$FAKE_HEAD_DEFAULT}" --arg a "\${FAKE_AUTHOR:-sssoto17}" --arg on "\${FAKE_AUTO:-false}" --arg b "\${FAKE_BASE:-main}" --slurpfile x "$d/pull.json" '{head: {sha: $h}, user: {login: $a}, node_id: "PR_node", auto_merge: (if $on == "true" then {merge_method: "squash"} else null end), base: {ref: $b}} + $x[0]' | jq -r "$4" ;;
-  "api repos/o/r/stacks/"*) [ -z "$FAIL_STACK" ] && cat "$d/stack.json" ;;
+  "api repos/o/r/stacks?per_page=100&page=1") [ -z "$FAIL_STACK" ] && cat "$d/stacks.json" ;;
   "api -X POST repos/o/r/issues/7/labels"*) [ -z "$FAIL_LABEL" ] ;;
   "api -X POST repos/o/r/issues/7/comments"*) [ -z "$FAIL_COMMENT" ] ;;
   *"enablePullRequestAutoMerge"*) [ -z "$FAIL_AUTO" ] ;;
@@ -102,6 +102,7 @@ function run(
 		files = FILES,
 		pull = {},
 		stack = [],
+		stackNumber = 693,
 		comments = [],
 		env = {},
 	} = {},
@@ -116,7 +117,12 @@ function run(
 	writeFileSync(join(dir, "bin/threads.json"), JSON.stringify(threads));
 	writeFileSync(join(dir, "bin/reviews.json"), JSON.stringify(reviews));
 	writeFileSync(join(dir, "bin/pull.json"), JSON.stringify(pull));
-	writeFileSync(join(dir, "bin/stack.json"), JSON.stringify({ number: 693, pull_requests: stack }));
+	// GET stacks: stack #stackNumber (none: a stack without a number) holding `stack`'s parts, or
+	// no stack at all when it has none.
+	const listed = stack.length
+		? [{ number: stackNumber ?? undefined, open: true, pull_requests: stack }]
+		: [];
+	writeFileSync(join(dir, "bin/stacks.json"), JSON.stringify(listed));
 	writeFileSync(join(dir, "bin/comments.json"), JSON.stringify(comments));
 	writeFileSync(join(dir, "files.json"), JSON.stringify(files));
 	const res = spawnSync("bash", [SCRIPT], {
@@ -745,84 +751,72 @@ describe("post-review.sh", () => {
 
 	// #695: part 1 of a native stack is based on main, so the base alone doesn't show it's a part.
 	// Its typecheck, lint and test skip (only the top part runs them), so auto-merge would merge it
-	// alone, untested, without the stack's one merge. The live GET pulls/<n> names its stack, and
-	// GET stacks/<n> whether an open part sits above it (ADR-0002 area 2, "Auto-merge").
+	// alone, untested, without the stack's one merge. GET stacks names its stack and whether an open
+	// part sits above it (ADR-0002 area 2, "Auto-merge"; #1167: never GET pulls/<n>'s `stack`).
 	describe("part 1 of a native stack, on main (#695)", () => {
 		const part = (number, state = "open") => ({ number, state });
-		// GET pulls/7's `stack`, as #691's read: part 1 of 2 of stack #693, on main.
-		const inStack = { stack: { number: 693, position: 1, size: 2, base: { ref: "main" } } };
+		const STACKS = "api repos/o/r/stacks?per_page=100&page=1";
 
 		it("approves part 1 but never turns its auto-merge on while a part above is open", () => {
-			const r = run(verdict(), { pull: inStack, stack: [part(7), part(8)] });
+			const r = run(verdict(), { stack: [part(7), part(8)] });
 			expect(r.code).toBe(0);
 			expect(r.calls).toContain("-f event=APPROVE");
-			expect(r.calls).toContain("api repos/o/r/stacks/693");
+			expect(r.calls).toContain(STACKS);
 			expect(r.calls).not.toContain("AutoMerge");
 			expect(r.out).toContain("auto_merge=stacked");
 			expect(r.out).toContain("stack=693");
 		});
 
 		it("turns off auto-merge someone turned on, after the approval", () => {
-			const r = run(verdict(), {
-				pull: inStack,
-				stack: [part(7), part(8)],
-				env: { FAKE_AUTO: "true" },
-			});
+			const r = run(verdict(), { stack: [part(7), part(8)], env: { FAKE_AUTO: "true" } });
 			expect(r.calls).toMatch(/event=APPROVE[\s\S]*disablePullRequestAutoMerge/);
 			expect(r.calls).not.toContain("enablePullRequestAutoMerge");
 			expect(r.out).toContain("auto_merge=stacked");
 		});
 
-		it("holds a part on main whose stack it can't read or name, or that doesn't list it", () => {
+		it("holds a part on main whose stack it can't read or name", () => {
 			for (const opts of [
-				{ pull: inStack, stack: [part(7), part(8)], env: { FAIL_STACK: "1" } },
-				{ pull: inStack, stack: [part(5), part(8)] },
-				// A stack with no number: nothing is open above 7 in the answer a read would get, so
-				// only the check that the stack has a number holds it.
-				{ pull: { stack: {} }, stack: [part(7), part(8, "closed")] },
+				{ stack: [part(7), part(8)], env: { FAIL_STACK: "1" } },
+				// A stack with no number: nothing is open above 7, so only the number check holds it.
+				{ stack: [part(7), part(8, "closed")], stackNumber: null },
 			]) {
 				const r = run(verdict(), opts);
 				expect(r.code).toBe(0);
 				expect(r.calls).toContain("-f event=APPROVE");
 				expect(r.calls).not.toContain("enablePullRequestAutoMerge");
 				expect(r.out).toContain("auto_merge=stacked");
+				expect(r.out).toContain("stack=unknown");
 			}
 		});
 
 		it("treats the last open part on main as a single PR: the parts above were closed", () => {
-			const top = run(verdict(), {
-				pull: inStack,
-				stack: [part(6, "closed"), part(7), part(8, "closed")],
-			});
+			const top = run(verdict(), { stack: [part(6, "closed"), part(7), part(8, "closed")] });
 			expect(top.calls).toContain("enablePullRequestAutoMerge");
 			expect(top.out).toContain("auto_merge=on");
 			expect(top.out).toContain("stack=693");
 		});
 
+		// #1167: a `stack` field GitHub might serve again on GET pulls/<n> changes nothing.
 		it.each([
-			["has no stack key", {}],
-			["has a null stack", { stack: null }],
-		])(
-			"leaves a single PR on main whose GET pulls/<n> %s as it was: on, or refused",
-			(_n, pull) => {
-				const on = run(verdict(), { pull, stack: [part(7), part(8)] });
-				expect(on.calls).not.toContain("stacks/");
-				expect(on.calls).toContain("enablePullRequestAutoMerge");
-				expect(on.out).toContain("auto_merge=on");
-				expect(on.out).toContain("stack=none");
-				const refused = run(verdict(), { pull, env: { FAIL_AUTO: "1" } });
-				expect(refused.out).toContain("auto_merge=refused");
-			},
-		);
+			["no stack field", {}],
+			["a stack field the stacks API doesn't back", { stack: { number: 693, position: 1 } }],
+		])("leaves a PR on main in no stack, with %s, as it was: on, or refused", (_n, pull) => {
+			const on = run(verdict(), { pull, stack: [part(5), part(8)] });
+			expect(on.calls).toContain(STACKS);
+			expect(on.calls).toContain("enablePullRequestAutoMerge");
+			expect(on.out).toContain("auto_merge=on");
+			expect(on.out).toContain("stack=none");
+			const refused = run(verdict(), { pull, env: { FAIL_AUTO: "1" } });
+			expect(refused.out).toContain("auto_merge=refused");
+		});
 
 		it("never reads the stack without an approval, and still turns auto-merge off", () => {
 			const findings = [{ path: "a.ts", line: 3, body: "bug" }];
 			const r = run(verdict({ findings }), {
-				pull: inStack,
 				stack: [part(7), part(8)],
 				env: { FAKE_AUTO: "true" },
 			});
-			expect(r.calls).not.toContain("stacks/");
+			expect(r.calls).not.toContain("stacks");
 			expect(r.calls).toContain("disablePullRequestAutoMerge");
 			expect(r.calls).not.toContain("enablePullRequestAutoMerge");
 			expect(r.out).toContain("auto_merge=off");
