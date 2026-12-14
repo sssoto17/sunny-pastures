@@ -437,7 +437,12 @@
 			{
 				"name": "duration-slow",
 				"value": "400ms",
-				"purpose": "Dialogs, and goods flying to storage."
+				"purpose": "Dialogs."
+			},
+			{
+				"name": "duration-fly",
+				"value": "650ms",
+				"purpose": "Each piece of goods arcing from the map to the Storage tile (#1054)."
 			},
 			{
 				"name": "duration-cue",
@@ -529,13 +534,13 @@
 	],
 	"narrative": {
 		"northStar": "The Sunday Market Stall",
-		"overview": "The farm is laid out like a market stall on a slow Sunday: linen cards on a sage-green ground, goods set out beside whoever made them, waiting to be picked up. Nothing calls out or hurries the player. Colour is earthy and sun-faded; the one warm voice is a softened barn red, kept for the thing to do next. Type is rounded and friendly (Fredoka) over a sturdy, readable body (Nunito).\n\nThe map is the stall itself and fills the screen; the interface sits on top of it as a few soft, raised cards that cast warm shadows. Motion is slow and quiet: a gentle bob on things at rest, a soft pulse where something is ready, and both stop entirely for a player who asks for reduced motion.\n\nThe palette comes from the Harvest linen direction chosen on 18 Nov and confirmed on 19 Nov (#127). Success, warning, danger and accent-ink were added on 4 Dec so status text meets WCAG 2.2 AA on every surface.",
+		"overview": "The farm is laid out like a market stall on a slow Sunday: linen cards on a sage-green ground, goods set out beside whoever made them, waiting to be picked up. Nothing calls out or hurries the player. Colour is earthy and sun-faded; the one warm voice is a softened barn red, kept for the thing to do next. Type is rounded and friendly (Fredoka) over a sturdy, readable body (Nunito).\n\nThe map is the stall itself and fills the screen; the interface sits on top of it as a few soft, raised cards that cast warm shadows. Motion is slow and quiet: a gentle bob on things at rest, a soft pulse where something is ready, and both stop entirely for a player who asks for reduced motion. The map's own motion (goods waving in their token, flying to storage, coins springing and counting up) plays for every player, and what it shows is also said in words (#1054).\n\nThe palette comes from the Harvest linen direction chosen on 18 Nov and confirmed on 19 Nov (#127). Success, warning, danger and accent-ink were added on 4 Dec so status text meets WCAG 2.2 AA on every surface.",
 		"keyCharacteristics": [
 			"Linen cards on a sage ground; the farm leads, the interface follows.",
 			"One warm accent (barn red) for the next action; everything else is earth and grain.",
 			"Rounded type and soft, rounded pieces, like a board game's cards and tokens.",
 			"Warm, soft shadows with a 1 px edge; no hard or coloured halos.",
-			"Slow motion that never loops for a player who prefers reduced motion."
+			"Slow motion; the map's own motion plays for every player, the interface's rests under reduced motion."
 		],
 		"rules": [
 			{
@@ -576,7 +581,7 @@
 			{
 				"name": "The Still Stall Rule",
 				"section": "motion",
-				"body": "The cue and ambient loops run only under `prefers-reduced-motion: no-preference`. Under `reduce` they never start, and the element rests in its static state. Colour and opacity transitions stay; movement and scaling in a primitive are turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule."
+				"body": "The map's motion runs for every player (admin, 14 Dec 2026, #1054; BASE-03): the goods' wave loops while goods wait, and the collect flight, the \"Barn full!\" line, the coin fountain and the count-up play under `prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule."
 			}
 		],
 		"dos": [
@@ -589,7 +594,7 @@
 		"donts": [
 			"**Don't** use `edge` or a scene colour as text, or as a component's only boundary.",
 			"**Don't** put a second barn-red element on a screen that already has one.",
-			"**Don't** start a loop without `animate-cue` or `animate-ambient`, which respect reduced motion.",
+			"**Don't** start an interface loop without `animate-cue` or `animate-ambient`, which respect reduced motion; the map's own motion (the goods' wave) runs for every player (#1054).",
 			"**Don't** use grey or coloured shadows, or a zero-offset glow.",
 			"**Don't** use all-caps for emphasis."
 		]
