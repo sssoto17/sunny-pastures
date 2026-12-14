@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+	CarriedGood,
 	CoinFountain,
 	Flight,
 	GoodsToken,
@@ -281,5 +282,19 @@ describe("bumps", () => {
 		expect(screen.getByText("18 coins").parentElement?.className).not.toContain("piece-bump");
 		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
 		expect(tile?.className).not.toContain("piece-bump");
+	});
+});
+
+describe("CarriedGood", () => {
+	it("shows the good's picture at a bubble's size, and fades and shakes once refused, the shake only when motion is allowed", () => {
+		const { container, rerender } = render(<CarriedGood id="wheat" isRefused={false} />);
+		const carried = container.firstElementChild;
+
+		expect(carried?.querySelector("img")?.className).toContain("size-10");
+		expect(carried?.className).not.toContain("token-shake");
+		rerender(<CarriedGood id="wheat" isRefused />);
+		expect(carried?.getAttribute("data-refused")).toBe("true");
+		expect(carried?.className).toContain("opacity-50");
+		expect(carried?.className).toContain("motion-safe:animate-[token-shake");
 	});
 });

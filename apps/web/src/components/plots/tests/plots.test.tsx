@@ -98,21 +98,44 @@ function plotTile(index: number): HTMLElement {
  * that element has left the page, as a bubble does when its strip closes (#1134).
  */
 function sweep(from: HTMLElement, indexes: readonly number[], pointerType = "mouse") {
+	const drag = press(from, pointerType);
+	for (const [step, index] of indexes.entries()) drag.move(20 * (step + 1), index);
+	drag.end();
+}
+
+/**
+ * Presses `from` and returns the press's moves and its end, as `sweep` sends them, for a check in
+ * the middle of a drag: `move` puts the pointer `x` px right and 10 px down, over plot `index`.
+ */
+function press(from: HTMLElement, pointerType = "mouse") {
 	let under: Element | null = null;
 	document.elementFromPoint = () => under;
 	const target = pointerType === "touch" ? from : window;
 	fireEvent.pointerDown(from, { pointerId: 1, pointerType, clientX: 0, clientY: 0 });
-	for (const [step, index] of indexes.entries()) {
-		under = plotTile(index);
-		fireEvent.pointerMove(target, {
-			pointerId: 1,
-			pointerType,
-			clientX: 20 * (step + 1),
-			clientY: 0,
-			buttons: 1,
-		});
-	}
-	fireEvent.pointerUp(target, { pointerId: 1, pointerType });
+	return {
+		move: (x: number, index: number) => {
+			under = plotTile(index);
+			fireEvent.pointerMove(target, {
+				pointerId: 1,
+				pointerType,
+				clientX: x,
+				clientY: 10,
+				buttons: 1,
+			});
+		},
+		end: (type: "pointerUp" | "pointerCancel" = "pointerUp") => {
+			fireEvent[type](target, { pointerId: 1, pointerType });
+		},
+	};
+}
+
+/** What a drag carries under the pointer now, if anything (#1158). */
+function readCarried(): HTMLElement | null {
+	return document.querySelector<HTMLElement>("[data-carried]");
+}
+
+function isCursorHidden(): boolean {
+	return document.documentElement.hasAttribute("data-carrying");
 }
 
 /** Renders a new farm and opens Plot 1's strip, for its wheat bubble. */
@@ -387,6 +410,93 @@ describe("PlotField", () => {
 			.getAllByText("Needs 2 more coins.")
 			.filter((element) => !element.hasAttribute("aria-live"));
 		expect(shown).toHaveLength(1);
+	});
+
+	it("carries the crop's picture centred on a mouse in place of the cursor, from the drag's start to its end", async () => {
+		const { wheat } = await openWheatBubble();
+		const drag = press(wheat);
+
+		// A press is still a tap until it moves past the threshold.
+		expect(readCarried()).toBeNull();
+		drag.move(20, 1);
+		const carried = readCarried();
+		expect(carried?.dataset.carried).toBe("wheat");
+		expect(carried?.getAttribute("aria-hidden")).toBe("true");
+		expect(carried?.className).toContain("pointer-events-none");
+		expect(carried?.parentElement).toBe(document.body);
+		expect(carried?.querySelector("img")?.className).toContain("size-10");
+		expect(carried?.style.transform).toBe("translate(20px, 10px) translate(-50%, -50%)");
+		expect(isCursorHidden()).toBe(true);
+		drag.move(40, 2);
+		expect(readCarried()?.style.transform).toBe("translate(40px, 10px) translate(-50%, -50%)");
+
+		drag.end();
+		expect(readCarried()).toBeNull();
+		expect(isCursorHidden()).toBe(false);
+	});
+
+	it.each(["pointerCancel", "a lost pointerup"] as const)(
+		"drops the picture and gives the cursor back after %s",
+		async (ending) => {
+			const { wheat } = await openWheatBubble();
+			const drag = press(wheat);
+			drag.move(20, 1);
+			expect(isCursorHidden()).toBe(true);
+
+			if (ending === "pointerCancel") drag.end("pointerCancel");
+			else fireEvent.pointerMove(window, { pointerId: 1, clientX: 60, clientY: 0, buttons: 0 });
+
+			expect(readCarried()).toBeNull();
+			expect(isCursorHidden()).toBe(false);
+		},
+	);
+
+	it("carries the picture above a finger, with the cursor left alone", async () => {
+		const { wheat } = await openWheatBubble();
+		const drag = press(wheat, "touch");
+
+		drag.move(20, 1);
+		expect(readCarried()?.style.transform).toBe(
+			"translate(20px, 10px) translate(-50%, calc(-100% - 24px))",
+		);
+		expect(isCursorHidden()).toBe(false);
+		drag.end();
+		expect(readCarried()).toBeNull();
+	});
+
+	it("carries nothing on a tap on a bubble or on a swipe to harvest", async () => {
+		const { user } = await renderFarm(farmWith(withRipe(2, 3)));
+		const strip = await openPlot(user, 1);
+
+		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
+		expect(statuses()?.[0]).toBe("growing");
+		const swipe = press(plotTile(2));
+		swipe.move(20, 3);
+
+		expect(statuses()?.slice(2, 4)).toEqual(["empty", "empty"]);
+		expect(readCarried()).toBeNull();
+		expect(isCursorHidden()).toBe(false);
+		swipe.end();
+	});
+
+	it("fades and shakes the carried picture once a drag runs out of coins", async () => {
+		const { user } = await renderFarm(farmWith((farm) => ({ ...farm, coins: 4 })));
+		const strip = await openPlot(user, 1);
+		const drag = press(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
+
+		drag.move(20, 1);
+		expect(readCarried()?.querySelector("[data-refused]")?.getAttribute("data-refused")).toBe(
+			"false",
+		);
+		drag.move(40, 2);
+
+		expect(statuses()).toEqual(["growing", "growing", "empty", "empty", "empty", "empty"]);
+		// Still following, so the player sees what stopped.
+		expect(readCarried()?.querySelector("[data-refused]")?.getAttribute("data-refused")).toBe(
+			"true",
+		);
+		drag.end();
+		expect(readCarried()).toBeNull();
 	});
 
 	it("sweeps only with the primary button, and ends once no button is down", async () => {

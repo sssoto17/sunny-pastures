@@ -12,6 +12,13 @@ import { readPlotIndex } from "./view";
 /** How far a pointer travels before a press becomes a sweep, in px: the map's drag threshold. */
 const sweepThreshold = 4;
 
+/** Where the pointer of a sweep is, on the screen, and whether it is a finger (#1158). */
+export interface SweepPointer {
+	readonly x: number;
+	readonly y: number;
+	readonly isTouch: boolean;
+}
+
 export interface Sweep {
 	/** The farm at the press, from which the first step is checked. */
 	readonly farm: FarmState;
@@ -22,7 +29,11 @@ export interface Sweep {
 	/** The plot the press began on or for, acted on first once the press becomes a sweep. */
 	readonly first: number;
 	/** Called once, as the press becomes a sweep: a bubble's strip gets out of the way. */
-	readonly onStart?: () => void;
+	readonly onStart?: (at: SweepPointer) => void;
+	/** Called on each move of a sweep, so what it carries follows the pointer (#1158). */
+	readonly onMove?: (at: SweepPointer) => void;
+	/** Called once a sweep that started ends: up, cancelled, or no button down any more. */
+	readonly onEnd?: () => void;
 }
 
 /**
@@ -57,13 +68,15 @@ export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void
 			return;
 		}
 
+		const at = { x: move.clientX, y: move.clientY, isTouch: move.pointerType === "touch" };
 		if (!isSweeping) {
-			if (Math.hypot(move.clientX - origin.x, move.clientY - origin.y) < sweepThreshold) return;
+			if (Math.hypot(at.x - origin.x, at.y - origin.y) < sweepThreshold) return;
 
 			isSweeping = true;
-			sweep.onStart?.();
+			sweep.onStart?.(at);
 			visit(sweep.first);
 		}
+		sweep.onMove?.(at);
 		const index = readPlotIndex(document.elementFromPoint(move.clientX, move.clientY));
 		if (index !== null) visit(index);
 	};
@@ -97,6 +110,7 @@ export function startSweep(event: PointerEvent<HTMLElement>, sweep: Sweep): void
 		for (const [target, type, listener] of listeners) {
 			target.removeEventListener(type, listener as EventListener);
 		}
+		if (isSweeping) sweep.onEnd?.();
 	}
 	for (const [target, type, listener] of listeners) {
 		target.addEventListener(type, listener as EventListener);
