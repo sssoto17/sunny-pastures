@@ -58,7 +58,7 @@ export interface StepSource<F> {
 
 /**
  * Sees each automated step `advanceFarm` runs, with the farm before it (already at `step.at`) and
- * after it. Read-only: the away summary (MUST-07.3, #863) is read from the loop that advances.
+ * after it. Read-only: it can't change what the loop runs (#863).
  */
 export type StepObserver<F> = (before: F, step: AutomatedStep, after: F) => void;
 
