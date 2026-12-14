@@ -22,6 +22,8 @@ export interface Player {
 export interface ApiRequest {
 	/** The bearer token; leave it out to send no `Authorization` header. */
 	readonly player?: Player;
+	/** Leave it out for a GET with no body and a POST with one; `PUT /api/player` sets it (#872). */
+	readonly method?: "PUT";
 	/** Sent as is, after the defaults, so a test can replace or remove one (`null` removes). */
 	readonly headers?: Readonly<Record<string, string | null>>;
 	/**
@@ -64,17 +66,18 @@ export async function signUpPlayer(): Promise<Player> {
 }
 
 /**
- * Sends one request to the app under test: a GET with no body, a POST with one. A POST defaults to
- * `Content-Type: application/json` and a fresh `Idempotency-Key`, as the M4 client sends them
- * (ADR-0007 section 3, "Request").
+ * Sends one request to the app under test: a GET with no body, a POST with one, or the `method`
+ * given. A POST defaults to `Content-Type: application/json` and a fresh `Idempotency-Key`, as the
+ * M4 client sends them (ADR-0007 section 3, "Request"); a PUT to the JSON type alone.
  */
 export async function callApi(path: string, request: ApiRequest = {}): Promise<ApiResponse> {
-	const method = request.body === undefined ? "GET" : "POST";
+	const method = request.method ?? (request.body === undefined ? "GET" : "POST");
 	const headers = new Headers();
 	if (method === "POST") {
 		headers.set("Content-Type", "application/json");
 		headers.set("Idempotency-Key", crypto.randomUUID());
 	}
+	if (method === "PUT") headers.set("Content-Type", "application/json");
 	if (request.player !== undefined) {
 		headers.set("Authorization", `Bearer ${request.player.accessToken}`);
 	}
