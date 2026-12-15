@@ -470,13 +470,18 @@ Decoration: the caller announces the same words in a live region.
 
 ### Flight and CoinFountain
 
-Pieces crossing the screen (#1054). A Flight arcs each piece from the map to the Storage tile on a
-high arc, shrinking to 55%, for the Fly duration (850 ms), 140 ms apart. A CoinFountain springs 12
-coins out of a button that fall back with gravity in 850 ms: a loose spray, never a shape (#1135).
-The coins launch staggered, a few tens of ms apart and all within 200 ms, each on its own reach and
-height, and tumble, turning as they fly. Both sit in a portal over the HUD and are hidden from
-assistive tech. The Storage tile (a TileButton's `bump`) and the coin meter (a Tally's `bumpKey`)
-bump to 112% when goods land or a number passes.
+Pieces crossing the screen (#1054). A Flight sends each piece from the map to the Storage tile's
+middle the way the prototype does (#1164): on a quadratic Bézier whose control point sits half way
+across, 110 px above the higher end, with one `cubic-bezier(0.45, 0, 0.55, 1)` along the path, so it
+lifts off gently, glides and settles. It shrinks from 100% to 55% with no turn and fades to half
+near the end. The pieces fan 16 px apart, 12 px above the start, and leave 110 ms apart from the
+tap. Each flight takes the Fly time for its length. A CoinFountain springs 12 coins out of a button
+that fall back with gravity in 850 ms: a loose spray, never a shape (#1135). The coins launch
+staggered, a few tens of ms apart and all within 200 ms, each on its own reach and height, and
+tumble, turning as they fly. Both sit in a portal over the HUD and are hidden from assistive tech.
+The Storage tile (a TileButton's `bump`) bumps once to 110% and back in 240 ms, eased out, as the
+last piece lands (the prototype's bump, #1164); the coin meter (a Tally's `bumpKey`) bumps to 112%
+when a number passes.
 
 ### Tray
 
@@ -514,8 +519,10 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Fast** (150 ms): hover, colour and focus changes.
 - **Base** (240 ms): a popover or panel coming in.
 - **Slow** (400 ms): dialogs.
-- **Fly** (850 ms, the CoinFountain's length): each piece of goods arcing from the map to the
-  Storage tile (#1054; slowed from 650 ms, #1133).
+- **Fly** (a speed, not one length): each piece of goods flying from the map to the Storage tile at
+  the prototype's on-screen speed, 650 ms per 320 px of the flight's length, never under 650 ms and
+  never over 1,400 ms, so a far flight still lands before the player loses it (#1054; #1164,
+  replacing #1133's fixed 850 ms). The token holds the floor; each Flight sets its own.
 - **Cue** (1600 ms, looping): the attention pulse on something ready (`animate-cue`). An attention
   Badge pulses three cycles of it, then rests.
 - **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).

@@ -160,7 +160,8 @@ describe("attention cues", () => {
 		// The egg's picture and "+1" rise at the pen, with no goods name (#1133).
 		expect(listRisingWords()).toEqual(["+1"]);
 		expect(screen.queryByText(/\+1 egg/)).toBeNull();
-		// After the 220 ms pop, one piece flies for 850 ms (real timers).
+		// After the 220 ms pop, one piece flies for the Fly floor, 650 ms, since jsdom lays nothing out
+		// and the flight has no length (#1164; real timers).
 		await act(() => waitFor(240));
 		expect(document.querySelectorAll("[data-flight] > span")).toHaveLength(1);
 		await act(() => waitFor(880));
@@ -170,7 +171,7 @@ describe("attention cues", () => {
 		const landed = screen.getByRole("button", { name: "Storage" }).nextElementSibling;
 		expect(landed?.querySelector("img")?.getAttribute("src")).toMatch(/egg\.svg$/);
 		const tile = screen.getByRole("button", { name: "Storage" }).firstElementChild;
-		expect(tile?.className).toContain("piece-bump");
+		expect(tile?.className).toContain("tile-bump");
 	});
 
 	it("sets no data-pulse under reduced motion, but still shows the cue and waves the tokens", async () => {
