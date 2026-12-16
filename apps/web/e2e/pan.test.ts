@@ -2,9 +2,8 @@ import { test as base, expect, type Page } from "@playwright/test";
 
 import { answerNamePrompt } from "./firstVisit";
 
-// A drag from a building pans the map and opens nothing (#1206), through the real layout and React
-// Aria's real press: a mouse at desktop width, a trusted touch at phone width in Chromium (its
-// DevTools protocol), and a mouse at phone width in Firefox and WebKit, as plant.test.ts does.
+// A drag from a building pans the map and opens nothing (#1206): a trusted touch at phone width in
+// Chromium (its DevTools protocol), a mouse everywhere else, as plant.test.ts does.
 
 /** Firefox's phone project without `isMobile`, which Playwright doesn't support there (plant.test.ts). */
 const test = base.extend({
@@ -13,13 +12,8 @@ const test = base.extend({
 	},
 });
 
-interface Point {
-	readonly x: number;
-	readonly y: number;
-}
-
 /** The middle of the barn's footprint, the part of its button that takes a press (#699). */
-async function findBarn(page: Page): Promise<Point> {
+async function findBarn(page: Page) {
 	const box = await page.locator('[data-lot-tile="barn"]').boundingBox();
 	if (box === null) throw new Error("The barn isn't drawn.");
 
@@ -27,7 +21,7 @@ async function findBarn(page: Page): Promise<Point> {
 }
 
 /** Presses at `from`, moves 60 px across and 30 px towards the screen's middle, and lets go. */
-async function drag(page: Page, from: Point, isTouch: boolean) {
+async function drag(page: Page, from: { x: number; y: number }, isTouch: boolean) {
 	const middle = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
 	const [dx, dy] = [Math.sign(middle.x - from.x) * 60, Math.sign(middle.y - from.y) * 30];
 	const steps = Array.from({ length: 12 }, (_, i) => ({

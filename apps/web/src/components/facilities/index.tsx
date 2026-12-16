@@ -187,8 +187,7 @@ function useHover() {
 /**
  * A touch held still on the building shows the head (#1144): the lane's call for the issue's open
  * touch trigger. A press that was long doesn't also open the dialog; the head closes on the next
- * touch anywhere; a drag of the map cancels it, as the map cancels the building's press (#1206).
- * Pattern: pointer events caught on the lot's box on their way down, since the
+ * touch anywhere. Pattern: pointer events caught on the lot's box on their way down, since the
  * button's own press stops them bubbling, and effects only for the timer and the document's
  * listener (the outside world).
  */

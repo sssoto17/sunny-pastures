@@ -163,6 +163,19 @@ describe("a press on a piece of the map (#1206)", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	it("forgets a touch that lifts off the map, so the next tap still opens its piece", async () => {
+		await renderLoadedFarm(harness, start, changes);
+		const touch = (pointerId: number) => ({ pointerId, pointerType: "touch", isPrimary: true });
+
+		fireEvent.pointerDown(getLotTile(/^Bakery/), touch(1));
+		fireEvent.pointerUp(document.body, touch(1));
+		fireEvent.pointerDown(getLotTile(/^Chicken pen/), touch(2));
+		fireEvent.pointerUp(getLotTile(/^Chicken pen/), touch(2));
+		await waitPastTouchClick();
+
+		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeTruthy();
+	});
+
 	it("closes a building's hover card as a drag starts, and opens none while it goes on", async () => {
 		const user = await renderLoadedFarm(harness, start, changes);
 		const tile = getLotTile(/^Bakery/);

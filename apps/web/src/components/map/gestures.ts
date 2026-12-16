@@ -4,10 +4,8 @@ import { doubleTap, dragThreshold, panBy, zoomAt, type Point, type View } from "
 
 // The pointer gestures (ADR-0010, "Rendering: DOM map"): drag to pan, wheel and pinch to zoom
 // around the pointer, and on touch a double tap on the grass (#1177). They only compute the next
-// view; the component owns the state. A drag pans from anywhere on the map, a piece too (#1206):
-// the map hears each press in the capture phase, since a piece's React Aria button stops its own
-// from bubbling, and once a press is a drag or a pinch it cancels the piece's own press. A box
-// marked `data-keeps-press` keeps its presses: a ripe plot's swipe (`plots/sweep.ts`), the tray.
+// view; the component owns the state. A drag pans from a piece too, heard in the capture phase
+// (#1206); a `data-keeps-press` box keeps its presses: a ripe plot's swipe, the zoom tray.
 
 type SetView = (update: (view: View) => View) => void;
 
@@ -76,9 +74,8 @@ export function useGestures(
 		};
 	}, [container, setView]);
 
-	// A drag or a pinch is no tap: each piece pressed hears a `pointercancel`, which ends React
-	// Aria's press with no `onPress` and drops its pressed look; a facility's long press and hover
-	// card close on it too. Sent once per pointer, from the element it pressed.
+	// A drag or a pinch is no tap: once per pointer, the piece pressed hears a `pointercancel`, which
+	// ends React Aria's press with no `onPress` (and a facility's long press and hover card).
 	const cancelPresses = () => {
 		for (const [id, down] of pointers.current) {
 			if (cancelled.current.has(id)) continue;
@@ -119,6 +116,8 @@ export function useGestures(
 		onPointerDownCapture: (event) => {
 			if (!isMapPress(event)) return;
 
+			// A primary press has no other down: one still held lifted off the map, over the HUD.
+			if (event.isPrimary) pointers.current.clear();
 			// A second finger makes the first one's press a pinch.
 			cancelPresses();
 			const at = { x: event.clientX, y: event.clientY };
