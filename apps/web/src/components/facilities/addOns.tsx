@@ -1,8 +1,6 @@
-import { HandCoins, Repeat } from "lucide-react";
-
 import type { AddOn } from "@sunny-pastures/sim";
 
-import { AddOnTile } from "@/components/ui";
+import { AddOnSymbol, AddOnTile } from "@/components/ui";
 
 import type { AddOnIcon } from "./view";
 
@@ -15,11 +13,6 @@ const addOnEffects = {
 	loop: "Starts the recipe you pick again whenever its inputs are in storage.",
 	collector: "Moves finished goods from the facility into storage.",
 } as const satisfies Record<AddOn, string>;
-
-const addOnIcons = {
-	loop: <Repeat aria-hidden size={32} />,
-	collector: <HandCoins aria-hidden size={32} />,
-} as const satisfies Record<AddOn, unknown>;
 
 export interface FacilityAddOnSectionProps {
 	/** The facility's add-ons within 3 Levels, from `listAddOns`. */
@@ -54,7 +47,7 @@ export function FacilityAddOnSection({
 					<li key={addOn} aria-label={name} className="grid min-w-0 basis-1/3 justify-items-center">
 						<AddOnTile
 							name={name}
-							icon={addOnIcons[addOn]}
+							icon={<AddOnSymbol addOn={addOn} />}
 							state={state}
 							price={price}
 							does={addOnEffects[addOn]}

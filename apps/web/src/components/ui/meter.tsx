@@ -1,8 +1,5 @@
-import type { ReactNode } from "react";
 import { Meter as AriaMeter, Label } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
-
-import { hudPiece, hudPill } from "./shared";
 
 interface MeterBaseProps {
 	label: string;
@@ -17,24 +14,24 @@ interface CardMeterProps extends MeterBaseProps {
 	variant?: "card";
 }
 
-interface HudMeterProps extends MeterBaseProps {
+interface InlineMeterProps extends MeterBaseProps {
 	/**
-	 * A HUD piece (#907): a round token over a pill's left end, and the bar on the pill. The label
-	 * names the meter for assistive tech only, and `valueLabel` is announced in full.
+	 * A 20 px bar with its value centred in it (#1132's Resolution, the XP card), white on the
+	 * fill and dark on the rest. The label names the meter for assistive tech only, and
+	 * `valueLabel` is announced in full.
 	 */
-	variant: "hud";
-	/** Shown on the token. */
-	token: ReactNode;
-	/** The value, short, beside the bar; hidden from assistive tech, which hears `valueLabel`. */
+	variant: "inline";
+	/** The value, short, in the bar; hidden from assistive tech, which hears `valueLabel`. */
 	shortValue: string;
 }
 
-export type MeterProps = CardMeterProps | HudMeterProps;
+export type MeterProps = CardMeterProps | InlineMeterProps;
 
 /**
  * A meter (ADR-0010, section 6). Pattern: one atom with a closed set of layouts keyed on `variant`,
- * so the HUD's Level meter shares React Aria's meter semantics with the cards' (#1016); rejected: a
- * HUD-only copy on raw React Aria, which features may not import.
+ * so the XP card's bar shares React Aria's meter semantics with the cards' (#1016, #1177);
+ * rejected: a HUD-only copy on raw React Aria, which features may not import. The `hud` variant,
+ * the Level meter, gave way to the player panel's `ProfileButton` (#1177).
  */
 export function Meter(props: MeterProps) {
 	const { label, value, max, valueLabel } = props;
@@ -45,7 +42,7 @@ export function Meter(props: MeterProps) {
 			minValue={0}
 			maxValue={max}
 			valueLabel={valueLabel}
-			{...(props.variant === "hud" ? { "aria-label": label } : {})}
+			{...(props.variant === "inline" ? { "aria-label": label } : {})}
 			className={styles.root()}
 		>
 			{({ valueText, percentage }) => {
@@ -58,18 +55,22 @@ export function Meter(props: MeterProps) {
 						/>
 					</div>
 				);
-				return props.variant === "hud" ? (
-					<>
-						<span aria-hidden className={styles.token()}>
-							{props.token}
+				return props.variant === "inline" ? (
+					// The value twice: dark over the track, and white over the fill, whose layer is
+					// clipped to the value, so each digit reads wherever the fill ends (#1132).
+					<div data-meter-track="" className={styles.track()}>
+						<span aria-hidden className={styles.value()}>
+							{props.shortValue}
 						</span>
-						<div className={styles.pill()}>
-							{bar}
-							<span aria-hidden className={styles.value()}>
-								{props.shortValue}
-							</span>
-						</div>
-					</>
+						<span
+							aria-hidden
+							data-meter-fill=""
+							className={styles.fill()}
+							style={{ clipPath: `inset(0 ${String(100 - percentage)}% 0 0)` }}
+						>
+							{props.shortValue}
+						</span>
+					</div>
 				) : (
 					<>
 						<Label className={styles.label()}>{label}</Label>
@@ -86,30 +87,25 @@ const meter = tv({
 	slots: {
 		root: "",
 		label: "text-sm font-bold",
-		value: "text-sm tabular-nums",
+		value: "tabular-nums",
 		track:
 			"overflow-hidden rounded-full border border-transparent bg-inset forced-colors:border-[CanvasText]",
 		// The fill is the meter's information, so in forced colours it keeps a system colour
 		// (Highlight) instead of vanishing into Canvas; that is what forced-color-adjust is for (#842).
 		fill: "h-full rounded-full bg-success forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none",
-		token: "",
-		pill: "",
 	},
 	variants: {
 		variant: {
 			card: {
 				root: "grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1",
-				value: "text-muted",
+				value: "text-sm text-muted",
 				track: "col-span-2 h-2",
 			},
-			// The token is ringed in linen so it lifts off the pill.
-			hud: {
-				root: "flex min-w-0 items-center",
-				token: `${hudPiece} rounded-full border-3 border-card bg-success font-display text-xl leading-none font-semibold text-on-accent shadow-raised tabular-nums forced-colors:border-[CanvasText]`,
-				pill: `${hudPill} -ml-5 h-11 flex-1 gap-2 pr-4 pl-7`,
-				track: "h-3 min-w-12 flex-1",
-				fill: "transition-[width] duration-(--duration-slow) ease-out",
-				value: "font-bold whitespace-nowrap",
+			inline: {
+				root: "block min-w-0 flex-1",
+				track: "relative block h-5 text-center text-xs leading-5 font-bold whitespace-nowrap",
+				value: "block text-ink",
+				fill: "absolute inset-0 text-on-accent transition-[clip-path] duration-(--duration-slow) ease-out",
 			},
 		},
 	},
