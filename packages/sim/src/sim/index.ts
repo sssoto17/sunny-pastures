@@ -4,16 +4,13 @@ import { advanceFarm, assertTime } from "../advance/index.js";
 import type { StepSource } from "../advance/index.js";
 import type { Content } from "../content/index.js";
 import {
-	buyAddOn,
-	buyFacility,
-	buyTier,
-	collect,
+	applyFacilityAction,
 	createCollecting,
 	createLooping,
+	isFacilityAction,
 	jobFinishing,
 	newFacilities,
 	prepareFacilityRules,
-	startJob,
 } from "../facilities/index.js";
 import { claimGift, prepareGiftRules, sendGift } from "../gifts/index.js";
 import {
@@ -127,6 +124,8 @@ export function createSim(content: Content): Sim {
 	}
 
 	function applyAction(farm: FarmState, action: Action): Attempt {
+		if (isFacilityAction(action)) return applyFacilityAction(farm, action, facilityRules);
+
 		switch (action.type) {
 			case "plant":
 				return plant(farm, action.plot, action.crop, plotRules);
@@ -134,10 +133,6 @@ export function createSim(content: Content): Sim {
 				return harvest(farm, action.plot, plotRules);
 			case "buyPlot":
 				return buyPlot(farm, action.plot, plotRules);
-			case "buyFacility":
-				return buyFacility(farm, action.facility, facilityRules);
-			case "startJob":
-				return startJob(farm, action.facility, action.recipe, facilityRules);
 			case "buyPen":
 				return buyPen(farm, action.pen, penRules);
 			case "feed":
@@ -148,12 +143,6 @@ export function createSim(content: Content): Sim {
 				return upgradeTrough(farm, action.pen, penRules);
 			case "addAnimal":
 				return addAnimal(farm, action.pen, penRules);
-			case "collect":
-				return collect(farm, action.facility, facilityRules);
-			case "buyAddOn":
-				return buyAddOn(farm, action.facility, action.addOn, facilityRules);
-			case "buyTier":
-				return buyTier(farm, action.facility, action.tier, facilityRules);
 			case "upgradeStorage":
 				return upgradeStorage(farm, action.store, storage, progress);
 			case "deliver":
