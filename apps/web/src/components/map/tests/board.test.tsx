@@ -51,7 +51,7 @@ describe("the map's ground", () => {
 		const { map, publish } = renderMapWithHud(farm);
 		const world = findWorld(lots);
 
-		publish({ top: 200, left: 0 });
+		publish({ top: 200, right: 0, bottom: 0, left: 0 });
 		const ground = findGround(map);
 
 		expect(Number.parseFloat(ground.style.top)).toBeLessThanOrEqual(world.y - 200);

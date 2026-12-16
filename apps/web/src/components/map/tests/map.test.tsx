@@ -8,7 +8,7 @@ import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import { FarmMap } from "../index";
-import { findFootprintBox, lots } from "../lots";
+import { findFootprintBox, findStartingFrame, lots } from "../lots";
 import { zoomRange } from "../view";
 import { findWorld } from "../world";
 import { renderMapWithHud } from "./hud";
@@ -270,17 +270,34 @@ describe("FarmMap camera", () => {
 		const { map, publish } = renderMapWithHud(farm);
 		const start = readOffset(map);
 
-		publish({ top: 200, left: 0 });
+		publish({ top: 200, right: 0, bottom: 0, left: 0 });
 		const framed = readOffset(map);
 		expect(framed.y).toBeGreaterThan(start.y);
 
 		fireEvent.keyDown(map, { key: "ArrowLeft" });
 		const panned = readOffset(map);
-		publish({ top: 240, left: 0 });
+		publish({ top: 240, right: 0, bottom: 0, left: 0 });
 		expect(readOffset(map).x).toBe(panned.x);
 
 		await userEvent.click(screen.getByRole("button", { name: "Recentre" }));
 		expect(readOffset(map).x).not.toBe(panned.x);
+	});
+
+	it("centres the starting lots in the box a phone's top row and rail leave (#1177)", () => {
+		const frame = findStartingFrame();
+		const readMiddle = (map: HTMLElement) => {
+			const scale = readScale(map);
+			const { x, y } = readOffset(map);
+			return {
+				x: x + (frame.x + frame.width / 2) * scale,
+				y: y + (frame.y + frame.height / 2) * scale,
+			};
+		};
+		layOutMap(360, 720);
+		const phone = renderMapWithHud(farm);
+		phone.publish({ top: 76, right: 76, bottom: 0, left: 0 });
+		expect(readMiddle(phone.map).x).toBeCloseTo((360 - 76) / 2);
+		expect(readMiddle(phone.map).y).toBeCloseTo((76 + 720) / 2);
 	});
 
 	it("clamps again when the HUD's box shrinks, so no plain band shows above the world (#950)", () => {
@@ -289,11 +306,11 @@ describe("FarmMap camera", () => {
 		const { map, publish } = renderMapWithHud(farm);
 		const readWorldTop = () => readOffset(map).y + world.y * readScale(map);
 		// The away summary grows the HUD's box: the camera can pan the world's top down to its edge.
-		publish({ top: 300, left: 0 });
+		publish({ top: 300, right: 0, bottom: 0, left: 0 });
 		for (let i = 0; i < 30; i++) fireEvent.keyDown(map, { key: "ArrowUp" });
 		expect(readWorldTop()).toBeCloseTo(300);
 
-		publish({ top: 100, left: 0 });
+		publish({ top: 100, right: 0, bottom: 0, left: 0 });
 
 		expect(readWorldTop()).toBeCloseTo(100);
 	});

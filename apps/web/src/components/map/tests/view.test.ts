@@ -227,6 +227,15 @@ describe("findBleed", () => {
 		).toBe(150);
 	});
 
+	it("is the HUD's rail on the right or its row along the bottom too (#1177)", () => {
+		const size = { width: 1280, height: 800 };
+		const rail = { left: 0, top: 76, right: 1204, bottom: 800 };
+		const row = { left: 0, top: 84, right: 1280, bottom: 712 };
+
+		expect(findBleed({ x: 0, y: 0, scale: 1 }, rail, world, size)).toBe(76);
+		expect(findBleed({ x: 0, y: 0, scale: 2 }, row, world, size)).toBe(44);
+	});
+
 	it("is nothing when the HUD covers no edge of the map", () => {
 		expect(findBleed({ x: 0, y: 0, scale: 1 }, phone, world)).toBe(0);
 	});

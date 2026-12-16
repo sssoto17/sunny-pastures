@@ -713,7 +713,7 @@ describe("showToast", () => {
 		}
 	});
 
-	it("sits above the map controls and the home bar's inset (#847)", () => {
+	it("sits above the bottom row and the home bar's inset, and under the top row on a phone (#847, #1177)", () => {
 		render(<ToastRegion />);
 		act(() => {
 			showToast("Wheat planted.");
@@ -721,7 +721,10 @@ describe("showToast", () => {
 
 		const region = screen.getByRole("region", { name: "Notifications" });
 		expect(region.className).toContain(
-			"bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)]",
+			"bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)]",
+		);
+		expect(region.className).toContain(
+			"phone:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)]",
 		);
 	});
 });

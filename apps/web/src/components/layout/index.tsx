@@ -7,9 +7,14 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 // Pattern: provider + facade, as the farm store's context. Rejected: CSS variables on `<html>`
 // and a window event, which coupled the two features through globals.
 
-/** The part of the screen the HUD covers, in px from the top or from the left edge (#612). */
+/**
+ * The part of the screen the HUD covers, in px in from each edge (#612): the top row everywhere,
+ * the rail on the right on a phone and the row along the bottom on a desktop (#1177).
+ */
 export interface HudInset {
 	readonly top: number;
+	readonly right: number;
+	readonly bottom: number;
 	readonly left: number;
 }
 
@@ -23,7 +28,13 @@ export function LayoutProvider({ children }: { readonly children: ReactNode }) {
 	// that moves nothing re-renders no reader.
 	const publish = useCallback((next: HudInset) => {
 		setInset((last) =>
-			last !== null && last.top === next.top && last.left === next.left ? last : next,
+			last !== null &&
+			last.top === next.top &&
+			last.right === next.right &&
+			last.bottom === next.bottom &&
+			last.left === next.left
+				? last
+				: next,
 		);
 	}, []);
 	return (

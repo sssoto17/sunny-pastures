@@ -79,10 +79,10 @@ export function ToastRegion() {
 const toast = tv({
 	slots: {
 		// Above the dialog scrim (z-50), so a toast raised while a dialog is open stays readable.
-		// 4.25 rem above where the map controls' tray sits, max(0.75rem, inset) (`tray.tsx`), so it
-		// clears the tray (about 3.4 rem tall) with a 0.875 rem gap at 360 px (#612, #847). With no
-		// home-bar inset that is 5 rem up.
-		region: `fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg ${focusRing}`,
+		// Where #1132's Resolution puts it (#1177): bottom centre, 4.75 rem above the screen's 16 px
+		// edge, over the HUD's bottom row and the map controls' tray (`tray.tsx`); on a phone
+		// (`phone`, globals.css), under the top row, 4.25 rem below its 12 px edge, newest last.
+		region: `fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)] left-1/2 z-60 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col-reverse gap-2 rounded-lg phone:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)] phone:bottom-auto phone:w-[min(24rem,calc(100vw-1.5rem))] phone:flex-col ${focusRing}`,
 		// React Aria 1.22's Toast sets no data-entering or data-exiting, so it takes no enter or exit
 		// styles. The per-side border utilities follow `raised`'s shorthand in Tailwind's output, so
 		// they refine its border rather than fight it.
