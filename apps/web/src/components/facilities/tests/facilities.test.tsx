@@ -57,6 +57,12 @@ describe("FacilityPopover", () => {
 		await user.hover(getLotTile(/^Feed mill/));
 		const card = screen.getByRole("group", { name: "Feed mill" });
 		expect(within(card).getByText("Making chicken feed · 1 min")).toBeTruthy();
+		// On the body, not in the lot, so the lots in front never cover it.
+		expect(
+			getLotTile(/^Feed mill/)
+				.closest("span.relative")
+				?.contains(card),
+		).toBe(false);
 		const queue = within(card).getByRole("list", { name: "Queue" });
 		expect(
 			within(queue).getByRole("img", { name: "Chicken feed, running, 1 min left" }),
@@ -297,6 +303,9 @@ describe("FacilityPopover", () => {
 		// On the map by the building: the panel doesn't move under the pointer.
 		expect(full.closest('[role="dialog"]')).toBeNull();
 		expect(mill.contains(full)).toBe(false);
+		// On the body, so the lots in front never cover it.
+		const lot = screen.getByRole("button", { name: /^Feed mill/, hidden: true });
+		expect(lot.closest("span.relative")?.contains(full)).toBe(false);
 		expect(screen.getByText("The queue is full.").getAttribute("aria-live")).toBe("polite");
 		await user.keyboard("{Escape}");
 
