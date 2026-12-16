@@ -236,28 +236,38 @@ export interface AddOnIcon {
 	readonly reason: string | null;
 }
 
-/** Facility `index`'s add-ons in content order, those unlocking within `levelsAhead` Levels. */
+/**
+ * Facility `index`'s add-ons in the order they unlock, those unlocking within `levelsAhead` Levels:
+ * Auto Collect (Level 4) stands before the Loop (Level 5), unlike the prototype (admin, #1173).
+ */
 export function listAddOns(farm: FarmState, index: number, level: number): AddOnIcon[] {
 	const facility = farm.facilities[index] ?? null;
 	if (facility === null) return [];
 
-	return addOns.flatMap((addOn): AddOnIcon[] => {
+	const unlocking = addOns.flatMap((addOn) => {
 		const unlock = findUnlockLevel((row) => row.addOns.includes(addOn));
-		if (unlock === null || unlock > level + levelsAhead) return [];
-
-		const name = nameAddOn(addOn);
-		const { price } = currentContent.addOns[addOn];
-		if (facility.addOns[addOn]) {
-			return [{ addOn, name, price, reason: null, state: isOn(facility, addOn) ? "on" : "off" }];
-		}
-
-		const tried = checkAction(farm, { type: "buyAddOn", facility: index, addOn });
-		const refusal = tried.ok ? null : tried.refusal;
-		const state = unlock > level ? "locked" : "buy";
-		return [
-			{ addOn, name, price, state, reason: phraseLocked(refusal, unlock > level ? unlock : null) },
-		];
+		return unlock === null || unlock > level + levelsAhead ? [] : [{ addOn, unlock }];
 	});
+	return unlocking
+		.toSorted((a, b) => a.unlock - b.unlock)
+		.map(({ addOn, unlock }): AddOnIcon => {
+			const name = nameAddOn(addOn);
+			const { price } = currentContent.addOns[addOn];
+			if (facility.addOns[addOn]) {
+				return { addOn, name, price, reason: null, state: isOn(facility, addOn) ? "on" : "off" };
+			}
+
+			const tried = checkAction(farm, { type: "buyAddOn", facility: index, addOn });
+			const refusal = tried.ok ? null : tried.refusal;
+			const state = unlock > level ? "locked" : "buy";
+			return {
+				addOn,
+				name,
+				price,
+				state,
+				reason: phraseLocked(refusal, unlock > level ? unlock : null),
+			};
+		});
 }
 
 const addOns = Object.keys(currentContent.addOns).filter((id): id is AddOn =>

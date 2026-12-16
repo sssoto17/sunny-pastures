@@ -8,6 +8,7 @@ import {
 	Coin,
 	Dialog,
 	IconButton,
+	LoopPill,
 	Meter,
 	Panel,
 	PickTile,
@@ -259,6 +260,12 @@ describe("Meter", () => {
 
 			expect(fill?.style.width).toBe("25%");
 		});
+
+		it("keeps its 44 px pill while the coin meter's shrinks (#1176)", () => {
+			const pill = renderHud().querySelector("[data-meter-track]")?.parentElement;
+
+			expect(pill?.className.split(" ")).toEqual(expect.arrayContaining(["h-11", "pr-4", "pl-7"]));
+		});
 	});
 });
 
@@ -289,6 +296,47 @@ describe("Tally", () => {
 		expect(screen.getByText("1,234 coins").className).toContain("sr-only");
 		expect(screen.getByText("1,234").getAttribute("aria-hidden")).toBe("true");
 		expect(screen.getByTestId("coin").parentElement?.getAttribute("aria-hidden")).toBe("true");
+	});
+
+	it("shows its count on a slim 36 px pill in the large size, with no minimum width (#1176)", () => {
+		render(<Tally label="128,450 coins" value="128,450" icon={null} />);
+
+		const classes = screen.getByText("128,450").parentElement?.className.split(" ") ?? [];
+		expect(classes).toEqual(expect.arrayContaining(["h-9", "pr-3", "pl-7", "text-lg"]));
+		expect(classes).not.toEqual(expect.arrayContaining(["h-11"]));
+		expect(classes.filter((name) => name.includes("min-w-") && name !== "min-w-0")).toEqual([]);
+	});
+});
+
+describe("LoopPill", () => {
+	const needs = [{ id: "wheat", label: "Wheat: 1 of 3", picture: null, have: 1, amount: 3 }];
+
+	it("stands raised in the panel, its Change chip on the inset so it stays readable (#1173)", () => {
+		render(
+			<LoopPill
+				label="Bread, looped"
+				picture={null}
+				needs={needs}
+				isStopped={false}
+				onChange={vi.fn()}
+			/>,
+		);
+
+		const pill = screen.getByRole("group", { name: "Bread, looped" }).className;
+		expect(pill).toContain("shadow-raised");
+		expect(pill).toContain("bg-card");
+		expect(pill).not.toContain("bg-inset");
+		const chip = screen.getByRole("button", { name: "Change the looped recipe" }).className;
+		expect(chip).toContain("bg-inset");
+		expect(chip).not.toContain("bg-card");
+	});
+
+	it("stays a flat oatmeal pill in the hover, where it has no chip", () => {
+		render(<LoopPill label="Bread, looped" picture={null} needs={needs} isStopped={false} />);
+
+		const pill = screen.getByRole("group", { name: "Bread, looped" }).className;
+		expect(pill).toContain("bg-inset");
+		expect(pill).not.toContain("shadow-raised");
 	});
 });
 

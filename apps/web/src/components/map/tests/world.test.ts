@@ -4,10 +4,10 @@ import { lots, tileSize } from "../lots";
 import { findGroundStyle, findWorld } from "../world";
 
 describe("findWorld", () => {
-	it("bounds the current lots' footprints and a 3-tile margin as a screen-aligned rectangle", () => {
-		// The footprints cover cols 0..8 and rows 0..4, so the world's tiles are cols -3..11 and rows
-		// -3..7: tile (-3, 7) is its left corner, (11, -3) its right, (-3, -3) its top, (11, 7) its bottom.
-		expect(findWorld(lots)).toEqual({ x: -640, y: -222, width: 1664, height: 962 });
+	it("bounds the current lots' drawn footprints and a margin of a tile and a half (#1040)", () => {
+		// The footprints span x -320..768 (the order stall to the cow pen) and y 37..592 (the barn to
+		// the dairy), widened by 192 px on every side.
+		expect(findWorld(lots)).toEqual({ x: -512, y: -155, width: 1472, height: 939 });
 	});
 
 	it("reaches past the far tile of a footprint", () => {

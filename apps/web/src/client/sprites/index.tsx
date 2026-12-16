@@ -45,7 +45,7 @@ export type SpriteId =
 	| "grassTile"
 	| "barnBuilding"
 	| "orderStall"
-	| "shovel";
+	| "pitchfork";
 
 /**
  * One sprite: its file name without the extension, relative to the art base URL (as `<name>.webp`)
@@ -90,9 +90,10 @@ export const spriteManifest = {
 	dairy: {
 		name: "dairy",
 		// From Arti's Miscellaneous Icons Pack, a sheet with its own pixel scale (#951): the admin's
-		// 434 × 393 px crop is 404 px at its widest, drawn here as wide as the footprint-2 diamond's
-		// 256 px. That widest part is centred at the crop's bottom, so the default anchor fits it.
-		scale: 256 / 404,
+		// 434 × 393 px crop is 404 px at its widest, drawn here at 205 px, a little inside the
+		// footprint-2 diamond's 256 px (#1040). That widest part is centred at the crop's bottom, so
+		// the default anchor fits it.
+		scale: 205 / 404,
 	},
 	coins: { name: "coins" },
 	xp: { name: "xp" },
@@ -102,8 +103,8 @@ export const spriteManifest = {
 	grassTile: { name: "grass-tile" },
 	barnBuilding: { name: "barn-building" },
 	orderStall: { name: "order-stall" },
-	// The harvest cursor (#1174), in the art export's folder of props.
-	shovel: { name: "props/shovel" },
+	// The harvest cursor (#1174, #1186), in the art export's folder of props.
+	pitchfork: { name: "props/pitchfork" },
 } as const satisfies Record<SpriteId, SpriteEntry>;
 
 /**

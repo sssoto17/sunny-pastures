@@ -28,7 +28,7 @@ export const panStep = 60;
 /**
  * How much of the visible part's tighter side the starting lots fill in the first view (#1039):
  * one `zoomStep` in from 0.7, after the admin's checks on staging (#1080, #1084). On a phone held
- * upright the world's own fit (`clampView`) sets the floor.
+ * upright `zoomRange.min` sets the floor (#1040).
  */
 export const startingFill = 0.875;
 /** How far a pointer travels before a press becomes a drag, in px. */
@@ -113,19 +113,20 @@ export function bringIntoView(view: View, point: Point, visible: Visible, margin
 }
 
 /**
- * Keeps the camera inside the world (#950, decision 2): the scale is at least
- * `max(zoomRange.min, visible width / world.width, visible height / world.height)`, so the visible
- * part never outgrows the world, and the pan keeps every edge of `visible` inside it. A scale the
- * clamp changes is changed around the visible middle. Called after every camera move, on every
- * resize and whenever the HUD's box changes. It holds the part the HUD leaves visible, not the
- * whole container, so a lot at the world's edge can still be brought out from under the HUD (WCAG
- * 2.4.11); behind the HUD, past the world's edge, the ground still shows, drawn `findBleed` px
- * wider than the world (#1038).
+ * Keeps the camera on the world (#950, decision 2; #1040): the scale is at least the one at which
+ * the whole world fits the visible part, and never under `zoomRange.min`. Along a side where the
+ * world is larger than `visible`, the pan keeps the visible part inside it; where it is smaller,
+ * the world is centred and the ground fills the rest (`findBleed`). A scale the clamp changes is
+ * changed around the visible middle. Called after every camera move, on every resize and whenever
+ * the HUD's box changes. It holds the part the HUD leaves visible, not the whole container, so a
+ * lot at the world's edge can still be brought out from under the HUD (WCAG 2.4.11).
+ * Rejected (#1040): a scale at which the world fills the visible part, which on a wide screen kept
+ * the player from zooming out to the whole farm.
  */
 export function clampView(view: View, visible: Visible, world: Rect): View {
 	const width = visible.right - visible.left;
 	const height = visible.bottom - visible.top;
-	const fit = Math.max(width / world.width, height / world.height);
+	const fit = Math.min(width / world.width, height / world.height);
 	const min = Math.max(zoomRange.min, fit);
 	const scale = Math.min(Math.max(zoomRange.max, min), Math.max(min, view.scale));
 	// Not through zoomAt, whose range this minimum may exceed on a screen wider than the world.
@@ -137,12 +138,12 @@ export function clampView(view: View, visible: Visible, world: Rect): View {
 	};
 	return {
 		scale,
-		x: clampTo(
+		x: clampOrCentre(
 			zoomed.x,
 			visible.right - (world.x + world.width) * scale,
 			visible.left - world.x * scale,
 		),
-		y: clampTo(
+		y: clampOrCentre(
 			zoomed.y,
 			visible.bottom - (world.y + world.height) * scale,
 			visible.top - world.y * scale,
@@ -151,13 +152,18 @@ export function clampView(view: View, visible: Visible, world: Rect): View {
 }
 
 /**
- * How far past the world's edge `clampView` lets the container show, in content px at the view's
- * scale: the HUD's top or left inset, whichever is wider, since the clamp holds only the visible
- * part inside the world. The ground is drawn this much wider, so no edge shows behind the HUD
- * (#1038).
+ * How far past the world's edge the container shows at a clamped view, in content px at its scale:
+ * behind the HUD, the top or left inset (#1038), and beside a world smaller than the visible part,
+ * half of what is left over (#1040). The ground is drawn this much wider, so no edge shows.
  */
-export function findBleed(view: View, visible: Visible): number {
-	return Math.max(0, visible.top, visible.left) / view.scale;
+export function findBleed(view: View, visible: Visible, world: Rect): number {
+	const spare = {
+		x: (visible.right - visible.left - world.width * view.scale) / 2,
+		y: (visible.bottom - visible.top - world.height * view.scale) / 2,
+	};
+	const left = visible.left + Math.max(0, spare.x);
+	const top = visible.top + Math.max(0, spare.y);
+	return Math.max(0, left, top) / view.scale;
 }
 
 /** The content point under `point`, a point in the container's px: undoes the pan and the zoom. */
@@ -184,8 +190,9 @@ export function findArtTop(lot: ScreenBox, lotWidth: number, art: ScreenBox): nu
 	return ((art.top - lot.top) * lotWidth) / lot.width;
 }
 
-function clampTo(value: number, min: number, max: number): number {
-	return Math.min(max, Math.max(min, value));
+/** `value` within `min..max`; the middle of the two where the world leaves no such range (#1040). */
+function clampOrCentre(value: number, min: number, max: number): number {
+	return min > max ? (min + max) / 2 : Math.min(max, Math.max(min, value));
 }
 
 export function toTransform(view: View): string {

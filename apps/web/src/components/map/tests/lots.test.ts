@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { readSpriteScale } from "@/client/sprites";
+
 import { findFootprintBox, findStartingFrame, lots } from "../lots";
 import { zoomRange } from "../view";
 
@@ -10,6 +12,13 @@ function listTiles(lot: (typeof lots)[number]): string[] {
 		const row = lot.row + Math.floor(i / lot.footprint);
 		return `${String(col)},${String(row)}`;
 	});
+}
+
+function findLot(label: string): (typeof lots)[number] {
+	const lot = lots.find((each) => each.label === label);
+	if (lot === undefined) throw new Error(`There is no lot called ${label}.`);
+
+	return lot;
 }
 
 describe("lots", () => {
@@ -39,12 +48,28 @@ describe("lots", () => {
 		expect(new Set(tiles).size).toBe(tiles.length);
 	});
 
-	it("keeps the six plots together, in two rows of three", () => {
+	it("keeps the six plots where the admin laid them out (#1040)", () => {
 		const plots = lots
 			.filter((lot) => lot.kind === "plot")
 			.map((lot) => `${String(lot.col)},${String(lot.row)}`);
 
-		expect(plots).toEqual(["0,0", "1,0", "2,0", "0,1", "1,1", "2,1"]);
+		expect(plots).toEqual(["3,1", "4,1", "6,1", "2,2", "4,3", "5,3"]);
+	});
+
+	it("keeps the barn's art clear of the order stall (#1040)", () => {
+		const barn = findFootprintBox(findLot("Barn"));
+		const stall = findFootprintBox(findLot("Order stall"));
+		// The barn's art is 1863 px wide and centred on its footprint, so it hangs over.
+		const artLeft = barn.x + barn.width / 2 - (1863 * readSpriteScale("barnBuilding")) / 2;
+
+		expect(stall.x + stall.width).toBeLessThan(artLeft);
+	});
+
+	it("keeps the feed mill's footprint left of every plot, so height alone never covers one (#1040)", () => {
+		const mill = findFootprintBox(findLot("Feed mill"));
+		for (const lot of lots.filter((each) => each.kind === "plot")) {
+			expect(findFootprintBox(lot).x, lot.label).toBeGreaterThan(mill.x + mill.width);
+		}
 	});
 
 	it("keeps every plot's tap area at least 44 × 44 CSS px at the farthest zoom (#1091)", () => {
@@ -57,10 +82,10 @@ describe("lots", () => {
 
 describe("findStartingFrame", () => {
 	it("is as large as the starting lots with room for their art, centred on every lot (#1039, #1084)", () => {
-		// Plots span x -64..256, the barn -256..0 and the stall -64..64; the plots start at y 0 and
-		// the barn and stall end at 259. Half a tile's width of headroom sits above for tall art, and
-		// as much below: 512 × 387. Every lot spans x -256..640 and y 0..518, centre (192, 259).
-		expect(findStartingFrame()).toEqual({ x: -64, y: 65.5, width: 512, height: 387 });
+		// The starting lots span x -320..448 (the stall to plot 3) and y 37..370 (the barn to plot 6).
+		// Half a tile's width of headroom sits above for tall art, and as much below: 768 × 461. Every
+		// lot spans x -320..768 and y 37..592, centre (224, 314.5).
+		expect(findStartingFrame()).toEqual({ x: -160, y: 84, width: 768, height: 461 });
 	});
 
 	it("is centred on the middle of every lot on the map, bought or for sale (#1084)", () => {

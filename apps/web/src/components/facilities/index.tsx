@@ -44,6 +44,8 @@ const longPressMs = 500;
 const longPressSlop = 10;
 /** The hover card stays this long after the pointer leaves, so it can cross onto the card. */
 const hoverCloseMs = 300;
+/** Then it shrinks back into the badge for this long before it goes: `HoverCard`'s 160 ms (#1173). */
+const hoverShrinkMs = 160;
 
 /** The props of the map's `SpriteButton` the facility sets. */
 interface FacilityButtonProps {
@@ -84,6 +86,7 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 						label={label}
 						body="queue"
 						onAdd={handleOpen}
+						isClosing={hover.isClosing}
 						onPointerEnter={hover.keep}
 						onPointerLeave={hover.leave}
 					/>
@@ -124,9 +127,13 @@ function WorkingBadge({ index }: Pick<FacilityPopoverProps, "index">) {
 	);
 }
 
-/** The hover card's state: shown while a mouse is over the building or the card. */
+/**
+ * The hover card's state: shown while a mouse is over the building or the card; 300 ms after it
+ * leaves, closing while the card shrinks into the badge, then gone (#1173). Coming back while it
+ * shrinks opens it again; opening the panel closes it at once.
+ */
 function useHover() {
-	const [isShown, setIsShown] = useState(false);
+	const [phase, setPhase] = useState<"hidden" | "shown" | "closing">("hidden");
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const clear = () => {
 		if (timer.current !== null) clearTimeout(timer.current);
@@ -136,21 +143,25 @@ function useHover() {
 
 	const keep = () => {
 		clear();
-		setIsShown(true);
+		setPhase("shown");
 	};
 	const leave = () => {
 		clear();
 		timer.current = setTimeout(() => {
-			timer.current = null;
-			setIsShown(false);
+			setPhase("closing");
+			timer.current = setTimeout(() => {
+				timer.current = null;
+				setPhase("hidden");
+			}, hoverShrinkMs);
 		}, hoverCloseMs);
 	};
 	const close = () => {
 		clear();
-		setIsShown(false);
+		setPhase("hidden");
 	};
 	return {
-		isShown,
+		isShown: phase !== "hidden",
+		isClosing: phase === "closing",
 		keep,
 		leave,
 		close,

@@ -143,7 +143,7 @@ describe("the sprite manifest", () => {
 		}
 	});
 
-	it("draws the dairy at 256 / 404, so its widest part spans its footprint-2 diamond (#951)", () => {
-		expect(readSpriteScale("dairy")).toBe(256 / 404);
+	it("draws the dairy at 205 / 404, so its widest part sits inside its footprint-2 diamond (#951, #1040)", () => {
+		expect(readSpriteScale("dairy")).toBe(205 / 404);
 	});
 });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { FarmState, Job, OwnedFacility } from "@sunny-pastures/sim";
+import { currentContent, type FarmState, type Job, type OwnedFacility } from "@sunny-pastures/sim";
 
 import { newEnvelope } from "@/client/store/tests/fakeApi";
 import { deriveView } from "@/client/store/view";
+import { findUnlockLevel } from "@/client/unlocks";
 
 import {
 	findHead,
@@ -172,8 +173,18 @@ describe("listAddOns", () => {
 			{ coins: 0, xp: 60 },
 		);
 		expect(listAddOns(bought, bakery, 4).map(({ addOn, state }) => [addOn, state])).toEqual([
-			["loop", "locked"],
 			["collector", "off"],
+			["loop", "locked"],
 		]);
+	});
+
+	it("stands the add-ons in the order they unlock, not content's, Auto Collect first (#1173)", () => {
+		const farm = farmWith(owned([]), { coins: 500 });
+		const order = listAddOns(farm, bakery, 5).map(({ addOn }) => addOn);
+		const unlocks = order.map((addOn) => findUnlockLevel((row) => row.addOns.includes(addOn)));
+
+		expect(order).toEqual(["collector", "loop"]);
+		expect(Object.keys(currentContent.addOns)).toEqual(["loop", "collector"]);
+		expect(unlocks).toEqual([4, 5]);
 	});
 });

@@ -159,7 +159,7 @@ describe("FarmMap lots", () => {
 
 		const dairy = screen.getByRole("img", { name: "Dairy" });
 		expect(dairy.getAttribute("src")).toBe("https://art.example.test/sprites/dairy.webp");
-		expect(readArtScale(dairy)).toBeCloseTo(256 / 404, 5);
+		expect(readArtScale(dairy)).toBeCloseTo(205 / 404, 5);
 		const { left, bottom, transformOrigin } = dairy.style;
 		expect({ left, bottom, transformOrigin }).toEqual({
 			left: "50%",
@@ -218,13 +218,13 @@ describe("FarmMap camera", () => {
 		layOutMap(1440, 900);
 		const map = renderMap();
 
-		// The starting lots' frame is 512 × 387 px, centred on every lot's middle (192, 259);
-		// 900 px is the tighter side.
+		// The starting lots' frame is 768 × 461 px, centred on every lot's middle (224, 314.5);
+		// 1440 px is the tighter side.
 		const scale = readScale(map);
 		const offset = readOffset(map);
-		expect(scale).toBeCloseTo((0.875 * 900) / 387);
-		expect(offset.x + 192 * scale).toBeCloseTo(720, 2);
-		expect(offset.y + 259 * scale).toBeCloseTo(450, 2);
+		expect(scale).toBeCloseTo((0.875 * 1440) / 768);
+		expect(offset.x + 224 * scale).toBeCloseTo(720, 2);
+		expect(offset.y + 314.5 * scale).toBeCloseTo(450, 2);
 	});
 
 	it("zooms with the buttons and the keys, within the range", async () => {
@@ -317,7 +317,7 @@ describe("FarmMap camera", () => {
 		expect(readOffset(map)).toEqual(start);
 	});
 
-	it("zooms out no further than the world filling the screen, and clamps again on a resize", () => {
+	it("zooms out no further than the whole world fitting the screen (#1040), and clamps again on a resize", () => {
 		const world = findWorld(lots);
 		const createObserver = vi.fn(function () {
 			return { observe: vi.fn(), disconnect: vi.fn() };
@@ -332,7 +332,7 @@ describe("FarmMap camera", () => {
 		layOutMap(3840, 2160);
 		const [[handleResize]] = createObserver.mock.calls as unknown as [[() => void]];
 		act(handleResize);
-		expect(readScale(map)).toBeCloseTo(3840 / world.width);
+		expect(readScale(map)).toBeCloseTo(2160 / world.height);
 	});
 
 	it("stays put when the browser scrolls the container to show a focused lot", () => {

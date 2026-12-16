@@ -169,8 +169,8 @@ Not for text or state: `edge` (1.39:1 on card), and the scene colours (`scene-gr
 **The One Red Rule.** The barn red marks the next action. If two things on a screen are red, one of
 them is wrong. A list of choices (crops, recipes) has no single next action, so its buttons are
 secondary; where one row is the next action (the first order the farm can deliver, eggs to collect
-before feeding), only that row's button is primary (#612). The attention badges on the map are the
-exception: each marks a different thing that is ready.
+before feeding), only that row's button is primary (#612). The map carries no attention badge: a
+ready plot says it with its picture and its hop (#1178), and the Orders tile's count is the HUD's.
 
 **The Accent Is Not Ink Rule.** Red text is always `accent-ink`; `accent` is only a fill or border.
 
@@ -330,8 +330,8 @@ a muted icon and no badge. The Tooltip says which ("Loop is on. … Click to tur
 Small pills (12.8 px bold, tabular numerals). Neutral is oatmeal, success is hedge green, and
 attention is barn red, pulsing three times (1600 ms each) when it appears, never under reduced
 motion. A badge always carries its words; the colour is never the only signal. A lifted badge, one
-standing on the map rather than on a card (a lot's cue or price), casts a soft warm drop shadow that
-follows its pill.
+standing on the map rather than on a card (a lot for sale's price, a growing plot's time), casts a
+soft warm drop shadow that follows its pill.
 
 ### Cards / Containers
 
@@ -347,7 +347,7 @@ follows its pill.
   its header. A drag from one of its crop bubbles (#1158) closes it as the press passes 4 px, and
   from then on the crop's picture (a CarriedGood) follows the pointer until the drag ends: centred
   on a mouse, whose cursor is hidden for the drag, and 24 px above a finger, so the finger doesn't
-  cover it. A tap on a bubble shows no picture. A harvest with a mouse shows the shovel (a
+  cover it. A tap on a bubble shows no picture. A harvest with a mouse shows the pitchfork (a
   ToolCursor).
 - **Tooltip (#1091):** a few words on a light card above its trigger, 8 px away: linen, ink text, 12
   px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
@@ -456,13 +456,14 @@ follows the pointer, since that is direct manipulation, not decoration.
 
 ### ToolCursor
 
-A tool in place of a mouse's cursor over something ready (#1174): the shovel over a ripe plot, at a
-CarriedGood's size (40 px) and shadow, centred on the pointer. It pulses with the attention cue
-(`animate-cue`, so it rests under reduced motion, while still following the pointer). From the press
-it holds still and follows a drag across the field, and the release, or a cancelled drag, gives the
-cursor back at once: over a crop still ripe, the shovel returns only after the pointer has left that
-plot. A finger gets none, and neither does a plot that is empty or growing, or any plot while the
-game reconnects. Hidden from assistive tech, since the plot's name says "Harvest the wheat".
+A tool in place of a mouse's cursor over something ready (#1174): the pitchfork over a ripe plot,
+three quarters of the plot's width on the screen at every zoom, over a CarriedGood's shadow and
+centred on the pointer. It pulses like the attention cue (to 108%, 1600 ms); that is the map's own
+motion, so it runs for every player. From the press it holds still and follows a drag across the
+field, and the release, or a cancelled drag, gives the cursor back at once: over a crop still ripe,
+the pitchfork returns only after the pointer has left that plot. A finger gets none, and neither
+does a plot that is empty or growing, or any plot while the game reconnects. Hidden from assistive
+tech, since the plot's name says "Harvest the wheat".
 
 ### Meter
 
@@ -475,9 +476,12 @@ is for assistive tech only, which hears the value in words.
 
 ### Tally
 
-A count on a HUD pill (#907): its picture (the drawn coin) stands bare on the pill's left end with a
-soft warm drop shadow, and the count is shown in Fredoka on the pill. Its words ("1,234 coins") are
-for assistive tech. It shares the Level meter's pill.
+A count on a HUD pill (#907): its picture (the drawn coin, 48 px) stands bare on the pill's left end
+with a soft warm drop shadow, and the count is shown in Fredoka at `lg` (20 px) on the pill. The
+pill is slimmer than the Level meter's (#1176): 36 px tall, fully round, 12 px of padding on the
+right and 28 px on the left, under the coin, with no minimum width, so it grows with the count and
+128,450 fits on one line at 360 px. Its words ("1,234 coins") are for assistive tech. It shares the
+Level meter's pill otherwise.
 
 ### GoodsToken
 
@@ -502,8 +506,12 @@ resting under reduced motion). Decoration: the building's name and its hover say
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
 RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It grows out of its disc, a circle opening to the whole card in 260 ms, for every player (a
-jump is harder to follow, #1055). A building's desktop hover stands it with its disc on the badge.
+name. It grows out of its disc as the prototype's does (#1173): a box rounded 26 px round the disc
+grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from
+30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160
+ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for
+every player (a jump is harder to follow, #1055). A building's desktop hover stands it with its disc
+on the badge.
 
 ### SlotDisc
 
@@ -524,8 +532,10 @@ an oatmeal pill with the looped recipe's picture in a 48 px linen disc carrying 
 px accent dot with the repeat icon), then each input as its picture (24 px) and "have / need" in
 bold tabular figures, a short have in the danger red. While an input is short and no job of the
 looped recipe is queued, it is stopped: its pictures grey and fade. Its name says it in words
-("Bread, looped, stopped"; "Wheat: 1 of 3"), never in the colour alone. In the panel it ends in a
-raised linen "Change ˄" chip ("Change the looped recipe"), which opens the recipes to pick another.
+("Bread, looped, stopped"; "Wheat: 1 of 3"), never in the colour alone. In the panel, on a phone, it
+is a control and stands raised: linen on the raised shadow, its disc in oatmeal, ending in a raised
+oatmeal "Change ˄" chip ("Change the looped recipe") that opens the recipes to pick another (#1173).
+The hover's pill stays flat.
 
 ### PhoneSheet
 
@@ -589,10 +599,11 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
   white at 20% crossing over `ground`. The map never shows it.
 - **Field (#950):** the map is a field of grass that runs past the screen: the `grassTile` sprite
-  repeated as a background over the lots and a 3-tile margin around them, on a 128 × 74 grid. The
-  camera is clamped to it, so its edge never shows.
+  repeated as a background, on a 128 × 74 grid. The camera keeps to the lots and a margin of a tile
+  and a half around them, zooms out until they all fit (a phone stops at 0.6×, before that), and the
+  grass fills the rest of the screen, so its edge never shows (#1040).
 - **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
-  a neutral Badge with a coin and the price where the cue stands.
+  a neutral Badge with a coin and the price over its top corner, like a flag on the piece.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens every piece alike
   (brightness 1.1, saturation 1.05) and moves none (#1189, as the facility prototype's buildings);
   the brightening fades over Base (240 ms) with `ease-in-out`, on and off, for every player, since
@@ -601,10 +612,10 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
   with no outline (#1091): the lift at Fast with `ease-out`, the shadow fading in with the
   brightening. A ripe crop hops 7 px every 6 s, as waiting goods do; a harvest the silo can't take
   shakes it.
-- **Cue:** the attention Badge stands over a ready plot's top corner, like a flag on the piece, with
-  its words. A building or pen with finished goods shows a GoodsToken above its art instead (#1054,
-  #1133). "Barn full!" rises to the right of the building, or to the left where the right has no
-  room.
+- **Cue:** a ready plot carries no badge or label: its ripe picture and its hop say it, and its name
+  says a press harvests it (#1178, as the prototype in #1070). A building or pen with finished goods
+  shows a GoodsToken above its art (#1054, #1133). "Barn full!" rises to the right of the building,
+  or to the left where the right has no room.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
@@ -633,11 +644,11 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 ### Named Rules
 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
-BASE-03): the goods' wave loops while goods wait, and the collect flight, the "Barn full!" line, the
-coin fountain and the count-up play under `prefers-reduced-motion: reduce` too, with what they show
-also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the movement and
-scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in that
-primitive (#611), not by a global 0.01 ms rule.
+BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the collect
+flight, the "Barn full!" line, the coin fountain and the count-up play under
+`prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
+(`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
+`reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 

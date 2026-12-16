@@ -139,7 +139,7 @@ export function FarmMap({
 		setCamera((camera) => {
 			const visible = readVisible(container.current, inset.current);
 			const next = clampView(update(camera.view), visible, world);
-			return { view: next, bleed: findBleed(next, visible) };
+			return { view: next, bleed: findBleed(next, visible, world) };
 		});
 	}, []);
 	const gestures = useGestures(container, setView);
@@ -443,7 +443,7 @@ function LotButton({
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
-	const { name, sprite, isForSale, price, cue } = useFarmShallow(selectLotLook(lot));
+	const { name, sprite, isForSale, price, isRipe } = useFarmShallow(selectLotLook(lot));
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
@@ -460,7 +460,7 @@ function LotButton({
 		<SpriteButton
 			{...(isForSale ? {} : { onPress: handleOpen })}
 			onFocus={handleFocus}
-			{...findPlotLook(lot, cue)}
+			{...findPlotLook(lot, isRipe)}
 		>
 			<span style={{ position: "relative", display: "block", width, height }}>
 				{sprite === null ? (
@@ -514,21 +514,19 @@ function LotButton({
 			)}
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
-			{(cue !== null || price !== null) && (
-				// Over the footprint's top corner, like a flag on the piece, with its words (DESIGN.md,
-				// Never Colour Alone). A lot for sale's shows a coin and its price, which its name says;
-				// it's neutral, since a price waits on nothing (#950, decision 8).
+			{price !== null && (
+				// A lot for sale's coin and price over the footprint's top corner, like a flag on the
+				// piece; its name says the price, and it's neutral, since a price waits on nothing (#950,
+				// decision 8). A ripe plot carries no label: its picture and its hop say it (#1178).
 				<span
-					aria-hidden={cue === null}
+					aria-hidden
 					className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap"
 				>
-					<Badge tone={cue === null ? "neutral" : "attention"} isLifted>
-						{cue ?? (
-							<span className="inline-flex items-center gap-1">
-								<Coin size="sm" />
-								{price?.toLocaleString("en")}
-							</span>
-						)}
+					<Badge isLifted>
+						<span className="inline-flex items-center gap-1">
+							<Coin size="sm" />
+							{price.toLocaleString("en")}
+						</span>
 					</Badge>
 				</span>
 			)}
@@ -537,10 +535,10 @@ function LotButton({
 }
 
 /** A plot's own look (#1091): it brightens rather than lifts, and its ripe crop hops. */
-function findPlotLook(lot: Lot, cue: string | null): { variant?: "plot"; motion?: "rest" | "hop" } {
+function findPlotLook(lot: Lot, isRipe: boolean): { variant?: "plot"; motion?: "rest" | "hop" } {
 	if (lot.kind !== "plot") return {};
 
-	return { variant: "plot", motion: cue === null ? "rest" : "hop" };
+	return { variant: "plot", motion: isRipe ? "hop" : "rest" };
 }
 
 interface LotOutlineProps {

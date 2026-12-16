@@ -186,14 +186,38 @@
 	}
 }
 
-/* The hover card grows out of its disc (#1144): a circle from the disc's middle, 8 px in plus half
-   its 48 px, opening to the whole card. */
+/* The hover card grows out of its disc and shrinks back into it, the prototype's `grow` and
+   `shrink` (#1173): a box rounded 26 px round the disc's middle (8 px in plus half its 48 px) to the
+   card's own edges. HoverCard sets the timings, 260 ms open and 160 ms shut. */
 @keyframes card-grow {
 	from {
-		clip-path: circle(24px at 32px 32px);
+		clip-path: inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px);
 	}
 	to {
-		clip-path: circle(150% at 32px 32px);
+		clip-path: inset(0 round 24px);
+	}
+}
+
+@keyframes card-shrink {
+	from {
+		clip-path: inset(0 round 24px);
+	}
+	to {
+		clip-path: inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px);
+	}
+}
+
+/* Its contents fade in behind the box: 0 until 30% of the way, eased out over the whole fade as the
+   prototype's is. CSS eases each keyframe interval on its own, so the hold ends where ease-out
+   reaches 30% (19.4% of the time) and the rest of the curve is its own cubic-bezier. */
+@keyframes card-fade {
+	0%,
+	19.4% {
+		opacity: 0;
+		animation-timing-function: cubic-bezier(0.256, 0.421, 0.668, 1);
+	}
+	100% {
+		opacity: 1;
 	}
 }
 
@@ -407,7 +431,7 @@
 }
 
 /* A mouse carries a picture in place of the cursor: the crop in a drag from a crop bubble (#1158), or
-   the shovel over a ripe plot (#1174). The plots mark <html> while it does. Outside every layer, so it beats each utility's `cursor-*`. */
+   the pitchfork over a ripe plot (#1174). The plots mark <html> while it does. Outside every layer, so it beats each utility's `cursor-*`. */
 html[data-carrying],
 html[data-carrying] * {
 	cursor: none;

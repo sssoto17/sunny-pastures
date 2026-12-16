@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, waitForElementToBeRemoved, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -49,6 +49,20 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>, name: string
 	return screen.getByRole("dialog", { name });
 }
 
+/** Hovers the bakery and leaves it: its card waits 300 ms, then shrinks. */
+async function hoverBakeryAndLeave() {
+	const user = await renderFarm({});
+	const tile = getLotTile(/^Bakery/);
+	await user.hover(tile);
+	const card = screen.getByRole("group", { name: "Bakery" });
+	await user.unhover(tile);
+	expect(card.className).not.toContain("card-shrink");
+	await waitFor(() => {
+		expect(card.className).toContain("card-shrink");
+	});
+	return { user, tile, card };
+}
+
 describe("FacilityPopover", () => {
 	it("grows the hover card with the head and the queue, whose + opens the dialog (#1144)", async () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
@@ -71,6 +85,22 @@ describe("FacilityPopover", () => {
 
 		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
 		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();
+	});
+
+	it("shrinks the hover card back into the badge 300 ms after the pointer leaves, then closes it (#1173)", async () => {
+		const { card } = await hoverBakeryAndLeave();
+
+		await waitForElementToBeRemoved(card);
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+	});
+
+	it("opens the hover card again when the pointer comes back while it shrinks (#1173)", async () => {
+		const { user, tile, card } = await hoverBakeryAndLeave();
+
+		await user.hover(tile);
+		expect(card.className).toContain("card-grow");
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		expect(screen.getByRole("group", { name: "Bakery" })).toBe(card);
 	});
 
 	it("shows the Loop's card with its counts in the hover while the Loop is on (#1144)", async () => {

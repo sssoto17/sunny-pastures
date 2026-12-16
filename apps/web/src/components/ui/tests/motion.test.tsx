@@ -9,6 +9,7 @@ import {
 	CoinFountain,
 	Flight,
 	GoodsToken,
+	HoverCard,
 	RisingGoods,
 	RisingWords,
 	SpriteButton,
@@ -462,15 +463,56 @@ describe("CarriedGood", () => {
 });
 
 describe("ToolCursor", () => {
-	it("shows the tool at a carried good's size, and pulses with the attention cue only while asked to", () => {
-		const { container, rerender } = render(<ToolCursor id="shovel" isPulsing />);
+	it("shows the tool at the size it is given, and pulses for every player only while asked to", () => {
+		const { container, rerender } = render(<ToolCursor id="pitchfork" size={128} isPulsing />);
 		const tool = container.firstElementChild;
 
-		expect(tool?.querySelector("img")?.getAttribute("src")).toMatch(/props\/shovel/);
-		expect(tool?.querySelector("img")?.className).toContain("size-10");
-		// `animate-cue` rests under reduced motion (globals.css).
-		expect(tool?.className).toContain("animate-cue");
-		rerender(<ToolCursor id="shovel" isPulsing={false} />);
-		expect(tool?.className).not.toContain("animate-cue");
+		expect(tool?.querySelector("img")?.getAttribute("src")).toMatch(/props\/pitchfork/);
+		expect(tool?.querySelector("img")?.style.width).toBe("128px");
+		// The map's own motion, so no `motion-safe:` (DESIGN.md, The Still Stall Rule).
+		expect(tool?.className).toMatch(/(^| )animate-\[cue-pulse/);
+		rerender(<ToolCursor id="pitchfork" size={128} isPulsing={false} />);
+		expect(tool?.className).not.toContain("animate-");
+	});
+});
+
+describe("HoverCard", () => {
+	const card = (isClosing?: boolean) => (
+		<HoverCard
+			label="Bakery"
+			disc={<i />}
+			title="Bakery"
+			line="Idle"
+			{...(isClosing === undefined ? {} : { isClosing })}
+		/>
+	);
+
+	it("grows out of its disc as the prototype's rounded box, its contents fading in late (#1173)", () => {
+		render(card());
+
+		const root = screen.getByRole("group", { name: "Bakery" });
+		expect(root.className).toContain("animate-[card-grow_260ms_cubic-bezier(.3,0,.15,1)]");
+		expect(root.className).toContain("*:animate-[card-fade_260ms_linear]");
+		// From a 52 px box round the 48 px disc's middle (8 px in plus 24) to the whole card.
+		const grow = readKeyframes("card-grow");
+		expect(grow).toContain("inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px)");
+		expect(grow).toContain("inset(0 round 24px)");
+		// The prototype's ease-out over the whole fade, held at 0 until 30% of the way.
+		expect(readKeyframes("card-fade")).toMatch(
+			/19\.4% \{\s*opacity: 0;\s*animation-timing-function: cubic-bezier\(0\.256, 0\.421, 0\.668, 1\);/,
+		);
+	});
+
+	it("shrinks back into its disc in 160 ms while it closes, and stays shrunk (#1173)", () => {
+		const { rerender } = render(card(true));
+
+		const root = screen.getByRole("group", { name: "Bakery" });
+		expect(root.className).toContain("animate-[card-shrink_160ms_cubic-bezier(.4,0,1,1)_forwards]");
+		expect(root.className).not.toContain("card-grow");
+		expect(readKeyframes("card-shrink")).toContain(
+			"inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px)",
+		);
+		rerender(card(false));
+		expect(root.className).toContain("card-grow");
 	});
 });

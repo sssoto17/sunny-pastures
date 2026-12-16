@@ -145,7 +145,7 @@ function hover(target: Element, x = 5, pointerType = "mouse") {
 
 /** The harvest cursor now (#1174): whether it pulses, or null while the cursor is the usual one. */
 function readTool(): "pulsing" | "still" | null {
-	const tool = document.querySelector("[data-carried='shovel'] [data-pulsing]");
+	const tool = document.querySelector("[data-carried='pitchfork'] [data-pulsing]");
 	expect(isCursorHidden()).toBe(tool !== null);
 	if (tool === null) return null;
 
@@ -617,6 +617,17 @@ describe("the harvest cursor (#1174)", () => {
 		expect(sentActions()).toEqual([]);
 		hover(document.body);
 		expect(readTool()).toBeNull();
+	});
+
+	it("is three quarters of the plot's width on the screen, also after the map zooms under it", async () => {
+		await renderFarm(farmWith(withRipe(1)));
+		const tile = plotTile(1);
+		const widths = [128, 192];
+		for (const width of widths) {
+			tile.getBoundingClientRect = () => new DOMRect(0, 0, width, 74);
+			hover(tile, width);
+			expect(readCarried()?.querySelector("img")?.style.width).toBe(`${String(width * 0.75)}px`);
+		}
 	});
 
 	it("holds still from the press, follows the drag past plots that aren't ripe, and goes on release", async () => {
