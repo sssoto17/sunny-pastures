@@ -18,6 +18,7 @@ export { Meter } from "./meter";
 export { Panel } from "./panel";
 export { PhoneSheet } from "./phoneSheet";
 export { PickTile } from "./pickTile";
+export { ProfileButton } from "./profileButton";
 export { Popover } from "./popover";
 export { RecipeTile } from "./recipeTile";
 export { Reason } from "./reason";

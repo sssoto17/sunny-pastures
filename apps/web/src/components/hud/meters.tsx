@@ -1,42 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { LevelProgress } from "@/client/store";
-import { Coin, Meter, RisingWords, Tally } from "@/components/ui";
+import { Coin, ProfileButton, RisingWords, Tally } from "@/components/ui";
+
+import { viewPlayer } from "./view";
 
 /*
- * The HUD's own meters (#907): the Level with its XP, and the coins, each a linen pill pinned to
- * the screen's edge with a round piece overlapping its left end, like a game piece standing on the
- * board's rim. Pattern: two small presentational components over the store's selectors, on the
- * `Meter` atom's `hud` variant and the `Tally` atom, which own the look (#1016).
+ * The HUD's own pieces (#907, #1177): the player panel and the coin meter, along the top edge.
+ * Pattern: small presentational components over the store's selectors, on the `ProfileButton` and
+ * `Tally` atoms, which own the look (#1016).
  */
 
-export interface LevelMeterProps {
+export interface PlayerPanelProps {
+	/** The display name; null until the player picks one. */
+	readonly name: string | null;
 	readonly progress: LevelProgress;
 }
 
 /**
- * The Level as a green token and the XP gained since its threshold as a bar beside it; full at the
- * top Level. The meter is named "Level N" for screen readers; the token shows the number, and the
- * value is announced in words, as the old card's meter did.
+ * The player panel (#1132's Resolution; #1177), in place of the Level meter: the name's first
+ * letter on the avatar with the Level on it, the name, and the XP toward the next Level as a number
+ * and a bar; at the top Level, the whole XP and a full bar.
  */
-export function LevelMeter({ progress }: LevelMeterProps) {
-	const { level, xp, levelXp, nextLevelXp } = progress;
-	const isTop = nextLevelXp === null;
-	const gained = isTop ? 1 : xp - levelXp;
-	const needed = isTop ? 1 : nextLevelXp - levelXp;
-	const valueLabel = isTop
-		? `${String(xp)} XP, the top Level`
-		: `${String(gained)} of ${String(needed)} XP to Level ${String(level + 1)}`;
-
+export function PlayerPanel({ name, progress }: PlayerPanelProps) {
+	const player = viewPlayer(name, progress);
 	return (
-		<Meter
-			variant="hud"
-			label={`Level ${String(level)}`}
-			value={gained}
-			max={needed}
-			valueLabel={valueLabel}
-			token={level}
-			shortValue={isTop ? `${String(xp)} XP` : `${String(gained)} / ${String(needed)} XP`}
+		<ProfileButton
+			label={player.label}
+			initial={player.initial}
+			badge={String(player.level)}
+			title={player.name}
+			value={player.value}
+			progress={player.progress}
 		/>
 	);
 }

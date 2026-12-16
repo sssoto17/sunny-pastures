@@ -194,32 +194,33 @@ describe("Hud", () => {
 		expect(within(hud).queryByText(/^\+/)).toBeNull();
 	});
 
-	it("shows the Level, with the XP toward the next Level as a meter", async () => {
+	it("shows the player panel: the name's letter, the Level, the name and the XP to the next Level (#1177)", async () => {
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);
 
-		const meter = screen.getByRole("meter", { name: "Level 1" });
-		expect(meter.getAttribute("aria-valuetext")).toBe("0 of 10 XP to Level 2");
+		const panel = screen.getByRole("button", { name: "Clover, Level 1, 10 XP to Level 2" });
+		expect(panel.textContent).toBe("C1Clover0 / 10 XP");
 
-		// The slice's Level table: Level 2 at 10 XP, Level 3 at 30.
+		// The Level table: Level 2 at 10 XP, Level 3 at 30.
 		await changeFarm(store, { xp: 15 });
 
-		const next = screen.getByRole("meter", { name: "Level 2" });
-		expect(next.getAttribute("aria-valuetext")).toBe("5 of 20 XP to Level 3");
-		expect(next.getAttribute("aria-valuenow")).toBe("5");
-		expect(next.getAttribute("aria-valuemax")).toBe("20");
+		const next = screen.getByRole("button", { name: "Clover, Level 2, 15 XP to Level 3" });
+		expect(next.textContent).toBe("C2Clover5 / 20 XP");
+		expect(next.querySelector<HTMLElement>("[style]")?.style.width).toBe("25%");
+		expect(screen.queryByRole("meter")).toBeNull();
 	});
 
-	it("shows a full meter at the top Level, with the XP the farm has", async () => {
+	it("shows the farm's whole XP and a full bar at the top Level", async () => {
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);
 
-		// The slice's top Level, 5, is reached at 100 XP.
-		await changeFarm(store, { xp: 140 });
+		// The top Level, 5, is reached at 100 XP.
+		await changeFarm(store, { xp: 1240 });
 
-		const meter = screen.getByRole("meter", { name: "Level 5" });
-		expect(meter.getAttribute("aria-valuetext")).toBe("140 XP, the top Level");
-		expect(meter.getAttribute("aria-valuenow")).toBe(meter.getAttribute("aria-valuemax"));
+		const panel = screen.getByRole("button", { name: "Clover, Level 5, the top Level" });
+		expect(panel.textContent).toBe("C5Clover1,240 XP");
+		expect(panel.querySelector<HTMLElement>("[style]")?.style.width).toBe("100%");
+		expect(within(panel).getByText("1,240 XP")).toBeTruthy();
 	});
 
 	it("keeps the silo and the barn behind the Storage button, not on the HUD (#911)", async () => {

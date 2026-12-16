@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ import {
 	Panel,
 	PickTile,
 	Popover,
+	ProfileButton,
 	Reason,
 	SheetDialog,
 	showToast,
@@ -258,7 +259,6 @@ describe("Meter", () => {
 		expect(meter.getAttribute("aria-valuetext")).toBe("30 of 50 goods");
 		expect(meter.textContent).toContain("30 of 50 goods");
 	});
-
 	describe("the hud variant (#1016)", () => {
 		function renderHud() {
 			render(
@@ -301,6 +301,63 @@ describe("Meter", () => {
 
 			expect(pill?.className.split(" ")).toEqual(expect.arrayContaining(["h-11", "pr-4", "pl-7"]));
 		});
+	});
+});
+
+describe("ProfileButton", () => {
+	function renderPanel(onPress = vi.fn()) {
+		render(
+			<ProfileButton
+				label="Robin, Level 3, 12 XP to Level 4"
+				initial="R"
+				badge="3"
+				title="Robin"
+				value="18 / 30 XP"
+				progress={0.6}
+				onPress={onPress}
+			/>,
+		);
+		return screen.getByRole("button", { name: "Robin, Level 3, 12 XP to Level 4" });
+	}
+
+	it("is one button named by its label, and calls onPress (#1177)", async () => {
+		const onPress = vi.fn();
+		const button = renderPanel(onPress);
+
+		await userEvent.click(button);
+
+		expect(onPress).toHaveBeenCalledTimes(1);
+		expect(screen.getAllByRole("button")).toHaveLength(1);
+	});
+
+	it("shows the initial, the badge, the name and the value, hidden from assistive tech", () => {
+		const button = renderPanel();
+
+		for (const text of ["R", "3", "Robin", "18 / 30 XP"]) {
+			expect(within(button).getByText(text).closest("[aria-hidden]")).not.toBeNull();
+		}
+		expect(button.textContent).toBe("R3Robin18 / 30 XP");
+	});
+
+	it("fills its bar to the progress, and never past either end", () => {
+		const fill = (progress: number) => {
+			cleanup();
+			render(
+				<ProfileButton label="P" initial="P" badge="1" title="P" value="" progress={progress} />,
+			);
+			return screen.getByRole("button").querySelector<HTMLElement>("[style]")?.style.width;
+		};
+
+		expect(fill(0.6)).toBe("60%");
+		expect(fill(1.5)).toBe("100%");
+		expect(fill(-1)).toBe("0%");
+	});
+
+	it("cuts a long name and never the value (#1132's Resolution)", () => {
+		const button = renderPanel();
+
+		expect(within(button).getByText("Robin").className).toContain("truncate");
+		expect(within(button).getByText("18 / 30 XP").className).toContain("shrink-0");
 	});
 });
 
