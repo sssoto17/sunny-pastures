@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Button as AriaButton, type PressEvent } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
@@ -11,7 +11,7 @@ import { focusRing } from "./shared";
  * variants.
  */
 
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "dangerQuiet";
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "raised" | "danger" | "dangerQuiet";
 export type ButtonSize = "sm" | "md";
 
 export interface ButtonProps {
@@ -62,6 +62,10 @@ export interface IconButtonProps {
 	children: ReactNode;
 	onPress?: (event: PressEvent) => void;
 	isDisabled?: boolean;
+	/** For a button that shows and hides a piece beside it (the HUD's ⓘ, #1177). */
+	"aria-expanded"?: boolean;
+	"aria-controls"?: string;
+	ref?: Ref<HTMLButtonElement>;
 }
 
 export function IconButton({ label, variant = "quiet", size = "md", ...rest }: IconButtonProps) {
@@ -93,6 +97,8 @@ const pressableVariants = {
 	secondary:
 		"bg-inset text-ink shadow-flat data-hovered:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)] data-pressed:bg-[color-mix(in_oklab,var(--color-inset),var(--color-ink)_8%)]",
 	quiet: "bg-transparent text-ink data-hovered:bg-inset data-pressed:bg-inset",
+	// A round linen piece standing on the map, as the HUD's ⓘ (#1132's Resolution; #1177).
+	raised: "rounded-full! bg-card text-ink shadow-raised data-hovered:shadow-float",
 	// Brick ink on a brick edge, filled only under the pointer: a destructive action beside the
 	// screen's one barn-red button, which a brick fill would make a second red (#914).
 	dangerQuiet:

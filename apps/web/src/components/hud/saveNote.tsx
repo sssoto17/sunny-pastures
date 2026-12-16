@@ -1,0 +1,110 @@
+import { Info, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+
+import { IconButton } from "@/components/ui";
+
+// Whether the save note has opened itself once (#1177), kept in `localStorage` as the level-up
+// dialog keeps its Level (`levelUp/shown.ts`). A browser that blocks storage reads nothing and
+// keeps nothing, so there the note opens itself on each visit, which is the safe side of MUST-09.3.
+const key = "sunny-pastures:save-note-shown";
+
+function hasOpenedItself(): boolean {
+	try {
+		return localStorage.getItem(key) !== null;
+	} catch (error) {
+		if (!(error instanceof DOMException)) throw error;
+
+		return false;
+	}
+}
+
+function markOpenedItself(): void {
+	try {
+		localStorage.setItem(key, "1");
+	} catch (error) {
+		if (!(error instanceof DOMException)) throw error;
+	}
+}
+
+const title = "Where your farm is saved";
+
+/**
+ * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): the farm belongs
+ * to the browser's anonymous user until email linking (SHOULD-04) exists, so the note names only
+ * what is true now. It opens itself on the first visit, then lives behind ⓘ at every size. It
+ * stands beside the HUD's bottom pieces: left of the rail, top aligned, on a phone, and over the row
+ * elsewhere. Pattern: a disclosure (the button, then the note it shows, next in the tab order);
+ * rejected: a `Popover`, which is modal, so a note that opens itself would take the first visit's
+ * focus and block the farm, and which places itself by script where CSS places this by the layout.
+ */
+export function SaveNote() {
+	const [isOpen, setIsOpen] = useState(false);
+	const noteId = useId();
+	const buttonRef = useRef<HTMLButtonElement>(null);
+	const noteRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (hasOpenedItself()) return;
+
+		markOpenedItself();
+		setIsOpen(true);
+	}, []);
+
+	const handleClose = () => {
+		setIsOpen(false);
+		buttonRef.current?.focus();
+	};
+
+	// Escape closes the note wherever focus is, as the note that opened itself holds none; focus
+	// goes back to ⓘ only from inside the note.
+	useEffect(() => {
+		if (!isOpen) return undefined;
+
+		const handleKey = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			if (noteRef.current?.contains(document.activeElement) === true) handleClose();
+			else setIsOpen(false);
+		};
+		document.addEventListener("keydown", handleKey);
+		return () => {
+			document.removeEventListener("keydown", handleKey);
+		};
+	}, [isOpen]);
+	return (
+		<>
+			<IconButton
+				ref={buttonRef}
+				label={title}
+				variant="raised"
+				aria-expanded={isOpen}
+				{...(isOpen ? { "aria-controls": noteId } : {})}
+				onPress={() => {
+					setIsOpen(!isOpen);
+				}}
+			>
+				<Info aria-hidden size={22} />
+			</IconButton>
+			{isOpen && (
+				<div id={noteId} role="group" aria-label={title} ref={noteRef} className={noteClass}>
+					<div className="-mt-2 -mr-2 flex items-start justify-between gap-3">
+						<h3 className="pt-2.5 text-lg">{title}</h3>
+						<IconButton label={`Close ${title}`} onPress={handleClose}>
+							<X aria-hidden size={20} />
+						</IconButton>
+					</div>
+					<p className="text-sm text-muted">
+						Your farm is saved in this browser only, so clearing its data or using another browser
+						starts a new farm.
+					</p>
+				</div>
+			)}
+		</>
+	);
+}
+
+/*
+ * 16 px over the bottom row, at its left, 18 rem wide; on a phone, 8 px left of the rail with its
+ * top on the rail's, 260 px wide upright and 18 rem on its side (#1132's Resolution).
+ */
+const noteClass =
+	"absolute bottom-[calc(100%+1rem)] left-0 grid w-72 max-w-[calc(100vw-1.5rem)] gap-1.5 rounded-xl border border-transparent bg-card p-4 text-ink shadow-float forced-colors:border-[CanvasText] phone:top-0 phone:right-[calc(100%+0.5rem)] phone:bottom-auto phone:left-auto phone:w-65 phone-side:w-72";
