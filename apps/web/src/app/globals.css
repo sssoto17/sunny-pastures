@@ -407,7 +407,7 @@
 }
 
 /* A mouse carries a picture in place of the cursor: the crop in a drag from a crop bubble (#1158), or
-   the shovel over a ripe plot (#1174). The plots mark <html> while it does. Outside every layer, so it beats each utility's `cursor-*`. */
+   the pitchfork over a ripe plot (#1174). The plots mark <html> while it does. Outside every layer, so it beats each utility's `cursor-*`. */
 html[data-carrying],
 html[data-carrying] * {
 	cursor: none;

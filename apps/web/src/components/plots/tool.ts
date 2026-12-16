@@ -6,8 +6,8 @@ import type { Carry } from "./carried";
 import { isRipe, type SweepPointer } from "./sweep";
 import { readPlotIndex } from "./view";
 
-/** The tool's width as a share of the plot's (admin, 16 Dec 2026, #1184). */
-const toolShare = 0.5;
+/** The tool's width as a share of the plot's (admin, 16 Dec 2026, #1186). */
+const toolShare = 0.75;
 
 /**
  * The harvest cursor (#1174, admin 16 Dec 2026): over a ripe plot, a mouse's cursor becomes
