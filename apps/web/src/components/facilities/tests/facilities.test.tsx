@@ -81,6 +81,12 @@ describe("FacilityPopover", () => {
 		expect(
 			within(queue).getByRole("img", { name: "Chicken feed, running, 1 min left" }),
 		).toBeTruthy();
+		// Each slot's word under its disc, as the prototype's hover has them (#1203).
+		expect(
+			within(queue)
+				.getAllByRole("listitem")
+				.map((slot) => slot.textContent),
+		).toEqual(["1 min", "Add"]);
 		await user.click(within(queue).getByRole("button", { name: "Free slot: add a recipe" }));
 
 		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();

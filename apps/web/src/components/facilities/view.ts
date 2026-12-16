@@ -66,9 +66,9 @@ export interface QueueSlot {
 	readonly good: string | null;
 	/** "Bread, running, 2 min left", "Bread, done", "Free slot". */
 	readonly label: string;
-	/** The running job's progress for its ring; 0 for any other slot. */
+	/** The running job's progress for its bar; 0 for any other slot. */
 	readonly progress: number;
-	/** The panel's word under the disc: "Add", the time left, "Next" or "Ready". */
+	/** The word under the disc: "Add", the time left, "Next" or "Ready". */
 	readonly caption: string;
 }
 
