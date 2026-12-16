@@ -18,6 +18,7 @@ export type {
 	StoreId,
 	TierRow,
 } from "./content/index.js";
+export { isOn } from "./facilities/index.js";
 export type { FacilityAction, Job, OwnedFacility } from "./facilities/index.js";
 export type { GiftAction } from "./gifts/index.js";
 export { stateHash } from "./hash/index.js";

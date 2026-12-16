@@ -1,5 +1,13 @@
-import { currentContent, type Job, type OwnedFacility, type Recipe } from "@sunny-pastures/sim";
+import {
+	currentContent,
+	isOn,
+	type FarmState,
+	type Job,
+	type OwnedFacility,
+	type Recipe,
+} from "@sunny-pastures/sim";
 
+import { listNeeds, type FarmStorage, type GoodNeed } from "@/client/store";
 import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 import { findTierStats } from "./tier";
@@ -67,6 +75,54 @@ export function listSlots(facility: OwnedFacility, index: number, now: number): 
 					progress: findProgress(facility, index, job, now),
 				};
 	});
+}
+
+/** The Loop's card, in the queue's place while the Loop is on. */
+export interface LoopCard {
+	readonly recipe: string;
+	readonly good: string;
+	/** "Bread". */
+	readonly name: string;
+	/** Each input with the loop counts (#1055): `have` is short when under `amount`. */
+	readonly needs: readonly GoodNeed[];
+	/** Greyed: an input is short and no job of the looped recipe is in the queue (#1055). */
+	readonly isStopped: boolean;
+}
+
+/**
+ * The Loop's card for facility `index`, or null while it has no Loop on or nothing to loop. The
+ * loop counts (#1055, the lane's call in #1144): while the looped recipe is the one running, they
+ * are the barn's; after a pick, until it runs, its queued jobs' inputs count as still in the barn,
+ * so the card says whether the next one can start, not what the queue already took.
+ */
+export function findLoopCard(
+	farm: FarmState,
+	storage: FarmStorage,
+	index: number,
+): LoopCard | null {
+	const facility = farm.facilities[index] ?? null;
+	const recipeId = facility?.loopRecipe ?? facility?.lastRecipe ?? null;
+	const recipe = recipeId === null ? undefined : findRecipes(index)[recipeId];
+	if (facility === null || recipeId === null || recipe === undefined || !isOn(facility, "loop")) {
+		return null;
+	}
+
+	const queued = facility.jobs.filter((job) => job.status === "running");
+	const held =
+		queued[0]?.recipe === recipeId ? 0 : queued.filter((job) => job.recipe === recipeId).length;
+	const needs = listNeeds({ goods: recipe.inputs }, storage).map((need) => ({
+		...need,
+		have: need.have + held * need.amount,
+	}));
+	const isShort = needs.some((need) => need.have < need.amount);
+	const { good } = recipe.output;
+	return {
+		recipe: recipeId,
+		good,
+		name: capitalise(nameGood(good, 2)),
+		needs,
+		isStopped: isShort && !queued.some((job) => job.recipe === recipeId),
+	};
 }
 
 function findRecipes(index: number): Readonly<Record<string, Recipe>> {

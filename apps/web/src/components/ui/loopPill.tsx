@@ -1,0 +1,72 @@
+import { Repeat } from "lucide-react";
+import type { ReactNode } from "react";
+import { tv } from "tailwind-variants/lite";
+
+/** One input of the looped recipe: its picture and how many the farm has of how many a job takes. */
+interface LoopNeed {
+	readonly id: string;
+	/** "Wheat: 2 of 3", for assistive tech. */
+	readonly label: string;
+	/** A `GoodPicture` at `xs`. */
+	readonly picture: ReactNode;
+	readonly have: number;
+	readonly amount: number;
+}
+
+export interface LoopPillProps {
+	/** "Bread, looped", or ", stopped" when it can't run, for assistive tech. */
+	readonly label: string;
+	/** The looped recipe's good: a `GoodPicture` at `xs`. */
+	readonly picture: ReactNode;
+	readonly needs: readonly LoopNeed[];
+	/** Greyed: it can't run (#1055). */
+	readonly isStopped: boolean;
+}
+
+/**
+ * The Loop's card, in the queue's place while the Loop is on (#1144, admin 14 Dec 2026, decided in
+ * #1055): an oatmeal pill with the looped recipe's picture in a linen disc carrying the loop mark,
+ * then each input as its picture and "have / need", a short have in the danger red and bold. It
+ * greys when the recipe can't run. The words are in its name and each need's, never in the colour
+ * alone (DESIGN.md, Never Colour Alone). Pattern: a presentational atom; the counts are its owner's.
+ */
+export function LoopPill({ label, picture, needs, isStopped }: LoopPillProps) {
+	const styles = loopPill({ isStopped });
+	return (
+		<div role="group" aria-label={label} className={styles.root()}>
+			<span className={styles.disc()}>
+				{picture}
+				<span aria-hidden className={styles.mark()}>
+					<Repeat size={13} />
+				</span>
+			</span>
+			<ul className="flex gap-3">
+				{needs.map((need) => (
+					<li key={need.id} aria-label={need.label} className={styles.need()}>
+						{need.picture}
+						<b className={need.have < need.amount ? "text-danger" : ""}>{need.have}</b>
+						<span className="text-muted">/ {need.amount}</span>
+					</li>
+				))}
+			</ul>
+		</div>
+	);
+}
+
+const loopPill = tv({
+	slots: {
+		root: "inline-flex items-center gap-3 rounded-full border border-transparent bg-inset py-1.5 pr-3.5 pl-1.5 transition-[opacity,filter] duration-(--duration-base) ease-out forced-colors:border-[CanvasText]",
+		disc: "relative grid size-12 place-items-center rounded-full bg-card",
+		mark: "absolute -top-1 -right-1 grid size-5.5 place-items-center rounded-full bg-accent text-on-accent shadow-flat",
+		need: "inline-flex items-center gap-0.5 text-sm font-bold tabular-nums [&_img]:size-6",
+	},
+	variants: {
+		isStopped: {
+			true: {
+				disc: "*:first:opacity-55 *:first:grayscale",
+				need: "[&_img]:opacity-55 [&_img]:grayscale",
+			},
+			false: {},
+		},
+	},
+});

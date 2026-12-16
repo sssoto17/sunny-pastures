@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { Job, OwnedFacility } from "@sunny-pastures/sim";
+import type { FarmState, Job, OwnedFacility } from "@sunny-pastures/sim";
 
-import { findHead, listSlots } from "../view";
+import { newEnvelope } from "@/client/store/tests/fakeApi";
+import { deriveView } from "@/client/store/view";
+
+import { findHead, findLoopCard, listSlots } from "../view";
 
 const start = 1_000_000;
 const bakery = 1;
@@ -14,6 +17,15 @@ const noAddOns = { loop: false, collector: false } as const;
 
 function owned(jobs: readonly Job[], more: Partial<OwnedFacility> = {}): OwnedFacility {
 	return { tier: 1, jobs, lastRecipe: null, addOns: noAddOns, ...more };
+}
+
+function farmWith(bake: OwnedFacility, changes: Partial<FarmState> = {}): FarmState {
+	const farm = newEnvelope(start).state;
+	return { ...farm, facilities: [null, bake, null], ...changes };
+}
+
+function storageOf(farm: FarmState) {
+	return deriveView({ predicted: null, storage: null, levelProgress: null }, farm).storage;
 }
 
 describe("findHead", () => {
@@ -48,5 +60,44 @@ describe("listSlots", () => {
 		const bake = owned([running("bread", start + 60_000), running("bread", start + 360_000)]);
 
 		expect(listSlots(bake, bakery, start)[1]).toMatchObject({ state: "waiting", progress: 0 });
+	});
+});
+
+describe("findLoopCard", () => {
+	const looping = {
+		addOns: { loop: true, collector: false },
+		enabled: { loop: true, collector: false },
+	};
+
+	it("counts the barn's goods while the looped recipe is the one running (#1055)", () => {
+		const bake = owned([running("bread", start + 60_000)], { ...looping, loopRecipe: "bread" });
+		const farm = farmWith(bake, { silo: { wheat: 2 } });
+
+		expect(findLoopCard(farm, storageOf(farm), bakery)).toEqual({
+			recipe: "bread",
+			good: "bread",
+			name: "Bread",
+			needs: [{ good: "wheat", amount: 3, have: 2 }],
+			isStopped: false,
+		});
+	});
+
+	it("counts a picked recipe's queued inputs as still in the barn until it runs (#1055)", () => {
+		const jobs = [running("cookies", start + 60_000), running("bread", start + 360_000)];
+		const bake = owned(jobs, { ...looping, tier: 2, loopRecipe: "bread" });
+		const farm = farmWith(bake, { silo: { wheat: 1 } });
+
+		expect(findLoopCard(farm, storageOf(farm), bakery)?.needs).toEqual([
+			{ good: "wheat", amount: 3, have: 4 },
+		]);
+	});
+
+	it("greys when an input is short and no job of the looped recipe is queued, and is null while off", () => {
+		const bake = owned([], { ...looping, loopRecipe: "bread" });
+		const farm = farmWith(bake);
+		const off = farmWith({ ...bake, enabled: noAddOns });
+
+		expect(findLoopCard(farm, storageOf(farm), bakery)?.isStopped).toBe(true);
+		expect(findLoopCard(off, storageOf(off), bakery)).toBeNull();
 	});
 });
