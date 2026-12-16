@@ -140,6 +140,36 @@ export function phrasePlayer(name: string, level: number, xpLeft: number | null)
 	return `${name}, Level ${String(level)}, ${next}`;
 }
 
+/** The XP card's nudge (#1177): "Earn 12 XP more to reach Level 4!" */
+export function phraseXpToLevel(xpLeft: number, level: number): string {
+	return `Earn ${xpLeft.toLocaleString("en")} XP more to reach Level ${String(level)}!`;
+}
+
+/** What a Level brings besides the pictures on the XP card, as the card counts it (#1177). */
+export interface MoreUnlocks {
+	readonly coins: number;
+	readonly plots: number;
+	readonly orderSlots: number;
+	readonly hasTiers: boolean; // named apart when the card's pictures are add-ons
+	readonly hasUpgrades: boolean; // tiers, add-ons, pen and storage steps, when not named apart
+}
+
+/**
+ * The XP card's small line under the pictures (#1132's Resolution): "Plus 40 coins, more plots,
+ * order slots and upgrades."; null when the Level brings nothing more.
+ */
+export function phraseMoreUnlocks(more: MoreUnlocks): string | null {
+	const parts = [
+		...(more.coins > 0 ? [`${more.coins.toLocaleString("en")} coins`] : []),
+		...(more.plots > 0 ? ["more plots"] : []),
+		...(more.orderSlots === 1 ? ["an order slot"] : []),
+		...(more.orderSlots > 1 ? ["order slots"] : []),
+		...(more.hasTiers ? ["new tiers"] : []),
+		...(more.hasUpgrades ? ["upgrades"] : []),
+	];
+	return parts.length === 0 ? null : `Plus ${joinWords(parts)}.`;
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);

@@ -4,6 +4,7 @@ import type { LevelProgress } from "@/client/store";
 import { Coin, ProfileButton, RisingWords, Tally } from "@/components/ui";
 
 import { viewPlayer } from "./view";
+import { useXpCard, XpCard } from "./xpCard";
 
 /*
  * The HUD's own pieces (#907, #1177): the player panel and the coin meter, along the top edge.
@@ -20,19 +21,26 @@ export interface PlayerPanelProps {
 /**
  * The player panel (#1132's Resolution; #1177), in place of the Level meter: the name's first
  * letter on the avatar with the Level on it, the name, and the XP toward the next Level as a number
- * and a bar; at the top Level, the whole XP and a full bar.
+ * and a bar; at the top Level, the whole XP and a full bar. It opens the XP card under it.
  */
 export function PlayerPanel({ name, progress }: PlayerPanelProps) {
 	const player = viewPlayer(name, progress);
+	const card = useXpCard();
 	return (
-		<ProfileButton
-			label={player.label}
-			initial={player.initial}
-			badge={String(player.level)}
-			title={player.name}
-			value={player.value}
-			progress={player.progress}
-		/>
+		<>
+			<ProfileButton
+				ref={card.triggerRef}
+				label={player.label}
+				initial={player.initial}
+				badge={String(player.level)}
+				title={player.name}
+				value={player.value}
+				progress={player.progress}
+				onPress={card.onPress}
+				onHoverChange={card.onHoverChange}
+			/>
+			<XpCard player={player} card={card} />
+		</>
 	);
 }
 
