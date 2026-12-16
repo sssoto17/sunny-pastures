@@ -61,7 +61,7 @@ describe("nameAnimal", () => {
 describe("nameAddOn", () => {
 	it("spells the add-ons as the glossary does", () => {
 		expect(nameAddOn("loop")).toBe("Loop");
-		expect(nameAddOn("collector")).toBe("Collector");
+		expect(nameAddOn("collector")).toBe("Auto Collect");
 	});
 });
 

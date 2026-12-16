@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, v2Content, v3Content } from "../../content/index.js";
+import { checkContent, v2Content, v3Content, v4Content } from "../../content/index.js";
 import {
 	createSim,
 	currentContent,
@@ -9,7 +9,13 @@ import {
 	stateHash,
 } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
-import { createVersions, fillFromContent, listVersions, registry } from "../index.js";
+import {
+	createVersions,
+	fillFromContent,
+	listVersions,
+	registry,
+	switchAddOnsOn,
+} from "../index.js";
 import type { LoggedRow } from "../index.js";
 import { tunedContent, twoVersions } from "./twoVersions.js";
 
@@ -27,7 +33,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3] = registry.later;
+	const [v2, v3, v4] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -42,11 +48,71 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("holds version 3 open, after version 2, with no change to version 2's facts (#861)", () => {
-		expect(registry.later).toHaveLength(2);
+	it("holds version 3 after version 2, with no change to version 2's facts (#861)", () => {
 		expect(v3?.content).toBe(v3Content);
 		expect(v3?.contentHash).toBeNull();
 		expect(v3?.changes).toEqual([]);
+	});
+
+	it("holds version 4 open and current: version 3's content with the add-on switches on (#1144)", () => {
+		expect(registry.later).toHaveLength(3);
+		expect(v4?.content).toEqual({ ...v3Content, addOnSwitches: true });
+		expect(v4?.content).toBe(v4Content);
+		expect(v4?.contentHash).toBeNull();
+		expect(v4?.changes).toEqual(["facilities"]);
+		expect(currentRulesVersion).toBe(4);
+		expect(currentContent).toBe(v4Content);
+	});
+
+	it("migrates a saved farm to version 4 with its add-ons on and its Loop on its last recipe (#1144)", () => {
+		const farm = createSim(v3Content).newFarm(farmId);
+		const looping = { tier: 1, jobs: [], lastRecipe: "chickenFeed" };
+		const saved: FarmState = {
+			...farm,
+			facilities: [
+				{ ...looping, addOns: { loop: true, collector: false } },
+				{ ...looping, lastRecipe: null, addOns: { loop: true, collector: true } },
+				{ ...looping, lastRecipe: "cream", addOns: { loop: false, collector: true } },
+			],
+		};
+
+		expect(switchAddOnsOn(v4Content)(saved).facilities).toEqual([
+			{
+				...looping,
+				addOns: { loop: true, collector: false },
+				enabled: { loop: true, collector: false },
+				loopRecipe: "chickenFeed",
+			},
+			{
+				...looping,
+				lastRecipe: null,
+				addOns: { loop: true, collector: true },
+				enabled: { loop: true, collector: true },
+			},
+			{
+				...looping,
+				lastRecipe: "cream",
+				addOns: { loop: false, collector: true },
+				enabled: { loop: false, collector: true },
+			},
+		]);
+		// A Loop not bought has nothing to loop: a later purchase picks from the recipe started last.
+		expect(switchAddOnsOn(v4Content)(saved).facilities[2]).not.toHaveProperty("loopRecipe");
+	});
+
+	it("migrates a farm with no add-ons to both switches off and no Loop recipe (#1144)", () => {
+		const farm = createSim(v3Content).newFarm(farmId);
+		const plain = {
+			tier: 1,
+			jobs: [],
+			lastRecipe: "bread",
+			addOns: { loop: false, collector: false },
+		};
+		const saved: FarmState = { ...farm, facilities: [null, plain, null] };
+
+		const [, bakery] = switchAddOnsOn(v4Content)(saved).facilities;
+		expect(bakery).toEqual({ ...plain, enabled: { loop: false, collector: false } });
+		expect(bakery).not.toHaveProperty("loopRecipe");
 	});
 
 	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese and the chicken pen's upgrades added (#862)", () => {
@@ -123,8 +189,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(3);
-		expect(currentContent).toBe(v3Content);
+		expect(currentRulesVersion).toBe(4);
+		expect(currentContent).toBe(v4Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 

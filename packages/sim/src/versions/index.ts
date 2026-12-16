@@ -5,7 +5,7 @@
 // at a time (section 6), Event Sourcing replay with a version step (section 5). Rejected: keeping
 // old sim builds side by side (section 8) and tolerant reading without a version upgrade (section
 // 6).
-import { sliceContent, v2Content, v3Content } from "../content/index.js";
+import { sliceContent, v2Content, v3Content, v4Content } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
@@ -100,9 +100,11 @@ export interface Versions {
 /**
  * The game's registry. Version 1 is the slice content, released for playtest 1, whose staging farms
  * persist (#856). Version 2 adds corn, cows, the dairy and the pen upgrades, released before a
- * staging farm acted under it (#926). Version 3 adds strawberries and strawberry cake (#861), and
- * is open: tunings land in its content until it is released. Each released version's hash is
- * recorded here, and its logs by the recording script (`.github/scripts/record-rules-version.mjs`).
+ * staging farm acted under it (#926). Version 3 adds strawberries and strawberry cake (#861).
+ * Version 4 turns on the add-on switches (#1144), and is open: tunings land in its content until
+ * it is released; version 3's hash and logs are the admin's step (ADR-0006, section 2). Each
+ * released version's hash is recorded here, and its logs by the recording script
+ * (`.github/scripts/record-rules-version.mjs`).
  * A tuning adds a new version and never edits a released one's content (ADR-0006, section 2).
  */
 export const registry: Registry = {
@@ -118,6 +120,12 @@ export const registry: Registry = {
 			changes: [],
 		},
 		{ content: v3Content, contentHash: null, upgrade: fillFromContent(v3Content), changes: [] },
+		{
+			content: v4Content,
+			contentHash: null,
+			upgrade: switchAddOnsOn(v4Content),
+			changes: ["facilities"],
+		},
 	],
 };
 
@@ -135,6 +143,30 @@ export function fillFromContent(content: Content): (farm: FarmState) => FarmStat
 		facilities: fillTo(farm.facilities, content.facilities.length, null),
 		pens: fillTo(farm.pens, content.pens.length, null),
 	});
+}
+
+/**
+ * Version 4's upgrade (#1144): the default fill, then each bought facility's add-ons switched on as
+ * they stood (before version 4 a bought add-on was always on), and a Loop set to loop the recipe it
+ * restarted, the last one. It changes `facilities` on purpose, so version 4 declares it. Total.
+ */
+export function switchAddOnsOn(content: Content): (farm: FarmState) => FarmState {
+	const fill = fillFromContent(content);
+	return (farm) => {
+		const filled = fill(farm);
+		const facilities = filled.facilities.map((owned) =>
+			owned === null
+				? null
+				: {
+						...owned,
+						enabled: { ...owned.addOns },
+						...(owned.addOns.loop && owned.lastRecipe !== null
+							? { loopRecipe: owned.lastRecipe }
+							: {}),
+					},
+		);
+		return { ...filled, facilities };
+	};
 }
 
 export function createVersions(registry: Registry): Versions {

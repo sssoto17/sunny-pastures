@@ -14,7 +14,7 @@ import { readShownLevel, writeShownLevel } from "./shown";
  * the confirmed Level rises above the one last shown, after an action or on load, it names each
  * Level reached with what it unlocks and its level-up coins (MUST-05.3, 05.4). It reads the
  * confirmed farm, not the prediction, so a refused action never opens it; a Level the farm reaches
- * by itself (a Collector's goods) shows with the next answer or load. The stored Level is the
+ * by itself (Auto Collect's goods) shows with the next answer or load. The stored Level is the
  * browser's, not the farm's: the client knows no farm id, and a player plays one farm in one
  * browser (PRODUCT.md, "Users").
  */

@@ -58,8 +58,8 @@ when they come back rather than while they are away. _Avoid_: idle income, catch
 ticks
 
 **Automated step**: A change the farm makes by itself at a server time, with no action behind it (a
-crop ripening, an animal producing, a job finishing, a Collector moving goods, a Loop restarting, an
-order slot refilling). _Avoid_: event, tick, timer
+crop ripening, an animal producing, a job finishing, Auto Collect moving goods, a Loop restarting,
+an order slot refilling). _Avoid_: event, tick, timer
 
 ### What a farm makes
 
@@ -91,11 +91,13 @@ rank
 **Add-on**: A purchase that changes how a facility or a pen works beyond its own upgrades, such as
 automating a step or allowing more queue slots. _Avoid_: module, extension, perk
 
-**Loop**: The add-on that starts the facility's last recipe again whenever its inputs are in
-storage. _Avoid_: repeat, auto-craft
+**Loop**: The add-on that starts the facility's looped recipe again whenever its inputs are in
+storage and a slot is free. From rules version 4 it has its own on/off, and the player picks the
+recipe it loops; before that, it loops the last recipe and is always on. _Avoid_: repeat, auto-craft
 
-**Collector**: The add-on that moves finished goods from a facility, or products from a pen, into
-storage. _Avoid_: auto-collect, conveyor
+**Auto Collect**: The add-on that moves finished goods from a facility, or products from a pen, into
+storage, with its own on/off from rules version 4. Its id in content and the state stays
+`collector`. _Avoid_: Collector, conveyor
 
 **Silo**: The farm's storage for crops, with a capacity. _Avoid_: granary, storage (for one store)
 
