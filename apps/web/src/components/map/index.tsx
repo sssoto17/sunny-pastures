@@ -139,7 +139,7 @@ export function FarmMap({
 		setCamera((camera) => {
 			const visible = readVisible(container.current, inset.current);
 			const next = clampView(update(camera.view), visible, world);
-			return { view: next, bleed: findBleed(next, visible) };
+			return { view: next, bleed: findBleed(next, visible, world) };
 		});
 	}, []);
 	const gestures = useGestures(container, setView);

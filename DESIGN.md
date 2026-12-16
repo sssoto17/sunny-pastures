@@ -590,8 +590,9 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
   white at 20% crossing over `ground`. The map never shows it.
 - **Field (#950):** the map is a field of grass that runs past the screen: the `grassTile` sprite
-  repeated as a background over the lots and a 3-tile margin around them, on a 128 × 74 grid. The
-  camera is clamped to it, so its edge never shows.
+  repeated as a background, on a 128 × 74 grid. The camera keeps to the lots and a margin of a tile
+  and a half around them, zooms out until they all fit (a phone stops at 0.6×, before that), and the
+  grass fills the rest of the screen, so its edge never shows (#1040).
 - **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
   a neutral Badge with a coin and the price where the cue stands.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when

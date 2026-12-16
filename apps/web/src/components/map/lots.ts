@@ -37,10 +37,11 @@ export interface Lot extends LotFootprint {
 }
 
 /**
- * The 6 starting plots together in two rows of three; the two pens in a row beside them; the feed
- * mill, the bakery and the dairy in a row in front of the pens, and the barn and the order stall
- * in front of the plots (the current content,
- * `currentContent`). Footprints per #950, decision 10; none overlap (lots.test.ts).
+ * Laid out by the admin with the real art on screen (#1040): the six starting plots scattered in the
+ * middle, the barn and the bakery behind them, the feed mill and the order stall to the left, and
+ * the pens and the dairy to the right and in front (the current content, `currentContent`). The
+ * barn's art clears the order stall and the feed mill clears every plot. Footprints per #950,
+ * decision 10; none overlap (lots.test.ts).
  */
 export const lots = [
 	{
@@ -48,8 +49,8 @@ export const lots = [
 		index: 0,
 		label: nameLot("plot", 0),
 		sprite: "plotEmpty",
-		col: 0,
-		row: 0,
+		col: 3,
+		row: 1,
 		footprint: 1,
 	},
 	{
@@ -57,8 +58,8 @@ export const lots = [
 		index: 1,
 		label: nameLot("plot", 1),
 		sprite: "plotEmpty",
-		col: 1,
-		row: 0,
+		col: 4,
+		row: 1,
 		footprint: 1,
 	},
 	{
@@ -66,8 +67,8 @@ export const lots = [
 		index: 2,
 		label: nameLot("plot", 2),
 		sprite: "plotEmpty",
-		col: 2,
-		row: 0,
+		col: 6,
+		row: 1,
 		footprint: 1,
 	},
 	{
@@ -75,8 +76,8 @@ export const lots = [
 		index: 3,
 		label: nameLot("plot", 3),
 		sprite: "plotEmpty",
-		col: 0,
-		row: 1,
+		col: 2,
+		row: 2,
 		footprint: 1,
 	},
 	{
@@ -84,8 +85,8 @@ export const lots = [
 		index: 4,
 		label: nameLot("plot", 4),
 		sprite: "plotEmpty",
-		col: 1,
-		row: 1,
+		col: 4,
+		row: 3,
 		footprint: 1,
 	},
 	{
@@ -93,8 +94,8 @@ export const lots = [
 		index: 5,
 		label: nameLot("plot", 5),
 		sprite: "plotEmpty",
-		col: 2,
-		row: 1,
+		col: 5,
+		row: 3,
 		footprint: 1,
 	},
 	{
@@ -102,8 +103,8 @@ export const lots = [
 		index: 0,
 		label: nameLot("pen", 0),
 		sprite: "chickenPen",
-		col: 4,
-		row: 0,
+		col: 5,
+		row: 5,
 		footprint: 2,
 	},
 	{
@@ -111,8 +112,8 @@ export const lots = [
 		index: 0,
 		label: nameLot("facility", 0),
 		sprite: "feedMill",
-		col: 4,
-		row: 3,
+		col: -1,
+		row: 4,
 		footprint: 1,
 	},
 	{
@@ -120,8 +121,8 @@ export const lots = [
 		index: 1,
 		label: nameLot("facility", 1),
 		sprite: "bakery",
-		col: 5,
-		row: 3,
+		col: 3,
+		row: -1,
 		footprint: 2,
 	},
 	{
@@ -130,7 +131,7 @@ export const lots = [
 		label: nameLot("pen", 1),
 		sprite: "cowPen",
 		col: 7,
-		row: 0,
+		row: -2,
 		footprint: 2,
 	},
 	{
@@ -138,18 +139,18 @@ export const lots = [
 		index: 2,
 		label: nameLot("facility", 2),
 		sprite: "dairy",
-		col: 7,
+		col: 9,
 		row: 3,
 		footprint: 2,
 	},
-	{ kind: "barn", index: 0, label: "Barn", sprite: "barnBuilding", col: 0, row: 3, footprint: 2 },
+	{ kind: "barn", index: 0, label: "Barn", sprite: "barnBuilding", col: 0, row: 1, footprint: 2 },
 	{
 		kind: "orderStall",
 		index: 0,
 		label: "Order stall",
 		sprite: "orderStall",
-		col: 2,
-		row: 3,
+		col: 1,
+		row: 6,
 		footprint: 1,
 	},
 ] as const satisfies readonly Lot[];
@@ -196,7 +197,7 @@ const startingKinds: ReadonlySet<LotKind> = new Set(["plot", "barn", "orderStall
 const artHeadroom = tileSize.width / 2;
 
 /** The box around every footprint in `boxes`. */
-function findBounds(boxes: readonly Rect[]): Rect {
+export function findBounds(boxes: readonly Rect[]): Rect {
 	const left = Math.min(...boxes.map((b) => b.x));
 	const top = Math.min(...boxes.map((b) => b.y));
 	return {

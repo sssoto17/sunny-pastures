@@ -35,14 +35,19 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   alternatives. Amended 7 Dec (#950): the world is bounded, the lots' footprints plus a 3-tile grass
   margin, and the camera is clamped to it: the smallest scale fills the part of the screen the HUD
   leaves visible with the world, and the pan keeps that part inside it, so the field's edge never
-  shows except behind the HUD, and a lot at the edge can still be brought out from under it. The
-  grid is 128 × 74 px, a 1.73:1 diamond, because that is the art pack's 768 × 444 grass tile at 1/6,
-  so the ground and the sprites line up with no resampling of the tile's shape. Pattern: a clamped
-  camera, one constraint (`clampView`) applied to every next view in the one setter the gestures,
-  keys, buttons and resizes share, and a ground drawn as one repeating CSS background rather than a
-  node per tile. Rejected: an unbounded field with the camera free (the art has no edge to show, and
-  the player could pan into nothing), and keeping the drawn slab on the tablecloth (it shows the
-  world's edge).
+  shows except behind the HUD, and a lot at the edge can still be brought out from under it. Amended
+  16 Dec (#1040): the world is the box around the footprints as drawn plus a tile and a half of
+  grass, since the rectangle around the 3-tile range left its corners empty; the smallest scale is
+  the one at which the whole world fits the visible part, or 0.6 where that is larger, as on a phone
+  held upright; a side with room to spare centres the world, and the ground is drawn past it, so the
+  field's edge still never shows. The grid is 128 × 74 px, a 1.73:1 diamond, because that is the art
+  pack's 768 × 444 grass tile at 1/6, so the ground and the sprites line up with no resampling of
+  the tile's shape. Pattern: a clamped camera, one constraint (`clampView`) applied to every next
+  view in the one setter the gestures, keys, buttons and resizes share, and a ground drawn as one
+  repeating CSS background rather than a node per tile. Rejected: an unbounded field with the camera
+  free (the art has no edge to show, and the player could pan into nothing), and keeping the drawn
+  slab on the tablecloth (it shows the world's edge), and, since #1040, a smallest scale at which
+  the world fills the visible part (a wide screen could not zoom out to the whole farm).
 - **Interaction:** tap a lot for a status popover; its button opens a dialog for actions. Finished
   goods wait beside the building that made them and are collected with a tap. Plots act on the tap
   itself (#1091, admin 14 Dec 2026): an empty plot's tap opens a strip of crop bubbles, and a tap on
