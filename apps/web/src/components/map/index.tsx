@@ -119,7 +119,7 @@ interface Camera {
 
 const initialCamera: Camera = { view: { x: 0, y: 0, scale: 1 }, bleed: 0 };
 
-const noInset: HudInset = { top: 0, left: 0 };
+const noInset: HudInset = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export function FarmMap({
 	level,
@@ -142,7 +142,8 @@ export function FarmMap({
 		setCamera((camera) => {
 			const visible = readVisible(container.current, inset.current);
 			const next = clampView(update(camera.view), visible, world);
-			return { view: next, bleed: findBleed(next, visible, world) };
+			const size = readSize(container.current);
+			return { view: next, bleed: findBleed(next, visible, world, size) };
 		});
 	}, []);
 	const gestures = useGestures(container, setView);
@@ -258,36 +259,35 @@ export function FarmMap({
 				))}
 				<Scenery layer="props" />
 			</div>
-			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar. */}
-			<Tray>
-				<IconButton
-					label="Zoom in"
-					onPress={() => {
-						handleZoom(zoomStep);
-					}}
-				>
-					<ZoomIn aria-hidden />
-				</IconButton>
-				<IconButton
-					label="Zoom out"
-					onPress={() => {
-						handleZoom(1 / zoomStep);
-					}}
-				>
-					<ZoomOut aria-hidden />
-				</IconButton>
-				<IconButton label="Recentre" onPress={handleRecentre}>
-					<LocateFixed aria-hidden />
-				</IconButton>
-			</Tray>
+			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
+			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). */}
+			<div className="phone:hidden">
+				<Tray>
+					<IconButton
+						label="Zoom in"
+						onPress={() => {
+							handleZoom(zoomStep);
+						}}
+					>
+						<ZoomIn aria-hidden />
+					</IconButton>
+					<IconButton
+						label="Zoom out"
+						onPress={() => {
+							handleZoom(1 / zoomStep);
+						}}
+					>
+						<ZoomOut aria-hidden />
+					</IconButton>
+					<IconButton label="Recentre" onPress={handleRecentre}>
+						<LocateFixed aria-hidden />
+					</IconButton>
+				</Tray>
+			</div>
 		</div>
 	);
 }
 
-/**
- * The part of the map the HUD leaves visible: the container less the inset the HUD publishes from
- * its measured box (#612, #1017).
- */
 /**
  * Whether the last input was a key, not a pointer. A tap's popover hands focus back to its plot as
  * it closes, which a browser may count as focus-visible, so the map asks this before it pans to a
@@ -322,11 +322,27 @@ function findScreenMiddle(element: Element, container: HTMLElement | null): Poin
 	return { x: box.left + box.width / 2 - origin.left, y: box.top + box.height / 2 - origin.top };
 }
 
+/**
+ * The part of the map the HUD leaves visible: the container less the inset the HUD publishes on
+ * each side (#612, #1017, #1177).
+ */
 function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
-	if (element === null) return { left: 0, top: 0, right: 0, bottom: 0 };
+	const { width, height } = readSize(element);
+	return {
+		left: inset.left,
+		top: inset.top,
+		right: Math.max(inset.left, width - inset.right),
+		bottom: Math.max(inset.top, height - inset.bottom),
+	};
+}
 
-	const rect = element.getBoundingClientRect();
-	return { left: inset.left, top: inset.top, right: rect.width, bottom: rect.height };
+/** The container's size on screen, or none before it is laid out. */
+function readSize(element: HTMLElement | null): {
+	readonly width: number;
+	readonly height: number;
+} {
+	const rect = element?.getBoundingClientRect();
+	return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
 }
 
 /** Keyboard focus only: a tap already sees the lot, and panning would pull it from its popover. */

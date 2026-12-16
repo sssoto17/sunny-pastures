@@ -106,6 +106,22 @@
 	--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
+/* LAYOUT (#1177; #1132's Resolution). A phone is a touch-first screen that is small in either
+   direction: under 700 px wide, or under 500 px tall on its side, the prototype's frames. It gets
+   the corner rail and no map buttons; a tablet and a narrow desktop window keep the desktop layout,
+   so every screen keeps a way to zoom. `phone-side` is a phone on its side. */
+@custom-variant phone {
+	@media (pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 499px) {
+		@slot;
+	}
+}
+
+@custom-variant phone-side {
+	@media (pointer: coarse) and (max-height: 499px) {
+		@slot;
+	}
+}
+
 /* The loops start only when the player hasn't asked for reduced motion, so under `reduce` they
    never run and the element rests in its static state (#610). */
 @utility animate-cue {

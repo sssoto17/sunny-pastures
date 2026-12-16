@@ -69,7 +69,13 @@ async function changeFarm(store: FarmStoreApi, change: Partial<FarmState>) {
 /** Shows the HUD's inset the layout context holds, as the map reads it. */
 function ShowInset() {
 	const inset = useHudInset();
-	return <p>{inset === null ? "no inset" : `inset ${String(inset.top)} ${String(inset.left)}`}</p>;
+	return (
+		<p>
+			{inset === null
+				? "no inset"
+				: `inset ${[inset.top, inset.right, inset.bottom, inset.left].join(" ")}`}
+		</p>
+	);
 }
 
 /** Renders the HUD on a new farm under the layout context `Game` provides, beside its reader. */
@@ -84,9 +90,14 @@ async function renderHudWithLayout() {
 }
 
 /** Gives the HUD's measured box `box`, as a laid-out page has; jsdom lays out nothing. */
-function layOutHud(box: { width: number; right: number; bottom: number }) {
+function layOutHud(box: { top: number; right: number; bottom: number; left: number }) {
 	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-		DOMRect.fromRect({ x: box.right - box.width, width: box.width, height: box.bottom }),
+		DOMRect.fromRect({
+			x: box.left,
+			y: box.top,
+			width: window.innerWidth - box.left - box.right,
+			height: window.innerHeight - box.top - box.bottom,
+		}),
 	);
 }
 
@@ -101,24 +112,24 @@ describe("Hud", () => {
 		expect(screen.queryByRole("region", { name: "Farm status" })).toBeNull();
 	});
 
-	it("publishes a strip's box as an inset from the top, to the layout context only (#612, #1017)", async () => {
-		layOutHud({ width: window.innerWidth, right: window.innerWidth, bottom: 120.4 });
+	it("publishes how far in the map's box starts from each edge, to the layout context only (#1177)", async () => {
+		layOutHud({ top: 84, right: 0, bottom: 88, left: 0 });
 		await renderHudWithLayout();
 
-		expect(screen.getByText("inset 121 0")).toBeTruthy();
+		expect(screen.getByText("inset 84 0 88 0")).toBeTruthy();
 		expect(document.documentElement.getAttribute("style")).toBeNull();
 	});
 
-	it("publishes a corner card's box as an inset from the left, again when the window resizes", async () => {
-		layOutHud({ width: window.innerWidth, right: window.innerWidth, bottom: 96 });
+	it("publishes the box again when the window resizes, as a phone turns on its side", async () => {
+		layOutHud({ top: 84, right: 0, bottom: 88, left: 0 });
 		await renderHudWithLayout();
 
-		layOutHud({ width: 300, right: 320.2, bottom: 600 });
+		layOutHud({ top: 75.6, right: 76, bottom: 0, left: 0 });
 		act(() => {
 			window.dispatchEvent(new Event("resize"));
 		});
 
-		expect(screen.getByText("inset 0 321")).toBeTruthy();
+		expect(screen.getByText("inset 76 76 0 0")).toBeTruthy();
 	});
 
 	it("tells the player the farm is saved in this browser only (MUST-09.3)", async () => {

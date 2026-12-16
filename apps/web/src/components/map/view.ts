@@ -153,17 +153,30 @@ export function clampView(view: View, visible: Visible, world: Rect): View {
 
 /**
  * How far past the world's edge the container shows at a clamped view, in content px at its scale:
- * behind the HUD, the top or left inset (#1038), and beside a world smaller than the visible part,
- * half of what is left over (#1040). The ground is drawn this much wider, so no edge shows.
+ * behind the HUD, on whichever side it covers (#1038, #1177), and beside a world smaller than the
+ * visible part, half of what is left over (#1040). The ground is drawn this much wider, so no edge
+ * shows. `size` is the container's; left out, the visible part reaches its right and bottom edges.
  */
-export function findBleed(view: View, visible: Visible, world: Rect): number {
+export function findBleed(
+	view: View,
+	visible: Visible,
+	world: Rect,
+	size: { readonly width: number; readonly height: number } = {
+		width: visible.right,
+		height: visible.bottom,
+	},
+): number {
 	const spare = {
-		x: (visible.right - visible.left - world.width * view.scale) / 2,
-		y: (visible.bottom - visible.top - world.height * view.scale) / 2,
+		x: Math.max(0, (visible.right - visible.left - world.width * view.scale) / 2),
+		y: Math.max(0, (visible.bottom - visible.top - world.height * view.scale) / 2),
 	};
-	const left = visible.left + Math.max(0, spare.x);
-	const top = visible.top + Math.max(0, spare.y);
-	return Math.max(0, left, top) / view.scale;
+	const sides = [
+		visible.left + spare.x,
+		visible.top + spare.y,
+		size.width - visible.right + spare.x,
+		size.height - visible.bottom + spare.y,
+	];
+	return Math.max(0, ...sides) / view.scale;
 }
 
 /** The content point under `point`, a point in the container's px: undoes the pan and the zoom. */

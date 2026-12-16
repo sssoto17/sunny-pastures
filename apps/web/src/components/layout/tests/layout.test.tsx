@@ -10,7 +10,9 @@ let renders = 0;
 function ShowInset() {
 	const inset = useHudInset();
 	renders += 1;
-	return <p>{inset === null ? "none" : `${String(inset.top)} ${String(inset.left)}`}</p>;
+	return (
+		<p>{inset === null ? "none" : [inset.top, inset.right, inset.bottom, inset.left].join(" ")}</p>
+	);
 }
 
 function showLayout(inset: HudInset | null) {
@@ -30,20 +32,20 @@ describe("the layout context", () => {
 	});
 
 	it("gives every reader the inset the HUD last published", () => {
-		const { rerender } = render(showLayout({ top: 120, left: 0 }));
-		expect(screen.getByText("120 0")).toBeDefined();
+		const { rerender } = render(showLayout({ top: 84, right: 0, bottom: 88, left: 0 }));
+		expect(screen.getByText("84 0 88 0")).toBeDefined();
 
-		rerender(showLayout({ top: 0, left: 340 }));
-		expect(screen.getByText("0 340")).toBeDefined();
+		rerender(showLayout({ top: 76, right: 76, bottom: 0, left: 0 }));
+		expect(screen.getByText("76 76 0 0")).toBeDefined();
 	});
 
 	it("re-renders no reader when the HUD publishes the same box again", () => {
-		const { rerender } = render(showLayout({ top: 80, left: 0 }));
+		const { rerender } = render(showLayout({ top: 80, right: 76, bottom: 0, left: 0 }));
 		const before = renders;
 
-		rerender(showLayout({ top: 80, left: 0 }));
+		rerender(showLayout({ top: 80, right: 76, bottom: 0, left: 0 }));
 
-		expect(screen.getByText("80 0")).toBeDefined();
+		expect(screen.getByText("80 76 0 0")).toBeDefined();
 		// One render from the rerender itself, none from the publish.
 		expect(renders).toBe(before + 1);
 	});
