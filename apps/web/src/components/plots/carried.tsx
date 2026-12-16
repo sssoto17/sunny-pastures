@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 
 import type { FarmState } from "@sunny-pastures/sim";
 
+import type { SpriteId } from "@/client/sprites";
 import { CarriedGood, ToolCursor } from "@/components/ui";
 
 import type { SweepPointer } from "./sweep";
@@ -23,8 +24,8 @@ import { useHarvestTool } from "./tool";
  */
 export interface Carry {
 	readonly start: (good: string, at: SweepPointer) => void;
-	/** The pointer came over a ripe plot: the harvest tool shows, pulsing. */
-	readonly holdTool: (at: SweepPointer) => void;
+	/** The pointer is over a ripe plot: the harvest tool shows, pulsing, `size` px wide. */
+	readonly holdTool: (at: SweepPointer, size: number) => void;
 	/** A press began with the tool showing: it stops pulsing. */
 	readonly grip: () => void;
 	readonly move: (at: SweepPointer) => void;
@@ -42,7 +43,8 @@ type Held =
 	  }
 	| {
 			readonly kind: "tool";
-			readonly id: string;
+			readonly id: SpriteId;
+			readonly size: number;
 			readonly isTouch: false;
 			readonly isPulsing: boolean;
 	  };
@@ -94,9 +96,9 @@ export function useCarry(
 				at.current = point;
 				setHeld({ kind: "good", id: good, isTouch: point.isTouch, isRefused: false });
 			},
-			holdTool: (point) => {
+			holdTool: (point, size) => {
 				at.current = point;
-				setHeld({ kind: "tool", id: harvestTool, isTouch: false, isPulsing: true });
+				setHeld({ kind: "tool", id: harvestTool, size, isTouch: false, isPulsing: true });
 			},
 			grip: () => {
 				setHeld((current) =>
@@ -134,7 +136,7 @@ export function useCarry(
 				{held.kind === "good" ? (
 					<CarriedGood id={held.id} isRefused={held.isRefused} />
 				) : (
-					<ToolCursor id={held.id} isPulsing={held.isPulsing} />
+					<ToolCursor id={held.id} size={held.size} isPulsing={held.isPulsing} />
 				)}
 			</span>,
 			document.body,

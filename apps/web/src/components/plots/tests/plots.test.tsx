@@ -619,6 +619,17 @@ describe("the harvest cursor (#1174)", () => {
 		expect(readTool()).toBeNull();
 	});
 
+	it("is as wide as the plot on the screen, also after the map zooms under it", async () => {
+		await renderFarm(farmWith(withRipe(1)));
+		const tile = plotTile(1);
+		const widths = [128, 192];
+		for (const width of widths) {
+			tile.getBoundingClientRect = () => new DOMRect(0, 0, width, 74);
+			hover(tile, width);
+			expect(readCarried()?.querySelector("img")?.style.width).toBe(`${String(width)}px`);
+		}
+	});
+
 	it("holds still from the press, follows the drag past plots that aren't ripe, and goes on release", async () => {
 		await renderFarm(farmWith(withRipe(1, 2)));
 		hover(plotTile(1));

@@ -411,15 +411,15 @@ describe("CarriedGood", () => {
 });
 
 describe("ToolCursor", () => {
-	it("shows the tool at a carried good's size, and pulses with the attention cue only while asked to", () => {
-		const { container, rerender } = render(<ToolCursor id="shovel" isPulsing />);
+	it("shows the tool at the size it is given, and pulses for every player only while asked to", () => {
+		const { container, rerender } = render(<ToolCursor id="shovel" size={128} isPulsing />);
 		const tool = container.firstElementChild;
 
 		expect(tool?.querySelector("img")?.getAttribute("src")).toMatch(/props\/shovel/);
-		expect(tool?.querySelector("img")?.className).toContain("size-10");
-		// `animate-cue` rests under reduced motion (globals.css).
-		expect(tool?.className).toContain("animate-cue");
-		rerender(<ToolCursor id="shovel" isPulsing={false} />);
-		expect(tool?.className).not.toContain("animate-cue");
+		expect(tool?.querySelector("img")?.style.width).toBe("128px");
+		// The map's own motion, so no `motion-safe:` (DESIGN.md, The Still Stall Rule).
+		expect(tool?.className).toMatch(/(^| )animate-\[cue-pulse/);
+		rerender(<ToolCursor id="shovel" size={128} isPulsing={false} />);
+		expect(tool?.className).not.toContain("animate-");
 	});
 });
