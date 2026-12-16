@@ -511,19 +511,23 @@ grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its c
 30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160
 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for
 every player (a jump is harder to follow, #1055). A building's desktop hover stands it with its disc
-on the badge.
+on the badge, its queue under the name: each slot's disc and its word, so the card is as tall as the
+head, the discs and their words (#1203).
 
 ### SlotDisc
 
-One slot of a facility's queue in its hover (#1144): a 48 px disc. The running job is ringed by its
-progress as the RingBadge is; a job waiting behind it sits faded in a linen well; a done job stands
-raised on the raised shadow; a free slot is a dashed muted well with a "+" (20 px), a button that
-turns accent on hover and opens the facility's panel. Its name says the slot in words ("Bread,
-running, 2 min left", "Free slot: add a recipe"). A long press on a phone shows the hover's head
-alone, centred below the building. In the panel's queue, on a phone only, a word stands under each
-disc in 11 px bold: "Add" under a free slot's "+", the time left under the running job in ink,
-"Next" under a waiting one, and a green check with "Ready" under a done one (the prototype, admin 14
-Dec 2026).
+One slot of a facility's queue, in its hover and its panel (#1144): a 48 px disc with a word under
+it in 11 px bold. The running job is a plain disc on the oatmeal inset with a slim bar under it, 40
+by 5 px, hedge green on an oatmeal track, that moves as the job does, and the time left under that
+in ink; only the head's disc above it is ringed, so the job isn't shown twice (#1203). A job waiting
+behind it sits faded on the inset with "Next" in muted; a done job stands raised on the raised
+shadow with a green check and "Ready"; a free slot is a dashed well with a "+" (20 px) and "Add", a
+button whose edge and "+" turn accent on hover and which opens the facility's panel. Its dashed edge
+stays `muted` where the prototype has `edge`, since `edge` is never a component's only boundary
+(#1203). Its name says the slot in words ("Bread, running, 2 min left", "Free slot: add a recipe"),
+so the word and the bar are hidden from assistive tech. In the hover the slots stand 12 px apart,
+the first disc under the name; in the panel, 10 px. A long press on a phone shows the hover's head
+alone, centred below the building.
 
 ### LoopPill
 
