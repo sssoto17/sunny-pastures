@@ -502,8 +502,12 @@ resting under reduced motion). Decoration: the building's name and its hover say
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
 RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It grows out of its disc, a circle opening to the whole card in 260 ms, for every player (a
-jump is harder to follow, #1055). A building's desktop hover stands it with its disc on the badge.
+name. It grows out of its disc as the prototype's does (#1173): a box rounded 26 px round the disc
+grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from
+30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160
+ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for
+every player (a jump is harder to follow, #1055). A building's desktop hover stands it with its disc
+on the badge.
 
 ### SlotDisc
 
