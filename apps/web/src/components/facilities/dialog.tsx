@@ -1,6 +1,6 @@
 "use client";
 
-import { currentContent, type Action } from "@sunny-pastures/sim";
+import { currentContent, type Action, type Refusal } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import { isSpriteId, Sprite } from "@/client/sprites";
@@ -21,6 +21,10 @@ export interface FacilityDialogProps {
 	readonly label: string;
 	readonly isOpen: boolean;
 	readonly onOpenChange: (isOpen: boolean) => void;
+	/** A recipe started: the lot shows "+1 queued" by the building. */
+	readonly onQueued: (good: string) => void;
+	/** A press the sim refused: the lot shows why beside the building, so the panel stays put. */
+	readonly onRefused: (refusal: Refusal) => void;
 }
 
 /**
@@ -33,25 +37,30 @@ export interface FacilityDialogProps {
  * re-deriving the tier, add-on, queue and storage checks here, which would drift from the sim; tabs
  * for recipes, add-ons and upgrade (#1055), which hid two of the three.
  */
-export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityDialogProps) {
-	const facility = useFarm(selectFacility(index));
-	const id = currentContent.facilities[index]?.id ?? "";
+export function FacilityDialog({ isOpen, onOpenChange, ...body }: FacilityDialogProps) {
+	const facility = useFarm(selectFacility(body.index));
+	const id = currentContent.facilities[body.index]?.id ?? "";
 	return (
 		<Dialog
-			title={label}
+			title={body.label}
 			placement="dock"
 			{...(isSpriteId(id) ? { picture: <Sprite id={id} alt="" /> } : {})}
-			{...(facility === null ? {} : { subtitle: findPanelLine(index, facility.tier) })}
+			{...(facility === null ? {} : { subtitle: findPanelLine(body.index, facility.tier) })}
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}
 		>
-			<FacilityBody index={index} label={label} />
+			<FacilityBody {...body} />
 		</Dialog>
 	);
 }
 
 /** Mounted only while the dialog is open. */
-function FacilityBody({ index, label }: Pick<FacilityDialogProps, "index" | "label">) {
+function FacilityBody({
+	index,
+	label,
+	onQueued,
+	onRefused,
+}: Omit<FacilityDialogProps, "isOpen" | "onOpenChange">) {
 	const facility = useFarm(selectFacility(index));
 	const { farm, now, isReconnecting, act } = useFarmPlay();
 	const storage = useFarm(selectStorage);
@@ -92,7 +101,15 @@ function FacilityBody({ index, label }: Pick<FacilityDialogProps, "index" | "lab
 							isLooped={card.isLooped}
 							isDisabled={isReconnecting}
 							onStart={() => {
+								const tried = checkAction(farm, card.action);
+								if (!tried.ok) {
+									onRefused(tried.refusal);
+									return false;
+								}
+
 								handleAct(card.action);
+								onQueued(card.good);
+								return true;
 							}}
 						/>
 					</li>

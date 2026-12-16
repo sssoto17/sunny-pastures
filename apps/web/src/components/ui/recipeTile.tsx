@@ -37,7 +37,11 @@ export interface RecipeTileProps {
 	readonly isLooped?: boolean;
 	/** Off while the farm can't send (reconnecting). @default false */
 	readonly isDisabled?: boolean;
-	readonly onStart: () => void;
+	/**
+	 * A press on an open or a short card: its owner starts it, or says why not beside the building.
+	 * Returns whether it started; a refused press shakes the card (#1144).
+	 */
+	readonly onStart: () => boolean;
 }
 
 /**
@@ -45,8 +49,9 @@ export interface RecipeTileProps {
  * admin 14 Dec 2026): an oatmeal card, as tall as its row, with the job's time and a clock in its
  * top left, the good, its name on up to two lines, and the inputs as "have/need" inside the card. A
  * locked card fades and reads "Tier 2" or "Level 5" after a lock in the inputs' place; a card that
- * can't start greys its picture. A press on either shows why in a tooltip instead of starting
- * (`aria-disabled`, so it stays focusable). The inputs also follow as a list for assistive tech,
+ * can't start greys its picture. Both say why in a tooltip on hover or focus, and stay focusable
+ * (`aria-disabled`). A press on a locked one opens the tooltip; a press on a short one is its
+ * owner's to refuse, beside the building, and the card shakes (#1055). The inputs also follow as a list for assistive tech,
  * since a button holds no list. Pattern: a presentational atom over React Aria's Button and the
  * Tooltip atom; the rules are its owner's dry run (MUST-12).
  */
@@ -64,16 +69,19 @@ export function RecipeTile({
 	onStart,
 }: RecipeTileProps) {
 	const [isTipOpen, setIsTipOpen] = useState(false);
-	const styles = recipeTile({ state });
-	const isOff = state !== "open";
+	const [isShaking, setIsShaking] = useState(false);
+	const styles = recipeTile({ state, isShaking });
 	const button = (
 		<AriaButton
 			aria-label={label}
-			aria-disabled={isOff}
+			aria-disabled={state !== "open"}
 			isDisabled={isDisabled}
 			onPress={() => {
-				if (isOff) setIsTipOpen(true);
-				else onStart();
+				if (state === "locked") setIsTipOpen(true);
+				else if (!onStart()) setIsShaking(true);
+			}}
+			onAnimationEnd={() => {
+				setIsShaking(false);
 			}}
 			className={styles.tile()}
 		>
@@ -147,6 +155,10 @@ const recipeTile = tv({
 			open: { tile: "cursor-pointer" },
 			locked: { tile: "cursor-help opacity-50" },
 			short: { tile: "cursor-pointer", picture: "opacity-55 grayscale" },
+		},
+		isShaking: {
+			true: { tile: "animate-[token-shake_var(--duration-slow)_var(--ease-in-out)]" },
+			false: {},
 		},
 	},
 });

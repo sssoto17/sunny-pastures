@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { currentContent, type Content, type Refusal } from "@sunny-pastures/sim";
 
-import { phraseRefusal } from "../index";
+import { phraseRefusal, shortenRefusal } from "../index";
 
 // One short line at 390 px (#1052): a dialog there leaves 390 - 2 * 16 (overlay) - 2 * 24 (padding)
 // = 310 px of text, and Nunito at `text-sm` (14 px) averages under 7 px a character.
@@ -98,5 +98,13 @@ describe("phraseRefusal", () => {
 		);
 		expect(phraseRefusal({ kind: "locked", level: 3 })).toBe("Unlocks at Level 3.");
 		expect(phraseRefusal({ kind: "order", what: "tier", next: 2 })).toBe("Buy tier 2 first.");
+	});
+});
+
+describe("shortenRefusal", () => {
+	it("says a full queue or a short good in a plate's few words, and anything else as can't start", () => {
+		expect(shortenRefusal({ kind: "full", what: "queue" })).toBe("Full!");
+		expect(shortenRefusal({ kind: "goods", good: "egg", short: 1 })).toBe("No eggs!");
+		expect(shortenRefusal({ kind: "coins", short: 1 })).toBe("Can't start!");
 	});
 });
