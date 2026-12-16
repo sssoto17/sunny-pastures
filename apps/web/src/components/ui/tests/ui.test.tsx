@@ -215,7 +215,7 @@ describe("SlotDisc", () => {
 			<>
 				<SlotDisc label="Bread, waiting" state="waiting" caption="Next" />
 				<SlotDisc label="Bread, done" state="done" caption="Ready" />
-				<SlotDisc label="Free slot" state="free" caption="Add" onAdd={() => undefined} />
+				<SlotDisc label="Free slot" state="free" caption="Add" onAdd={vi.fn()} />
 			</>,
 		);
 
