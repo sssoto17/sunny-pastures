@@ -9,6 +9,7 @@ import type { OpenState } from "@/components/ui";
 
 import { CoinMeter, PlayerPanel } from "./meters";
 import { useRefusalToasts } from "./refusals";
+import { SaveNote } from "./saveNote";
 import { StorageButton, type Landed } from "./storage";
 
 export type { Landed } from "./storage";
@@ -18,7 +19,7 @@ export type { Landed } from "./storage";
  * storage, each read from the store through its selector so the clock tick redraws only what
  * changed. It also shows each refusal as a toast. It is the player's own board over the map
  * (#612), in pieces at the screen's corners (#1177): the player's top left, the coins top right,
- * and the order board and Storage buttons in the bottom corner (#911). Its z-index is under the
+ * and the ⓘ for the save note, the order board and Storage buttons in the bottom corner (#911). Its z-index is under the
  * dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
@@ -57,12 +58,6 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 					<div className="pointer-events-auto flex min-w-0">
 						<PlayerPanel name={name} progress={progress} />
 					</div>
-					{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
-					    (SHOULD-04) exists, so this names only what is true now. */}
-					<p className="pointer-events-auto rounded-md border border-transparent bg-card/90 px-3 py-1.5 text-xs text-muted shadow-flat forced-colors:border-[CanvasText]">
-						Your farm is saved in this browser only, so clearing its data or using another browser
-						starts a new farm.
-					</p>
 					{/* A notice, under the player's own pieces; empty:hidden drops it while there is nothing. */}
 					<div className="pointer-events-auto empty:hidden">{notice}</div>
 				</div>
@@ -71,6 +66,7 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 				</div>
 			</div>
 			<div className={cornerClass}>
+				<SaveNote />
 				{actions}
 				<StorageButton
 					storage={storage}

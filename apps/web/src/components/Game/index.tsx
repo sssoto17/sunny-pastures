@@ -22,11 +22,11 @@ import { PlotField } from "../plots";
 /** The loading and error states sit in the middle of the tablecloth, before the field is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
 /**
- * The reconnecting notice: a card in the bottom-left corner, level with the map controls' tray in
- * the other (map/index.tsx), so it covers neither the HUD's coins at 360 px nor the toasts.
+ * The reconnecting notice: a card under the player panel, where the HUD's notices stand (#1177,
+ * admin 16 Dec 2026), 8 px under its 60 px row, so it covers neither the coins nor the map buttons.
  */
 const reconnectingClass =
-	"fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-60 rounded-full border border-transparent bg-card px-4 py-2 font-bold text-ink shadow-raised forced-colors:border-[CanvasText]";
+	"fixed top-[calc(max(1rem,env(safe-area-inset-top))+4.25rem)] left-[max(1rem,env(safe-area-inset-left))] z-60 rounded-full border border-transparent bg-card px-4 py-2 font-bold text-ink shadow-raised forced-colors:border-[CanvasText] phone:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)] phone:left-[max(0.75rem,env(safe-area-inset-left))]";
 
 /**
  * The game's client root (ADR-0010): it owns loading the farm through `src/client/` and shows the

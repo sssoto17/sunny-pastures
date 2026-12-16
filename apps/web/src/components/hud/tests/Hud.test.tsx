@@ -132,16 +132,40 @@ describe("Hud", () => {
 		expect(screen.getByText("inset 76 76 0 0")).toBeTruthy();
 	});
 
-	it("tells the player the farm is saved in this browser only (MUST-09.3)", async () => {
+	it("tells the player the farm is saved in this browser only, once by itself, then behind ⓘ (MUST-09.3)", async () => {
+		const user = userEvent.setup();
+		localStorage.clear();
 		const store = await loadStore();
-		renderWithStore(<Hud />, store);
+		const { unmount } = renderWithStore(<Hud />, store);
 
-		const hud = screen.getByRole("region", { name: "Farm status" });
-		expect(
-			within(hud).getByText(
-				"Your farm is saved in this browser only, so clearing its data or using another browser starts a new farm.",
-			),
-		).toBeTruthy();
+		const note = screen.getByRole("group", { name: "Where your farm is saved" });
+		expect(note.textContent).toContain(
+			"Your farm is saved in this browser only, so clearing its data or using another browser starts a new farm.",
+		);
+		// The note that opened itself holds no focus, and Escape still closes it.
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("group", { name: "Where your farm is saved" })).toBeNull();
+
+		// The next visit: the note waits behind ⓘ, which shows it next in the tab order.
+		unmount();
+		renderWithStore(<Hud />, store);
+		expect(screen.queryByRole("group", { name: "Where your farm is saved" })).toBeNull();
+
+		const info = screen.getByRole("button", { name: "Where your farm is saved" });
+		await user.click(info);
+		expect(info.getAttribute("aria-expanded")).toBe("true");
+		await user.tab();
+		expect(document.activeElement?.getAttribute("aria-label")).toBe(
+			"Close Where your farm is saved",
+		);
+
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("group", { name: "Where your farm is saved" })).toBeNull();
+		expect(document.activeElement).toBe(info);
+
+		await user.click(info);
+		await user.click(screen.getByRole("button", { name: "Close Where your farm is saved" }));
+		expect(screen.queryByRole("group", { name: "Where your farm is saved" })).toBeNull();
 	});
 
 	it("shows the farm's coins and updates them when the store changes", async () => {
