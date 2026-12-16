@@ -16,6 +16,8 @@ export interface FacilityHoverProps {
 	readonly body?: "queue";
 	/** A free slot's "+": opens the panel. */
 	readonly onAdd?: () => void;
+	/** Shrinking back into the badge before it goes (#1173). @default false */
+	readonly isClosing?: boolean;
 	readonly onPointerEnter?: () => void;
 	readonly onPointerLeave?: () => void;
 }
@@ -29,7 +31,14 @@ export interface FacilityHoverProps {
  * `view.ts`; the looks are the `HoverCard`, `SlotDisc` and `LoopPill` atoms. A clock leaf, so only
  * it redraws each second (#1002, decision 3).
  */
-export function FacilityHover({ index, label, body, onAdd, ...handlers }: FacilityHoverProps) {
+export function FacilityHover({
+	index,
+	label,
+	body,
+	onAdd,
+	isClosing = false,
+	...handlers
+}: FacilityHoverProps) {
 	const facility = useFarm(selectFacility(index));
 	const now = useFarm((s) => s.now);
 	if (facility === null) return null;
@@ -43,6 +52,7 @@ export function FacilityHover({ index, label, body, onAdd, ...handlers }: Facili
 			title={label}
 			line={head.line}
 			disc={<RingBadge picture={<GoodPicture id={picture} size="xs" />} progress={head.progress} />}
+			isClosing={isClosing}
 			{...handlers}
 		>
 			{body === "queue" && (

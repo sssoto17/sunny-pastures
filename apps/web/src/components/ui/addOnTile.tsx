@@ -92,7 +92,7 @@ function AddOnSwitch({ name, icon, state, does, isDisabled = false, onSwitch }: 
 				</SwitchField>
 			}
 		>
-			{`${name} is ${isOn ? "on" : "off"}. ${does} Click to turn it ${isOn ? "off" : "on"}.`}
+			{`${name} is ${isOn ? "on" : "off"}. ${does} Press to turn it ${isOn ? "off" : "on"}.`}
 		</Tooltip>
 	);
 }

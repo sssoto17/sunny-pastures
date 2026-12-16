@@ -506,8 +506,12 @@ resting under reduced motion). Decoration: the building's name and its hover say
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
 RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It grows out of its disc, a circle opening to the whole card in 260 ms, for every player (a
-jump is harder to follow, #1055). A building's desktop hover stands it with its disc on the badge.
+name. It grows out of its disc as the prototype's does (#1173): a box rounded 26 px round the disc
+grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from
+30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160
+ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for
+every player (a jump is harder to follow, #1055). A building's desktop hover stands it with its disc
+on the badge.
 
 ### SlotDisc
 
@@ -528,8 +532,10 @@ an oatmeal pill with the looped recipe's picture in a 48 px linen disc carrying 
 px accent dot with the repeat icon), then each input as its picture (24 px) and "have / need" in
 bold tabular figures, a short have in the danger red. While an input is short and no job of the
 looped recipe is queued, it is stopped: its pictures grey and fade. Its name says it in words
-("Bread, looped, stopped"; "Wheat: 1 of 3"), never in the colour alone. In the panel it ends in a
-raised linen "Change ˄" chip ("Change the looped recipe"), which opens the recipes to pick another.
+("Bread, looped, stopped"; "Wheat: 1 of 3"), never in the colour alone. In the panel, on a phone, it
+is a control and stands raised: linen on the raised shadow, its disc in oatmeal, ending in a raised
+oatmeal "Change ˄" chip ("Change the looped recipe") that opens the recipes to pick another (#1173).
+The hover's pill stays flat.
 
 ### PhoneSheet
 

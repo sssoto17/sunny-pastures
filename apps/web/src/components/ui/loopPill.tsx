@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
-import { focusRing } from "./shared";
+import { focusRing, raised } from "./shared";
 
 /** One input of the looped recipe: its picture and how many the farm has of how many a job takes. */
 interface LoopNeed {
@@ -33,10 +33,13 @@ export interface LoopPillProps {
  * #1055): an oatmeal pill with the looped recipe's picture in a linen disc carrying the loop mark,
  * then each input as its picture and "have / need", a short have in the danger red and bold. It
  * greys when the recipe can't run. The words are in its name and each need's, never in the colour
- * alone (DESIGN.md, Never Colour Alone). Pattern: a presentational atom; the counts are its owner's.
+ * alone (DESIGN.md, Never Colour Alone). With its "Change" chip, in the phone's panel, it is a
+ * control, so it stands raised on the card's raised style with its disc and chip in oatmeal (#1173,
+ * #1144's "raised looped-recipe pill"); the hover's stays flat. Pattern: a presentational atom; the
+ * counts are its owner's.
  */
 export function LoopPill({ label, picture, needs, isStopped, onChange }: LoopPillProps) {
-	const styles = loopPill({ isStopped });
+	const styles = loopPill({ isStopped, isRaised: onChange !== undefined });
 	return (
 		<div role="group" aria-label={label} className={styles.root()}>
 			<span className={styles.disc()}>
@@ -70,14 +73,21 @@ export function LoopPill({ label, picture, needs, isStopped, onChange }: LoopPil
 
 const loopPill = tv({
 	slots: {
-		root: "inline-flex items-center gap-3 rounded-full border border-transparent bg-inset py-1.5 pr-3.5 pl-1.5 transition-[opacity,filter] duration-(--duration-base) ease-out forced-colors:border-[CanvasText]",
-		disc: "relative grid size-12 place-items-center rounded-full bg-card",
+		root: "inline-flex items-center gap-3 rounded-full py-1.5 pr-3.5 pl-1.5 transition-[opacity,filter] duration-(--duration-base) ease-out",
+		disc: "relative grid size-12 place-items-center rounded-full",
 		mark: "absolute -top-1 -right-1 grid size-5.5 place-items-center rounded-full bg-accent text-on-accent shadow-flat",
 		// 32 px to the eye, with a 44 px target on a phone (#1144).
-		change: `relative ml-auto inline-flex h-8 cursor-pointer after:absolute after:-inset-y-1.5 after:inset-x-0 items-center gap-0.5 rounded-full border border-transparent bg-card px-3 text-sm font-bold shadow-raised transition-[scale] duration-(--duration-fast) ease-out data-pressed:scale-97 forced-colors:border-[ButtonText] ${focusRing}`,
+		change: `relative ml-auto inline-flex h-8 cursor-pointer after:absolute after:-inset-y-1.5 after:inset-x-0 items-center gap-0.5 rounded-full border border-transparent bg-inset px-3 text-sm font-bold shadow-raised transition-[scale] duration-(--duration-fast) ease-out data-pressed:scale-97 forced-colors:border-[ButtonText] ${focusRing}`,
 		need: "inline-flex items-center gap-0.5 text-sm font-bold tabular-nums [&_img]:size-6",
 	},
 	variants: {
+		isRaised: {
+			true: { root: `${raised} shadow-raised`, disc: "bg-inset" },
+			false: {
+				root: "border border-transparent bg-inset forced-colors:border-[CanvasText]",
+				disc: "bg-card",
+			},
+		},
 		isStopped: {
 			true: {
 				disc: "*:first:opacity-55 *:first:grayscale",
