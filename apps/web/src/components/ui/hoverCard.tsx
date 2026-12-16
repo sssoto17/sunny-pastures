@@ -27,8 +27,8 @@ export interface HoverCardProps {
  * grows to the card's own edges in 260 ms while the contents fade in, so on a desktop hover it
  * seems to unfold from the badge it covers; closing, it shrinks back into the disc in 160 ms. Both
  * play for every player, since a jump would be harder to follow (#1055, round 6). Pattern: a
- * presentational atom; where it stands is its owner's. Rejected: a React Aria popover, which takes focus and an arrow, for a card the pointer
- * opens and leaves.
+ * presentational atom; where it stands is its owner's. Rejected: a React Aria popover, which takes
+ * focus and an arrow, for a card the pointer opens and leaves.
  */
 export function HoverCard({
 	label,
