@@ -65,6 +65,19 @@ describe("FacilityPopover", () => {
 		expect(screen.getByRole("heading", { name: "Feed mill" })).toBeTruthy();
 	});
 
+	it("shows a working building's badge with its ring, and the building breathes (#1144)", async () => {
+		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 45_000 } as const;
+		await renderFarm({ facilities: [owned(1, [running]), owned(2)] });
+
+		const mill = getLotTile(/^Feed mill/).closest("button");
+		const lot = mill?.parentElement;
+		expect(mill?.getAttribute("data-motion")).toBe("breathe");
+		expect(lot?.querySelector("[data-progress]")?.getAttribute("data-progress")).toBe("0.25");
+		const bakery = getLotTile(/^Bakery/).closest("button");
+		expect(bakery?.getAttribute("data-motion")).toBe("rest");
+		expect(bakery?.parentElement?.querySelector("[data-progress]")).toBeNull();
+	});
+
 	it("makes chicken feed from wheat at the feed mill, and collect moves it to the barn", async () => {
 		const user = await renderFarm({});
 		const dialog = await openDialog(user, "Feed mill");

@@ -454,6 +454,14 @@ on. Its tap area is at least 44 × 44 px at every map zoom: it grows back by
 collect pops it (to 112%, then to nothing, 220 ms); a refused tap shakes it. Its name says what a
 tap does ("Collect 3 bread from the bakery").
 
+### RingBadge
+
+A working building's badge on the map (#1144): a 48 px linen disc with what is being made (a
+GoodPicture at `xs`), ringed 4 px by the job's progress in hedge green over a pale linen track, on
+the float shadow. It stands over the building's top right while a job runs, and the building
+breathes meanwhile (SpriteButton's `breathe`: a slow swell from its base on the ambient beat,
+resting under reduced motion). Decoration: the building's name and its hover say it in words.
+
 ### RisingWords
 
 A short line rising off the board (#1054). Plain is bold Nunito in white at the large size (20 px,

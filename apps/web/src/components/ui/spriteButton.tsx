@@ -15,9 +15,10 @@ export interface SpriteButtonProps {
 	 */
 	variant?: "piece" | "plot";
 	/**
-	 * `hop` hops 7 px every 6 s, as waiting goods do; `shake` says no once. @default "rest"
+	 * `hop` hops 7 px every 6 s, as waiting goods do; `shake` says no once; `breathe` swells gently
+	 * from its base while a building works (#1144), resting under reduced motion. @default "rest"
 	 */
-	motion?: "rest" | "hop" | "shake";
+	motion?: "rest" | "hop" | "shake" | "breathe";
 	/** Change it to play `shake` again. @default 0 */
 	motionKey?: number;
 }
@@ -76,6 +77,12 @@ const spriteButton = tv({
 			// The goods' wave and shake (#1054), so a ripe crop and a full silo move as goods do.
 			hop: { motion: "animate-[goods-wave_6s_var(--ease-in-out)_infinite]" },
 			shake: { motion: "animate-[token-shake_var(--duration-slow)_var(--ease-in-out)]" },
+			// A working building (#1055): an interface loop on the ambient beat, so it rests under
+			// reduced motion (DESIGN.md, The Still Stall Rule).
+			breathe: {
+				motion:
+					"origin-bottom motion-safe:animate-[building-breathe_var(--duration-ambient)_var(--ease-in-out)_infinite]",
+			},
 		},
 	},
 });
