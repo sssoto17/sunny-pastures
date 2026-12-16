@@ -106,7 +106,7 @@ const meter = tv({
 			hud: {
 				root: "flex min-w-0 items-center",
 				token: `${hudPiece} rounded-full border-3 border-card bg-success font-display text-xl leading-none font-semibold text-on-accent shadow-raised tabular-nums forced-colors:border-[CanvasText]`,
-				pill: `${hudPill} -ml-5 flex-1 gap-2 pr-4 pl-7`,
+				pill: `${hudPill} -ml-5 h-11 flex-1 gap-2 pr-4 pl-7`,
 				track: "h-3 min-w-12 flex-1",
 				fill: "transition-[width] duration-(--duration-slow) ease-out",
 				value: "font-bold whitespace-nowrap",
