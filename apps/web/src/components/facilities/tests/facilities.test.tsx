@@ -205,10 +205,64 @@ describe("FacilityPopover", () => {
 
 		const [free] = within(queue).getAllByRole("button", { name: "Free slot: add a recipe" });
 		if (free !== undefined) await user.click(free);
+		const first = within(dialog).getByRole("button", { name: "Start chicken feed" });
+		expect(document.activeElement).toBe(first);
 
-		expect(document.activeElement).toBe(
-			within(dialog).getByRole("button", { name: "Start chicken feed" }),
-		);
+		// A second + still moves the focus, though the sheet is already open.
+		if (free !== undefined) await user.click(free);
+		expect(document.activeElement).toBe(first);
+	});
+
+	it("slides the recipes' sheet up from a + to just under the queue, closed by × or a swipe down (#1144)", async () => {
+		const user = await renderFarm({});
+		const dialog = await openDialog(user, "Feed mill");
+		const sheet = within(dialog).getByRole("region", { name: "Recipes" });
+		const showRecipes = async () => {
+			const [free] = within(dialog).getAllByRole("button", { name: "Free slot: add a recipe" });
+			if (free !== undefined) await user.click(free);
+		};
+		expect(sheet.getAttribute("data-open")).toBe("false");
+
+		await showRecipes();
+		expect(sheet.getAttribute("data-open")).toBe("true");
+		expect(sheet.style.getPropertyValue("--sheet-top")).toMatch(/^\d+px$/);
+		await user.click(within(sheet).getByRole("button", { name: "Close recipes" }));
+		expect(sheet.getAttribute("data-open")).toBe("false");
+
+		const grab = sheet.querySelector("[data-grab]") ?? sheet;
+		for (const keys of ["MouseLeft", "TouchA"]) {
+			await showRecipes();
+			await user.pointer([
+				{ keys: `[${keys}>]`, target: grab, coords: { clientY: 100 } },
+				{
+					pointerName: keys === "TouchA" ? "TouchA" : "mouse",
+					target: grab,
+					coords: { clientY: 180 },
+				},
+				{ keys: `[/${keys}]`, target: grab, coords: { clientY: 180 } },
+			]);
+			expect(sheet.getAttribute("data-open")).toBe("false");
+		}
+	});
+
+	it("opens the sheet from the Loop's Change, and a pick loops that recipe and closes it (#1144)", async () => {
+		const looping = { loop: true, collector: false } as const;
+		const bake = { ...owned(2), addOns: looping, enabled: looping, loopRecipe: "bread" };
+		const user = await renderFarm({ xp: 100, barn: { egg: 4 }, facilities: [owned(1), bake] });
+		const dialog = await openDialog(user, "Bakery");
+		const sheet = within(dialog).getByRole("region", { name: "Recipes" });
+
+		await user.click(within(dialog).getByRole("button", { name: "Change the looped recipe" }));
+		expect(sheet.getAttribute("data-open")).toBe("true");
+		await user.click(within(sheet).getByRole("button", { name: "Start cookies" }));
+
+		expect(harness.fake.sends[0]?.request.action).toEqual({
+			type: "startJob",
+			facility: 1,
+			recipe: "cookies",
+		});
+		expect(within(dialog).getByRole("group", { name: /^Cookies, looped/ })).toBeTruthy();
+		expect(sheet.getAttribute("data-open")).toBe("false");
 	});
 
 	it("makes cookies from wheat and eggs at the bakery", async () => {
