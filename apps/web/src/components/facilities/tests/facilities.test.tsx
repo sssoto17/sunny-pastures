@@ -91,6 +91,7 @@ describe("FacilityPopover", () => {
 		const { card } = await hoverBakeryAndLeave();
 
 		await waitForElementToBeRemoved(card);
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
 	});
 
 	it("opens the hover card again when the pointer comes back while it shrinks (#1173)", async () => {
