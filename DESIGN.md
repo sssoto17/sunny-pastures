@@ -240,7 +240,9 @@ The map fills the viewport and the interface floats over it (#612):
   `0`; Ctrl or Cmd with `+` and `−` stay the browser's). On a phone, pinch, and double tap on the
   grass: the spot comes to the middle 1.6 times closer, and past twice the starting view's scale it
   goes back to the starting view (#1177). The closed hand shows only while a drag moves the map,
-  from 4 px after the press.
+  from 4 px after the press. A drag pans from a piece as from the grass (#1206): under 4 px the
+  press is the piece's tap; past it the piece drops its pressed look and opens nothing, and its
+  hover card closes. A ripe plot keeps its drag for the swipe that harvests.
 - **Toasts:** bottom centre, 92 px up, just over the bottom row; on a phone, at the top, 80 px down,
   under the player panel and the coins (#1177).
 - **Popovers and dialogs** on demand; the HUD sits at `z-40`, under the dialogs' scrim (`z-50`).

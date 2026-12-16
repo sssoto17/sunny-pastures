@@ -40,8 +40,6 @@ export interface FacilityPopoverProps {
 
 /** How long a touch holds still before it shows the head (#1144, the lane's call). */
 const longPressMs = 500;
-/** How far a touch may move and still be a long press, in px: further, it pans the map. */
-const longPressSlop = 10;
 /** The hover card stays this long after the pointer leaves, so it can cross onto the card. */
 const hoverCloseMs = 300;
 /** Then it shrinks back into the badge for this long before it goes: `HoverCard`'s 160 ms (#1173). */
@@ -72,11 +70,24 @@ export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps)
 		onPress: () => {
 			if (!press.wasLong()) handleOpen();
 		},
-		onHoverChange: hover.change,
+		// No card opens while the map is being dragged (#1206).
+		onHoverChange: (isHovering: boolean) => {
+			const isDragging = (lot.current?.closest("[data-dragging]") ?? null) !== null;
+			if (!isHovering || !isDragging) hover.change(isHovering);
+		},
 		...(isWorking ? { motion: "breathe" as const } : {}),
 	});
 	return (
-		<span ref={lot} className="relative block" {...press.handlers}>
+		<span
+			ref={lot}
+			className="relative block"
+			{...press.handlers}
+			// The map cancels the building's press as a drag starts (#1206): the card closes with it.
+			onPointerCancelCapture={() => {
+				press.handlers.onPointerCancelCapture();
+				hover.close();
+			}}
+		>
 			{isWorking && !hover.isShown && <WorkingBadge index={index} />}
 			{button}
 			{hover.isShown && !isOpen && (
@@ -148,7 +159,8 @@ function useHover() {
 	const leave = () => {
 		clear();
 		timer.current = setTimeout(() => {
-			setPhase("closing");
+			// A card a drag already closed stays closed (#1206).
+			setPhase((phase) => (phase === "hidden" ? phase : "closing"));
 			timer.current = setTimeout(() => {
 				timer.current = null;
 				setPhase("hidden");
@@ -222,13 +234,6 @@ function useLongPress() {
 					wasLong.current = true;
 					setIsShown(true);
 				}, longPressMs);
-			},
-			onPointerMoveCapture: (event: PointerEvent) => {
-				const from = origin.current;
-				if (from === null) return;
-
-				const moved = Math.hypot(event.clientX - from.x, event.clientY - from.y);
-				if (moved > longPressSlop) cancel();
 			},
 			onPointerUpCapture: cancel,
 			onPointerCancelCapture: cancel,
