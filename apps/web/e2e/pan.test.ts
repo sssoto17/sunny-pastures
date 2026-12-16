@@ -2,11 +2,9 @@ import { test as base, expect, type Page } from "@playwright/test";
 
 import { answerNamePrompt } from "./firstVisit";
 
-// A drag from a building pans the map (#1206): the press the barn's button keeps to itself becomes
-// the map's once it moves 4 px, and letting go opens nothing. The unit tests cover each kind of
-// piece; this spec drags through the real layout and the real React Aria press, as a mouse at
-// desktop width and as a trusted touch at phone width, which only Chromium's DevTools protocol
-// gives; Firefox and WebKit drag with a mouse at phone width too, as plant.test.ts does.
+// A drag from a building pans the map and opens nothing (#1206), through the real layout and React
+// Aria's real press: a mouse at desktop width, a trusted touch at phone width in Chromium (its
+// DevTools protocol), and a mouse at phone width in Firefox and WebKit, as plant.test.ts does.
 
 /** Firefox's phone project without `isMobile`, which Playwright doesn't support there (plant.test.ts). */
 const test = base.extend({
@@ -28,31 +26,25 @@ async function findBarn(page: Page): Promise<Point> {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/**
- * Presses at `from`, moves 60 px across and 30 px down or up towards the screen's middle in 12
- * steps, so the barn stays on screen for the tap after, and lets go.
- */
+/** Presses at `from`, moves 60 px across and 30 px towards the screen's middle, and lets go. */
 async function drag(page: Page, from: Point, isTouch: boolean) {
 	const middle = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }));
-	const to = {
-		x: from.x + Math.sign(middle.x - from.x) * 60,
-		y: from.y + Math.sign(middle.y - from.y) * 30,
-	};
+	const [dx, dy] = [Math.sign(middle.x - from.x) * 60, Math.sign(middle.y - from.y) * 30];
+	const steps = Array.from({ length: 12 }, (_, i) => ({
+		x: from.x + (dx * (i + 1)) / 12,
+		y: from.y + (dy * (i + 1)) / 12,
+	}));
 	if (!isTouch) {
 		await page.mouse.move(from.x, from.y);
 		await page.mouse.down();
-		await page.mouse.move(to.x, to.y, { steps: 12 });
+		for (const point of steps) await page.mouse.move(point.x, point.y);
 		await page.mouse.up();
 		return;
 	}
 
 	const session = await page.context().newCDPSession(page);
 	await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-	for (let step = 1; step <= 12; step++) {
-		const point = {
-			x: from.x + ((to.x - from.x) * step) / 12,
-			y: from.y + ((to.y - from.y) * step) / 12,
-		};
+	for (const point of steps) {
 		await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
 	}
 	await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -68,9 +60,7 @@ test.describe("a drag from a building", () => {
 		const isTouch = hasTouch && browserName === "chromium";
 		await answerNamePrompt(page);
 		await page.goto("/");
-		const barn = page.getByRole("button", { name: "Barn", exact: true });
-		await expect(barn).toBeVisible();
-		const storage = page.getByRole("dialog", { name: "Storage" });
+		await expect(page.getByRole("button", { name: "Barn", exact: true })).toBeVisible();
 		const before = await findBarn(page);
 
 		await drag(page, before, isTouch);
@@ -86,6 +76,6 @@ test.describe("a drag from a building", () => {
 		// A tap on the same building still opens its dialog.
 		if (isTouch) await page.touchscreen.tap(after.x, after.y);
 		else await page.mouse.click(after.x, after.y);
-		await expect(storage).toBeVisible();
+		await expect(page.getByRole("dialog", { name: "Storage" })).toBeVisible();
 	});
 });

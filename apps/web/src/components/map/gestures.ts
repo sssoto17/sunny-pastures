@@ -32,6 +32,8 @@ interface Down {
 	readonly target: Element;
 }
 
+type MapPress = PointerEvent<HTMLElement> & { readonly target: Element };
+
 /** A tap that may be the first of a double tap: where, in the container, and when, in ms. */
 interface Tap {
 	readonly at: Point;
@@ -160,15 +162,10 @@ export function useGestures(
  * A press the map follows: on the map's own page, not in a popover portalled from a piece, and not
  * in a box that keeps its presses.
  */
-function isMapPress(event: PointerEvent<HTMLElement>): event is PointerEvent<HTMLElement> & {
-	readonly target: Element;
-} {
+function isMapPress(event: PointerEvent<HTMLElement>): event is MapPress {
 	const { target } = event;
-	return (
-		target instanceof Element &&
-		event.currentTarget.contains(target) &&
-		target.closest("[data-keeps-press]") === null
-	);
+	const isOnMap = target instanceof Element && event.currentTarget.contains(target);
+	return isOnMap && target.closest("[data-keeps-press]") === null;
 }
 
 /** A finger's tap, not a drag or a pinch, on the grass: a tap on a lot is the lot's. */

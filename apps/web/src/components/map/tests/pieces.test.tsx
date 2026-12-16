@@ -8,9 +8,6 @@ import { useFarmHarness } from "@/client/store/tests/clock";
 import { renderLoadedFarm } from "../../Game/tests/loaded";
 import { getLotTile } from "./press";
 
-// #1206: a press on a piece is a tap or a drag, and movement decides. Under the map's 4 px it is the
-// piece's tap; past it the map pans and the piece does nothing, as a drag from the grass would.
-
 const start = 1_000_000;
 
 const harness = useFarmHarness(start);
@@ -35,9 +32,7 @@ const changes: Partial<FarmState> = {
 		{ status: "empty" },
 		{ status: "growing", crop: "wheat", readyAt: start + 60_000 },
 		{ status: "ready", crop: "wheat" },
-		{ status: "empty" },
-		{ status: "empty" },
-		{ status: "empty" },
+		...Array.from({ length: 3 }, () => ({ status: "empty" }) as const),
 	],
 };
 
@@ -55,7 +50,6 @@ async function waitPastTouchClick() {
 async function drag(target: HTMLElement, dx: number, pointerType: string) {
 	const at = { pointerId: 1, pointerType, clientY: 10 };
 	fireEvent.pointerDown(target, { ...at, clientX: 10, buttons: 1 });
-	fireEvent.pointerMove(target, { ...at, clientX: 10 + dx / 2, buttons: 1 });
 	fireEvent.pointerMove(target, { ...at, clientX: 10 + dx, buttons: 1 });
 	fireEvent.pointerUp(target, { ...at, clientX: 10 + dx });
 	if (pointerType === "mouse") fireEvent.click(target, { detail: 1 });
@@ -72,6 +66,7 @@ const pieces = [
 	{ piece: "a growing plot", name: /^Plot 2: wheat, growing/, opens: "Plot 2" },
 ];
 
+// Under the map's 4 px a press is the piece's tap; past it, a drag that pans, as from the grass.
 describe("a press on a piece of the map (#1206)", () => {
 	describe.each(["mouse", "touch"])("by %s", (pointerType) => {
 		it.each(pieces)("pans and opens nothing on a drag from $piece", async ({ name }) => {
@@ -96,27 +91,17 @@ describe("a press on a piece of the map (#1206)", () => {
 		});
 	});
 
-	it("drops the piece's pressed look as the drag starts", async () => {
-		await renderLoadedFarm(harness, start, changes);
-		const tile = getLotTile(/^Bakery/);
-		const button = tile.closest("button");
-
-		fireEvent.pointerDown(tile, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 });
-		expect(button?.hasAttribute("data-pressed")).toBe(true);
-		fireEvent.pointerMove(tile, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 10 });
-
-		expect(button?.hasAttribute("data-pressed")).toBe(false);
-		fireEvent.pointerUp(tile, { pointerId: 1, pointerType: "mouse" });
-	});
-
-	it("opens nothing on the piece a drag ends on", async () => {
+	it("drops the pressed look as the drag starts, and opens nothing on the piece it ends on", async () => {
 		await renderLoadedFarm(harness, start, changes);
 		const from = getLotTile(/^Bakery/);
 		const to = getLotTile(/^Chicken pen/);
+		const mouse = { pointerId: 1, pointerType: "mouse", clientY: 10 };
 
-		fireEvent.pointerDown(from, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 });
-		fireEvent.pointerMove(to, { pointerId: 1, pointerType: "mouse", clientX: 60, clientY: 10 });
-		fireEvent.pointerUp(to, { pointerId: 1, pointerType: "mouse" });
+		fireEvent.pointerDown(from, { ...mouse, clientX: 10 });
+		expect(from.closest("button")?.hasAttribute("data-pressed")).toBe(true);
+		fireEvent.pointerMove(to, { ...mouse, clientX: 60 });
+		expect(from.closest("button")?.hasAttribute("data-pressed")).toBe(false);
+		fireEvent.pointerUp(to, mouse);
 		fireEvent.click(to, { detail: 1 });
 
 		expect(screen.queryByRole("dialog")).toBeNull();
@@ -186,8 +171,9 @@ describe("a press on a piece of the map (#1206)", () => {
 		await user.hover(tile);
 		expect(screen.getByRole("group", { name: "Bakery" })).toBeTruthy();
 
-		fireEvent.pointerDown(tile, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 });
-		fireEvent.pointerMove(tile, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 10 });
+		const mouse = { pointerId: 1, pointerType: "mouse", clientY: 10 };
+		fireEvent.pointerDown(tile, { ...mouse, clientX: 10 });
+		fireEvent.pointerMove(tile, { ...mouse, clientX: 30 });
 		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
 
 		await user.unhover(tile);
@@ -195,6 +181,6 @@ describe("a press on a piece of the map (#1206)", () => {
 		await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
 		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
 		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();
-		fireEvent.pointerUp(tile, { pointerId: 1, pointerType: "mouse" });
+		fireEvent.pointerUp(tile, mouse);
 	});
 });
