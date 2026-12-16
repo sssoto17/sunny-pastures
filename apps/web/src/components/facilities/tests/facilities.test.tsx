@@ -156,12 +156,14 @@ describe("FacilityPopover", () => {
 		expect(document.querySelector('[data-tone="plain"]')?.textContent).toMatch(/^\+1\s+queued$/);
 		expect(screen.getByText("Chicken feed queued.")).toBeTruthy();
 		expect(within(dialog).getByText("Wheat: have 8, need 2")).toBeTruthy();
-		expect(within(dialog).getByText("Slot 1: chicken feed, running, 1 min left")).toBeTruthy();
+		expect(
+			within(dialog).getByRole("img", { name: "Chicken feed, running, 1 min left" }),
+		).toBeTruthy();
 
 		act(() => {
 			vi.advanceTimersByTime(60_000);
 		});
-		expect(within(dialog).getByText("Slot 1: chicken feed, done")).toBeTruthy();
+		expect(within(dialog).getByRole("img", { name: "Chicken feed, done" })).toBeTruthy();
 		// The dialog only reads: one tap on the map's token collects (#1054).
 		expect(within(dialog).queryByRole("button", { name: /^Collect/ })).toBeNull();
 		await closeDialog(user, "Feed mill");
@@ -182,16 +184,31 @@ describe("FacilityPopover", () => {
 		expect(within(mill).getByRole("button", { name: "Start chicken feed" }).textContent).toContain(
 			"36 s",
 		);
-		expect(within(mill).getByText("Slot 3: empty")).toBeTruthy();
-		expect(within(mill).queryByText("Slot 4: empty")).toBeNull();
+		expect(
+			within(within(mill).getByRole("list", { name: "Queue" })).getAllByRole("listitem"),
+		).toHaveLength(3);
 		await user.keyboard("{Escape}");
 
 		const bakery = await openDialog(user, "Bakery");
 		expect(within(bakery).getByRole("button", { name: "Start bread" }).textContent).toContain(
 			"4 min",
 		);
-		expect(within(bakery).getByText("Slot 3: empty")).toBeTruthy();
-		expect(within(bakery).queryByText("Slot 4: empty")).toBeNull();
+		expect(
+			within(within(bakery).getByRole("list", { name: "Queue" })).getAllByRole("listitem"),
+		).toHaveLength(3);
+	});
+
+	it("lines the panel's queue up as discs, whose + takes the player to the recipes (#1144)", async () => {
+		const user = await renderFarm({});
+		const dialog = await openDialog(user, "Feed mill");
+		const queue = within(dialog).getByRole("list", { name: "Queue" });
+
+		const [free] = within(queue).getAllByRole("button", { name: "Free slot: add a recipe" });
+		if (free !== undefined) await user.click(free);
+
+		expect(document.activeElement).toBe(
+			within(dialog).getByRole("button", { name: "Start chicken feed" }),
+		);
 	});
 
 	it("makes cookies from wheat and eggs at the bakery", async () => {
@@ -206,7 +223,7 @@ describe("FacilityPopover", () => {
 		const stored = selectStorage(harness.store.getState());
 		expect(stored?.silo.goods["wheat"]).toBe(8);
 		expect(stored?.barn.goods["egg"]).toBeUndefined();
-		expect(within(dialog).getByText(/Slot 1: cookies, running/)).toBeTruthy();
+		expect(within(dialog).getByRole("img", { name: /^Cookies, running/ })).toBeTruthy();
 	});
 
 	it("answers a refused press beside the building, not in the panel, shakes the tile, and a locked one in its tooltip (#1144)", async () => {
@@ -363,9 +380,11 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 		expect(
 			within(tier).getByRole("button", { name: "Upgrade to tier 3 for 200 coins" }),
 		).toBeTruthy();
-		expect(within(dialog).getByText("Slot 3: empty")).toBeTruthy();
+		expect(
+			within(within(dialog).getByRole("list", { name: "Queue" })).getAllByRole("listitem"),
+		).toHaveLength(3);
 		await user.click(within(dialog).getByRole("button", { name: "Start cookies" }));
-		expect(within(dialog).getByText(/Slot 1: cookies, running/)).toBeTruthy();
+		expect(within(dialog).getByRole("img", { name: /^Cookies, running/ })).toBeTruthy();
 	});
 
 	it.each([
@@ -467,7 +486,9 @@ describe("FacilityPopover, the add-ons (#942, #1144)", () => {
 		});
 
 		expect(selectStorage(harness.store.getState())?.barn.goods["chickenFeed"]).toBe(2);
-		expect(within(dialog).getByText("Slot 1: empty")).toBeTruthy();
+		expect(within(dialog).getAllByRole("button", { name: "Free slot: add a recipe" })).toHaveLength(
+			2,
+		);
 		expect(screen.queryByRole("button", { hidden: true, name: /^Collect / })).toBeNull();
 	});
 
@@ -506,7 +527,8 @@ describe("FacilityPopover, the add-ons (#942, #1144)", () => {
 			vi.advanceTimersByTime(1_000);
 		});
 
-		expect(within(dialog).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
+		// The Loop's card stands in the queue's place, its running job's wheat already taken.
+		expect(within(dialog).getByRole("group", { name: "Chicken feed, looped" })).toBeTruthy();
 		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBe(6);
 
 		// The queue is full, so the Loop waits; a Collect frees a slot and it restarts the recipe.
@@ -518,7 +540,7 @@ describe("FacilityPopover, the add-ons (#942, #1144)", () => {
 			screen.getByRole("button", { name: "Collect 2 chicken feed from the feed mill" }),
 		);
 		const reopened = await openDialog(user, "Feed mill");
-		expect(within(reopened).getByText(/Slot 2: chicken feed, waiting/)).toBeTruthy();
+		expect(within(reopened).getByRole("group", { name: "Chicken feed, looped" })).toBeTruthy();
 		expect(selectStorage(harness.store.getState())?.silo.goods["wheat"]).toBe(4);
 	});
 });

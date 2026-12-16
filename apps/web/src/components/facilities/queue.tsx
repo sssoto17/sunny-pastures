@@ -1,60 +1,63 @@
-import { currentContent, type Job, type OwnedFacility, type Recipe } from "@sunny-pastures/sim";
+import { selectStorage } from "@/client/store";
+import { useFarm, useFarmPlay } from "@/client/store/context";
+import { GoodPicture, LoopPill, SlotDisc } from "@/components/ui";
+import { capitalise, nameGood } from "@/components/words";
 
-import { formatTimeLeft, nameGood } from "@/components/words";
-
-import { findTierStats } from "./tier";
+import { findLoopCard, listSlots } from "./view";
 
 export interface FacilityQueueProps {
-	readonly facility: OwnedFacility;
+	/** The facility's index, in content order. */
 	readonly index: number;
-	/** The farm's clock, in ms. */
-	readonly now: number;
+	/** A free slot's "+": shows the recipes. */
+	readonly onAdd?: () => void;
+	/** A word under each disc ("Add", "2 min"), as the panel's queue has. @default false */
+	readonly hasCaptions?: boolean;
 }
 
 /**
- * The queue slots, in the order the jobs started: running, waiting or done, with time left. It only
- * reads: a finished job's goods wait in the map's token, which one tap collects (#1054).
+ * The queue's discs, in the order the jobs started, or the Loop's card in their place while the
+ * Loop is on (#1144, decided in #1055): the hover's body and the panel's first row. It only reads,
+ * but for a free slot's "+": a finished job's goods wait in the map's token, which one tap collects
+ * (#1054). A clock leaf over the predicted farm, so a start shows at once.
  */
-export function FacilityQueue({ facility, index, now }: FacilityQueueProps) {
-	const slots = findSlots(index, facility);
+export function FacilityQueue({ index, onAdd, hasCaptions = false }: FacilityQueueProps) {
+	const { farm, now } = useFarmPlay();
+	const storage = useFarm(selectStorage);
+	const facility = farm?.facilities[index] ?? null;
+	if (farm === null || storage === null || facility === null) return null;
+
+	const loop = findLoopCard(farm, storage, index);
+	if (loop !== null) {
+		return (
+			<LoopPill
+				label={`${loop.name}, looped${loop.isStopped ? ", stopped" : ""}`}
+				picture={<GoodPicture id={loop.good} size="xs" />}
+				isStopped={loop.isStopped}
+				needs={loop.needs.map((need) => ({
+					id: need.good,
+					label: `${capitalise(nameGood(need.good, 2))}: ${String(need.have)} of ${String(need.amount)}`,
+					picture: <GoodPicture id={need.good} size="xs" />,
+					have: need.have,
+					amount: need.amount,
+				}))}
+			/>
+		);
+	}
+
 	return (
-		// Each slot is a recessed oatmeal well, like a space on a board waiting for a piece (#612).
-		<ul aria-label="Queue" className="grid gap-1.5 text-sm tabular-nums">
-			{Array.from({ length: slots }, (_, slot) => {
-				const job = facility.jobs[slot];
-				return (
-					<li
-						key={slot}
-						className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-transparent bg-inset px-3 py-1.5 forced-colors:border-[CanvasText]"
-					>
-						{job === undefined ? (
-							<span className="text-muted">Slot {String(slot + 1)}: empty</span>
-						) : (
-							<span>
-								Slot {String(slot + 1)}: {describeJob(job, facility.jobs[slot - 1], index, now)}
-							</span>
-						)}
-					</li>
-				);
-			})}
-		</ul>
+		<ol aria-label="Queue" className="flex gap-3">
+			{listSlots(facility, index, now).map((slot, at) => (
+				<li key={at}>
+					<SlotDisc
+						label={slot.state === "free" ? "Free slot: add a recipe" : slot.label}
+						state={slot.state}
+						progress={slot.progress}
+						{...(slot.good === null ? {} : { picture: <GoodPicture id={slot.good} size="xs" /> })}
+						{...(onAdd === undefined ? {} : { onAdd })}
+						{...(hasCaptions ? { caption: slot.caption } : {})}
+					/>
+				</li>
+			))}
+		</ol>
 	);
-}
-
-/** The queue's slots at the facility's tier now (MUST-03.5); tier 1 comes with the facility. */
-function findSlots(index: number, facility: OwnedFacility): number {
-	return findTierStats(index, facility.tier)?.slots ?? facility.jobs.length;
-}
-
-/** A job's line: what it makes and its state; a running one lists the time left from `now`. */
-function describeJob(job: Job, before: Job | undefined, index: number, now: number): string {
-	const recipes: Readonly<Record<string, Recipe | undefined>> | undefined =
-		currentContent.facilities[index]?.recipes;
-	const output = recipes?.[job.recipe]?.output;
-	const name = output === undefined ? job.recipe : nameGood(output.good, output.amount);
-	if (job.status === "done") return `${name}, done`;
-
-	// A job starts when the one before it ends, so a running job behind another one waits.
-	const state = before?.status === "running" ? "waiting" : "running";
-	return `${name}, ${state}, ${formatTimeLeft(job.readyAt - now)} left`;
 }

@@ -501,7 +501,10 @@ progress as the RingBadge is; a job waiting behind it sits faded in a linen well
 raised on the raised shadow; a free slot is a dashed muted well with a "+" (20 px), a button that
 turns accent on hover and opens the facility's panel. Its name says the slot in words ("Bread,
 running, 2 min left", "Free slot: add a recipe"). A long press on a phone shows the hover's head
-alone, centred below the building.
+alone, centred below the building. In the panel's queue, on a phone only, a word stands under each
+disc in 11 px bold: "Add" under a free slot's "+", the time left under the running job in ink,
+"Next" under a waiting one, and a green check with "Ready" under a done one (the prototype, admin 14
+Dec 2026).
 
 ### RecipeTile
 
