@@ -89,10 +89,11 @@ describe("attention cues", () => {
 		stubMotion(false);
 		await loadAwayFarm();
 
+		// A ripe plot says it with its picture and its hop, and no label over it (#1178).
 		const plot = screen.getByRole("button", { name: /^Harvest the wheat on plot 1$/ });
-		const cue = plot.closest("div")?.querySelector("[data-tone='attention']");
-		expect(cue?.textContent).toBe("ready");
-		expect(cue?.hasAttribute("data-pulse")).toBe(true);
+		expect(plot.getAttribute("data-motion")).toBe("hop");
+		expect(plot.closest("div")?.querySelector("[data-tone]")).toBeNull();
+		expect(screen.queryByText("ready")).toBeNull();
 		// A building's and a pen's finished goods wait in a token, with no "N ready" badge (#1054).
 		expect(screen.getByRole("button", { name: "Collect 2 chicken feed from the feed mill" }));
 		expect(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
@@ -113,7 +114,9 @@ describe("attention cues", () => {
 		const said = screen.getAllByRole("status").map((region) => region.textContent);
 		expect(said).toContain("Collected 1 egg.");
 		expect(screen.queryByRole("dialog")).toBeNull();
-		expect(screen.getByText("ready")).toBeTruthy();
+		// The ripe plot still waits, hopping.
+		const plot = screen.getByRole("button", { name: /^Harvest the wheat on plot 1$/ });
+		expect(plot.getAttribute("data-motion")).toBe("hop");
 		expect(screen.getByRole("button", { name: /^Collect 2 chicken feed/ })).toBeTruthy();
 	});
 
@@ -174,15 +177,16 @@ describe("attention cues", () => {
 		expect(tile?.className).toContain("tile-bump");
 	});
 
-	it("sets no data-pulse under reduced motion, but still shows the cue and waves the tokens", async () => {
+	it("puts no attention badge on the map under reduced motion, and still waves the tokens", async () => {
 		stubMotion(true);
 		await loadAwayFarm();
 
-		// The order board's own badge is not a lot's cue.
+		// The Orders tile keeps its count, outside the map; a ripe plot carries none (#1178).
 		const map = screen.getByRole("group", { name: "Farm map" });
-		const cues = map.querySelectorAll("[data-tone='attention']");
-		expect(cues).toHaveLength(1);
-		for (const cue of cues) expect(cue.hasAttribute("data-pulse")).toBe(false);
+		expect(map.querySelectorAll("[data-tone='attention']")).toHaveLength(0);
+		expect(
+			screen.getByRole("button", { name: /^Orders/ }).querySelector("[data-tone='attention']"),
+		).not.toBeNull();
 		// The map's motion is on for every player (BASE-03, changed 14 Dec 2026).
 		const pieces = map.querySelectorAll("[data-piece]");
 		expect(pieces.length).toBeGreaterThan(0);

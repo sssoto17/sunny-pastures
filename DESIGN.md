@@ -169,8 +169,8 @@ Not for text or state: `edge` (1.39:1 on card), and the scene colours (`scene-gr
 **The One Red Rule.** The barn red marks the next action. If two things on a screen are red, one of
 them is wrong. A list of choices (crops, recipes) has no single next action, so its buttons are
 secondary; where one row is the next action (the first order the farm can deliver, eggs to collect
-before feeding), only that row's button is primary (#612). The attention badges on the map are the
-exception: each marks a different thing that is ready.
+before feeding), only that row's button is primary (#612). The map carries no attention badge: a
+ready plot says it with its picture and its hop (#1178), and the Orders tile's count is the HUD's.
 
 **The Accent Is Not Ink Rule.** Red text is always `accent-ink`; `accent` is only a fill or border.
 
@@ -330,8 +330,8 @@ a muted icon and no badge. The Tooltip says which ("Loop is on. … Click to tur
 Small pills (12.8 px bold, tabular numerals). Neutral is oatmeal, success is hedge green, and
 attention is barn red, pulsing three times (1600 ms each) when it appears, never under reduced
 motion. A badge always carries its words; the colour is never the only signal. A lifted badge, one
-standing on the map rather than on a card (a lot's cue or price), casts a soft warm drop shadow that
-follows its pill.
+standing on the map rather than on a card (a lot for sale's price, a growing plot's time), casts a
+soft warm drop shadow that follows its pill.
 
 ### Cards / Containers
 
@@ -597,16 +597,16 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
   and a half around them, zooms out until they all fit (a phone stops at 0.6×, before that), and the
   grass fills the rest of the screen, so its edge never shows (#1040).
 - **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
-  a neutral Badge with a coin and the price where the cue stands.
+  a neutral Badge with a coin and the price over its top corner, like a flag on the piece.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
   motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699). A plot
   (#1091) only brightens on hover (brightness 1.1, saturation 1.05), and while its popover is open
   it lifts 6 px over a warm drop shadow and stays bright, with no outline. A ripe crop hops 7 px
   every 6 s, as waiting goods do; a harvest the silo can't take shakes it.
-- **Cue:** the attention Badge stands over a ready plot's top corner, like a flag on the piece, with
-  its words. A building or pen with finished goods shows a GoodsToken above its art instead (#1054,
-  #1133). "Barn full!" rises to the right of the building, or to the left where the right has no
-  room.
+- **Cue:** a ready plot carries no badge or label: its ripe picture and its hop say it, and its name
+  says a press harvests it (#1178, as the prototype in #1070). A building or pen with finished goods
+  shows a GoodsToken above its art (#1054, #1133). "Barn full!" rises to the right of the building,
+  or to the left where the right has no room.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

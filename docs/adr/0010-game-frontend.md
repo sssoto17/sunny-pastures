@@ -56,7 +56,8 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   and a swipe harvests every ripe plot it passes, one action per plot; a tap does each, so no plot
   needs the gesture (WCAG 2.5.7). Opening a plot never pans the map; only keyboard focus does.
 - **Return:** attention cues on the map instead of a pop-up, and no away summary (dropped, #1053).
-  Levelling up is the one dialog that opens by itself.
+  Levelling up is the one dialog that opens by itself. _Changed 16 Dec 2026 (#1178):_ a ripe plot's
+  cue is its picture and its hop, with no badge over it; finished goods wait in a token (#1054).
 - **Buying:** pens and facilities are bought on predefined lots, each shown for sale as a dashed
   outline of its footprint with a price badge (#950); drag-and-drop placement is a stretch goal.
 - **Art:** LeviArt's Isometric Cartoon Farm and Cartoon Farm Items Pack; files kept out of git; a
