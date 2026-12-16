@@ -24,6 +24,7 @@ shopt -s inherit_errexit # a failed gh inside $( … ) stops the script too
 REPO=sssoto17/sunny-pastures
 P=repos/$REPO
 OPEN_PR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/open-pr.sh
+STACK_OF=${OPEN_PR%/*}/../.github/scripts/stack-base-guard.mjs # the one stack reader (#1167)
 PR_DRAFT=${OPEN_PR%/*}/pr-draft.sh
 # shellcheck source=scripts/lib/pr-title.sh
 . "${OPEN_PR%/*}/lib/pr-title.sh"
@@ -145,8 +146,11 @@ refuse_auto_merge() { # pr head
     die 2 "#$1 ($2) has auto-merge on, so it would merge alone once a part sits above it: turn auto-merge off on #$1, then run this again"
 }
 
-stack_of() { # pr -> its stack's number, or nothing
-  gh api "$P/pulls/$1" --jq '.stack.number // empty' || die 1 "can't read PR #$1"
+stack_of() { # pr -> its stack's number, or nothing: from GET stacks, never pulls/<n> (#1167)
+  local s
+  gh api "$P/pulls/$1" --silent || die 1 "can't read PR #$1"
+  s=$(node "$STACK_OF" --stack-of "$REPO" "$1") || die 1 "can't read the stacks for PR #$1"
+  jq -r '.number // empty' <<<"$s"
 }
 
 stack_parts() { # stack -> lines "<number> <state> <head ref> <head sha> <merged yes|no>", in order

@@ -17,7 +17,8 @@ const SCRIPT = fileURLToPath(new URL("../open-pr.sh", import.meta.url));
 
 // A fake gh: logs each call on one line and answers from files in its folder. branches and
 // labels list what exists, one per line; open.<branch> holds the number of that branch's open PR;
-// stack.<n> the stack PR #n is in. POST pulls saves its stdin to pull.json and answers 41 with node
+// stacks.json GET stacks' answer, from the test's `stacks` (PR -> its stack; #1167: never GET
+// pulls/<n>'s `stack`). POST pulls saves its stdin to pull.json and answers 41 with node
 // id PR_41; POST stacks answers 50; POST graphql (the ready mark) logs its variables. FAIL_* refuse
 // a call, as GitHub would with a 403 or 422.
 const FAKE_GH = `#!/usr/bin/env bash
@@ -30,7 +31,7 @@ case "$*" in
   "api -X POST $R/pulls --input - --jq "*) [ -z "$FAIL_PULL" ] || { echo "gh: Validation Failed (HTTP 422)" >&2; exit 1; }; cat >"$d/pull.json"; echo 41 PR_41 ;;
   "api $R/labels/"*" --jq .name") l=\${2#$R/labels/}; grep -qxF -- "$l" "$d/labels" && echo "$l" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
   "api -X POST $R/issues/41/labels"*) [ -z "$FAIL_LABELS" ] || { echo "gh: Forbidden (HTTP 403)" >&2; exit 1; } ;;
-  "api $R/pulls/"*" --jq "*) n=\${2#$R/pulls/}; cat "$d/stack.$n" 2>/dev/null; true ;;
+  "api $R/stacks?per_page=100&page=1") cat "$d/stacks.json" ;;
   "api -X POST $R/stacks/"*"/add "*) [ -z "$FAIL_STACK" ] || { echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit 1; } ;;
   "api -X POST $R/stacks "*) [ -z "$FAIL_STACK" ] || { echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit 1; }; echo 50 ;;
   "api -X POST graphql "*) [ -z "$FAIL_READY" ] || { echo "gh: Resource not accessible by integration" >&2; exit 1; } ;;
@@ -55,7 +56,12 @@ function run(
 	writeFileSync(join(bin, "branches"), `${branches.join("\n")}\n`);
 	writeFileSync(join(bin, "labels"), `${labels.join("\n")}\n`);
 	for (const [b, n] of Object.entries(open)) writeFileSync(join(bin, `open.${b}`), `${n}\n`);
-	for (const [n, s] of Object.entries(stacks)) writeFileSync(join(bin, `stack.${n}`), `${s}\n`);
+	const listed = Object.entries(stacks).map(([n, s]) => ({
+		number: s,
+		open: true,
+		pull_requests: [{ number: Number(n) }],
+	}));
+	writeFileSync(join(bin, "stacks.json"), JSON.stringify(listed));
 	const res = spawnSync("bash", [SCRIPT], {
 		cwd: dir,
 		encoding: "utf8",

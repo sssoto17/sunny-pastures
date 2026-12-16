@@ -20,8 +20,8 @@
 # part of a native stack below its top open part, it never leaves auto-merge on (auto_merge=stacked):
 # a part based on anything but DEFAULT_BRANCH (#404) would merge into the part below, and part 1 on
 # DEFAULT_BRANCH would merge alone, untested, since only the top part runs typecheck, lint and test
-# (#695). The live GET pulls/<n> names the stack, and GET stacks/<n> its open parts; a stack it
-# can't read, or one that doesn't list the PR, counts as one with a part above. A stack merges
+# (#695). The stacks API names the stack and its parts (the guard's --stack-of, #1167); a stack it
+# can't read, or one with no number, counts as one with a part above. A stack merges
 # whole. A credential-shaped string in the verdict is posted as [redacted], and the review says how
 # many (#655); only one it can't redact safely stops the post.
 # Tests: .github/scripts/tests/post-review.test.mjs.
@@ -137,11 +137,11 @@ if [[ ${1-} == --check ]]; then
   exit 0
 fi
 r="repos/$GITHUB_REPOSITORY" t="$RUNNER_TEMP/threads.json"
-# The live read, as review-gate.sh's (gather's) and `guard / stack-base`'s: its `stack` names the
-# native stack the PR is in, part 1 on main included, or is null outside one (#695).
-now=$(gh api "$r/pulls/$PR" --jq '[.head.sha, .user.login, .node_id, (.auto_merge != null), .base.ref,
-  (if .stack == null then "none" else (.stack.number // "unknown") end)] | @tsv')
-IFS=$'\t' read -r head_now author node auto_on base_ref stack <<<"$now"
+# The live read, as review-gate.sh's (gather's). The stack isn't on it: GitHub stopped serving
+# `stack` on GET pulls/<n> (#1167), so part_above reads it from the stacks API, on an approval only.
+now=$(gh api "$r/pulls/$PR" --jq '[.head.sha, .user.login, .node_id, (.auto_merge != null), .base.ref] | @tsv')
+IFS=$'\t' read -r head_now author node auto_on base_ref <<<"$now"
+stack=unread
 # Retargeted to release after its review: still the admin's, whichever head (#987).
 [[ $base_ref != "$RELEASE_BRANCH" ]] || release_pr "$node" "$auto_on"
 if [[ $head_now != "$HEAD" ]]; then
@@ -167,15 +167,23 @@ defs='def own: ((.comments.nodes[0].author.login // "") | sub("\\[bot\\]$"; ""))
   def fixed: .id as $i | ($v[0].resolve_threads // []) | index($i) != null;
   def open_finding: own and (esc | not) and (.isResolved | not);'
 pick() { jq -r --arg bot "$BOT" --slurpfile v "$v" "$defs $1" "$t"; }
-part_above() { # true when another open part sits above this PR in its stack, else false (#695).
-  # GET stacks/<n> lists the parts bottom to top, closed and merged ones included (stack #693).
-  # In doubt, true: a stack it can't read, or one that doesn't list this PR, keeps auto-merge off.
-  local n
-  [[ $stack =~ ^[0-9]+$ && $PR =~ ^[0-9]+$ ]] || { echo true; return; }
-  n=$(gh api "$r/stacks/$stack" 2>/dev/null | jq --argjson pr "$PR" '.pull_requests
+part_above() { # sets stack (its number, none or unknown) and held: true when another open part
+  # sits above this PR in its stack, else false (#695). The stack and its parts, bottom to top,
+  # closed and merged ones included, come from the guard's --stack-of (#1167). In doubt, true: a
+  # stack it can't read, or one with no number, keeps auto-merge off.
+  local s n=-1
+  s=$(node "$(dirname "${BASH_SOURCE[0]}")/stack-base-guard.mjs" --stack-of "$GITHUB_REPOSITORY" "$PR" 2>/dev/null) || {
+    echo "::warning::can't read the stacks API for #$PR: auto-merge stays off (stack=unknown)"
+    s=""
+  }
+  stack=$(jq -r 'if . == null then "none" else (.number // "unknown") end' <<<"$s" 2>/dev/null) || stack=""
+  [[ -n $stack ]] || stack=unknown
+  if [[ $stack == none ]]; then held=false; return; fi
+
+  [[ $stack =~ ^[0-9]+$ ]] && n=$(jq --argjson pr "$PR" '.parts
     | (map(.number) | index($pr)) as $i
-    | if $i == null then -1 else [.[$i + 1:][] | select(.state == "open")] | length end') || n=-1
-  if [[ $n == 0 ]]; then echo false; else echo true; fi
+    | if $i == null then -1 else [.[$i + 1:][] | select(.state == "open")] | length end' <<<"$s") || n=-1
+  if [[ $n == 0 ]]; then held=false; else held=true; fi
 }
 
 labelled=$(gh api "$r/issues/$PR/labels" --jq 'any(.[]; .name == "review:admin")')
@@ -325,8 +333,8 @@ auto=off
 held=false # a part of a native stack below its top open part, on main or not (#695)
 if [[ $event == APPROVE && $base_ref != "$DEFAULT_BRANCH" ]]; then
   held=true
-elif [[ $event == APPROVE && $stack != none ]]; then
-  held=$(part_above)
+elif [[ $event == APPROVE ]]; then
+  part_above
 fi
 if [[ $event == APPROVE && ($held == true || $added == true) ]]; then
   # A stacked part never auto-merges: above part 1 it would merge into the part below, and part 1

@@ -752,26 +752,28 @@ which secret", below).
     on throwaway stack #693 its review run (45912745173) logged `auto_merge=refused`, so only the
     repo setting stopped part 1 merging alone, with its own `ci / typecheck`, `ci / lint` and
     `ci / test` skipped for the top part's run ("One test run per stack") and without the stack's
-    one merge. So the script reads the PR's live `stack` from the same `GET pulls/<n>` it already
-    makes for the head (the read `review-gate.sh` and `guard / stack-base` use), and for a PR on
-    `main` in a stack asks `GET stacks/<n>` whether an open part sits above it. If one does, it
-    treats the PR as a stacked part: no auto-merge, one already on turned off, `auto_merge=stacked`.
-    A stack it can't read, or one that doesn't list the PR, counts as having a part above: in doubt,
-    auto-merge stays off. The `RESULT` line also names the stack (`stack=<n>`, `none` outside one).
-    A PR on `main` in no stack, or the last open part of one whose parts above were closed, behaves
-    as before (`on`, or `refused` while `allow_auto_merge` is off). The admin merges a stack in one
-    action ("Stacks", below). _Alternatives:_ reading `ci / stack`'s `top` answer (rejected: it
-    exists only after CI has run, the review's `post` job may finish first, and a failed lookup
-    there writes no answer, so the suite runs and a reader would have to guess, the unsafe direction
-    for auto-merge); leaving part 1 to auto-merge and relying on the top part's run (rejected: part
-    1 alone is never tested, and it would merge before that run finished or passed); treating any PR
-    with a `stack` as held, whatever is above it (rejected: `size` counts closed parts, as #693
-    shows, so a lone open part left in a stack would never auto-merge). **A known gap, older than
-    #695 (found in #718's review, 28 Nov 2026):** the script decides only when it posts a review. A
-    PR approved with auto-merge on that later becomes a lower part keeps auto-merge on, since
-    `scripts/stack.sh open` (reusing it as part 1) and `add` push only the new part, so no new head
-    and no review run reach it; it would merge alone. A stack is normally opened before any
-    approval, so the window is narrow. Its fix is #720.
+    one merge. So the script reads the PR's stack and its parts from the stacks API (`GET stacks`,
+    through the `stackOf` reader in `stack-base-guard.mjs` that `review-gate.sh` and
+    `guard / stack-base` use too; until #1167 it was the live `stack` on `GET pulls/<n>`, which
+    GitHub stopped serving on 14 Dec 2026), and for a PR on `main` in a stack checks whether an open
+    part sits above it. If one does, it treats the PR as a stacked part: no auto-merge, one already
+    on turned off, `auto_merge=stacked`. A stack it can't read, or one that doesn't list the PR,
+    counts as having a part above: in doubt, auto-merge stays off. The `RESULT` line also names the
+    stack (`stack=<n>`, `none` outside one). A PR on `main` in no stack, or the last open part of
+    one whose parts above were closed, behaves as before (`on`, or `refused` while
+    `allow_auto_merge` is off). The admin merges a stack in one action ("Stacks", below).
+    _Alternatives:_ reading `ci / stack`'s `top` answer (rejected: it exists only after CI has run,
+    the review's `post` job may finish first, and a failed lookup there writes no answer, so the
+    suite runs and a reader would have to guess, the unsafe direction for auto-merge); leaving part
+    1 to auto-merge and relying on the top part's run (rejected: part 1 alone is never tested, and
+    it would merge before that run finished or passed); treating any PR with a `stack` as held,
+    whatever is above it (rejected: `size` counts closed parts, as #693 shows, so a lone open part
+    left in a stack would never auto-merge). **A known gap, older than #695 (found in #718's review,
+    28 Nov 2026):** the script decides only when it posts a review. A PR approved with auto-merge on
+    that later becomes a lower part keeps auto-merge on, since `scripts/stack.sh open` (reusing it
+    as part 1) and `add` push only the new part, so no new head and no review run reach it; it would
+    merge alone. A stack is normally opened before any approval, so the window is narrow. Its fix is
+    #720.
   - **Linking refuses a lower part with auto-merge on (#720; coordinator with the admin's go-ahead,
     29 Nov 2026).** `scripts/stack.sh open` refuses when a PR it would reuse below the top part has
     `auto_merge` set, and `add` refuses when any open part of the stack has it set, before anything
@@ -1179,7 +1181,11 @@ review.
   hand-chained PR can't slip in. On `opened` the event's `pull_request.stack` is `null`, because
   `stack.sh` links the stack after opening the PRs (seen on throwaway stack #315), so the guard asks
   GitHub again for up to 60 s before it fails. Since #358 its run comes from `ready_for_review`,
-  after the stack is linked, so the retry is a fallback.
+  after the stack is linked, so the retry is a fallback. (**#1167, 16 Dec 2026:** `GET pulls/<n>`
+  stopped serving `stack` on 14 Dec 2026, so the guard, and every other reader, finds the stack only
+  through `stackOf`, which pages `GET stacks`, prefers an open stack over a closed one that still
+  lists the PR, and never reads the `stack` field on the event or on `GET pulls/<n>`: GitHub serving
+  the field again changes nothing.)
 - **Approvals.** The reviewer approves each clean part, escalated ones included when the admin's
   account opened them; the escalation thread alone holds the merge ("Approvals", above). (**#495, 22
   Nov 2026, built in #565 and #566:** it approves every clean part, whoever opened it, and
@@ -1206,10 +1212,11 @@ review.
   "Default branch" and `GITHUB_SHA` "Last commit on default branch", and the workflow "is taken from
   the base repository's default branch" (the same page, and securely-using-pull_request_target; read
   from `github/docs` `main`, 21 Nov 2026). The `gather` step stops on any other `GITHUB_REF`, so a
-  change there fails loudly. The gate (`review-gate.sh`) then decides by base, from `GET pulls/<n>`,
-  never the event:
+  change there fails loudly. The gate (`review-gate.sh`) then decides by base, from `GET pulls/<n>`
+  and, for the stack, the stacks API (`GET stacks`, through `stack-base-guard.mjs --stack-of`;
+  #1167: `GET pulls/<n>` stopped serving `stack` on 14 Dec 2026), never the event:
   - a PR on `main` is reviewed as before;
-  - a PR on another base is reviewed only when its live `stack` is set, the same test as
+  - a PR on another base is reviewed only when the stacks API lists it in a stack, the same test as
     `guard / stack-base`, so a hand-chained PR the guard refuses gets no review. The event's `stack`
     is `null` on `opened`, but parts open as drafts and are marked ready once linked (#358), so the
     run that reviews a part already sees its stack. There is no retry: a part that isn't linked yet
@@ -1256,8 +1263,9 @@ review.
   keeping `branches: [main]` and listing each stack's base (bases are lane branches, unknown ahead
   of time); a `branches-ignore` list (the same problem); calling `stack-base-guard.mjs` from the
   gate (its one-minute retry exists for `opened`, which the draft flow no longer needs, and it would
-  add a Node step ahead of every review); reading the event's `pull_request.stack` (`null` on
-  `opened`).
+  add a Node step ahead of every review; **#1167 reversed this in part:** the gate now runs its
+  `--stack-of` reader, without the retry, since `GET pulls/<n>` no longer names the stack); reading
+  the event's `pull_request.stack` (`null` on `opened`).
 
 - **Code-owner review on stacks: a finding, not a decision** (the admin took the decision out of
   #264, 16 Nov 2026). On a PR the admin's account opened, code-owner review showed no gate of its
@@ -1300,7 +1308,8 @@ review.
   `stack.sh` or `gh stack` avoids them. So they land on drafts:
   - `scripts/open-pr.sh` opens every PR as a draft (`draft: true` on REST create). The `open-pr` run
     links a stack part into the stack, then marks it ready; `stack.sh` keeps part 1 a draft until
-    the stack exists, then marks it ready. So `ready_for_review` carries `pull_request.stack`.
+    the stack exists, then marks it ready. So the stack exists when the `ready_for_review` runs
+    start.
   - `stack.sh update` and `refresh` turn the parts they move into drafts, push, and wait until
     `GET pulls/<n>` shows each part's pushed head and, above part 1, the part below's new head as
     its base. Then they mark those parts ready. A wait that times out fails loudly and leaves the
