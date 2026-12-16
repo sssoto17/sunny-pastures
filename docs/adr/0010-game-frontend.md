@@ -52,7 +52,14 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   (a coarse pointer under 700 px wide or 500 px tall) has no map buttons and zooms by pinch and by a
   double tap on the grass, so a tablet or a narrow desktop window keeps its buttons and no screen is
   left without a way to zoom. A press on the grass becomes a drag 4 px from where it began, and the
-  closed hand shows only while a drag moves the map.
+  closed hand shows only while a drag moves the map. Amended 16 Dec 2026 (#1206): a press on a piece
+  (a building, a pen, a lot for sale, the barn, the order stall, a plot, a goods token) is a tap or
+  a drag too, and movement decides: under 4 px the piece acts, past it the map pans and the piece
+  does nothing, on release either, and drops its pressed look; a pinch from pieces opens nothing. A
+  ripe plot is the one exception: its drag is the swipe that harvests. The map hears the press in
+  the capture phase, since a React Aria button stops its own, and cancels the piece's press with a
+  `pointercancel` from the element pressed, which also closes a building's hover card and its long
+  press.
 - **Interaction:** tap a lot for a status popover; its button opens a dialog for actions. Finished
   goods wait beside the building that made them and are collected with a tap. Plots act on the tap
   itself (#1091, admin 14 Dec 2026): an empty plot's tap opens a strip of crop bubbles, and a tap on
