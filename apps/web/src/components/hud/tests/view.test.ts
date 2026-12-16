@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { viewPlayer } from "../view";
+import { currentContent, type LevelRow } from "@sunny-pastures/sim";
+
+import { nameAddOn } from "@/components/words";
+
+import { viewNextLevel, viewPlayer } from "../view";
 
 const levelThree = { level: 3, xp: 48, levelXp: 30, nextLevelXp: 60 };
 
@@ -32,5 +36,39 @@ describe("viewPlayer", () => {
 		expect(player.progress).toBe(1);
 		expect(player.xpLeft).toBeNull();
 		expect(player.label).toBe("Bartholomew of Greenhill, Level 5, the top Level");
+	});
+});
+
+describe("viewNextLevel", () => {
+	const row = (level: number): LevelRow => currentContent.levels[level - 1] as LevelRow;
+
+	it("pictures the Level's crops, facilities and pens and puts its coins in the line (#1177)", () => {
+		const next = viewNextLevel(4);
+		const level4 = row(4);
+
+		expect(next?.pictures).toHaveLength(
+			level4.crops.length + level4.facilities.length + level4.pens.length,
+		);
+		expect(next?.pictures.map((p) => p.name)).toEqual(["Strawberries", "Dairy", "Cow pen"]);
+		expect(next?.more).toContain(`Plus ${String(level4.coins)} coins`);
+		expect(viewNextLevel(currentContent.levels.length + 1)).toBeNull();
+	});
+
+	it("pictures a Level's add-ons when it has no crop, facility or pen, and names its tiers", () => {
+		const addOnsOnly: LevelRow = {
+			...row(2),
+			crops: [],
+			facilities: [],
+			pens: [],
+			addOns: ["loop"],
+			tiers: [{ facility: "feedMill", tier: 2 }],
+			penUpgrades: [],
+			storageUpgrades: [],
+		};
+		const next = viewNextLevel(2, [row(1), addOnsOnly]);
+
+		expect(next?.pictures).toEqual([{ kind: "addOn", id: "loop", name: nameAddOn("loop") }]);
+		expect(next?.more).toContain("new tiers");
+		expect(next?.more).not.toContain("upgrades");
 	});
 });

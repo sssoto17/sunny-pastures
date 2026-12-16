@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -210,7 +210,8 @@ describe("Hud", () => {
 		expect(screen.queryByRole("meter")).toBeNull();
 	});
 
-	it("shows the farm's whole XP and a full bar at the top Level", async () => {
+	it("shows the farm's whole XP and a full bar at the top Level, and says so on the XP card", async () => {
+		const user = userEvent.setup();
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);
 
@@ -221,6 +222,59 @@ describe("Hud", () => {
 		expect(panel.textContent).toBe("C5Clover1,240 XP");
 		expect(panel.querySelector<HTMLElement>("[style]")?.style.width).toBe("100%");
 		expect(within(panel).getByText("1,240 XP")).toBeTruthy();
+
+		await user.click(panel);
+		const card = screen.getByRole("dialog", { name: "Level and XP" });
+		expect(within(card).getByText("You've reached the top Level!")).toBeTruthy();
+		expect(within(card).queryByText("Next level unlocks")).toBeNull();
+	});
+
+	it("pins the XP card with a press: the XP to go, the next Level's unlocks, how to earn XP (#1177)", async () => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		renderWithStore(<Hud />, store);
+		await changeFarm(store, { xp: 15 });
+
+		await user.click(screen.getByRole("button", { name: /^Clover, Level 2/ }));
+
+		const card = screen.getByRole("dialog", { name: "Level and XP" });
+		expect(within(card).getByRole("meter", { name: "Level 2" }).textContent).toContain("5 / 20 XP");
+		expect(within(card).getByText("Earn 15 XP more to reach Level 3!")).toBeTruthy();
+		expect(within(card).getByText("Next level unlocks")).toBeTruthy();
+		expect(within(card).getByText("Harvest crops")).toBeTruthy();
+
+		await user.click(within(card).getByRole("button", { name: "Close" }));
+		expect(screen.queryByRole("dialog", { name: "Level and XP" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: /^Clover, Level 2/ }));
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("dialog", { name: "Level and XP" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: /^Clover, Level 2/ }));
+		await user.click(document.body);
+		expect(screen.queryByRole("dialog", { name: "Level and XP" })).toBeNull();
+	});
+
+	it("opens the XP card after a 250 ms rest on the panel, keeps it while the pointer is on the card, and closes it when the pointer leaves or on Escape", async () => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		renderWithStore(<Hud />, store);
+		const panel = screen.getByRole("button", { name: /^Clover, Level 1/ });
+		await user.hover(panel);
+		expect(screen.queryByRole("group", { name: "Level and XP" })).toBeNull();
+		const card = await screen.findByRole("group", { name: "Level and XP" });
+		// From the panel onto the card: still open past the 200 ms grace.
+		await user.hover(card);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		expect(screen.queryByRole("group", { name: "Level and XP" })).not.toBeNull();
+		await user.unhover(card);
+		await waitFor(() => {
+			expect(screen.queryByRole("group", { name: "Level and XP" })).toBeNull();
+		});
+		await user.hover(panel); // a card the pointer opened holds no focus; Escape closes it
+		await screen.findByRole("group", { name: "Level and XP" });
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("group", { name: "Level and XP" })).toBeNull();
 	});
 
 	it("keeps the silo and the barn behind the Storage button, not on the HUD (#911)", async () => {
