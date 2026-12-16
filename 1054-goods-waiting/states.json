@@ -1,0 +1,64 @@
+{
+	"variant": "d",
+	"states": {
+		"waiting": {
+			"shows": "Goods waiting in tokens over the bakery, the dairy and the pen.",
+			"steps": []
+		},
+		"waiting-more": {
+			"shows": "After more jobs: three sprites at most, with the count beside them.",
+			"steps": [
+				{"control": "#finish"},
+				{"control": "#finish"},
+				{"away": true}
+			]
+		},
+		"collecting": {
+			"shows": "Bread on its way to Storage, part-way through the arc.",
+			"settle": 450,
+			"steps": [
+				{"click": ".goods[data-lot=bakery]"}
+			]
+		},
+		"collected": {
+			"shows": "The bakery's goods collected: its token gone, the barn fuller.",
+			"settle": 3000,
+			"steps": [
+				{"click": ".goods[data-lot=bakery]"},
+				{"away": true}
+			]
+		},
+		"barn-full": {
+			"shows": "A tap while the barn is full: “Barn full!” beside the building, the goods still waiting.",
+			"settle": 900,
+			"steps": [
+				{"control": "#full"},
+				{"click": ".goods[data-lot=bakery]"},
+				{"away": true}
+			]
+		},
+		"order": {
+			"shows": "The order card that stands in for the order board.",
+			"steps": [
+				{"click": ".orders"},
+				{"away": true}
+			]
+		},
+		"delivering": {
+			"shows": "Deliver pressed: the coins springing out of the button.",
+			"settle": 350,
+			"steps": [
+				{"click": ".orders"},
+				{"click": ".deliver"}
+			]
+		},
+		"tap-areas-far": {
+			"shows": "Each token's tap area at the Far zoom.",
+			"steps": [
+				{"control": "[data-zoom='0.7']"},
+				{"control": "#hits"},
+				{"away": true}
+			]
+		}
+	}
+}

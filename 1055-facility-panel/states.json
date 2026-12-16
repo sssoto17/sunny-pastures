@@ -1,0 +1,184 @@
+{
+	"variant": "a",
+	"states": {
+		"map-working": {
+			"shows": "The map while the bakery bakes: the working badge with its ring.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"click": ".plus-slot", "only": "phone"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"click": "[data-act=sheet-close]", "only": "phone"},
+				{"wait": 400},
+				{"click": "[data-act=close]"},
+				{"tick": 46000},
+				{"away": true}
+			]
+		},
+		"map-ready": {
+			"shows": "Finished bread waiting over the bakery.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"click": ".plus-slot", "only": "phone"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"click": "[data-act=sheet-close]", "only": "phone"},
+				{"wait": 400},
+				{"click": "[data-act=close]"},
+				{"control": "#finish"},
+				{"away": true}
+			]
+		},
+		"hover-queue": {
+			"shows": "Hovering the working bakery at tier 2: the queue, with a job running, one next and a free slot. On a phone, only the head, under the building.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"click": "[data-act=ask-tier]"},
+				{"click": "[data-act=confirm]"},
+				{"click": ".plus-slot", "only": "phone"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"click": "[data-act=sheet-close]", "only": "phone"},
+				{"wait": 400},
+				{"click": "[data-act=close]"},
+				{"tick": 46000},
+				{"hover": ".building .spr"}
+			]
+		},
+		"hover-loop": {
+			"shows": "Hovering with the Loop on: the loop card in the queue's place. On a phone, only the head.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"control": "#both"},
+				{"click": ".building"},
+				{"click": ".loop-open, .plus-slot", "only": "phone"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"wait": 800},
+				{"click": "[data-act=close]"},
+				{"tick": 46000},
+				{"hover": ".building .spr"}
+			]
+		},
+		"hover-idle": {
+			"shows": "Hovering the idle feed mill: two free slots.",
+			"steps": [
+				{"hover": ".building .spr"}
+			]
+		},
+		"panel-feed-mill": {
+			"shows": "The Feed mill's panel at Level 2, as first opened: cow feed and the upgrade locked.",
+			"steps": [
+				{"click": ".building"},
+				{"away": true}
+			]
+		},
+		"panel-bakery": {
+			"shows": "The Bakery's panel at Level 4 with 500 coins: an add-on to buy and one locked.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"away": true}
+			]
+		},
+		"panel-add-on-confirm": {
+			"shows": "Buying Auto Collect: the question under its icon.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"click": "[data-act=ask-collector]"},
+				{"away": true}
+			]
+		},
+		"panel-upgrade-confirm": {
+			"shows": "Upgrading the Bakery: the question in the button's place.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"click": "[data-act=ask-tier]"},
+				{"away": true}
+			]
+		},
+		"panel-loop": {
+			"shows": "The panel with both add-ons on and bread looping. On a phone, the looped recipe's pill stands where the queue was.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"control": "#both"},
+				{"click": ".building"},
+				{"click": ".loop-open, .plus-slot", "only": "phone"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"wait": 800},
+				{"away": true}
+			]
+		},
+		"panel-short": {
+			"shows": "Storage short of wheat and eggs: the short inputs in red.",
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"control": "[data-store=short]"},
+				{"click": ".building"},
+				{"click": ".plus-slot", "only": "phone"},
+				{"away": true}
+			]
+		},
+		"panel-refused": {
+			"shows": "A refused start: the reason in red beside the building.",
+			"settle": 500,
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"control": "[data-store=short]"},
+				{"click": ".building"},
+				{"click": ".plus-slot", "only": "phone"},
+				{"wait": 500},
+				{"click": "[data-act=start][data-id=bread]"}
+			]
+		},
+		"panel-tooltip-locked": {
+			"shows": "The tooltip on a locked recipe.",
+			"sizes": ["desktop"],
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"hover": ".rtile.locked"}
+			]
+		},
+		"panel-recipe-sheet": {
+			"shows": "The phone panel with its recipe sheet open and a job in the queue above it.",
+			"sizes": ["phone"],
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"click": ".building"},
+				{"click": ".plus-slot", "only": "phone"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"away": true}
+			]
+		},
+		"panel-loop-sheet": {
+			"shows": "The phone panel with the Loop on and its recipe sheet open.",
+			"sizes": ["phone"],
+			"steps": [
+				{"control": "[data-fac=bakery]"},
+				{"control": "[data-coins='500']"},
+				{"control": "#both"},
+				{"click": ".building"},
+				{"click": ".loop-open, .plus-slot", "only": "phone"},
+				{"click": "[data-act=start][data-id=bread]"},
+				{"wait": 800},
+				{"click": ".loop-open"},
+				{"away": true}
+			]
+		}
+	}
+}

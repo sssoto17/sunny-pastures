@@ -1,0 +1,91 @@
+{
+	"variant": "c",
+	"states": {
+		"map": {
+			"shows": "The field with a ripe, two growing and three empty plots: a growing plot shows only its crop.",
+			"steps": []
+		},
+		"strip": {
+			"shows": "An empty plot tapped: the crop bubbles over it, the plot lifted, strawberries locked.",
+			"steps": [
+				{"click": ".plot[data-i=\"3\"] .hit"},
+				{"away": true}
+			]
+		},
+		"strip-locked-tooltip": {
+			"shows": "The light tooltip on the locked crop: a hover on desktop, a tap on a phone.",
+			"steps": [
+				{"click": ".plot[data-i=\"3\"] .hit"},
+				{"hover": ".bub[data-crop=strawberries]", "only": "desktop"},
+				{"click": ".bub[data-crop=strawberries]", "only": "phone"}
+			]
+		},
+		"strip-coins-short": {
+			"shows": "Too few coins for corn: its bubble faded and the one-line reason.",
+			"steps": [
+				{"control": "#short"},
+				{"click": ".plot[data-i=\"3\"] .hit"},
+				{"click": ".bub[data-crop=corn]"},
+				{"away": true}
+			]
+		},
+		"drag-planting": {
+			"shows": "A wheat bubble dragged half-way over an empty field, still held.",
+			"steps": [
+				{"control": "#clear"},
+				{"click": ".plot[data-i=\"4\"] .hit"},
+				{"drag": [".bub[data-crop=wheat]", ".plot[data-i=\"0\"] .hit", ".plot[data-i=\"1\"] .hit", ".plot[data-i=\"2\"] .hit"], "hold": true}
+			]
+		},
+		"drag-planted": {
+			"shows": "The same drag let go after all six plots.",
+			"steps": [
+				{"control": "#clear"},
+				{"click": ".plot[data-i=\"4\"] .hit"},
+				{"drag": [".bub[data-crop=wheat]", ".plot[data-i=\"0\"] .hit", ".plot[data-i=\"1\"] .hit", ".plot[data-i=\"2\"] .hit", ".plot[data-i=\"5\"] .hit", ".plot[data-i=\"4\"] .hit", ".plot[data-i=\"3\"] .hit"]},
+				{"away": true}
+			]
+		},
+		"growing-hover": {
+			"shows": "Hovering a growing plot: the time pill over it.",
+			"sizes": ["desktop"],
+			"steps": [
+				{"hover": ".plot[data-i=\"1\"] .hit"}
+			]
+		},
+		"growing-open": {
+			"shows": "A growing plot tapped: the popover with its meter.",
+			"steps": [
+				{"click": ".plot[data-i=\"1\"] .hit"},
+				{"away": true}
+			]
+		},
+		"harvested": {
+			"shows": "A ripe field after one swipe: every plot empty, the silo fuller.",
+			"settle": 3000,
+			"steps": [
+				{"control": "#ripen"},
+				{"drag": [".plot[data-i=\"0\"] .hit", ".plot[data-i=\"1\"] .hit", ".plot[data-i=\"2\"] .hit", ".plot[data-i=\"5\"] .hit", ".plot[data-i=\"4\"] .hit", ".plot[data-i=\"3\"] .hit"]},
+				{"away": true}
+			]
+		},
+		"silo-full": {
+			"shows": "A swipe the silo can't hold: it stops, and “Silo full!” stands above the field.",
+			"settle": 1200,
+			"steps": [
+				{"control": "#full"},
+				{"control": "#ripen"},
+				{"drag": [".plot[data-i=\"0\"] .hit", ".plot[data-i=\"1\"] .hit", ".plot[data-i=\"2\"] .hit", ".plot[data-i=\"5\"] .hit", ".plot[data-i=\"4\"] .hit", ".plot[data-i=\"3\"] .hit"]},
+				{"away": true}
+			]
+		},
+		"tap-areas-far": {
+			"shows": "Each plot's tap area at the Far zoom.",
+			"steps": [
+				{"control": "[data-zoom='0.7']"},
+				{"control": "#hits"},
+				{"away": true}
+			]
+		}
+	}
+}

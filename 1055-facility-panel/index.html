@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facility popover and dialog</title>
+<meta name="claude:search" content="A Sunny Pastures UI prototype, round 2: the feed mill or bakery on a small map. Hover for the queue and a quick queue, click for a docked panel with recipes, add-ons and a wide Upgrade button; recipes and add-ons appear a few Levels early; a Loop toggle per recipe; the Collector says +n without flying goods.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<style>
+/* The kit's own chrome, in the game's tokens. */
+:root, :root[data-theme] { color-scheme: light; }
+body { margin: 0; background: var(--color-ground); color: var(--color-ink); font: 16px/1.5 var(--font-body); overflow-x: clip; }
+header, main > section { padding: 16px clamp(16px, 3vw, 32px); }
+header { background: var(--color-card); box-shadow: var(--shadow-raised); display: grid; gap: 12px; position: sticky; top: 0; z-index: 70; }
+@media (max-width: 900px) { header { position: static; } }
+h1 { font: 600 clamp(1.6rem, 4vw, 2.4rem)/1.05 var(--font-display); margin: 0; }
+h2 { font: 600 var(--text-xl)/1.2 var(--font-display); margin: 0 0 12px; }
+h4 { font: 700 var(--text-sm)/1.4 var(--font-body); color: var(--color-muted); margin: 0 0 8px; }
+.meta { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.bar > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bar label { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--color-edge); background: var(--color-inset); color: var(--color-ink); font: 600 var(--text-sm) var(--font-body); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.chip:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+#diff-count { margin-left: auto; padding: 6px 14px; border-radius: 999px; background: var(--color-inset); font-weight: 700; font-size: var(--text-sm); }
+[data-changed="true"] #diff-count { background: var(--color-accent); color: var(--color-on-accent); }
+
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); box-shadow: var(--shadow-raised); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+
+#diff table { border-collapse: collapse; font-size: var(--text-sm); }
+#diff td, #diff th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-edge); vertical-align: middle; }
+#diff pre { background: var(--color-card); padding: 12px; border-radius: var(--radius-md); overflow-x: auto; font-size: var(--text-xs); }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; outline: 1px solid var(--color-edge); margin-right: 6px; vertical-align: -2px; }
+
+.strips { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+[data-changed="true"] .strips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); }
+body:not([data-changed="true"]) .strips > .base-col { display: none; }
+.strips > div > h3 { font: 600 var(--text-lg) var(--font-display); margin: 0 0 12px; }
+.strip { display: grid; gap: 20px; padding: 16px; border-radius: var(--radius-xl); }
+.ref-group .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ref-group .row.top { align-items: flex-start; }
+.ref-group .scrim { border-radius: var(--radius-lg); padding: 24px 16px; }
+
+#sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 12px; margin-top: 12px; }
+#sprites figure { margin: 0; background: var(--color-card); border-radius: var(--radius-md); padding: 8px; display: grid; gap: 4px; justify-items: center; }
+#sprites img { height: 64px; max-width: 100%; object-fit: contain; }
+#sprites figcaption { font-size: var(--text-xs); color: var(--color-muted); text-align: center; overflow-wrap: anywhere; }
+details { background: var(--color-card); border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 12px; }
+summary { cursor: pointer; font: 600 var(--text-lg) var(--font-display); min-height: 32px; }
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+img[data-missing] { outline: 2px dashed var(--color-danger); }
+
+
+/* ---- The prototype (#1055), round 2. Its own classes, no token or atom change. ---- */
+.try { display: grid; gap: 10px; }
+#state { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; margin: 0; }
+.tapcount { font-weight: 800; color: var(--color-ink); }
+.notes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes article { background: var(--color-card); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-flat); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); }
+.notes li + li { margin-top: 4px; }
+
+/* The map: one building, a little field and a pen, the HUD. */
+.scene { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; background: var(--color-scene-grass); }
+.ground { position: absolute; inset: 0; }
+.deco { position: absolute; width: 96px; pointer-events: none; }
+.deco.p0 { left: 6%; top: 58%; } .deco.p1 { left: 18%; top: 64%; } .deco.p2 { left: 10%; top: 70%; } .deco.p3 { left: 22%; top: 76%; }
+.deco.pen { width: 150px; right: 4%; top: 18%; }
+@container frame (max-width: 600px) { .deco { width: 72px; } .deco.p0 { left: 4%; top: 68%; } .deco.p1 { left: 24%; top: 72%; } .deco.p2 { left: 8%; top: 76%; } .deco.p3 { left: 28%; top: 80%; } .deco.pen { width: 110px; right: -4%; top: 14%; } }
+.building { position: absolute; left: 50%; top: 46%; translate: -50% -50%; width: 220px; border: 0; padding: 0; background: none; cursor: pointer; }
+@container frame (min-width: 700px) { .building { left: 36%; } .token-slot { left: 36% !important; } }
+@container frame (max-width: 600px) { .building { width: 170px; top: 34%; } }
+.building > .spr { display: block; width: 100%; transform-origin: 50% 100%; transition: translate var(--duration-base) var(--ease-out), filter var(--duration-fast) var(--ease-out); }
+@media (hover: hover) { .building:hover > .spr { filter: brightness(1.1) saturate(1.05); } }
+.building.open > .spr { translate: 0 -6px; filter: brightness(1.1) saturate(1.05) drop-shadow(0 7px 5px rgb(60 40 20 / 0.3)); }
+.building:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-lg); }
+.building .name { position: absolute; left: 50%; bottom: -6px; translate: -50% 0; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--color-muted); background: color-mix(in srgb, var(--color-card) 80%, transparent); padding: 0 6px; border-radius: 999px; }
+/* Working: a slow breath from the base, and a badge with what it makes and a ring for the job's time. */
+.building.working > .spr { animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { scale: 1.012 0.985; } }
+.busy { position: absolute; right: 6%; top: 14%; width: 48px; height: 48px; border-radius: 999px; display: grid; place-items: center; background: conic-gradient(var(--color-success) var(--p, 0deg), color-mix(in srgb, var(--color-card) 60%, transparent) 0); box-shadow: var(--shadow-raised); }
+.busy::before { content: ""; position: absolute; inset: 4px; border-radius: inherit; background: var(--color-card); }
+.busy img { position: relative; width: 30px; height: 30px; object-fit: contain; }
+.busy i { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); display: grid; place-items: center; }
+.busy i svg { width: 12px; height: 12px; }
+.busy.idle, .building.hovering .busy { visibility: hidden; }
+.token-slot { position: absolute; left: 50%; top: calc(46% - 150px); translate: -50% 0; z-index: 5; }
+@container frame (max-width: 600px) { .token-slot { top: calc(34% - 122px); } }
+.goods-token { display: flex; align-items: center; gap: 2px; padding: 6px 10px; border-radius: 999px; border: 0; background: var(--color-card); box-shadow: var(--shadow-float); cursor: pointer; font: inherit; }
+.goods-token img { width: 34px; height: 34px; object-fit: contain; }
+.goods-token b { font: 600 var(--text-base) var(--font-display); margin-left: 2px; }
+.hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; z-index: 20; }
+.hud-top .hud-meter { width: 170px; }
+.tally .hud-piece svg { width: 44px; height: 44px; }
+.hud-bottom { position: absolute; left: 12px; right: 12px; bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 20; }
+.storage-wrap { display: flex; align-items: center; gap: 8px; }
+.cap { font-size: 12px; font-weight: 700; background: var(--color-card); border-radius: 999px; padding: 2px 8px; box-shadow: var(--shadow-flat); }
+.layer { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.layer > * { pointer-events: auto; }
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.fx > * { position: absolute; left: 0; top: 0; }
+/* "+n": plain ink after a collect by hand (RisingWords plain); on a linen plate with the good's
+   picture after the Collector's, as "Barn full!" is but in ink (RisingWords danger's plate). */
+.plus { display: inline-flex; align-items: center; gap: 3px; font: 700 var(--text-sm) var(--font-body); color: var(--color-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plus.plate { background: var(--color-card); border-radius: 999px; padding: 2px 10px 2px 8px; box-shadow: var(--shadow-raised); }
+.plus.plate.danger { color: var(--color-danger); padding: 3px 10px 3px 7px; gap: 4px; }
+.plus.plate.danger svg { width: 16px; height: 16px; flex: none; }
+.plus img { width: 22px; height: 22px; object-fit: contain; }
+
+.price { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.price svg { width: 20px; height: 20px; }
+.reason { margin: 0; font-size: var(--text-sm); color: var(--color-ink); }
+
+/* The queue: one disc per slot, in order. */
+.queue { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.slot { display: grid; justify-items: center; gap: 3px; width: 56px; }
+.slot .disc { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-inset); }
+.slot img { width: 34px; height: 34px; object-fit: contain; }
+.slot.free .disc { background: transparent; border: 2px dashed var(--color-edge); }
+.slot .plus-slot { cursor: pointer; color: var(--color-muted); font: inherit; padding: 0; }
+.slot .plus-slot svg { width: 20px; height: 20px; }
+.slot .plus-slot:hover, .slot .plus-slot[aria-expanded="true"] { border-color: var(--color-accent); color: var(--color-accent); }
+.slot.wait img { opacity: .55; }
+.slot.ready .disc { background: var(--color-card); box-shadow: var(--shadow-raised); }
+.slot small { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--color-muted); white-space: nowrap; }
+.slot.run small, .slot.ready small { color: var(--color-ink); }
+.slot small svg { width: 12px; height: 12px; color: var(--color-success); }
+.mini { width: 40px; height: 5px; border-radius: 999px; background: var(--color-inset); overflow: hidden; margin-top: -1px; display: block; }
+.mini > span { display: block; height: 100%; background: var(--color-success); border-radius: 999px; transition: width 900ms linear; }
+.mini.wide { width: 100%; margin-top: 4px; }
+.loopstrip .mini { background: var(--color-card); }
+
+/* The Loop's strip, in place of the queue. */
+.loopstrip { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--radius-lg); background: var(--color-inset); }
+.loopstrip .disc { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-card); }
+.loopstrip .disc img { width: 34px; height: 34px; object-fit: contain; }
+.loopstrip .disc i { position: absolute; right: -3px; bottom: -3px; width: 20px; height: 20px; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); display: grid; place-items: center; }
+.loopstrip .disc i svg { width: 12px; height: 12px; }
+.loopstrip b { font: 600 var(--text-base)/1.2 var(--font-display); }
+.loopstrip p { margin: 0; font-size: var(--text-sm); }
+
+/* Inputs: the good's picture and have/need. A short one is red ink, bold and underlined, never colour alone. */
+.needs { display: flex; flex-wrap: wrap; gap: 2px 8px; justify-content: center; }
+.need { display: inline-flex; align-items: center; gap: 1px; font-size: var(--text-xs); font-weight: 700; color: var(--color-ink); }
+.needs .need img { width: 20px; height: 20px; object-fit: contain; }
+.need.short { color: var(--color-danger); font-weight: 800; }
+
+/* Tooltips: one per frame in a layer over everything, light, never cut by the panel's edge. */
+.tipwrap { display: block; }
+.tooltip { position: absolute; left: 0; top: 0; z-index: 80; width: max-content; max-width: 15rem; pointer-events: none; padding: 7px 11px; border-radius: var(--radius-md); background: var(--color-card); color: var(--color-ink); border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent); box-shadow: 0 8px 24px rgb(60 40 20 / 0.22); font: 700 var(--text-xs)/1.4 var(--font-body); text-align: center; opacity: 0; translate: 0 3px; transition: opacity var(--duration-fast) var(--ease-out), translate var(--duration-fast) var(--ease-out); }
+.tooltip.on { opacity: 1; translate: 0 0; }
+[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+
+/* Hover (desktop): the working badge grows into a card with the queue; its disc stays where the badge was. */
+.hpop { position: absolute; z-index: 31; width: max-content; min-width: 13rem; max-width: min(20rem, calc(100cqi - 16px)); display: grid; gap: 10px; padding: 8px 14px 12px 8px; border-radius: 30px 24px 24px 24px; background: var(--color-card); box-shadow: var(--shadow-float); color: var(--color-ink); }
+.hp-head { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; }
+.hp-head .hp-disc { position: relative; right: auto; top: auto; box-shadow: none; }
+.hp-disc.still { background: var(--color-inset); }
+.hp-head b { font: 600 var(--text-lg)/1.15 var(--font-display); }
+.hp-head p { margin: 0; font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); }
+.hp-head { grid-template-columns: 48px minmax(0, 1fr) !important; }
+/* a: while working, just the queue; the running slot is ringed and sits where the badge was. */
+.hpop.qonly { min-width: 0; padding: 8px 10px 8px 4px; border-radius: 30px 24px 24px 30px; }
+.slot.ringed .disc.busy { position: relative; right: auto; top: auto; box-shadow: none; background: conic-gradient(var(--color-success) var(--p, 0deg), var(--color-inset) 0); }
+.slot.ringed .disc::before { inset: 4px; }
+/* b: the queue's discs line up under the head's disc. c: as round 4, the building in the ringed disc. */
+.hpop.b .queue { margin-left: -4px; }
+.hpop.c .queue { padding-left: 6px; }
+.hpop.c .hp-disc img { width: 34px; height: 34px; }
+/* d: the head alone. */
+/* Round 7: the card, wider and balanced. The disc keeps its 8 px from the corner so it can sit on the badge. */
+.hpop.card { min-width: 17rem; padding: 8px 22px 14px 8px; gap: 12px; }
+.hpop.card .queue { margin-left: -4px; gap: 12px; }
+/* Round 8: the queue (or the Loop's strip) starts where the name does: the 48 px disc and its 10 px gap, less the slot's 4 px inset. */
+.hpop.card .queue { margin-left: 54px; }
+.hpop.card .loopcard { margin-left: 58px; }
+/* Round 9: a shorter hover: less room between the name and its line, and between head and queue. */
+.hpop.card { gap: 8px; padding-bottom: 10px; }
+.hpop.card.slim { min-width: 0; padding: 8px 20px 8px 8px; border-radius: 30px; }
+.hpop.card .hp-head b { line-height: 1.05; }
+.hpop.card .hp-head p { line-height: 1.25; margin-top: 1px; }
+/* The queue in the panel on phones only: on desktop the hover has it. */
+@container frame (min-width: 700px) { .dock .phone-only { display: none; } }
+/* Round 14, phones: the recipes wait in a sheet that slides up over the panel to just under the
+   queue (or the looped recipe's card), opened from a "+" slot or that card; × or a swipe down shuts
+   it. On desktop the sheet is just the recipe grid, in the panel's flow. */
+.loop-open { all: unset; cursor: pointer; justify-self: start; border-radius: 999px; }
+.loop-open:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* Round 16: the pill is a button: raised on the card, with an edge, and a "Change ˄" chip at its end. */
+.loop-open .loopcard { background: var(--color-card); border: 1.5px solid var(--color-edge); box-shadow: var(--shadow-raised); padding-right: 6px; transition: translate 120ms var(--ease-out), box-shadow 120ms var(--ease-out); }
+.loop-open .loopcard .disc { background: var(--color-inset); }
+.loop-open .change { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); font-weight: 800; font-size: var(--text-sm); }
+.loop-open .change svg { width: 16px; height: 16px; }
+.loop-open:active .loopcard { translate: 0 1px; box-shadow: var(--shadow-flat); }
+.loop-open[aria-expanded="true"] .loopcard { border-color: var(--color-accent); }
+.phone-q .plus-slot { border: 2px dashed var(--color-edge); }
+@container frame (max-width: 699px) {
+	.dock:has(.rsheet.shown) { min-height: 62%; }
+	.rsheet > * { grid-column: 1; }
+	.rsheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--sheet-top, 40%); z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: var(--color-card); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: 0 -10px 24px -12px color-mix(in oklab, var(--color-ink) 30%, transparent), 0 -1px 0 color-mix(in oklab, var(--color-ink) 10%, transparent); translate: 0 110%; visibility: hidden; transition: translate 280ms cubic-bezier(.3, 0, .15, 1), visibility 0s 280ms; }
+	.rsheet.shown { translate: 0 0; visibility: visible; transition: translate 280ms cubic-bezier(.3, 0, .15, 1); }
+	.rsheet.dragging { transition: none; }
+	.rsheet .sh-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 6px 10px 2px; touch-action: none; cursor: grab; }
+	.rsheet .grab { grid-column: 2; width: 40px; height: 5px; border-radius: 999px; background: color-mix(in oklab, var(--color-ink) 22%, transparent); }
+	.rsheet .sh-head .icon-btn { grid-column: 3; justify-self: end; }
+	.rsheet .rtiles { overflow-y: auto; padding: 4px 16px 16px; align-content: start; grid-auto-rows: auto; }
+}
+/* The looped recipe in the queue's place: its picture with the loop icon, its inputs as have / need. */
+.loopcard { display: inline-flex; align-items: center; gap: 12px; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--color-inset); justify-self: start; transition: opacity var(--duration-base) var(--ease-out), filter var(--duration-base) var(--ease-out); }
+.loopcard .disc { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-card); }
+.loopcard .disc img { width: 34px; height: 34px; object-fit: contain; }
+.loopcard .disc i, .loop-mark { position: absolute; right: -4px; top: -4px; width: 22px; height: 22px; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); display: grid; place-items: center; box-shadow: var(--shadow-flat); }
+.loopcard .disc i svg, .loop-mark svg { width: 13px; height: 13px; }
+.lneeds { display: flex; gap: 12px; }
+.lneed { display: inline-flex; align-items: center; gap: 3px; font: 700 var(--text-sm) var(--font-body); color: var(--color-ink); }
+.lneed img { width: 24px; height: 24px; object-fit: contain; }
+.lneed span { color: var(--color-muted); }
+.lneed b.low { color: var(--color-danger); }
+.loopcard.stopped .disc, .loopcard.stopped .lneed img { filter: grayscale(.85); opacity: .55; }
+.loop-mark { top: 46px; right: auto; left: calc(50% + 8px); }
+/* Round 10: every card has the same rows (picture, one-line label, inputs or lock), so labels line
+   up across the grid; the time sits in the top right corner. */
+.rtile { position: relative; grid-template-rows: 52px 2.4em auto; align-content: start; row-gap: 6px; padding: 14px 6px 10px; }
+.rtile img { align-self: end; }
+.rtile b { align-self: center; max-width: 100%; font-size: var(--text-sm); line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rtile small.time { position: absolute; top: 6px; left: 8px; gap: 2px; font-size: 10px; }
+.rtile small.time svg { width: 11px; height: 11px; }
+.rtile .lockline { margin: 0; }
+.hpop.card.a { min-width: 18rem; padding-right: 26px; }
+.hp-head.three { grid-template-columns: 48px minmax(0, 1fr) auto !important; column-gap: 12px; }
+.hp-time { display: grid; justify-items: end; font: 600 var(--text-lg)/1.1 var(--font-display); color: var(--color-ink); white-space: nowrap; }
+.hp-time small { font: 700 var(--text-xs)/1.2 var(--font-body); color: var(--color-muted); }
+.hp-foot { margin: 0; padding-left: 6px; font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); }
+
+/* The panel: docked at the bottom of a phone, beside the building on desktop. */
+.dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--color-card); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: rise var(--duration-base) var(--ease-out); max-height: 64%; }
+@container frame (min-width: 700px) { .dock { left: auto; right: 16px; top: 76px; bottom: auto; width: 400px; border-radius: var(--radius-xl); box-shadow: var(--shadow-float); max-height: calc(100% - 160px); } }
+@keyframes rise { from { translate: 0 30px; opacity: 0; } }
+.dock-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 8px 4px 16px; }
+.dock-head > img { width: 40px; height: 40px; object-fit: contain; }
+.dock-head h3 { font-size: var(--text-lg); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-head .sub { margin: 0; font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); }
+.dock-body { overflow-x: hidden; overflow-y: auto; display: grid; gap: 14px; align-content: start; padding: 8px 16px 12px; }
+.dock-foot { padding: 10px 16px 16px; border-top: 1px solid var(--color-edge); display: grid; gap: 6px; }
+.btn.wide { width: 100%; min-height: 52px; justify-content: center; gap: 8px; }
+.btn.wide svg { width: 18px; height: 18px; }
+.btn.wide .sep { width: 1px; height: 20px; background: currentColor; opacity: .35; }
+.btn.wide .price { color: inherit; }
+.what { margin: 0; text-align: center; font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); }
+.sec { margin: 0 0 12px; font: 700 var(--text-xs)/1.4 var(--font-body); color: var(--color-muted); text-transform: none; }
+
+.rtiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rt { position: relative; }
+.rtile { width: 100%; height: 100%; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px; border-radius: var(--radius-lg); border: 2px solid transparent; background: var(--color-inset); cursor: pointer; font: inherit; color: var(--color-ink); transition: scale var(--duration-base) var(--ease-out); }
+.rtile:not([aria-disabled]):hover { scale: 1.03; }
+.rtile:not([aria-disabled]):active { scale: .97; transition-duration: var(--duration-instant); }
+.rtile img { width: 44px; height: 44px; object-fit: contain; }
+.rtile b { font: 600 var(--text-sm)/1.15 var(--font-display); }
+.rtile small { display: inline-flex; gap: 3px; align-items: center; font-size: 11px; font-weight: 700; color: var(--color-muted); }
+.rtile small svg { width: 12px; height: 12px; }
+.rtile.dim > img { opacity: .5; }
+.loop-tog { position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border-radius: 999px; border: 0; display: grid; place-items: center; background: var(--color-card); color: var(--color-muted); box-shadow: var(--shadow-flat); cursor: pointer; }
+.loop-tog::before { content: ""; position: absolute; inset: -6px; }
+.loop-tog svg { width: 16px; height: 16px; }
+.loop-tog[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); }
+.lockline { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 800; color: var(--color-muted); margin: 2px 0 0; }
+.lockline svg { width: 13px; height: 13px; }
+
+/* Add-ons: rows, not boxes. */
+.ups { display: grid; margin: 0; padding: 0; list-style: none; }
+.up { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--color-edge); }
+.up b { position: relative; font: 600 var(--text-base)/1.2 var(--font-display); }
+.up p { margin: 0; font-size: var(--text-sm); }
+.up .dot { display: inline-block; vertical-align: 6px; margin-left: 4px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-accent); }
+.tier-pic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--color-inset); color: var(--color-ink); }
+.tier-pic svg { width: 20px; height: 20px; }
+.up.faded > .tier-pic, .up.faded b, .up.faded div > p:first-of-type { opacity: .55; }
+.up .badge { justify-self: end; }
+
+
+/* Add-ons: icons side by side; the name and what it does are in the tooltip. */
+.addons { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--color-edge); }
+.rtiles > li, .rtiles > li > .tipwrap { height: 100%; }
+.aos { display: flex; justify-content: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.aos > li { flex: 0 0 calc((100% - 24px) / 3); display: grid; justify-items: center; align-content: start; gap: 8px; min-width: 0; }
+.aos .tipwrap.left { display: block; }
+.ao { position: relative; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 999px; border: 2px solid transparent; background: var(--color-card); color: var(--color-ink); cursor: pointer; padding: 0; transition: background var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out), scale var(--duration-base) var(--ease-out); }
+.ao > svg { width: 32px; height: 32px; }
+.ao:not([aria-disabled]):active { scale: .95; transition-duration: var(--duration-instant); }
+.ao.avail { border-color: var(--color-edge); box-shadow: var(--shadow-flat); }
+.ao .dot { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 999px; background: var(--color-accent); border: 2px solid var(--color-card); }
+.ao.locked { background: var(--color-inset); color: var(--color-muted); }
+.ao.locked > svg { filter: grayscale(1); }
+.ao .lk { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-raised); display: grid; place-items: center; color: var(--color-muted); }
+.ao .lk svg { width: 14px; height: 14px; }
+.ao .pip { display: none; }
+/* Round 11: to buy, a "+" bubble where the lock sits on a locked one; it grows on hover. */
+.ao .add { position: absolute; right: -4px; bottom: -4px; width: 28px; height: 28px; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); box-shadow: var(--shadow-raised); display: grid; place-items: center; transition: scale var(--duration-base) var(--ease-out); }
+.ao .add svg { width: 16px; height: 16px; }
+.ao.avail[aria-disabled] .add { background: var(--color-card); color: var(--color-muted); }
+@media (hover: hover) { .ao.avail:hover .add, .ao.avail:focus-visible .add { scale: 1.2; } }
+.ao.avail.asking .add { scale: 1.2; }
+/* The confirmation, under its own icon: "Buy Loop? 80", a red × and a green ✓. */
+.cf-mini { display: grid; justify-items: center; gap: 6px; animation: rise var(--duration-base) var(--ease-out); }
+.cf-mini p { margin: 0; text-align: center; font-size: var(--text-sm); line-height: 1.25; }
+.cf-mini p .price svg { width: 16px; height: 16px; }
+.cf-mini > div { display: flex; gap: 10px; }
+.cf-mini button { position: relative; width: 36px; height: 36px; border-radius: 999px; border: 0; display: grid; place-items: center; color: var(--color-card); box-shadow: var(--shadow-flat); cursor: pointer; }
+.cf-mini button::before { content: ""; position: absolute; inset: -4px; }
+.cf-mini button svg { width: 18px; height: 18px; }
+.cf-mini .cf-no { background: var(--color-danger); }
+.cf-mini .cf-yes { background: var(--color-success); }
+.cf-mini button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* Round 17: the question takes the room it needs across (beyond its own icon's third, centred under
+   the icon) on one line, in smaller type, with smaller buttons: two lines in all. */
+.cf-mini { width: max-content; justify-self: unsafe center; gap: 5px; }
+.cf-mini p { white-space: nowrap; font-size: var(--text-xs, 12px); }
+.cf-mini p .price svg { width: 14px; height: 14px; }
+.cf-mini > div { gap: 8px; }
+.cf-mini button { width: 30px; height: 30px; }
+.cf-mini button svg { width: 15px; height: 15px; }
+.buy { min-height: 36px; padding: 0 10px; }
+.buy.asking { box-shadow: 0 0 0 3px var(--color-focus); }
+/* On: filled green with a check (round 4's a). Off: an empty dashed outline. */
+.ao.off { background: transparent; border: 2px dashed var(--color-edge); color: var(--color-muted); }
+.ao.on { background: var(--color-success); color: var(--color-card); box-shadow: var(--shadow-raised); }
+.ao.on .pip { display: grid; place-items: center; position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 999px; background: var(--color-card); color: var(--color-success); box-shadow: var(--shadow-raised); }
+.ao.on .pip svg { width: 14px; height: 14px; }
+@keyframes turn { to { rotate: 360deg; } }
+
+/* Asking before a purchase. a: a dialog over the map; b: in place. */
+.scrim.pinned { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; }
+.confirm { max-width: 24rem; gap: 14px; }
+.mhead { margin: -8px -8px 0 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mhead h3 { padding-top: 10px; font-size: var(--text-lg); line-height: var(--text-lg--line-height); }
+.cf-what { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; }
+.cf-what p { margin: 0; font-size: var(--text-sm); }
+.tier-pic.big { width: 52px; height: 52px; font: 600 var(--text-xl) var(--font-display); }
+.tier-pic.big svg { width: 26px; height: 26px; }
+.cf-coins { margin: 0; display: flex; gap: 8px; align-items: center; font-size: var(--text-sm); color: var(--color-muted); }
+.cf-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cf-btns .btn { white-space: nowrap; }
+.cf-btns .btn .price { color: inherit; }
+.cf-btns .btn .price svg { width: 20px; height: 20px; flex: none; }
+.nowrap { white-space: nowrap; }
+.cf-q { margin: 0; text-align: center; font: 600 var(--text-base)/1.3 var(--font-display); }
+.cf-q .price svg { width: 18px; height: 18px; }
+.up.asking { grid-template-columns: 40px minmax(0, 1fr); }
+.cf-inline { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-inset); }
+.cf-inline p { margin: 0; font-size: var(--text-sm); font-weight: 700; }
+
+:is(.rtile, .goods-token, .loop-tog, .plus-slot, .ao):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .dock { animation: none; } .building.working > .spr { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+	<div>
+		<h1>Facility popover and dialog</h1>
+		<p class="meta">Sunny Pastures · base: <code>globals.css</code> <code>@theme</code> and <code>components/ui</code> at <code>d7c1c4a2</code>, with the atom pass · component: <b>the facility hover, panel, Loop and Collector</b> · round 17 (a shorter add-on question) · ticket: <a href="https://github.com/sssoto17/sunny-pastures/issues/1055">Facility popover and dialog</a></p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone 360</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">Both</button></div>
+		<span id="diff-count">No changes from base</span>
+	</div>
+</header>
+<main>
+	<section class="try">
+		<div class="bar">
+			<div><label>Facility</label>
+				<button class="chip" data-fac="feedMill">Feed mill, Level 2</button><button class="chip" data-fac="bakery">Bakery, Level 4</button></div>
+			<div><label>Level</label>
+				<button class="chip" data-level="1">1</button><button class="chip" data-level="2">2</button><button class="chip" data-level="3">3</button><button class="chip" data-level="4">4</button><button class="chip" data-level="5">5</button></div>
+			<div><label>Storage</label>
+				<button class="chip" data-store="plenty">Plenty</button><button class="chip" data-store="short">Short</button></div>
+			<div><label>Coins</label>
+				<button class="chip" data-coins="50">50</button><button class="chip" data-coins="500">500</button></div>
+			<div><label>Add-ons</label>
+				<button class="chip" id="both">Give both (Level 5)</button></div>
+			<div><label>Clock</label>
+				<button class="chip" id="skip">Skip 1 min</button><button class="chip" id="finish">Finish all jobs</button><button class="chip" id="reset">Reset</button></div>
+		</div>
+		<p id="state" aria-live="polite"></p>
+		<p class="meta">Try it: on desktop, start a job, then <b>hover</b> the building: the working badge grows into the queue, and a “+” opens the panel. <b>Click</b> the building for the panel and queue a recipe to see it arc in. On the phone, tap opens the panel. Raise the Level to watch recipes and add-ons come into view; hover a faded one for when it unlocks. Pick <b>Level 4</b> and <b>500</b> coins to buy add-ons; once bought, click an add-on’s icon to switch it. <b>Give both</b> buys Auto Collect and the Loop: turn the Loop on with ⟳ on a recipe, and let Auto Collect empty finished jobs.</p>
+	</section>
+
+	<section>
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span>Phone · 360 px</span><div class="frame-body game tablecloth"></div></div>
+			<div class="frame desktop"><span>Desktop · 1024 px</span><div class="frame-body game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>Round 11</h2>
+		<div class="notes">
+			<article><h3>Buying an add-on</h3><ul>
+				<li>No price button: an add-on you can buy has a red “+” bubble where a locked one has its lock, and the icon isn't greyed. On hover (or focus) the bubble grows a little.</li>
+				<li>The tooltip has the name, the price and what it does; short of coins, it adds “Needs 20 more coins.” and the bubble goes quiet.</li>
+				<li>A click asks right under that icon: “Buy <b>Loop</b>? 80”, a red × to cancel and a green ✓ to buy.</li></ul></article>
+			<article><h3>Round 17</h3><ul>
+				<li>“Buy <b>Auto Collect</b>? 60” stays on one line under its icon, spreading wider than the icon's third if it needs to, in smaller type; the × and ✓ are a little smaller (30 px). Two lines in all.</li></ul></article>
+			<article><h3>Round 16 (phones only)</h3><ul>
+				<li>The looped recipe's pill in the panel is a button: raised on the card with an edge and a shadow, and a “Change ˄” chip at its end. It presses down on tap; the edge turns accent while the sheet is up.</li></ul></article>
+			<article><h3>Round 15 (phones only)</h3><ul>
+				<li>The building's popover shows only what's being made, the building's name and “Making X · time” (or “Goods ready to collect” / “Idle”). No queue, no loop card.</li>
+				<li>It sits centred below the building, under its name tag, so the ready goods above the building stay clear.</li></ul></article>
+			<article><h3>Round 14 (phones only)</h3><ul>
+				<li>The panel shows the queue, with a “+” in each free slot. The recipe grid isn't in the panel.</li>
+				<li>A tap on a “+” slides a sheet up over the panel, stopping just under the queue, with the recipe grid. Tap recipes to queue them; the queue above fills as you go. The sheet stays up until you close it: its × (top right) or a swipe down on its top bar.</li>
+				<li>With the Loop on, the looped recipe's card stands where the queue was. A tap on it brings up the same sheet; picking a recipe loops it and the sheet goes down.</li>
+				<li>Desktop is unchanged.</li></ul></article>
+			<article><h3>Round 13</h3><ul>
+				<li>After a switch, while the old recipe's job finishes, the loop card counts the new recipe's inputs as still in the barn: nothing of it has started. Once its own job runs, the counts are the barn's as they stand.</li>
+				<li>On phones, the panel shows no queue while the Loop is on: the loop icon on the recipe card says it. The queue comes back when the Loop is off.</li></ul></article>
+			<article><h3>Round 12</h3><ul>
+				<li>The card in the queue's place shows the recipe the Loop is set to, with its counts, from the moment it's picked, even while the old recipe's job finishes. The head's line still says what's being made now.</li>
+				<li>It greys when the looped recipe can't run: an input short and no job of it running.</li>
+				<li>In the confirmation, the add-on's name stays on one line; the line breaks before or after it.</li></ul></article>
+			<article><h3>Kept from round 10</h3><ul>
+				<li>Recipe cards 3 across with the time in the top left corner; loop counts for the job running now; no Add-ons heading.</li></ul></article>
+		</div>
+	</section>
+
+	<section>
+		<h2>Changes from base</h2>
+		<div id="diff"></div>
+	</section>
+
+	<section>
+		<h2>Atoms</h2>
+		<div class="strips">
+			<div class="base-col"><h3>Base</h3><div class="strip base game tablecloth"></div></div>
+			<div><h3>This variant</h3><div class="strip proposed game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<details><summary>Sprites</summary>
+			<p class="meta">Each by its <code>spriteManifest</code> file name.</p>
+			<div id="sprites"></div></details>
+	</section>
+</main>
+
+
+<template data-variant="a" data-label="Round 17"><div class="scene" data-v="a"></div></template>
+
+<script src="../kit/sprites.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="proto.js?v=17"></script>
+</body>
+</html>

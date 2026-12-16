@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plot popover and the planting flow</title>
+<meta name="claude:search" content="A Sunny Pastures UI prototype: six farm plots on a small map; tap an empty plot to pick wheat, corn or strawberries, plant several plots in a few taps, watch them grow, and harvest them into the silo. Three variants (a popover that moves along, seed in hand with plant-all and harvest-all, drag to plant and swipe to harvest) at phone and desktop widths, with a tap counter and silo-full and coins-short switches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<style>
+/* The kit's own chrome, in the game's tokens. */
+:root, :root[data-theme] { color-scheme: light; }
+body { margin: 0; background: var(--color-ground); color: var(--color-ink); font: 16px/1.5 var(--font-body); overflow-x: clip; }
+header, main > section { padding: 16px clamp(16px, 3vw, 32px); }
+header { background: var(--color-card); box-shadow: var(--shadow-raised); display: grid; gap: 12px; position: sticky; top: 0; z-index: 70; }
+@media (max-width: 900px) { header { position: static; } }
+h1 { font: 600 clamp(1.6rem, 4vw, 2.4rem)/1.05 var(--font-display); margin: 0; }
+h2 { font: 600 var(--text-xl)/1.2 var(--font-display); margin: 0 0 12px; }
+h4 { font: 700 var(--text-sm)/1.4 var(--font-body); color: var(--color-muted); margin: 0 0 8px; }
+.meta { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.bar > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bar label { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--color-edge); background: var(--color-inset); color: var(--color-ink); font: 600 var(--text-sm) var(--font-body); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.chip:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+#diff-count { margin-left: auto; padding: 6px 14px; border-radius: 999px; background: var(--color-inset); font-weight: 700; font-size: var(--text-sm); }
+[data-changed="true"] #diff-count { background: var(--color-accent); color: var(--color-on-accent); }
+
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); box-shadow: var(--shadow-raised); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+
+#diff table { border-collapse: collapse; font-size: var(--text-sm); }
+#diff td, #diff th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-edge); vertical-align: middle; }
+#diff pre { background: var(--color-card); padding: 12px; border-radius: var(--radius-md); overflow-x: auto; font-size: var(--text-xs); }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; outline: 1px solid var(--color-edge); margin-right: 6px; vertical-align: -2px; }
+
+.strips { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+[data-changed="true"] .strips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); }
+body:not([data-changed="true"]) .strips > .base-col { display: none; }
+.strips > div > h3 { font: 600 var(--text-lg) var(--font-display); margin: 0 0 12px; }
+.strip { display: grid; gap: 20px; padding: 16px; border-radius: var(--radius-xl); }
+.ref-group .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ref-group .row.top { align-items: flex-start; }
+.ref-group .scrim { border-radius: var(--radius-lg); padding: 24px 16px; }
+
+#sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 12px; margin-top: 12px; }
+#sprites figure { margin: 0; background: var(--color-card); border-radius: var(--radius-md); padding: 8px; display: grid; gap: 4px; justify-items: center; }
+#sprites img { height: 64px; max-width: 100%; object-fit: contain; }
+#sprites figcaption { font-size: var(--text-xs); color: var(--color-muted); text-align: center; overflow-wrap: anywhere; }
+details { background: var(--color-card); border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 12px; }
+summary { cursor: pointer; font: 600 var(--text-lg) var(--font-display); min-height: 32px; }
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+img[data-missing] { outline: 2px dashed var(--color-danger); }
+
+/* ---- The prototype (#1070). Its own classes, no token or atom change. ---- */
+.try { display: grid; gap: 10px; }
+#state { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; margin: 0; }
+#taps { font-weight: 800; color: var(--color-ink); }
+.notes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes article { background: var(--color-card); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-flat); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul, .qs { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); }
+.notes li + li, .qs li + li { margin-top: 4px; }
+.tapcount { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+.scene { position: absolute; inset: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.scene[data-v="c"] { touch-action: none; }
+.board { position: absolute; left: 50%; top: 50%; width: 640px; height: 470px; translate: -50% -50%; scale: var(--z, 1); }
+.lot { position: absolute; }
+.lot > img { display: block; width: 100%; pointer-events: none; }
+.name { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--color-muted); background: color-mix(in srgb, var(--color-card) 80%, transparent); padding: 0 6px; border-radius: 999px; pointer-events: none; }
+.lot > .name { bottom: -6px; }
+
+/* A plot: a 120 × 70 diamond box; the sprite stands on its bottom edge, taller crops reach up. */
+.plot { position: absolute; width: 120px; height: 70px; pointer-events: none; }
+.plot > img { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; transform-origin: 50% 100%; }
+.plot > .hit { pointer-events: auto; position: absolute; inset: -4px; border: 0; padding: 0; background: none; cursor: pointer; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.plot > .hit:focus-visible { outline: none; background: color-mix(in srgb, var(--color-focus) 30%, transparent); }
+/* The open plot lifts like a picked-up tile: up 6 px, a warm shadow under it, and it keeps the hover's brightening. */
+.plot > img { transition: translate var(--duration-base) var(--ease-out), filter var(--duration-fast) var(--ease-out); }
+.plot.open > img { translate: 0 -6px; filter: brightness(1.1) saturate(1.05) drop-shadow(0 7px 5px rgb(60 40 20 / 0.3)); }
+.show-hits .plot > .hit { background: color-mix(in srgb, var(--color-focus) 22%, transparent); outline: 2px dashed var(--color-focus); }
+.plot .pill { position: absolute; left: 50%; top: -14px; translate: -50% 0; white-space: nowrap; pointer-events: none; display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; background: var(--color-card); color: var(--color-ink); border-radius: 999px; padding: 1px 8px 1px 5px; box-shadow: var(--shadow-raised); }
+.plot .pill svg { width: 13px; height: 13px; color: var(--color-muted); }
+.plot .bar { position: absolute; left: 30px; right: 30px; bottom: -8px; height: 7px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); overflow: hidden; pointer-events: none; }
+.plot .bar > span { display: block; height: 100%; background: var(--color-success); border-radius: 999px; }
+.armed .plot.empty > img { filter: drop-shadow(0 0 0 transparent); }
+.armed .plot.empty::after { content: ""; position: absolute; inset: 14px 30px; border-radius: 999px; border: 2px dashed var(--color-card); pointer-events: none; animation: breathe 1600ms var(--ease-in-out) infinite; }
+@keyframes breathe { 50% { opacity: .35; } }
+
+/* The plot popover (A, C): the Popover atom, anchored to the plot, never panning the map. */
+.pp { position: absolute; z-index: 30; width: 288px; padding: 12px; gap: 10px; transition: left var(--duration-base) var(--ease-out), top var(--duration-base) var(--ease-out); }
+.pp::after { left: var(--tip, 50%); translate: -8px 0; }
+.pp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pp-head h3 { font-size: var(--text-lg); line-height: 1.2; }
+.pp-head .sub { font-size: var(--text-sm); color: var(--color-muted); font-weight: 600; }
+.pp .icon-btn { width: 36px; height: 36px; margin: -4px -4px 0 0; }
+.crops { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.crop-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 12px 6px 6px; border-radius: var(--radius-lg); border: 2px solid transparent; background: var(--color-inset); color: var(--color-ink); text-align: left; cursor: pointer; font: inherit; transition: scale var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out); }
+.crop-row:hover { background: color-mix(in oklab, var(--color-inset), var(--color-ink) 6%); }
+.crop-row:active { scale: .98; transition-duration: var(--duration-instant); }
+.crop-row[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.crop-row:disabled { cursor: not-allowed; }
+.crop-row:disabled > :not(.why) { opacity: .5; }
+.crop-row small svg { width: 13px; height: 13px; }
+.crop-row img { width: 44px; height: 44px; object-fit: contain; }
+.crop-row b { font: 600 var(--text-base)/1.1 var(--font-display); display: block; }
+.crop-row small { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: var(--text-xs); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.price { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.price svg { width: 20px; height: 20px; }
+.lockmark { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 800; color: var(--color-muted); }
+.lockmark svg { width: 14px; height: 14px; }
+.why { font-size: var(--text-sm); color: var(--color-ink); margin: 0; }
+.status { margin: 0; font-size: var(--text-sm); }
+.grow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; }
+.grow img { width: 44px; height: 44px; object-fit: contain; }
+.grow .track, .tray .track { height: 10px; }
+
+/* C: a strip of crop bubbles over the plot. */
+.pp.strip { width: auto; padding: 10px 12px; }
+.bubbles { display: flex; gap: 10px; justify-content: center; }
+.bub { position: relative; display: grid; justify-items: center; gap: 2px; width: 64px; border: 0; background: none; padding: 0; cursor: grab; touch-action: none; font: inherit; color: var(--color-ink); }
+.bub > span:first-child { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: var(--color-inset); border: 2px solid transparent; transition: scale var(--duration-base) var(--ease-out); }
+.bub:hover > span:first-child { scale: 1.06; }
+.bub[aria-pressed="true"] > span:first-child { border-color: var(--color-accent); background: var(--color-card); }
+.bub img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
+.bub .price { font-size: var(--text-xs); }
+.bub .price svg { width: 16px; height: 16px; }
+.bub small { font-size: 11px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.bub[aria-disabled="true"] { cursor: not-allowed; }
+.bub[aria-disabled="true"] > span:first-child img { opacity: .45; }
+.bub .lk { position: absolute; top: 34px; right: 6px; width: 24px; height: 24px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-raised); display: grid; place-items: center; color: var(--color-muted); }
+.bub .lk svg { width: 14px; height: 14px; }
+.hint { margin: 0; font-size: var(--text-xs); color: var(--color-muted); text-align: center; }
+/* C, picked (admin, 14 Dec 2026): a locked crop's tooltip on hover, or for a moment after a tap. */
+.bub[data-tip]::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 4px; z-index: 5; white-space: nowrap; pointer-events: none; padding: 5px 10px; border-radius: var(--radius-md); background: var(--color-card); color: var(--color-ink); font: 700 var(--text-xs)/1.3 var(--font-body); box-shadow: 0 6px 18px rgb(60 40 20 / 0.18); opacity: 0; transition: opacity var(--duration-fast) var(--ease-out), translate var(--duration-fast) var(--ease-out); }
+.bub.tip-on::after { opacity: 1; translate: -50% 0; }
+@media (hover: hover) { .bub[data-tip]:hover::after { opacity: 1; translate: -50% 0; } }
+/* C: the time pill only while the pointer is over a growing plot; the crop brightens under it. */
+.scene[data-v="c"] .plot .pill { opacity: 0; translate: -50% 3px; transition: opacity var(--duration-fast) var(--ease-out), translate var(--duration-fast) var(--ease-out); }
+@media (hover: hover) {
+	.scene[data-v="c"] .plot:has(> .hit:hover) .pill { opacity: 1; translate: -50% 0; }
+	.scene[data-v="c"] .plot:has(> .hit:hover) > img { filter: brightness(1.1) saturate(1.05); }
+	.scene[data-v="c"] .plot.open:has(> .hit:hover) > img { filter: brightness(1.1) saturate(1.05) drop-shadow(0 7px 5px rgb(60 40 20 / 0.3)); }
+}
+.ghost { position: absolute; z-index: 60; width: 52px; height: 52px; pointer-events: none; left: 0; top: 0; filter: drop-shadow(0 6px 6px rgb(60 40 20 / .3)); }
+
+/* B: a tray docked to the bottom of the screen; the map above it never moves. */
+.tray-b { position: absolute; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--color-card); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); padding: 12px 16px 16px; display: grid; gap: 10px; animation: rise var(--duration-base) var(--ease-out); }
+@container frame (min-width: 700px) { .tray-b { left: 50%; right: auto; width: 520px; translate: -50% 0; bottom: 12px; border-radius: var(--radius-xl); box-shadow: var(--shadow-float); } }
+@keyframes rise { from { translate: 0 30px; opacity: 0; } }
+@container frame (min-width: 700px) { @keyframes rise { from { opacity: 0; } } }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.seed { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: var(--radius-lg); border: 2px solid transparent; background: var(--color-inset); cursor: pointer; font: inherit; color: var(--color-ink); transition: scale var(--duration-base) var(--ease-out); }
+.seed:active { scale: .97; }
+.seed[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.seed img { width: 48px; height: 48px; object-fit: contain; }
+.seed b { font: 600 var(--text-base)/1.1 var(--font-display); }
+.seed small { font-size: var(--text-xs); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.seed:disabled { cursor: not-allowed; }
+.seed:disabled > :not(.lockmark) { opacity: .5; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions .btn.primary { flex: 1; }
+@container frame (max-width: 600px) { .seed b { font-size: var(--text-sm); } .tray-b { gap: 8px; padding: 10px 12px 14px; } .tray-b .pp-head .sub { display: block; } .seed img { width: 40px; height: 40px; } }
+.harvest-all { position: absolute; z-index: 25; translate: -50% 0; white-space: nowrap; gap: 6px; box-shadow: var(--shadow-float); }
+.harvest-all img { width: 26px; height: 26px; margin: -4px 0; }
+
+/* HUD */
+.hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; z-index: 20; }
+.hud-top .hud-meter { width: 190px; }
+@container frame (max-width: 600px) { .hud-top { gap: 8px; } .hud-top .hud-meter { width: 168px; } }
+.coinwrap .tally .hud-piece svg { width: 44px; height: 44px; }
+.hud-bottom { position: absolute; left: 12px; right: 12px; bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 20; }
+.storage-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+.cap { font-size: 12px; font-weight: 700; background: var(--color-card); border-radius: 999px; padding: 2px 8px; box-shadow: var(--shadow-flat); font-variant-numeric: tabular-nums; }
+.cap.full { background: var(--color-danger); color: var(--color-on-accent); }
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+.fx > * { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.full-line { position: absolute; z-index: 30; margin: 0; pointer-events: none; white-space: nowrap; display: flex; align-items: center; gap: 5px; font: 800 var(--text-sm)/1.2 var(--font-body); color: var(--color-danger); }
+.full-line svg { width: 16px; height: 16px; flex: none; }
+</style>
+</head>
+<body>
+<header>
+	<div>
+		<h1>Plot popover and the planting flow</h1>
+		<p class="meta">Sunny Pastures · base: <code>globals.css</code> <code>@theme</code> and <code>components/ui</code> at <code>d7c1c4a2</code>, with the atom-pass coin · component: <b>the plot popover, planting and harvesting several plots</b> · build 4 · ticket: <a href="https://github.com/sssoto17/sunny-pastures/issues/1070">Plot popover and the planting flow</a></p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone 360</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">Both</button></div>
+		<span id="diff-count">No changes from base</span>
+	</div>
+</header>
+<main>
+	<section class="try">
+		<div class="bar">
+			<div><label>Field</label>
+				<button class="chip" id="clear">Clear the field</button>
+				<button class="chip" id="ripen">Ripen all</button>
+				<button class="chip" id="skip">Skip 1 min</button>
+				<button class="chip" id="reset-taps">Reset tap count</button></div>
+			<div><label>Map zoom</label>
+				<button class="chip" data-zoom="0.7">Far</button><button class="chip" data-zoom="1">Normal</button><button class="chip" data-zoom="1.4">Near</button></div>
+			<div><label>Switches</label>
+				<button class="chip" id="short" aria-pressed="false">Coins short</button>
+				<button class="chip" id="full" aria-pressed="false">Silo nearly full</button>
+				<button class="chip" id="hits" aria-pressed="false">Show tap areas</button></div>
+		</div>
+		<p id="state" aria-live="polite"></p>
+		<p class="meta">Try it: <b>Clear the field</b>, then plant all six plots and watch the tap count; <b>Ripen all</b>, then harvest them. The sample farm is at Level 3, so strawberries are still locked. Grow times are the real ones (wheat 2 min, corn 5 min); <b>Skip 1 min</b> moves the clock. The Storage tile's count is the silo's, since only crops move here.</p>
+	</section>
+
+	<section>
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span>Phone · 360 px</span><div class="frame-body game tablecloth"></div></div>
+			<div class="frame desktop"><span>Desktop · 1024 px</span><div class="frame-body game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>The pick (admin, 14 Dec 2026): variant C</h2>
+		<div class="notes">
+			<article><h3>C · Planting</h3><ul>
+				<li>A tap on an empty plot opens the strip of crop bubbles over it: picture, seed price, grow time. No help text under them.</li>
+				<li>Tap a bubble to plant this plot, or drag it across the field to plant every empty plot it passes. <b>Six plots: 1 tap and 1 drag.</b></li>
+				<li>A locked crop shows only its lock, no Level label. Hovering it says “Reach Level 4 to unlock” in a light tooltip (linen, no border, a soft shadow); on a phone, a tap shows the same tooltip for a moment.</li>
+				<li>The open plot lifts 6 px with a warm shadow under it, like a picked-up tile, and keeps the hover's brightening while it's open (no outline).</li></ul></article>
+			<article><h3>C · Harvesting</h3><ul>
+				<li>A tap harvests a ripe plot; keep the finger down and swipe across the field to harvest every ripe plot it passes. <b>Six plots: 1 swipe.</b> No Harvest all button.</li></ul></article>
+			<article><h3>C · Growing and hover</h3><ul>
+				<li>A growing plot shows only its crop. Hovering it shows A's time pill (“1 min 10 s”) over it; a tap opens the popover with the meter.</li>
+				<li>Hovering any plot brightens it slightly, so the pointer shows what a click will act on.</li>
+				<li>On a phone there's no hover: the tap is the way to the time.</li></ul></article>
+		</div>
+	</section>
+
+	<section>
+		<h2>The three variants</h2>
+		<div class="notes">
+			<article><h3>A · The popover moves along</h3><ul>
+				<li><b>Empty plot:</b> a popover over the plot lists the crops as rows: picture, name, grow time and yield, seed price on the right.</li>
+				<li><b>Several plots:</b> a tap on a crop plants it, and the popover slides on to the next empty plot with that crop marked, so the next tap plants again. It closes when the field is full. <b>Six plots: 7 taps.</b></li>
+				<li><b>Growing:</b> a time pill (“1 min 10 s”) stands over every growing plot; a tap opens the popover with a meter.</li>
+				<li><b>Harvest:</b> a tap on a ripe plot harvests it at once, no popover. <b>Six plots: 6 taps.</b></li></ul></article>
+			<article><h3>B · Seed in hand, plant all, harvest all</h3><ul>
+				<li><b>Empty plot:</b> a tray docks at the bottom of the screen (a floating card on desktop), so it never covers the field: three seed tiles with picture, price and time.</li>
+				<li><b>Several plots:</b> picking a seed plants this plot and keeps the seed in hand: every empty plot tapped is planted, and <b>Plant all 5 empty</b> fills the rest. <b>Six plots: 3 taps.</b></li>
+				<li><b>Growing:</b> a thin bar under each growing plot; the time in words is in the tray.</li>
+				<li><b>Harvest:</b> a tap harvests one plot; with two or more ripe, a <b>Harvest all</b> button stands over the field. <b>Six plots: 1 tap.</b></li></ul></article>
+			<article><h3>C · Drag to plant, swipe to harvest</h3><ul>
+				<li><b>Empty plot:</b> a strip of round crop bubbles pops up over the plot: picture, price, time.</li>
+				<li><b>Several plots:</b> tap a bubble to plant this plot, or drag it across the field: every empty plot it passes is planted. <b>Six plots: 1 tap and 1 drag.</b> Tapping plots one by one still works (no plot needs a drag).</li>
+				<li><b>Growing:</b> nothing on the map but the crop's picture; a tap shows the time.</li>
+				<li><b>Harvest:</b> a tap harvests a ripe plot; keep the finger down and swipe across the field to harvest every ripe plot it passes. <b>Six plots: 1 swipe.</b></li></ul></article>
+		</div>
+	</section>
+
+	<section>
+		<h2>Same in A, B and C</h2>
+		<div class="notes">
+			<article><h3>Harvest motion</h3><ul>
+				<li>The crop's picture arcs from the plot to the Storage tile, the same motion as goods waiting on the map: 650 ms per piece, 110 ms apart.</li>
+				<li>“+2 wheat” rises at the plot and over the Storage tile, and the tile bumps when the crops land.</li>
+				<li>A ripe plot's crop hops every 6 s, like waiting goods.</li></ul></article>
+			<article><h3>Silo full</h3><ul>
+				<li>A harvest goes in whole or not at all (the sim refuses a harvest the silo can't hold), so a refused plot stays ripe.</li>
+				<li>Filling the silo says nothing. A tap on a ripe plot the silo can't take shakes it and “Silo full!” rises beside it, as “Barn full!” does. Harvest all and a swipe stop at the first plot that doesn't fit and say it once.</li></ul></article>
+			<article><h3>Locked and too dear</h3><ul>
+				<li>A crop locked by Level stays in the list, faded with a lock (in A and B with its Level too). In C its tooltip says “Reach Level 4 to unlock”.</li>
+				<li>Too few coins fades the crop and one line under it says what's short and where to get it: “1 coin short: deliver an order.” Try “Coins short” (3 coins).</li></ul></article>
+			<article><h3>Phone</h3><ul>
+				<li>Opening a plot never pans the map: the popover (A, C) stays inside the screen beside the plot and flips below it near the top; B's tray docks below the field.</li>
+				<li>Every plot's tap area is its whole diamond: at the Far zoom on a phone it is about 80 × 47 px (“Show tap areas”).</li></ul></article>
+		</div>
+	</section>
+
+	<section>
+		<h2>Changes from base</h2>
+		<div id="diff"></div>
+	</section>
+
+	<section>
+		<h2>Atoms</h2>
+		<div class="strips">
+			<div class="base-col"><h3>Base</h3><div class="strip base game tablecloth"></div></div>
+			<div><h3>This variant</h3><div class="strip proposed game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<details><summary>Sprites</summary>
+			<p class="meta">Each by its <code>spriteManifest</code> file name.</p>
+			<div id="sprites"></div></details>
+	</section>
+</main>
+
+<template data-variant="c" data-label="Picked: drag and swipe"><div class="scene" data-v="c"></div></template>
+<template data-variant="a" data-label="Popover moves along"><div class="scene" data-v="a"></div></template>
+<template data-variant="b" data-label="Seed in hand, all buttons"><div class="scene" data-v="b"></div></template>
+
+<script src="../kit/sprites.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="proto.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goods waiting on the map</title>
+<meta name="claude:search" content="A Sunny Pastures UI prototype: finished goods wait beside the bakery, dairy and chicken pen on a small farm map, bounce now and then, and fly to storage when tapped; delivering an order sprinkles coins and counts the coin meter up. The picked variant and three earlier ones at phone and desktop widths, with storage-full and zoom switches. Looks like a cosy farm game board on a sage gingham tablecloth.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<style>
+/* The kit's own chrome, in the game's tokens. */
+:root, :root[data-theme] { color-scheme: light; }
+body { margin: 0; background: var(--color-ground); color: var(--color-ink); font: 16px/1.5 var(--font-body); overflow-x: clip; }
+header, main > section { padding: 16px clamp(16px, 3vw, 32px); }
+header { background: var(--color-card); box-shadow: var(--shadow-raised); display: grid; gap: 12px; position: sticky; top: 0; z-index: 70; }
+@media (max-width: 900px) { header { position: static; } }
+h1 { font: 600 clamp(1.6rem, 4vw, 2.4rem)/1.05 var(--font-display); margin: 0; }
+h2 { font: 600 var(--text-xl)/1.2 var(--font-display); margin: 0 0 12px; }
+h4 { font: 700 var(--text-sm)/1.4 var(--font-body); color: var(--color-muted); margin: 0 0 8px; }
+.meta { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.bar > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bar label { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--color-edge); background: var(--color-inset); color: var(--color-ink); font: 600 var(--text-sm) var(--font-body); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.chip:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+#diff-count { margin-left: auto; padding: 6px 14px; border-radius: 999px; background: var(--color-inset); font-weight: 700; font-size: var(--text-sm); }
+[data-changed="true"] #diff-count { background: var(--color-accent); color: var(--color-on-accent); }
+
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); box-shadow: var(--shadow-raised); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+
+#diff table { border-collapse: collapse; font-size: var(--text-sm); }
+#diff td, #diff th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--color-edge); vertical-align: middle; }
+#diff pre { background: var(--color-card); padding: 12px; border-radius: var(--radius-md); overflow-x: auto; font-size: var(--text-xs); }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; outline: 1px solid var(--color-edge); margin-right: 6px; vertical-align: -2px; }
+
+.strips { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+[data-changed="true"] .strips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); }
+body:not([data-changed="true"]) .strips > .base-col { display: none; }
+.strips > div > h3 { font: 600 var(--text-lg) var(--font-display); margin: 0 0 12px; }
+.strip { display: grid; gap: 20px; padding: 16px; border-radius: var(--radius-xl); }
+.ref-group .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ref-group .row.top { align-items: flex-start; }
+.ref-group .scrim { border-radius: var(--radius-lg); padding: 24px 16px; }
+
+#sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 12px; margin-top: 12px; }
+#sprites figure { margin: 0; background: var(--color-card); border-radius: var(--radius-md); padding: 8px; display: grid; gap: 4px; justify-items: center; }
+#sprites img { height: 64px; max-width: 100%; object-fit: contain; }
+#sprites figcaption { font-size: var(--text-xs); color: var(--color-muted); text-align: center; overflow-wrap: anywhere; }
+details { background: var(--color-card); border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 12px; }
+summary { cursor: pointer; font: 600 var(--text-lg) var(--font-display); min-height: 32px; }
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+img[data-missing] { outline: 2px dashed var(--color-danger); }
+
+/* ---- The prototype (#1054). Its own classes, no token or atom change. ---- */
+.try { display: grid; gap: 10px; }
+.try .bar button.chip { font-weight: 700; }
+#state { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; margin: 0; }
+.notes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes article { background: var(--color-card); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-flat); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); }
+.notes li + li { margin-top: 4px; }
+.qs { font-size: var(--text-sm); margin: 0; padding-left: 1.2em; }
+.qs li + li { margin-top: 6px; }
+
+.scene { position: absolute; inset: 0; }
+.board { position: absolute; left: 50%; top: 52%; width: 640px; height: 470px; translate: -50% -50%; scale: var(--z, 1); }
+.lot { position: absolute; }
+.lot > img { display: block; width: 100%; pointer-events: none; }
+.lot > .name { position: absolute; left: 50%; bottom: -6px; translate: -50% 0; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--color-muted); background: color-mix(in srgb, var(--color-card) 80%, transparent); padding: 0 6px; border-radius: 999px; }
+
+/* The goods: one button per lot, sized at least 44 screen px whatever the zoom. */
+.goods { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; display: block; border-radius: 16px;
+	min-width: calc(44px / var(--z, 1)); min-height: calc(44px / var(--z, 1)); }
+.goods:focus-visible { outline: calc(3px / var(--z, 1)) solid var(--color-focus); outline-offset: 2px; }
+.goods[hidden] { display: none; }
+.show-hits .goods { outline: calc(2px / var(--z, 1)) dashed var(--color-focus); background: color-mix(in srgb, var(--color-focus) 12%, transparent); }
+.goods img { display: block; pointer-events: none; filter: drop-shadow(0 2px 2px rgb(60 40 20 / 0.28)); }
+.cnt { position: absolute; font-size: 12px; }
+
+/* A: a row on the ground, along the footprint's front edge. */
+.v-a .goods { display: flex; align-items: flex-end; padding: 4px; }
+.v-a .goods .it { width: 34px; height: 34px; margin-right: -6px; position: relative; top: calc(var(--i) * 8px); }
+.v-a .goods .it img { width: 100%; height: 100%; }
+.v-a .goods .it.stack::before, .v-a .goods .it.stack::after { content: ""; position: absolute; inset: 0; background: var(--src) center/contain no-repeat; opacity: .9; }
+.v-a .goods .it.stack::before { translate: 5px -6px; z-index: -1; }
+.v-a .goods .it.stack::after { translate: 10px -12px; z-index: -2; }
+.v-a .goods .cnt { right: -14px; top: -6px; }
+
+/* B: a pile on a little linen crate. */
+.v-b .goods { width: 66px; height: 54px; }
+.v-b .crate { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 18px; border-radius: 8px; background: var(--color-card); box-shadow: var(--shadow-raised); }
+.v-b .goods .it { position: absolute; width: 32px; height: 32px; }
+.v-b .goods .it img { width: 100%; height: 100%; }
+.v-b .goods .cnt { right: -10px; top: -8px; }
+
+/* C: a linen token floating over the building, goods fanned in it. */
+.v-c .goods { padding: 0; }
+.v-c .bubble { display: flex; align-items: center; gap: 2px; padding: 5px 8px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-float); position: relative; }
+.v-c .bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; translate: -50% 0; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--color-card); }
+.v-c .goods .it { width: 28px; height: 28px; }
+.v-c .goods .it + .it { margin-left: -10px; }
+.v-c .goods .it img { width: 100%; height: 100%; }
+.v-c .goods .cnt { position: static; margin-left: 4px; }
+
+/* The refusal stays beside the goods. */
+.refuse { position: absolute; z-index: 30; width: 190px; padding: 10px 12px; font-size: 13px; line-height: 1.35; gap: 6px; }
+.refuse b { font-weight: 800; }
+.refuse .btn { justify-self: start; }
+
+/* HUD */
+.hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; z-index: 20; }
+.hud-top .hud-meter { width: 190px; }
+@container frame (max-width: 600px) { .hud-top { gap: 8px; } .hud-top .hud-meter { width: 168px; } .board { top: 54%; } }
+.coinwrap { position: relative; }
+.coinwrap .tally .hud-piece svg { width: 44px; height: 44px; }
+.coinwrap .tally.bump .hud-pill { scale: 1.04; }
+.coinwrap .tally .hud-pill { transition: scale 60ms var(--ease-out); }
+.plus { position: absolute; right: 6px; top: calc(100% + 6px); pointer-events: none; white-space: nowrap; }
+.hud-bottom { position: absolute; left: 12px; right: 12px; bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 20; }
+.hud-bottom .tile-btn .badge { pointer-events: none; }
+.storage-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+.cap { font-size: 12px; font-weight: 700; background: var(--color-card); border-radius: 999px; padding: 2px 8px; box-shadow: var(--shadow-flat); font-variant-numeric: tabular-nums; }
+.cap.full { background: var(--color-danger); color: var(--color-on-accent); }
+.order { position: absolute; right: 12px; bottom: 82px; z-index: 25; width: 230px; }
+.order .row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.order .row img { width: 28px; height: 28px; }
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+.fx > * { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.fx svg { width: 18px; height: 18px; }
+
+@keyframes hop { 0%, 100% { translate: 0 0; } 35% { translate: 0 -7px; } 60% { translate: 0 0; } 75% { translate: 0 -2px; } }
+@keyframes squash { 0%, 100% { translate: 0 0; scale: 1 1; } 15% { scale: 1.12 .86; } 40% { translate: 0 -10px; scale: .94 1.08; } 65% { translate: 0 0; scale: 1.06 .94; } }
+@keyframes shake { 0%, 100% { translate: 0 0; } 20%, 60% { translate: -4px 0; } 40%, 80% { translate: 4px 0; } }
+@keyframes bob { 50% { translate: 0 -3px; } }
+@keyframes fadein { from { opacity: 0; } }
+.full-line { position: absolute; z-index: 30; margin: 0; pointer-events: none; white-space: nowrap;
+	display: flex; align-items: center; gap: 5px;
+	font: 800 var(--text-sm)/1.2 var(--font-body); color: var(--color-danger); }
+.full-line svg { width: 16px; height: 16px; flex: none; }
+/* D's float: transform on its own GPU layer, so it moves by fractions of a pixel instead of
+   snapping a whole pixel at a time; a sine curve, so it never stops or jerks at the turns. */
+@keyframes float { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -7px, 0); } }
+/* The same float with a rotation too small to see: a transform that isn't a pure move keeps Chrome
+   from snapping the layer to whole pixels, so the art glides between them instead of stepping. */
+@keyframes float-free { from { transform: translate3d(0, 0, 0) rotate(0.01deg); } to { transform: translate3d(0, -7px, 0) rotate(0.01deg); } }
+.v-d .bubble img { image-rendering: auto; }
+.v-d .bubble { will-change: transform; backface-visibility: hidden; }
+.refuse { animation: fadein var(--duration-base) var(--ease-out); }
+</style>
+</head>
+<body>
+<header>
+	<div>
+		<h1>Goods waiting on the map</h1>
+		<p class="meta">Sunny Pastures · base: <code>globals.css</code> <code>@theme</code> and <code>components/ui</code> at <code>d7c1c4a2</code>, with the atom-pass coin · component: <b>goods waiting on the map, collecting, order coins</b> · build 10 · ticket: <a href="https://github.com/sssoto17/sunny-pastures/issues/1054">Goods waiting on the map</a></p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone 360</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">Both</button></div>
+		<span id="diff-count">No changes from base</span>
+	</div>
+</header>
+<main>
+	<section class="try">
+		<div class="bar">
+			<div><label>Try</label>
+				<button class="chip" id="finish">Finish jobs</button>
+				<button class="chip" id="collect-all">Tap every pile</button>
+				<button class="chip" id="deliver">Deliver an order</button></div>
+			<div><label>Reward</label>
+				<button class="chip" data-r="4">4</button><button class="chip" data-r="18">18</button><button class="chip" data-r="120">120</button></div>
+			<div><label>Map zoom</label>
+				<button class="chip" data-zoom="0.7">Far</button><button class="chip" data-zoom="1">Normal</button><button class="chip" data-zoom="1.4">Near</button></div>
+			<div><label>Switches</label>
+				<button class="chip" id="full" aria-pressed="false">Storage full</button>
+				<button class="chip" id="hits" aria-pressed="false">Show tap areas</button></div>
+		</div>
+		<p id="state" aria-live="polite"></p>
+		<p class="meta">Tap the goods in either frame. The order card (the Orders tile) stands in for the order board's Deliver button. Sample farm; egg and the chicken pen are still placeholder art.</p>
+	</section>
+
+	<section>
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span>Phone · 360 px</span><div class="frame-body game tablecloth"></div></div>
+			<div class="frame desktop"><span>Desktop · 1024 px</span><div class="frame-body game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>The pick (admin, 14 Dec 2026): variant D</h2>
+		<div class="notes">
+			<article><h3>D · C's token, A's wave, B's coins</h3><ul>
+				<li><b>Waiting:</b> C's linen token over the building, the goods fanned in it (up to 3), the count beside them.</li>
+				<li><b>Bounce:</b> the token stays still (a soft float was tried and dropped: it stepped in Firefox), and every 6 s the goods in it hop in turn (A's wave).</li>
+				<li><b>Collect:</b> the token pops, then each piece arcs to Storage, slower than A and C: 650 ms each, 110 ms apart, on a higher arc. “+3 bread” rises at the lot and at Storage.</li>
+				<li><b>Coins:</b> B's fountain out of the Deliver button; the meter counts up evenly, each number bumping the pill (C's count).</li></ul></article>
+			<article><h3>D · Barn full</h3><ul>
+				<li>Filling the barn says nothing: what fits flies in, the rest stays in the token.</li>
+				<li>Only a tap on goods while the barn is already full answers: the token shakes and “Barn full!” rises slowly in from below to the right of the building (600 ms), in Nunito bold with the alert icon, in the danger red (about 5.3:1 on the grass, so no edge or card), then fades after about 2.5 s.</li></ul></article>
+			<article><h3>D · Motion always on</h3><ul>
+				<li>No reduced-motion version: the wave, the flights and the coins run for every player.</li>
+				<li>The admin changed BASE-03 for this (14 Dec): it stilled map animation under reduced motion and rested attention cues after a few pulses.</li></ul></article>
+		</div>
+	</section>
+
+	<section>
+		<h2>What the other variants tried</h2>
+		<div class="notes">
+			<article><h3>A · A row on the ground</h3><ul>
+				<li><b>Waiting:</b> up to 3 sprites in a line along the footprint's front edge, on the grass. From 4 on, the third becomes a stack of three with a count (“×7”).</li>
+				<li><b>Bounce:</b> a small wave, each sprite hopping 7 px in turn, once every 6 s; nothing in between.</li>
+				<li><b>Collect:</b> the sprites leave one by one, 70 ms apart, on an arc to the Storage tile, shrinking as they go (400 ms each, the Slow duration). “+3 bread” rises from the tile.</li>
+				<li><b>Coins:</b> a little firework: ten coins burst out of the Deliver button and fade. The meter counts up one number per step, evenly (about 0.9 s for 18).</li></ul></article>
+			<article><h3>B · A pile in a crate</h3><ul>
+				<li><b>Waiting:</b> goods heaped on a small linen crate beside the lot, up to 4 drawn, the count on the crate's corner from 2 on.</li>
+				<li><b>Bounce:</b> only the top piece hops, with a squash, once every 4 s.</li>
+				<li><b>Collect:</b> the whole pile flies as one load, straight and quick, into Storage; a “+3” badge pops on the Storage tile.</li>
+				<li><b>Coins:</b> a fountain: coins spring up out of the button and fall back with gravity. The meter counts up fast and slows at the end, like a slot machine settling.</li></ul></article>
+			<article><h3>C · A token over the building</h3><ul>
+				<li><b>Waiting:</b> a linen token floats over the building, the goods fanned in it (up to 3) and the count beside them. Further from the brief's “beside”, but the common genre look; here to compare.</li>
+				<li><b>Bounce:</b> the token bobs slowly all the time (the Ambient loop) and hops every 6 s.</li>
+				<li><b>Collect:</b> the token pops, then each piece arcs to Storage in turn. “+3 bread” rises at the lot and at the tile.</li>
+				<li><b>Coins:</b> a ring of coins opens round the button and twinkles out. Every number bumps the coin pill slightly as it counts.</li></ul></article>
+		</div>
+	</section>
+
+	<section>
+		<h2>Same in A, B and C</h2>
+		<div class="notes">
+			<article><h3>Storage full</h3><ul>
+				<li>A tap shakes the goods (motion allowed) and a small popover opens beside them: what's full, how full, and how to make room, with an Open storage button. The goods stay.</li>
+				<li>With room for only some, those fly and the rest stay, with the same popover saying how many are left.</li>
+				<li>The storage count beside the tile turns red while full.</li></ul></article>
+			<article><h3>Tap target</h3><ul>
+				<li>Each pile is one button: its tap area never shrinks below 44 × 44 screen px, whatever the zoom (try Far with “Show tap areas”).</li>
+				<li>Its name says what it is: “Collect 3 bread from the bakery”.</li></ul></article>
+		</div>
+	</section>
+
+
+	<section>
+		<h2>Changes from base</h2>
+		<div id="diff"></div>
+	</section>
+
+	<section>
+		<h2>Atoms</h2>
+		<div class="strips">
+			<div class="base-col"><h3>Base</h3><div class="strip base game tablecloth"></div></div>
+			<div><h3>This variant</h3><div class="strip proposed game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<details><summary>Sprites</summary>
+			<p class="meta">Each by its <code>spriteManifest</code> file name. Egg is still a placeholder (#1037).</p>
+			<div id="sprites"></div></details>
+	</section>
+</main>
+
+<template data-variant="d" data-label="Picked: C + B coins"><div class="scene v-c v-d" data-v="d"></div></template>
+<template data-variant="a" data-label="Row on the ground"><div class="scene v-a" data-v="a"></div></template>
+<template data-variant="b" data-label="Pile in a crate"><div class="scene v-b" data-v="b"></div></template>
+<template data-variant="c" data-label="Token over the building"><div class="scene v-c" data-v="c"></div></template>
+
+<script src="../kit/sprites.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="proto.js?v=10"></script>
+</body>
+</html>
