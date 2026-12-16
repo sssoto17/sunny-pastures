@@ -273,8 +273,9 @@ export function FarmMap({
 				<Scenery layer="props" />
 			</div>
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
-			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). */}
-			<div className="phone:hidden">
+			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). Its presses are
+			    its own: a drag from it doesn't pan (#1206). */}
+			<div className="phone:hidden" data-keeps-press="">
 				<Tray>
 					<IconButton
 						label="Zoom in"

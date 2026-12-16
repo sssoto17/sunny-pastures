@@ -83,6 +83,8 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 			// What the plot holds, for the e2e probe that times the prediction (BASE-05).
 			data-plot={index}
 			data-status={status}
+			// A ripe plot's drag is its swipe, so the map doesn't pan under it (#1206).
+			{...(status === "ready" ? { "data-keeps-press": "" } : {})}
 			onPointerDown={status === "ready" ? stopAtField : undefined}
 			onPointerDownCapture={(event) => {
 				const farm = readFarm();

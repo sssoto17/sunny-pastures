@@ -1,0 +1,200 @@
+import { act, fireEvent, screen } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import type { FarmState, OwnedFacility } from "@sunny-pastures/sim";
+
+import { useFarmHarness } from "@/client/store/tests/clock";
+
+import { renderLoadedFarm } from "../../Game/tests/loaded";
+import { getLotTile } from "./press";
+
+// #1206: a press on a piece is a tap or a drag, and movement decides. Under the map's 4 px it is the
+// piece's tap; past it the map pans and the piece does nothing, as a drag from the grass would.
+
+const start = 1_000_000;
+
+const harness = useFarmHarness(start);
+
+// jsdom has no pointer capture; the drag asks for it once a press becomes a drag.
+beforeAll(() => {
+	HTMLElement.prototype.setPointerCapture = vi.fn();
+});
+
+function owned(jobs: OwnedFacility["jobs"] = []): OwnedFacility {
+	return { tier: 1, jobs, lastRecipe: null, addOns: { loop: false, collector: false } };
+}
+
+/**
+ * Every kind of piece: the feed mill with 2 chicken feed done (its token), the bakery, the chicken
+ * pen, the dairy and the cow pen for sale, plot 1 empty and plot 2 growing and plot 3 ripe.
+ */
+const changes: Partial<FarmState> = {
+	facilities: [owned([{ status: "done", recipe: "chickenFeed" }]), owned(), null],
+	pens: [{ trough: 0, animals: [{ status: "idle" }], products: 0 }, null],
+	plots: [
+		{ status: "empty" },
+		{ status: "growing", crop: "wheat", readyAt: start + 60_000 },
+		{ status: "ready", crop: "wheat" },
+		{ status: "empty" },
+		{ status: "empty" },
+		{ status: "empty" },
+	],
+};
+
+/** The map's moving content, found before a dialog hides the map from assistive tech. */
+function findContent(): HTMLElement {
+	return screen.getByRole("group", { name: "Farm map" }).firstElementChild as HTMLElement;
+}
+
+/** React Aria clicks for a touch 80 ms after its release; this waits past it, on a real timer. */
+async function waitPastTouchClick() {
+	await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
+}
+
+/** A press on `target` that moves `dx` px before it ends, with the click a browser sends after. */
+async function drag(target: HTMLElement, dx: number, pointerType: string) {
+	const at = { pointerId: 1, pointerType, clientY: 10 };
+	fireEvent.pointerDown(target, { ...at, clientX: 10, buttons: 1 });
+	fireEvent.pointerMove(target, { ...at, clientX: 10 + dx / 2, buttons: 1 });
+	fireEvent.pointerMove(target, { ...at, clientX: 10 + dx, buttons: 1 });
+	fireEvent.pointerUp(target, { ...at, clientX: 10 + dx });
+	if (pointerType === "mouse") fireEvent.click(target, { detail: 1 });
+	await waitPastTouchClick();
+}
+
+const pieces = [
+	{ piece: "a building", name: /^Bakery/, opens: "Bakery" },
+	{ piece: "a pen", name: /^Chicken pen/, opens: "Chicken pen" },
+	{ piece: "a lot for sale", name: /^Dairy: for sale/, opens: "Dairy" },
+	{ piece: "the barn", name: /^Barn/, opens: "Storage" },
+	{ piece: "the order stall", name: /^Order stall/, opens: "Orders" },
+	{ piece: "an empty plot", name: /^Plot 1: empty/, opens: "Plant on plot 1" },
+	{ piece: "a growing plot", name: /^Plot 2: wheat, growing/, opens: "Plot 2" },
+];
+
+describe("a press on a piece of the map (#1206)", () => {
+	describe.each(["mouse", "touch"])("by %s", (pointerType) => {
+		it.each(pieces)("pans and opens nothing on a drag from $piece", async ({ name }) => {
+			await renderLoadedFarm(harness, start, changes);
+			const before = findContent().style.transform;
+
+			await drag(getLotTile(name), 30, pointerType);
+
+			expect(findContent().style.transform).not.toBe(before);
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		it.each(pieces)("opens $opens on a press that moves under 4 px", async ({ name, opens }) => {
+			await renderLoadedFarm(harness, start, changes);
+			const content = findContent();
+			const before = content.style.transform;
+
+			await drag(getLotTile(name), 3, pointerType);
+
+			expect(content.style.transform).toBe(before);
+			expect(screen.getByRole("dialog", { name: opens })).toBeTruthy();
+		});
+	});
+
+	it("drops the piece's pressed look as the drag starts", async () => {
+		await renderLoadedFarm(harness, start, changes);
+		const tile = getLotTile(/^Bakery/);
+		const button = tile.closest("button");
+
+		fireEvent.pointerDown(tile, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 });
+		expect(button?.hasAttribute("data-pressed")).toBe(true);
+		fireEvent.pointerMove(tile, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 10 });
+
+		expect(button?.hasAttribute("data-pressed")).toBe(false);
+		fireEvent.pointerUp(tile, { pointerId: 1, pointerType: "mouse" });
+	});
+
+	it("opens nothing on the piece a drag ends on", async () => {
+		await renderLoadedFarm(harness, start, changes);
+		const from = getLotTile(/^Bakery/);
+		const to = getLotTile(/^Chicken pen/);
+
+		fireEvent.pointerDown(from, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 });
+		fireEvent.pointerMove(to, { pointerId: 1, pointerType: "mouse", clientX: 60, clientY: 10 });
+		fireEvent.pointerUp(to, { pointerId: 1, pointerType: "mouse" });
+		fireEvent.click(to, { detail: 1 });
+
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it.each(["mouse", "touch"])(
+		"collects a goods token on a tap and pans on a drag, by %s",
+		async (pointerType) => {
+			await renderLoadedFarm(harness, start, changes);
+			const token = screen.getByRole("button", {
+				name: "Collect 2 chicken feed from the feed mill",
+			});
+			const before = findContent().style.transform;
+
+			await drag(token, 30, pointerType);
+			expect(findContent().style.transform).not.toBe(before);
+			expect(harness.fake.sends).toHaveLength(0);
+
+			await drag(token, 0, pointerType);
+			expect(harness.fake.sends[0]?.request.action).toMatchObject({ type: "collect" });
+		},
+	);
+
+	it("leaves a ripe plot's drag its swipe, which harvests, and doesn't pan under it", async () => {
+		await renderLoadedFarm(harness, start, changes);
+		const before = findContent().style.transform;
+		document.elementFromPoint = () => null;
+
+		await drag(getLotTile(/^Harvest the wheat on plot 3/), 30, "mouse");
+
+		expect(findContent().style.transform).toBe(before);
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "harvest", plot: 2 });
+	});
+
+	// A pinch moves the second finger 80 px away; a still one lifts both where they landed.
+	it.each([
+		{ fingers: "a pinch", spread: 80 },
+		{ fingers: "two still fingers", spread: 0 },
+	])("opens neither piece for $fingers on two pieces", async ({ spread }) => {
+		await renderLoadedFarm(harness, start, changes);
+		const before = findContent().style.transform;
+		const first = getLotTile(/^Bakery/);
+		const second = getLotTile(/^Chicken pen/);
+		const finger = (id: number, x: number) => ({
+			pointerId: id,
+			pointerType: "touch",
+			clientX: x,
+			clientY: 100,
+		});
+
+		fireEvent.pointerDown(first, finger(1, 100));
+		fireEvent.pointerDown(second, finger(2, 140));
+		if (spread > 0) fireEvent.pointerMove(second, finger(2, 140 + spread));
+		fireEvent.pointerUp(second, finger(2, 140 + spread));
+		fireEvent.pointerUp(first, finger(1, 100));
+		await waitPastTouchClick();
+
+		expect(findContent().style.transform !== before).toBe(spread > 0);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("closes a building's hover card as a drag starts, and opens none while it goes on", async () => {
+		const user = await renderLoadedFarm(harness, start, changes);
+		const tile = getLotTile(/^Bakery/);
+		// React Aria ignores a mouse's hover for 500 ms after a touch, as the earlier tests' were.
+		await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+		await user.hover(tile);
+		expect(screen.getByRole("group", { name: "Bakery" })).toBeTruthy();
+
+		fireEvent.pointerDown(tile, { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 });
+		fireEvent.pointerMove(tile, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 10 });
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+
+		await user.unhover(tile);
+		await user.hover(getLotTile(/^Feed mill/));
+		await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();
+		fireEvent.pointerUp(tile, { pointerId: 1, pointerType: "mouse" });
+	});
+});

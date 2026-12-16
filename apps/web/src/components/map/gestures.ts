@@ -4,8 +4,10 @@ import { doubleTap, dragThreshold, panBy, zoomAt, type Point, type View } from "
 
 // The pointer gestures (ADR-0010, "Rendering: DOM map"): drag to pan, wheel and pinch to zoom
 // around the pointer, and on touch a double tap on the grass (#1177). They only compute the next
-// view; the component owns the state. A lot's button keeps its own press from the map, and a ripe
-// plot keeps its swipe (`plots/sweep.ts`), so a drag pans from the grass.
+// view; the component owns the state. A drag pans from anywhere on the map, a piece too (#1206):
+// the map hears each press in the capture phase, since a piece's React Aria button stops its own
+// from bubbling, and once a press is a drag or a pinch it cancels the piece's own press. A box
+// marked `data-keeps-press` keeps its presses: a ripe plot's swipe (`plots/sweep.ts`), the tray.
 
 type SetView = (update: (view: View) => View) => void;
 
@@ -16,16 +18,18 @@ const wheelSensitivity = 0.0015;
 const lineHeight = 16;
 
 export interface Gestures {
-	onPointerDown(event: PointerEvent<HTMLElement>): void;
-	onPointerMove(event: PointerEvent<HTMLElement>): void;
-	onPointerUp(event: PointerEvent<HTMLElement>): void;
-	onPointerCancel(event: PointerEvent<HTMLElement>): void;
+	onPointerDownCapture(event: PointerEvent<HTMLElement>): void;
+	onPointerMoveCapture(event: PointerEvent<HTMLElement>): void;
+	onPointerUpCapture(event: PointerEvent<HTMLElement>): void;
+	onPointerCancelCapture(event: PointerEvent<HTMLElement>): void;
 }
 
-/** A pointer that is down: where it was pressed and where it last was. */
+/** A pointer that is down: where it was pressed, where it last was, and what it pressed. */
 interface Down {
 	readonly start: Point;
 	readonly last: Point;
+	/** The element the press began on, whose own press a drag cancels. */
+	readonly target: Element;
 }
 
 /** A tap that may be the first of a double tap: where, in the container, and when, in ms. */
@@ -48,6 +52,9 @@ export function useGestures(
 	// Set once a press has moved, by a drag or by a second finger: it is no tap then.
 	const hasMoved = useRef(false);
 	const lastTap = useRef<Tap | null>(null);
+	// The pointers whose piece's press is cancelled, and whether the map is sending that cancel.
+	const cancelled = useRef(new Set<number>());
+	const isCancelling = useRef(false);
 	const [isDragging, setIsDragging] = useState(false);
 
 	useEffect(() => {
@@ -67,8 +74,34 @@ export function useGestures(
 		};
 	}, [container, setView]);
 
+	// A drag or a pinch is no tap: each piece pressed hears a `pointercancel`, which ends React
+	// Aria's press with no `onPress` and drops its pressed look; a facility's long press and hover
+	// card close on it too. Sent once per pointer, from the element it pressed.
+	const cancelPresses = () => {
+		for (const [id, down] of pointers.current) {
+			if (cancelled.current.has(id)) continue;
+
+			cancelled.current.add(id);
+			const target = down.target.isConnected ? down.target : document;
+			isCancelling.current = true;
+			try {
+				target.dispatchEvent(
+					new globalThis.PointerEvent("pointercancel", { pointerId: id, bubbles: true }),
+				);
+			} finally {
+				isCancelling.current = false;
+			}
+		}
+	};
+
 	const release = (event: PointerEvent<HTMLElement>) => {
-		if (!pointers.current.delete(event.pointerId) || pointers.current.size > 0) return;
+		if (isCancelling.current || !pointers.current.has(event.pointerId)) return;
+
+		// Before the piece's own press hears the release, so a drag that ends on it opens nothing.
+		if (hasMoved.current) cancelPresses();
+		pointers.current.delete(event.pointerId);
+		cancelled.current.delete(event.pointerId);
+		if (pointers.current.size > 0) return;
 
 		setIsDragging(false);
 		const tap = isGrassTap(event, hasMoved.current)
@@ -81,12 +114,16 @@ export function useGestures(
 	};
 
 	const gestures: Gestures = {
-		onPointerDown: (event) => {
+		onPointerDownCapture: (event) => {
+			if (!isMapPress(event)) return;
+
+			// A second finger makes the first one's press a pinch.
+			cancelPresses();
 			const at = { x: event.clientX, y: event.clientY };
-			pointers.current.set(event.pointerId, { start: at, last: at });
+			pointers.current.set(event.pointerId, { start: at, last: at, target: event.target });
 			hasMoved.current = pointers.current.size > 1;
 		},
-		onPointerMove: (event) => {
+		onPointerMoveCapture: (event) => {
 			const down = pointers.current.get(event.pointerId);
 			if (down === undefined) return;
 
@@ -94,6 +131,7 @@ export function useGestures(
 			const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
 			if (other !== undefined) {
 				pointers.current.set(event.pointerId, { ...down, last: next });
+				cancelPresses();
 				pinch(container.current, setView, { previous: down.last, next, other: other.last });
 				return;
 			}
@@ -107,14 +145,30 @@ export function useGestures(
 			// Capture only once the press is a drag, so a plain press still reaches the lot under it.
 			if (!hasMoved.current) event.currentTarget.setPointerCapture(event.pointerId);
 			hasMoved.current = true;
+			cancelPresses();
 			setIsDragging(true);
 			pointers.current.set(event.pointerId, { ...down, last: next });
 			setView((view) => panBy(view, next.x - down.last.x, next.y - down.last.y));
 		},
-		onPointerUp: release,
-		onPointerCancel: release,
+		onPointerUpCapture: release,
+		onPointerCancelCapture: release,
 	};
 	return { gestures, isDragging };
+}
+
+/**
+ * A press the map follows: on the map's own page, not in a popover portalled from a piece, and not
+ * in a box that keeps its presses.
+ */
+function isMapPress(event: PointerEvent<HTMLElement>): event is PointerEvent<HTMLElement> & {
+	readonly target: Element;
+} {
+	const { target } = event;
+	return (
+		target instanceof Element &&
+		event.currentTarget.contains(target) &&
+		target.closest("[data-keeps-press]") === null
+	);
 }
 
 /** A finger's tap, not a drag or a pinch, on the grass: a tap on a lot is the lot's. */

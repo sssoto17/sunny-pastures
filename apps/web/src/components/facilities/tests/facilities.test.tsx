@@ -149,13 +149,15 @@ describe("FacilityPopover", () => {
 		expect(screen.queryByRole("dialog", { name: "Bakery" })).toBeNull();
 	});
 
-	it("shows no head for a touch that moves more than 10 px, which pans the map", async () => {
+	it("shows no head for a touch that becomes a drag, 4 px from where it began, which pans the map (#1206)", async () => {
+		// jsdom has no pointer capture; the map asks for it once the press becomes a drag.
+		HTMLElement.prototype.setPointerCapture = vi.fn();
 		const user = await renderFarm({});
 		const tile = getLotTile(/^Bakery/);
 
 		await user.pointer([
 			{ keys: "[TouchA>]", target: tile, coords: { clientX: 10, clientY: 10 } },
-			{ pointerName: "TouchA", target: tile, coords: { clientX: 22, clientY: 10 } },
+			{ pointerName: "TouchA", target: tile, coords: { clientX: 15, clientY: 10 } },
 		]);
 		// Past the 500 ms hold, on the real timer the hold uses (clock.ts fakes only the clock's).
 		await new Promise((resolve) => {
