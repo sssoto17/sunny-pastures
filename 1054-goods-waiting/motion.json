@@ -1,0 +1,327 @@
+{
+	"prototype": "1054-goods-waiting",
+	"issue": 1054,
+	"variant": "d",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"motions": [
+		{
+			"name": "goods-wave",
+			"trigger": "A clock: every 6 s while goods wait in a token (it loops for as long as they wait).",
+			"moves": "Each good's sprite in the token hops, one after the other.",
+			"start": "Each sprite at rest in the token (sprite 26 px on the phone, 30 px on desktop: 28 board px times the map zoom).",
+			"end": "Back at rest.",
+			"path": "Straight up and down: translate y 0, -7 px at 35%, 0 at 60%, -2 px at 75%, 0 (a hop and a small rebound). -7 px is fixed px, about 0.25 of the sprite's height.",
+			"easing": "ease-in-out over the whole hop",
+			"timing": "520 ms per sprite, each 90 ms after the one before (3 sprites: 700 ms in all). Nothing fades.",
+			"time": {
+				"kind": "fixed",
+				"ms": 520,
+				"stagger": 90,
+				"everyMs": 6000
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"decision": "#1054 Resolution: every 6 s, 7 px, 520 ms each, 90 ms apart.",
+			"source": [
+				"1054-goods-waiting/proto.js:427-447 (the setInterval, variant d takes the a/d branch)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"tick": 6000
+					}
+				],
+				"only": ".goods .it"
+			}
+		},
+		{
+			"name": "token-pop",
+			"trigger": "A tap on a token with room in the barn.",
+			"moves": "The linen token (with its goods) pops away before the goods fly.",
+			"start": "The token at scale 1 (114 x 35 px phone, 132 x 41 px desktop).",
+			"end": "Scale 0 and opacity 0 about the token's centre; it stays gone (fill forwards), the token is then redrawn empty.",
+			"path": "scale 1 -> 1.12 (at 50%) -> 0, opacity 1 -> 0 only in the second half.",
+			"easing": "ease-in over the whole effect",
+			"timing": "No delay. The flight waits for the pop to end in the prototype.",
+			"time": {
+				"kind": "fixed",
+				"ms": 220
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"decision": "#1054 Resolution (pops to 1.12 then 0 in 220 ms). #1164 later says the pieces leave 'starting at once on the tap': whether the pop still runs first (220 ms) or under the flight is not decided.",
+			"source": [
+				"1054-goods-waiting/proto.js:240-244 (flyOut, look c)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".goods[data-lot=bakery]"
+					}
+				],
+				"only": ".bubble"
+			}
+		},
+		{
+			"name": "collect-rise-at-lot",
+			"trigger": "The same tap, once the pop ends.",
+			"moves": "'+3 bread' (a lifted Badge) rises at the token.",
+			"start": "Centred on the token's centre, 10 px below it, opacity 0.",
+			"end": "24 px higher (34 px above the token's centre), opacity 0.",
+			"path": "Straight up: y +10 -> -2 (at 25%, opacity 1) -> -14 relative to the token's centre.",
+			"easing": "ease-out over the whole effect",
+			"timing": "Starts with the flight (220 ms after the tap in the prototype). Fades in over the first quarter, out over the rest.",
+			"time": {
+				"kind": "fixed",
+				"ms": 1000
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"source": [
+				"1054-goods-waiting/proto.js:245-247"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".goods[data-lot=bakery]"
+					}
+				],
+				"only": ".fx > div:has(> .badge:not(.success))"
+			}
+		},
+		{
+			"name": "flight-to-storage",
+			"trigger": "The same tap: what fits in the barn flies.",
+			"moves": "Each piece (a copy of the good's sprite) flies from the token to the Storage tile.",
+			"start": "Each sprite's own centre in the token, at its own size (26 px phone, 30 px desktop).",
+			"end": "The Storage tile's centre (tile 56 px), at scale 0.55, opacity 0.5.",
+			"path": "A quadratic Bezier from the start to the tile's centre, control point at the x-midpoint and 110 px above the higher end; sampled at 15 points (t = 0, 1/14 ... 1). Scale 1 - 0.45 t (to 0.55). Opacity 1, then 0.5 from t = 13/14. No rotation.",
+			"easing": "cubic-bezier(0.45, 0, 0.55, 1) on the progress along the path (one ease over all 15 keyframes; not separate x and y curves)",
+			"timing": "Pieces leave 110 ms apart, at most one per sprite shown (3). The first leaves when the pop ends in the prototype; #1164: at once on the tap. Measured: 545 to 548 px (phone), 567 to 587 px (desktop).",
+			"time": {
+				"kind": "speed",
+				"pxPerSecond": 492,
+				"rule": "650 ms per 320 px of the flight's straight length, never under 650 ms, never over 1,400 ms",
+				"minMs": 650,
+				"maxMs": 1400,
+				"decided": "#1164 (admin 14 Dec 2026): the prototype's on-screen speed, with the 320 px reference taken from the admin's recording. Measured here, the prototype's own flights are 503 to 587 px long in 650 ms (about 775 to 900 px/s); #1164's rule wins, and this difference is noted, not decided again."
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"decision": "#1164 (path, easing, stagger, speed and bounds; applies to every Flight in the game).",
+			"source": [
+				"1054-goods-waiting/proto.js:137-145 (arc)",
+				"1054-goods-waiting/proto.js:259-271 (flyOut, variant d)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".goods[data-lot=bakery]"
+					}
+				],
+				"only": ".fx > div:has(> img)"
+			}
+		},
+		{
+			"name": "storage-bump",
+			"trigger": "The last piece lands.",
+			"moves": "The Storage tile bumps once.",
+			"start": "Scale 1.",
+			"end": "Scale 1 (1.1 at the middle), about the tile's centre.",
+			"path": "scale 1 -> 1.1 -> 1",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) over the whole bump",
+			"timing": "Starts as the last piece lands (no delay after it).",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"decision": "#1164 criterion 4 (same values).",
+			"source": [
+				"1054-goods-waiting/proto.js:210-213 (bumpTile)",
+				"1054-goods-waiting/proto.js:272-273"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".goods[data-lot=bakery]"
+					}
+				],
+				"only": ".storage .tile"
+			}
+		},
+		{
+			"name": "storage-plus-rise",
+			"trigger": "The last piece lands (with the bump).",
+			"moves": "'+3 bread' (a success Badge) rises over the Storage tile.",
+			"start": "Centred over the tile's centre, its top 28 px above the tile's top, opacity 0.",
+			"end": "22 px higher, opacity 0.",
+			"path": "Straight up: 0 -> -8.8 px (20%, opacity 1) -> -17.6 px (75%, opacity 1) -> -22 px (opacity 0).",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) over the whole effect",
+			"timing": "Starts with the bump.",
+			"time": {
+				"kind": "fixed",
+				"ms": 1300
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"source": [
+				"1054-goods-waiting/proto.js:192-208 (plusAtStorage)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".goods[data-lot=bakery]"
+					}
+				],
+				"only": ".fx > div:has(> .badge.success)"
+			}
+		},
+		{
+			"name": "barn-full-shake",
+			"trigger": "A tap on a token while the barn is already full.",
+			"moves": "The token shakes; the goods stay.",
+			"start": "The token at rest.",
+			"end": "At rest.",
+			"path": "translate x 0, -4, +4, -3, 0 px, keyframes evenly spaced (fixed px).",
+			"easing": "linear (the Web Animations default)",
+			"timing": "No delay; the 'Barn full!' line starts at the same moment.",
+			"time": {
+				"kind": "fixed",
+				"ms": 320
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"source": [
+				"1054-goods-waiting/proto.js:172-174 (refuseLine)"
+			],
+			"strip": {
+				"setup": [
+					{
+						"control": "#full"
+					}
+				],
+				"trigger": [
+					{
+						"click": ".goods[data-lot=bakery]"
+					}
+				],
+				"only": ".goods"
+			}
+		},
+		{
+			"name": "barn-full-line",
+			"trigger": "The same refused tap.",
+			"moves": "'Barn full!' with the alert icon (danger red words, no card) rises in beside the building, holds, then fades.",
+			"start": "To the right of the building, its left edge at 0.86 of the building's width, centred on 0.42 of its height (left of the building when there's no room); 14 px below that, opacity 0.",
+			"end": "In place, opacity 0; then removed.",
+			"path": "translate y 14 px -> 0 over the first 19% (608 ms), holds to 90%, fades over the last 10% without moving.",
+			"easing": "The rise: cubic-bezier(0.22, 1, 0.36, 1) on the first keyframe interval; the rest linear.",
+			"timing": "Rise 608 ms, hold to 2,880 ms, fade 320 ms.",
+			"time": {
+				"kind": "fixed",
+				"ms": 3200
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"decision": "#1054 Resolution: rises slowly (600 ms), fades after about 2.5 s.",
+			"source": [
+				"1054-goods-waiting/proto.js:175-189 (refuseLine)"
+			],
+			"strip": {
+				"setup": [
+					{
+						"control": "#full"
+					}
+				],
+				"trigger": [
+					{
+						"click": ".goods[data-lot=bakery]"
+					}
+				],
+				"only": ".full-line"
+			}
+		},
+		{
+			"name": "coin-fountain",
+			"trigger": "Deliver pressed on an order.",
+			"moves": "12 coins spring out of the Deliver button and fall back with gravity.",
+			"start": "The button's centre (coins 18 px).",
+			"end": "Each coin's own landing point, opacity 0; then removed.",
+			"path": "Ballistic, sampled at 11 keyframes over 0.85 s: x = vx t, y = vy t + 220 t^2 (gravity 440 px/s^2), rotate 3 x (px moved in x) deg. vx random in -75..75 px/s, vy random in -190..-120 px/s (the page's seeded random). Opacity 1 to the 8th keyframe, then to 0 linearly.",
+			"easing": "linear (the physics is in the keyframes)",
+			"timing": "Coin i starts i x 18 ms after the press (the last at 198 ms); fill backwards.",
+			"time": {
+				"kind": "fixed",
+				"ms": 850,
+				"stagger": 18
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"decision": "#1054 Resolution: 12 coins, gravity, 850 ms.",
+			"source": [
+				"1054-goods-waiting/proto.js:330-341 (sprinkle, variant d)"
+			],
+			"strip": {
+				"setup": [
+					{
+						"click": ".orders"
+					}
+				],
+				"trigger": [
+					{
+						"click": ".deliver"
+					}
+				],
+				"only": ".fx > div:has(> svg)"
+			}
+		},
+		{
+			"name": "coin-count-up",
+			"trigger": "Deliver pressed; starts 250 ms later.",
+			"moves": "'+18' appears under the coin meter, the meter counts up through every number with a small bump each, then '+18' leaves.",
+			"start": "'+18': under the meter's right end, 6 px low, opacity 0.",
+			"end": "'+18': 10 px above its place, opacity 0; the meter at the new total.",
+			"path": "'+18' in: translate y 6 -> 0 px with opacity 0 -> 1. Each number: the pill to scale 1.04 for 50 ms (a 60 ms transition each way). '+18' out: translate y 0 -> -10 px, opacity 1 -> 0.",
+			"easing": "In: ease-out. Bump: cubic-bezier(0.22, 1, 0.36, 1). Out: ease-in.",
+			"timing": "In 240 ms. Count: one number every max(16, min(60, 900 / n)) ms (18 coins: 50 ms each, 900 ms). Out 400 ms, 500 ms after the last number.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240,
+				"countMsPerNumber": "max(16, min(60, 900 / n))",
+				"outMs": 400
+			},
+			"reducedMotion": "Runs for every player: no reduced-motion version (#1054 Resolution, admin 14 Dec 2026, which changed BASE-03; DESIGN.md, The Still Stall Rule).",
+			"decision": "#1054 Resolution: about 0.9 s for 18, at least 16 ms a number. Note: the code's cap of 60 ms a number makes a count of 1 to 14 faster than 0.9 s.",
+			"source": [
+				"1054-goods-waiting/proto.js:353-382 (countUp)",
+				"1054-goods-waiting/proto.js:384-401 (deliver)",
+				"1054-goods-waiting/index.html:128-129"
+			],
+			"strip": {
+				"setup": [
+					{
+						"click": ".orders"
+					}
+				],
+				"trigger": [
+					{
+						"click": ".deliver"
+					}
+				],
+				"only": ".coinwrap"
+			}
+		},
+		{
+			"name": "order-card",
+			"trigger": "A press on the order board tile; Deliver closes it 700 ms after the press.",
+			"moves": "Nothing animates: the card appears and goes at once.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "-",
+			"decision": "Not part of the approval (README.md): the card stands in for the order board. Its motion is not decided.",
+			"source": [
+				"1054-goods-waiting/proto.js:101-114 (drawOrder)"
+			],
+			"noStrip": "a stand-in, not approved"
+		}
+	]
+}

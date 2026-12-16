@@ -1,0 +1,654 @@
+{
+	"prototype": "1055-facility-panel",
+	"issue": 1055,
+	"variant": "a",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"motions": [
+		{
+			"name": "hover-card-open",
+			"trigger": "A mouse over the building (desktop, mouse only).",
+			"moves": "The hover card grows out of the working badge's disc; its contents fade in behind it.",
+			"start": "A rounded box of radius 26 px around the badge's disc (52 px across, centred on the disc's centre, which sits 32 px in from the card's top-left corner): clip-path inset(6px 230px 91px 6px round 26px) on a 288 x 149 px card.",
+			"end": "The card's own edges: clip-path inset(0 round 24px).",
+			"path": "clip-path inset(...) between the two boxes: a rounded rectangle growing from the disc to the card, its four edges moving at once. Not a circle.",
+			"easing": "cubic-bezier(.3, 0, .15, 1) for the clip; the contents: opacity 0, 0 at offset 0.3, 1, with ease-out over the whole effect (so they start to show about 50 ms in).",
+			"timing": "No delay. Each child of the card fades as above. The clip reaches 50% at about 76 ms, 90% at 157 ms, 99% at 224 ms.",
+			"time": {
+				"kind": "fixed",
+				"ms": 260
+			},
+			"reducedMotion": "Runs under reduced motion too (#1055, round 6; kept in #1173, admin 16 Dec 2026).",
+			"decision": "#1055 Resolution; #1173 (admin 16 Dec 2026) asks the game to copy grow and boxes exactly.",
+			"source": [
+				"1055-facility-panel/proto.js:516-529 (boxes, grow)",
+				"1055-facility-panel/proto.js:487-513 (place)",
+				"1055-facility-panel/proto.js:336-343 (draw)"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"state": "map-working",
+				"trigger": [
+					{
+						"hover": ".building .spr"
+					}
+				],
+				"only": ".hpop"
+			}
+		},
+		{
+			"name": "hover-card-close",
+			"trigger": "The pointer leaves the building and the card, then 300 ms pass with it away.",
+			"moves": "The card shrinks back into the badge, then goes.",
+			"start": "inset(0 round 24px).",
+			"end": "The open's start box around the disc; then the card is removed.",
+			"path": "The open's clip run backwards. The contents don't fade.",
+			"easing": "cubic-bezier(.4, 0, 1, 1)",
+			"timing": "300 ms after the pointer leaves; coming back during the wait keeps it, coming back while it shrinks opens it again. Opening the panel closes it at once.",
+			"time": {
+				"kind": "fixed",
+				"ms": 160,
+				"afterMs": 300
+			},
+			"reducedMotion": "Runs under reduced motion too (#1055, round 6; kept in #1173, admin 16 Dec 2026).",
+			"decision": "#1055 Resolution (160 ms); #1173.",
+			"source": [
+				"1055-facility-panel/proto.js:530-533 (shrink)",
+				"1055-facility-panel/proto.js:763-772 (hoverOff)",
+				"1055-facility-panel/proto.js:324-334 (draw)"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"state": "hover-queue",
+				"trigger": [
+					{
+						"away": true
+					}
+				],
+				"only": ".hpop"
+			}
+		},
+		{
+			"name": "panel-open",
+			"trigger": "A tap on the building (or the hover card's '+').",
+			"moves": "The facility panel comes in: docked at the bottom on a phone, at the right beside the building on desktop.",
+			"start": "At its place, 30 px lower, opacity 0.",
+			"end": "In place, opacity 1.",
+			"path": "translate y 30 px -> 0, opacity 0 -> 1.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) (--ease-out)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "None under reduced motion: the panel appears at once (index.html:366).",
+			"source": [
+				"1055-facility-panel/index.html:249-251",
+				"1055-facility-panel/index.html:366"
+			],
+			"strip": {
+				"state": "map-working",
+				"trigger": [
+					{
+						"click": ".building"
+					}
+				],
+				"only": ".dock"
+			}
+		},
+		{
+			"name": "panel-close",
+			"trigger": "Its close button, a tap outside it, or a tap on the building.",
+			"moves": "Nothing animates: the panel goes at once.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "-",
+			"source": [
+				"1055-facility-panel/proto.js:773-780 (close)"
+			],
+			"strip": {
+				"state": "panel-bakery",
+				"trigger": [
+					{
+						"click": "[data-act=close]"
+					}
+				],
+				"only": ".dock",
+				"still": true,
+				"max": 400
+			}
+		},
+		{
+			"name": "recipe-sheet-open",
+			"trigger": "A tap on a free slot's '+' (or the Loop card) in the phone panel.",
+			"moves": "The recipe sheet slides up over the panel and stops 10 px under the queue.",
+			"start": "Pushed down by 110% of its own height (out of sight under the panel).",
+			"end": "Its top 10 px under the queue.",
+			"path": "translate y 110% -> 0",
+			"easing": "cubic-bezier(.3, 0, .15, 1)",
+			"timing": "No delay; the panel grows to at least 62% of the screen at once.",
+			"time": {
+				"kind": "fixed",
+				"ms": 280
+			},
+			"reducedMotion": "Runs (the prototype has no rule for it). DESIGN.md's Still Stall Rule would rest a primitive's movement: not decided for this sheet.",
+			"source": [
+				"1055-facility-panel/index.html:210-215"
+			],
+			"strip": {
+				"sizes": [
+					"phone"
+				],
+				"state": "panel-bakery",
+				"trigger": [
+					{
+						"click": ".plus-slot"
+					}
+				],
+				"only": ".rsheet"
+			}
+		},
+		{
+			"name": "recipe-sheet-close",
+			"trigger": "Its x, a recipe picked, or a swipe down of more than 60 px.",
+			"moves": "The sheet slides back down out of sight.",
+			"start": "In place.",
+			"end": "110% of its height lower, then hidden at 280 ms.",
+			"path": "translate y 0 -> 110% (from where the swipe left it, on a swipe).",
+			"easing": "cubic-bezier(.3, 0, .15, 1)",
+			"timing": "No delay. While a finger drags it, it follows the finger with no transition.",
+			"time": {
+				"kind": "fixed",
+				"ms": 280
+			},
+			"reducedMotion": "As recipe-sheet-open.",
+			"source": [
+				"1055-facility-panel/index.html:213-215",
+				"1055-facility-panel/proto.js:266-291"
+			],
+			"strip": {
+				"sizes": [
+					"phone"
+				],
+				"state": "panel-bakery",
+				"setup": [
+					{
+						"click": ".plus-slot"
+					}
+				],
+				"trigger": [
+					{
+						"click": "[data-act=sheet-close]"
+					}
+				],
+				"only": ".rsheet"
+			}
+		},
+		{
+			"name": "recipe-arc-in",
+			"trigger": "A recipe started from the panel.",
+			"moves": "The recipe's picture arcs from its card into the building.",
+			"start": "The recipe card picture's centre (40 px picture).",
+			"end": "The building's centre line at 0.45 of its height, scale 0.5, opacity 0.6.",
+			"path": "Three keyframes: start (scale 1) -> the x-midpoint, 70 px above the higher end, scale 1.15 at offset 0.45 -> end. Straight lines between them, eased as one.",
+			"easing": "cubic-bezier(.3, .1, .3, 1) over the whole effect",
+			"timing": "No delay. Measured 307 px (phone) and 333 px (desktop).",
+			"time": {
+				"kind": "fixed",
+				"ms": 600
+			},
+			"reducedMotion": "Runs (no rule in the prototype).",
+			"decision": "#1055 Resolution: arcs in, 600 ms. #1173 (admin 16 Dec 2026) kept the game as built: '+1 queued' rises rather than arcs. Whether the picture's arc is wanted in the game is not decided again there.",
+			"source": [
+				"1055-facility-panel/proto.js:556-581 (arcIn)"
+			],
+			"strip": {
+				"state": "panel-bakery",
+				"setup": [
+					{
+						"click": ".plus-slot",
+						"only": "phone"
+					}
+				],
+				"trigger": [
+					{
+						"click": "[data-act=start][data-id=bread]"
+					}
+				],
+				"only": ".fx > img"
+			}
+		},
+		{
+			"name": "building-squash",
+			"trigger": "The arced picture reaches the building (600 ms after the start).",
+			"moves": "The building gives a small squash about its base.",
+			"start": "Scale 1.",
+			"end": "Scale 1.",
+			"path": "scale (x y) 1 1 -> 1.04 0.95 -> 0.98 1.03 -> 1 1, keyframes evenly spaced.",
+			"easing": "ease-out",
+			"timing": "At the arc's end. In the strip, time 0 is the start (the building's breathing also begins then).",
+			"time": {
+				"kind": "fixed",
+				"ms": 320
+			},
+			"reducedMotion": "Runs (no rule in the prototype).",
+			"source": [
+				"1055-facility-panel/proto.js:576-578"
+			],
+			"strip": {
+				"state": "panel-bakery",
+				"setup": [
+					{
+						"click": ".plus-slot",
+						"only": "phone"
+					}
+				],
+				"trigger": [
+					{
+						"click": "[data-act=start][data-id=bread]"
+					}
+				],
+				"only": ".building .spr"
+			}
+		},
+		{
+			"name": "queued-rise",
+			"trigger": "The arc's end.",
+			"moves": "'+1 [picture] queued' rises at the building.",
+			"start": "At 0.1 of the building's width and 0.05 of its height from its top-left, 6 px low, opacity 0.",
+			"end": "18 px above its place, opacity 0.",
+			"path": "y +6 -> 0 (20%, opacity 1) -> -18 px.",
+			"easing": "cubic-bezier(.2, .8, .2, 1)",
+			"timing": "At the arc's end (600 ms after the start).",
+			"time": {
+				"kind": "fixed",
+				"ms": 1100
+			},
+			"reducedMotion": "Runs.",
+			"decision": "#1173: kept as built (it rises).",
+			"source": [
+				"1055-facility-panel/proto.js:474-485 (rise)",
+				"1055-facility-panel/proto.js:579"
+			],
+			"strip": {
+				"state": "panel-bakery",
+				"setup": [
+					{
+						"click": ".plus-slot",
+						"only": "phone"
+					}
+				],
+				"trigger": [
+					{
+						"click": "[data-act=start][data-id=bread]"
+					}
+				],
+				"only": ".fx > .plus"
+			}
+		},
+		{
+			"name": "refused-shake",
+			"trigger": "A recipe start the sim refuses.",
+			"moves": "The recipe card shakes; the panel doesn't move.",
+			"start": "At rest.",
+			"end": "At rest.",
+			"path": "translate x 0, -4, +4, -2, 0 px, evenly spaced.",
+			"easing": "linear",
+			"timing": "With refused-words.",
+			"time": {
+				"kind": "fixed",
+				"ms": 280
+			},
+			"reducedMotion": "Runs.",
+			"source": [
+				"1055-facility-panel/proto.js:837"
+			],
+			"strip": {
+				"state": "panel-short",
+				"trigger": [
+					{
+						"click": "[data-act=start][data-id=bread]"
+					}
+				],
+				"only": ".rtile[data-id=bread], [data-act=start][data-id=bread]"
+			}
+		},
+		{
+			"name": "refused-words",
+			"trigger": "The same refusal.",
+			"moves": "The reason ('Needs 2 wheat from the field.') rises beside the building in danger red on a linen plate with the alert icon.",
+			"start": "At 0.55 of the building's width (kept 8 px inside the screen) and 0.58 of its height, 6 px low, opacity 0.",
+			"end": "14 px above its place, opacity 0; then removed.",
+			"path": "y +6 -> 0 (10%, opacity 1) -> -10 (80%, opacity 1) -> -14 px.",
+			"easing": "cubic-bezier(.2, .8, .2, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 2500
+			},
+			"reducedMotion": "Runs.",
+			"source": [
+				"1055-facility-panel/proto.js:461-473 (refused)"
+			],
+			"strip": {
+				"state": "panel-short",
+				"trigger": [
+					{
+						"click": "[data-act=start][data-id=bread]"
+					}
+				],
+				"only": ".fx > .plus.danger"
+			}
+		},
+		{
+			"name": "add-on-confirm-open",
+			"trigger": "A tap on an add-on to buy.",
+			"moves": "The question 'Buy Auto Collect? [coin] 60' with x and check rises in under the add-on; the add-on's '+' grows.",
+			"start": "30 px low, opacity 0; the '+' at scale 1.",
+			"end": "In place, opacity 1; the '+' at 1.2.",
+			"path": "translate y 30 px -> 0, opacity 0 -> 1; scale 1 -> 1.2.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) for both",
+			"timing": "Together, no delay. Cancel or confirm removes it at once.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "Runs (the prototype stills only the panel's own rise).",
+			"source": [
+				"1055-facility-panel/index.html:317",
+				"1055-facility-panel/index.html:311-315"
+			],
+			"strip": {
+				"state": "panel-bakery",
+				"trigger": [
+					{
+						"click": "[data-act=ask-collector]"
+					}
+				],
+				"only": ".cf-mini, .ao .add"
+			}
+		},
+		{
+			"name": "add-on-plus-hover",
+			"trigger": "Hover or focus on an add-on to buy (desktop).",
+			"moves": "Its red '+' bubble grows.",
+			"start": "Scale 1.",
+			"end": "Scale 1.2 about its centre; leaving runs it back.",
+			"path": "scale 1 -> 1.2",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "Runs.",
+			"decision": "#1055 Resolution: grows 1.2x on hover or focus.",
+			"source": [
+				"1055-facility-panel/index.html:311-315"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"state": "panel-bakery",
+				"trigger": [
+					{
+						"hover": "[data-act=ask-collector]"
+					}
+				],
+				"only": ".ao .add"
+			}
+		},
+		{
+			"name": "tooltip-show",
+			"trigger": "Hover or focus on anything with a tooltip (a locked recipe, an add-on); a tap on a disabled one.",
+			"moves": "The light tooltip fades in above it (or under it with no room).",
+			"start": "3 px low, opacity 0.",
+			"end": "In place, opacity 1.",
+			"path": "translate y 3 -> 0 px, opacity 0 -> 1.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 150
+			},
+			"reducedMotion": "Runs.",
+			"source": [
+				"1055-facility-panel/index.html:163-164",
+				"1055-facility-panel/proto.js:538-552"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"state": "panel-bakery",
+				"trigger": [
+					{
+						"hover": ".rtile.locked"
+					}
+				],
+				"only": ".tooltip"
+			}
+		},
+		{
+			"name": "tooltip-hide",
+			"trigger": "The pointer leaves (or 2.2 s after a tap).",
+			"moves": "The tooltip fades out.",
+			"start": "Shown.",
+			"end": "3 px low, opacity 0.",
+			"path": "The show backwards.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 150
+			},
+			"reducedMotion": "Runs.",
+			"source": [
+				"1055-facility-panel/index.html:163-164"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"state": "panel-tooltip-locked",
+				"trigger": [
+					{
+						"away": true
+					}
+				],
+				"only": ".tooltip"
+			}
+		},
+		{
+			"name": "collect-flight",
+			"trigger": "A tap on the goods token over the building.",
+			"moves": "The goods fly to the Storage tile.",
+			"start": "The token's centre (36 px pieces, up to 4).",
+			"end": "The Storage tile, 8 px below its top, scale 0.7, opacity 0.9.",
+			"path": "In this prototype: 3 keyframes, the x-midpoint 80 px above the higher end at scale 1.15 (offset 0.45). Superseded: the game uses 1054's path (see 1054-goods-waiting/motion.json flight-to-storage).",
+			"easing": "Here cubic-bezier(.3, .1, .3, 1); superseded by cubic-bezier(0.45, 0, 0.55, 1) on the path (#1164).",
+			"timing": "110 ms apart. Measured 553 px (phone) and 561 px (desktop).",
+			"time": {
+				"kind": "speed",
+				"pxPerSecond": 492,
+				"rule": "650 ms per 320 px of the flight's straight length, never under 650 ms, never over 1,400 ms",
+				"minMs": 650,
+				"maxMs": 1400,
+				"decided": "#1164 (admin 14 Dec 2026): the prototype's on-screen speed, with the 320 px reference taken from the admin's recording. Measured here, the prototype's own flights are 503 to 587 px long in 650 ms (about 775 to 900 px/s); #1164's rule wins, and this difference is noted, not decided again."
+			},
+			"reducedMotion": "Runs for every player (#1054, BASE-03).",
+			"decision": "#1164: every Flight, goods from buildings included, follows 1054's flight. This prototype's own flight is not to be built.",
+			"source": [
+				"1055-facility-panel/proto.js:419-449 (fly)"
+			],
+			"strip": {
+				"state": "map-ready",
+				"trigger": [
+					{
+						"click": ".goods-token"
+					}
+				],
+				"only": ".fx > img"
+			}
+		},
+		{
+			"name": "storage-bump",
+			"trigger": "The first piece lands.",
+			"moves": "The Storage tile bumps.",
+			"start": "Scale 1.",
+			"end": "Scale 1.",
+			"path": "Here scale 1 -> 1.12 -> 1, linear, 260 ms, on the first piece. Superseded: 1 -> 1.1 -> 1 over 240 ms with cubic-bezier(0.22, 1, 0.36, 1) after the last piece (#1164).",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) (#1164)",
+			"timing": "After the last piece lands (#1164).",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "Runs.",
+			"decision": "#1164 criterion 4.",
+			"source": [
+				"1055-facility-panel/proto.js:441-446"
+			],
+			"strip": {
+				"state": "map-ready",
+				"trigger": [
+					{
+						"click": ".goods-token"
+					}
+				],
+				"only": ".storage .tile"
+			}
+		},
+		{
+			"name": "collect-plus-rise",
+			"trigger": "The first piece lands.",
+			"moves": "'+n bread' rises over the Storage tile (plain white words with a shadow, no badge).",
+			"start": "At the tile's centre less 22 px, 22 px above its top, 6 px low, opacity 0.",
+			"end": "18 px above its place, opacity 0.",
+			"path": "y +6 -> 0 (20%, opacity 1) -> -18 px.",
+			"easing": "cubic-bezier(.2, .8, .2, 1)",
+			"timing": "With the bump.",
+			"time": {
+				"kind": "fixed",
+				"ms": 1100
+			},
+			"reducedMotion": "Runs.",
+			"decision": "Not decided whether a building's collect uses this rise or 1054's 1,300 ms success Badge over the tile: #1164 settled only the flight and the bump.",
+			"source": [
+				"1055-facility-panel/proto.js:445",
+				"1055-facility-panel/proto.js:474-485"
+			],
+			"strip": {
+				"state": "map-ready",
+				"trigger": [
+					{
+						"click": ".goods-token"
+					}
+				],
+				"only": ".fx > .plus"
+			}
+		},
+		{
+			"name": "auto-collect-words",
+			"trigger": "Auto Collect takes finished goods (on the clock).",
+			"moves": "Nothing flies: '+n [picture]' rises at the building on a linen plate, in ink.",
+			"start": "At 0.62 of the building's width and 0.3 of its height, 6 px low, opacity 0.",
+			"end": "18 px above its place, opacity 0.",
+			"path": "y +6 -> 0 (15%) -> -12 (75%) -> -18 px, opacity 0 -> 1 -> 1 -> 0.",
+			"easing": "cubic-bezier(.2, .8, .2, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 1800
+			},
+			"reducedMotion": "Runs.",
+			"decision": "#1055 Resolution: Auto Collect doesn't arc.",
+			"source": [
+				"1055-facility-panel/proto.js:452-457 (words)",
+				"1055-facility-panel/proto.js:474-485"
+			],
+			"strip": {
+				"state": "map-working",
+				"setup": [
+					{
+						"control": "#both"
+					}
+				],
+				"trigger": [
+					{
+						"control": "#finish"
+					},
+					{
+						"tick": 1000
+					}
+				],
+				"only": ".fx > .plus.plate"
+			}
+		},
+		{
+			"name": "goods-token-hop",
+			"trigger": "A clock: every 6 s while goods wait.",
+			"moves": "The goods token over the building hops (whole token, not a wave).",
+			"start": "At rest.",
+			"end": "At rest.",
+			"path": "translate y 0, -7 (35%), 0 (60%), -2 (75%), 0 px.",
+			"easing": "ease-in-out",
+			"timing": "Once every 6 s.",
+			"time": {
+				"kind": "fixed",
+				"ms": 520,
+				"everyMs": 6000
+			},
+			"reducedMotion": "Runs.",
+			"decision": "#1054 (variant d) says the goods hop in turn as a wave; this prototype hops the whole token. Which one a building's token does is settled by #1054: the wave.",
+			"source": [
+				"1055-facility-panel/proto.js:857-866"
+			],
+			"strip": {
+				"state": "map-ready",
+				"trigger": [
+					{
+						"tick": 6000
+					}
+				],
+				"only": ".goods-token"
+			}
+		},
+		{
+			"name": "building-breathe",
+			"trigger": "While a job runs (a loop).",
+			"moves": "The working building breathes from its base.",
+			"start": "Scale 1 1 about the bottom centre.",
+			"end": "Back to 1 1; it loops.",
+			"path": "scale (x y) 1 1 -> 1.012 0.985 (50%) -> 1 1",
+			"easing": "ease-in-out between keyframes",
+			"timing": "Endless while working.",
+			"time": {
+				"kind": "fixed",
+				"ms": 2400,
+				"loop": true
+			},
+			"reducedMotion": "None under reduced motion (index.html:366).",
+			"source": [
+				"1055-facility-panel/index.html:92-93",
+				"1055-facility-panel/index.html:366"
+			],
+			"strip": {
+				"state": "map-working",
+				"restart": ".building .spr",
+				"trigger": [],
+				"only": ".building .spr"
+			}
+		}
+	]
+}

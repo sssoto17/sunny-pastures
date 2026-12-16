@@ -1,0 +1,490 @@
+{
+	"prototype": "1070-plot-popover",
+	"issue": 1070,
+	"variant": "c",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"motions": [
+		{
+			"name": "popover-open",
+			"trigger": "A tap on an empty or growing plot with no popover open.",
+			"moves": "The plot popover (the crop strip, or the growing plot's meter) appears beside its plot.",
+			"start": "At its final place (above the plot, or below it near the top of the screen), scale 0.94 about its centre, opacity 0.",
+			"end": "Scale 1, opacity 1.",
+			"path": "scale 0.94 -> 1 with opacity 0 -> 1; it does not travel.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay; the plot lifts at the same moment.",
+			"time": {
+				"kind": "fixed",
+				"ms": 180
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"source": [
+				"1070-plot-popover/proto.js:192-213 (position, fresh)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"3\"] .hit"
+					}
+				],
+				"only": ".pp"
+			}
+		},
+		{
+			"name": "plot-lift",
+			"trigger": "The same tap: the plot is open.",
+			"moves": "The open plot's crop or soil lifts like a picked-up tile and brightens.",
+			"start": "At rest (plot 120 board px: 117 px phone, 135 px desktop).",
+			"end": "6 px higher (about 0.05 of the plot's width), brightness 1.1, saturate 1.05, a drop shadow 0 7px 5px rgb(60 40 20 / 0.3).",
+			"path": "translate y 0 -> -6 px; filter as above.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) (--ease-out) for both",
+			"timing": "Translate 240 ms; filter 150 ms; together.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"source": [
+				"1070-plot-popover/index.html:90-91"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"3\"] .hit"
+					}
+				],
+				"only": ".plot[data-i=\"3\"] > img"
+			}
+		},
+		{
+			"name": "popover-close",
+			"trigger": "A tap outside the popover, on its plot again, a plant, or a drag that starts.",
+			"moves": "The popover goes at once; the plot lowers back.",
+			"start": "Popover shown, plot lifted.",
+			"end": "Popover removed (no animation); plot back at rest (-6 px -> 0, filter off).",
+			"path": "Plot: translate y -6 -> 0 px.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "Plot 240 ms (filter 150 ms). The popover has no closing motion.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"source": [
+				"1070-plot-popover/proto.js:149-153 (drawPopover removes it)",
+				"1070-plot-popover/index.html:90-91"
+			],
+			"strip": {
+				"state": "strip",
+				"trigger": [
+					{
+						"click": ".tally"
+					}
+				],
+				"only": ".plot[data-i=\"3\"] > img, .pp"
+			}
+		},
+		{
+			"name": "popover-move",
+			"trigger": "A tap on another plot while the popover is open.",
+			"moves": "The same popover slides to the new plot.",
+			"start": "Its place beside the old plot.",
+			"end": "Its place beside the new plot (its arrow re-aimed at once).",
+			"path": "left and top transition straight to the new place (desktop: 224 -> 292 px left, for neighbouring plots).",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"source": [
+				"1070-plot-popover/index.html:102 (.pp transition)"
+			],
+			"strip": {
+				"state": "strip",
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"4\"] .hit"
+					}
+				],
+				"only": ".pp"
+			}
+		},
+		{
+			"name": "plant-pop",
+			"trigger": "A crop planted on a plot (a tap on a bubble, or a drag passing over the plot).",
+			"moves": "The plot's new seedling squashes and springs.",
+			"start": "Scale 1 about the plot's bottom centre.",
+			"end": "Scale 1.",
+			"path": "scale (x y) 1 1 -> 1.08 0.9 (35%) -> 0.97 1.04 (70%) -> 1 1",
+			"easing": "ease-out over the whole effect",
+			"timing": "No delay. On a tap the popover closes at the same moment, so the plot also lowers (popover-close).",
+			"time": {
+				"kind": "fixed",
+				"ms": 260
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"source": [
+				"1070-plot-popover/proto.js:305-307 (pop)"
+			],
+			"strip": {
+				"state": "strip",
+				"trigger": [
+					{
+						"click": ".bub[data-crop=wheat]"
+					}
+				],
+				"only": ".plot[data-i=\"3\"] > img"
+			}
+		},
+		{
+			"name": "time-pill-hover",
+			"trigger": "The pointer over a growing plot (desktop, hover only).",
+			"moves": "The time pill over the plot fades in; the crop brightens.",
+			"start": "The pill 3 px low, opacity 0.",
+			"end": "In place, opacity 1; the crop brightness 1.1, saturate 1.05. Leaving runs it back.",
+			"path": "translate y 3 -> 0 px, opacity 0 -> 1.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay, both ways.",
+			"time": {
+				"kind": "fixed",
+				"ms": 150
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"source": [
+				"1070-plot-popover/index.html:150-155"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"trigger": [
+					{
+						"hover": ".plot[data-i=\"1\"] .hit"
+					}
+				],
+				"only": ".plot .pill"
+			}
+		},
+		{
+			"name": "locked-tooltip",
+			"trigger": "Hover on a locked crop's bubble (desktop) or a tap on it (phone).",
+			"moves": "The light tooltip 'Reach Level 4 to unlock' appears over the bubble.",
+			"start": "Over the bubble, 4 px low, opacity 0.",
+			"end": "In place, opacity 1.",
+			"path": "translate y 4 -> 0 px, opacity 0 -> 1.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay. Leaving (desktop) runs it back.",
+			"time": {
+				"kind": "fixed",
+				"ms": 150
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"source": [
+				"1070-plot-popover/index.html:146-148"
+			],
+			"strip": {
+				"setup": [
+					{
+						"click": ".plot[data-i=\"3\"] .hit"
+					}
+				],
+				"trigger": [
+					{
+						"hover": ".bub[data-crop=strawberries]",
+						"only": "desktop"
+					},
+					{
+						"click": ".bub[data-crop=strawberries]",
+						"only": "phone"
+					}
+				],
+				"only": ".bub[data-crop=strawberries]"
+			}
+		},
+		{
+			"name": "locked-tooltip-hide",
+			"trigger": "2.2 s after the tap that showed it (phone).",
+			"moves": "The tooltip fades back out.",
+			"start": "Shown.",
+			"end": "4 px low, opacity 0.",
+			"path": "The show run backwards.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "2,200 ms after the tap.",
+			"time": {
+				"kind": "fixed",
+				"ms": 150,
+				"afterMs": 2200
+			},
+			"reducedMotion": "The prototype has no reduced-motion path, so it runs. DESIGN.md's Still Stall Rule (main) rests the movement and scaling of a primitive under reduce; whether a fade stays is not decided.",
+			"decision": "#1070 Resolution: about 2 s on a phone.",
+			"source": [
+				"1070-plot-popover/proto.js:489-495 (showTip)"
+			],
+			"strip": {
+				"sizes": [
+					"phone"
+				],
+				"setup": [
+					{
+						"click": ".plot[data-i=\"3\"] .hit"
+					},
+					{
+						"click": ".bub[data-crop=strawberries]"
+					}
+				],
+				"trigger": [
+					{
+						"tick": 2200
+					}
+				],
+				"only": ".bub[data-crop=strawberries]"
+			}
+		},
+		{
+			"name": "harvest-rise-at-plot",
+			"trigger": "A ripe plot harvested (a tap, or a swipe passing over it).",
+			"moves": "'+2 wheat' (a lifted Badge) rises at the plot.",
+			"start": "Centred on the plot's centre, 30 px above it, opacity 0.",
+			"end": "28 px higher (58 px above the centre), opacity 0.",
+			"path": "Straight up: -30 -> -44 (25%, opacity 1) -> -58 px.",
+			"easing": "ease-out",
+			"timing": "No delay: with the flight.",
+			"time": {
+				"kind": "fixed",
+				"ms": 1000
+			},
+			"reducedMotion": "Runs for every player: the prototype has no reduced-motion path, and DESIGN.md's Still Stall Rule keeps the map's motion (flight, hop, 'Silo full!') for everyone (#1054, BASE-03).",
+			"source": [
+				"1070-plot-popover/proto.js:342-350 (flyOut)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"0\"] .hit"
+					}
+				],
+				"only": ".fx > div:has(> .badge:not(.success))"
+			}
+		},
+		{
+			"name": "flight-to-storage",
+			"trigger": "The same harvest.",
+			"moves": "Each harvested piece (34 px crop sprite, one per unit) flies from the plot to the Storage tile.",
+			"start": "Fanned around the plot's centre: piece k at x + (k - (n-1)/2) x 16 px, 12 px above the centre (34 px pieces, plot 117 px phone / 135 px desktop).",
+			"end": "The Storage tile's centre, scale 0.55, opacity 0.5.",
+			"path": "As 1054's flight: quadratic Bezier, control point at the x-midpoint and 110 px above the higher end, 15 samples, scale 1 - 0.45 t, opacity 0.5 from t = 13/14, no rotation.",
+			"easing": "cubic-bezier(0.45, 0, 0.55, 1) on the progress along the path",
+			"timing": "Pieces leave 110 ms apart, the first at once. A swipe starts each plot's flight as the pointer reaches it. Measured: 503 to 508 px (phone), 553 to 563 px (desktop).",
+			"time": {
+				"kind": "speed",
+				"pxPerSecond": 492,
+				"rule": "650 ms per 320 px of the flight's straight length, never under 650 ms, never over 1,400 ms",
+				"minMs": 650,
+				"maxMs": 1400,
+				"decided": "#1164 (admin 14 Dec 2026): the prototype's on-screen speed, with the 320 px reference taken from the admin's recording. Measured here, the prototype's own flights are 503 to 587 px long in 650 ms (about 775 to 900 px/s); #1164's rule wins, and this difference is noted, not decided again."
+			},
+			"reducedMotion": "Runs for every player: the prototype has no reduced-motion path, and DESIGN.md's Still Stall Rule keeps the map's motion (flight, hop, 'Silo full!') for everyone (#1054, BASE-03).",
+			"decision": "#1164 (applies to every Flight: plot harvests and goods from buildings).",
+			"source": [
+				"1070-plot-popover/proto.js:295-303 (arc)",
+				"1070-plot-popover/proto.js:352-357 (flyOut)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"0\"] .hit"
+					}
+				],
+				"only": ".fx > div:has(> img)"
+			}
+		},
+		{
+			"name": "storage-bump",
+			"trigger": "The harvest's last piece lands.",
+			"moves": "The Storage tile bumps once.",
+			"start": "Scale 1.",
+			"end": "Scale 1 (1.1 at the middle).",
+			"path": "scale 1 -> 1.1 -> 1",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "As the last piece lands.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "Runs for every player: the prototype has no reduced-motion path, and DESIGN.md's Still Stall Rule keeps the map's motion (flight, hop, 'Silo full!') for everyone (#1054, BASE-03).",
+			"decision": "#1164 criterion 4.",
+			"source": [
+				"1070-plot-popover/proto.js:358-359"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"0\"] .hit"
+					}
+				],
+				"only": ".storage .tile"
+			}
+		},
+		{
+			"name": "storage-plus-rise",
+			"trigger": "The harvest's last piece lands.",
+			"moves": "'+2 wheat' (a success Badge) rises over the Storage tile.",
+			"start": "Centred over the tile (at least 4 px from the screen's left edge), its top 28 px above the tile's top, opacity 0.",
+			"end": "22 px higher, opacity 0.",
+			"path": "-28 -> -37 (20%) -> -46 (75%) -> -50 px.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "With the bump.",
+			"time": {
+				"kind": "fixed",
+				"ms": 1300
+			},
+			"reducedMotion": "Runs for every player: the prototype has no reduced-motion path, and DESIGN.md's Still Stall Rule keeps the map's motion (flight, hop, 'Silo full!') for everyone (#1054, BASE-03).",
+			"source": [
+				"1070-plot-popover/proto.js:360-364"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"0\"] .hit"
+					}
+				],
+				"only": ".fx > div:has(> .badge.success)"
+			}
+		},
+		{
+			"name": "silo-full-shake",
+			"trigger": "A tap on a ripe plot the silo can't hold.",
+			"moves": "The plot's crop shakes; it stays ripe.",
+			"start": "At rest.",
+			"end": "At rest.",
+			"path": "translate x 0, -4, +4, -3, 0 px, evenly spaced.",
+			"easing": "linear",
+			"timing": "With the 'Silo full!' line.",
+			"time": {
+				"kind": "fixed",
+				"ms": 320
+			},
+			"reducedMotion": "Runs for every player: the prototype has no reduced-motion path, and DESIGN.md's Still Stall Rule keeps the map's motion (flight, hop, 'Silo full!') for everyone (#1054, BASE-03).",
+			"source": [
+				"1070-plot-popover/proto.js:321-324 (say)"
+			],
+			"strip": {
+				"setup": [
+					{
+						"control": "#full"
+					},
+					{
+						"control": "#ripen"
+					},
+					{
+						"click": ".plot[data-i=\"0\"] .hit"
+					},
+					{
+						"click": ".plot[data-i=\"1\"] .hit"
+					}
+				],
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"2\"] .hit"
+					}
+				],
+				"only": ".plot[data-i=\"2\"] > img"
+			}
+		},
+		{
+			"name": "silo-full-line",
+			"trigger": "The same refused harvest (a swipe says it once, at the first plot that doesn't fit).",
+			"moves": "'Silo full!' with the alert icon rises in above the field, holds, fades.",
+			"start": "Centred over the plot, its bottom 10 px above the field's highest crop (on the ground, not on the plot); 14 px low, opacity 0.",
+			"end": "In place, opacity 0; then removed.",
+			"path": "As 1054's 'Barn full!': up 14 px over the first 19%, hold to 90%, fade.",
+			"easing": "The rise cubic-bezier(0.22, 1, 0.36, 1); the rest linear.",
+			"timing": "Rise 608 ms, hold to 2,880 ms, fade 320 ms.",
+			"time": {
+				"kind": "fixed",
+				"ms": 3200
+			},
+			"reducedMotion": "Runs for every player: the prototype has no reduced-motion path, and DESIGN.md's Still Stall Rule keeps the map's motion (flight, hop, 'Silo full!') for everyone (#1054, BASE-03).",
+			"decision": "#1070 Resolution: above the field, the 'Barn full!' style.",
+			"source": [
+				"1070-plot-popover/proto.js:325-338 (say)"
+			],
+			"strip": {
+				"setup": [
+					{
+						"control": "#full"
+					},
+					{
+						"control": "#ripen"
+					},
+					{
+						"click": ".plot[data-i=\"0\"] .hit"
+					},
+					{
+						"click": ".plot[data-i=\"1\"] .hit"
+					}
+				],
+				"trigger": [
+					{
+						"click": ".plot[data-i=\"2\"] .hit"
+					}
+				],
+				"only": ".full-line"
+			}
+		},
+		{
+			"name": "ripe-hop",
+			"trigger": "A clock: every 6 s while plots are ripe.",
+			"moves": "Each ripe crop hops, one plot after another.",
+			"start": "At rest.",
+			"end": "At rest.",
+			"path": "translate y 0, -7 px (35%), 0 (60%), -2 px (75%), 0.",
+			"easing": "ease-in-out",
+			"timing": "520 ms per plot, 90 ms apart in plot order.",
+			"time": {
+				"kind": "fixed",
+				"ms": 520,
+				"stagger": 90,
+				"everyMs": 6000
+			},
+			"reducedMotion": "Runs for every player: the prototype has no reduced-motion path, and DESIGN.md's Still Stall Rule keeps the map's motion (flight, hop, 'Silo full!') for everyone (#1054, BASE-03).",
+			"decision": "#1070 Resolution: a ripe crop hops every 6 s, like waiting goods.",
+			"source": [
+				"1070-plot-popover/proto.js:595-609"
+			],
+			"strip": {
+				"setup": [
+					{
+						"control": "#ripen"
+					}
+				],
+				"trigger": [
+					{
+						"tick": 6000
+					}
+				],
+				"only": ".plot > img"
+			}
+		},
+		{
+			"name": "drag-ghost",
+			"trigger": "A crop bubble dragged out of the strip (8 px or more).",
+			"moves": "A 52 px copy of the crop follows the pointer, at scale 1.1, 26 px left of and 46 px above it; it goes at once on release.",
+			"start": "-",
+			"end": "-",
+			"path": "Follows the pointer exactly: no easing, no lag.",
+			"easing": "none",
+			"timing": "-",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "Unchanged (it follows the pointer).",
+			"source": [
+				"1070-plot-popover/proto.js:517-540"
+			],
+			"noStrip": "it follows the pointer: nothing to freeze"
+		}
+	]
+}

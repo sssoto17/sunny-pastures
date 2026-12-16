@@ -1,18 +1,22 @@
 // Screenshots a prototype in named states, at the sizes a build is compared at.
 //   node shoot.mjs <prototype> [state ...] [--size 360x720 ...] [--art <URL or folder>] [--out <folder>]
 //   node shoot.mjs <prototype> --list     its states
+//   node shoot.mjs <prototype> --motion [name ...] [--every 40]   film strips of its motions (motion.json)
+//   node shoot.mjs <prototype> --motion --list                    its motions
 //   node shoot.mjs --serve                only serve the folder, to open a prototype in a browser
 // <prototype> is a folder name or its issue number. Playwright is the repo's own: run this from a
 // checkout of main with `pnpm install` done, or name that checkout with --repo.
 // Each prototype's states.json says how to click to a state. The page's clock stands still except in
 // a `tick` step and Math.random repeats, so a state shows the same times and counts on every run.
-import { readFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+
+import { filmStrip, motionArgs } from "./strip.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const { values: opt, positionals } = parseArgs({
@@ -24,6 +28,8 @@ const { values: opt, positionals } = parseArgs({
 		repo: { type: "string" },
 		list: { type: "boolean" },
 		serve: { type: "boolean" },
+		motion: { type: "boolean" },
+		every: { type: "string" },
 	},
 });
 const fail = (message) => {
@@ -60,7 +66,7 @@ if (opt.serve) {
 	for (const p of prototypes) console.log(`${origin}/${p}/${artFolder ? query : ""}`);
 	console.log("For the real art, add ?art=<base URL> to an address. Ctrl+C stops the server.");
 } else {
-	await shoot();
+	await (opt.motion ? film() : shoot());
 	server.close();
 }
 
@@ -72,14 +78,7 @@ async function shoot() {
 	}
 	for (const id of stateNames) if (!states[id]) fail(`No state "${id}" in ${name}. States: ${Object.keys(states).join(", ")}`);
 
-	const sizes = (opt.size ?? ownSizes ?? ["360x720", "1024x680"]).map((s) => {
-		const m = /^(\d+)x(\d+)$/.exec(s);
-		if (!m) fail(`Write a size as <width>x<height>, not "${s}".`);
-		const [width, height] = [Number(m[1]), Number(m[2])];
-		// A phone on its side is short. Only a prototype that names such a size has a frame for it.
-		if (height < 500 && ownSizes?.includes("720x360")) return { width, height, frame: "landscape" };
-		return { width, height, frame: width < 700 ? "phone" : "desktop" };
-	});
+	const sizes = sizesOf(ownSizes);
 	const out = resolve(opt.out ?? join(tmpdir(), "prototype-shots", name));
 	mkdirSync(out, { recursive: true });
 
@@ -108,7 +107,93 @@ async function shoot() {
 	if (failures > 0) process.exitCode = 1;
 }
 
-async function capture(browser, { variant, state, size, file, warnings }) {
+function sizesOf(ownSizes) {
+	return (opt.size ?? ownSizes ?? ["360x720", "1024x680"]).map((s) => {
+		const m = /^(\d+)x(\d+)$/.exec(s);
+		if (!m) fail(`Write a size as <width>x<height>, not "${s}".`);
+		const [width, height] = [Number(m[1]), Number(m[2])];
+		// A phone on its side is short. Only a prototype that names such a size has a frame for it.
+		if (height < 500 && ownSizes?.includes("720x360")) return { width, height, frame: "landscape" };
+		return { width, height, frame: width < 700 ? "phone" : "desktop" };
+	});
+}
+
+// Film strips of the prototype's motions (motion.json): each motion's `strip` says how to get to the
+// moment before it (`setup`, steps as in states.json) and what starts it (`trigger`).
+async function film() {
+	const sheetFile = join(root, name, "motion.json");
+	if (!existsSync(sheetFile)) fail(`${name} has no motion.json yet.`);
+	const { variant, states, sizes: ownSizes } = JSON.parse(readFileSync(join(root, name, "states.json"), "utf8"));
+	const { motions } = JSON.parse(readFileSync(sheetFile, "utf8"));
+	if (opt.list) {
+		for (const m of motions) console.log(`${m.name}${m.strip?.sizes ? ` (${m.strip.sizes.join(", ")} only)` : ""}: ${m.moves}`);
+		return;
+	}
+	for (const m of motions) if (m.strip?.state && !states[m.strip.state]) fail(`${m.name}: no state "${m.strip.state}" in states.json.`);
+	for (const id of stateNames) if (!motions.some((m) => m.name === id)) fail(`No motion "${id}" in ${name}. Motions: ${motions.map((m) => m.name).join(", ")}`);
+	const every = Number(opt.every ?? 40);
+	if (!(every > 0)) fail("--every takes a number of ms.");
+	const out = resolve(opt.out ?? join(tmpdir(), "prototype-strips", name));
+	mkdirSync(out, { recursive: true });
+	const browser = await playwright().chromium.launch({ proxy: proxy(), args: motionArgs });
+	let failures = 0;
+	const warnings = new Set();
+	for (const motion of motions) {
+		if (stateNames.length > 0 && !stateNames.includes(motion.name)) continue;
+		if (!motion.strip) {
+			console.log(`skip  ${motion.name}: no strip (${motion.noStrip ?? "not filmable"})`);
+			continue;
+		}
+		for (const size of sizesOf(ownSizes)) {
+			if (motion.strip.sizes && !motion.strip.sizes.includes(size.frame)) continue;
+			const file = join(out, `${motion.name}-${size.width}x${size.height}.png`);
+			try {
+				const { page, frame, errors } = await openPage(browser, { variant, size, warnings });
+				try {
+					// The frame whole in the middle of the window, clear of the page's sticky bar, so no step
+					// scrolls the page under the pointer or the bar over a frame.
+					await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
+					// `state` starts from a state in states.json; `setup` adds steps after it.
+					for (const step of [...(states[motion.strip.state]?.steps ?? []), ...(motion.strip.setup ?? [])]) await run(page, frame, step, size.frame);
+					// The pointer gets to what it clicks before the trigger, as a player's does: what hovering
+					// starts is part of the scene, so the strip starts at the press.
+					const press = motion.strip.trigger.find((step) => !step.only || step.only === size.frame);
+					if (press?.click) await run(page, frame, { hover: press.click }, size.frame);
+					await page.waitForTimeout(motion.strip.settle ?? 600);
+					const result = await filmStrip(page, {
+						trigger: async () => {
+							for (const step of motion.strip.trigger) await run(page, frame, step, size.frame);
+						},
+						shoot: frame,
+						out: file,
+						every,
+						until: motion.strip.until,
+						only: motion.strip.only,
+						restart: motion.strip.restart,
+						crop: motion.strip.crop,
+						still: motion.strip.still,
+						max: motion.strip.max,
+						title: `${name} · ${motion.name} · ${size.width}x${size.height}`,
+					});
+					writeFileSync(file.replace(/\.png$/, ".json"), `${JSON.stringify(result, null, "\t")}\n`);
+					if (errors.length > 0) throw new Error(`the page threw: ${errors.join("; ")}`);
+					console.log(`strip ${file} (${result.frames.length} frames to ${result.end} ms, from ${result.start} ms after the trigger)`);
+				} finally {
+					await page.close();
+				}
+			} catch (error) {
+				failures++;
+				console.error(`FAIL  ${motion.name} at ${size.width}x${size.height}: ${error.message.split("\n")[0]}`);
+			}
+		}
+	}
+	await browser.close();
+	for (const w of warnings) console.warn(`warn  ${w}`);
+	if (failures > 0) process.exitCode = 1;
+}
+
+// A page with the prototype at one size: the clock held, Math.random repeatable, the fonts loaded.
+async function openPage(browser, { variant, size, warnings }) {
 	// Wide enough for both frames side by side at their true size.
 	const page = await browser.newPage({ viewport: { width: Math.max(1600, size.width + 600), height: size.height + 500 } });
 	page.setDefaultTimeout(8000);
@@ -140,7 +225,16 @@ async function capture(browser, { variant, state, size, file, warnings }) {
 		if (fonts.length > 0) warnings.add(`${fonts.join(" and ")} did not load from Google Fonts: text is in a fallback font, so widths and line breaks differ from the approved look.`);
 		if (query !== "" && !(await page.waitForFunction(() => [...document.images].every((i) => i.complete)).then(() => page.evaluate(() => Object.values(globalThis.SPRITES).some((s) => s.real)))))
 			warnings.add("No art loaded from the art address: every sprite is a placeholder.");
+		return { page, frame, errors };
+	} catch (error) {
+		await page.close();
+		throw error;
+	}
+}
 
+async function capture(browser, { variant, state, size, file, warnings }) {
+	const { page, frame, errors } = await openPage(browser, { variant, size, warnings });
+	try {
 		for (const step of state.steps) await run(page, frame, step, size.frame);
 		await page.waitForTimeout(state.settle ?? 2000);
 		// A building breathes for as long as it works: stop every endless loop at its start.

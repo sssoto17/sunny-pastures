@@ -1,0 +1,300 @@
+{
+	"prototype": "1132-hud",
+	"issue": 1132,
+	"variant": "2",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"sizes_note": "Filmed at 360x720, 720x360 and 1024x680.",
+	"motions": [
+		{
+			"name": "coin-count-up",
+			"trigger": "Coins come in (an order delivered).",
+			"moves": "'+40' with the coin rises under the coin meter while the pill counts up through every number.",
+			"start": "'+40': under the meter, 16 px in from its right end, opacity 1.",
+			"end": "18 px higher, opacity 0 (fill forwards, held until the next).",
+			"path": "translate y 0 -> -18 px; opacity 1 to 70%, then to 0.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) between keyframes",
+			"timing": "The count: one number every max(16, 900 / amount) ms (40 coins: 22.5 ms, 900 ms in all), from the same moment.",
+			"time": {
+				"kind": "fixed",
+				"ms": 1200,
+				"countMsPerNumber": "max(16, 900 / amount)"
+			},
+			"reducedMotion": "'+40' doesn't move or fade (proto.css:174); the count still runs.",
+			"source": [
+				"1132-hud/proto.js:272-285 (countUp)",
+				"1132-hud/proto.css:57-59"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"control": "[data-do=coins]"
+					}
+				],
+				"only": ".tally"
+			}
+		},
+		{
+			"name": "xp-fill",
+			"trigger": "XP comes in (with the coins).",
+			"moves": "The player panel's XP bar fills to the new share.",
+			"start": "The old share of the bar's width (60%).",
+			"end": "The new share (73.3%).",
+			"path": "width transition",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 400
+			},
+			"reducedMotion": "None under reduced motion (proto.css:174).",
+			"source": [
+				"1132-hud/proto.css:85",
+				"1132-hud/proto.js:265-271 (gainXp)"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"control": "[data-do=coins]"
+					}
+				],
+				"only": ".me .fill"
+			}
+		},
+		{
+			"name": "collect-bump",
+			"trigger": "Goods reach Storage.",
+			"moves": "The Storage tile bumps and '+3 [wheat]' rises under it.",
+			"start": "Tile scale 1; '+3' under the tile's right edge.",
+			"end": "Tile scale 1; '+3' 18 px higher, opacity 0.",
+			"path": "Tile: scale 1 -> 1.14 (40%) -> 1. '+3': as coin-count-up's.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) between keyframes",
+			"timing": "Together.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240,
+				"riseMs": 1200
+			},
+			"reducedMotion": "None under reduced motion (proto.css:174).",
+			"decision": "A stand-in here: the flight, its bump and its '+n' are 1054's and #1164's.",
+			"source": [
+				"1132-hud/proto.js:257-264 (collect)",
+				"1132-hud/proto.css:54-59"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"control": "[data-do=collect]"
+					}
+				],
+				"only": "[data-storage]"
+			}
+		},
+		{
+			"name": "toast-in",
+			"trigger": "A refusal (or the order board's stand-in message).",
+			"moves": "A toast comes in: under the top row on phones, above the bottom row on desktop.",
+			"start": "8 px low, opacity 0.",
+			"end": "In place, opacity 1.",
+			"path": "translate y 8 px -> 0, opacity 0 -> 1.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "None under reduced motion (proto.css:174).",
+			"source": [
+				"1132-hud/proto.css:123-124"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"control": "[data-do=refuse]"
+					}
+				],
+				"only": ".toast"
+			}
+		},
+		{
+			"name": "toast-out",
+			"trigger": "3.5 s after it came, or its dismiss button.",
+			"moves": "Nothing animates: the toast goes at once.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "After 3,500 ms (2,000 ms for the order board's message).",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "-",
+			"source": [
+				"1132-hud/proto.js:248-256 (toast)"
+			],
+			"strip": {
+				"setup": [
+					{
+						"control": "[data-do=refuse]"
+					}
+				],
+				"trigger": [
+					{
+						"tick": 3500
+					}
+				],
+				"only": ".toasts",
+				"still": true,
+				"max": 300
+			}
+		},
+		{
+			"name": "xp-card-hover-open",
+			"trigger": "A mouse resting 250 ms on the player panel (desktop).",
+			"moves": "The XP card appears at once after the rest; the panel's plate shadow deepens as the pointer arrives.",
+			"start": "-",
+			"end": "-",
+			"path": "The card: no motion. The plate: box-shadow transition.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) (the plate)",
+			"timing": "Card at 250 ms after the pointer arrives.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240,
+				"afterMs": 250
+			},
+			"reducedMotion": "The card is unchanged; the plate's transition runs (not stilled in proto.css).",
+			"decision": "#1132 Resolution: opens after a 250 ms rest.",
+			"source": [
+				"1132-hud/proto.js:345-355",
+				"1132-hud/proto.css:79"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"trigger": [
+					{
+						"hover": ".me"
+					}
+				],
+				"only": ".me, .me-pop",
+				"until": 320
+			}
+		},
+		{
+			"name": "xp-card-hover-close",
+			"trigger": "The pointer leaves the panel and the card, then 200 ms pass.",
+			"moves": "Nothing animates: the card goes at once.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "200 ms after leaving.",
+			"time": {
+				"kind": "none",
+				"afterMs": 200
+			},
+			"reducedMotion": "-",
+			"source": [
+				"1132-hud/proto.js:354"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"setup": [
+					{
+						"hover": ".me"
+					},
+					{
+						"tick": 400
+					}
+				],
+				"trigger": [
+					{
+						"away": true
+					}
+				],
+				"only": ".me-pop",
+				"still": true,
+				"max": 400
+			}
+		},
+		{
+			"name": "map-zoom-glide",
+			"trigger": "The zoom in, zoom out or recentre button (desktop).",
+			"moves": "The map glides to the new zoom about the box's centre.",
+			"start": "The old scale (x1.389 here).",
+			"end": "The new scale, x1.25 per step (x1.736 here).",
+			"path": "transform transition on the map's world (translate and scale).",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "Drags, wheel and pinch move it at once, without a glide.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "None under reduced motion (proto.css:174).",
+			"source": [
+				"1132-hud/proto.js:104-109 (glide, step)",
+				"1132-hud/proto.css:36"
+			],
+			"strip": {
+				"sizes": [
+					"desktop"
+				],
+				"trigger": [
+					{
+						"click": "[data-act=in]"
+					}
+				],
+				"only": ".world"
+			}
+		},
+		{
+			"name": "lot-tap-bump",
+			"trigger": "A tap on a building or plot on the map (a stand-in farm).",
+			"moves": "The lot bumps.",
+			"start": "Scale 1.",
+			"end": "Scale 1.",
+			"path": "scale 1 -> 1.14 (40%) -> 1",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) between keyframes",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240
+			},
+			"reducedMotion": "None under reduced motion (proto.css:174).",
+			"decision": "The farm on the map is a stand-in (README.md): not decided for the game.",
+			"source": [
+				"1132-hud/proto.js:172-179",
+				"1132-hud/proto.css:42"
+			],
+			"strip": {
+				"trigger": [
+					{
+						"click": ".lot.bakery"
+					}
+				],
+				"only": ".lot.bakery"
+			}
+		},
+		{
+			"name": "player-panel-press",
+			"trigger": "A press on the player panel.",
+			"moves": "The panel shrinks a little while pressed.",
+			"start": "Scale 1.",
+			"end": "Scale 0.98 while held; back on release.",
+			"path": "scale transition",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+			"timing": "No delay.",
+			"time": {
+				"kind": "fixed",
+				"ms": 80
+			},
+			"reducedMotion": "None under reduced motion (proto.css:174).",
+			"source": [
+				"1132-hud/proto.css:70-73"
+			],
+			"noStrip": "held while the button is down: compare by hand"
+		}
+	]
+}

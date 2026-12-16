@@ -37,9 +37,76 @@ sandbox. `shoot.mjs` uses the Playwright of the checkout it is run from (`--repo
 one) and its Chromium. `--size 390x844` shoots another size; under 700 px wide is the phone frame.
 The HUD also has a landscape phone frame, for sizes under 500 px tall.
 
-Pictures don't show motion. For that, run `node "$proto/shoot.mjs" --serve`, open the printed address
-and read the durations in the prototype's `proto.js`. The states `collecting`, `delivering` and
-`panel-refused` are caught part-way through a motion, so they differ slightly from run to run.
+The states `collecting`, `delivering` and `panel-refused` are caught part-way through a motion, so
+they differ slightly from run to run: compare motion with the film strips below, not with them.
+
+## Motion: the sheet and the film strips
+
+A duration alone doesn't specify a motion. Two builds got the end states right and the motion wrong:
+the goods' flight (#1164) took the prototype's 650 ms over a flight three times as long, so it looked
+two to three times too fast, on another path and easing; the hover card (#1173) took the right 260 ms
+but opened a circle to 150% with another easing, so it was fully open after about 70 ms instead of
+about 210 ms, and its fade and its closing were missing. So each prototype has two more things:
+
+- **`<folder>/motion.json`, the motion sheet.** One entry per motion a player sees, opening and
+  closing: what triggers it and what moves, where it starts and ends (relative to something the game
+  also has, with the prototype's px and the size they are relative to beside them), its path or shape,
+  its exact easing, delays, stagger and fades, its time, what it does under reduced motion, and where
+  it is in `proto.js` or the CSS. Where a later issue decided otherwise, the entry says so and names the
+  issue; that decision wins over the prototype. "Not decided" means ask on the issue, don't invent.
+- **Film strips.** `shoot.mjs --motion` runs a motion, freezes it every 40 ms (plus a frame before the
+  trigger and the last frame) and writes one picture per motion and size, the frames in order, each
+  labelled with its time. It freezes the animations (`pause()` and `currentTime`, with the page's clock
+  held), it never waits for them, so two runs give the same frames. Next to each picture a `.json`
+  lists every animation it caught: keyframes, easing, delay, duration and start. Strips are pictures:
+  write them outside the checkout (`--out`, or the default under the system's temp folder) and never
+  commit them.
+
+**Copy a size or a distance as a ratio or a speed, never as the prototype's px.** The prototype's
+scene is small; the game's map is not. "0.05 of the plot's width" or "492 px per second, 650 to
+1,400 ms" carries over; "6 px" or "650 ms over 545 px" does not, unless the sheet says the px are fixed.
+
+### A build, step by step
+
+1. **Before writing any animation**, read the motion sheet of the prototype the issue names, and the
+   issue's own decisions. Build from the sheet's values, not from a duration in prose.
+2. Make the prototype's strips: `node "$proto/shoot.mjs" 1055 --motion --out "$proto/strips"` (all
+   its motions at its usual sizes), or name some: `... 1055 --motion hover-card-open hover-card-close`.
+   `--list` with `--motion` lists them; `--every 20` freezes more often.
+3. Make the build's strips of the same motions **with the same code and the same moments**: call
+   `filmStrip` from `strip.mjs` on your own page. The trigger is whatever starts the motion in the game.
+
+   ```js
+   // film.mjs, in your checkout: node film.mjs (the dev server running at :3000)
+   import { chromium } from "@playwright/test";
+   import { filmStrip, motionArgs } from "<proto>/strip.mjs"; // the folder you extracted above
+
+   const browser = await chromium.launch({ args: motionArgs }); // the same pixels on every run
+   const page = await browser.newPage({ viewport: { width: 1024, height: 680 } });
+   await page.clock.install({ time: 0 }); // before goto: the strip drives the page's timers
+   await page.goto("http://localhost:3000/");
+   // ...bring the game to the moment before the motion (as the sheet's strip.setup does)...
+   const bakery = page.getByRole("button", { name: /bakery/i });
+   await filmStrip(page, {
+   	trigger: () => bakery.hover(), // what starts the motion
+   	shoot: page.locator("main"), // what each frame shows (or a clip {x, y, width, height})
+   	only: "[role=group][aria-label=Bakery]", // the motion's elements, as the sheet's strip.only
+   	out: "strips/hover-card-open-1024x680.png",
+   	title: "build · hover-card-open · 1024x680",
+   });
+   await browser.close();
+   ```
+
+   Options match the sheet's `strip`: `every` (40), `until`, `only`, `restart`, `still`, `max`; the
+   full list is at the top of `strip.mjs`. A pointer that leaves (`away` in the sheet) is a
+   `page.mouse.move` off the element. For a click, hover the element and wait a moment first, then
+   trigger with the press alone (`page.mouse.down()` and `page.mouse.up()`), as `shoot.mjs` does:
+   what the hover starts is then the scene, not the motion. It returns the times of the frames and
+   the animations it caught.
+4. **Put each pair side by side in the PR**: the prototype's strip and the build's, motion by motion
+   and size by size. Frames with the same label are the same moment after the motion starts.
+5. **Fix or list every difference**: in path, easing, timing, what fades and when, the closing, and
+   reduced motion. A difference the sheet marks as decided by an issue is the issue's to explain.
 
 ## Art and fonts
 
@@ -63,7 +130,13 @@ and read the durations in the prototype's `proto.js`. The states `collecting`, `
    variant, and for each state what it shows and the steps to it (`control`, `click`, `hover`, `drag`,
    `tick`, `wait`, `away`; see `run` in `shoot.mjs`).
 4. Shoot it and compare the pictures with the artifact.
-5. Run `./check-art.sh` before you commit and `./check-art.sh --commits` before you push. Stage files
+5. Write its `motion.json`: every motion a player sees, opening and closing, as the other sheets do,
+   with the values read from its code and from the running page (`document.getAnimations()`: the
+   keyframes, the timing, the element's box), not from prose. Give each one a `strip` (`state` and
+   `setup` to get to the moment before it, `trigger` to start it, `only` for its elements). Run
+   `shoot.mjs <issue> --motion` and look at every strip: each shows the whole motion, opening and
+   closing, and two runs give the same pictures.
+6. Run `./check-art.sh` before you commit and `./check-art.sh --commits` before you push. Stage files
    by name.
 
 **No real art, ever.** The repo is public, and the art packs are licensed for the game, not for sharing
