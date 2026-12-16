@@ -1,16 +1,23 @@
 import {
 	currentContent,
 	isOn,
+	type Action,
 	type FarmState,
 	type Job,
 	type OwnedFacility,
 	type Recipe,
+	type Refusal,
 } from "@sunny-pastures/sim";
 
+import { checkAction } from "@/client/sim";
 import { listNeeds, type FarmStorage, type GoodNeed } from "@/client/store";
-import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
+import { findUnlockLevel } from "@/client/unlocks";
+import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
 
 import { findTierStats } from "./tier";
+
+/** Locked recipes and add-ons show this many Levels ahead, and no further (#1055). */
+const levelsAhead = 3;
 
 // The facility's derived values (#1144, admin 14 Dec 2026, decided in #1055): what the map's badge,
 // the hover, the panel's recipe cards, add-ons and upgrade show, pure, so the tests read them
@@ -39,6 +46,16 @@ export function findHead(facility: OwnedFacility, index: number, now: number): F
 
 	const isReady = facility.jobs.some((done) => done.status === "done");
 	return { good: null, line: isReady ? "Goods ready to collect" : "Idle", progress: 0 };
+}
+
+/**
+ * The panel's line under the facility's name (#1144, the prototype of #1055): "Tier 1 of 3 · 2
+ * slots", from content (MUST-06.2).
+ */
+export function findPanelLine(index: number, tier: number): string {
+	const highest = (currentContent.facilities[index]?.tiers.length ?? 0) + 1;
+	const slots = findTierStats(index, tier)?.slots ?? 0;
+	return `Tier ${String(tier)} of ${String(highest)} · ${String(slots)} ${slots === 1 ? "slot" : "slots"}`;
 }
 
 /** One queue slot, in the order the jobs started. */
@@ -125,6 +142,69 @@ export function findLoopCard(
 	};
 }
 
+/** One recipe card in the panel's grid. */
+export interface RecipeCard {
+	readonly recipe: string;
+	readonly good: string;
+	/** "Bread". */
+	readonly name: string;
+	/** The job's time at the facility's tier now: "4 min". */
+	readonly time: string;
+	/** `open` starts; `locked` waits for a Level or a tier; `short` can't start now. */
+	readonly state: "open" | "locked" | "short";
+	/** "Reach Level 5 to unlock", "Needs tier 2.", or a short one's reason; null when it starts. */
+	readonly reason: string | null;
+	/** The Loop loops it. */
+	readonly isLooped: boolean;
+	readonly needs: readonly GoodNeed[];
+	/** The action a press sends and the dry run tried: `startJob`, a pick while the Loop is on. */
+	readonly action: Action;
+}
+
+/**
+ * Facility `index`'s recipes as cards, in content order: those it makes at its tier, and those a
+ * higher tier makes once their tier unlocks within `levelsAhead` Levels of `level` (#1055).
+ */
+export function listRecipeCards(
+	farm: FarmState,
+	storage: FarmStorage,
+	index: number,
+	level: number,
+): RecipeCard[] {
+	const facility = farm.facilities[index] ?? null;
+	if (facility === null) return [];
+
+	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
+	const loop = findLoopCard(farm, storage, index);
+	const facilityId = currentContent.facilities[index]?.id;
+	return Object.entries(findRecipes(index)).flatMap(
+		([recipe, { tier, seconds, inputs, output }]) => {
+			const unlock = findUnlockLevel((row) =>
+				row.tiers.some((u) => u.facility === facilityId && u.tier === tier),
+			);
+			const isAhead = tier > facility.tier && (unlock === null || unlock > level + levelsAhead);
+			if (isAhead) return [];
+
+			const action: Action = { type: "startJob", facility: index, recipe };
+			const tried = checkAction(farm, action);
+			const refusal = tried.ok ? null : tried.refusal;
+			return [
+				{
+					recipe,
+					good: output.good,
+					name: capitalise(nameGood(output.good, 2)),
+					time: formatTimeLeft(Math.floor((seconds * perMille) / 1000) * 1000),
+					state: findState(refusal),
+					reason: phraseLocked(refusal, unlock !== null && unlock > level ? unlock : null),
+					isLooped: loop?.recipe === recipe,
+					needs: listNeeds({ goods: inputs }, storage),
+					action,
+				},
+			];
+		},
+	);
+}
+
 function findRecipes(index: number): Readonly<Record<string, Recipe>> {
 	return currentContent.facilities[index]?.recipes ?? {};
 }
@@ -141,4 +221,17 @@ function findProgress(facility: OwnedFacility, index: number, job: Job, now: num
 	if (job.status !== "running" || ms === 0) return 0;
 
 	return Math.min(1, Math.max(0, 1 - (job.readyAt - now) / ms));
+}
+
+function findState(refusal: Refusal | null): RecipeCard["state"] {
+	if (refusal === null) return "open";
+
+	return refusal.kind === "tier" ? "locked" : "short";
+}
+
+/** A Level still to reach in the decision's words (#1055); any other refusal in `words/`'s. */
+function phraseLocked(refusal: Refusal | null, level: number | null): string | null {
+	if (level !== null) return `Reach Level ${String(level)} to unlock`;
+
+	return refusal === null ? null : phraseRefusal(refusal);
 }

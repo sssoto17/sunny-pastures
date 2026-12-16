@@ -170,6 +170,8 @@ describe("FacilityPopover", () => {
 		const user = await renderFarm({ facilities: [owned(3), owned(2)] });
 
 		const mill = await openDialog(user, "Feed mill");
+		// The header's line under the name (#1144): the tier and its slots.
+		expect(within(mill).getByText("Tier 3 of 3 · 3 slots")).toBeTruthy();
 		expect(within(mill).getByText("Takes 36 s")).toBeTruthy();
 		expect(within(mill).getByText("Slot 3: empty")).toBeTruthy();
 		expect(within(mill).queryByText("Slot 4: empty")).toBeNull();

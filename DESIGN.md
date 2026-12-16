@@ -337,7 +337,12 @@ follows its pill.
 - **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim,
   under the header. It fades in, and scales up from 95% only when motion is allowed. A question the
   game waits on (the first visit's name, #872) can't be dismissed: the header drops its ×, and
-  neither Escape nor the scrim closes it.
+  neither Escape nor the scrim closes it. Docked (`placement="dock"`, a facility's panel, #1144), it
+  keeps the map in view on a lighter 15% scrim: a 400 px card on the right below the HUD on a
+  desktop, sliding in from the right, and a sheet up from the bottom on a phone, at most 64% of the
+  screen high, rounded at its top corners. Its header carries the building's picture (40 px) before
+  the name, and one muted line under the name ("Tier 1 of 3 · 2 slots"); its padding is 16 px at the
+  sides and 14 px between sections, as the prototype's (#1055).
 - **Toast:** a raised linen card at the bottom centre, with a quiet close button; up to three stack.
   `showToast(message, { tone })` takes one of three tones, `neutral` by default (#847). Each pairs
   its colour with a leading 20 px icon and the message's words (The Never Colour Alone Rule); the

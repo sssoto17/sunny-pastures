@@ -5,7 +5,7 @@ import type { FarmState, Job, OwnedFacility } from "@sunny-pastures/sim";
 import { newEnvelope } from "@/client/store/tests/fakeApi";
 import { deriveView } from "@/client/store/view";
 
-import { findHead, findLoopCard, listSlots } from "../view";
+import { findHead, findLoopCard, findPanelLine, listRecipeCards, listSlots } from "../view";
 
 const start = 1_000_000;
 const bakery = 1;
@@ -42,6 +42,13 @@ describe("findHead", () => {
 	it("says goods are ready when only done jobs wait, and idle with none", () => {
 		expect(findHead(owned([done("bread")]), bakery, start).line).toBe("Goods ready to collect");
 		expect(findHead(owned([]), bakery, start)).toEqual({ good: null, line: "Idle", progress: 0 });
+	});
+});
+
+describe("findPanelLine", () => {
+	it("says the tier of the highest and the slots it has, from content", () => {
+		expect(findPanelLine(0, 1)).toBe("Tier 1 of 3 · 2 slots");
+		expect(findPanelLine(0, 3)).toBe("Tier 3 of 3 · 3 slots");
 	});
 });
 
@@ -99,5 +106,39 @@ describe("findLoopCard", () => {
 
 		expect(findLoopCard(farm, storageOf(farm), bakery)?.isStopped).toBe(true);
 		expect(findLoopCard(off, storageOf(off), bakery)).toBeNull();
+	});
+});
+
+describe("listRecipeCards", () => {
+	it("shows the tier's recipes, and a higher tier's within 3 Levels with the Level to reach (#1055)", () => {
+		const farm = farmWith(owned([]), { silo: { wheat: 9 } });
+		const cards = listRecipeCards(farm, storageOf(farm), bakery, 1);
+
+		expect(cards.map(({ recipe, state, reason, time }) => [recipe, state, reason, time])).toEqual([
+			["bread", "open", null, "5 min"],
+			["cookies", "locked", "Reach Level 4 to unlock", "8 min 20 s"],
+		]);
+		expect(listRecipeCards(farm, storageOf(farm), bakery, 2).map(({ recipe }) => recipe)).toEqual([
+			"bread",
+			"cookies",
+			"strawberryCake",
+		]);
+	});
+
+	it("says why a recipe can't start, and marks the looped one", () => {
+		const bake = owned([], {
+			addOns: { loop: true, collector: false },
+			enabled: { loop: true, collector: false },
+			loopRecipe: "bread",
+		});
+		const farm = farmWith(bake);
+		const [bread] = listRecipeCards(farm, storageOf(farm), bakery, 5);
+
+		expect(bread).toMatchObject({ isLooped: true, state: "open" });
+		const plain = farmWith(owned([]));
+		expect(listRecipeCards(plain, storageOf(plain), bakery, 5)[0]).toMatchObject({
+			state: "short",
+			reason: "Needs 3 wheat from a plot.",
+		});
 	});
 });

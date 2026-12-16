@@ -34,6 +34,16 @@ export interface DialogProps {
 	 * #872): no ×, and neither Escape nor the scrim closes it. @default true
 	 */
 	isDismissable?: boolean;
+	/**
+	 * `dock` keeps the map in view (#1144, decided in #1055): a 400 px card on the right on a desktop,
+	 * below the HUD, and a sheet up from the bottom, at most 64% of the screen, on a phone, on a
+	 * lighter scrim. @default "centre"
+	 */
+	placement?: "centre" | "dock";
+	/** A picture before the title, as `ModalHeader` takes it. */
+	picture?: ReactNode;
+	/** A muted line under the title, as `ModalHeader` takes it. */
+	subtitle?: string;
 }
 
 /** A modal: focus stays inside while it is open, and Escape closes it unless it can't be dismissed. */
@@ -43,8 +53,11 @@ export function Dialog({
 	isOpen,
 	onOpenChange,
 	isDismissable = true,
+	placement = "centre",
+	picture,
+	subtitle,
 }: DialogProps) {
-	const styles = dialog();
+	const styles = dialog({ placement });
 	return (
 		<ModalOverlay
 			isOpen={isOpen}
@@ -55,7 +68,12 @@ export function Dialog({
 		>
 			<Modal className={styles.modal()}>
 				<AriaDialog className={styles.dialog()}>
-					<ModalHeader title={title} canClose={isDismissable} />
+					<ModalHeader
+						title={title}
+						canClose={isDismissable}
+						{...(picture === undefined ? {} : { picture })}
+						{...(subtitle === undefined ? {} : { subtitle })}
+					/>
 					{children}
 				</AriaDialog>
 			</Modal>
@@ -65,8 +83,26 @@ export function Dialog({
 
 const dialog = tv({
 	slots: {
-		overlay,
-		modal: `${raised} w-full max-w-md rounded-xl shadow-float transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95`,
-		dialog: "grid max-h-[calc(100dvh-2rem)] gap-4 overflow-auto p-6 outline-none",
+		overlay: "",
+		modal: `${raised} w-full shadow-float transition-[scale,translate] duration-(--duration-slow) ease-out`,
+		dialog: "grid overflow-auto outline-none",
+	},
+	variants: {
+		placement: {
+			centre: {
+				overlay,
+				modal: "max-w-md rounded-xl motion-safe:data-entering:scale-95",
+				dialog: "max-h-[calc(100dvh-2rem)] gap-4 p-6",
+			},
+			dock: {
+				// A lighter scrim than a centred dialog's, so the building stays in view beside it.
+				overlay:
+					"fixed inset-0 z-50 flex items-end bg-ink/15 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0 sm:items-start sm:justify-end sm:p-4 sm:pt-19",
+				modal:
+					"max-sm:rounded-t-xl motion-safe:max-sm:data-entering:translate-y-8 sm:max-w-100 sm:rounded-xl motion-safe:sm:data-entering:translate-x-8",
+				// The prototype's spacing (#1055): 16 px at the sides, 14 px between sections.
+				dialog: "max-h-[64dvh] gap-3.5 px-4 pt-3 pb-4 sm:max-h-[calc(100dvh-6rem)]",
+			},
+		},
 	},
 });
