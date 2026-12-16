@@ -2,6 +2,7 @@ import {
 	currentContent,
 	isOn,
 	type Action,
+	type AddOn,
 	type FarmState,
 	type Job,
 	type OwnedFacility,
@@ -12,7 +13,7 @@ import {
 import { checkAction } from "@/client/sim";
 import { listNeeds, type FarmStorage, type GoodNeed } from "@/client/store";
 import { findUnlockLevel } from "@/client/unlocks";
-import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
+import { capitalise, formatTimeLeft, nameAddOn, nameGood, phraseRefusal } from "@/components/words";
 
 import { findTierStats } from "./tier";
 
@@ -209,6 +210,46 @@ export function listRecipeCards(
 		},
 	);
 }
+
+/** One add-on's icon in the panel's row. */
+export interface AddOnIcon {
+	readonly addOn: AddOn;
+	/** "Loop", "Auto Collect". */
+	readonly name: string;
+	/** `locked` waits for a Level; `buy` can be bought; `on` and `off` are its switch. */
+	readonly state: "locked" | "buy" | "on" | "off";
+	readonly price: number;
+	/** "Reach Level 5 to unlock", or why it can't be bought now; null otherwise. */
+	readonly reason: string | null;
+}
+
+/** Facility `index`'s add-ons in content order, those unlocking within `levelsAhead` Levels. */
+export function listAddOns(farm: FarmState, index: number, level: number): AddOnIcon[] {
+	const facility = farm.facilities[index] ?? null;
+	if (facility === null) return [];
+
+	return addOns.flatMap((addOn): AddOnIcon[] => {
+		const unlock = findUnlockLevel((row) => row.addOns.includes(addOn));
+		if (unlock === null || unlock > level + levelsAhead) return [];
+
+		const name = nameAddOn(addOn);
+		const { price } = currentContent.addOns[addOn];
+		if (facility.addOns[addOn]) {
+			return [{ addOn, name, price, reason: null, state: isOn(facility, addOn) ? "on" : "off" }];
+		}
+
+		const tried = checkAction(farm, { type: "buyAddOn", facility: index, addOn });
+		const refusal = tried.ok ? null : tried.refusal;
+		const state = unlock > level ? "locked" : "buy";
+		return [
+			{ addOn, name, price, state, reason: phraseLocked(refusal, unlock > level ? unlock : null) },
+		];
+	});
+}
+
+const addOns = Object.keys(currentContent.addOns).filter((id): id is AddOn =>
+	Object.hasOwn(currentContent.addOns, id),
+);
 
 function findRecipes(index: number): Readonly<Record<string, Recipe>> {
 	return currentContent.facilities[index]?.recipes ?? {};
