@@ -50,19 +50,67 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>, name: string
 }
 
 describe("FacilityPopover", () => {
-	it("grows the hover card with the head, and a press opens the dialog (#1144)", async () => {
+	it("grows the hover card with the head and the queue, whose + opens the dialog (#1144)", async () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
 		const user = await renderFarm({ facilities: [owned(1, [running]), owned(2)] });
 
 		await user.hover(getLotTile(/^Feed mill/));
 		const card = screen.getByRole("group", { name: "Feed mill" });
 		expect(within(card).getByText("Making chicken feed · 1 min")).toBeTruthy();
-		await user.hover(getLotTile(/^Bakery/));
-		expect(within(screen.getByRole("group", { name: "Bakery" })).getByText("Idle")).toBeTruthy();
-		await user.click(getLotTile(/^Feed mill/));
+		const queue = within(card).getByRole("list", { name: "Queue" });
+		expect(
+			within(queue).getByRole("img", { name: "Chicken feed, running, 1 min left" }),
+		).toBeTruthy();
+		await user.click(within(queue).getByRole("button", { name: "Free slot: add a recipe" }));
 
 		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
 		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();
+	});
+
+	it("shows the head alone below the building on a long touch, and a press opens the dialog", async () => {
+		const user = await renderFarm({});
+		const tile = getLotTile(/^Bakery/);
+
+		await user.pointer({ keys: "[TouchA>]", target: tile });
+		// The hold's timer is a real one: the harness fakes only the clock's (clock.ts).
+		const head = await screen.findByRole("group", { name: "Bakery" }, { timeout: 1000 });
+		await user.pointer({ keys: "[/TouchA]", target: tile });
+		expect(within(head).getByText("Idle")).toBeTruthy();
+		expect(within(head).queryByRole("list")).toBeNull();
+		expect(screen.queryByRole("dialog", { name: "Bakery" })).toBeNull();
+
+		await user.pointer({ keys: "[TouchA]", target: tile });
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+		expect(screen.getByRole("dialog", { name: "Bakery" })).toBeTruthy();
+	});
+	it("closes the long touch's head on a touch elsewhere, with no dialog", async () => {
+		const user = await renderFarm({});
+		const tile = getLotTile(/^Bakery/);
+
+		await user.pointer({ keys: "[TouchA>]", target: tile });
+		await screen.findByRole("group", { name: "Bakery" }, { timeout: 1000 });
+		await user.pointer({ keys: "[/TouchA]", target: tile });
+		await user.pointer({ keys: "[TouchA]", target: document.body });
+
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+		expect(screen.queryByRole("dialog", { name: "Bakery" })).toBeNull();
+	});
+
+	it("shows no head for a touch that moves more than 10 px, which pans the map", async () => {
+		const user = await renderFarm({});
+		const tile = getLotTile(/^Bakery/);
+
+		await user.pointer([
+			{ keys: "[TouchA>]", target: tile, coords: { clientX: 10, clientY: 10 } },
+			{ pointerName: "TouchA", target: tile, coords: { clientX: 22, clientY: 10 } },
+		]);
+		// Past the 500 ms hold, on the real timer the hold uses (clock.ts fakes only the clock's).
+		await new Promise((resolve) => {
+			setTimeout(resolve, 700);
+		});
+
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+		await user.pointer({ keys: "[/TouchA]", target: tile });
 	});
 
 	it("shows a working building's badge with its ring, and the building breathes (#1144)", async () => {

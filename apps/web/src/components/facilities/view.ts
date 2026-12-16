@@ -1,6 +1,6 @@
 import { currentContent, type Job, type OwnedFacility, type Recipe } from "@sunny-pastures/sim";
 
-import { formatTimeLeft, nameGood } from "@/components/words";
+import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
 
 import { findTierStats } from "./tier";
 
@@ -31,6 +31,42 @@ export function findHead(facility: OwnedFacility, index: number, now: number): F
 
 	const isReady = facility.jobs.some((done) => done.status === "done");
 	return { good: null, line: isReady ? "Goods ready to collect" : "Idle", progress: 0 };
+}
+
+/** One queue slot, in the order the jobs started. */
+export interface QueueSlot {
+	readonly state: "running" | "waiting" | "done" | "free";
+	/** The good its job makes; null for a free slot. */
+	readonly good: string | null;
+	/** "Bread, running, 2 min left", "Bread, done", "Free slot". */
+	readonly label: string;
+	/** The running job's progress for its ring; 0 for any other slot. */
+	readonly progress: number;
+}
+
+/** The facility's slots at its tier now (MUST-03.5), a free one for each slot with no job. */
+export function listSlots(facility: OwnedFacility, index: number, now: number): QueueSlot[] {
+	const slots = findTierStats(index, facility.tier)?.slots ?? facility.jobs.length;
+	return Array.from({ length: Math.max(slots, facility.jobs.length) }, (_, slot) => {
+		const job = facility.jobs[slot];
+		if (job === undefined) return { state: "free", good: null, label: "Free slot", progress: 0 };
+
+		const good = findOutput(index, job.recipe);
+		const name = capitalise(nameGood(good, 2));
+		if (job.status === "done") return { state: "done", good, label: `${name}, done`, progress: 0 };
+
+		// A job starts when the one before it ends, so a running job behind another one waits.
+		const isWaiting = facility.jobs[slot - 1]?.status === "running";
+		const left = `${formatTimeLeft(job.readyAt - now)} left`;
+		return isWaiting
+			? { state: "waiting", good, label: `${name}, waiting, ${left}`, progress: 0 }
+			: {
+					state: "running",
+					good,
+					label: `${name}, running, ${left}`,
+					progress: findProgress(facility, index, job, now),
+				};
+	});
 }
 
 function findRecipes(index: number): Readonly<Record<string, Recipe>> {
