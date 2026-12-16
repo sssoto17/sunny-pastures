@@ -619,14 +619,14 @@ describe("the harvest cursor (#1174)", () => {
 		expect(readTool()).toBeNull();
 	});
 
-	it("is as wide as the plot on the screen, also after the map zooms under it", async () => {
+	it("is half the plot's width on the screen, also after the map zooms under it", async () => {
 		await renderFarm(farmWith(withRipe(1)));
 		const tile = plotTile(1);
 		const widths = [128, 192];
 		for (const width of widths) {
 			tile.getBoundingClientRect = () => new DOMRect(0, 0, width, 74);
 			hover(tile, width);
-			expect(readCarried()?.querySelector("img")?.style.width).toBe(`${String(width)}px`);
+			expect(readCarried()?.querySelector("img")?.style.width).toBe(`${String(width * 0.5)}px`);
 		}
 	});
 

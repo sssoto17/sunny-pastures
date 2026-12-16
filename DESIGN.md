@@ -456,8 +456,8 @@ follows the pointer, since that is direct manipulation, not decoration.
 
 ### ToolCursor
 
-A tool in place of a mouse's cursor over something ready (#1174): the shovel over a ripe plot, as
-wide as the plot on the screen at every zoom, over a CarriedGood's shadow and centred on the
+A tool in place of a mouse's cursor over something ready (#1174): the shovel over a ripe plot, half
+the plot's width on the screen at every zoom, over a CarriedGood's shadow and centred on the
 pointer. It pulses like the attention cue (to 108%, 1600 ms); that is the map's own motion, so it
 runs for every player. From the press it holds still and follows a drag across the field, and the
 release, or a cancelled drag, gives the cursor back at once: over a crop still ripe, the shovel

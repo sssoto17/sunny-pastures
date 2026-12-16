@@ -6,6 +6,9 @@ import type { Carry } from "./carried";
 import { isRipe, type SweepPointer } from "./sweep";
 import { readPlotIndex } from "./view";
 
+/** The tool's width as a share of the plot's (admin, 16 Dec 2026, #1184). */
+const toolShare = 0.5;
+
 /**
  * The harvest cursor (#1174, admin 16 Dec 2026): over a ripe plot, a mouse's cursor becomes
  * the tool; a press holds it still, and the release gives the cursor back at once. It stays
@@ -29,7 +32,7 @@ export function useHarvestTool(
 		let phase: "away" | "hovering" | "pressed" = "away";
 		/** The plot under the pointer at its last move. */
 		let over: number | null = null;
-		/** The tool's width now, the plot's own on the screen, so it follows the map's zoom. */
+		/** The tool's width now, from the plot's on the screen, so it follows the map's zoom. */
 		let size = 0;
 		/** The plot a harvest's release left the pointer on, which shows no tool until it is left. */
 		let spent: number | null = null;
@@ -52,7 +55,8 @@ export function useHarvestTool(
 				return;
 			}
 
-			const width = target instanceof Element ? target.getBoundingClientRect().width : size;
+			const width =
+				target instanceof Element ? target.getBoundingClientRect().width * toolShare : size;
 			if (phase === "hovering" && width === size) carry.move(at);
 			else carry.holdTool(at, width);
 			size = width;
