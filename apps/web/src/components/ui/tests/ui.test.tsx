@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,11 +8,13 @@ import {
 	Button,
 	Coin,
 	Dialog,
+	Flyout,
 	IconButton,
 	LoopPill,
 	Meter,
 	Panel,
 	PickTile,
+	PictureList,
 	Popover,
 	ProfileButton,
 	Reason,
@@ -224,48 +227,105 @@ describe("Meter", () => {
 		expect(meter.getAttribute("aria-valuetext")).toBe("30 of 50 goods");
 		expect(meter.textContent).toContain("30 of 50 goods");
 	});
-	describe("the hud variant (#1016)", () => {
-		function renderHud() {
+	describe("the inline variant (#1177)", () => {
+		function renderInline() {
 			render(
 				<Meter
-					variant="hud"
-					label="Level 2"
-					value={3}
-					max={12}
-					valueLabel="3 of 12 XP to Level 3"
-					token={2}
-					shortValue="3 / 12 XP"
+					variant="inline"
+					label="Level 3"
+					value={18}
+					max={30}
+					valueLabel="18 of 30 XP to Level 4"
+					shortValue="18 / 30 XP"
 				/>,
 			);
-			return screen.getByRole("meter", { name: "Level 2" });
+			return screen.getByRole("meter", { name: "Level 3" });
 		}
 
 		it("is named by its label, with its valueLabel announced", () => {
-			const meter = renderHud();
+			const meter = renderInline();
 
-			expect(meter.getAttribute("aria-valuetext")).toBe("3 of 12 XP to Level 3");
-			expect(meter.getAttribute("aria-valuemax")).toBe("12");
+			expect(meter.getAttribute("aria-valuetext")).toBe("18 of 30 XP to Level 4");
+			expect(meter.getAttribute("aria-valuemax")).toBe("30");
 		});
 
-		it("shows the token and the short value, hidden from assistive tech, not the label", () => {
-			const meter = renderHud();
+		it("shows the short value twice, over the track and over the fill, hidden from assistive tech", () => {
+			const meter = renderInline();
 
-			expect(screen.getByText("2").getAttribute("aria-hidden")).toBe("true");
-			expect(screen.getByText("3 / 12 XP").getAttribute("aria-hidden")).toBe("true");
-			expect(meter.textContent).not.toContain("Level 2");
+			const values = screen.getAllByText("18 / 30 XP");
+			expect(values).toHaveLength(2);
+			expect(values.every((value) => value.getAttribute("aria-hidden") === "true")).toBe(true);
+			expect(meter.textContent).not.toContain("Level 3");
 		});
 
-		it("fills its track to the value's share of the maximum", () => {
-			const fill = renderHud().querySelector<HTMLElement>("[data-meter-fill]");
+		it("clips the fill's layer to the value's share of the maximum", () => {
+			const fill = renderInline().querySelector<HTMLElement>("[data-meter-fill]");
 
-			expect(fill?.style.width).toBe("25%");
+			expect(fill?.style.clipPath).toBe("inset(0px 40% 0px 0px)");
 		});
+	});
+});
 
-		it("keeps its 44 px pill while the coin meter's shrinks (#1176)", () => {
-			const pill = renderHud().querySelector("[data-meter-track]")?.parentElement;
+describe("Flyout", () => {
+	function FlyoutUnder({
+		isPinned,
+		onOpenChange = vi.fn(),
+	}: {
+		isPinned: boolean;
+		onOpenChange?: (isOpen: boolean) => void;
+	}) {
+		const ref = useRef<HTMLButtonElement>(null);
+		return (
+			<>
+				<button ref={ref} type="button">
+					Robin
+				</button>
+				<Flyout
+					triggerRef={ref}
+					isOpen
+					isPinned={isPinned}
+					onOpenChange={onOpenChange}
+					label="Level and XP"
+				>
+					<p>Earn 12 XP</p>
+				</Flyout>
+			</>
+		);
+	}
 
-			expect(pill?.className.split(" ")).toEqual(expect.arrayContaining(["h-11", "pr-4", "pl-7"]));
-		});
+	it("is a dialog named by its label once pinned, and Escape closes it (#1177)", async () => {
+		const onOpenChange = vi.fn();
+		render(<FlyoutUnder isPinned onOpenChange={onOpenChange} />);
+
+		expect(screen.getByRole("dialog", { name: "Level and XP" }).textContent).toBe("Earn 12 XP");
+		await userEvent.keyboard("{Escape}");
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("is a card that takes no focus while a pointer holds it open", () => {
+		render(<FlyoutUnder isPinned={false} />);
+
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(
+			screen.getByRole("group", { name: "Level and XP" }).contains(document.activeElement),
+		).toBe(false);
+	});
+});
+
+describe("PictureList", () => {
+	it("lists each picture's name, the picture hidden from assistive tech (#1177)", () => {
+		render(
+			<PictureList
+				items={[
+					{ key: "a", picture: <svg data-testid="a" />, name: "Strawberries" },
+					{ key: "b", picture: <svg data-testid="b" />, name: "Dairy" },
+				]}
+			/>,
+		);
+
+		const items = screen.getAllByRole("listitem");
+		expect(items.map((item) => item.textContent)).toEqual(["Strawberries", "Dairy"]);
+		expect(screen.getByTestId("a").parentElement?.getAttribute("aria-hidden")).toBe("true");
 	});
 });
 

@@ -1,5 +1,6 @@
 "use client";
 
+export { AddOnSymbol } from "./addOnSymbol";
 export { AddOnTile } from "./addOnTile";
 export { Badge } from "./badge";
 export { BubbleButton } from "./bubbleButton";
@@ -9,6 +10,7 @@ export { Coin } from "./coin";
 export { CoinFountain } from "./coinFountain";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
 export { Flight, type ScreenPoint } from "./flight";
+export { Flyout } from "./flyout";
 export { focusFrameClass, focusTargetClass } from "./focus";
 export { GoodPicture } from "./goodPicture";
 export { GoodsToken } from "./goodsToken";
@@ -18,6 +20,7 @@ export { Meter } from "./meter";
 export { Panel } from "./panel";
 export { PhoneSheet } from "./phoneSheet";
 export { PickTile } from "./pickTile";
+export { PictureList } from "./pictureList";
 export { ProfileButton } from "./profileButton";
 export { Popover } from "./popover";
 export { RecipeTile } from "./recipeTile";
