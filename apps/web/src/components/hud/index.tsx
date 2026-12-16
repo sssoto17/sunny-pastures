@@ -7,7 +7,7 @@ import { useFarm } from "@/client/store/context";
 import { usePublishHudInset, type HudInset } from "@/components/layout";
 import type { OpenState } from "@/components/ui";
 
-import { CoinMeter, LevelMeter } from "./meters";
+import { CoinMeter, PlayerPanel } from "./meters";
 import { useRefusalToasts } from "./refusals";
 import { StorageButton, type Landed } from "./storage";
 
@@ -38,6 +38,7 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const storage = useFarm(selectStorage);
+	const name = useFarm((s) => s.name);
 	useRefusalToasts();
 	const publish = usePublishHudInset();
 	const publishInset = useCallback(
@@ -52,9 +53,9 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 			{/* The box the HUD leaves the map, as #1132's Resolution sets it: measured, never seen. */}
 			<div ref={publishInset} aria-hidden className={mapBoxClass} />
 			<div className={topRowClass}>
-				<div className="grid min-w-0 gap-2 sm:w-80">
-					<div className="pointer-events-auto min-w-0">
-						<LevelMeter progress={progress} />
+				<div className={playerClass}>
+					<div className="pointer-events-auto flex min-w-0">
+						<PlayerPanel name={name} progress={progress} />
 					</div>
 					{/* MUST-09.3: the farm belongs to the browser's anonymous user until email linking
 					    (SHOULD-04) exists, so this names only what is true now. */}
@@ -65,7 +66,7 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 					{/* A notice, under the player's own pieces; empty:hidden drops it while there is nothing. */}
 					<div className="pointer-events-auto empty:hidden">{notice}</div>
 				</div>
-				<div className="pointer-events-auto shrink-0">
+				<div className="pointer-events-auto flex h-15 shrink-0 items-center">
 					<CoinMeter coins={coins} />
 				</div>
 			</div>
@@ -89,6 +90,11 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
  * elsewhere, or the notch and the home bar where those are wider. The map's box is the screen less
  * 76 px at the top and the right on a phone, and 84 px at the top and 88 px at the bottom elsewhere.
  */
+/**
+ * The player's column: 204 px wide on an upright phone, 300 px on its side and 380 px elsewhere, and
+ * it shrinks before the coin meter does, 8 px from it (the row's gap).
+ */
+const playerClass = "grid min-w-0 shrink basis-95 gap-2 phone:basis-51 phone-side:basis-75";
 const topRowClass =
 	"pointer-events-none absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] left-[max(1rem,env(safe-area-inset-left))] flex items-start justify-between gap-2 phone:top-[max(0.75rem,env(safe-area-inset-top))] phone:right-[max(0.75rem,env(safe-area-inset-right))] phone:left-[max(0.75rem,env(safe-area-inset-left))]";
 const cornerClass =

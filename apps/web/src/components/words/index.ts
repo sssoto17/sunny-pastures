@@ -128,6 +128,18 @@ export function shortenRefusal(refusal: Refusal): string {
 	return refusal.kind === "goods" ? `No ${nameGood(refusal.good, 2)}!` : "Can't start!";
 }
 
+/**
+ * The player panel's name for assistive tech (#1177): "Robin, Level 3, 12 XP to Level 4", or "…,
+ * the top Level" when `xpLeft` is null.
+ */
+export function phrasePlayer(name: string, level: number, xpLeft: number | null): string {
+	const next =
+		xpLeft === null
+			? "the top Level"
+			: `${xpLeft.toLocaleString("en")} XP to Level ${String(level + 1)}`;
+	return `${name}, Level ${String(level)}, ${next}`;
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);
