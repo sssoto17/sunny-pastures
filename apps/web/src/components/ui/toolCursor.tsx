@@ -5,7 +5,7 @@ import { Sprite, type SpriteId } from "@/client/sprites";
 export interface ToolCursorProps {
 	/** The tool's picture. */
 	readonly id: SpriteId;
-	/** Its width and height in px: as wide as the piece under it, at any zoom. */
+	/** Its width and height in px, which its owner takes from the piece under it. */
 	readonly size: number;
 	/** Whether it pulses, to say the piece under it is ready; held still while a press acts. */
 	readonly isPulsing: boolean;
@@ -13,7 +13,7 @@ export interface ToolCursorProps {
 
 /**
  * A tool in place of a mouse's cursor over something ready (#1174, admin 16 Dec 2026): its picture
- * as big as the piece, over a CarriedGood's shadow, with the attention cue's pulse. Its owner places
+ * sized to the piece, over a CarriedGood's shadow, with the attention cue's pulse. Its owner places
  * and sizes it; this only draws it. The pulse is the map's own motion, like the ripe crop's hop
  * under it, so it runs for every player (DESIGN.md, The Still Stall Rule).
  */
