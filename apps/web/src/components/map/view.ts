@@ -31,8 +31,13 @@ export const panStep = 60;
  * upright `zoomRange.min` sets the floor (#1040).
  */
 export const startingFill = 0.875;
-/** How far a pointer travels before a press becomes a drag, in px. */
+/** How far a pointer travels from where it was pressed before the press becomes a drag, in px. */
 export const dragThreshold = 4;
+/**
+ * A double tap on the grass (#1132's Resolution; #1177): two taps within 350 ms and 30 px bring
+ * the spot to the middle, 1.6 times closer; past twice the starting view's scale, back to it.
+ */
+export const doubleTap = { ms: 350, px: 30, factor: 1.6, backPast: 2 } as const;
 
 function clampScale(scale: number): number {
 	return Math.min(zoomRange.max, Math.max(zoomRange.min, scale));
@@ -51,6 +56,27 @@ export function zoomAt(view: View, factor: number, around: Point): View {
 		x: around.x - (around.x - view.x) * ratio,
 		y: around.y - (around.y - view.y) * ratio,
 	};
+}
+
+/** Zooms by `factor` around `point`, then pans so the content there sits on `middle`. */
+export function zoomToMiddle(view: View, factor: number, point: Point, middle: Point): View {
+	return panBy(zoomAt(view, factor, point), middle.x - point.x, middle.y - point.y);
+}
+
+/**
+ * The view after a double tap at `point` (#1177): the spot in the visible part's middle,
+ * `doubleTap.factor` times closer; or, past `doubleTap.backPast` times the starting view's scale,
+ * the starting view.
+ */
+export function findDoubleTapView(
+	view: View,
+	point: Point,
+	visible: Visible,
+	starting: View,
+): View {
+	if (view.scale > starting.scale * doubleTap.backPast) return starting;
+
+	return zoomToMiddle(view, doubleTap.factor, point, middleOf(visible));
 }
 
 /** The part of the container the map is seen through, in px: what the HUD leaves visible (#612). */

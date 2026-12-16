@@ -209,11 +209,18 @@ applies. Label sits off the ratio, at 14 px, for dense secondary text.
 
 The map fills the viewport and the interface floats over it (#612):
 
-- **HUD:** the player's own board along the top edge, in pieces rather than one card. On the left,
-  the Level meter (#907): a linen pill with a hedge-green Level token over its left end, the XP bar
-  and `n / m XP`; under it, the note that the farm is saved in this browser only (MUST-09.3). On the
-  right: the coin meter (the Coin on a pill), then the Orders and Storage tiles, Storage at the edge
-  (#911). On a phone the Level and the coins share the first row, the note and the tiles the second.
+- **HUD (#1132's Resolution; #1177):** the player's own pieces at the screen's corners, 16 px from
+  its edges (12 px on a phone), or the notch and the home bar where those are wider. Top left, the
+  player panel (a ProfileButton) and, under it, the reconnecting notice; top right, the coin meter
+  (a Tally). The panel is up to 380 px wide (204 px on an upright phone, 300 px on its side) and
+  shrinks before the coins, 8 px from them. Hovering the panel with a mouse for 250 ms, or pressing
+  it, shows the XP card (a Flyout). Bottom left, a row: ⓘ, then the Orders and Storage tiles (#911);
+  on a phone the three stand in a rail in the bottom right corner instead, and the map has no
+  buttons. ⓘ shows the save note, "Where your farm is saved" (MUST-09.3), which opens itself once,
+  on the first visit: over the row at its left, 18 rem wide, or left of the rail with its top on the
+  rail's, 260 px wide on an upright phone. A phone is a coarse pointer under 700 px wide or 500 px
+  tall (the `phone` variant, `globals.css`; `phone-side` is one on its side); a tablet or a narrow
+  desktop window keeps the desktop layout and its map buttons, so every screen can zoom.
 - **Storage dialog (#911):** the Storage tile opens a TabbedDialog, "Storage" in its header, with a
   tab per store, Barn first. Each tab holds a grid of oatmeal tiles, one per good (picture, name,
   `×n` in the corner), and an oatmeal sidebar the panel's full height on the right (a band across
@@ -228,17 +235,21 @@ The map fills the viewport and the interface floats over it (#612):
   the Coin and the XP sprite with their numbers, the shortfall as a Reason when it is short, and, at
   its foot, Deliver (barn red, faded while the order is short) and a brick Discard. Discarding, from
   the panel or a tile's ×, asks first.
-- **Map controls:** zoom in, zoom out and recentre on a small linen tray in the bottom right corner,
-  clear of the home bar (`env(safe-area-inset-bottom)`).
-- **Toasts:** bottom centre, 4.25 rem above where the map controls' tray sits
-  (`max(0.75rem, env(safe-area-inset-bottom))`), so they clear the tray at 360 px: 5 rem up with no
-  home bar, and higher with one (#847).
+- **Map controls:** drag to pan everywhere. On desktop, the wheel, the zoom in, zoom out and
+  recentre buttons on a small linen tray in the bottom right corner, and the keys (arrows, `+`, `−`,
+  `0`; Ctrl or Cmd with `+` and `−` stay the browser's). On a phone, pinch, and double tap on the
+  grass: the spot comes to the middle 1.6 times closer, and past twice the starting view's scale it
+  goes back to the starting view (#1177). The closed hand shows only while a drag moves the map,
+  from 4 px after the press.
+- **Toasts:** bottom centre, 92 px up, just over the bottom row; on a phone, at the top, 80 px down,
+  under the player panel and the coins (#1177).
 - **Popovers and dialogs** on demand; the HUD sits at `z-40`, under the dialogs' scrim (`z-50`).
-- **What the HUD covers:** the HUD measures its own box (a strip across the top or a corner card)
-  and publishes it through `Game`'s layout context. The map centres the farm in what is left, and
-  pans a lot that gets keyboard focus out from under the HUD (WCAG 2.4.11). On a short screen (under
-  32 rem tall) the HUD scrolls, and popovers scroll inside the height React Aria gives them, so no
-  button falls off the screen (WCAG 1.4.10).
+- **What the HUD covers (#1177):** the map's box is the screen less 84 px at the top and 88 px at
+  the bottom on desktop, and less 76 px at the top and on the right on a phone (the rail). The HUD
+  measures that box, kept by an invisible element, and publishes how far in it starts from each edge
+  through `Game`'s layout context. The map centres the farm in it, and pans a lot that gets keyboard
+  focus out from under the HUD (WCAG 2.4.11). Popovers scroll inside the height React Aria gives
+  them, so no button falls off the screen (WCAG 1.4.10); the HUD's pieces no longer scroll.
 
 Spacing follows Tailwind's 4 px step (`--spacing: 0.25rem`): 8 px inside tight groups, 12 to 16 px
 inside cards, and 16 px or more between cards and the screen's edge. Sizes are in rem, so text can
@@ -294,6 +305,8 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
 - **Secondary:** oatmeal on the flat edge, for ordinary actions. Oatmeal rather than linen, so it
   still reads as a button inside a linen card.
 - **Quiet:** no fill until hovered, for actions inside a card (close, more).
+- **Raised:** a round linen piece on the raised shadow, floating under the pointer: an IconButton
+  standing on the map, as the HUD's ⓘ (#1177).
 - **Refused:** faded like a disabled button but still focusable (`aria-disabled`), so the light
   Tooltip on it can say why on hover, focus or a press (the panel's upgrade, #1144).
 - **Wide:** the row's whole width at 52 px tall, its content centred, in place of a size: a panel's
@@ -363,10 +376,10 @@ soft warm drop shadow that follows its pill.
   screen high, rounded at its top corners. Its header carries the building's picture (40 px) before
   the name, and one muted line under the name ("Tier 1 of 3 · 2 slots"); its padding is 16 px at the
   sides and 14 px between sections, as the prototype's (#1055).
-- **Toast:** a raised linen card at the bottom centre, with a quiet close button; up to three stack.
-  `showToast(message, { tone })` takes one of three tones, `neutral` by default (#847). Each pairs
-  its colour with a leading 20 px icon and the message's words (The Never Colour Alone Rule); the
-  icon is hidden from screen readers, since the words carry the meaning.
+- **Toast:** a raised linen card at the bottom centre (the top on a phone), with a quiet close
+  button; up to three stack. `showToast(message, { tone })` takes one of three tones, `neutral` by
+  default (#847). Each pairs its colour with a leading 20 px icon and the message's words (The Never
+  Colour Alone Rule); the icon is hidden from screen readers, since the words carry the meaning.
   - **Neutral:** Lucide `Info` in `muted` (5.94:1 on card), on the plain card. News that needs
     nothing from the player. Stays 5 s.
   - **Success:** Lucide `CircleCheck` in `success` (5.41:1), with a 4 px `success` edge on the left.
@@ -470,18 +483,36 @@ tech, since the plot's name says "Harvest the wheat".
 The label (bold) and its value in words (muted, tabular) share a line above an 8 px oatmeal track.
 The fill is hedge green, which clears 3:1 on the track.
 
-The `hud` variant is the HUD's Level meter (#907): a 48 px hedge-green token, ringed in linen, over
-the left end of a linen pill that holds a 12 px track and the value, short (`n / m XP`). Its label
-is for assistive tech only, which hears the value in words.
+The `inline` variant puts the value, short (`18 / 30 XP`), on a 20 px track: white over the fill,
+walnut over the rest (the XP card, #1177). Its label is for assistive tech only, which hears the
+value in words. The `hud` variant, the old Level meter (#907), gave way to the ProfileButton.
+
+### ProfileButton
+
+The player panel (#1177): a 60 px round avatar with the name's first letter, ringed in 3 px of
+linen, standing over the left end of a 52 px linen panel, with the Level on a 26 px hedge-green
+badge on the avatar's lower right edge. The name (Fredoka, 16 px, cut with "…") and `18 / 30 XP` (12
+px bold, never cut) share a line over a 10 px bar. The whole piece is one button; its name for
+assistive tech says the Level and the XP to go in words.
+
+### Flyout
+
+A card under a HUD piece (#1177): 18 rem wide (480 px on a phone on its side, its sections side by
+side), linen on the float shadow, no arrow, 10 px under its piece. A mouse resting on the piece
+holds it open; a press pins it as a dialog with a ×, which Escape or a press outside closes.
+
+### PictureList
+
+A row of pictures, 44 × 40 px, each with its name under it in 12 px semibold, sharing the row
+evenly: the XP card's unlocks and ways to earn XP (#1177).
 
 ### Tally
 
 A count on a HUD pill (#907): its picture (the drawn coin, 48 px) stands bare on the pill's left end
 with a soft warm drop shadow, and the count is shown in Fredoka at `lg` (20 px) on the pill. The
-pill is slimmer than the Level meter's (#1176): 36 px tall, fully round, 12 px of padding on the
-right and 28 px on the left, under the coin, with no minimum width, so it grows with the count and
-128,450 fits on one line at 360 px. Its words ("1,234 coins") are for assistive tech. It shares the
-Level meter's pill otherwise.
+pill is 36 px tall (#1176): fully round, 12 px of padding on the right and 28 px on the left, under
+the coin, with no minimum width, so it grows with the count and 128,450 fits on one line at 360 px.
+Its words ("1,234 coins") are for assistive tech.
 
 ### GoodsToken
 
@@ -596,7 +627,7 @@ when a number passes.
 ### Tray
 
 A small linen tray of IconButtons, raised, in the bottom right corner of its parent, clear of the
-home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
+home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
 
 ### The map (#612)
 

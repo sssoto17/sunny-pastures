@@ -39,6 +39,7 @@ import {
 	bringIntoView,
 	clampView,
 	findBleed,
+	findDoubleTapView,
 	frameRect,
 	fromScreen,
 	panBy,
@@ -90,7 +91,7 @@ export interface FarmMapProps {
 // the page. It fills the screen, so its keyboard focus ring sits inside its edge (#612). It is
 // grass behind the ground, so nothing but the field shows before the first clamp (#950).
 // The grass is the scene's own colour (DESIGN.md, "Scene"); the ring is the atoms' (#1016).
-const containerClass = `fixed inset-0 touch-none overflow-hidden bg-scene-grass ${focusFrameClass}`;
+const containerClass = `fixed inset-0 touch-none overflow-hidden bg-scene-grass data-dragging:cursor-grabbing data-dragging:**:cursor-grabbing ${focusFrameClass}`;
 
 const contentStyle: CSSProperties = {
 	position: "absolute",
@@ -98,6 +99,11 @@ const contentStyle: CSSProperties = {
 	top: 0,
 	transformOrigin: "0 0",
 };
+
+/** The closed hand, only while a drag moves the map (#1132's Resolution; #1177). */
+function draggingAttribute(isDragging: boolean) {
+	return isDragging ? { "data-dragging": "" } : {};
+}
 
 // The world holds the decorations too, so its edge never cuts the outermost one off (#1179).
 const world = findWorld(lots, decorations.map(findDecorationReach));
@@ -146,7 +152,13 @@ export function FarmMap({
 			return { view: next, bleed: findBleed(next, visible, world, size) };
 		});
 	}, []);
-	const gestures = useGestures(container, setView);
+	// A double tap brings the spot closer, or goes back to the starting view (#1177).
+	const handleDoubleTap = (at: Point) => {
+		const visible = readVisible(container.current, inset.current);
+		const starting = frameRect(startingFrame, visible, startingFill);
+		setView((v) => findDoubleTapView(v, at, visible, starting));
+	};
+	const { gestures, isDragging } = useGestures(container, setView, handleDoubleTap);
 
 	const containerCenter = useCallback(() => {
 		const rect = container.current?.getBoundingClientRect();
@@ -239,6 +251,7 @@ export function FarmMap({
 			onKeyDown={handleKeyDown}
 			onScroll={handleScroll}
 			{...gestures}
+			{...draggingAttribute(isDragging)}
 		>
 			<div style={findContentStyle(view)}>
 				<Ground world={world} bleed={bleed} />

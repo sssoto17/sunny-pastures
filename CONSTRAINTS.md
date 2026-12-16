@@ -203,7 +203,7 @@ gate", decision 2; appendix A3).
 | Requirement | What is checked |
 |---|---|
 | BASE-01 | The UI is in English. |
-| BASE-03 | The WCAG 2.2 AA criteria axe can't see (it covers roughly a third) on the interface: keyboard order, focus visible, meaningful labels, target size. On the map scene: its animation runs for every player (no reduced-motion version, admin 14 Dec 2026, #1054), what it shows is also in words (names and announcements), pan and zoom work by keys and buttons (ADR-0010, section 2). |
+| BASE-03 | The WCAG 2.2 AA criteria axe can't see (it covers roughly a third) on the interface: keyboard order, focus visible, meaningful labels, target size. On the map scene: its animation runs for every player (no reduced-motion version, admin 14 Dec 2026, #1054), what it shows is also in words (names and announcements), pan and zoom work by keys and buttons on desktop, and by pinch and double tap on a phone, which has no map buttons (ADR-0010, section 2 and "Map"; #1177). |
 | Migrations: expand/contract (#64 decision 6) | Every new migration works with the previous release's code: a release only adds (tables, nullable or defaulted columns, indexes, grants), and a drop or a rename takes two releases, the first stopping the code's use of it and the second removing it. That keeps the old code safe on a schema migrated ahead of it (staging's `db push` runs beside Vercel's deploy of `main`) or part way (a failed `db push` keeps the files before the failing one), and keeps Vercel's Instant Rollback safe. A mechanical check follows if a miss happens twice (`AGENTS.md`, "Rules"). |
 
 ## Stages
@@ -482,10 +482,6 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| E34 | test-deleted | apps/web/e2e/awaySummary.test.ts | #1107: the away summary is dropped (#1053), so its banner's end-to-end spec goes with it. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E35 | test-deleted | apps/web/src/components/awaySummary/ | #1107: the banner component and its words are removed (#1053), and their unit tests with them. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E36 | assertion-removed | apps/web/src/client/store/tests/store.test.ts | #1107: the store no longer holds an away summary (#1053); its two tests become one that the load runs the sim once (#909). Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E37 | test-deleted | packages/sim/src/sim/tests/summarize.test.ts | #1107: `Sim.summarize` and the sim's `summary/` module are removed with the away summary (#1053); nothing else uses them. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 

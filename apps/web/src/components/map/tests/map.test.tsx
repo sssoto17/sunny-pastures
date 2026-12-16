@@ -12,6 +12,7 @@ import { findFootprintBox, findStartingFrame, lots } from "../lots";
 import { zoomRange } from "../view";
 import { findWorld } from "../world";
 import { renderMapWithHud } from "./hud";
+import { getLotTile } from "./press";
 
 const farm = sim.newFarm("farm-map");
 /** The farm with its dairy bought, so the dairy's lot draws its sprite (#951). */
@@ -469,6 +470,58 @@ describe("FarmMap camera", () => {
 		fireEvent.pointerUp(map, { pointerId: 1 });
 
 		expect(readTransform(map)).not.toBe(start);
+	});
+
+	it("pans once a press is 4 px from where it began, however slowly, and the whole way (#1177)", () => {
+		const map = renderMap();
+		const start = readOffset(map);
+
+		fireEvent.pointerDown(map, { pointerId: 1, clientX: 100, clientY: 100 });
+		for (const x of [101, 102, 103]) {
+			fireEvent.pointerMove(map, { pointerId: 1, clientX: x, clientY: 100 });
+		}
+		expect(readOffset(map)).toEqual(start);
+		expect(map.hasAttribute("data-dragging")).toBe(false);
+
+		fireEvent.pointerMove(map, { pointerId: 1, clientX: 104, clientY: 100 });
+		expect(readOffset(map).x).toBeCloseTo(start.x + 4);
+		expect(map.hasAttribute("data-dragging")).toBe(true);
+
+		fireEvent.pointerUp(map, { pointerId: 1 });
+		expect(map.hasAttribute("data-dragging")).toBe(false);
+	});
+
+	it("zooms in 1.6 times on a double tap on the grass, and back to the start past twice it (#1177)", () => {
+		const map = renderMap();
+		const start = readScale(map);
+		const tap = (target: HTMLElement, at: number) => {
+			fireEvent.pointerDown(target, {
+				pointerId: at,
+				pointerType: "touch",
+				clientX: 10,
+				clientY: 10,
+			});
+			fireEvent.pointerUp(target, {
+				pointerId: at,
+				pointerType: "touch",
+				clientX: 10,
+				clientY: 10,
+			});
+		};
+
+		tap(getLotTile(/^Plot 1/), 1);
+		tap(getLotTile(/^Plot 1/), 2);
+		expect(readScale(map)).toBe(start);
+
+		tap(map, 3);
+		tap(map, 4);
+		expect(readScale(map)).toBeCloseTo(start * 1.6);
+
+		tap(map, 5);
+		tap(map, 6);
+		tap(map, 7);
+		tap(map, 8);
+		expect(readScale(map)).toBe(start);
 	});
 
 	it("zooms when two pointers pinch apart", () => {
