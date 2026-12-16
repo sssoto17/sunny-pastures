@@ -76,6 +76,8 @@ export type Refusal =
 	| { readonly kind: "order"; readonly what: "plot" | "tier"; readonly next: number }
 	/** A recipe made from a higher tier than the facility has. */
 	| { readonly kind: "tier"; readonly tier: number }
+	/** An add-on that is bought but switched off (#1144). */
+	| { readonly kind: "off" }
 	| {
 			readonly kind:
 				| "bought"

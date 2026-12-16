@@ -15,6 +15,7 @@ const goodActions = {
 	collect: { type: "collect", facility: 2 },
 	buyAddOn: { type: "buyAddOn", facility: 0, addOn: "loop" },
 	setAddOn: { type: "setAddOn", facility: 1, addOn: "collector", on: false },
+	setLoop: { type: "setLoop", facility: 0, recipe: "chickenFeed" },
 	buyTier: { type: "buyTier", facility: 0, tier: 2 },
 	buyPen: { type: "buyPen", pen: 0 },
 	feed: { type: "feed", pen: 1 },

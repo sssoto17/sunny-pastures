@@ -69,6 +69,7 @@ const guards = {
 	collect: guard("collect", { facility: "whole" }),
 	buyAddOn: guard("buyAddOn", { facility: "whole", addOn: "addOn" }),
 	setAddOn: guard("setAddOn", { facility: "whole", addOn: "addOn", on: "flag" }),
+	setLoop: guard("setLoop", { facility: "whole", recipe: "id" }),
 	buyTier: guard("buyTier", { facility: "whole", tier: "whole" }),
 	buyPen: guard("buyPen", { pen: "whole" }),
 	feed: guard("feed", { pen: "whole" }),

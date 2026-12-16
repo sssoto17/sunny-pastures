@@ -107,6 +107,7 @@ export function phraseRefusal(refusal: Refusal): string {
 			return `Needs tier ${String(refusal.tier)}.`;
 		case "bought":
 		case "notBought":
+		case "off":
 		case "maxed":
 		case "nothingToCollect":
 		case "notEmpty":
@@ -173,6 +174,7 @@ const addOnNames = {
 const refusalLines = {
 	bought: "Already bought.",
 	notBought: "Not bought yet.",
+	off: "Switched off.",
 	maxed: "No more to buy.",
 	nothingToCollect: "Nothing to collect yet.",
 	notEmpty: "The plot isn't empty.",
