@@ -524,8 +524,10 @@ an oatmeal pill with the looped recipe's picture in a 48 px linen disc carrying 
 px accent dot with the repeat icon), then each input as its picture (24 px) and "have / need" in
 bold tabular figures, a short have in the danger red. While an input is short and no job of the
 looped recipe is queued, it is stopped: its pictures grey and fade. Its name says it in words
-("Bread, looped, stopped"; "Wheat: 1 of 3"), never in the colour alone. In the panel it ends in a
-raised linen "Change ˄" chip ("Change the looped recipe"), which opens the recipes to pick another.
+("Bread, looped, stopped"; "Wheat: 1 of 3"), never in the colour alone. In the panel, on a phone, it
+is a control and stands raised: linen on the raised shadow, its disc in oatmeal, ending in a raised
+oatmeal "Change ˄" chip ("Change the looped recipe") that opens the recipes to pick another (#1173).
+The hover's pill stays flat.
 
 ### PhoneSheet
 
