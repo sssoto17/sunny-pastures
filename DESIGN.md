@@ -347,7 +347,7 @@ follows its pill.
   its header. A drag from one of its crop bubbles (#1158) closes it as the press passes 4 px, and
   from then on the crop's picture (a CarriedGood) follows the pointer until the drag ends: centred
   on a mouse, whose cursor is hidden for the drag, and 24 px above a finger, so the finger doesn't
-  cover it. A tap on a bubble shows no picture. A harvest with a mouse shows the shovel (a
+  cover it. A tap on a bubble shows no picture. A harvest with a mouse shows the pitchfork (a
   ToolCursor).
 - **Tooltip (#1091):** a few words on a light card above its trigger, 8 px away: linen, ink text, 12
   px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
@@ -456,14 +456,14 @@ follows the pointer, since that is direct manipulation, not decoration.
 
 ### ToolCursor
 
-A tool in place of a mouse's cursor over something ready (#1174): the shovel over a ripe plot, half
-the plot's width on the screen at every zoom, over a CarriedGood's shadow and centred on the
-pointer. It pulses like the attention cue (to 108%, 1600 ms); that is the map's own motion, so it
-runs for every player. From the press it holds still and follows a drag across the field, and the
-release, or a cancelled drag, gives the cursor back at once: over a crop still ripe, the shovel
-returns only after the pointer has left that plot. A finger gets none, and neither does a plot that
-is empty or growing, or any plot while the game reconnects. Hidden from assistive tech, since the
-plot's name says "Harvest the wheat".
+A tool in place of a mouse's cursor over something ready (#1174): the pitchfork over a ripe plot,
+three quarters of the plot's width on the screen at every zoom, over a CarriedGood's shadow and
+centred on the pointer. It pulses like the attention cue (to 108%, 1600 ms); that is the map's own
+motion, so it runs for every player. From the press it holds still and follows a drag across the
+field, and the release, or a cancelled drag, gives the cursor back at once: over a crop still ripe,
+the pitchfork returns only after the pointer has left that plot. A finger gets none, and neither
+does a plot that is empty or growing, or any plot while the game reconnects. Hidden from assistive
+tech, since the plot's name says "Harvest the wheat".
 
 ### Meter
 
@@ -634,8 +634,8 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 ### Named Rules
 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
-BASE-03): the goods' wave loops while goods wait, the harvest shovel pulses, and the collect flight,
-the "Barn full!" line, the coin fountain and the count-up play under
+BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the collect
+flight, the "Barn full!" line, the coin fountain and the count-up play under
 `prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
 (`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
 `reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.

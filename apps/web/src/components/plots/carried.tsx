@@ -49,8 +49,8 @@ type Held =
 			readonly isPulsing: boolean;
 	  };
 
-/** The tool a harvest shows, by sprite id (#1174). */
-const harvestTool = "shovel";
+/** The tool a harvest shows, by sprite id (#1186). */
+const harvestTool = "pitchfork";
 
 /** How far above a finger the picture sits, in px, so the finger doesn't cover it. */
 const fingerGap = 24;
