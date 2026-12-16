@@ -138,6 +138,20 @@ function isCursorHidden(): boolean {
 	return document.documentElement.hasAttribute("data-carrying");
 }
 
+/** Moves a mouse with no button down to `x`, over `target`. */
+function hover(target: Element, x = 5, pointerType = "mouse") {
+	fireEvent.pointerMove(target, { pointerId: 1, pointerType, clientX: x, clientY: 10, buttons: 0 });
+}
+
+/** The harvest cursor now (#1174): whether it pulses, or null while the cursor is the usual one. */
+function readTool(): "pulsing" | "still" | null {
+	const tool = document.querySelector("[data-carried='shovel'] [data-pulsing]");
+	expect(isCursorHidden()).toBe(tool !== null);
+	if (tool === null) return null;
+
+	return tool.getAttribute("data-pulsing") === "true" ? "pulsing" : "still";
+}
+
 /** Renders a new farm and opens Plot 1's strip, for its wheat bubble. */
 async function openWheatBubble() {
 	const { user, envelope } = await renderFarm();
@@ -464,7 +478,7 @@ describe("PlotField", () => {
 		expect(readCarried()).toBeNull();
 	});
 
-	it("carries nothing on a tap on a bubble or on a swipe to harvest", async () => {
+	it("carries no crop on a tap on a bubble or on a swipe to harvest", async () => {
 		const { user } = await renderFarm(farmWith(withRipe(2, 3)));
 		const strip = await openPlot(user, 1);
 
@@ -586,5 +600,109 @@ describe("formatTimeLeft", () => {
 	it("never shows a negative time", () => {
 		expect(formatTimeLeft(0)).toBe("0 s");
 		expect(formatTimeLeft(-5_000)).toBe("0 s");
+	});
+});
+
+describe("the harvest cursor (#1174)", () => {
+	it("pulses over a ripe plot in place of a mouse's cursor, follows it, and leaves the other plots alone", async () => {
+		await renderFarm(farmWith(withRipe(1, 2)));
+
+		hover(plotTile(0));
+		expect(readTool()).toBeNull();
+		hover(plotTile(1));
+		expect(readTool()).toBe("pulsing");
+		hover(plotTile(2), 40);
+		expect(readTool()).toBe("pulsing");
+		expect(readCarried()?.style.transform).toBe("translate(40px, 10px) translate(-50%, -50%)");
+		expect(sentActions()).toEqual([]);
+		hover(document.body);
+		expect(readTool()).toBeNull();
+	});
+
+	it("holds still from the press, follows the drag past plots that aren't ripe, and goes on release", async () => {
+		await renderFarm(farmWith(withRipe(1, 2)));
+		hover(plotTile(1));
+
+		const drag = press(plotTile(1));
+		expect(readTool()).toBe("still");
+		drag.move(20, 2);
+		drag.move(60, 3);
+		expect(readTool()).toBe("still");
+		expect(readCarried()?.style.transform).toBe("translate(60px, 10px) translate(-50%, -50%)");
+		expect(sentActions()).toHaveLength(1);
+		expect(statuses()?.slice(1, 3)).toEqual(["empty", "empty"]);
+		drag.end();
+		expect(readTool()).toBeNull();
+	});
+
+	it.each(["pointerUp", "pointerCancel", "a lost pointerup"] as const)(
+		"gives the cursor back after %s, until the pointer leaves the ripe plot it is still on",
+		async (ending) => {
+			await renderFarm(farmWith(withRipe(1)));
+			hover(plotTile(1));
+			const held = press(plotTile(1));
+			expect(readTool()).toBe("still");
+
+			if (ending === "a lost pointerup") hover(plotTile(1));
+			else held.end(ending);
+			expect(readTool()).toBeNull();
+			hover(plotTile(1), 8);
+			expect(readTool()).toBeNull();
+
+			hover(plotTile(0));
+			hover(plotTile(1));
+			expect(readTool()).toBe("pulsing");
+		},
+	);
+
+	it("shows once a crop that a drag just planted ripens under the pointer", async () => {
+		const { wheat } = await openWheatBubble();
+		const drag = press(wheat);
+		drag.move(20, 1);
+		drag.end();
+		hover(plotTile(1));
+		expect(readTool()).toBeNull();
+
+		act(() => {
+			vi.advanceTimersByTime(growMs + 1000);
+		});
+		hover(plotTile(1), 6);
+		expect(readTool()).toBe("pulsing");
+	});
+
+	it("stays away while the game reconnects, since nothing can be harvested then (MUST-12.5)", async () => {
+		await renderFarm(farmWith(withRipe(1, 2)));
+		hover(plotTile(1));
+		const tap = press(plotTile(1));
+		tap.move(20, 1);
+		tap.end();
+		await act(() => harness.fake.sends[0]?.answer(failure("network", 1)));
+		expect(harness.store.getState().isReconnecting).toBe(true);
+
+		hover(plotTile(2));
+		expect(readTool()).toBeNull();
+	});
+
+	it("goes when a hovering mouse leaves the page", async () => {
+		await renderFarm(farmWith(withRipe(1)));
+		hover(plotTile(1));
+		expect(readTool()).toBe("pulsing");
+
+		act(() => {
+			document.documentElement.dispatchEvent(new Event("pointerleave"));
+		});
+		expect(readTool()).toBeNull();
+	});
+
+	it("never shows for a finger, whose swipe harvests as before", async () => {
+		await renderFarm(farmWith(withRipe(1, 2)));
+		hover(plotTile(1), 5, "touch");
+		expect(readTool()).toBeNull();
+
+		const swipe = press(plotTile(1), "touch");
+		swipe.move(20, 2);
+		expect(readTool()).toBeNull();
+		swipe.end();
+		expect(statuses()?.slice(1, 3)).toEqual(["empty", "empty"]);
 	});
 });

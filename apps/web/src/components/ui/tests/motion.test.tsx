@@ -13,6 +13,7 @@ import {
 	RisingWords,
 	Tally,
 	TileButton,
+	ToolCursor,
 	type ScreenPoint,
 } from "../index";
 
@@ -406,5 +407,19 @@ describe("CarriedGood", () => {
 		expect(carried?.getAttribute("data-refused")).toBe("true");
 		expect(carried?.className).toContain("opacity-50");
 		expect(carried?.className).toContain("motion-safe:animate-[token-shake");
+	});
+});
+
+describe("ToolCursor", () => {
+	it("shows the tool at a carried good's size, and pulses with the attention cue only while asked to", () => {
+		const { container, rerender } = render(<ToolCursor id="shovel" isPulsing />);
+		const tool = container.firstElementChild;
+
+		expect(tool?.querySelector("img")?.getAttribute("src")).toMatch(/props\/shovel/);
+		expect(tool?.querySelector("img")?.className).toContain("size-10");
+		// `animate-cue` rests under reduced motion (globals.css).
+		expect(tool?.className).toContain("animate-cue");
+		rerender(<ToolCursor id="shovel" isPulsing={false} />);
+		expect(tool?.className).not.toContain("animate-cue");
 	});
 });

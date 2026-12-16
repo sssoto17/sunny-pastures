@@ -1,36 +1,54 @@
 import {
 	useCallback,
-	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 	type ReactNode,
+	type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 
-import { CarriedGood } from "@/components/ui";
+import type { FarmState } from "@sunny-pastures/sim";
+
+import { CarriedGood, ToolCursor } from "@/components/ui";
 
 import type { SweepPointer } from "./sweep";
+import { useHarvestTool } from "./tool";
 
 /**
- * What a drag from a crop bubble carries (#1158, admin 14 Dec 2026): the crop's picture follows the
- * pointer in place of the cursor until the drag ends. The field holds it, since the strip the drag
- * started in closes as it starts.
+ * What the pointer carries over the field in place of the cursor: the crop's picture during a drag
+ * from a crop bubble (#1158, admin 14 Dec 2026), or the harvest tool over a ripe plot (#1174). The
+ * field holds it, since the strip a drag started in closes as it starts.
  */
 export interface Carry {
 	readonly start: (good: string, at: SweepPointer) => void;
+	/** The pointer came over a ripe plot: the harvest tool shows, pulsing. */
+	readonly holdTool: (at: SweepPointer) => void;
+	/** A press began with the tool showing: it stops pulsing. */
+	readonly grip: () => void;
 	readonly move: (at: SweepPointer) => void;
 	/** The drag stopped acting: the picture says so once. */
 	readonly refuse: () => void;
 	readonly end: () => void;
 }
 
-interface Held {
-	readonly good: string;
-	readonly isTouch: boolean;
-	readonly isRefused: boolean;
-}
+type Held =
+	| {
+			readonly kind: "good";
+			readonly id: string;
+			readonly isTouch: boolean;
+			readonly isRefused: boolean;
+	  }
+	| {
+			readonly kind: "tool";
+			readonly id: string;
+			readonly isTouch: false;
+			readonly isPulsing: boolean;
+	  };
+
+/** The tool a harvest shows, by sprite id (#1174). */
+const harvestTool = "shovel";
 
 /** How far above a finger the picture sits, in px, so the finger doesn't cover it. */
 const fingerGap = 24;
@@ -40,9 +58,12 @@ const fingerGap = 24;
  * picture's `transform` straight from the pointer event, so following it re-renders nothing;
  * rejected: the point in state, a render per pointer move. `pointer-events: none` keeps the plots
  * under it for the sweep's `elementFromPoint`, and it is hidden from assistive tech: the field's
- * live region says what was planted.
+ * live region says what was planted. `farm` is the predicted farm, read as the pointer moves.
  */
-export function useCarry(): { readonly carry: Carry; readonly carried: ReactNode } {
+export function useCarry(
+	farm: RefObject<FarmState | null>,
+	isReconnecting: boolean,
+): { readonly carry: Carry; readonly carried: ReactNode } {
 	const [held, setHeld] = useState<Held | null>(null);
 	const box = useRef<HTMLSpanElement>(null);
 	const at = useRef<SweepPointer | null>(null);
@@ -53,9 +74,11 @@ export function useCarry(): { readonly carry: Carry; readonly carried: ReactNode
 	}, []);
 	// The first frame's place, once the portal is in the page.
 	useLayoutEffect(place, [held, place]);
-	// A mouse's cursor gives way to the picture (globals.css), until the drag ends however it ends.
+	// A mouse's cursor gives way to the picture (globals.css) until it is put down, however the press
+	// ends.
 	const isCursorHidden = held !== null && !held.isTouch;
-	useEffect(() => {
+	// A layout effect, so the two swap in one frame.
+	useLayoutEffect(() => {
 		if (!isCursorHidden) return;
 
 		const root = document.documentElement;
@@ -69,14 +92,25 @@ export function useCarry(): { readonly carry: Carry; readonly carried: ReactNode
 		() => ({
 			start: (good, point) => {
 				at.current = point;
-				setHeld({ good, isTouch: point.isTouch, isRefused: false });
+				setHeld({ kind: "good", id: good, isTouch: point.isTouch, isRefused: false });
+			},
+			holdTool: (point) => {
+				at.current = point;
+				setHeld({ kind: "tool", id: harvestTool, isTouch: false, isPulsing: true });
+			},
+			grip: () => {
+				setHeld((current) =>
+					current?.kind === "tool" ? { ...current, isPulsing: false } : current,
+				);
 			},
 			move: (point) => {
 				at.current = point;
 				place();
 			},
 			refuse: () => {
-				setHeld((current) => current && { ...current, isRefused: true });
+				setHeld((current) =>
+					current?.kind === "good" ? { ...current, isRefused: true } : current,
+				);
 			},
 			end: () => {
 				at.current = null;
@@ -86,16 +120,22 @@ export function useCarry(): { readonly carry: Carry; readonly carried: ReactNode
 		[place],
 	);
 
+	useHarvestTool(carry, farm, isReconnecting);
+
 	const carried =
 		held !== null &&
 		createPortal(
 			<span
 				ref={box}
 				aria-hidden
-				data-carried={held.good}
+				data-carried={held.id}
 				className="pointer-events-none fixed top-0 left-0 z-50 will-change-transform"
 			>
-				<CarriedGood id={held.good} isRefused={held.isRefused} />
+				{held.kind === "good" ? (
+					<CarriedGood id={held.id} isRefused={held.isRefused} />
+				) : (
+					<ToolCursor id={held.id} isPulsing={held.isPulsing} />
+				)}
 			</span>,
 			document.body,
 		);

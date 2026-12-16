@@ -44,7 +44,8 @@ export type SpriteId =
 	| "orderBoard"
 	| "grassTile"
 	| "barnBuilding"
-	| "orderStall";
+	| "orderStall"
+	| "shovel";
 
 /**
  * One sprite: its file name without the extension, relative to the art base URL (as `<name>.webp`)
@@ -101,6 +102,8 @@ export const spriteManifest = {
 	grassTile: { name: "grass-tile" },
 	barnBuilding: { name: "barn-building" },
 	orderStall: { name: "order-stall" },
+	// The harvest cursor (#1174), in the art export's folder of props.
+	shovel: { name: "props/shovel" },
 } as const satisfies Record<SpriteId, SpriteEntry>;
 
 /**

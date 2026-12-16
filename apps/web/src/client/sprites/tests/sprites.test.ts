@@ -81,7 +81,9 @@ describe("the sprite manifest", () => {
 		const palette = readPlaceholderPalette();
 		// ink, card and a scene colour: guards against the pattern silently matching none.
 		for (const token of ["#3a332b", "#f7f2e7", "#d8b25a"]) expect(palette).toContain(token);
-		const files = readdirSync(placeholderDir).filter((file) => file.endsWith(".svg"));
+		const files = readdirSync(placeholderDir, { encoding: "utf8", recursive: true }).filter(
+			(file) => file.endsWith(".svg"),
+		);
 		expect(files.length).toBeGreaterThan(0);
 		for (const file of files) {
 			const svg = readFileSync(new URL(file, placeholderDir), "utf8");
@@ -101,9 +103,9 @@ describe("the sprite manifest", () => {
 		}
 	});
 
-	it("names each file without an extension, which the source decides (#943)", () => {
+	it("names each file, in a folder or not, without an extension, which the source decides (#943)", () => {
 		for (const { name } of Object.values(spriteManifest)) {
-			expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+			expect(name).toMatch(/^(?:[a-z]+\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 		}
 	});
 
