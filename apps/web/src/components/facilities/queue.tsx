@@ -24,7 +24,8 @@ export interface FacilityQueueProps {
  * The queue's discs, in the order the jobs started, or the Loop's card in their place while the
  * Loop is on (#1144, decided in #1055): the hover's body and the panel's first row, each disc with
  * its word under it in both (#1203). It only reads, but for a free slot's "+": a finished job's
- * goods wait in the map's token, which one tap collects (#1054). A clock leaf over the predicted farm, so a start shows at once.
+ * goods wait in the map's token, which one tap collects (#1054). A clock leaf over the predicted
+ * farm, so a start shows at once.
  */
 export function FacilityQueue({ index, onAdd, onChange, place = "panel" }: FacilityQueueProps) {
 	const { farm, now } = useFarmPlay();
