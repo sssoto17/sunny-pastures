@@ -12,6 +12,7 @@ import {
 	HoverCard,
 	RisingGoods,
 	RisingWords,
+	SpriteButton,
 	Tally,
 	TileButton,
 	ToolCursor,
@@ -79,6 +80,56 @@ describe("GoodsToken", () => {
 		);
 		expect(screen.getByRole("button")).toBe(token);
 		expect(token.querySelector("[data-pill]")?.className).toContain("token-shake");
+	});
+});
+
+describe("SpriteButton", () => {
+	// jsdom runs no CSS transition, so these read the classes that set the hover and its timing.
+	const renderPiece = (variant: "piece" | "plot") => {
+		const { unmount } = render(
+			<SpriteButton variant={variant}>
+				<img alt="Bakery" src="/bakery.svg" />
+			</SpriteButton>,
+		);
+		const classes = screen.getByRole("button").className.split(" ");
+		unmount();
+		return classes;
+	};
+
+	it("brightens every piece by the plots' amount on hover, and lifts none (#1189)", () => {
+		const pieces = [renderPiece("piece"), renderPiece("plot")];
+
+		for (const classes of pieces) {
+			expect(classes).toEqual(
+				expect.arrayContaining(["data-hovered:brightness-110", "data-hovered:saturate-105"]),
+			);
+			expect(classes.filter((name) => /(hovered|pressed).*translate/.test(name))).toEqual([]);
+		}
+	});
+
+	it("fades its brightening over 240 ms in-out for every player; the lift keeps 150 ms", () => {
+		const classes = renderPiece("piece");
+
+		const transition = classes.find((name) => name.startsWith("[transition:"));
+		expect(transition).toBe(
+			"[transition:filter_var(--duration-base)_var(--ease-in-out),translate_var(--duration-fast)_var(--ease-out)]",
+		);
+		expect(
+			classes.some((name) => name.startsWith("motion-safe:") && name.includes("transition")),
+		).toBe(false);
+	});
+
+	it("lifts an open plot 6 px over a warm shadow that fades in with the brightening", () => {
+		const classes = renderPiece("plot");
+
+		expect(classes).toEqual(
+			expect.arrayContaining([
+				"aria-expanded:-translate-y-1.5",
+				"aria-expanded:brightness-110",
+				"aria-expanded:saturate-105",
+				"aria-expanded:drop-shadow-[0_8px_10px_rgb(60_40_20/0.28)]",
+			]),
+		);
 	});
 });
 

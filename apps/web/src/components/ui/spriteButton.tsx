@@ -12,8 +12,8 @@ export interface SpriteButtonProps {
 	/** A mouse or pen moving onto or off it; touch never hovers (#1144). */
 	onHoverChange?: (isHovering: boolean) => void;
 	/**
-	 * `piece` lifts 2 px on hover; `plot` only brightens, and lifts 6 px with a warm shadow while
-	 * the popover it opens is open (#1091). @default "piece"
+	 * Both brighten on hover and stay put; `plot` also lifts 6 px with a warm shadow while the
+	 * popover it opens is open (#1091). @default "piece"
 	 */
 	variant?: "piece" | "plot";
 	/**
@@ -46,29 +46,29 @@ export function SpriteButton({
 
 /**
  * A lot on the map (#612): the sprite is the button, so it has no fill, padding or minimum size;
- * its hit area is the tile inside it. A piece brightens on hover and, when motion is allowed,
- * lifts 2 px, like a piece picked up off the board. A plot (#1091, admin 14 Dec 2026) brightens
- * a little more (brightness 1.1, saturation 1.05) and stays put, so a swipe across the field
- * doesn't jitter; the plot whose popover is open lifts 6 px over a warm shadow and stays bright,
- * in place of an outline.
+ * its hit area is the tile inside it. Every piece brightens on hover (brightness 1.1, saturation
+ * 1.05) and stays put, as the facility prototype's buildings do (#1091, #1189), so a swipe across
+ * the field doesn't jitter. The brightening fades over `--duration-base` (240 ms) with
+ * `--ease-in-out`, on and off, for every player: it changes colour, not position, and a CSS
+ * transition turns round from where it is. The plot whose popover is open lifts 6 px over a warm
+ * shadow and stays bright, in place of an outline; its lift keeps `--duration-fast` and
+ * `ease-out`, and the shadow, a filter, fades in with the brightening.
  */
 const spriteButton = tv({
 	slots: {
 		root: [
 			"relative block cursor-pointer rounded-lg select-none",
-			"transition-[translate,filter] duration-(--duration-fast) ease-out",
+			"[transition:filter_var(--duration-base)_var(--ease-in-out),translate_var(--duration-fast)_var(--ease-out)]",
+			"data-hovered:brightness-110 data-hovered:saturate-105",
 			focusRing,
 		].join(" "),
 		motion: "block",
 	},
 	variants: {
 		variant: {
-			piece: {
-				root: "data-hovered:brightness-105 motion-safe:data-hovered:-translate-y-0.5 motion-safe:data-pressed:translate-y-0",
-			},
+			piece: {},
 			plot: {
 				root: [
-					"data-hovered:brightness-110 data-hovered:saturate-105",
 					"aria-expanded:-translate-y-1.5 aria-expanded:brightness-110 aria-expanded:saturate-105",
 					"aria-expanded:drop-shadow-[0_8px_10px_rgb(60_40_20/0.28)]",
 				].join(" "),

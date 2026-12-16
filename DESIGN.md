@@ -604,11 +604,14 @@ home bar: the map's zoom and recentre. Toasts sit 4.25 rem above it.
   grass fills the rest of the screen, so its edge never shows (#1040).
 - **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
   a neutral Badge with a coin and the price over its top corner, like a flag on the piece.
-- **SpriteButton:** a lot's button is only its picture. Hover brightens it and lifts it 2 px when
-  motion is allowed; focus is the shared ring. Its hit area is the tile's diamond (#699). A plot
-  (#1091) only brightens on hover (brightness 1.1, saturation 1.05), and while its popover is open
-  it lifts 6 px over a warm drop shadow and stays bright, with no outline. A ripe crop hops 7 px
-  every 6 s, as waiting goods do; a harvest the silo can't take shakes it.
+- **SpriteButton:** a lot's button is only its picture. Hover brightens every piece alike
+  (brightness 1.1, saturation 1.05) and moves none (#1189, as the facility prototype's buildings);
+  the brightening fades over Base (240 ms) with `ease-in-out`, on and off, for every player, since
+  it changes colour, not position. Focus is the shared ring. Its hit area is the tile's diamond
+  (#699). While a plot's popover is open it lifts 6 px over a warm drop shadow and stays bright,
+  with no outline (#1091): the lift at Fast with `ease-out`, the shadow fading in with the
+  brightening. A ripe crop hops 7 px every 6 s, as waiting goods do; a harvest the silo can't take
+  shakes it.
 - **Cue:** a ready plot carries no badge or label: its ripe picture and its hop say it, and its name
   says a press harvests it (#1178, as the prototype in #1070). A building or pen with finished goods
   shows a GoodsToken above its art (#1054, #1133). "Barn full!" rises to the right of the building,
@@ -623,8 +626,9 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 `duration-(--duration-base)`:
 
 - **Instant** (80 ms): press feedback.
-- **Fast** (150 ms): hover, colour and focus changes.
-- **Base** (240 ms): a popover or panel coming in.
+- **Fast** (150 ms): hover, colour and focus changes, except a map piece's hover brightening, which
+  fades over Base with `ease-in-out` (#1189).
+- **Base** (240 ms): a popover or panel coming in; a map piece brightening on hover.
 - **Slow** (400 ms): dialogs.
 - **Fly** (a speed, not one length): each piece of goods flying from the map to the Storage tile at
   the prototype's on-screen speed, 650 ms per 320 px of the flight's length, never under 650 ms and
@@ -635,7 +639,7 @@ Calm and unhurried (admin, 4 Dec). The durations are `--duration-*` tokens, used
 - **Ambient** (2400 ms, looping): the idle bob of things at rest (`animate-ambient`).
 
 Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and `ease-in-out`
-(`cubic-bezier(0.65, 0, 0.35, 1)`) for loops.
+(`cubic-bezier(0.65, 0, 0.35, 1)`) for loops and a map piece's hover brightening (#1189).
 
 ### Named Rules
 
