@@ -179,12 +179,13 @@ export function readSpriteScale(id: SpriteId): number {
 	return entry.scale ?? defaultArtScale;
 }
 
+/** The map's default factor on a sprite's natural size: LeviArt's packs fit the grid at 1/6. */
+export const defaultArtScale = 1 / 6;
+
 /** Whether `id` names a sprite: a crop's stage is looked up by a name built from its id. */
 export function isSpriteId(id: string): id is SpriteId {
 	return Object.hasOwn(spriteManifest, id);
 }
-
-const defaultArtScale = 1 / 6;
 
 function placeholderUrl(id: SpriteId): string {
 	return `/sprites/placeholder/${spriteManifest[id].name}.svg`;

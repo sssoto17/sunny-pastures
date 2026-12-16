@@ -1,0 +1,214 @@
+import { defaultArtScale } from "@/client/sprites";
+
+import { lotPosition, tileSize } from "./lots";
+import type { Rect } from "./world";
+
+// The map's decorations (#1179, admin 16 Dec 2026): the roads, trees, stones and props laid out by
+// the admin with the real art on screen. Scenery: they change no rule and hold no state, so the
+// tables are data and only "is its owner bought" comes from the farm. Pure, so the placement,
+// the road pieces and the depth are tested without a layout.
+
+/** A tile on the lots' grid: `col` runs down-right and `row` down-left, in whole tiles. */
+export interface Tile {
+	readonly col: number;
+	readonly row: number;
+}
+
+/**
+ * The facility or pen a decoration belongs to, by its lot's sprite id, which is also its content
+ * id; #1179 calls it the decoration's building.
+ */
+export type DecorationOwner = "bakery" | "cowPen";
+
+type RoadSurface = "cobblestone" | "dirt_brown" | "stepping_stone";
+
+interface Road {
+	readonly surface: RoadSurface;
+	/** Shown once its owner is bought; null shows from the start. */
+	readonly owner: DecorationOwner | null;
+	/** One piece per tile, as the issue's table lists them. */
+	readonly tiles: readonly Tile[];
+}
+
+interface Prop {
+	/** The file in the art's `props/` folder. */
+	readonly file: string;
+	/** Where its bottom centre stands: a whole number is the middle of a tile, a half its edge. */
+	readonly col: number;
+	readonly row: number;
+	/** The factor on the map's default 1/6 scale. */
+	readonly size: number;
+	readonly owner: DecorationOwner | null;
+}
+
+const roadSides = [
+	["nw", -1, 0],
+	["se", 1, 0],
+	["ne", 0, -1],
+	["sw", 0, 1],
+] as const;
+
+const diagonals = [
+	[-1, -1],
+	[1, -1],
+	[-1, 1],
+	[1, 1],
+] as const;
+
+/** The roads, from the issue's table (#1179); the dirt road is there from the start. */
+const roads = [
+	{
+		surface: "cobblestone",
+		owner: "bakery",
+		tiles: [
+			{ col: 5, row: 0 },
+			{ col: 4, row: 0 },
+			{ col: 3, row: 0 },
+			{ col: 5, row: -2 },
+			{ col: 5, row: -1 },
+		],
+	},
+	{
+		surface: "dirt_brown",
+		owner: null,
+		tiles: [
+			{ col: 8, row: 0 },
+			{ col: 9, row: 0 },
+			{ col: 9, row: -1 },
+			{ col: 9, row: -2 },
+		],
+	},
+	{
+		surface: "stepping_stone",
+		owner: null,
+		tiles: [
+			{ col: 5, row: 2 },
+			{ col: 5, row: 1 },
+			{ col: 3, row: 2 },
+			{ col: 4, row: 2 },
+			{ col: 3, row: 3 },
+		],
+	},
+] as const satisfies readonly Road[];
+
+/**
+ * The upright props, from the issue's table (#1179), none flipped. Nature (trees and stones) and
+ * the pieces by the plots and the barn show from the start; the bench and the milk can wait for
+ * their owner.
+ */
+const props = [
+	{ file: "crops_sign_1.webp", col: 2.5, row: 1.5, size: 0.73, owner: null },
+	{ file: "wood_bench_1.webp", col: 5, row: -1.5, size: 0.48, owner: "bakery" },
+	{ file: "tree_6.webp", col: 5, row: -2, size: 1.07, owner: null },
+	{ file: "stone_1.webp", col: 6, row: -2.5, size: 0.73, owner: null },
+	{ file: "scarecrow_1.webp", col: 6, row: 3, size: 0.73, owner: null },
+	{ file: "stone_wall_corner_1.webp", col: 1.5, row: 3.5, size: 0.81, owner: null },
+	{ file: "grain_bin_1.webp", col: 1, row: 4, size: 0.59, owner: null },
+	{ file: "milk_can_1.webp", col: 9.5, row: -0.5, size: 1, owner: "cowPen" },
+	{ file: "tree_8.webp", col: -1, row: 2, size: 1, owner: null },
+	{ file: "stone_3.webp", col: 2, row: -0.5, size: 1, owner: null },
+	{ file: "tree_3.webp", col: 1, row: -1, size: 1, owner: null },
+	{ file: "stone_2.webp", col: 3, row: 5, size: 1, owner: null },
+	{ file: "tree_7.webp", col: -1, row: 6.5, size: 1, owner: null },
+	{ file: "tree_3.webp", col: 1, row: 7, size: 1, owner: null },
+	{ file: "stone_5.webp", col: 4.5, row: 7, size: 1, owner: null },
+	{ file: "tree_4.webp", col: 6, row: 3.5, size: 1, owner: null },
+] as const satisfies readonly Prop[];
+
+/** One picture the map draws as scenery: a road piece or a prop. */
+export interface Decoration {
+	/** Unique on the map: the file and where it stands. */
+	readonly key: string;
+	/** The file under the art base URL, `roads/…` or `props/…`. */
+	readonly path: string;
+	/** A road lies flat under every lot; a prop stands upright among them. */
+	readonly isFlat: boolean;
+	/** Where the art's bottom centre stands, in px from the content's origin. */
+	readonly x: number;
+	readonly y: number;
+	/** The factor its real art is drawn at, on its natural size. */
+	readonly scale: number;
+	/** Its stacking order among the lots' `lotDepth`; null for a road, which lies under them. */
+	readonly depth: number | null;
+	readonly owner: DecorationOwner | null;
+}
+
+/**
+ * The piece a road tile needs, from which of its neighbours have the same surface (#1179): sides
+ * in the order `nw` (col-1), `se` (col+1), `ne` (row-1), `sw` (row+1); `surface` when all eight
+ * neighbours match. An end is named for the side that joins the road. `road` holds one surface's
+ * tiles only, so each surface joins only its own kind.
+ */
+export function nameRoadPiece(road: readonly Tile[], tile: Tile): string {
+	const has = (dc: number, dr: number) =>
+		road.some(({ col, row }) => col === tile.col + dc && row === tile.row + dr);
+	const sides = roadSides.filter(([, dc, dr]) => has(dc, dr)).map(([side]) => side);
+	const names = sides.join("_");
+	switch (sides.length) {
+		case 0:
+			return "isolated";
+		case 1:
+			return `end_${names}`;
+		case 2:
+			return names === "nw_se" || names === "ne_sw" ? `straight_${names}` : `corner_${names}`;
+		case 3:
+			return `junction_t_${names}`;
+		default:
+			return diagonals.every(([dc, dr]) => has(dc, dr)) ? "surface" : `cross_${names}`;
+	}
+}
+
+/** Every decoration on the map, roads first, each where the issue's tables put it (#1179). */
+export const decorations: readonly Decoration[] = [
+	...roads.flatMap((road) => road.tiles.map((tile) => placeRoadPiece(road, tile))),
+	...props.map(placeProp),
+];
+
+/**
+ * How far `decoration`'s art may reach on the map, in px, for the world's edge (#1179): a road's
+ * tile, or a prop's square of a tile's width × its size above where it stands. The real art's size
+ * is only known once it loads, so this is the bound the world keeps in view.
+ */
+export function findDecorationReach(decoration: Decoration): Rect {
+	const side = tileSize.width * (decoration.isFlat ? 1 : decoration.scale / defaultArtScale);
+	const height = decoration.isFlat ? tileSize.height : side;
+	return { x: decoration.x - side / 2, y: decoration.y - height, width: side, height };
+}
+
+/** A road piece lies on its tile, bottom centre on the tile's bottom corner, as a lot's art does. */
+function placeRoadPiece(road: Road, tile: Tile): Decoration {
+	const path = `roads/road_${road.surface}_${nameRoadPiece(road.tiles, tile)}_1.webp`;
+	return {
+		key: `${path}@${String(tile.col)},${String(tile.row)}`,
+		path,
+		isFlat: true,
+		...findPoint(tile.col + 0.5, tile.row + 0.5),
+		scale: defaultArtScale,
+		depth: null,
+		owner: road.owner,
+	};
+}
+
+/**
+ * A prop stands with its bottom centre on its position. Its depth is its position's `col + row`,
+ * rounded down: a lot's depth is its front tile's sum, so a prop on a half tile stacks over the lot
+ * it stands in front of, and the map draws props after the lots, so a tie goes to the prop.
+ */
+function placeProp(prop: Prop): Decoration {
+	const path = `props/${prop.file}`;
+	return {
+		key: `${path}@${String(prop.col)},${String(prop.row)}`,
+		path,
+		isFlat: false,
+		...findPoint(prop.col, prop.row),
+		scale: defaultArtScale * prop.size,
+		depth: Math.floor(prop.col + prop.row),
+		owner: prop.owner,
+	};
+}
+
+/** A grid point in px: half a tile from the top left of the tile's box, its middle. */
+function findPoint(col: number, row: number): { x: number; y: number } {
+	const { x, y } = lotPosition({ col, row });
+	return { x: x + tileSize.width / 2, y: y + tileSize.height / 2 };
+}
