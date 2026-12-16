@@ -16,6 +16,7 @@ import {
 	Reason,
 	SheetDialog,
 	showToast,
+	SlotDisc,
 	TabbedDialog,
 	Tally,
 	TileButton,
@@ -187,6 +188,40 @@ describe("Badge", () => {
 
 			expect(screen.getByText("Done").hasAttribute("data-pulse")).toBe(false);
 		});
+	});
+});
+
+describe("SlotDisc", () => {
+	it("draws the running job plain, with a slim bar its name already says and the time under it (#1203)", () => {
+		const { container } = render(
+			<SlotDisc
+				label="Bread, running, 2 min left"
+				state="running"
+				progress={0.25}
+				caption="2 min"
+			/>,
+		);
+
+		const disc = screen.getByRole("img", { name: "Bread, running, 2 min left" });
+		expect(disc.className).not.toContain("conic-gradient");
+		const bar = container.querySelector<HTMLElement>("[data-slot-bar]");
+		expect(bar?.getAttribute("aria-hidden")).toBe("true");
+		expect(bar?.querySelector<HTMLElement>("span")?.style.width).toBe("25%");
+		expect(container.textContent).toBe("2 min");
+	});
+
+	it("gives only the running job a bar, and the other slots their word (#1203)", () => {
+		const { container } = render(
+			<>
+				<SlotDisc label="Bread, waiting" state="waiting" caption="Next" />
+				<SlotDisc label="Bread, done" state="done" caption="Ready" />
+				<SlotDisc label="Free slot" state="free" caption="Add" onAdd={() => undefined} />
+			</>,
+		);
+
+		expect(container.querySelector("[data-slot-bar]")).toBeNull();
+		expect(container.textContent).toBe("NextReadyAdd");
+		expect(screen.getByRole("button", { name: "Free slot" })).toBeTruthy();
 	});
 });
 

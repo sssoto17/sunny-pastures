@@ -80,7 +80,7 @@ function FacilityBody({
 		<div className={`relative grid content-start gap-3.5 ${sheet.isOpen ? "max-sm:min-h-96" : ""}`}>
 			{/* On a phone only: on a desktop the hover has the queue (the prototype, admin 14 Dec 2026). */}
 			<div ref={sheet.queueBox} className="sm:hidden">
-				<FacilityQueue index={index} hasCaptions onAdd={sheet.show} onChange={sheet.show} />
+				<FacilityQueue index={index} onAdd={sheet.show} onChange={sheet.show} />
 			</div>
 			<PhoneSheet label="Recipes" isOpen={sheet.isOpen} top={sheet.top} onClose={sheet.close}>
 				{/* Three across, each row as tall as its tallest card, so the cards line up (#1055). */}

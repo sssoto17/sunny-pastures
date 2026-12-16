@@ -56,7 +56,7 @@ export function FacilityHover({
 			{...handlers}
 		>
 			{body === "queue" && (
-				<FacilityQueue index={index} {...(onAdd === undefined ? {} : { onAdd })} />
+				<FacilityQueue index={index} place="hover" {...(onAdd === undefined ? {} : { onAdd })} />
 			)}
 		</HoverCard>
 	);
