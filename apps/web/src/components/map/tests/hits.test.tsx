@@ -123,8 +123,8 @@ describe("FarmMap hit areas", () => {
 			expect(hitTest(map, findTileCentre(tile)).closest("button")).toBe(button);
 		}
 		expect(zIndex(/^Bakery/)).toBe(col + 1 + (row + 1));
-		// The feed mill stands in front of the chicken pen's front tile, so it stacks over it.
-		expect(zIndex(/^Chicken pen/)).toBeLessThan(zIndex(/^Feed mill/));
+		// Plot 4 stands in front of the barn's front tile, so it stacks over it (#1040).
+		expect(zIndex(/^Barn/)).toBeLessThan(zIndex(/^Plot 4/));
 		await userEvent.click(hitTest(map, findTileCentre({ col: col + 1, row: row + 1 })));
 		expect(screen.getByRole("dialog", { name: "Bakery" })).toBeTruthy();
 	});

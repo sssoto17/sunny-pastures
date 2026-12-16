@@ -90,9 +90,10 @@ export const spriteManifest = {
 	dairy: {
 		name: "dairy",
 		// From Arti's Miscellaneous Icons Pack, a sheet with its own pixel scale (#951): the admin's
-		// 434 × 393 px crop is 404 px at its widest, drawn here as wide as the footprint-2 diamond's
-		// 256 px. That widest part is centred at the crop's bottom, so the default anchor fits it.
-		scale: 256 / 404,
+		// 434 × 393 px crop is 404 px at its widest, drawn here at 205 px, a little inside the
+		// footprint-2 diamond's 256 px (#1040). That widest part is centred at the crop's bottom, so
+		// the default anchor fits it.
+		scale: 205 / 404,
 	},
 	coins: { name: "coins" },
 	xp: { name: "xp" },

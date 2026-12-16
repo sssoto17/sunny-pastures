@@ -72,12 +72,12 @@ describe("the first view (#1080)", () => {
 	});
 
 	it("puts the middle of every lot in the middle of the visible part (#1084)", () => {
-		// Every lot's footprint together spans x -256..640 and y 0..518, so the middle is (192, 259).
+		// Every lot's footprint together spans x -320..768 and y 37..592, so the middle is (224, 314.5).
 		const view = frameRect(findStartingFrame(), visible, startingFill);
 		const middle = middleOf(visible);
 
-		expect(view.x + 192 * view.scale).toBeCloseTo(middle.x);
-		expect(view.y + 259 * view.scale).toBeCloseTo(middle.y);
+		expect(view.x + 224 * view.scale).toBeCloseTo(middle.x);
+		expect(view.y + 314.5 * view.scale).toBeCloseTo(middle.y);
 	});
 });
 
@@ -123,25 +123,45 @@ function screen(width: number, height: number, top = 0): Visible {
 	return { left: 0, top, right: width, bottom: height };
 }
 
-/** Whether the whole visible part, mapped into the content, lies inside the world. */
-function isInsideWorld(view: View, visible: Visible): boolean {
-	const left = (visible.left - view.x) / view.scale;
-	const top = (visible.top - view.y) / view.scale;
-	const tolerance = 1e-6;
+/**
+ * Whether the view keeps to the world (#1040): along each side, the visible part, mapped into the
+ * content, lies inside the world, or the whole world lies in the middle of the visible part.
+ */
+function isKeptToWorld(view: View, visible: Visible): boolean {
+	const isKept = (start: number, end: number, worldStart: number, worldEnd: number) => {
+		const before = start - worldStart;
+		const after = worldEnd - end;
+		const isCentred = before <= 0 && after <= 0 && Math.abs(before - after) < 1e-6;
+		return isCentred || (before >= -1e-6 && after >= -1e-6);
+	};
+	const from = fromScreen(view, { x: visible.left, y: visible.top });
+	const to = fromScreen(view, { x: visible.right, y: visible.bottom });
 	return (
-		left >= world.x - tolerance &&
-		top >= world.y - tolerance &&
-		left + (visible.right - visible.left) / view.scale <= world.x + world.width + tolerance &&
-		top + (visible.bottom - visible.top) / view.scale <= world.y + world.height + tolerance
+		isKept(from.x, to.x, world.x, world.x + world.width) &&
+		isKept(from.y, to.y, world.y, world.y + world.height)
+	);
+}
+
+/** Whether the ground, the world widened by its bleed, covers the whole container. */
+function isCovered(view: View, visible: Visible): boolean {
+	const bleed = findBleed(view, visible, world) + 1e-6;
+	const from = fromScreen(view, { x: 0, y: 0 });
+	const to = fromScreen(view, { x: visible.right, y: visible.bottom });
+	return (
+		from.x >= world.x - bleed &&
+		from.y >= world.y - bleed &&
+		to.x <= world.x + world.width + bleed &&
+		to.y <= world.y + world.height + bleed
 	);
 }
 
 describe("clampView", () => {
-	it("raises the scale to the smallest at which the world fills the viewport", () => {
+	it("raises the scale to the smallest at which the whole world fits the viewport (#1040)", () => {
 		const tiny = { x: 0, y: 0, scale: 0.1 };
 
-		expect(clampView(tiny, phone, world).scale).toBeCloseTo(640 / 777);
-		expect(clampView(tiny, fourK, world).scale).toBeCloseTo(3840 / 1344);
+		// A phone held upright would fit it only below the zoom range.
+		expect(clampView(tiny, phone, world).scale).toBe(zoomRange.min);
+		expect(clampView(tiny, fourK, world).scale).toBeCloseTo(2160 / 777);
 		expect(clampView(tiny, screen(10, 10), world).scale).toBe(zoomRange.min);
 		expect(clampView({ ...tiny, scale: 9 }, laptop, world).scale).toBe(zoomRange.max);
 	});
@@ -163,7 +183,7 @@ describe("clampView", () => {
 		["laptop", laptop],
 		["4K", fourK],
 	] as const)(
-		"keeps a %s's visible part inside the world through any sequence of moves and resizes",
+		"keeps a %s's view to the world, with ground all over, through any sequence of moves and resizes",
 		(_name, start) => {
 			let seed = 950;
 			const next = () => {
@@ -192,7 +212,8 @@ describe("clampView", () => {
 			];
 			for (let step = 0; step < 500; step++) {
 				view = clampView(moves[Math.floor(next() * moves.length)]?.() ?? view, viewport, world);
-				expect(isInsideWorld(view, viewport), `step ${String(step)}`).toBe(true);
+				expect(isKeptToWorld(view, viewport), `step ${String(step)}`).toBe(true);
+				expect(isCovered(view, viewport), `step ${String(step)}`).toBe(true);
 			}
 		},
 	);
@@ -200,21 +221,25 @@ describe("clampView", () => {
 
 describe("findBleed", () => {
 	it("is the HUD's widest inset at the top or the left, in content px at the view's scale", () => {
-		expect(findBleed({ x: 0, y: 0, scale: 0.5 }, visible)).toBe(452);
+		expect(findBleed({ x: 0, y: 0, scale: 1 }, visible, world)).toBe(226);
 		expect(
-			findBleed({ x: 0, y: 0, scale: 2 }, { left: 300, top: 40, right: 1280, bottom: 800 }),
+			findBleed({ x: 0, y: 0, scale: 2 }, { left: 300, top: 40, right: 1280, bottom: 800 }, world),
 		).toBe(150);
 	});
 
 	it("is nothing when the HUD covers no edge of the map", () => {
-		expect(findBleed({ x: 0, y: 0, scale: 1 }, phone)).toBe(0);
+		expect(findBleed({ x: 0, y: 0, scale: 1 }, phone, world)).toBe(0);
+	});
+
+	it("is half of what a world smaller than the visible part leaves over (#1040)", () => {
+		expect(findBleed({ x: 0, y: 0, scale: 1 }, screen(1544, 700), world)).toBe(100);
 	});
 
 	it("lets the ground cover the whole container at the world's top-left corner (#1038)", () => {
 		const hud = screen(360, 640, 226);
 		for (const scale of [0.1, 1, 9]) {
 			const view = clampView({ x: 1e6, y: 1e6, scale }, hud, world);
-			const bleed = findBleed(view, hud);
+			const bleed = findBleed(view, hud, world);
 
 			// The container's top-left corner, mapped into the content, is on the widened ground.
 			expect(-view.x / view.scale).toBeGreaterThanOrEqual(world.x - bleed - 1e-6);
