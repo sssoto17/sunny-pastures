@@ -29,6 +29,8 @@ export function useHarvestTool(
 		let phase: "away" | "hovering" | "pressed" = "away";
 		/** The plot under the pointer at its last move. */
 		let over: number | null = null;
+		/** The tool's width now, the plot's own on the screen, so it follows the map's zoom. */
+		let size = 0;
 		/** The plot a harvest's release left the pointer on, which shows no tool until it is left. */
 		let spent: number | null = null;
 
@@ -43,15 +45,17 @@ export function useHarvestTool(
 			if (phase === "pressed") spent = over;
 			putAway();
 		};
-		const hover = (at: SweepPointer) => {
+		const hover = (at: SweepPointer, target: EventTarget | null) => {
 			if (over !== spent) spent = null;
 			if (over === null || over === spent || farm.current === null || !isRipe(farm.current, over)) {
 				putAway();
 				return;
 			}
 
-			if (phase === "hovering") carry.move(at);
-			else carry.holdTool(at);
+			const width = target instanceof Element ? target.getBoundingClientRect().width : size;
+			if (phase === "hovering" && width === size) carry.move(at);
+			else carry.holdTool(at, width);
+			size = width;
 			phase = "hovering";
 		};
 		const handleMove = (event: PointerEvent) => {
@@ -66,7 +70,7 @@ export function useHarvestTool(
 
 			// A lost pointerup: no button is down any more, so the press is over.
 			if (phase === "pressed") release();
-			hover(at);
+			hover(at, event.target);
 		};
 		const handleDown = (event: PointerEvent) => {
 			if (event.pointerType === "touch" || event.button !== 0 || phase !== "hovering") return;

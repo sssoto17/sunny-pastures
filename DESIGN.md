@@ -456,13 +456,14 @@ follows the pointer, since that is direct manipulation, not decoration.
 
 ### ToolCursor
 
-A tool in place of a mouse's cursor over something ready (#1174): the shovel over a ripe plot, at a
-CarriedGood's size (40 px) and shadow, centred on the pointer. It pulses with the attention cue
-(`animate-cue`, so it rests under reduced motion, while still following the pointer). From the press
-it holds still and follows a drag across the field, and the release, or a cancelled drag, gives the
-cursor back at once: over a crop still ripe, the shovel returns only after the pointer has left that
-plot. A finger gets none, and neither does a plot that is empty or growing, or any plot while the
-game reconnects. Hidden from assistive tech, since the plot's name says "Harvest the wheat".
+A tool in place of a mouse's cursor over something ready (#1174): the shovel over a ripe plot, as
+wide as the plot on the screen at every zoom, over a CarriedGood's shadow and centred on the
+pointer. It pulses like the attention cue (to 108%, 1600 ms); that is the map's own motion, so it
+runs for every player. From the press it holds still and follows a drag across the field, and the
+release, or a cancelled drag, gives the cursor back at once: over a crop still ripe, the shovel
+returns only after the pointer has left that plot. A finger gets none, and neither does a plot that
+is empty or growing, or any plot while the game reconnects. Hidden from assistive tech, since the
+plot's name says "Harvest the wheat".
 
 ### Meter
 
@@ -629,11 +630,11 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 ### Named Rules
 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
-BASE-03): the goods' wave loops while goods wait, and the collect flight, the "Barn full!" line, the
-coin fountain and the count-up play under `prefers-reduced-motion: reduce` too, with what they show
-also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the movement and
-scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in that
-primitive (#611), not by a global 0.01 ms rule.
+BASE-03): the goods' wave loops while goods wait, the harvest shovel pulses, and the collect flight,
+the "Barn full!" line, the coin fountain and the count-up play under
+`prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
+(`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
+`reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 
