@@ -141,7 +141,10 @@ describe("FacilityPopover", () => {
 		const user = await renderFarm({});
 		const dialog = await openDialog(user, "Feed mill");
 		expect(within(dialog).getByText("Wheat: have 10, need 2")).toBeTruthy();
-		expect(within(dialog).getByText("Takes 1 min")).toBeTruthy();
+		// The job's time stands in the tile's top left (#1144).
+		expect(
+			within(dialog).getByRole("button", { name: "Start chicken feed" }).textContent,
+		).toContain("1 min");
 
 		await user.click(within(dialog).getByRole("button", { name: "Start chicken feed" }));
 		expect(harness.fake.sends[0]?.request.action).toEqual({
@@ -170,15 +173,20 @@ describe("FacilityPopover", () => {
 		const user = await renderFarm({ facilities: [owned(3), owned(2)] });
 
 		const mill = await openDialog(user, "Feed mill");
-		// The header's line under the name (#1144): the tier and its slots.
+		// The panel's head names the building, its tier and its slots (#1144).
+		expect(within(mill).getByRole("heading", { name: "Feed mill" })).toBeTruthy();
 		expect(within(mill).getByText("Tier 3 of 3 · 3 slots")).toBeTruthy();
-		expect(within(mill).getByText("Takes 36 s")).toBeTruthy();
+		expect(within(mill).getByRole("button", { name: "Start chicken feed" }).textContent).toContain(
+			"36 s",
+		);
 		expect(within(mill).getByText("Slot 3: empty")).toBeTruthy();
 		expect(within(mill).queryByText("Slot 4: empty")).toBeNull();
 		await user.keyboard("{Escape}");
 
 		const bakery = await openDialog(user, "Bakery");
-		expect(within(bakery).getByText("Takes 4 min")).toBeTruthy();
+		expect(within(bakery).getByRole("button", { name: "Start bread" }).textContent).toContain(
+			"4 min",
+		);
 		expect(within(bakery).getByText("Slot 3: empty")).toBeTruthy();
 		expect(within(bakery).queryByText("Slot 4: empty")).toBeNull();
 	});
@@ -187,7 +195,7 @@ describe("FacilityPopover", () => {
 		const user = await renderFarm({ barn: { egg: 2 } });
 		const dialog = await openDialog(user, "Bakery");
 		// Strawberry cake takes 2 eggs too (#861), so read the cookies row's own needs.
-		const needs = within(dialog).getByRole("list", { name: "cookies needs" });
+		const needs = within(dialog).getByRole("list", { name: "Cookies needs" });
 		expect(within(needs).getByText("Eggs: have 2, need 2")).toBeTruthy();
 
 		await user.click(within(dialog).getByRole("button", { name: "Start cookies" }));
@@ -198,7 +206,7 @@ describe("FacilityPopover", () => {
 		expect(within(dialog).getByText(/Slot 1: cookies, running/)).toBeTruthy();
 	});
 
-	it("disables Start with the sim's reason for a missing input, a locked recipe and a full queue", async () => {
+	it("shows the sim's reason on a press for a missing input, a locked recipe and a full queue", async () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
 		const user = await renderFarm({
 			silo: { wheat: 1 },
@@ -206,18 +214,25 @@ describe("FacilityPopover", () => {
 		});
 
 		const mill = await openDialog(user, "Feed mill");
-		expect(
-			within(mill).getByRole("button", { name: "Start chicken feed" }).hasAttribute("disabled"),
-		).toBe(true);
-		expect(within(mill).getByText("The queue is full.")).toBeTruthy();
+		const feed = within(mill).getByRole("button", { name: "Start chicken feed" });
+		expect(feed.getAttribute("aria-disabled")).toBe("true");
+		await user.click(feed);
+		expect(screen.getByRole("tooltip", { hidden: true }).textContent).toBe("The queue is full.");
+		await user.keyboard("{Escape}");
 		await user.keyboard("{Escape}");
 
 		const bakery = await openDialog(user, "Bakery");
-		expect(
-			within(bakery).getByRole("button", { name: "Start cookies" }).hasAttribute("disabled"),
-		).toBe(true);
-		expect(within(bakery).getByText("Needs tier 2.")).toBeTruthy();
-		expect(within(bakery).getByText(/^Needs \d+ wheat from a plot\.$/)).toBeTruthy();
+		const cookies = within(bakery).getByRole("button", { name: "Start cookies" });
+		expect(cookies.getAttribute("aria-disabled")).toBe("true");
+		expect(within(cookies).getByText(/^(Tier 2|Level \d)$/)).toBeTruthy();
+		await user.click(cookies);
+		expect(screen.getByRole("tooltip", { hidden: true }).textContent).toMatch(
+			/^(Needs tier 2\.|Reach Level \d to unlock)$/,
+		);
+		await user.click(within(bakery).getByRole("button", { name: "Start bread" }));
+		expect(screen.getByRole("tooltip", { hidden: true }).textContent).toMatch(
+			/^Needs \d+ wheat from a plot\.$/,
+		);
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
@@ -265,15 +280,14 @@ describe("FacilityPopover", () => {
 		expect(screen.getByRole("button", { name: /^Collect 2 chicken feed/ })).toBe(token);
 	});
 
-	it("keeps every Start secondary, since a list of recipes has no one next action (the One Red Rule)", async () => {
+	it("lays the recipes out as tiles with no red Start, since a list of recipes has no one next action (the One Red Rule)", async () => {
 		const user = await renderFarm({ barn: { egg: 2 } });
 
 		for (const name of ["Feed mill", "Bakery"]) {
 			const dialog = await openDialog(user, name);
 			const starts = within(dialog).getAllByRole("button", { name: /^Start / });
-			expect(starts.map((start) => start.getAttribute("data-variant"))).toEqual(
-				starts.map(() => "secondary"),
-			);
+			expect(starts.some((start) => start.getAttribute("data-variant") === "primary")).toBe(false);
+			expect(within(dialog).queryByRole("tab")).toBeNull();
 			await user.keyboard("{Escape}");
 		}
 	});
@@ -323,8 +337,8 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 		expect(within(tier).getByText("Jobs take 20% less time")).toBeTruthy();
 		expect(within(tier).getByText("Unlocks cookies")).toBeTruthy();
 		expect(
-			within(dialog).getByRole("button", { name: "Start cookies" }).hasAttribute("disabled"),
-		).toBe(true);
+			within(dialog).getByRole("button", { name: "Start cookies" }).getAttribute("aria-disabled"),
+		).toBe("true");
 
 		await user.click(within(tier).getByRole("button", { name: "Buy tier 2" }));
 

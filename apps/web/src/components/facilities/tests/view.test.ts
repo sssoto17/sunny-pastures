@@ -118,6 +118,8 @@ describe("listRecipeCards", () => {
 			["bread", "open", null, "5 min"],
 			["cookies", "locked", "Reach Level 4 to unlock", "8 min 20 s"],
 		]);
+		expect(cards.map(({ lock }) => lock)).toEqual([null, "Level 4"]);
+		expect(listRecipeCards(farm, storageOf(farm), bakery, 4)[1]?.lock).toBe("Tier 2");
 		expect(listRecipeCards(farm, storageOf(farm), bakery, 2).map(({ recipe }) => recipe)).toEqual([
 			"bread",
 			"cookies",
