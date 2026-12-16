@@ -161,10 +161,15 @@ export function nameRoadPiece(road: readonly Tile[], tile: Tile): string {
 	}
 }
 
-/** Every decoration on the map, roads first, each where the issue's tables put it (#1179). */
+/**
+ * Every decoration on the map, roads first, each where the issue's tables put it (#1179). The
+ * props follow in order of their exact `col + row` (#1205): two props with the same rounded depth
+ * share a z-index, so the browser draws the later one on top, and that must be the nearer one, not
+ * whichever the table lists last. A stable sort, so equal sums keep the table's order.
+ */
 export const decorations: readonly Decoration[] = [
 	...roads.flatMap((road) => road.tiles.map((tile) => placeRoadPiece(road, tile))),
-	...props.map(placeProp),
+	...props.toSorted((a, b) => a.col + a.row - (b.col + b.row)).map(placeProp),
 ];
 
 /** A layer of the map's decorations: the roads lie under the lots, the props stand among them. */
