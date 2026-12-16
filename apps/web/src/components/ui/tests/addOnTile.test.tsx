@@ -63,7 +63,7 @@ describe("AddOnTile", () => {
 
 		await user.tab();
 		expect(screen.getByRole("tooltip").textContent).toBe(
-			"Loop is off. Starts it again. Click to turn it on.",
+			"Loop is off. Starts it again. Press to turn it on.",
 		);
 		await user.click(screen.getByRole("switch", { name: "Loop" }));
 
