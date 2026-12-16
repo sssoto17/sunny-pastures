@@ -1,0 +1,183 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { Profiler } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
+
+import { clientSim as sim } from "@/client/sim";
+import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
+
+import { FarmMap } from "../index";
+import { Scenery } from "../scenery";
+
+const farm = sim.newFarm("farm-scenery");
+
+const bakery: OwnedFacility = {
+	tier: 1,
+	jobs: [],
+	lastRecipe: null,
+	addOns: { loop: false, collector: false },
+};
+const cowPen: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
+
+/** The farm with the bakery bought, and the cow pen too when `hasCowPen`. */
+function buyBuildings(hasCowPen: boolean): FarmState {
+	return {
+		...farm,
+		facilities: [null, bakery, null],
+		pens: hasCowPen ? [null, cowPen] : farm.pens,
+	};
+}
+
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
+
+function setArt() {
+	vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+}
+
+function renderMap(state: FarmState = farm) {
+	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
+	return screen.getByRole("group", { name: "Farm map" });
+}
+
+function listDrawn(map: HTMLElement): HTMLImageElement[] {
+	return [...map.querySelectorAll<HTMLImageElement>("img[data-decoration]")];
+}
+
+function readKeys(map: HTMLElement): string[] {
+	return listDrawn(map).map((img) => img.dataset["decoration"] ?? "");
+}
+
+describe("Scenery", () => {
+	it("draws no decoration, and no placeholder for one, while the art is unset (#1179)", () => {
+		const map = renderMap(buyBuildings(true));
+
+		expect(listDrawn(map)).toEqual([]);
+		expect(map.querySelector('img[src*="props/"], img[src*="roads/"]')).toBeNull();
+	});
+
+	it("draws nature, the dirt road and the pieces by the plots and the barn on a new farm", () => {
+		setArt();
+		const keys = readKeys(renderMap());
+
+		expect(keys).toHaveLength(23);
+		expect(keys).toContain("roads/road_dirt_brown_corner_nw_ne_1.webp@9,0");
+		expect(keys).toContain("roads/road_stepping_stone_end_ne_1.webp@3,3");
+		expect(keys).toContain("props/scarecrow_1.webp@6,3");
+		expect(keys.filter((key) => key.includes("cobblestone"))).toEqual([]);
+		expect(keys).not.toContain("props/wood_bench_1.webp@5,-1.5");
+		expect(keys).not.toContain("props/milk_can_1.webp@9.5,-0.5");
+	});
+
+	it("adds the cobblestones and the bench with the bakery, and the milk can with the cow pen", () => {
+		setArt();
+		const withBakery = readKeys(renderMap(buyBuildings(false)));
+
+		expect(withBakery).toHaveLength(29);
+		expect(withBakery.filter((key) => key.includes("cobblestone"))).toHaveLength(5);
+		expect(withBakery).toContain("props/wood_bench_1.webp@5,-1.5");
+		expect(withBakery).not.toContain("props/milk_can_1.webp@9.5,-0.5");
+	});
+
+	it("draws all 30 once the bakery and the cow pen are bought", () => {
+		setArt();
+
+		expect(readKeys(renderMap(buyBuildings(true)))).toContain("props/milk_can_1.webp@9.5,-0.5");
+		expect(listDrawn(screen.getByRole("group", { name: "Farm map" }))).toHaveLength(30);
+	});
+
+	it("serves each picture from the art bucket's roads/ or props/ folder", () => {
+		setArt();
+		const [road] = listDrawn(renderMap());
+
+		expect(road?.getAttribute("src")).toBe(
+			"https://art.example.test/sprites/roads/road_dirt_brown_end_se_1.webp",
+		);
+	});
+
+	it("stands a prop's bottom centre on its position at its size × 1/6, with its depth", () => {
+		setArt();
+		renderMap();
+		const sign = document.querySelector<HTMLElement>(
+			'[data-decoration="props/crops_sign_1.webp@2.5,1.5"]',
+		);
+
+		const { position, left, top, transform, transformOrigin, zIndex } = sign?.style ?? {};
+		expect({ position, left, top, transformOrigin, zIndex }).toEqual({
+			position: "absolute",
+			left: "128px",
+			top: "185px",
+			transformOrigin: "center bottom",
+			zIndex: "4",
+		});
+		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
+		expect(Number(scale)).toBeCloseTo(0.73 / 6, 5);
+	});
+
+	it("lays the roads under every lot and stacks the props with the lots by depth", () => {
+		setArt();
+		const map = renderMap();
+		const content = map.firstElementChild as HTMLElement;
+		const children = [...content.children] as HTMLElement[];
+		const firstLot = children.findIndex((child) => child.querySelector("button") !== null);
+		const roads = children.filter((child) => child.dataset["decoration"]?.startsWith("roads/"));
+		const props = children.filter((child) => child.dataset["decoration"]?.startsWith("props/"));
+
+		expect(roads).toHaveLength(9);
+		for (const road of roads) {
+			expect(children.indexOf(road)).toBeLessThan(firstLot);
+			expect(road.style.zIndex).toBe("");
+		}
+		expect(props).toHaveLength(14);
+		for (const prop of props) {
+			expect(children.indexOf(prop)).toBeGreaterThan(firstLot);
+			expect(prop.style.zIndex).not.toBe("");
+		}
+	});
+
+	it("takes no pointer events and is hidden from assistive technology", () => {
+		setArt();
+		const map = renderMap(buyBuildings(true));
+
+		for (const img of listDrawn(map)) {
+			expect(img.style.pointerEvents).toBe("none");
+			expect(img.getAttribute("aria-hidden")).toBe("true");
+			expect(img.getAttribute("alt")).toBe("");
+		}
+		expect(screen.getAllByRole("img").some((img) => img.dataset["decoration"] !== undefined)).toBe(
+			false,
+		);
+	});
+
+	it("draws nothing for a decoration whose art fails to load, and leaves the rest", () => {
+		setArt();
+		const map = renderMap();
+		const [first] = listDrawn(map);
+		if (first !== undefined) fireEvent.error(first);
+
+		expect(listDrawn(map)).toHaveLength(22);
+		expect(readKeys(map)).not.toContain("roads/road_dirt_brown_end_se_1.webp@8,0");
+		expect(map.querySelector('img[src*="placeholder/road"]')).toBeNull();
+	});
+
+	it("doesn't redraw on a new farm that buys nothing, and does when a building is bought", () => {
+		setArt();
+		const store = createHeldStore(farm);
+		const onRender = vi.fn();
+		renderWithStore(
+			<Profiler id="scenery" onRender={onRender}>
+				<Scenery layer="props" />
+			</Profiler>,
+			store,
+		);
+		onRender.mockClear();
+
+		holdFarm(store, { ...farm, time: farm.time + 1_000, coins: farm.coins + 1 });
+		expect(onRender).not.toHaveBeenCalled();
+
+		holdFarm(store, buyBuildings(false));
+		expect(onRender).toHaveBeenCalled();
+	});
+});

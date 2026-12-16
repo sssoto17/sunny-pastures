@@ -290,6 +290,15 @@ and the repo is public.
 - **The real sprites** are exported by the admin from the packs and uploaded, those files only, to a
   public Supabase Storage bucket. Players download them as from any deployed game; the pack files
   and PSDs never leave the admin's machine. Every pack that ships is credited in `CREDITS.md`.
+- **Decorations** (#1179, admin 16 Dec 2026): the map's roads, trees, stones and props are scenery,
+  not sprites, so they skip the manifest and have no placeholder. `findArtUrl(path)` serves a file
+  from the bucket's `roads/` and `props/` folders by its own path, and a decoration whose art is
+  unset or fails to load draws nothing, so CI and the factory, on placeholders, see the map as it
+  was. Road pieces are named from their same-surface neighbours by one pure function
+  (`map/decorations.ts`), so no file name is typed. Pattern: a table of placements with a derived
+  file name. Rejected: a manifest entry per piece and prop (forty ids for pictures that change no
+  rule, and a placeholder for each that would clutter every test screenshot); a placeholder drawn
+  for missing art (the map would look broken wherever the admin hasn't uploaded a piece yet).
 - **Rejected:** a build-time download from a private store (a secret, a build step, and a build that
   breaks when the store is down); a private repo as a git submodule (fights the factory's sandbox,
   and a second repo to look after).

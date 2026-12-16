@@ -23,11 +23,17 @@ const worldMargin = 1.5 * tileSize.width;
 
 /**
  * The world: the box around the lots' footprints as they are drawn, widened by `margin` px on every
- * side. Rejected (#1040): the rectangle around the lots' tile range (#950), whose diamond leaves
- * its four corners empty, so the player could pan far from every lot.
+ * side, and widened again to hold every box in `reaches`, the map's decorations (#1179), so the
+ * edge never cuts the outermost one off. Rejected (#1040): the rectangle around the lots' tile
+ * range (#950), whose diamond leaves its four corners empty, so the player could pan far from every
+ * lot.
  */
-export function findWorld(lots: readonly LotFootprint[], margin = worldMargin): Rect {
-	return widenRect(findBounds(lots.map(findFootprintBox)), margin);
+export function findWorld(
+	lots: readonly LotFootprint[],
+	reaches: readonly Rect[] = [],
+	margin = worldMargin,
+): Rect {
+	return findBounds([widenRect(findBounds(lots.map(findFootprintBox)), margin), ...reaches]);
 }
 
 /**

@@ -114,9 +114,18 @@ export const spriteManifest = {
  * variable into the browser bundle at build time; `pnpm dev` sets it for a local art folder (#943).
  */
 export function spriteUrl(id: SpriteId): string {
-	if (!isArtSet()) return placeholderUrl(id);
+	return findArtUrl(`${spriteManifest[id].name}.webp`) ?? placeholderUrl(id);
+}
 
-	return `${readArtBase().replace(/\/$/, "")}/${spriteManifest[id].name}.webp`;
+/**
+ * Where `path`, a file in the art bucket with its extension (`props/tree_3.webp`), is served from:
+ * `NEXT_PUBLIC_ART_BASE_URL/<path>`; null while the art is unset. For pictures with no placeholder,
+ * the map's decorations (#1179), which draw nothing without the art.
+ */
+export function findArtUrl(path: string): string | null {
+	if (!isArtSet()) return null;
+
+	return `${readArtBase().replace(/\/$/, "")}/${path}`;
 }
 
 /** What `useSprite` gives an `<img>`: the file to draw, whether it is the art, and its error handler. */

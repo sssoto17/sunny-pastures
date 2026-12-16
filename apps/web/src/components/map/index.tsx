@@ -22,6 +22,7 @@ import { useHudInset, type HudInset } from "@/components/layout";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
 import { LotGoodsToken, type GoodsFlight } from "./collect";
+import { decorations, findDecorationReach } from "./decorations";
 import { useGestures } from "./gestures";
 import {
 	findFootprintBox,
@@ -33,6 +34,7 @@ import {
 	type Lot,
 } from "./lots";
 import { LotSale } from "./sale";
+import { Scenery } from "./scenery";
 import {
 	bringIntoView,
 	clampView,
@@ -97,7 +99,8 @@ const contentStyle: CSSProperties = {
 	transformOrigin: "0 0",
 };
 
-const world = findWorld(lots);
+// The world holds the decorations too, so its edge never cuts the outermost one off (#1179).
+const world = findWorld(lots, decorations.map(findDecorationReach));
 const startingFrame = findStartingFrame();
 
 /**
@@ -238,6 +241,8 @@ export function FarmMap({
 		>
 			<div style={findContentStyle(view)}>
 				<Ground world={world} bleed={bleed} />
+				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
+				<Scenery layer="roads" />
 				{lots.map((lot) => (
 					<LotButton
 						key={`${lot.kind}-${String(lot.index)}`}
@@ -251,6 +256,7 @@ export function FarmMap({
 						renderLot={renderLot}
 					/>
 				))}
+				<Scenery layer="props" />
 			</div>
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar. */}
 			<Tray>
