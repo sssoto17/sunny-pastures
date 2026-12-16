@@ -9,6 +9,8 @@ export interface SpriteButtonProps {
 	children: ReactNode;
 	onPress?: (event: PressEvent) => void;
 	onFocus?: (event: FocusEvent) => void;
+	/** A mouse or pen moving onto or off it; touch never hovers (#1144). */
+	onHoverChange?: (isHovering: boolean) => void;
 	/**
 	 * `piece` lifts 2 px on hover; `plot` only brightens, and lifts 6 px with a warm shadow while
 	 * the popover it opens is open (#1091). @default "piece"

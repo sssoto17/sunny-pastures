@@ -1,0 +1,42 @@
+import { currentContent } from "@sunny-pastures/sim";
+
+import { selectFacility } from "@/client/store";
+import { useFarm } from "@/client/store/context";
+import { GoodPicture, HoverCard, RingBadge } from "@/components/ui";
+
+import { findHead } from "./view";
+
+export interface FacilityHoverProps {
+	/** The facility's index, in content order. */
+	readonly index: number;
+	/** The lot's label ("Bakery"), the card's name and title. */
+	readonly label: string;
+	readonly onPointerEnter?: () => void;
+	readonly onPointerLeave?: () => void;
+}
+
+/**
+ * What the building is doing, grown out of its badge (#1144, admin 14 Dec 2026, decided in #1055):
+ * a head with the ringed disc, the name and "Making bread · 2 min", "Goods ready to collect" or
+ * "Idle". Pattern: a container over the store's slice and the facility's `view.ts`; the looks are
+ * the `HoverCard` and `RingBadge` atoms. A clock leaf, so only it redraws each second (#1002,
+ * decision 3).
+ */
+export function FacilityHover({ index, label, ...handlers }: FacilityHoverProps) {
+	const facility = useFarm(selectFacility(index));
+	const now = useFarm((s) => s.now);
+	if (facility === null) return null;
+
+	const head = findHead(facility, index, now);
+	// An idle building's disc holds its own picture, unringed.
+	const picture = head.good ?? currentContent.facilities[index]?.id ?? "";
+	return (
+		<HoverCard
+			label={label}
+			title={label}
+			line={head.line}
+			disc={<RingBadge picture={<GoodPicture id={picture} size="xs" />} progress={head.progress} />}
+			{...handlers}
+		/>
+	);
+}

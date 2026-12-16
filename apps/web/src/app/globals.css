@@ -186,6 +186,17 @@
 	}
 }
 
+/* The hover card grows out of its disc (#1144): a circle from the disc's middle, 8 px in plus half
+   its 48 px, opening to the whole card. */
+@keyframes card-grow {
+	from {
+		clip-path: circle(24px at 32px 32px);
+	}
+	to {
+		clip-path: circle(150% at 32px 32px);
+	}
+}
+
 @keyframes piece-bump {
 	40% {
 		scale: 1.12;
