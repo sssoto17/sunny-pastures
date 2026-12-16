@@ -172,7 +172,10 @@ part_above() { # sets stack (its number, none or unknown) and held: true when an
   # closed and merged ones included, come from the guard's --stack-of (#1167). In doubt, true: a
   # stack it can't read, or one with no number, keeps auto-merge off.
   local s n=-1
-  s=$(node "$(dirname "${BASH_SOURCE[0]}")/stack-base-guard.mjs" --stack-of "$GITHUB_REPOSITORY" "$PR" 2>/dev/null) || s=""
+  s=$(node "$(dirname "${BASH_SOURCE[0]}")/stack-base-guard.mjs" --stack-of "$GITHUB_REPOSITORY" "$PR" 2>/dev/null) || {
+    echo "::warning::can't read the stacks API for #$PR: auto-merge stays off (stack=unknown)"
+    s=""
+  }
   stack=$(jq -r 'if . == null then "none" else (.number // "unknown") end' <<<"$s" 2>/dev/null) || stack=""
   [[ -n $stack ]] || stack=unknown
   if [[ $stack == none ]]; then held=false; return; fi

@@ -789,6 +789,13 @@ describe("post-review.sh", () => {
 			}
 		});
 
+		it("warns when it can't read the stacks, so the hold isn't silent", () => {
+			const r = run(verdict(), { stack: [part(7), part(8)], env: { FAIL_STACK: "1" } });
+			expect(r.out).toContain("::warning::can't read the stacks API for #7");
+			const named = run(verdict(), { stack: [part(7), part(8, "closed")], stackNumber: null });
+			expect(named.out).not.toContain("::warning::can't read the stacks API");
+		});
+
 		it("treats the last open part on main as a single PR: the parts above were closed", () => {
 			const top = run(verdict(), { stack: [part(6, "closed"), part(7), part(8, "closed")] });
 			expect(top.calls).toContain("enablePullRequestAutoMerge");
