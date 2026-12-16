@@ -6,6 +6,7 @@ import {
 	clampView,
 	findArtTop,
 	findBleed,
+	findDoubleTapView,
 	frameRect,
 	fromScreen,
 	middleOf,
@@ -14,6 +15,7 @@ import {
 	zoomAt,
 	zoomRange,
 	zoomStep,
+	zoomToMiddle,
 	type View,
 	type Visible,
 } from "../view";
@@ -281,5 +283,37 @@ describe("fromScreen", () => {
 		const view: View = { x: 40, y: -60, scale: 2 };
 
 		expect(fromScreen(view, { x: 240, y: 140 })).toEqual({ x: 100, y: 100 });
+	});
+});
+
+describe("zoomToMiddle (#1177)", () => {
+	it("zooms by the factor and brings the content under the point to the middle", () => {
+		const view = { x: 10, y: 20, scale: 1 };
+		const point = { x: 110, y: 220 };
+		const next = zoomToMiddle(view, 1.6, point, { x: 200, y: 300 });
+
+		expect(next.scale).toBeCloseTo(1.6);
+		expect(fromScreen(next, { x: 200, y: 300 }).x).toBeCloseTo(fromScreen(view, point).x);
+		expect(fromScreen(next, { x: 200, y: 300 }).y).toBeCloseTo(fromScreen(view, point).y);
+		expect(zoomToMiddle({ ...view, scale: zoomRange.max }, 1.6, point, point).scale).toBe(
+			zoomRange.max,
+		);
+	});
+});
+
+describe("findDoubleTapView (#1177)", () => {
+	const visible = { left: 0, top: 76, right: 284, bottom: 720 };
+	const starting = { x: 8, y: 209, scale: 0.6 };
+
+	it("goes 1.6 times closer up to twice the starting scale, and back to the start past it", () => {
+		expect(findDoubleTapView(starting, { x: 100, y: 640 }, visible, starting).scale).toBeCloseTo(
+			0.96,
+		);
+		expect(
+			findDoubleTapView({ ...starting, scale: 1.2 }, { x: 0, y: 0 }, visible, starting).scale,
+		).toBeCloseTo(1.92);
+		expect(findDoubleTapView({ x: 0, y: 0, scale: 1.21 }, { x: 0, y: 0 }, visible, starting)).toBe(
+			starting,
+		);
 	});
 });

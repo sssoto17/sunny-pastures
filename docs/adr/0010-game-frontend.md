@@ -47,7 +47,12 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   repeating CSS background rather than a node per tile. Rejected: an unbounded field with the camera
   free (the art has no edge to show, and the player could pan into nothing), and keeping the drawn
   slab on the tablecloth (it shows the world's edge), and, since #1040, a smallest scale at which
-  the world fills the visible part (a wide screen could not zoom out to the whole farm).
+  the world fills the visible part (a wide screen could not zoom out to the whole farm). Amended 16
+  Dec 2026 (#1132's Resolution; #1177): desktop keeps the wheel, the buttons and the keys; a phone
+  (a coarse pointer under 700 px wide or 500 px tall) has no map buttons and zooms by pinch and by a
+  double tap on the grass, so a tablet or a narrow desktop window keeps its buttons and no screen is
+  left without a way to zoom. A press on the grass becomes a drag 4 px from where it began, and the
+  closed hand shows only while a drag moves the map.
 - **Interaction:** tap a lot for a status popover; its button opens a dialog for actions. Finished
   goods wait beside the building that made them and are collected with a tap. Plots act on the tap
   itself (#1091, admin 14 Dec 2026): an empty plot's tap opens a strip of crop bubbles, and a tap on
