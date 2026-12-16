@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { decorations, findDecorationReach, nameRoadPiece, type Tile } from "../decorations";
 import { lotDepth, lots } from "../lots";
+import { findWorld } from "../world";
 
 /** The tiles of a surface, as the issue writes them ("5,0 · 4,0"). */
 function readTiles(cell: string): Tile[] {
@@ -174,5 +175,9 @@ describe("decorations", () => {
 		expect(findDecorationReach(findDecoration("roads/road_cobblestone_end_se_1.webp@3,0"))).toEqual(
 			{ x: 192, y: 111, width: 128, height: 74 },
 		);
+	});
+
+	it("fits every decoration's reach inside the world the lots already make, so no edge moves", () => {
+		expect(findWorld(lots, decorations.map(findDecorationReach))).toEqual(findWorld(lots));
 	});
 });

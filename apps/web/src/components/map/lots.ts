@@ -258,12 +258,16 @@ function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 		return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, isRipe: false };
 	}
 
-	// An unbought pen or facility is `null` in the farm, one entry per content item (ADR-0003).
-	const entry = (lot.kind === "pen" ? farm.pens : farm.facilities)[lot.index] ?? null;
-	if (entry === null) return forSale(lot);
+	if (!isOwned(lot, farm)) return forSale(lot);
 
 	// Its finished goods wait in a token over it, not in its name (#1054).
 	return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, isRipe: false };
+}
+
+/** Whether the pen or facility on `lot` is bought in `farm`: its owned list's entry is set. */
+export function isOwned(lot: Lot, farm: FarmState): boolean {
+	// An unbought pen or facility is `null` in the farm, one entry per content item (ADR-0003).
+	return ((lot.kind === "pen" ? farm.pens : farm.facilities)[lot.index] ?? null) !== null;
 }
 
 /**

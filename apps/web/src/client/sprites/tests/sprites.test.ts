@@ -3,7 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type Content } from "@sunny-pastures/sim";
 
-import { isArtSet, readSpriteScale, spriteManifest, spriteUrl, type SpriteId } from "../index";
+import {
+	findArtUrl,
+	isArtSet,
+	readSpriteScale,
+	spriteManifest,
+	spriteUrl,
+	type SpriteId,
+} from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
 const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
@@ -132,6 +139,15 @@ describe("the sprite manifest", () => {
 		}
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites/");
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.webp");
+	});
+
+	it("serves a file with no placeholder from the art base URL, and nothing while it is unset (#1179)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
+		expect(findArtUrl("props/tree_3.webp")).toBeNull();
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites/");
+		expect(findArtUrl("props/tree_3.webp")).toBe(
+			"https://art.example.test/sprites/props/tree_3.webp",
+		);
 	});
 
 	it("draws a sprite's real art at 1/6 of its natural size when its entry sets no scale, since the WebP exports are the pack exports' pixel size (#950, #1067)", () => {

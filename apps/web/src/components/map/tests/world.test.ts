@@ -11,13 +11,23 @@ describe("findWorld", () => {
 	});
 
 	it("reaches past the far tile of a footprint", () => {
-		expect(findWorld([{ col: 0, row: 0, footprint: 1 }], 0)).toEqual({ x: 0, y: 0, ...tileSize });
-		expect(findWorld([{ col: 0, row: 0, footprint: 2 }], 0)).toEqual({
+		expect(findWorld([{ col: 0, row: 0, footprint: 1 }], [], 0)).toEqual({
+			x: 0,
+			y: 0,
+			...tileSize,
+		});
+		expect(findWorld([{ col: 0, row: 0, footprint: 2 }], [], 0)).toEqual({
 			x: -tileSize.width / 2,
 			y: 0,
 			width: tileSize.width * 2,
 			height: tileSize.height * 2,
 		});
+	});
+	it("widens past the margin to hold a decoration's reach (#1179)", () => {
+		const tile = [{ col: 0, row: 0, footprint: 1 as const }];
+		const reach = { x: 200, y: -50, width: 10, height: 10 };
+
+		expect(findWorld(tile, [reach], 0)).toEqual({ x: 0, y: -50, width: 210, height: 124 });
 	});
 });
 

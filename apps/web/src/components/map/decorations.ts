@@ -1,6 +1,9 @@
-import { defaultArtScale } from "@/client/sprites";
+import type { FarmState } from "@sunny-pastures/sim";
 
-import { lotPosition, tileSize } from "./lots";
+import { defaultArtScale } from "@/client/sprites";
+import type { FarmStore } from "@/client/store";
+
+import { isOwned, lotPosition, lots, tileSize } from "./lots";
 import type { Rect } from "./world";
 
 // The map's decorations (#1179, admin 16 Dec 2026): the roads, trees, stones and props laid out by
@@ -164,6 +167,28 @@ export const decorations: readonly Decoration[] = [
 	...props.map(placeProp),
 ];
 
+/** A layer of the map's decorations: the roads lie under the lots, the props stand among them. */
+export type DecorationLayer = "roads" | "props";
+
+/**
+ * The selector for which owners are bought, read through `useFarmShallow`: plain booleans, so a
+ * clock tick that buys nothing redraws no decoration (ADR-0010, section 4). None before the farm
+ * loads. Read from the farm's owned lists, so it adds nothing to the sim or the saved farm.
+ */
+export function selectOwnersBought({ predicted }: FarmStore): Record<DecorationOwner, boolean> {
+	return { bakery: isBought("bakery", predicted), cowPen: isBought("cowPen", predicted) };
+}
+
+/** The decorations `layer` draws when `bought` says which owners are bought. */
+export function listShownDecorations(
+	layer: DecorationLayer,
+	bought: Readonly<Record<DecorationOwner, boolean>>,
+): readonly Decoration[] {
+	return decorations.filter(
+		(each) => each.isFlat === (layer === "roads") && (each.owner === null || bought[each.owner]),
+	);
+}
+
 /**
  * How far `decoration`'s art may reach on the map, in px, for the world's edge (#1179): a road's
  * tile, or a prop's square of a tile's width × its size above where it stands. The real art's size
@@ -173,6 +198,12 @@ export function findDecorationReach(decoration: Decoration): Rect {
 	const side = tileSize.width * (decoration.isFlat ? 1 : decoration.scale / defaultArtScale);
 	const height = decoration.isFlat ? tileSize.height : side;
 	return { x: decoration.x - side / 2, y: decoration.y - height, width: side, height };
+}
+
+/** An owner is found by its lot, whose sprite id is the owner's content id. */
+function isBought(owner: DecorationOwner, farm: FarmState | null): boolean {
+	const lot = lots.find((each) => each.sprite === owner);
+	return farm !== null && lot !== undefined && isOwned(lot, farm);
 }
 
 /** A road piece lies on its tile, bottom centre on the tile's bottom corner, as a lot's art does. */
