@@ -9,6 +9,7 @@ throwaway code: match how they look and behave, don't copy their code into the g
 | `1055-facility-panel/` | Facility popover and dialog: the hover, the panel, the Loop and add-ons | #1055 |
 | `1070-plot-popover/` | Plot popover, planting and harvesting | #1070 |
 | `1054-goods-waiting/` | Goods waiting on the map, collecting, order coins | #1054 |
+| `1132-hud/` | HUD: player panel, XP card, coin meter, save note, phone layouts | #1132 |
 
 Each folder's README names the approved version and variant. The issue's Resolution comment is the
 specification; where a picture and the Resolution disagree, ask on the issue.
@@ -22,7 +23,7 @@ git fetch origin prototypes
 proto=$(mktemp -d)
 git archive FETCH_HEAD | tar -x -C "$proto"
 node "$proto/shoot.mjs" 1055 --list                          # its states
-node "$proto/shoot.mjs" 1055 --out "$proto/shots"            # all of them, at 360x720 and 1024x680
+node "$proto/shoot.mjs" 1055 --out "$proto/shots"            # all of them, at 360x720 and 1024x680 (or the sizes its states.json names)
 node "$proto/shoot.mjs" 1055 hover-queue panel-loop --out "$proto/shots"
 ```
 
@@ -34,6 +35,7 @@ and the sample farm differ.
 `git worktree add --detach <folder> FETCH_HEAD` works in place of the archive, outside Claude Code's
 sandbox. `shoot.mjs` uses the Playwright of the checkout it is run from (`--repo <path>` names another
 one) and its Chromium. `--size 390x844` shoots another size; under 700 px wide is the phone frame.
+The HUD also has a landscape phone frame, for sizes under 500 px tall.
 
 Pictures don't show motion. For that, run `node "$proto/shoot.mjs" --serve`, open the printed address
 and read the durations in the prototype's `proto.js`. The states `collecting`, `delivering` and

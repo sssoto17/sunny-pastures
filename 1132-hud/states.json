@@ -1,0 +1,48 @@
+{
+	"variant": "2",
+	"sizes": ["360x720", "720x360", "1024x680"],
+	"states": {
+		"everyday": {
+			"shows": "The HUD at rest: player panel, coin meter, info button, order board and Storage, with the map buttons on desktop only.",
+			"steps": [{"away": true}]
+		},
+		"xp-card": {
+			"shows": "The XP card, kept open by a press.",
+			"steps": [{"click": ".me"}, {"away": true}]
+		},
+		"xp-card-hover": {
+			"shows": "The XP card on hover: no close button.",
+			"sizes": ["desktop"],
+			"steps": [{"hover": ".me"}, {"tick": 400}]
+		},
+		"first-visit": {
+			"shows": "The save note open beside the info button, as on the first visit.",
+			"steps": [{"control": "[data-do=first]"}, {"away": true}]
+		},
+		"long-name": {
+			"shows": "The longest name (24 characters), the top Level and 128,450 coins.",
+			"steps": [{"control": "[data-do=late]"}, {"away": true}]
+		},
+		"xp-card-top-level": {
+			"shows": "The XP card at the top Level.",
+			"steps": [{"control": "[data-do=late]"}, {"click": ".me"}, {"away": true}]
+		},
+		"delivered": {
+			"shows": "After an order: 40 coins and 4 XP more, with +40 rising under the coin meter.",
+			"settle": 500,
+			"steps": [{"control": "[data-do=coins]"}, {"tick": 1000}]
+		},
+		"refused": {
+			"shows": "A refusal's toast: under the top row on phones, above the buttons on desktop.",
+			"steps": [{"control": "[data-do=refuse]"}, {"away": true}]
+		},
+		"picture": {
+			"shows": "A picture in the avatar's place, to show that it fits.",
+			"steps": [{"control": "[data-do=picture]"}, {"away": true}]
+		},
+		"map-box": {
+			"shows": "The box the map centres the farm in.",
+			"steps": [{"control": "[data-do=inset]"}, {"away": true}]
+		}
+	}
+}

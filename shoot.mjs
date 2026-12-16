@@ -65,18 +65,20 @@ if (opt.serve) {
 }
 
 async function shoot() {
-	const { variant, states } = JSON.parse(readFileSync(join(root, name, "states.json"), "utf8"));
+	const { variant, states, sizes: ownSizes } = JSON.parse(readFileSync(join(root, name, "states.json"), "utf8"));
 	if (opt.list) {
 		for (const [id, s] of Object.entries(states)) console.log(`${id}${s.sizes ? ` (${s.sizes.join(", ")} only)` : ""}: ${s.shows}`);
 		return;
 	}
 	for (const id of stateNames) if (!states[id]) fail(`No state "${id}" in ${name}. States: ${Object.keys(states).join(", ")}`);
 
-	const sizes = (opt.size ?? ["360x720", "1024x680"]).map((s) => {
+	const sizes = (opt.size ?? ownSizes ?? ["360x720", "1024x680"]).map((s) => {
 		const m = /^(\d+)x(\d+)$/.exec(s);
 		if (!m) fail(`Write a size as <width>x<height>, not "${s}".`);
-		const width = Number(m[1]);
-		return { width, height: Number(m[2]), frame: width < 700 ? "phone" : "desktop" };
+		const [width, height] = [Number(m[1]), Number(m[2])];
+		// A phone on its side is short. Only a prototype that names such a size has a frame for it.
+		if (height < 500 && ownSizes?.includes("720x360")) return { width, height, frame: "landscape" };
+		return { width, height, frame: width < 700 ? "phone" : "desktop" };
 	});
 	const out = resolve(opt.out ?? join(tmpdir(), "prototype-shots", name));
 	mkdirSync(out, { recursive: true });
@@ -121,7 +123,7 @@ async function capture(browser, { variant, state, size, file, warnings }) {
 			Math.random = () => (0.5 + ++n * 0.618033988749895) % 1;
 		});
 		await page.goto(`${origin}/${name}/${query}#variant-${variant}`);
-		const frame = page.locator(`#stage .${size.frame} .frame-body`);
+		const frame = page.locator(`#stage .${size.frame} .frame-body`).first();
 		const fonts = await page.evaluate(async () => {
 			// Load what the pages use now, or a late font shifts text that is already placed.
 			const text = "Aa0 ×·→“”";
@@ -156,7 +158,7 @@ async function capture(browser, { variant, state, size, file, warnings }) {
 	}
 }
 
-// One step of a state. `only` limits it to the phone or desktop frame; `control` presses a control
+// One step of a state. `only` limits it to the phone, landscape or desktop frame; `control` presses a control
 // above the frames; the rest act inside the frame that is shot.
 async function run(page, frame, step, frameName) {
 	if (step.only && step.only !== frameName) return;

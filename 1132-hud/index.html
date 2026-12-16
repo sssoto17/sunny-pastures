@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD: the save note and the phone layout</title>
+<meta name="claude:search" content="A Sunny Pastures UI prototype, approved 16 Dec 2026: the HUD on a phone (upright and on its side) and desktop. A player panel with a round avatar, Level, name, XP number and bar top left, a small coin meter top right, the info button, order board and Storage bottom right on phones and bottom left on desktop, and an XP card with the next unlocks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<header>
+	<div>
+		<h1>HUD: the save note and the phone layout</h1>
+		<p class="meta">Sunny Pastures · base: <code>globals.css</code> <code>@theme</code> and <code>components/ui</code> at <code>d7c1c4a2</code>, with the atom pass · component: <b>the HUD</b> · locked, 16 Dec 2026 · ticket: <a href="https://github.com/sssoto17/sunny-pastures/issues/1132">HUD: the save note and the phone layout, portrait and landscape</a></p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">All</button></div>
+		<span id="diff-count">No changes from base</span>
+	</div>
+</header>
+<main>
+	<section class="try">
+		<div class="bar"><div><label>Try it</label>
+			<button class="chip" data-do="first">First visit</button>
+			<button class="chip" data-do="collect">Collect goods</button>
+			<button class="chip" data-do="coins">Deliver an order</button>
+			<button class="chip" data-do="refuse">A refusal</button>
+			<button class="chip" data-do="late" aria-pressed="false">Long name, top Level</button>
+			<button class="chip" data-do="picture" aria-pressed="false">Picture avatar</button>
+			<button class="chip" data-do="inset" aria-pressed="false">Show the map's box</button>
+			<button class="chip" id="fill">Fill my screen</button></div></div>
+		<p class="meta"><b>Desktop frame:</b> drag to pan, scroll to zoom; after a click in it, the arrow keys pan and <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom and recentre. <b>Phone frames:</b> drag, pinch, or double-tap the grass. On your phone, “Fill my screen” turns the page into the game: rotate it to see both layouts.</p>
+	</section>
+
+	<section class="stage-wrap">
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone portrait"><span>Phone portrait · 360 × 720</span><div class="frame-body game tablecloth"></div></div>
+			<div class="frame phone landscape"><span>Phone landscape · 720 × 360</span><div class="frame-body game tablecloth"></div></div>
+			<div class="frame desktop"><span>Desktop · 1024 × 680</span><div class="frame-body game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<h2>The locked design</h2>
+		<div class="notes">
+			<article><h3>Player panel</h3><ul>
+				<li>A 60 px round avatar over the left end, with the Level on it. Name and “18 / 30 XP” on one line, a 10 px bar under them.</li>
+				<li>Hover it with a mouse, or press it, for the XP card.</li></ul></article>
+			<article><h3>Coin meter</h3><ul>
+				<li>The round pill at 36 px with a 20 px number. The coin keeps its size.</li></ul></article>
+			<article><h3>Layout</h3><ul>
+				<li>Phones: ⓘ, order board and Storage in a rail in the bottom right corner, no map buttons, double tap to zoom.</li>
+				<li>Desktop: the three bottom left, the map buttons bottom right, a closed hand while dragging.</li></ul></article>
+			<article><h3>Save note</h3><ul>
+				<li>Opens once on the first visit, then lives behind ⓘ.</li></ul></article>
+		</div>
+	</section>
+
+	<section>
+		<h2>Changes from base</h2>
+		<div id="diff"></div>
+	</section>
+
+	<section>
+		<h2>Atoms</h2>
+		<div class="strips">
+			<div class="base-col"><h3>Base</h3><div class="strip base game tablecloth"></div></div>
+			<div><h3>This variant</h3><div class="strip proposed game tablecloth"></div></div>
+		</div>
+	</section>
+
+	<section>
+		<details><summary>Sprites</summary>
+			<p class="meta">Each by its <code>spriteManifest</code> file name.</p>
+			<div id="sprites"></div></details>
+	</section>
+</main>
+
+<template data-variant="2" data-label="Approved"><div class="scene" data-v="2"></div></template>
+<nav id="full-bar" aria-label="Prototype"><button>Exit</button></nav>
+
+<script src="../kit/sprites.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

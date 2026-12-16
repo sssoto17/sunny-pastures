@@ -1,0 +1,174 @@
+/* ---- The prototype (#1132): three HUD layouts. Its own classes; the one atom proposal (B's ring)
+   is in proposal.css. ---- */
+.try { display: grid; gap: 10px; }
+.notes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes article { background: var(--color-card); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-flat); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); }
+.notes li + li { margin-top: 4px; }
+
+/* Three frames: the phone two side by side, the desktop under them. */
+#stage { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); box-shadow: var(--shadow-raised); }
+.portrait .frame-body { width: 360px; height: 720px; }
+.landscape .frame-body { width: 720px; height: 360px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+.desktop { flex-basis: 100%; }
+
+/* ---- The scene: the map under the HUD, its farm centred in the box the HUD leaves. ---- */
+.scene { position: absolute; inset: 0; background: var(--color-scene-grass); user-select: none; -webkit-user-select: none;
+	--pad: 12px; --top: 76px; --right: 0px; --bottom: 0px; --left: 0px; }
+.desktop .scene { --pad: 16px; --top: 84px; }
+.area { position: absolute; top: var(--top); right: var(--right); bottom: var(--bottom); left: var(--left); pointer-events: none; }
+.show-box .area { outline: 2px dashed var(--color-focus); outline-offset: -4px; border-radius: 12px; }
+.area > small { position: absolute; left: 10px; bottom: 8px; font-size: 12px; font-weight: 700; color: var(--color-focus); background: var(--color-card); padding: 0 8px; border-radius: 999px; display: none; }
+.show-box .area > small { display: block; }
+
+/* The arrow at rest, the pointing hand on a lot, the closed hand only while a drag moves the map. */
+.map { position: absolute; inset: 0; overflow: hidden; cursor: default; touch-action: pan-y; }
+.full .map { touch-action: none; }
+.map:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; border-radius: inherit; }
+.scene.dragging, .scene.dragging * { cursor: grabbing !important; }
+.world { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.glide .world { transition: transform var(--duration-base) var(--ease-out); }
+.ground { position: absolute; left: -1920px; top: -1480px; width: 3840px; height: 2960px; background-size: 128px 74px; background-position: 0 0, 64px 37px; }
+.farm { position: absolute; left: -150px; top: -160px; width: 300px; height: 320px; }
+.lot { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; border-radius: var(--radius-lg); }
+.lot img { display: block; width: 100%; pointer-events: none; filter: drop-shadow(0 3px 2px rgb(60 40 20 / 0.18)); }
+.lot:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.lot.tapped { animation: bump var(--duration-base) var(--ease-out); }
+.farm .plot { width: 76px; }
+.farm .p0 { left: 8px; top: 150px; } .farm .p1 { left: 78px; top: 186px; } .farm .p2 { left: 8px; top: 232px; } .farm .p3 { left: 78px; top: 264px; }
+.farm .bakery { width: 150px; left: 130px; top: 10px; }
+.farm .pen { width: 130px; left: 160px; top: 170px; }
+.farm .stall { width: 96px; left: 10px; top: 30px; }
+
+/* ---- HUD pieces ---- */
+.hud { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.hud > * { position: absolute; pointer-events: auto; }
+.tiles { display: flex; gap: 8px; }
+.tile-btn .rise { position: absolute; right: 0; top: 100%; pointer-events: none; }
+.tile-btn.bump > .tile { animation: bump var(--duration-base) var(--ease-out); }
+@keyframes bump { 40% { scale: 1.14; } }
+.tally .rise { position: absolute; right: 16px; top: 100%; pointer-events: none; }
+.plus { display: inline-flex; align-items: center; gap: 3px; font: 700 var(--text-sm) var(--font-body); color: #fff; text-shadow: 0 1px 2px rgb(60 40 20 / 0.6), 0 2px 6px rgb(60 40 20 / 0.35); white-space: nowrap; font-variant-numeric: tabular-nums; animation: rise 1.2s var(--ease-out) forwards; }
+.plus img { position: static; width: 22px; height: 22px; filter: none; }
+@keyframes rise { from { translate: 0 0; opacity: 1; } 70% { opacity: 1; } to { translate: 0 -18px; opacity: 0; } }
+.info-btn { background: var(--color-card); box-shadow: var(--shadow-raised); border-radius: 999px; }
+.info-btn svg { width: 22px; height: 22px; }
+
+/* ---- The player: one panel with the avatar, the Level on it, the name and the XP bar. ---- */
+body { --r: var(--radius-lg); }
+.top { top: var(--pad); left: var(--pad); right: var(--pad); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hud > .top { pointer-events: none; }
+.top > * { pointer-events: auto; }
+.top .coins { flex: none; }
+/* The avatar stands over the panel's left end, as the coin does over its own. */
+.me { position: relative; flex: 0 1 var(--w); display: flex; align-items: center; height: 60px; padding: 0; border: 0; border-radius: var(--r); background: none; color: var(--color-ink); font-family: var(--font-body); text-align: left; cursor: pointer; transition: scale var(--duration-instant) var(--ease-out); }
+.me { --w: 204px; }
+.landscape .me { --w: 300px; } .desktop .me { --w: 380px; }
+.me:active { scale: 0.98; }
+.me:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.who { position: relative; z-index: 1; flex: none; }
+.face { display: grid; place-items: center; width: 60px; height: 60px; border: 3px solid var(--color-card); border-radius: 999px; background: var(--color-scene-wheat); box-shadow: var(--shadow-raised); font: 600 var(--text-xl)/1 var(--font-display); overflow: hidden; }
+.face img { width: 46px; height: 46px; object-fit: contain; }
+.lvl { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border: 2px solid var(--color-card); border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); font: 600 var(--text-sm)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.plate { flex: 1; display: grid; align-content: center; gap: 5px; height: 52px; margin-left: -34px; padding: 0 10px 0 46px; border-radius: var(--r); background: var(--color-card); box-shadow: var(--shadow-raised); transition: box-shadow var(--duration-base) var(--ease-out); }
+.me:hover .plate { box-shadow: var(--shadow-float); }
+.line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: var(--text-xs); line-height: 1.25; }
+.line b { font: 600 var(--text-base)/1.2 var(--font-display); overflow: hidden; text-overflow: ellipsis; }
+.line span { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.me .track { display: block; grid-column: auto; height: 10px; }
+.me .fill { display: block; transition: width var(--duration-slow) var(--ease-out); }
+
+/* ---- The coin meter: the Tally atom with a smaller number and the pill drawn in around it. The coin keeps its size. ---- */
+.top .coins { position: relative; flex: none; }
+.coins .hud-pill { height: 36px; min-width: 0; padding: 0 12px 0 28px; font-size: var(--text-lg); }
+/* White can't be read on linen, so the +40 rises from below the pill. */
+.coins .rise { top: calc(100% + 18px); }
+
+/* The XP card's bar. */
+@property --p { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+.xpbar { position: relative; display: block; height: 20px; border-radius: 999px; background: var(--color-inset); color: var(--color-ink); font: 700 var(--text-xs)/20px var(--font-body); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; overflow: hidden; transition: --p var(--duration-slow) var(--ease-out); }
+.xpbar > span { display: block; }
+.xpbar > .on { position: absolute; inset: 0; background: var(--color-success); color: var(--color-on-accent); clip-path: inset(0 calc(100% - var(--p)) 0 0); }
+
+/* The XP card: the bar, how much is left, what the next Level unlocks, how to earn XP. */
+.me-pop { text-align: left; gap: 6px; }
+.me-pop.popover { width: min(18rem, calc(100% - 2 * var(--pad))); max-height: calc(100% - 92px); overflow: auto; }
+.xp { display: flex; align-items: center; gap: 6px; }
+.xp .xpbar { flex: 1; }
+.xp .icon-btn { flex: none; margin: -12px -12px -12px 0; }
+.more { margin: 0; font-size: var(--text-xs); line-height: 1.35; font-weight: 600; }
+.me-pop h4 { font: 700 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink); margin: 8px 0 0; }
+.me-pop section, .both { display: grid; gap: 6px; align-content: start; }
+.both:empty { display: none; }
+.me-pop .note { margin: 0; font-size: var(--text-xs); line-height: 1.35; color: var(--color-muted); }
+/* A phone on its side is short: the two sections stand side by side. */
+.landscape .me-pop:has(section) { width: 480px; max-width: none; }
+.landscape .both { grid-template-columns: 1fr 1fr; gap: 20px; }
+.pics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pics li { display: grid; justify-items: center; align-content: start; gap: 2px; font-size: 12px; line-height: 1.2; font-weight: 600; text-align: center; }
+.pics img { width: 44px; height: 40px; object-fit: contain; }
+
+/* The zoom tray, as today. */
+.scene .tray { position: absolute; right: var(--pad); bottom: var(--pad); z-index: 20; }
+.tray .icon-btn { width: 44px; height: 44px; }
+
+/* Toasts and the first-visit card. */
+.toasts { position: absolute; left: 50%; translate: -50% 0; width: min(24rem, calc(100% - 2 * var(--pad))); display: flex; flex-direction: column-reverse; gap: 8px; z-index: 30; pointer-events: none; }
+.toasts > * { pointer-events: auto; animation: toast-in var(--duration-base) var(--ease-out); }
+@keyframes toast-in { from { translate: 0 8px; opacity: 0; } }
+.toast .btn { min-height: 44px; }
+.note-card { display: grid; gap: 4px; }
+.note-card b { font-family: var(--font-display); font-weight: 600; font-size: var(--text-base); }
+
+/* Popovers in the frames (B's Level, C's ⓘ). */
+.pop { position: absolute; z-index: 40; width: min(18rem, calc(100% - 2 * var(--pad))); }
+.pop .meter { margin-top: 2px; }
+.pop p.note { font-size: var(--text-sm); color: var(--color-muted); }
+.pop .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px -6px 0 0; }
+.pop .head h3 { font-size: var(--text-lg); }
+.pop.below::after { left: var(--arrow, 24px); }
+
+/* The Storage dialog, cut down. */
+.scene .scrim { position: absolute; inset: 0; z-index: 50; }
+.scene .dialog { max-height: calc(100% - 32px); }
+.goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.goods span { display: grid; justify-items: center; gap: 2px; background: var(--color-inset); border-radius: var(--radius-md); padding: 6px; font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.goods img { width: 36px; height: 36px; }
+
+/* ---- Layouts: status on top everywhere; the tiles on a side rail (phones) or the bottom edge. ---- */
+.tiles { bottom: var(--pad); align-items: center; }
+.scene .toasts { top: 80px; flex-direction: column; }
+.desktop .scene .toasts { top: auto; bottom: 92px; flex-direction: column-reverse; }
+
+[data-l="right"] { --right: 76px; }
+[data-l="right"] .tiles { right: var(--pad); flex-direction: column; }
+[data-l="right"] .tile-btn .rise { right: 100%; top: 8px; margin-right: 6px; }
+[data-l="right"] .note-pop { right: calc(var(--pad) + 64px); }
+[data-l="bottom"] { --bottom: 76px; }
+.desktop [data-l="bottom"] { --bottom: 88px; }
+[data-l="bottom"] .tiles { left: var(--pad); }
+[data-l="bottom"] .tile-btn .rise { right: auto; left: 0; top: auto; bottom: 100%; }
+[data-l="bottom"] .note-pop { left: var(--pad); bottom: 88px; }
+.portrait .note-pop { width: 260px; }
+.me-pop { top: calc(var(--pad) + 70px); left: var(--pad); }
+.pop::after { display: none; }
+
+/* ---- Fill my screen ---- */
+#full-bar { display: none; }
+.full header, .full main > section:not(.stage-wrap), .full .frame > span { display: none; }
+.full main > section { padding: 0; }
+.full #stage .frame { display: none; }
+.full .frame-body { width: 100vw; height: 100dvh; border-radius: 0; outline: 0; box-shadow: none; }
+@media (orientation: portrait) { .full #stage .frame.portrait { display: block; } }
+@media (orientation: landscape) { .full #stage .frame.landscape { display: block; } }
+.full #full-bar { display: flex; gap: 2px; position: fixed; z-index: 90; bottom: 12px; left: 50%; translate: -50% 0; background: var(--color-ink); border-radius: 999px; padding: 2px; }
+@media (orientation: landscape) { .full #full-bar { bottom: auto; top: 12px; } }
+#full-bar button { min-width: 44px; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--color-card); font: 700 var(--text-sm) var(--font-body); cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) { .lot.tapped, .plus, .toasts > *, .tile-btn.bump > .tile { animation: none; } .glide .world, .me .fill, .xpbar, .me { transition: none; } }
