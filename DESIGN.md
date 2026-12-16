@@ -169,8 +169,8 @@ Not for text or state: `edge` (1.39:1 on card), and the scene colours (`scene-gr
 **The One Red Rule.** The barn red marks the next action. If two things on a screen are red, one of
 them is wrong. A list of choices (crops, recipes) has no single next action, so its buttons are
 secondary; where one row is the next action (the first order the farm can deliver, eggs to collect
-before feeding), only that row's button is primary (#612). The attention badges on the map are the
-exception: each marks a different thing that is ready.
+before feeding), only that row's button is primary (#612). The map carries no attention badge: a
+ready plot says it with its picture and its hop (#1178), and the Orders tile's count is the HUD's.
 
 **The Accent Is Not Ink Rule.** Red text is always `accent-ink`; `accent` is only a fill or border.
 
@@ -330,8 +330,8 @@ a muted icon and no badge. The Tooltip says which ("Loop is on. … Click to tur
 Small pills (12.8 px bold, tabular numerals). Neutral is oatmeal, success is hedge green, and
 attention is barn red, pulsing three times (1600 ms each) when it appears, never under reduced
 motion. A badge always carries its words; the colour is never the only signal. A lifted badge, one
-standing on the map rather than on a card (a lot for sale's price), casts a soft warm drop shadow
-that follows its pill.
+standing on the map rather than on a card (a lot for sale's price, a growing plot's time), casts a
+soft warm drop shadow that follows its pill.
 
 ### Cards / Containers
 
