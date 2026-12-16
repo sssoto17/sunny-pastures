@@ -476,9 +476,12 @@ is for assistive tech only, which hears the value in words.
 
 ### Tally
 
-A count on a HUD pill (#907): its picture (the drawn coin) stands bare on the pill's left end with a
-soft warm drop shadow, and the count is shown in Fredoka on the pill. Its words ("1,234 coins") are
-for assistive tech. It shares the Level meter's pill.
+A count on a HUD pill (#907): its picture (the drawn coin, 48 px) stands bare on the pill's left end
+with a soft warm drop shadow, and the count is shown in Fredoka at `lg` (20 px) on the pill. The
+pill is slimmer than the Level meter's (#1176): 36 px tall, fully round, 12 px of padding on the
+right and 28 px on the left, under the coin, with no minimum width, so it grows with the count and
+128,450 fits on one line at 360 px. Its words ("1,234 coins") are for assistive tech. It shares the
+Level meter's pill otherwise.
 
 ### GoodsToken
 

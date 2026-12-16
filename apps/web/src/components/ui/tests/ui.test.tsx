@@ -259,6 +259,12 @@ describe("Meter", () => {
 
 			expect(fill?.style.width).toBe("25%");
 		});
+
+		it("keeps its 44 px pill while the coin meter's shrinks (#1176)", () => {
+			const pill = renderHud().querySelector("[data-meter-track]")?.parentElement;
+
+			expect(pill?.className.split(" ")).toEqual(expect.arrayContaining(["h-11", "pr-4", "pl-7"]));
+		});
 	});
 });
 
@@ -289,6 +295,15 @@ describe("Tally", () => {
 		expect(screen.getByText("1,234 coins").className).toContain("sr-only");
 		expect(screen.getByText("1,234").getAttribute("aria-hidden")).toBe("true");
 		expect(screen.getByTestId("coin").parentElement?.getAttribute("aria-hidden")).toBe("true");
+	});
+
+	it("shows its count on a slim 36 px pill in the large size, with no minimum width (#1176)", () => {
+		render(<Tally label="128,450 coins" value="128,450" icon={null} />);
+
+		const classes = screen.getByText("128,450").parentElement?.className.split(" ") ?? [];
+		expect(classes).toEqual(expect.arrayContaining(["h-9", "pr-3", "pl-7", "text-lg"]));
+		expect(classes).not.toEqual(expect.arrayContaining(["h-11"]));
+		expect(classes.filter((name) => name.includes("min-w-") && name !== "min-w-0")).toEqual([]);
 	});
 });
 

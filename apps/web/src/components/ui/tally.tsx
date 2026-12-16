@@ -41,7 +41,9 @@ const tally = tv({
 		root: "flex min-w-0 items-center",
 		// The warm brown of DESIGN.md's shadows, as a drop shadow that follows the picture's outline.
 		icon: `${hudPiece} drop-shadow-[0_2px_3px_rgb(60_40_20/0.2)]`,
-		pill: `${hudPill} -ml-6 justify-end pr-4 pl-8 font-display text-xl leading-none font-semibold tabular-nums sm:min-w-28`,
+		// Slimmer than the Level meter's pill, so the count takes no width from the player panel
+		// beside it on a phone (#1176); the coin keeps its size and place.
+		pill: `${hudPill} -ml-6 h-9 justify-end pr-3 pl-7 font-display text-lg leading-none font-semibold tabular-nums`,
 	},
 	variants: { isBumping: { true: { pill: bump }, false: {} } },
 });

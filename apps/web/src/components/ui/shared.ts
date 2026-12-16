@@ -32,10 +32,11 @@ export const overlay =
 /**
  * The HUD's pieces (#907): a raised linen pill pinned to the screen's edge, with a round token or
  * a picture overlapping its left end, like a game piece standing on the board's rim. The Level
- * meter and the coin tally share them.
+ * meter and the coin tally share them. Each sets its own height: the coin meter's pill is slimmer
+ * than the Level meter's (#1176).
  */
 export const hudPill =
-	"flex h-11 min-w-0 items-center rounded-full border border-transparent bg-card text-ink shadow-raised forced-colors:border-[CanvasText]";
+	"flex min-w-0 items-center rounded-full border border-transparent bg-card text-ink shadow-raised forced-colors:border-[CanvasText]";
 
 /** The round piece over the pill's left end: 3 rem, standing a little proud of the pill. */
 export const hudPiece = "relative z-10 -my-1 grid size-12 shrink-0 place-items-center";
