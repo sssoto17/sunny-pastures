@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { decorations, findDecorationReach, nameRoadPiece, type Tile } from "../decorations";
+import {
+	decorations,
+	findDecorationReach,
+	listShownDecorations,
+	nameRoadPiece,
+	type Tile,
+} from "../decorations";
 import { lotDepth, lots } from "../lots";
 import { findWorld } from "../world";
 
@@ -163,6 +169,33 @@ describe("decorations", () => {
 		expect(stone.depth).toBe(8);
 		expect(stone.depth).toBeLessThan(lotDepth(findLot("Chicken pen")));
 		expect(findDecoration("props/stone_1.webp@6,-2.5").depth).toBe(3);
+	});
+
+	describe("the props' drawing order (#1205)", () => {
+		// Every owner bought, so every prop is drawn, in the order the map draws them.
+		const shown = listShownDecorations("props", { bakery: true, cowPen: true });
+
+		it("draws the bench in front of tree_6, though both round to depth 3", () => {
+			const keys = shown.map((each) => each.key);
+			const bench = keys.indexOf("props/wood_bench_1.webp@5,-1.5");
+			const tree = keys.indexOf("props/tree_6.webp@5,-2");
+
+			expect(findDecoration("props/wood_bench_1.webp@5,-1.5").depth).toBe(3);
+			expect(findDecoration("props/tree_6.webp@5,-2").depth).toBe(3);
+			expect(bench).toBeGreaterThan(tree);
+		});
+
+		it("draws the nearer of every two props with the same rounded depth later", () => {
+			// A prop's `y` is `(col + row)` × half a tile's height plus a constant, so it orders the
+			// props by their exact `col + row`.
+			const pairs = shown.flatMap((first, i) =>
+				shown.slice(i + 1).map((later) => [first, later] as const),
+			);
+			const ties = pairs.filter(([first, later]) => first.depth === later.depth);
+
+			expect(ties.length).toBeGreaterThan(0);
+			for (const [first, later] of ties) expect(later.y).toBeGreaterThanOrEqual(first.y);
+		});
 	});
 
 	it("bounds a prop's art by a tile's width × its size above it, and a road by its tile", () => {
