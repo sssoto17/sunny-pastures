@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 import { answerNamePrompt } from "./firstVisit";
 
@@ -6,8 +6,14 @@ import { answerNamePrompt } from "./firstVisit";
 // the map's once it moves 4 px, and letting go opens nothing. The unit tests cover each kind of
 // piece; this spec drags through the real layout and the real React Aria press, as a mouse at
 // desktop width and as a trusted touch at phone width, which only Chromium's DevTools protocol
-// gives (see plant.test.ts). Firefox and WebKit at phone width are left out: they would drag with a
-// mouse, which the desktop projects already do.
+// gives; Firefox and WebKit drag with a mouse at phone width too, as plant.test.ts does.
+
+/** Firefox's phone project without `isMobile`, which Playwright doesn't support there (plant.test.ts). */
+const test = base.extend({
+	isMobile: async ({ isMobile, browserName }, use) => {
+		await use(isMobile && browserName !== "firefox");
+	},
+});
 
 interface Point {
 	readonly x: number;
@@ -59,7 +65,7 @@ test.describe("a drag from a building", () => {
 		hasTouch,
 		browserName,
 	}) => {
-		test.skip(hasTouch && browserName !== "chromium", "Only Chromium gives a trusted touch drag.");
+		const isTouch = hasTouch && browserName === "chromium";
 		await answerNamePrompt(page);
 		await page.goto("/");
 		const barn = page.getByRole("button", { name: "Barn", exact: true });
@@ -67,7 +73,7 @@ test.describe("a drag from a building", () => {
 		const storage = page.getByRole("dialog", { name: "Storage" });
 		const before = await findBarn(page);
 
-		await drag(page, before, hasTouch);
+		await drag(page, before, isTouch);
 		// React Aria clicks for a touch 80 ms after it lifts: past that, nothing has opened.
 		await page.waitForTimeout(300);
 
@@ -78,7 +84,7 @@ test.describe("a drag from a building", () => {
 		await expect(page.locator("[data-dragging]")).toHaveCount(0);
 
 		// A tap on the same building still opens its dialog.
-		if (hasTouch) await page.touchscreen.tap(after.x, after.y);
+		if (isTouch) await page.touchscreen.tap(after.x, after.y);
 		else await page.mouse.click(after.x, after.y);
 		await expect(storage).toBeVisible();
 	});
