@@ -1,6 +1,6 @@
 "use client";
 
-import { currentContent, type Action, type AddOn } from "@sunny-pastures/sim";
+import { currentContent, type Action } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import { isSpriteId, Sprite } from "@/client/sprites";
@@ -12,7 +12,7 @@ import { capitalise, nameGood, phraseRefusal } from "@/components/words";
 import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
 import { FacilityTierSection } from "./tier";
-import { findPanelLine, listRecipeCards } from "./view";
+import { findPanelLine, listAddOns, listRecipeCards } from "./view";
 
 export interface FacilityDialogProps {
 	/** The facility's index, in content order. */
@@ -108,21 +108,15 @@ function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
 				}}
 			/>
 			<FacilityAddOnSection
-				owned={facility.addOns}
-				findReason={(addOn) => {
-					const tried = checkAction(farm, addOnAction(index, addOn));
-					return tried.ok ? null : phraseRefusal(tried.refusal);
-				}}
+				addOns={listAddOns(farm, index, level)}
 				isReconnecting={isReconnecting}
 				onBuy={(addOn) => {
-					handleAct(addOnAction(index, addOn));
+					handleAct({ type: "buyAddOn", facility: index, addOn });
+				}}
+				onSwitch={(addOn, isOn) => {
+					handleAct({ type: "setAddOn", facility: index, addOn, on: isOn });
 				}}
 			/>
 		</>
 	);
-}
-
-/** The `buyAddOn` the add-on section's dry run tries and its "Buy" sends, so the two never differ. */
-function addOnAction(facility: number, addOn: AddOn): Action {
-	return { type: "buyAddOn", facility, addOn };
 }
