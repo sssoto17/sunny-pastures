@@ -66,7 +66,7 @@ export interface Field {
 	readonly added: HarvestCue | null;
 	/** The last plot the silo couldn't take, which shakes. */
 	readonly shake: PlotCue | null;
-	/** What a drag from a crop bubble carries under the pointer (#1158). */
+	/** What the pointer carries: a drag's crop (#1158) or the harvest tool (#1174). */
 	readonly carry: Carry;
 }
 
@@ -100,8 +100,8 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 	const [shake, setShake] = useState<PlotCue | null>(null);
 	const [notice, setNotice] = useState<FieldNotice | null>(null);
 	const [announcement, setAnnouncement] = useState("");
-	const { carry, carried } = useCarry();
 	const farm = useRef<FarmState | null>(null);
+	const { carry, carried } = useCarry(farm, isReconnecting);
 	useFarmListener(
 		useCallback((store: { readonly predicted: FarmState | null }) => {
 			farm.current = store.predicted;

@@ -32,5 +32,6 @@ export { Tally } from "./tally";
 export { TextField } from "./textField";
 export { TileButton } from "./tileButton";
 export { showToast, ToastRegion } from "./toast";
+export { ToolCursor } from "./toolCursor";
 export { Tooltip } from "./tooltip";
 export { Tray } from "./tray";

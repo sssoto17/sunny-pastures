@@ -347,7 +347,8 @@ follows its pill.
   its header. A drag from one of its crop bubbles (#1158) closes it as the press passes 4 px, and
   from then on the crop's picture (a CarriedGood) follows the pointer until the drag ends: centred
   on a mouse, whose cursor is hidden for the drag, and 24 px above a finger, so the finger doesn't
-  cover it. A tap on a bubble shows no picture, and a swipe to harvest carries nothing.
+  cover it. A tap on a bubble shows no picture. A harvest with a mouse shows the shovel (a
+  ToolCursor).
 - **Tooltip (#1091):** a few words on a light card above its trigger, 8 px away: linen, ink text, 12
   px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
   lighter than a popover. Hover (after 400 ms) or keyboard focus opens it; on touch its owner opens
@@ -452,6 +453,16 @@ pointer, so the plots under it still answer the drag, and it is hidden from assi
 the field's live region says what was planted. When the drag stops planting (no coins left, or the
 sim refuses), it fades to half and shakes once; under reduced motion it only fades, and it still
 follows the pointer, since that is direct manipulation, not decoration.
+
+### ToolCursor
+
+A tool in place of a mouse's cursor over something ready (#1174): the shovel over a ripe plot, at a
+CarriedGood's size (40 px) and shadow, centred on the pointer. It pulses with the attention cue
+(`animate-cue`, so it rests under reduced motion, while still following the pointer). From the press
+it holds still and follows a drag across the field, and the release, or a cancelled drag, gives the
+cursor back at once: over a crop still ripe, the shovel returns only after the pointer has left that
+plot. A finger gets none, and neither does a plot that is empty or growing, or any plot while the
+game reconnects. Hidden from assistive tech, since the plot's name says "Harvest the wheat".
 
 ### Meter
 
