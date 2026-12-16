@@ -239,31 +239,31 @@ export interface LotLook {
 	/** The lot's price in coins while it is for sale and can be bought; else null. */
 	readonly price: number | null;
 	/**
-	 * "ready" on a plot whose crop is ready, or null: it is in `name` and is the text of the lot's
-	 * attention cue (#608). A building's or pen's finished goods show in a token instead (#1054).
+	 * True on a plot whose crop is ready: its crop hops, and its name says a press harvests it. It
+	 * carries no label (#1178). A building's or pen's finished goods show in a token (#1054).
 	 */
-	readonly cue: string | null;
+	readonly isRipe: boolean;
 }
 
 /**
  * What a lot shows and is called, from the farm at `now` (ms, the store's clock): the accessible
- * name, the sprite and the attention cue. A ready plot is the one cue (ADR-0010, "attention cues");
- * finished jobs and waiting products are the goods token's (#1054, `goods.ts`).
+ * name, the sprite and whether a plot is ripe. A ripe plot's cue is its picture and its hop (ADR-0010,
+ * "attention cues"); finished jobs and waiting products are the goods token's (#1054, `goods.ts`).
  */
 function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 	if (lot.kind === "plot") return describePlot(lot, farm, now);
 
 	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9).
 	if (lot.kind === "barn" || lot.kind === "orderStall") {
-		return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, cue: null };
+		return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, isRipe: false };
 	}
 
 	// An unbought pen or facility is `null` in the farm, one entry per content item (ADR-0003).
 	const entry = (lot.kind === "pen" ? farm.pens : farm.facilities)[lot.index] ?? null;
 	if (entry === null) return forSale(lot);
 
-	// Its finished goods wait in a token over it, not in its name or a cue (#1054).
-	return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, cue: null };
+	// Its finished goods wait in a token over it, not in its name (#1054).
+	return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, isRipe: false };
 }
 
 /**
@@ -274,7 +274,7 @@ function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
 export function selectLotLook(lot: Lot): (store: FarmStore) => LotLook {
 	return ({ predicted, now }) =>
 		predicted === null
-			? { name: lot.label, sprite: null, isForSale: false, price: null, cue: null }
+			? { name: lot.label, sprite: null, isForSale: false, price: null, isRipe: false }
 			: describeLot(lot, predicted, now);
 }
 
@@ -282,7 +282,7 @@ export function selectLotLook(lot: Lot): (store: FarmStore) => LotLook {
 function forSale(lot: Lot): LotLook {
 	const price = findOffer(lot)?.price ?? null;
 	const name = `${lot.label}: for sale${price === null ? "" : `, ${String(price)} coins`}`;
-	return { name, sprite: null, isForSale: true, price, cue: null };
+	return { name, sprite: null, isForSale: true, price, isRipe: false };
 }
 
 function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
@@ -291,12 +291,12 @@ function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
 
 	const sprite = findPlotSprite(plot, now, currentContent);
 	const look = { sprite, isForSale: false, price: null };
-	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, cue: null };
+	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, isRipe: false };
 
 	const crop = nameGood(plot.crop, 2);
 	// A ripe plot's tap harvests it, so its name says what a press does (#1091).
 	if (plot.status === "ready") {
-		return { ...look, name: `Harvest the ${crop} on ${lot.label.toLowerCase()}`, cue: "ready" };
+		return { ...look, name: `Harvest the ${crop} on ${lot.label.toLowerCase()}`, isRipe: true };
 	}
-	return { ...look, name: `${lot.label}: ${crop}, ${plot.status}`, cue: null };
+	return { ...look, name: `${lot.label}: ${crop}, ${plot.status}`, isRipe: false };
 }
