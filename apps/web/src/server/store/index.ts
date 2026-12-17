@@ -284,7 +284,7 @@ export function createMetricsStore(db: Db): MetricsStore {
 	};
 }
 
-// PROFILES (MUST-08.1; #872)
+// PROFILES (MUST-09.5; #872)
 
 /**
  * The player's display name, beside the farm rather than in it: a name isn't farm history, so it

@@ -37,7 +37,7 @@ export interface Connection {
 	readonly store: GameStore;
 	/** The metrics' writes (MUST-19), or null while `METRICS_ENABLED` is off (#966). */
 	readonly metrics: MetricsStore | null;
-	/** The players' display names (MUST-08.1; #872). */
+	/** The players' display names (MUST-09.5; #872). */
 	readonly profiles: ProfileStore;
 }
 
@@ -50,7 +50,7 @@ export interface FarmRoutes {
 	 * per-farm rate limit (T7).
 	 */
 	postAction(request: Request): Promise<Response>;
-	/** `PUT /api/player`: sets the player's display name; 200 `{ player }` (MUST-08.1; #872). */
+	/** `PUT /api/player`: sets the player's display name; 200 `{ player }` (MUST-09.5; #872). */
 	putPlayer(request: Request): Promise<Response>;
 }
 
@@ -116,7 +116,7 @@ export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 				const checked = await readNameRequest(request);
 				if (!checked.ok) return { ok: false, problem: checked.problem };
 
-				// Names aren't unique (MUST-08.1), so a write has nothing to refuse past the checks.
+				// Names aren't unique (MUST-09.5), so a write has nothing to refuse past the checks.
 				await profiles.writeName(player.playerId, checked.value.name);
 				return { ok: true, body: { player: { name: checked.value.name } } };
 			}),

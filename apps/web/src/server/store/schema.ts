@@ -82,7 +82,7 @@ export const snapshots = game
 	.enableRLS();
 
 /**
- * The player's profile (MUST-08.1; #872): the display name they picked on first play, not unique,
+ * The player's profile (MUST-09.5; #872): the display name they picked on first play, not unique,
  * and editable. A row only once a name is set, so a player with none reads as `null`. Not farm
  * history: game_api may update it, unlike the log (ADR-0001 doesn't apply). The check is the same
  * rule `http/` applies, so a write that skips it still can't store a blank or oversized name.

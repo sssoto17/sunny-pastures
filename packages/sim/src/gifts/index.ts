@@ -1,9 +1,9 @@
-// Gifts, the farm's side (MUST-08.3, 08.4): sending takes a gift's goods out of storage and claiming
+// Gifts, the farm's side (SHOULD-09.2, 09.3): sending takes a gift's goods out of storage and claiming
 // puts them in. The recipient and the inbox are the API's (ADR-0001, "Gifts use one inbox table"),
 // which fills a claim's goods from the inbox; the sim does no I/O and reads no other farm.
 // Pattern: a Command per action over the shared storage rules (put, take), as harvesting and jobs
 // use them. Rejected: a gift id or recipient in the action, which only the API reads (#874), and
-// a coins field, which MUST-08.3 rules out by type.
+// a coins field, which SHOULD-09.2 rules out by type.
 import type { Content, GoodCount } from "../content/index.js";
 import { refuse } from "../state/index.js";
 import type { Attempt, FarmState } from "../state/index.js";
@@ -11,13 +11,13 @@ import { put, take } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
 /**
- * The gift actions. A gift holds goods only, never coins or clovers (MUST-08.3): each good is one
+ * The gift actions. A gift holds goods only, never coins or clovers (SHOULD-09.2): each good is one
  * the content stores, each amount a whole number above 0, and a gift holds at least one.
  */
 export type GiftAction =
 	/** Takes the goods from storage as the gift leaves; refused if the farm doesn't hold them all. */
 	| { readonly type: "sendGift"; readonly goods: readonly GoodCount[] }
-	/** Puts a claimed gift's goods in storage; refused if they don't all fit (MUST-08.4). */
+	/** Puts a claimed gift's goods in storage; refused if they don't all fit (SHOULD-09.3). */
 	| { readonly type: "claimGift"; readonly goods: readonly GoodCount[] };
 
 /** The gift rules for one content, prepared once in createSim. */
@@ -38,7 +38,7 @@ export function prepareGiftRules(content: Content, storage: StorageRules): GiftR
 	return { goods, storage };
 }
 
-/** Sends a gift: its goods leave the farm, in list order (MUST-08.3). */
+/** Sends a gift: its goods leave the farm, in list order (SHOULD-09.2). */
 export function sendGift(farm: FarmState, goods: unknown, rules: GiftRules): Attempt {
 	const fault = findFault(goods, rules);
 	if (fault !== null) return refuse(fault, { kind: "unknown" });
@@ -46,7 +46,7 @@ export function sendGift(farm: FarmState, goods: unknown, rules: GiftRules): Att
 	return take(farm, goods as readonly GoodCount[], "The gift", rules.storage);
 }
 
-/** Claims a gift: every good goes into its store, or none does (MUST-08.4). */
+/** Claims a gift: every good goes into its store, or none does (SHOULD-09.3). */
 export function claimGift(farm: FarmState, goods: unknown, rules: GiftRules): Attempt {
 	const fault = findFault(goods, rules);
 	if (fault !== null) return refuse(fault, { kind: "unknown" });

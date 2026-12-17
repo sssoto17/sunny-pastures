@@ -7,8 +7,8 @@ starting point for the report's requirements chapter and for planning M2–M4.
 Status: **ready for review**. The few points still open are marked _Open_ and listed under
 [Open questions](#open-questions). The grill behind it is on issue #2.
 
-Last changed: 2026-12-13 (the away summary is dropped: the farm shows what changed, MUST-07.3,
-MUST-18 and SHOULD-07 to WONT-08, #1053).
+Last changed: 2026-12-17 (M6 refocus, #1218: SHOULD-04 to MUST-20, gifting from MUST-08 to SHOULD-09
+with MUST-11.4, 13.4 and 13.5, SHOULD-01 to COULD-10; the display name stays a Must as MUST-09.5).
 
 ## Objective
 
@@ -182,7 +182,7 @@ Upgrades for fields, facilities, pens and storage, and the first automation.
 If M2 planning shows the Musts don't fit by the hand-in, cut in this order, from the top, without
 another grill:
 
-1. Removing a friend (MUST-08): adding a friend by invite stays.
+1. Removing a friend (SHOULD-09.1, was MUST-08.2): adding a friend by invite stays.
 2. Silo and barn capacity upgrades (MUST-06): the fixed capacities stay.
 3. Tiers 2–3 bring recipes only (MUST-06): no shorter job times and no extra queue slots.
 
@@ -200,18 +200,14 @@ The farm keeps producing while the player is away.
 
 ### MUST-08 Gifting
 
-Send goods to a friend.
+Moved to [SHOULD-09](#should-09-gifting) (admin, 17 Dec 2026, #1218). The display name, MUST-08.1,
+stays a Must as MUST-09.5. The IDs stay so earlier references still resolve.
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-08.1 | On first play, a player picks a display name. Display names don't have to be unique. | `ui` |
-| MUST-08.2 | A player adds a **friend** by sharing an invite link, or its code as a fallback. The other player accepts, and from then on the two are friends both ways. Either side can remove the friendship. There is no player search. | `accept` |
-| MUST-08.3 | A **gift** can go only to a friend and holds only goods: never coins, never clovers. The goods leave the sender's farm when it is sent. Sending is refused if the sender doesn't hold them. | `unit`, `accept`, `attack` (T9) |
-| MUST-08.4 | The goods reach the recipient only when the recipient **claims** the gift. A claim is refused if storage can't hold the goods, and the gift stays in the inbox. | `accept` |
-| MUST-08.5 | Only the recipient can claim a gift, and only once. | `attack` (T6) |
-| MUST-08.6 | A sender can send at most N gifts per server day, and a recipient's inbox holds at most M unclaimed gifts. Both numbers are per content. Sending is refused at either limit. Gifts don't expire. | `accept`, `attack` (T9) |
-| MUST-08.7 | A player can see their gift history: what they sent, what they received and what has been claimed. It is read from the gift inbox, so it doesn't need farm history. | `accept` |
+| MUST-08.1 | Moved to MUST-09.5. | — |
+| MUST-08.2 to MUST-08.7 | Moved to SHOULD-09.1 to SHOULD-09.6, in the same order. | — |
 
 ### MUST-09 Play without a sign-up form
 
@@ -222,8 +218,20 @@ Supabase anonymous sign-in.
 | --- | --- | --- |
 | MUST-09.1 | A first visit creates an anonymous user and a new farm without asking for anything but a display name. | `accept`, `ui` |
 | MUST-09.2 | Returning in the same browser opens the same farm. | `ui` |
-| MUST-09.3 | The UI tells the player that the farm lives in this browser until they link an email (SHOULD-04). | `ui`, `review` |
-| MUST-09.4 | Every game request is authenticated, and no request can read or change a farm other than the caller's. A visit (SHOULD-01) reads, and never writes. | `attack` (T5) |
+| MUST-09.3 | The UI tells the player that the farm lives in this browser until they link an email (MUST-20). | `ui`, `review` |
+| MUST-09.4 | Every game request is authenticated, and no request can read or change a farm other than the caller's. A visit (COULD-10) reads, and never writes. | `attack` (T5) |
+| MUST-09.5 | On first play, a player picks a display name. Display names don't have to be unique. _Was MUST-08.1 (#1218)._ | `ui` |
+
+### MUST-20 Keep the farm across browsers
+
+Link an email to an anonymous player (was SHOULD-04; admin, 17 Dec 2026, #1218). A farm the player
+keeps is what a cheater would want to raise, so it makes the cheat resistance count. _Criteria to be
+refined_: the full criteria come from the design issue for account linking.
+
+<!-- prettier-ignore -->
+| # | Criterion | Verified by |
+| --- | --- | --- |
+| MUST-20.1 | An anonymous player can link an email. Signing in with it in another browser opens the same farm. | _to be refined_ |
 
 ## Must have: system qualities
 
@@ -251,7 +259,7 @@ Server time and server-side validation of every action.
 | MUST-11.1 | The server stamps every action with **server time**. A request carries no time and no result. If a request includes them anyway, they are ignored or the request is rejected. | `attack` (T1, T2) |
 | MUST-11.2 | The server runs every action through the simulation. A refused action gets a 422 with a reason, and it uses no sequence number and leaves the farm unchanged. | `accept` |
 | MUST-11.3 | An action's time is `max(server time, the farm's last action time)`, so a farm's time never runs backwards across server instances. | `unit`, `attack` (T1) |
-| MUST-11.4 | A claim's goods come from the gift inbox on the server, never from the client. | `attack` (T2, T6) |
+| MUST-11.4 | Moved to SHOULD-09.7 (#1218). | — |
 | MUST-11.5 | Reads never write: loading or visiting a farm stores nothing. | `accept` |
 
 ### MUST-12 Prediction and reconciliation
@@ -282,8 +290,8 @@ the response-time limits in MUST-13.8 to 13.10.
 | MUST-13.1 | Every accepted action gets the farm's next sequence number, with no gaps. | `accept` |
 | MUST-13.2 | Resending an idempotency key returns the first answer unchanged, even when the action would now be refused. | `accept`, `attack` (T3) |
 | MUST-13.3 | Concurrent actions on one farm never lose an update. A conflict is retried (at most 3 times). After that the request fails with a 503 and nothing is committed. | `accept`, `attack` (T4) |
-| MUST-13.4 | Sending a gift, and claiming one, is written in the same transaction as the farm. No gift is lost or claimed twice, even across a crash. | `accept`, `attack` (T4, T6) |
-| MUST-13.5 | The spike's concurrency check runs against the real store: 1,000 gift-and-harvest pairs fired at one farm at the same moment, with no lost update. | `accept` |
+| MUST-13.4 | Moved to SHOULD-09.8 (#1218). MUST-13 is proven by 13.1 to 13.3. | — |
+| MUST-13.5 | Moved to SHOULD-09.9 (#1218). | — |
 | MUST-13.6 | Logs written under an earlier rules or content version still load after a release, including a release that only tunes content numbers. Each farm rebuilds to the same farm it had before the release. CI replays a set of recorded logs under the new version. How: every log row and snapshot records its rules version, and the rules-version check replays them (decided in #31, [ADR-0006](../adr/0006-rules-versions-and-replay.md)). | `ci` |
 | MUST-13.7 | Every query in a commit runs inside its transaction. A saturating stress run shows 0 `UNSAFE_TRANSACTION` errors and 0 lost updates (#28). | `accept`, `metric` |
 | MUST-13.8 | **Action latency at 200 players**: p95 < 28 ms for `POST /api/farm/actions`, as Locust measures it. This client time decides pass or fail. It bounds the whole response, `Server-Timing` `total` plus whatever runs outside it. The server's `total` p95 must also be < 28 ms, and the run reports its `load`, `sim` and `commit` p50 and p95 beside it, so a miss names its phase. | `metric` |
@@ -340,17 +348,17 @@ to MUST-16.5.
 | T2 | Client sends a result or a quantity | Rejected (400): the request may carry no result or quantity. The server computes every outcome. | A08 Software or Data Integrity Failures |
 | T3 | Replayed or duplicated request | The first answer comes back. Nothing applies twice. | A08 Software or Data Integrity Failures |
 | T4 | Concurrent requests racing on one farm | No lost update, no double spend | A06 Insecure Design |
-| T5 | Acting on or reading another player's farm | The caller's own farm comes from their sign-in and can't be named: a request that names another farm is refused (400), and nothing is read or changed. A later route that reads another farm (a visit, SHOULD-01) has its own friend check ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 3). | A01 Broken Access Control |
-| T6 | Claiming someone else's gift, or one gift twice | Refused | A01 Broken Access Control |
+| T5 | Acting on or reading another player's farm | The caller's own farm comes from their sign-in and can't be named: a request that names another farm is refused (400), and nothing is read or changed. A later route that reads another farm (a visit, COULD-10) has its own friend check ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 3). | A01 Broken Access Control |
+| T6 | Claiming someone else's gift, or one gift twice (SHOULD-09's) | Refused | A01 Broken Access Control |
 | T7 | Action spam | Over the per-farm rate limit → 429. Nothing committed. | A06 Insecure Design |
 | T8 | Malformed or oversized input | 400/413/415/422, no 500, no partial write | A05 Injection, A10 Mishandling of Exceptional Conditions |
-| T9 | Alt accounts funnelling goods by gifts | Capped by friends-only gifting, goods-only gifts and the daily limit | A06 Insecure Design |
+| T9 | Alt accounts funnelling goods by gifts (SHOULD-09's) | Capped by friends-only gifting, goods-only gifts and the daily limit | A06 Insecure Design |
 | T10 | Editing a log or snapshot row directly in the database | The audit flags the farm | A08 Software or Data Integrity Failures |
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-16.1 | T1–T10 each have a passing attack test, and the table above is the report's threat model. | `attack` |
+| MUST-16.1 | T1–T10 each have a passing attack test, and the table above is the report's threat model. T6 and T9 belong to SHOULD-09: their tests come with gifting, and while gifting isn't built there is nothing for them to attack. | `attack` |
 | MUST-16.2 | **Audit route**: it rebuilds a farm at a time `t` from its log (`stateAt`) and checks it against the invariants in MUST-14. It refuses a `t` later than server time. | `accept` |
 | MUST-16.3 | **Log against snapshots**: replaying a farm's log from its first action gives the same state hash as every snapshot stored for it. A farm where they differ is flagged. Each snapshot is compared under the rules and content it was written with (#31), so a content tuning doesn't flag every farm. | `accept`, `attack` (T10) |
 | MUST-16.4 | Editing a log row or a snapshot row directly in the database makes the audit flag that farm (T10). | `attack` (T10) |
@@ -422,14 +430,35 @@ These are Musts that apply to every requirement above (settled in #34). They kee
 <!-- prettier-ignore -->
 | ID | Criterion |
 | --- | --- |
-| SHOULD-01 | A player can view a friend's farm, read-only, as it is at server time. Viewing never writes, and only friends can visit (T5). |
+| SHOULD-01 | Moved to COULD-10 (#1218): visits need friends, which are now a Should. |
 | SHOULD-02 | Every Must crop, animal, good and facility has an asset instead of a placeholder. Every asset that ships is listed in `CREDITS.md` with its author, link and licence. No generative-AI art is used. |
 | SHOULD-03 | Locust runs against the **deployed** stack at 200 players and keeps p95 within BASE-04. The results are analysed in `tools/analysis`. |
-| SHOULD-04 | An anonymous player can link an email. Signing in with it in another browser opens the same farm. |
+| SHOULD-04 | Moved to MUST-20 (#1218): keeping the farm across browsers is now a Must. |
 | SHOULD-05 | **Farmhands** on crops and animals:<br>• On crop duty, a farmhand harvests and replants (paying the seed price).<br>• On animal duty, a farmhand carries feed from the barn to the troughs and collects products from the pens into the barn.<br>• The player gives each farmhand a duty. It works by a fixed priority with fixed tie-breaks (lowest plot first), inside the simulation and with no randomness.<br>• Speed upgrades shorten a farmhand's working time. The **Foreman** upgrade lets farmhands choose their duty by a fixed priority across the farm.<br>• Farmhands are expensive and unlock late. Each further farmhand unlocks at a higher Level. |
 | SHOULD-06 | **Clovers**: a few at every level-up, plus a small seeded chance on each delivered order. A player spends them to skip an order-board refill delay or to finish a job or crop now. They are never sold and never gifted. |
 | SHOULD-07 | Moved to WONT-08 (admin, 13 Dec 2026, #1053): the game shows no away summary. The ID stays so earlier references still resolve. |
 | SHOULD-08 | Facility **tiers 4–5** (shorter job times and more queue slots only), and the **Collector** add-on for pens, which moves products from a pen into the barn as soon as they're done, if they fit. |
+| SHOULD-09 | **Gifting**: send goods to a friend. Its criteria are below. |
+
+### SHOULD-09 Gifting
+
+Send goods to a friend (was MUST-08; admin, 17 Dec 2026, #1218). While a farm lives in one browser,
+friends and gifts add little, and with throwaway anonymous accounts a gift is itself a way to funnel
+goods (T9). The criteria that exist only for gifts moved here with it. Threats T6 and T9 stay in
+MUST-16's table, marked as SHOULD-09's.
+
+<!-- prettier-ignore -->
+| # | Criterion | Verified by |
+| --- | --- | --- |
+| SHOULD-09.1 | A player adds a **friend** by sharing an invite link, or its code as a fallback. The other player accepts, and from then on the two are friends both ways. Either side can remove the friendship. There is no player search. _Was MUST-08.2._ | `accept` |
+| SHOULD-09.2 | A **gift** can go only to a friend and holds only goods: never coins, never clovers. The goods leave the sender's farm when it is sent. Sending is refused if the sender doesn't hold them. _Was MUST-08.3._ | `unit`, `accept`, `attack` (T9) |
+| SHOULD-09.3 | The goods reach the recipient only when the recipient **claims** the gift. A claim is refused if storage can't hold the goods, and the gift stays in the inbox. _Was MUST-08.4._ | `accept` |
+| SHOULD-09.4 | Only the recipient can claim a gift, and only once. _Was MUST-08.5._ | `attack` (T6) |
+| SHOULD-09.5 | A sender can send at most N gifts per server day, and a recipient's inbox holds at most M unclaimed gifts. Both numbers are per content. Sending is refused at either limit. Gifts don't expire. _Was MUST-08.6._ | `accept`, `attack` (T9) |
+| SHOULD-09.6 | A player can see their gift history: what they sent, what they received and what has been claimed. It is read from the gift inbox, so it doesn't need farm history. _Was MUST-08.7._ | `accept` |
+| SHOULD-09.7 | A claim's goods come from the gift inbox on the server, never from the client. _Was MUST-11.4._ | `attack` (T2, T6) |
+| SHOULD-09.8 | Sending a gift, and claiming one, is written in the same transaction as the farm. No gift is lost or claimed twice, even across a crash. _Was MUST-13.4._ | `accept`, `attack` (T4, T6) |
+| SHOULD-09.9 | The spike's concurrency check runs against the real store: 1,000 gift-and-harvest pairs fired at one farm at the same moment, with no lost update. _Was MUST-13.5._ | `accept` |
 
 ## Could have
 
@@ -445,6 +474,7 @@ These are Musts that apply to every requirement above (settled in #34). They kee
 | COULD-07 | Farmhands deliver orders, earning XP and coins and making room in storage while the player is away. |
 | COULD-08 | **Production line** add-on: a facility repeats a sequence of recipes the player defines. It replaces Loop on that facility. |
 | COULD-09 | **Farm activity history**: the player sees a timeline of their past actions, read from the log ("Tue 14:02, delivered order: 4 bread"). |
+| COULD-10 | A player can view a friend's farm (SHOULD-09.1), read-only, as it is at server time. Viewing never writes, and only friends can visit (T5). _Was SHOULD-01 (#1218)._ |
 
 ## Won't have (this time)
 
@@ -473,7 +503,7 @@ The grill checked three more and kept them independent of the log:
 
 - what changed since the last action (MUST-07.3), which the farm map shows from the stored farm
   advanced to now, with no summary (#1053);
-- the gift history (MUST-08.7), which comes from the gift inbox;
+- the gift history (SHOULD-09.6, was MUST-08.7), which comes from the gift inbox;
 - the unlock curves (MUST-19.3), which come from a metrics table.
 
 ## Open questions

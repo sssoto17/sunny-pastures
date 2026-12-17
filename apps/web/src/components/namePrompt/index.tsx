@@ -6,7 +6,7 @@ import { useFarm } from "@/client/store/context";
 import { Button, Dialog, Reason, TextField } from "@/components/ui";
 
 /**
- * The first visit's one question (MUST-08.1, MUST-09.1; #872): the player's display name, before
+ * The first visit's one question (MUST-09.5, MUST-09.1; #872): the player's display name, before
  * the farm opens. One field and one button in a Dialog that can't be dismissed, since the game
  * waits on the answer. The server trims the name and decides whether it is fine (1 to 24
  * characters, counted as code points, which an input's UTF-16 `maxLength` can't do); the field only

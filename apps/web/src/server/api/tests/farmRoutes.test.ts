@@ -408,7 +408,7 @@ function setUp(options: SetUpOptions = {}): {
 }
 
 describe("PUT /api/player (putPlayer)", () => {
-	it("sets the player's display name, trimmed, and answers it back (MUST-08.1)", async () => {
+	it("sets the player's display name, trimmed, and answers it back (MUST-09.5)", async () => {
 		const { routes, playerId, profiles } = setUp();
 
 		const response = await routes.putPlayer(buildPutRequest({ name: "  Clover  Hill " }));

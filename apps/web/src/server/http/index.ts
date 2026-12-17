@@ -81,7 +81,7 @@ export async function readActionRequest(request: Request): Promise<Checked<Actio
 	};
 }
 
-/** The display name to set, read from `PUT /api/player` (MUST-08.1; #872). */
+/** The display name to set, read from `PUT /api/player` (MUST-09.5; #872). */
 export interface NameRequest {
 	/** Trimmed, each run of white space one space, 1 to 24 characters (code points). */
 	readonly name: string;

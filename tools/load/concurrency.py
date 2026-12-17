@@ -1,6 +1,6 @@
 """M3's stand-in for MUST-13.5 (#388; ADR-0007, "Load and concurrency"): two harvests on one farm
 at the same moment, once per pair farm in the plan (1,000 by default), ported from the spike's
-gift-and-harvest script. The gift version is MUST-13.5 itself, in M6.
+gift-and-harvest script. The gift version is SHOULD-09.9 (was MUST-13.5), with gifting.
 
     uv run --locked python concurrency.py <work dir> <base url> <out dir>
 

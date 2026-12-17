@@ -34,7 +34,7 @@ function setup(name: string | null, named: (name: string) => Promise<NameResult>
 const kept = (name: string): Promise<NameResult> =>
 	Promise.resolve({ ok: true, name: name.trim() });
 
-describe("the name prompt (MUST-08.1, MUST-09.1, MUST-09.2; #872)", () => {
+describe("the name prompt (MUST-09.5, MUST-09.1, MUST-09.2; #872)", () => {
 	afterEach(() => {
 		// The level-up dialog reads the Level last shown from the browser.
 		localStorage.clear();

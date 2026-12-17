@@ -57,12 +57,13 @@ stack; the first page is M4's.
   error shapes.
 - **The threat model** is the spec's T1–T10 table in MUST-16 (MUST-16.1). There is no separate
   document.
-- **Later:** the display name (MUST-08.1), the unlock-curve metrics table (MUST-19.3) and
+- **Later:** the display name (MUST-09.5), the unlock-curve metrics table (MUST-19.3) and
   reconciliation telemetry (MUST-19.2) (M4); the
   [Rules-version registry and the rules-version check](https://github.com/sssoto17/sunny-pastures/issues/154)
-  (M4, before the first persistent deploy); gifts, the inbox and friends (MUST-08, MUST-11.4,
-  MUST-13.4, MUST-13.5), the audit route and the admin role (MUST-16.2–16.5), the T7 rate limit and
-  the attack tests T6, T7, T9 and T10 (M6); the OWASP 2025 mapping check (M8).
+  (M4, before the first persistent deploy); gifts, the inbox and friends (SHOULD-09, which took
+  MUST-08, MUST-11.4, MUST-13.4 and MUST-13.5 to the Shoulds in #1218), the audit route and the
+  admin role (MUST-16.2–16.5), the T7 rate limit and the attack tests T6, T7, T9 and T10 (M6); the
+  OWASP 2025 mapping check (M8).
 
 **Rejected:** a stub identity for M3 (throwaway work that leaves T5 unproven until M4); a minimal
 page that sends an action (the prediction UI is M4's, and a page now would be rebuilt); a separate
@@ -189,7 +190,7 @@ tests assume on every 500).
 | --- | --- |
 | `GET /api/farm` | Reads the caller's own farm. Never writes (MUST-11.5). |
 | `POST /api/farm/actions` | Runs one action on the caller's own farm (ADR-0001's loop). |
-| `PUT /api/player` | Sets the caller's own display name, `{ name }` → 200 `{ player: { name } }` (MUST-08.1; #872). The 415 → 413 → 400 checks, then exactly `{ name }`: 1 to 24 characters once trimmed, no control or bidi override character, else 400. No `Idempotency-Key`: setting a name twice is the same as once. |
+| `PUT /api/player` | Sets the caller's own display name, `{ name }` → 200 `{ player: { name } }` (MUST-09.5; #872). The 415 → 413 → 400 checks, then exactly `{ name }`: 1 to 24 characters once trimmed, no control or bidi override character, else 400. No `Idempotency-Key`: setting a name twice is the same as once. |
 
 No farm id travels in the path, the query or the body: the farm is the verified token's `sub`. A
 player has one farm, and the farm's id is the player's id. Another player's farm can't be named, so
@@ -710,7 +711,7 @@ underneath them but don't count as the evidence.
 | T7 | 11 accepted-in-a-row actions on one farm within a second (#871): 5 harvests and 5 replants of ripe wheat, then a 6th harvest | the 11th gets 429 with `Retry-After: 1`; the farm reads as the 10th left it; the same key commits a second later |
 | T8 | bad JSON, extra keys, a 5 KiB body, a wrong content type, a chunked oversize body | 400, 413 or 415, never 500, no write |
 
-T7 came with #871; T6, T9 and T10 come with M6.
+T7 came with #871; T10 comes with M6, and T6 and T9 with gifting (SHOULD-09, #1218).
 
 ### Load and concurrency
 
@@ -731,7 +732,7 @@ Actions minutes are tight.
   the run.
 - **M3's stand-in for MUST-13.5:** the spike's concurrency script with 1,000 harvest-and-harvest
   pairs at one farm, and no lost update (seqs rebuilt from the log). The gift-and-harvest version is
-  still MUST-13.5 itself, in M6.
+  SHOULD-09.9 (was MUST-13.5), with gifting.
 - Results go in `docs/load/m3/`. They feed
   [Spec: response-time criteria for M3 from the load matrix](https://github.com/sssoto17/sunny-pastures/issues/33)
   and close the stress criterion of
