@@ -77,7 +77,7 @@ const tier = fc.oneof(
 /**
  * A gift's goods (#865): mostly a good or two the farms store, in small amounts; sometimes no goods,
  * coins or a good not in content, an amount of 0 or below, or more than a store holds, so claims are
- * refused for room (MUST-08.3, 08.4).
+ * refused for room (SHOULD-09.2, 09.3).
  */
 const giftGoods = fc.array(
 	fc.record({

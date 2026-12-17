@@ -8,7 +8,8 @@ Each item has a stable ID so requirements, issues and the report can refer to it
 requirement specification (acceptance criteria per item) comes out of the requirements grill and
 lands in `spec.md` next to this file; this file only ranks the scope.
 
-Last changed: 2026-12-13 (SHOULD-07, the away summary, moves to WONT-08, #1053).
+Last changed: 2026-12-17 (M6 refocus, #1218: SHOULD-04 to MUST-20, MUST-08 to SHOULD-09, SHOULD-01
+to COULD-10).
 
 ## Must have
 
@@ -26,8 +27,9 @@ The game is not a valid answer to the research question without these.
 | MUST-05 | Economy and progression: coins, XP and levels that unlock content                       |
 | MUST-06 | Upgrades for fields, facility tiers 1–3, animal pens, silo and barn; Loop and Collector add-ons for facilities |
 | MUST-07 | Offline progress: the farm keeps producing while the player is away                     |
-| MUST-08 | Gifting: send goods to a friend (friend list, invite link)                              |
+| MUST-08 | Moved to SHOULD-09 (#1218): gifting waits until a player keeps their farm across browsers |
 | MUST-09 | Play without a sign-up form (Supabase anonymous sign-in)                               |
+| MUST-20 | Link an email to an anonymous player, to keep the farm across browsers (was SHOULD-04) |
 
 **System qualities**
 
@@ -70,7 +72,7 @@ and the checks that enforce them are in [`CONSTRAINTS.md`](../../CONSTRAINTS.md)
 If M2 planning shows the Musts don't fit by the hand-in, cut in this order, from the top, without
 another grill. The baseline qualities are never cut:
 
-1. Removing a friend (MUST-08): adding a friend by invite stays.
+1. Removing a friend (SHOULD-09, was MUST-08): adding a friend by invite stays.
 2. Silo and barn capacity upgrades (MUST-06): the fixed capacities stay.
 3. Tiers 2–3 bring recipes only (MUST-06): no shorter job times and no extra queue slots.
 
@@ -81,14 +83,15 @@ Clearly valuable; dropped only if the Musts are at risk.
 <!-- prettier-ignore -->
 | ID        | Item                                                                                 |
 | --------- | ------------------------------------------------------------------------------------ |
-| SHOULD-01 | Read-only visits to another player's farm                                            |
+| SHOULD-01 | Moved to COULD-10 (#1218): visits need friends, which are now a Should              |
 | SHOULD-02 | Free game assets instead of placeholder UI, with licences tracked in `CREDITS.md`    |
 | SHOULD-03 | Load tests with Locust, analysed in `tools/analysis`                                 |
-| SHOULD-04 | Link an email to an anonymous player, to keep the farm across browsers               |
+| SHOULD-04 | Moved to MUST-20 (#1218): a farm a player keeps makes the cheat resistance count     |
 | SHOULD-05 | Farmhands on crops and animals (feed and collect), with speed upgrades and the Foreman |
 | SHOULD-06 | Clovers: a rare currency earned in play, spent to skip waits                         |
 | SHOULD-07 | Moved to WONT-08 (#1053)                                                             |
 | SHOULD-08 | Facility tiers 4–5, and the Collector add-on for pens                                |
+| SHOULD-09 | Gifting: send goods to a friend (friend list, invite link) (was MUST-08)             |
 
 ## Could have
 
@@ -107,6 +110,7 @@ question.
 | COULD-07 | Farmhands deliver orders while the player is away                                          |
 | COULD-08 | Production line add-on: a facility repeats a player-defined sequence of recipes            |
 | COULD-09 | Farm activity history: a timeline of the player's past actions                             |
+| COULD-10 | Read-only visits to a friend's farm (was SHOULD-01)                                        |
 
 ## Won't have (this time)
 

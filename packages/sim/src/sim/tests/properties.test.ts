@@ -1020,7 +1020,7 @@ describe.each([
 						});
 					} else if (action.type === "sendGift" || action.type === "claimGift") {
 						// A gift moves exactly its goods, out as it is sent and in as it is claimed, and
-						// nothing else: no coins, no XP (MUST-08.3, 08.4, #865).
+						// nothing else: no coins, no XP (SHOULD-09.2, 09.3, #865).
 						const [silo, barn] = moveGoods(
 							before,
 							action.goods,

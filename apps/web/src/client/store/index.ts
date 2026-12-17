@@ -61,7 +61,7 @@ export interface FarmStore {
 	 */
 	readonly isReconnecting: boolean;
 	/**
-	 * The player's display name (MUST-08.1), read with the farm: null until it loads and on a first
+	 * The player's display name (MUST-09.5), read with the farm: null until it loads and on a first
 	 * visit, until the player picks one (MUST-09.1; #872).
 	 */
 	readonly name: string | null;

@@ -36,7 +36,7 @@ describe("createProfileStore", () => {
 		await admin`delete from auth.users where id = ${playerId}`;
 	});
 
-	it("lets two players share a name (MUST-08.1)", async () => {
+	it("lets two players share a name (MUST-09.5)", async () => {
 		const [first, second] = await Promise.all([createPlayer(), createPlayer()]);
 
 		await profiles.writeName(first, "Sam");

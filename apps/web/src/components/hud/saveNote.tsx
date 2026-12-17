@@ -30,7 +30,7 @@ const title = "Where your farm is saved";
 
 /**
  * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): the farm belongs
- * to the browser's anonymous user until email linking (SHOULD-04) exists, so the note names only
+ * to the browser's anonymous user until email linking (MUST-20) exists, so the note names only
  * what is true now. It opens itself on the first visit, then lives behind ⓘ at every size. It
  * stands beside the HUD's bottom pieces: left of the rail, top aligned, on a phone, and over the row
  * elsewhere. Pattern: a disclosure (the button, then the note it shows, next in the tab order);

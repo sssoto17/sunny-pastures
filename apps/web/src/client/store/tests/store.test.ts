@@ -159,7 +159,7 @@ describe("load", () => {
 	});
 });
 
-describe("the display name (MUST-08.1, MUST-09.1; #872)", () => {
+describe("the display name (MUST-09.5, MUST-09.1; #872)", () => {
 	it("holds no name until the farm loads, then the name the server answered", async () => {
 		expect(state().name).toBeNull();
 

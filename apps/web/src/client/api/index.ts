@@ -44,7 +44,7 @@ export interface ApiDeps {
 export interface Api {
 	loadFarm(): Promise<LoadResult>;
 	sendAction(request: ActionRequest): Promise<ActionResult>;
-	/** Sets the player's display name with `PUT /api/player` (MUST-08.1). */
+	/** Sets the player's display name with `PUT /api/player` (MUST-09.5). */
 	setName(name: string): Promise<NameResult>;
 }
 
