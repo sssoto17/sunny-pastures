@@ -22,9 +22,13 @@ async function renderSlip(index: number, handlers: Partial<BoardSlipProps> = {})
 	renderWithStore(
 		<BoardSlip
 			slip={slip}
+			isAsking={false}
+			discardWait={300_000}
 			isReconnecting={false}
 			onDeliver={handlers.onDeliver ?? vi.fn()}
 			onAsk={handlers.onAsk ?? vi.fn()}
+			onDiscard={vi.fn()}
+			onKeep={vi.fn()}
 		/>,
 		store,
 	);

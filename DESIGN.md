@@ -239,7 +239,9 @@ The map fills the viewport and the interface floats over it (#612):
   the bin beside a wide Deliver. A ready order is a raised linen slip with a barn red Deliver; a
   short one is flat and its Deliver is switched off, with no fill. Deliver delivers in one tap, with
   the coin fountain and count-up (#1054), and the slip turns into the wait for its next order. The
-  bin asks first, in a Dialog.
+  bin turns the slip into "Discard order?" and the Level's wait, with a brick Discard on top and
+  Keep it where Deliver was, so a double tap discards nothing; Escape keeps the order first, then
+  closes the board.
 - **Map controls:** drag to pan everywhere. On desktop, the wheel, the zoom in, zoom out and
   recentre buttons on a small linen tray in the bottom right corner, and the keys (arrows, `+`, `−`,
   `0`; Ctrl or Cmd with `+` and `−` stay the browser's). On a phone, pinch, and double tap on the

@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { Sprite } from "@/client/sprites";
-import { selectIsReconnecting, selectOrders, selectStorage } from "@/client/store";
+import { selectIsReconnecting, selectLevel, selectOrders, selectStorage } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import {
-	Button,
 	CoinFountain,
-	Dialog,
 	SheetDialog,
 	TileButton,
 	useOpenState,
@@ -19,13 +17,14 @@ import {
 import { phraseOrderWait, phraseReadyOrders } from "@/components/words";
 
 import { BoardSlip } from "./slip";
-import { findSummary, listSlips, type BoardSummary } from "./view";
+import { findDiscardWait, findSummary, listSlips, type BoardSummary } from "./view";
 
 /**
  * The order board (MUST-04; #1217, decided in #1147): the HUD's Orders tile shows the crate, its
  * badge counting the orders ready to deliver, and opens the board, a dialog over the map, which
  * never moves. Each slot is a slip in its own place, with its goods' have and need, its pay, a bin
- * and Deliver, so a ready order goes in one tap. It reads the predicted farm through the store's
+ * and Deliver, so a ready order goes in one tap; the bin turns the slip into the discard question.
+ * It reads the predicted farm through the store's
  * selectors and sends `deliver` and `discard` through `act`, so the board changes at once and rolls
  * back if the server refuses (MUST-12). Pattern: a grid of equal slips, every order and its action
  * in view at once. Rejected: master and detail (#914), where a player opened each order to learn
@@ -38,10 +37,8 @@ export interface OrderBoardProps {
 
 export function OrderBoard({ open }: OrderBoardProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
-	// The slot whose discard waits for the player's answer.
-	const [discarding, setDiscarding] = useState<number | null>(null);
-	// The confirm's number outlives `discarding`, so its title holds while the dialog fades out.
-	const [asked, setAsked] = useState(0);
+	// The slip whose discard waits for the player's answer.
+	const [asking, setAsking] = useState<number | null>(null);
 	// The slips, so focus can move to the slip the board acted on: the pressed button is gone once
 	// it changes (#612 audit).
 	const listRef = useRef<HTMLUListElement>(null);
@@ -49,13 +46,18 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	const [fountains, setFountains] = useState<readonly { id: number; at: ScreenPoint }[]>([]);
 	const board = useFarm(selectOrders);
 	const storage = useFarm(selectStorage);
+	const level = useFarm(selectLevel);
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
 	const slips = useMemo(() => listSlips(board, storage), [board, storage]);
 	const summary = findSummary(slips);
 
+	const handleOpenChange = (isNowOpen: boolean) => {
+		setAsking(null);
+		onOpenChange(isNowOpen);
+	};
 	const handleOpen = () => {
-		onOpenChange(true);
+		handleOpenChange(true);
 	};
 	// Runs `change` and draws it at once, then focuses slot `index`'s slip as it now stands.
 	const changeAndFocus = (index: number, change: () => void) => {
@@ -71,21 +73,30 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	const handleFountainDone = useCallback((id: number) => {
 		setFountains((current) => current.filter((fountain) => fountain.id !== id));
 	}, []);
-	const handleAskDiscard = (index: number) => {
-		setAsked(index);
-		setDiscarding(index);
+	const handleAsk = (index: number) => {
+		changeAndFocus(index, () => {
+			setAsking(index);
+		});
 	};
 	const handleKeep = () => {
-		setDiscarding(null);
-	};
-	const handleConfirm = () => {
-		if (discarding === null) return;
+		if (asking === null) return;
 
-		const index = discarding;
+		changeAndFocus(asking, () => {
+			setAsking(null);
+		});
+	};
+	const handleDiscard = (index: number) => {
 		changeAndFocus(index, () => {
-			setDiscarding(null);
+			setAsking(null);
 			act({ type: "discard", slot: index });
 		});
+	};
+	// Escape answers the question first, as Keep it, and only then closes the board (#1147).
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || asking === null) return;
+
+		event.stopPropagation();
+		handleKeep();
 	};
 
 	return (
@@ -110,11 +121,12 @@ export function OrderBoard({ open }: OrderBoardProps) {
 				subtitle={<Summary summary={summary} />}
 				picture={<Sprite id="veggieCrate" alt="" />}
 				isOpen={isOpen}
-				onOpenChange={onOpenChange}
+				onOpenChange={handleOpenChange}
 			>
 				{/* Slips by the well's width: one where two can't hold three 44 px goods each, as at 320 px
-				    (#1217), two on a phone and three once the well is 36 rem, as on desktop. */}
-				<div className="@container">
+				    (#1217), two on a phone and three once the well is 36 rem, as on desktop. Escape on the
+				    question keeps the order before it closes the board. */}
+				<div className="@container" onKeyDown={handleKeyDown}>
 					<ul
 						ref={listRef}
 						aria-label="Orders"
@@ -125,27 +137,18 @@ export function OrderBoard({ open }: OrderBoardProps) {
 							<li key={slip.index}>
 								<BoardSlip
 									slip={slip}
+									isAsking={asking === slip.index}
+									discardWait={findDiscardWait(level ?? 1)}
 									isReconnecting={isReconnecting}
 									onDeliver={handleDeliver}
-									onAsk={handleAskDiscard}
+									onAsk={handleAsk}
+									onDiscard={handleDiscard}
+									onKeep={handleKeep}
 								/>
 							</li>
 						))}
 					</ul>
 				</div>
-				<Dialog
-					title={`Discard order ${String(asked + 1)}?`}
-					isOpen={discarding !== null}
-					onOpenChange={handleKeep}
-				>
-					<p>A new order takes its place after a wait.</p>
-					<div className="flex flex-wrap justify-end gap-2">
-						<Button onPress={handleKeep}>Keep it</Button>
-						<Button variant="danger" isDisabled={isReconnecting} onPress={handleConfirm}>
-							Discard order
-						</Button>
-					</div>
-				</Dialog>
 			</SheetDialog>
 		</>
 	);

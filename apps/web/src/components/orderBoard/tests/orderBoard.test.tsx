@@ -78,12 +78,19 @@ function getSlip(board: HTMLElement, number: number): HTMLElement {
 	});
 }
 
-/** Opens the board and presses the short third order's bin, which asks first. */
+/** Opens the board and presses the short third order's bin, which turns its slip into the question. */
 async function askToDiscardThird() {
 	const user = await setup();
 	const board = await openBoard(user);
 	await user.click(within(board).getByRole("button", { name: "Discard order 3" }));
-	return { user, board, confirm: screen.getByRole("dialog", { name: "Discard order 3?" }) };
+	return { user, board };
+}
+
+/** Checks the board is still open, then that the next Escape closes it. */
+async function expectEscapeToClose(user: ReturnType<typeof userEvent.setup>) {
+	expect(screen.getByRole("dialog", { name: "Orders" })).toBeTruthy();
+	await user.keyboard("{Escape}");
+	expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
 }
 
 describe("OrderBoard", () => {
@@ -198,29 +205,55 @@ describe("OrderBoard", () => {
 		await user.keyboard("{Escape}");
 
 		expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
-		expect(screen.getByRole("dialog", { name: "Orders" })).toBeTruthy();
-		await user.keyboard("{Escape}");
-		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
+		await expectEscapeToClose(user);
 	});
 
-	it("asks before discarding from the bin, and keeps the order when the player says no", async () => {
-		const { user, board, confirm } = await askToDiscardThird();
-		await user.click(within(confirm).getByRole("button", { name: "Keep it" }));
+	it("moves focus to the question when the bin is pressed, and back to the slip on Keep it", async () => {
+		const { user, board } = await askToDiscardThird();
 
-		expect(screen.queryByRole("dialog", { name: "Discard order 3?" })).toBeNull();
-		expect(state().pending).toEqual([]);
+		expect(document.activeElement).toBe(getSlip(board, 3));
+		await user.click(within(getSlip(board, 3)).getByRole("button", { name: "Keep it" }));
+		expect(document.activeElement).toBe(getSlip(board, 3));
+	});
+
+	it("asks on the slip before discarding, and Keep it keeps the order", async () => {
+		const { user, board } = await askToDiscardThird();
+		const question = getSlip(board, 3);
+		expect(question.getAttribute("aria-label")).toBe("Discard order 3?");
+		expect(within(question).getByText("New one in 5 min.")).toBeTruthy();
+		const answers = within(question).getAllByRole("button");
+		expect(answers.map((answer) => answer.textContent)).toEqual(["Discard", "Keep it"]);
+		await user.click(within(question).getByRole("button", { name: "Keep it" }));
+
 		expect(getSlip(board, 3).getAttribute("aria-label")).toBe("Order 3");
+		expect(state().pending).toEqual([]);
 	});
 
-	it("discards on confirm: the slot waits, and the clock refills it", async () => {
-		const { user, board, confirm } = await askToDiscardThird();
-		await user.click(within(confirm).getByRole("button", { name: "Discard order" }));
+	it("keeps the order on Escape, and only the next Escape closes the board", async () => {
+		const { user, board } = await askToDiscardThird();
+		await user.keyboard("{Escape}");
+
+		expect(getSlip(board, 3).getAttribute("aria-label")).toBe("Order 3");
+		await expectEscapeToClose(user);
+	});
+
+	it("discards nothing on a double tap on the bin", async () => {
+		const user = await setup();
+		const board = await openBoard(user);
+
+		await user.dblClick(within(board).getByRole("button", { name: "Discard order 3" }));
+
+		expect(state().pending).toEqual([]);
+		expect(getSlip(board, 3).getAttribute("aria-label")).toBe("Discard order 3?");
+	});
+
+	it("discards on Discard: the slot waits, and the clock refills it", async () => {
+		const { user, board } = await askToDiscardThird();
+		await user.click(within(getSlip(board, 3)).getByRole("button", { name: "Discard" }));
 
 		expect(getSlip(board, 3).getAttribute("aria-label")).toBe("Order 3, waiting");
 		expect(within(getSlip(board, 3)).getByText("New order in 5 min")).toBeTruthy();
-		await vi.waitFor(() => {
-			expect(document.activeElement).toBe(getSlip(board, 3));
-		});
+		expect(document.activeElement).toBe(getSlip(board, 3));
 		await act(() => vi.advanceTimersByTimeAsync(61_000));
 		expect(within(getSlip(board, 3)).getByText("New order in 3 min 59 s")).toBeTruthy();
 		await act(() => vi.advanceTimersByTimeAsync(239_000));
