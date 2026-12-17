@@ -415,6 +415,23 @@ header, with Dialog's padding so its close sits in the same corner, then content
 sheet's edges in one fixed height (32 rem, 38 rem on a phone, never past the screen), scrolling
 inside it.
 
+### OrderSlip
+
+One slot of the order board (#1147), 178 px tall whatever it holds, with room for three goods.
+`ready`: a raised linen slip. `short`: flat, between linen and oatmeal (`card` 40% into `inset`),
+with an `edge` line. `waiting`: a dashed outline with an hourglass and the time to the next order.
+`asking`: linen with a brick edge, the question in Fredoka over its wait, and the answers stacked
+where the foot was. An order's pay is `text-sm` with 16 px icons, centred under a dashed seam.
+
+### GoodCount
+
+One good of an order (#1147): its picture (40 px on a phone, 46 px wider) over `have/need`. In
+store: full colour, a 17 px hedge-green tick on the picture's lower right corner, and the whole
+count in `success`. Missing: the picture faded (opacity 0.55, 55% greyscale) and the have in
+`danger`. A three-digit count steps down to 12 px on a phone. It is a button, so hover, keyboard
+focus or a tap shows the light Tooltip: the good's name, or what the farm still lacks ("Missing 2
+eggs"); a tap's stays 3 s.
+
 ### Coin
 
 The one picture of money (#1051): a gold coin with a stamped rim and a sprig, drawn in the scene
