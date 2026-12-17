@@ -42,6 +42,7 @@ export type SpriteId =
 	| "barn"
 	| "silo"
 	| "orderBoard"
+	| "veggieCrate"
 	| "grassTile"
 	| "barnBuilding"
 	| "orderStall"
@@ -100,6 +101,8 @@ export const spriteManifest = {
 	barn: { name: "barn" },
 	silo: { name: "silo" },
 	orderBoard: { name: "order-board" },
+	// The order board's crate (#1147): the HUD's Orders tile and the corner of the board's dialog.
+	veggieCrate: { name: "veggie-crate" },
 	grassTile: { name: "grass-tile" },
 	barnBuilding: { name: "barn-building" },
 	orderStall: { name: "order-stall" },
