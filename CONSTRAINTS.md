@@ -482,10 +482,8 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| E34 | test-deleted | apps/web/e2e/awaySummary.test.ts | #1107: the away summary is dropped (#1053), so its banner's end-to-end spec goes with it. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E35 | test-deleted | apps/web/src/components/awaySummary/ | #1107: the banner component and its words are removed (#1053), and their unit tests with them. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E36 | assertion-removed | apps/web/src/client/store/tests/store.test.ts | #1107: the store no longer holds an away summary (#1053); its two tests become one that the load runs the sim once (#909). Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E37 | test-deleted | packages/sim/src/sim/tests/summarize.test.ts | #1107: `Sim.summarize` and the sim's `summary/` module are removed with the away summary (#1053); nothing else uses them. Remove this row once the PR has merged | Soto | 2026-12-20 |
+| E38 | test-deleted, assertion-removed | apps/web/src/components/orderBoard/ | #1217: the board's master and detail (the tile grid, the detail panel and its shortfall sentence) give way to slips (#1147), so their tests and fixtures go with them; the slips' tests replace them. Remove this row once the PR has merged | Soto | 2026-12-20 |
+| E39 | assertion-removed | apps/web/src/components/ui/tests/ui.test.tsx | #1217: the PickTile atom is removed with the board's tile grid (#1147), its one user, and its tests with it. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 
