@@ -24,8 +24,9 @@ export type ReadPixels = (
 
 export interface HitBoard {
 	/**
-	 * `src`'s mask, read once per file: a file is always drawn at the size `fit` gives it, since
-	 * its sprite sets its scale. Null if it can't be read (a failed load, a refused canvas).
+	 * `src`'s mask, read once per file, at the size the first `fit` gives it. A file is drawn at
+	 * one size: art at its sprite's scale, and each placeholder for lots of one footprint
+	 * (`lots.ts`). Null if it can't be read (a failed load, a refused canvas).
 	 */
 	readonly readMask: (src: string, fit: (natural: Size) => Size) => Promise<PictureMask | null>;
 	/** Sets or clears lot `order`'s picture shape. */
@@ -45,11 +46,11 @@ export function createHitBoard(readPixels: ReadPixels): HitBoard {
 	let snapshot: readonly PlacedShape[] = [];
 
 	const read = async (src: string, fit: (natural: Size) => Size) => {
-		const read = await readPixels(src, (natural) => scaleSize(fit(natural), readScale));
-		if (read === null) return null;
+		const pixels = await readPixels(src, (natural) => scaleSize(fit(natural), readScale));
+		if (pixels === null) return null;
 
-		const size = scaleSize(read.size, 1 / readScale);
-		return { ...size, mask: buildAlphaMask(read.pixels, hitCell * readScale) };
+		const size = scaleSize(pixels.size, 1 / readScale);
+		return { ...size, mask: buildAlphaMask(pixels.pixels, hitCell * readScale) };
 	};
 	return {
 		readMask: (src, fit) => {
