@@ -21,7 +21,6 @@ export { Meter } from "./meter";
 export { OrderSlip } from "./orderSlip";
 export { Panel } from "./panel";
 export { PhoneSheet } from "./phoneSheet";
-export { PickTile } from "./pickTile";
 export { PictureList } from "./pictureList";
 export { ProfileButton } from "./profileButton";
 export { Popover } from "./popover";
