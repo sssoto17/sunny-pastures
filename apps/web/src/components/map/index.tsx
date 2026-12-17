@@ -528,7 +528,11 @@ function LotButton({
  * in the lot's button, so a press on it opens the lot too (#1207, rule 4). A ripe plot carries no
  * label: its picture and its hop say it (#1178).
  */
-function PriceTag({ price }: { readonly price: number }) {
+interface PriceTagProps {
+	readonly price: number;
+}
+
+function PriceTag({ price }: PriceTagProps) {
 	return (
 		<span
 			aria-hidden

@@ -119,14 +119,17 @@ what you see is what you hit:
   React Aria's press, the drag's capture-phase handler (#1206) and the swipe's `elementFromPoint`
   all follow without code of their own. A plot's crop mask drops the squares over other plots' tiles
   (rule 3); a tile drops the squares where a piece behind it shows, through a small store of the
-  pictures' shapes on the map (rule 2). Nothing is read on a pointer move.
-- **Fallback:** a picture that can't be read (a failed load, no canvas, a tainted canvas) leaves its
+  pictures' shapes on the map (rule 2). Nothing is read on a pointer move. The swipe finds a plot by
+  its tile, as before; where a building in front visibly covers a plot's tile, the swipe meets the
+  building there, as a press does (rule 3).
+- **Fallback:** a picture that can't be read (a failed load, no canvas, a refused canvas) leaves its
   lot with its tile's diamond, and nothing throws. Placeholders are read too, so CI tests the rule
-  on them. Every sprite loads with `crossOrigin`, so a cached copy loaded without it never taints
-  the canvas.
+  on them. Every sprite loads with `crossOrigin`, so a copy cached without it never taints the
+  canvas; the art host must answer with `access-control-allow-origin` (staging's does, `*`), or the
+  art fails to load and its placeholder shows (#1036).
 - **Rejected:**
   - **Hit-testing in code** from the map's capture-phase handler: the browser's hover, cursor,
-    focus-free hover card and `elementFromPoint` would all need to be re-created and kept in step.
+    facility's hover card and `elementFromPoint` would all need to be re-created and kept in step.
   - **`clip-path` or `pointer-events` on the `<img>` itself:** its box is in the picture's natural
     px under a scale, and a plot's tile must sit above its own crop for the swipe.
   - **A mask image (`mask-image`):** it hides pixels but doesn't stop them taking the pointer.
