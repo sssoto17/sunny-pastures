@@ -18,6 +18,7 @@ import {
 } from "./board";
 import { findTileMask, placePicture, traceMask, type HitShape } from "./hits";
 import { findFootprintBox, lots, type Lot } from "./lots";
+import type { Rect } from "./world";
 
 // A lot's picture and its hit areas (#1207; ADR-0010, "Hit areas"): the picture's visible pixels
 // and the lot's tile, each a box in the lot's button that takes pointer events through its
@@ -163,7 +164,7 @@ function placeOnLot(
 	lot: Lot,
 	picture: PictureMask,
 	isArt: boolean,
-): { box: HitShape & Size; shape: HitShape; path: string } {
+): { box: Rect; shape: HitShape; path: string } {
 	const footprint = findFootprintBox(lot);
 	const x = (footprint.width - picture.width) / 2;
 	const y = isArt ? footprint.height - picture.height : (footprint.height - picture.height) / 2;
@@ -172,15 +173,12 @@ function placeOnLot(
 		{ x: footprint.x + x, y: footprint.y + y, mask: picture.mask },
 		lots.filter((each) => each.kind === "plot"),
 	);
-	const box = { x, y, width: picture.width, height: picture.height, mask: shape.mask };
+	const box = { x, y, width: picture.width, height: picture.height };
 	return { box, shape, path: traceMask(shape.mask) };
 }
 
 /** A box in the lot's button that takes pointer events only inside `path`, in its own px. */
-function findHitStyle(
-	box: { x: number; y: number; width: number; height: number },
-	path: string | null,
-): CSSProperties {
+function findHitStyle(box: Rect, path: string | null): CSSProperties {
 	return {
 		position: "absolute",
 		left: box.x,
