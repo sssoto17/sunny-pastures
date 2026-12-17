@@ -107,12 +107,11 @@ describe("findSummary", () => {
 });
 
 describe("findDiscardWait", () => {
-	it("reads the Level's discard wait from content", () => {
-		const levels = currentContent.levels;
+	it("reads each Level's discard wait from content", () => {
+		const { levels } = currentContent;
 
-		expect(findDiscardWait(1)).toBe((levels[0]?.refillSeconds.discarded ?? -1) * 1000);
-		expect(findDiscardWait(levels.length)).toBe(
-			(levels.at(-1)?.refillSeconds.discarded ?? -1) * 1000,
+		expect(levels.map((_level, i) => findDiscardWait(i + 1))).toEqual(
+			levels.map((level) => level.refillSeconds.discarded * 1000),
 		);
 	});
 });

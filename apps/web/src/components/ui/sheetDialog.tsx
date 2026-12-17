@@ -3,22 +3,36 @@ import { Dialog as AriaDialog, Modal, ModalOverlay } from "react-aria-components
 import { tv } from "tailwind-variants/lite";
 
 import { ModalHeader } from "./modalHeader";
-import { overlay, raised } from "./shared";
+import { raised } from "./shared";
 
 export interface SheetDialogProps {
 	/** Shown in the shared header, as the dialog's heading and accessible name. */
 	title: string;
+	/** One muted line under the title: "2 ready to deliver". */
+	subtitle: string;
+	/** Art standing on the sheet's top left corner, as decoration only: the board's crate. */
+	picture: ReactNode;
 	children: ReactNode;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 }
 
 /**
- * A wide modal of one fixed height (#914), whose content scrolls inside it: the order board's
- * frame. It opens on the header every overlay shares (#1051), the title with the × close in the
- * top corner, above content that runs to the sheet's edges.
+ * The order board's frame (#1147's Resolution): a linen sheet over the 40% walnut scrim, 640 px and
+ * centred on a wider screen, and on a phone the screen's width less 16 px a side, from 112 px below
+ * the top, so the coin meter stays in view, to 24 px above the bottom. Art stands on its top left
+ * corner, clear of the header, and the content sits in an oatmeal well that scrolls inside it. It
+ * opens and closes as every dialog does (DESIGN.md, Motion). Pattern: a frame with slots for the
+ * picture and the well; rejected: a `placement` on Dialog, whose header and padding it doesn't share.
  */
-export function SheetDialog({ title, children, isOpen, onOpenChange }: SheetDialogProps) {
+export function SheetDialog({
+	title,
+	subtitle,
+	picture,
+	children,
+	isOpen,
+	onOpenChange,
+}: SheetDialogProps) {
 	const styles = sheetDialog();
 	return (
 		<ModalOverlay
@@ -28,9 +42,12 @@ export function SheetDialog({ title, children, isOpen, onOpenChange }: SheetDial
 			className={styles.overlay()}
 		>
 			<Modal className={styles.modal()}>
+				<span aria-hidden className={styles.picture()}>
+					{picture}
+				</span>
 				<AriaDialog className={styles.dialog()}>
 					<div className={styles.header()}>
-						<ModalHeader title={title} />
+						<ModalHeader title={title} subtitle={subtitle} />
 					</div>
 					<div className={styles.body()}>{children}</div>
 				</AriaDialog>
@@ -41,13 +58,17 @@ export function SheetDialog({ title, children, isOpen, onOpenChange }: SheetDial
 
 const sheetDialog = tv({
 	slots: {
-		overlay,
-		modal: `${raised} w-full max-w-2xl overflow-hidden rounded-xl shadow-float transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95`,
-		dialog: "grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] outline-none",
-		// Dialog's padding on the header's three sides, so its close sits in the same corner.
-		header: "px-6 pt-6 pb-4",
-		// Tall enough for an order of up to three goods with both buttons beside the slots (#914); a
-		// phone stacks them, so its sheet is taller, never past the screen.
-		body: "h-[min(32rem,calc(100dvh-7rem))] max-sm:h-[min(38rem,calc(100dvh-7rem))] overflow-auto overscroll-contain outline-none",
+		// The shared scrim, with the Resolution's margins on a phone and centred on a wider screen.
+		overlay:
+			"fixed inset-0 z-50 grid place-items-center bg-ink/40 px-4 pt-28 pb-6 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0 sm:p-4",
+		modal:
+			"relative grid max-h-full w-full min-h-0 transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95 sm:w-160 sm:max-w-full",
+		// 100 px wide, 32 px above the sheet, over its corner.
+		picture:
+			"pointer-events-none absolute -top-8 left-4.5 z-10 w-25 drop-shadow-[0_3px_3px_rgb(60_40_20/0.25)] *:h-auto *:w-full",
+		dialog: `${raised} grid max-h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-xl shadow-float outline-none sm:max-h-[calc(100dvh-2rem)]`,
+		// 132 px on the left, clear of the art; the close sits in the top right corner.
+		header: "pt-5.5 pr-4 pb-3 pl-33",
+		body: "overflow-x-hidden overflow-y-auto overscroll-contain bg-inset p-3 outline-none",
 	},
 });

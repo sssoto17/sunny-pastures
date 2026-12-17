@@ -85,7 +85,7 @@ export function findSummary(slips: readonly Slip[]): BoardSummary {
 /** How long a discarded slot waits at `level` before its next order, in ms (MUST-04.5). */
 export function findDiscardWait(level: number): number {
 	const row = currentContent.levels[Math.max(0, level - 1)] ?? currentContent.levels[0];
-	return (row?.refillSeconds.discarded ?? 0) * 1000;
+	return row.refillSeconds.discarded * 1000;
 }
 
 function describeGood(good: string, have: number, need: number): SlipGood {
