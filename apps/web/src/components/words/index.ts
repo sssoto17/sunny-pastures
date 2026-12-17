@@ -128,6 +128,29 @@ export function shortenRefusal(refusal: Refusal): string {
 	return refusal.kind === "goods" ? `No ${nameGood(refusal.good, 2)}!` : "Can't start!";
 }
 
+/** What the farm still lacks of a good on an order, for its tooltip: "Missing 2 eggs" (#1147). */
+export function phraseMissing(good: string, count: number): string {
+	return `Missing ${formatCount(count)} ${nameGood(good, count)}`;
+}
+
+/** The order board's summary for `count` orders ready: "2 ready to deliver", or "None ready yet". */
+export function phraseReadyOrders(count: number): string {
+	return count > 0 ? `${formatCount(count)} ready to deliver` : "None ready yet";
+}
+
+/**
+ * When an order comes, `ms` from now: the board's summary ("Next order in 34 s") when every slot
+ * waits, a waiting slot ("New order in 48 s") and a discard's question ("New one in 4 min.").
+ */
+export function phraseOrderWait(kind: "next" | "new" | "discard", ms: number): string {
+	const time = formatTimeLeft(ms);
+	return {
+		next: `Next order in ${time}`,
+		new: `New order in ${time}`,
+		discard: `New one in ${time}.`,
+	}[kind];
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);

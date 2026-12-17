@@ -10,6 +10,9 @@ import {
 	nameFacilityOrPen,
 	nameGood,
 	nameLot,
+	phraseMissing,
+	phraseOrderWait,
+	phraseReadyOrders,
 } from "../index";
 
 describe("nameGood", () => {
@@ -85,5 +88,28 @@ describe("capitalise", () => {
 	it("puts the first letter in upper case", () => {
 		expect(capitalise("chicken feed")).toBe("Chicken feed");
 		expect(capitalise("")).toBe("");
+	});
+});
+
+describe("phraseMissing", () => {
+	it("says what the farm still lacks, singular or plural by the count", () => {
+		expect(phraseMissing("egg", 1)).toBe("Missing 1 egg");
+		expect(phraseMissing("egg", 2)).toBe("Missing 2 eggs");
+		expect(phraseMissing("wheat", 1200)).toBe("Missing 1,200 wheat");
+	});
+});
+
+describe("phraseReadyOrders", () => {
+	it("counts the orders ready to deliver, or says none are", () => {
+		expect(phraseReadyOrders(2)).toBe("2 ready to deliver");
+		expect(phraseReadyOrders(0)).toBe("None ready yet");
+	});
+});
+
+describe("phraseOrderWait", () => {
+	it("says when the next order comes, in each place the board says it", () => {
+		expect(phraseOrderWait("next", 34_000)).toBe("Next order in 34 s");
+		expect(phraseOrderWait("new", 48_000)).toBe("New order in 48 s");
+		expect(phraseOrderWait("discard", 240_000)).toBe("New one in 4 min.");
 	});
 });
