@@ -84,7 +84,7 @@ describe("GoodCount", () => {
 		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 
-	it("holds a tap's tip 3 s, a second tap starting the hold again (#1147)", async () => {
+	it("holds a tap's tip 3 s, a second tap starting the hold again, until blur (#1147)", async () => {
 		// The clock still runs, so Testing Library's own waits end; the test moves it on past the hold.
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
 		const user = userEvent.setup({ delay: null });
@@ -99,6 +99,10 @@ describe("GoodCount", () => {
 		await wait(2_900);
 		expect(screen.queryByRole("tooltip")).not.toBeNull();
 		await wait(100);
+		expect(screen.queryByRole("tooltip")).toBeNull();
+		// Blur ends a hold at once.
+		await tap();
+		await user.tab();
 		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 });
