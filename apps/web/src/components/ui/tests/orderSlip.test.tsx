@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button, GoodCount, OrderSlip } from "../index";
 
@@ -40,53 +40,65 @@ describe("OrderSlip", () => {
 	});
 });
 
-describe("GoodCount", () => {
-	it("is a button named for its good and counts, the have and need shown under its picture", () => {
-		render(
-			<GoodCount
-				id="egg"
-				have={1}
-				need={3}
-				isMet={false}
-				tip="Missing 2 eggs"
-				label="Missing 2 eggs. Have 1, need 3."
-			/>,
-		);
+/** An egg the farm has 1 of 3 for, as the board draws a missing good. */
+const egg = { id: "egg", have: 1, need: 3, isMet: false, tip: "Missing 2 eggs" };
+const eggLabel = "Missing 2 eggs. Have 1, need 3.";
 
-		const good = screen.getByRole("button", { name: "Missing 2 eggs. Have 1, need 3." });
-		expect(good.textContent).toBe("1/3");
+describe("GoodCount", () => {
+	afterEach(() => {
+		vi.useRealTimers();
 	});
 
-	it("ticks a good in store, and leaves a missing one unticked", () => {
+	it("is a button named for its good and counts, ticked only when the good is in store", () => {
 		const { container } = render(
 			<>
 				<GoodCount id="wheat" have={4} need={3} isMet tip="Wheat" label="Wheat" />
-				<GoodCount id="egg" have={1} need={3} isMet={false} tip="Missing 2 eggs" label="Eggs" />
+				<GoodCount {...egg} label={eggLabel} />
 			</>,
 		);
 
+		const good = screen.getByRole("button", { name: eggLabel });
+		expect(good.textContent).toBe("1/3");
 		const ticks = [...container.querySelectorAll("button")].map(
 			(button) => button.querySelector("svg.lucide-check") !== null,
 		);
 		expect(ticks).toEqual([true, false]);
 	});
 
+	it("steps a three-digit count down to 12 px on a phone", () => {
+		render(<GoodCount id="egg" have={120} need={150} isMet={false} tip="Eggs" label="Eggs" />);
+
+		expect(screen.getByText("150", { exact: false }).className).toContain("max-sm:text-[12px]");
+	});
+
 	it("shows its tip on keyboard focus, without reading it twice after its label", async () => {
 		const user = userEvent.setup();
-		render(
-			<GoodCount
-				id="egg"
-				have={1}
-				need={3}
-				isMet={false}
-				tip="Missing 2 eggs"
-				label="Missing 2 eggs. Have 1, need 3."
-			/>,
-		);
+		render(<GoodCount {...egg} label={eggLabel} />);
 
 		await user.tab();
 		const tip = await screen.findByRole("tooltip", {}, { timeout: 2_000 });
 		expect(tip.textContent).toBe("Missing 2 eggs");
 		expect(screen.getByRole("button").getAttribute("aria-describedby") ?? "").toBe("");
+		// A key press holds nothing: React Aria closes the tip, and focus alone shows it.
+		await user.keyboard("{Enter}");
+		expect(screen.queryByRole("tooltip")).toBeNull();
+	});
+
+	it("holds a tap's tip 3 s, a second tap starting the hold again (#1147)", async () => {
+		// The clock still runs, so Testing Library's own waits end; the test moves it on past the hold.
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+		const user = userEvent.setup({ delay: null });
+		render(<GoodCount {...egg} label={eggLabel} />);
+		const tap = () => user.pointer({ keys: "[TouchA]", target: screen.getByRole("button") });
+		const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+		await tap();
+		await wait(2_900);
+		expect(screen.getByRole("tooltip").textContent).toBe("Missing 2 eggs");
+		await tap();
+		await wait(2_900);
+		expect(screen.queryByRole("tooltip")).not.toBeNull();
+		await wait(100);
+		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 });

@@ -75,8 +75,7 @@ export function GoodCount({ id, have, need, isMet, tip, label }: GoodCountProps)
 			trigger={
 				<AriaButton
 					aria-label={label}
-					// The label already says the tip, so the open tooltip doesn't describe the good a
-					// second time (#1217 review); the tooltip is for the eye.
+					// The label says the tip already, so the tooltip doesn't describe it twice (#1217).
 					aria-describedby=""
 					onPress={handlePress}
 					onBlur={handleBlur}
