@@ -8,8 +8,10 @@ import type { Rect } from "./world";
 
 // The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
 // stones and props laid out by the admin with the real art on screen. Scenery: they change no rule
-// and hold no state, so the tables are data and only "is its owner bought" comes from the farm.
-// Pure, so the placement, the road pieces and the depth are tested without a layout.
+// and hold no state, so the tables are data and only "is its owner bought" comes from the farm. A
+// prop may be a part of its owner's lot, as a pen's fences are (#952): the lot's picture, whose
+// visible pixels its button hit-tests. Pure, so the placement, the road pieces and the depth
+// are tested without a layout.
 
 /** A tile on the lots' grid: `col` runs down-right and `row` down-left, in whole tiles. */
 export interface Tile {
@@ -18,10 +20,11 @@ export interface Tile {
 }
 
 /**
- * The facility or pen a decoration belongs to, by its lot's sprite id, which is also its content
- * id; #1179 calls it the decoration's building.
+ * The lot a decoration belongs to, by its sprite id, which is also a facility's or pen's content
+ * id; #1179 calls it the decoration's building. The order stall is never bought: it is always
+ * there (#950, decision 9), and so are its parts.
  */
-export type DecorationOwner = "bakery" | "cowPen";
+export type DecorationOwner = "bakery" | "chickenPen" | "cowPen" | "orderStall";
 
 type RoadSurface =
 	"cobblestone" | "dirt_brown" | "dirt_yellow" | "stepping_stone" | "terracotta" | "wood";
@@ -43,6 +46,10 @@ interface Prop {
 	/** The factor on the map's default 1/6 scale. */
 	readonly size: number;
 	readonly owner: DecorationOwner | null;
+	/** Part of its owner's lot, so it takes the lot's presses (#952); else scenery only. */
+	readonly isPart?: true;
+	/** Drawn mirrored left to right. */
+	readonly isFlipped?: true;
 }
 
 const roadSides = [
@@ -82,11 +89,13 @@ const roads = [
 ] as const satisfies readonly Road[];
 
 /**
- * The upright props, from the issue's table (#1179), none flipped. Nature (trees and stones) and
- * the pieces by the plots and the barn show from the start; the bench and the milk can wait for
- * their owner.
+ * The upright props: #1179's table, less its milk can, and the admin's layout of 17 Dec (#952).
+ * Nature and the pieces by the plots and the barn show from the start; the rest wait for their
+ * owner. A pen's parts compose it (the pack has no pen building) and the order stall's carrot
+ * basket is one of its parts; the other owned props are its decorations, which take no press.
  */
 const props = [
+	// #1179's table.
 	{ file: "crops_sign_1.webp", col: 2.5, row: 1.5, size: 0.73, owner: null },
 	{ file: "wood_bench_1.webp", col: 5, row: -1.5, size: 0.48, owner: "bakery" },
 	{ file: "tree_6.webp", col: 5, row: -2, size: 1.07, owner: null },
@@ -94,7 +103,6 @@ const props = [
 	{ file: "scarecrow_1.webp", col: 6, row: 3, size: 0.73, owner: null },
 	{ file: "stone_wall_corner_1.webp", col: 1.5, row: 3.5, size: 0.81, owner: null },
 	{ file: "grain_bin_1.webp", col: 1, row: 4, size: 0.59, owner: null },
-	{ file: "milk_can_1.webp", col: 9.5, row: -0.5, size: 1, owner: "cowPen" },
 	{ file: "tree_8.webp", col: -1, row: 2, size: 1, owner: null },
 	{ file: "stone_3.webp", col: 2, row: -0.5, size: 1, owner: null },
 	{ file: "tree_3.webp", col: 1, row: -1, size: 1, owner: null },
@@ -103,6 +111,114 @@ const props = [
 	{ file: "tree_3.webp", col: 1, row: 7, size: 1, owner: null },
 	{ file: "stone_5.webp", col: 4.5, row: 7, size: 1, owner: null },
 	{ file: "tree_4.webp", col: 6, row: 3.5, size: 1, owner: null },
+	// The map's, from the layout of 17 Dec.
+	{ file: "haystack_1.webp", col: 7.03125, row: -1.96875, size: 0.81, owner: null },
+	{ file: "handcart_1.webp", col: 8.5, row: 4.5, size: 1, owner: null },
+	{ file: "handcart_1.webp", col: -0.78125, row: -2.03125, size: 1, owner: null },
+	{ file: "stone_4.webp", col: 6.75, row: 6.75, size: 0.81, owner: null },
+	{ file: "haystack_1.webp", col: -1.75, row: -1.75, size: 1, owner: null },
+	{ file: "water_well_1.webp", col: 3.453125, row: 4.640625, size: 1, owner: null },
+	{ file: "tree_1.webp", col: 6.5, row: 0, size: 1, owner: null },
+	{ file: "tree_1.webp", col: 7, row: 7, size: 1, owner: null },
+	{ file: "tree_1.webp", col: 3.5, row: 5, size: 1, owner: null },
+	{ file: "tree_6.webp", col: 9.5, row: 7.5, size: 1, owner: null },
+	{ file: "tree_2.webp", col: 4.0625, row: 7.375, size: 1, owner: null },
+	{ file: "tree_3.webp", col: 9, row: 0, size: 1, owner: null },
+	{ file: "tree_8.webp", col: 9.25, row: -3, size: 1, owner: null },
+	{ file: "milk_can_1.webp", col: 10.90625, row: 2.90625, size: 1, owner: null },
+	{ file: "straw_cart_1.webp", col: -0.25, row: 3, size: 1, owner: null },
+	{ file: "tree_3.webp", col: 4.25, row: 4.25, size: 1, owner: null },
+	{ file: "tree_2.webp", col: 2, row: -0.25, size: 1, owner: null },
+	{ file: "handcart_1.webp", col: 1.75, row: 8.25, size: 1, owner: null },
+	{ file: "lettuce_crate_1.webp", col: 2.40625, row: 7.78125, size: 0.8, owner: null },
+	{ file: "filled_sack_1.webp", col: 2.25, row: 7.25, size: 1, owner: null },
+	// The bakery's: the well by its cobblestones.
+	{ file: "water_well_1.webp", col: 0.921875, row: -0.640625, size: 1, owner: "bakery" },
+	// The chicken pen's parts, then its decorations.
+	{
+		file: "grain_bin_1.webp",
+		col: 5.78125,
+		row: 5.09375,
+		size: 0.9,
+		owner: "chickenPen",
+		isPart: true,
+	},
+	{
+		file: "feed_trough_1.webp",
+		col: 5.15625,
+		row: 6.46875,
+		size: 0.99,
+		owner: "chickenPen",
+		isPart: true,
+	},
+	{
+		file: "haystack_1.webp",
+		col: 6.9375,
+		row: 5.375,
+		size: 0.89,
+		owner: "chickenPen",
+		isPart: true,
+	},
+	{ file: "empty_sack_1.webp", col: 6, row: 6.75, size: 0.66, owner: "chickenPen", isPart: true },
+	{
+		file: "filled_sack_1.webp",
+		col: 4.90625,
+		row: 5.53125,
+		size: 1,
+		owner: "chickenPen",
+		isPart: true,
+	},
+	{ file: "stone_wall_straight_1.webp", col: 4.9375, row: 6.4375, size: 0.81, owner: "chickenPen" },
+	{ file: "water_tank_1.webp", col: 4.734375, row: 5.234375, size: 1, owner: "chickenPen" },
+	// The cow pen's parts, then its decorations.
+	{
+		file: "stone_wall_corner_1.webp",
+		col: 8.875,
+		row: -0.1875,
+		size: 0.9,
+		owner: "cowPen",
+		isPart: true,
+	},
+	{ file: "wooden_fence_1.webp", col: 6.5, row: -0.5, size: 1, owner: "cowPen", isPart: true },
+	{
+		file: "wooden_fence_1.webp",
+		col: 6.59375,
+		row: -1.28125,
+		size: 1,
+		owner: "cowPen",
+		isPart: true,
+	},
+	{
+		file: "wooden_fence_1.webp",
+		col: 7.75,
+		row: -2.25,
+		size: 1,
+		owner: "cowPen",
+		isPart: true,
+		isFlipped: true,
+	},
+	{ file: "feed_trough_1.webp", col: 7, row: -1, size: 0.9, owner: "cowPen", isPart: true },
+	{
+		file: "pitchfork_1.webp",
+		col: 7.6875,
+		row: -2.1875,
+		size: 0.66,
+		owner: "cowPen",
+		isPart: true,
+	},
+	{ file: "manure_pile_1.webp", col: 9.25, row: -2, size: 1, owner: "cowPen" },
+	{ file: "straw_cart_1.webp", col: 8.34375, row: 0.40625, size: 1, owner: "cowPen" },
+	{ file: "milk_can_1.webp", col: 6.09375, row: -0.21875, size: 0.98, owner: "cowPen" },
+	{ file: "hay_storehouse_2.webp", col: 7, row: -3.5, size: 1, owner: "cowPen", isFlipped: true },
+	// The order stall's part.
+	{
+		file: "carrot_basket_1.webp",
+		col: 1.8125,
+		row: 5.9375,
+		size: 0.7,
+		owner: "orderStall",
+		isPart: true,
+	},
 ] as const satisfies readonly Prop[];
 
 /** One picture the map draws as scenery: a road piece or a prop. */
@@ -121,6 +237,9 @@ export interface Decoration {
 	/** Its stacking order among the lots' `lotDepth`; null for a road, which lies under them. */
 	readonly depth: number | null;
 	readonly owner: DecorationOwner | null;
+	/** A part of its owner's lot, which takes the lot's presses on its visible pixels (#952). */
+	readonly isPart: boolean;
+	readonly isFlipped: boolean;
 }
 
 /**
@@ -169,7 +288,12 @@ export type DecorationLayer = "roads" | "props";
  * loads. Read from the farm's owned lists, so it adds nothing to the sim or the saved farm.
  */
 export function selectOwnersBought({ predicted }: FarmStore): Record<DecorationOwner, boolean> {
-	return { bakery: isBought("bakery", predicted), cowPen: isBought("cowPen", predicted) };
+	return {
+		bakery: isBought("bakery", predicted),
+		chickenPen: isBought("chickenPen", predicted),
+		cowPen: isBought("cowPen", predicted),
+		orderStall: isBought("orderStall", predicted),
+	};
 }
 
 /** The decorations `layer` draws when `bought` says which owners are bought. */
@@ -193,10 +317,15 @@ export function findDecorationReach(decoration: Decoration): Rect {
 	return { x: decoration.x - side / 2, y: decoration.y - height, width: side, height };
 }
 
-/** An owner is found by its lot, whose sprite id is the owner's content id. */
+/**
+ * An owner is found by its lot, whose sprite id is the owner's content id. The order stall is
+ * there once the farm loads: the farm holds no stall to buy (#950, decision 9).
+ */
 function isBought(owner: DecorationOwner, farm: FarmState | null): boolean {
 	const lot = lots.find((each) => each.sprite === owner);
-	return farm !== null && lot !== undefined && isOwned(lot, farm);
+	if (farm === null || lot === undefined) return false;
+
+	return lot.kind === "orderStall" || isOwned(lot, farm);
 }
 
 /** A road piece lies on its tile, bottom centre on the tile's bottom corner, as a lot's art does. */
@@ -210,6 +339,8 @@ function placeRoadPiece(road: Road, tile: Tile): Decoration {
 		scale: defaultArtScale,
 		depth: null,
 		owner: road.owner,
+		isPart: false,
+		isFlipped: false,
 	};
 }
 
@@ -234,13 +365,16 @@ function placeRoadFills(road: Road): Decoration[] {
 			scale: defaultArtScale,
 			depth: null,
 			owner: road.owner,
+			isPart: false,
+			isFlipped: false,
 		}));
 }
 
 /**
  * A prop stands with its bottom centre on its position. Its depth is its position's `col + row`,
  * rounded down: a lot's depth is its front tile's sum, so a prop on a half tile stacks over the lot
- * it stands in front of, and the map draws props after the lots, so a tie goes to the prop.
+ * it stands in front of, and the map draws props after the lots, so a tie goes to the prop. Never
+ * below 0, where the lots start: a negative z-index would draw it under the grass (#952).
  */
 function placeProp(prop: Prop): Decoration {
 	const path = `props/${prop.file}`;
@@ -250,8 +384,10 @@ function placeProp(prop: Prop): Decoration {
 		isFlat: false,
 		...findPoint(prop.col, prop.row),
 		scale: defaultArtScale * prop.size,
-		depth: Math.floor(prop.col + prop.row),
+		depth: Math.max(0, Math.floor(prop.col + prop.row)),
 		owner: prop.owner,
+		isPart: prop.isPart ?? false,
+		isFlipped: prop.isFlipped ?? false,
 	};
 }
 

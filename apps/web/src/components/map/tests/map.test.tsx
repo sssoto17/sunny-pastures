@@ -7,6 +7,7 @@ import { currentContent } from "@sunny-pastures/sim";
 import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
+import { decorations, findDecorationReach } from "../decorations";
 import { FarmMap } from "../index";
 import { findFootprintBox, findStartingFrame, lots } from "../lots";
 import { zoomRange } from "../view";
@@ -15,6 +16,9 @@ import { renderMapWithHud } from "./hud";
 import { getLotTile } from "./press";
 
 const farm = sim.newFarm("farm-map");
+
+/** The map's world: the lots and the decorations, as the map makes it (#1179). */
+const world = findWorld(lots, decorations.map(findDecorationReach));
 /** The farm with its dairy bought, so the dairy's lot draws its sprite (#951). */
 const farmWithDairy = {
 	...farm,
@@ -331,12 +335,13 @@ describe("FarmMap camera", () => {
 		const phone = renderMapWithHud(farm);
 		phone.publish({ top: 76, right: 76, bottom: 0, left: 0 });
 		expect(readMiddle(phone.map).x).toBeCloseTo((360 - 76) / 2);
-		expect(readMiddle(phone.map).y).toBeCloseTo((76 + 720) / 2);
+		// The world is shorter than the phone's screen, so the clamp centres it, and the props behind
+		// the barn raise its top by 65.5 px over the lots' (#952): the lots sit half that lower.
+		expect(readMiddle(phone.map).y).toBeCloseTo((76 + 720) / 2 + (65.5 / 2) * readScale(phone.map));
 	});
 
 	it("clamps again when the HUD's box shrinks, so no plain band shows above the world (#950)", () => {
 		layOutMap(1280, 800);
-		const world = findWorld(lots);
 		const { map, publish } = renderMapWithHud(farm);
 		const readWorldTop = () => readOffset(map).y + world.y * readScale(map);
 		// The away summary grows the HUD's box: the camera can pan the world's top down to its edge.
@@ -369,7 +374,6 @@ describe("FarmMap camera", () => {
 	});
 
 	it("zooms out no further than the whole world fitting the screen (#1040), and clamps again on a resize", () => {
-		const world = findWorld(lots);
 		const createObserver = vi.fn(function () {
 			return { observe: vi.fn(), disconnect: vi.fn() };
 		});
