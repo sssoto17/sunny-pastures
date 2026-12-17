@@ -162,10 +162,17 @@ export interface SpriteProps extends Omit<ComponentProps<"img">, "src" | "onErro
 	readonly sizeFor?: (isArt: boolean) => ComponentProps<"img">;
 }
 
-/** A sprite's `<img>`, through `useSprite`: every sprite the map and the HUD draw is one (#1036). */
+/**
+ * A sprite's `<img>`, through `useSprite`: every sprite the HUD draws is one (#1036); the map's
+ * lots draw theirs with their hit areas (`map/picture.tsx`). Every sprite loads with `crossOrigin`,
+ * as the map reads its pictures' pixels, so the browser never caches a copy a canvas would refuse
+ * (#1207).
+ */
 export function Sprite({ id, sizeFor, ...props }: SpriteProps) {
 	const { src, isArt, onError } = useSprite(id);
-	return <img {...props} {...sizeFor?.(isArt)} src={src} onError={onError} />;
+	return (
+		<img {...props} {...sizeFor?.(isArt)} src={src} crossOrigin="anonymous" onError={onError} />
+	);
 }
 
 /**

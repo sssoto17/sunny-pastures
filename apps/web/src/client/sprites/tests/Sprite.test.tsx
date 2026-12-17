@@ -16,6 +16,14 @@ describe("Sprite", () => {
 		);
 	});
 
+	it("loads with crossOrigin, so the map can read its pixels without a tainted canvas (#1207)", () => {
+		render(<Sprite id="chickenPen" alt="Chicken pen" />);
+
+		expect(screen.getByRole<HTMLImageElement>("img", { name: "Chicken pen" }).crossOrigin).toBe(
+			"anonymous",
+		);
+	});
+
 	it("switches to its placeholder SVG once when its art fails to load (#1036)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		render(<Sprite id="chickenPen" alt="Chicken pen" />);
