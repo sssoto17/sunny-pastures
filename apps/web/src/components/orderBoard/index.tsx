@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { OrderSlot } from "@sunny-pastures/sim";
 
@@ -22,15 +22,17 @@ import {
 	type OpenState,
 	type ScreenPoint,
 } from "@/components/ui";
+import { phraseOrderWait, phraseReadyOrders } from "@/components/words";
 
 import { OrderDetail } from "./detail";
 import { countDeliverable } from "./goods";
 import { OrderTile } from "./tile";
+import { findSummary, listSlips, type BoardSummary } from "./view";
 
 /**
- * The order board (MUST-04; ADR-0010): an "Orders" HUD tile (#911), its badge counting the orders
- * the farm can deliver, that opens the board (#914). The board is a sheet dialog with a grid of
- * slot tiles, each showing only the goods its order asks for, and a side panel with the picked
+ * The order board (MUST-04; ADR-0010): an "Orders" HUD tile (#911) showing the crate (#1147), its
+ * badge counting the orders the farm can deliver, that opens the board (#914). The board is a sheet
+ * dialog over the map, its header summing up the ready orders (#1147), with a grid of slot tiles, each showing only the goods its order asks for, and a side panel with the picked
  * order's counts, pay, Deliver and Discard. Discarding, from the panel or a tile's ×, asks first.
  * It reads the predicted farm through the store's selectors and sends `deliver` and `discard`
  * through `act`, so the board changes at once and rolls back if the server refuses (MUST-12).
@@ -57,7 +59,8 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	const storage = useFarm(selectStorage);
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
-	const deliverable = countDeliverable(board, storage);
+	const slips = useMemo(() => listSlips(board, storage), [board, storage]);
+	const summary = findSummary(slips);
 	const selected = picked ?? pickFirst(board, storage);
 	const slot = board[selected];
 
@@ -98,8 +101,8 @@ export function OrderBoard({ open }: OrderBoardProps) {
 		<>
 			<TileButton
 				label="Orders"
-				icon={<Sprite id="orderBoard" alt="" className="size-11" />}
-				attention={deliverable > 0 ? { count: deliverable, words: "to deliver" } : null}
+				icon={<Sprite id="veggieCrate" alt="" className="size-11 object-contain" />}
+				attention={findAttention(summary)}
 				onPress={handleOpen}
 			/>
 			{fountains.map(({ id, at }) => (
@@ -111,7 +114,13 @@ export function OrderBoard({ open }: OrderBoardProps) {
 					}}
 				/>
 			))}
-			<SheetDialog title="Orders" isOpen={isOpen} onOpenChange={onOpenChange}>
+			<SheetDialog
+				title="Orders"
+				subtitle={<Summary summary={summary} />}
+				picture={<Sprite id="veggieCrate" alt="" />}
+				isOpen={isOpen}
+				onOpenChange={onOpenChange}
+			>
 				<div className="grid min-h-full content-start sm:grid-cols-[minmax(0,1fr)_15rem] sm:content-stretch">
 					<ul
 						aria-label="Order slots"
@@ -171,4 +180,22 @@ function pickFirst(board: readonly OrderSlot[], storage: FarmStorage | null): nu
 		0,
 		board.findIndex((slot) => slot.status === "open"),
 	);
+}
+
+/** The Orders tile's badge: the orders ready to deliver, or none. */
+function findAttention(summary: BoardSummary) {
+	return summary.kind === "ready" ? { count: summary.count, words: "to deliver" } : null;
+}
+
+/** The header's summary; only "Next order in" reads the clock, so only it redraws each second. */
+function Summary({ summary }: { readonly summary: BoardSummary }) {
+	if (summary.kind === "next") return <NextOrder refillAt={summary.refillAt} />;
+
+	return phraseReadyOrders(summary.kind === "ready" ? summary.count : 0);
+}
+
+/** A clock leaf (ADR-0010, section 4): the time to the soonest refill when every slot waits. */
+function NextOrder({ refillAt }: { readonly refillAt: number }) {
+	const now = useFarm((s) => s.now);
+	return phraseOrderWait("next", refillAt - now);
 }

@@ -13,7 +13,7 @@ export interface ModalHeaderProps {
 	/** A 40 px picture before the title: the facility's building in its panel (#1144). */
 	readonly picture?: ReactNode;
 	/** One muted line under the title: "Tier 1 of 3 · 2 slots" (#1144). */
-	readonly subtitle?: string;
+	readonly subtitle?: ReactNode;
 }
 
 /**
