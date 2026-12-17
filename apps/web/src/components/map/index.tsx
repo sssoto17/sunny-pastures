@@ -34,7 +34,7 @@ import {
 	tileSize,
 	type Lot,
 } from "./lots";
-import { LotPicture, LotTile, useHitBoard } from "./picture";
+import { LotPictures, LotTile, useHitBoard } from "./picture";
 import { LotSale } from "./sale";
 import { Scenery } from "./scenery";
 import {
@@ -493,7 +493,7 @@ function LotButton({
 					// Its outline is drawn in `LotOutlines`, under the lots and props (#952).
 					<span className="sr-only">{name}</span>
 				) : (
-					<LotPicture lot={lot} order={order} sprite={sprite} name={name} board={board} />
+					<LotPictures lot={lot} order={order} sprite={sprite} name={name} board={board} />
 				)}
 				<LotTile lot={lot} order={order} board={board} />
 				{price !== null && <PriceTag price={price} />}

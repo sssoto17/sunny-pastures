@@ -24,13 +24,19 @@ export type ReadPixels = (
 
 export interface HitBoard {
 	/**
-	 * `src`'s mask, read once per file, at the size the first `fit` gives it. A file is drawn at
-	 * one size: art at its sprite's scale, and each placeholder for lots of one footprint
-	 * (`lots.ts`). Null if it can't be read (a failed load, a refused canvas).
+	 * `src`'s mask, read once per file and `size`, at the size the first `fit` gives it. A lot's
+	 * picture is drawn at one size, art at its sprite's scale and each placeholder for lots of one
+	 * footprint (`lots.ts`), so it leaves `size` out; a lot's parts name theirs, since one file may
+	 * stand in two lots at two sizes (#952). Null if it can't be read (a failed load, a refused
+	 * canvas).
 	 */
-	readonly readMask: (src: string, fit: (natural: Size) => Size) => Promise<PictureMask | null>;
-	/** Sets or clears lot `order`'s picture shape. */
-	readonly report: (order: number, placed: PlacedShape | null) => void;
+	readonly readMask: (
+		src: string,
+		fit: (natural: Size) => Size,
+		size?: string,
+	) => Promise<PictureMask | null>;
+	/** Sets or clears the shape `key` names: a lot's picture by its order, a part by its own key. */
+	readonly report: (key: number | string, placed: PlacedShape | null) => void;
 	readonly subscribe: (listener: () => void) => () => void;
 	/** Every reported shape; a new array only after a report changes one. */
 	readonly readShapes: () => readonly PlacedShape[];
@@ -41,7 +47,7 @@ const readScale = 2;
 
 export function createHitBoard(readPixels: ReadPixels): HitBoard {
 	const masks = new Map<string, Promise<PictureMask | null>>();
-	const shapes = new Map<number, PlacedShape>();
+	const shapes = new Map<number | string, PlacedShape>();
 	const listeners = new Set<() => void>();
 	let snapshot: readonly PlacedShape[] = [];
 
@@ -58,16 +64,17 @@ export function createHitBoard(readPixels: ReadPixels): HitBoard {
 		}
 	};
 	return {
-		readMask: (src, fit) => {
-			const known = masks.get(src) ?? read(src, fit);
-			masks.set(src, known);
+		readMask: (src, fit, size = "") => {
+			const key = `${src}#${size}`;
+			const known = masks.get(key) ?? read(src, fit);
+			masks.set(key, known);
 			return known;
 		},
-		report: (order, placed) => {
-			if ((shapes.get(order) ?? null) === placed) return;
+		report: (key, placed) => {
+			if ((shapes.get(key) ?? null) === placed) return;
 
-			if (placed === null) shapes.delete(order);
-			else shapes.set(order, placed);
+			if (placed === null) shapes.delete(key);
+			else shapes.set(key, placed);
 			snapshot = [...shapes.values()];
 			for (const listener of listeners) listener();
 		},

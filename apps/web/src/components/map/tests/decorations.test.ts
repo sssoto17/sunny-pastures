@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	decorations,
 	findDecorationReach,
+	listLotParts,
 	listShownDecorations,
 	nameRoadPiece,
 	type DecorationOwner,
@@ -271,6 +272,14 @@ describe("decorations", () => {
 		expect(mapProps).toContain("milk_can_1.webp@10.90625,2.90625");
 		expect(mapProps).not.toContain("milk_can_1.webp@9.5,-0.5");
 		expect(mapProps).toContain("stone_1.webp@6,-2.5");
+	});
+
+	it("lists a lot's parts: the cow pen's six, the stall's basket, none for the barn", () => {
+		expect(listLotParts(findLot("Cow pen")).map((each) => each.key)).toHaveLength(6);
+		expect(listLotParts(findLot("Order stall")).map((each) => each.key)).toEqual([
+			"props/carrot_basket_1.webp@1.8125,5.9375",
+		]);
+		expect(listLotParts(findLot("Barn"))).toEqual([]);
 	});
 
 	it("mirrors the props the layout flips, and no other", () => {

@@ -6,6 +6,7 @@ import {
 	hitCell,
 	isInDiamond,
 	isShapeAt,
+	mirrorMask,
 	placePicture,
 	traceMask,
 	type HitShape,
@@ -185,6 +186,18 @@ describe("buildAlphaMask", () => {
 			cols: 2,
 			rows: 1,
 			cells: [true, false],
+		});
+	});
+});
+
+describe("mirrorMask", () => {
+	it("mirrors each row left to right, for a picture drawn flipped (#952)", () => {
+		const mask = { cols: 3, rows: 2, cells: [true, false, false, false, true, true] };
+
+		expect(mirrorMask(mask)).toEqual({
+			cols: 3,
+			rows: 2,
+			cells: [false, false, true, true, true, false],
 		});
 	});
 });
