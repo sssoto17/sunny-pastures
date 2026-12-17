@@ -18,9 +18,9 @@ export interface SheetDialogProps {
 }
 
 /**
- * The order board's frame (#1147's Resolution): a linen sheet over the 40% walnut scrim, 640 px and
- * centred on a wider screen, and on a phone the screen's width less 16 px a side, from 112 px below
- * the top, so the coin meter stays in view, to 24 px above the bottom. Art stands on its top left
+ * The order board's frame (#1147's Resolution): a linen sheet over the 40% walnut scrim, 640 px on a
+ * wider screen and the screen's width less 16 px a side on a phone, centred between 112 px below the
+ * top, so the coin meter stays in view, and 24 px above the bottom. Art stands on its top left
  * corner, clear of the header, and the content sits in an oatmeal well that scrolls inside it. It
  * opens and closes as every dialog does (DESIGN.md, Motion). Pattern: a frame with slots for the
  * picture and the well; rejected: a `placement` on Dialog, whose header and padding it doesn't share.
@@ -58,15 +58,17 @@ export function SheetDialog({
 
 const sheetDialog = tv({
 	slots: {
-		// The shared scrim, with the Resolution's margins on a phone and centred on a wider screen.
+		// The shared scrim, with the Resolution's margins: 112 px at the top, so the coin meter stays in
+		// view, and 24 px at the bottom; the sheet is centred between them at every size, as the
+		// prototype is, and the dialog's own cap (100dvh less both) keeps it there (#1217).
 		overlay:
-			"fixed inset-0 z-50 grid place-items-center bg-ink/40 px-4 pt-28 pb-6 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0 sm:p-4",
+			"fixed inset-0 z-50 grid place-items-center bg-ink/40 px-4 pt-28 pb-6 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0",
 		modal:
 			"relative grid max-h-full w-full min-h-0 transition-[scale] duration-(--duration-slow) ease-out motion-safe:data-entering:scale-95 sm:w-160 sm:max-w-full",
 		// 100 px wide, 32 px above the sheet, over its corner.
 		picture:
 			"pointer-events-none absolute -top-8 left-4.5 z-10 w-25 drop-shadow-[0_3px_3px_rgb(60_40_20/0.25)] *:h-auto *:w-full",
-		dialog: `${raised} grid max-h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-xl shadow-float outline-none sm:max-h-[calc(100dvh-2rem)]`,
+		dialog: `${raised} grid max-h-[calc(100dvh-8.5rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-xl shadow-float outline-none`,
 		// 132 px on the left, clear of the art; the close sits in the top right corner.
 		header: "pt-5.5 pr-4 pb-3 pl-33",
 		body: "overflow-x-hidden overflow-y-auto overscroll-contain bg-inset p-3 outline-none",

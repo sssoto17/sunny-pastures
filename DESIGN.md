@@ -411,8 +411,8 @@ for every tab, and its content scrolls inside it.
 ### SheetDialog
 
 The order board's frame (#1147): a linen sheet with the float shadow over the 40% walnut scrim, 640
-px wide and centred on a wider screen, and on a phone the screen's width less 16 px a side, from 112
-px below the top, so the coin meter stays in view, to 24 px above the bottom. Art stands on its top
+px wide on a wider screen and the screen's width less 16 px a side on a phone, centred between 112
+px below the top, so the coin meter stays in view, and 24 px above the bottom. Art stands on its top
 left corner, 100 px wide and 32 px above it, as decoration only; the header (title, a muted subtitle
 and the ×) keeps 132 px clear on its left. The content sits in an oatmeal well with 12 px padding
 that scrolls inside the sheet. It opens and closes as every dialog does.
