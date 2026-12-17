@@ -91,4 +91,15 @@ describe("FarmMap picture hit areas", () => {
 			"polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
 		);
 	});
+
+	it("puts a lot for sale's price tag in its button, so it opens the lot too", async () => {
+		renderMap();
+		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+
+		const tag = bakery.querySelector<HTMLElement>("[data-price-tag]");
+		if (tag === null) throw new Error("The bakery has no price tag.");
+		await userEvent.click(tag);
+
+		expect(screen.getByRole("dialog", { name: "Bakery" })).toBeTruthy();
+	});
 });

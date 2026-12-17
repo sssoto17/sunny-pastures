@@ -96,6 +96,46 @@ coordinates in a lot table. WONT-02 stands for M4.
     `<div>`s but has no roles or states.
   - **Konva:** the same trade-off as PixiJS on 2D canvas, with no documented accessibility layer.
 
+### Hit areas (#1207, 17 Dec 2026)
+
+Each lot's hit area was its tile's diamond (#699), since square pictures covered the plots behind
+them; with the real art, a roof or a sail that stands above its tiles took no press. The rule now is
+what you see is what you hit:
+
+1. A building, the barn, the order stall and a pen take the pointer on their tiles and on their
+   picture's visible pixels (alpha of half or more).
+2. Where two overlap, the visible pixel of the piece drawn in front wins. A picture's see-through
+   pixels and a bare tile never take a press from a piece visible there.
+3. A plot's tile is always its own, also under a tall crop from the plot in front, so the swipe
+   keeps its aim (#699, #1091); a building in front that covers it still wins. A crop's pixels count
+   for its plot only off every other plot's tile.
+4. A lot for sale keeps its diamond, and its price tag, in its button, counts too. Decorations take
+   no pointer events.
+
+- **Pattern:** the browser stays the hit tester. Each picture is loaded once with `crossOrigin`, its
+  alpha read from a canvas into a mask of 4 px squares (`map/hits.ts`, `map/board.ts`), and the mask
+  becomes a `clip-path: path()` on a box inside the lot's button, under the tile's box; the picture
+  itself takes no pointer events. The lots' own stacking then gives rule 2, and hover, the cursor,
+  React Aria's press, the drag's capture-phase handler (#1206) and the swipe's `elementFromPoint`
+  all follow without code of their own. A plot's crop mask drops the squares over other plots' tiles
+  (rule 3); a tile drops the squares where a piece behind it shows, through a small store of the
+  pictures' shapes on the map (rule 2). Nothing is read on a pointer move. The swipe finds a plot by
+  its tile, as before; where a building in front visibly covers a plot's tile, the swipe meets the
+  building there, as a press does (rule 3).
+- **Fallback:** a picture that can't be read (a failed load, no canvas, a refused canvas) leaves its
+  lot with its tile's diamond, and nothing throws. Placeholders are read too, so CI tests the rule
+  on them. Every sprite loads with `crossOrigin`, so a copy cached without it never taints the
+  canvas; the art host must answer with `access-control-allow-origin` (staging's does, `*`), or the
+  art fails to load and its placeholder shows (#1036).
+- **Rejected:**
+  - **Hit-testing in code** from the map's capture-phase handler: the browser's hover, cursor,
+    facility's hover card and `elementFromPoint` would all need to be re-created and kept in step.
+  - **`clip-path` or `pointer-events` on the `<img>` itself:** its box is in the picture's natural
+    px under a scale, and a plot's tile must sit above its own crop for the swipe.
+  - **A mask image (`mask-image`):** it hides pixels but doesn't stop them taking the pointer.
+  - **Reading a pixel on each pointer move** (`getImageData` at the point): work on every move, and
+    no answer for `elementFromPoint`.
+
 ## 2. Accessibility bar: WCAG for the interface, the genre for the map
 
 **Decision (admin, 22 Nov, after Dannie's advice to follow the genre).** BASE-03 is narrowed:

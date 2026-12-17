@@ -644,11 +644,13 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
 - **SpriteButton:** a lot's button is only its picture. Hover brightens every piece alike
   (brightness 1.1, saturation 1.05) and moves none (#1189, as the facility prototype's buildings);
   the brightening fades over Base (240 ms) with `ease-in-out`, on and off, for every player, since
-  it changes colour, not position. Focus is the shared ring. Its hit area is the tile's diamond
-  (#699). While a plot's popover is open it lifts 6 px over a warm drop shadow and stays bright,
-  with no outline (#1091): the lift at Fast with `ease-out`, the shadow fading in with the
-  brightening. A ripe crop hops 7 px every 6 s, as waiting goods do; a harvest the silo can't take
-  shakes it.
+  it changes colour, not position. Focus is the shared ring. What you see is what you hit (#1207): a
+  piece takes the pointer on its tiles and wherever its picture is visible, the piece drawn in front
+  winning where two show, and never on a picture's see-through parts; a plot's tile is always its
+  own, and a lot for sale's price tag counts. ADR-0010, "Hit areas", has the rule. While a plot's
+  popover is open it lifts 6 px over a warm drop shadow and stays bright, with no outline (#1091):
+  the lift at Fast with `ease-out`, the shadow fading in with the brightening. A ripe crop hops 7 px
+  every 6 s, as waiting goods do; a harvest the silo can't take shakes it.
 - **Cue:** a ready plot carries no badge or label: its ripe picture and its hop say it, and its name
   says a press harvests it (#1178, as the prototype in #1070). A building or pen with finished goods
   shows a GoodsToken above its art (#1054, #1133). "Barn full!" rises to the right of the building,

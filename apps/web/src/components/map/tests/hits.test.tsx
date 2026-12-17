@@ -9,7 +9,8 @@ import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize, type LotPlace } from "../lots";
 
 // #699: a lot's sprite is a square over a shorter tile, so it reaches over the lots behind it.
-// jsdom has no layout, so these tests hit-test the map the way a browser would from what it
+// jsdom draws no picture, so no picture's shape is read and each lot keeps its tile alone, as when a
+// picture can't be read (#1207; its shapes are in pictures.test.tsx). jsdom has no layout, so these tests hit-test the map the way a browser would from what it
 // renders: every element that takes pointer events, with its box from its inline styles, the
 // topmost (by the lot's z-index) containing the point winning.
 
@@ -45,13 +46,17 @@ function readPointerEvents(element: HTMLElement): string {
 	return "auto";
 }
 
-/** Every element on the lots that takes pointer events, with its box in the content's px. */
+/**
+ * Every element on the lots' tiles that takes pointer events, with its box in the content's px. A
+ * lot for sale's price tag, sized by its text, is left out: jsdom can't place it.
+ */
 function findHittables(map: HTMLElement): Hittable[] {
 	const content = map.firstElementChild as HTMLElement;
 	const wrappers = [...content.children] as HTMLElement[];
 	return wrappers.flatMap((wrapper) =>
 		[wrapper, ...wrapper.querySelectorAll<HTMLElement>("*")]
 			.filter((element) => readPointerEvents(element) !== "none")
+			.filter((element) => element.closest("[data-price-tag]") === null)
 			.map((element) => ({
 				element,
 				depth: Number(wrapper.style.zIndex),
@@ -96,8 +101,11 @@ function hitTest(map: HTMLElement, point: { x: number; y: number }): HTMLElement
 }
 
 describe("FarmMap hit areas", () => {
-	it("takes pointer events only on each lot's footprint diamond, never on its sprite", () => {
+	it("with no picture read, takes pointer events on each lot's footprint diamond, never on its sprite", () => {
 		const { map } = renderMap();
+		const tags = [...map.querySelectorAll<HTMLElement>("[data-price-tag]")];
+		expect(tags.length).toBeGreaterThan(0);
+		for (const tag of tags) expect(tag.closest("button")).not.toBeNull();
 
 		const hittables = findHittables(map);
 		expect(hittables).toHaveLength(lots.length);

@@ -46,9 +46,10 @@ export function SpriteButton({
 
 /**
  * A lot on the map (#612): the sprite is the button, so it has no fill, padding or minimum size;
- * its hit area is the tile inside it. Every piece brightens on hover (brightness 1.1, saturation
- * 1.05) and stays put, as the facility prototype's buildings do (#1091, #1189), so a swipe across
- * the field doesn't jitter. The brightening fades over `--duration-base` (240 ms) with
+ * its hit areas, its tile and its picture's visible pixels, are inside it (ADR-0010, "Hit
+ * areas"). Every piece brightens on hover (brightness 1.1, saturation 1.05) and stays put,
+ * as the facility prototype's buildings do (#1091, #1189), so a swipe across the field doesn't
+ * jitter. The brightening fades over `--duration-base` (240 ms) with
  * `--ease-in-out`, on and off, for every player: it changes colour, not position, and a CSS
  * transition turns round from where it is. The plot whose popover is open lifts 6 px over a warm
  * shadow and stays bright, in place of an outline; its lift keeps `--duration-fast` and
