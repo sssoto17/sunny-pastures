@@ -39,6 +39,15 @@ describe("createHitBoard", () => {
 		expect(await board.readMask("/missing.webp", half)).toBeNull();
 	});
 
+	it("answers null, not a rejection, when reading or masking throws", async () => {
+		const board = createHitBoard(() => Promise.reject(new Error("The canvas broke.")));
+		const pixels = { width: 2, height: 2, data: null as unknown as number[] };
+		const broken = createHitBoard(() => Promise.resolve({ size: { width: 1, height: 1 }, pixels }));
+
+		expect(await board.readMask("/barn.webp", half)).toBeNull();
+		expect(await broken.readMask("/barn.webp", half)).toBeNull();
+	});
+
 	it("tells its listeners when a lot's shape changes, and only then", () => {
 		const board = createHitBoard(makeReader());
 		const listener = vi.fn();

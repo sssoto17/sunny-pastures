@@ -45,12 +45,17 @@ export function createHitBoard(readPixels: ReadPixels): HitBoard {
 	const listeners = new Set<() => void>();
 	let snapshot: readonly PlacedShape[] = [];
 
+	// Any throw answers null too, so the memo never holds a rejected promise.
 	const read = async (src: string, fit: (natural: Size) => Size) => {
-		const pixels = await readPixels(src, (natural) => scaleSize(fit(natural), readScale));
-		if (pixels === null) return null;
+		try {
+			const pixels = await readPixels(src, (natural) => scaleSize(fit(natural), readScale));
+			if (pixels === null) return null;
 
-		const size = scaleSize(pixels.size, 1 / readScale);
-		return { ...size, mask: buildAlphaMask(pixels.pixels, hitCell * readScale) };
+			const size = scaleSize(pixels.size, 1 / readScale);
+			return { ...size, mask: buildAlphaMask(pixels.pixels, hitCell * readScale) };
+		} catch {
+			return null;
+		}
 	};
 	return {
 		readMask: (src, fit) => {
