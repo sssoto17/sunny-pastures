@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { Sprite } from "@/client/sprites";
 import { selectIsReconnecting, selectLevel, selectOrders, selectStorage } from "@/client/store";
@@ -37,8 +38,9 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
 	// The slip whose discard waits for the player's answer.
 	const [asking, setAsking] = useState<number | null>(null);
-	// The slip the board acted on, which takes focus once the pressed button is gone.
-	const [focusDue, setFocusDue] = useState<number | null>(null);
+	// Each slot's slip, by slot, so focus can move to the slip the board acted on: the pressed button
+	// is gone once it changes (#612 audit).
+	const slipElements = useRef(new Map<number, HTMLDivElement>());
 	// Each delivery springs a fountain of coins from its button (#1054); they fall in 850 ms.
 	const [fountains, setFountains] = useState<readonly { id: number; at: ScreenPoint }[]>([]);
 	const board = useFarm(selectOrders);
@@ -48,37 +50,42 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	const act = useFarm((s) => s.act);
 	const slips = useMemo(() => listSlips(board, storage), [board, storage]);
 	const summary = findSummary(slips);
-	// Only "Next order in" reads the clock, so the board redraws each second only while every slot
-	// waits (ADR-0010, section 4: components subscribe to the slice they show).
-	const now = useFarm((s) => (summary.kind === "next" ? s.now : 0));
 
 	const handleOpenChange = (isNowOpen: boolean) => {
 		setAsking(null);
 		onOpenChange(isNowOpen);
 	};
-	const handleFocused = useCallback(() => {
-		setFocusDue(null);
-	}, []);
+	// Runs `change` and draws it at once, then focuses slot `index`'s slip as it now stands.
+	const changeAndFocus = (index: number, change: () => void) => {
+		flushSync(change);
+		slipElements.current.get(index)?.focus();
+	};
 	const handleDeliver = (index: number, at: ScreenPoint) => {
-		setFocusDue(index);
-		act({ type: "deliver", slot: index });
+		changeAndFocus(index, () => {
+			act({ type: "deliver", slot: index });
+		});
 		setFountains((current) => [...current, { id: (current.at(-1)?.id ?? 0) + 1, at }]);
 	};
 	const handleFountainDone = useCallback((id: number) => {
 		setFountains((current) => current.filter((fountain) => fountain.id !== id));
 	}, []);
 	const handleAsk = (index: number) => {
-		setAsking(index);
-		setFocusDue(index);
+		changeAndFocus(index, () => {
+			setAsking(index);
+		});
 	};
 	const handleKeep = () => {
-		setFocusDue(asking);
-		setAsking(null);
+		if (asking === null) return;
+
+		changeAndFocus(asking, () => {
+			setAsking(null);
+		});
 	};
 	const handleDiscard = (index: number) => {
-		setAsking(null);
-		setFocusDue(index);
-		act({ type: "discard", slot: index });
+		changeAndFocus(index, () => {
+			setAsking(null);
+			act({ type: "discard", slot: index });
+		});
 	};
 	// Escape answers the question first, as Keep it, and only then closes the board (#1147).
 	const handleKeyDown = (event: KeyboardEvent) => {
@@ -109,7 +116,7 @@ export function OrderBoard({ open }: OrderBoardProps) {
 			))}
 			<SheetDialog
 				title="Orders"
-				subtitle={phraseSummary(summary, now)}
+				subtitle={<Summary summary={summary} />}
 				picture={<Sprite id="veggieCrate" alt="" />}
 				isOpen={isOpen}
 				onOpenChange={handleOpenChange}
@@ -124,9 +131,11 @@ export function OrderBoard({ open }: OrderBoardProps) {
 									slip={slip}
 									isAsking={asking === slip.index}
 									discardWait={findDiscardWait(level ?? 1)}
-									isFocusDue={focusDue === slip.index}
 									isReconnecting={isReconnecting}
-									onFocused={handleFocused}
+									slipRef={(element) => {
+										if (element === null) slipElements.current.delete(slip.index);
+										else slipElements.current.set(slip.index, element);
+									}}
 									onDeliver={handleDeliver}
 									onAsk={handleAsk}
 									onDiscard={handleDiscard}
@@ -141,9 +150,15 @@ export function OrderBoard({ open }: OrderBoardProps) {
 	);
 }
 
-/** The header's summary in words: "2 ready to deliver", "None ready yet" or "Next order in 34 s". */
-function phraseSummary(summary: BoardSummary, now: number): string {
-	if (summary.kind === "next") return phraseOrderWait("next", summary.refillAt - now);
+/** The header's summary; only "Next order in" reads the clock, so only it redraws each second. */
+function Summary({ summary }: { readonly summary: BoardSummary }) {
+	if (summary.kind === "next") return <NextOrder refillAt={summary.refillAt} />;
 
 	return phraseReadyOrders(summary.kind === "ready" ? summary.count : 0);
+}
+
+/** A clock leaf (ADR-0010, section 4): the time to the soonest refill when every slot waits. */
+function NextOrder({ refillAt }: { readonly refillAt: number }) {
+	const now = useFarm((s) => s.now);
+	return phraseOrderWait("next", refillAt - now);
 }

@@ -12,6 +12,7 @@ import {
 	nameLot,
 	phraseMissing,
 	phraseOrderWait,
+	phrasePay,
 	phraseReadyOrders,
 } from "../index";
 
@@ -96,6 +97,13 @@ describe("phraseMissing", () => {
 		expect(phraseMissing("egg", 1)).toBe("Missing 1 egg");
 		expect(phraseMissing("egg", 2)).toBe("Missing 2 eggs");
 		expect(phraseMissing("wheat", 1200)).toBe("Missing 1,200 wheat");
+	});
+});
+
+describe("phrasePay", () => {
+	it("says what an order pays, one coin or many", () => {
+		expect(phrasePay(28, 5)).toBe("Pays 28 coins and 5 XP");
+		expect(phrasePay(1, 1)).toBe("Pays 1 coin and 1 XP");
 	});
 });
 

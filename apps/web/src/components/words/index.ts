@@ -133,6 +133,11 @@ export function phraseMissing(good: string, count: number): string {
 	return `Missing ${formatCount(count)} ${nameGood(good, count)}`;
 }
 
+/** What an order pays, for a screen reader: "Pays 28 coins and 5 XP", or "Pays 1 coin and 1 XP". */
+export function phrasePay(coins: number, xp: number): string {
+	return `Pays ${formatCount(coins)} ${coins === 1 ? "coin" : "coins"} and ${formatCount(xp)} XP`;
+}
+
 /** The order board's summary for `count` orders ready: "2 ready to deliver", or "None ready yet". */
 export function phraseReadyOrders(count: number): string {
 	return count > 0 ? `${formatCount(count)} ready to deliver` : "None ready yet";

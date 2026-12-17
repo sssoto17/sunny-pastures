@@ -161,7 +161,7 @@ describe("OrderBoard", () => {
 		expect(document.querySelectorAll("[data-fountain] svg")).toHaveLength(12);
 		const slips = within(board).getAllByRole("group");
 		expect(slips.map((slip) => slip.getAttribute("aria-label"))).toEqual([
-			"Order 1: New order in 2 min",
+			"Order 1, waiting",
 			"Order 2",
 			"Order 3",
 		]);
@@ -185,6 +185,27 @@ describe("OrderBoard", () => {
 		while (document.activeElement !== met) await user.tab();
 		const tips = await screen.findAllByRole("tooltip", { hidden: true }, { timeout: 2_000 });
 		expect(tips.map((tip) => tip.textContent)).toContain("Wheat");
+	});
+
+	it("closes the board on Escape right after a good is pressed by key", async () => {
+		const user = await setup();
+		const board = await openBoard(user);
+		const good = within(getSlip(board, 3)).getByRole("button", { name: /^Missing 2 wheat/ });
+
+		while (document.activeElement !== good) await user.tab();
+		await user.keyboard("{Enter}");
+		await user.keyboard("{Escape}");
+		await user.keyboard("{Escape}");
+
+		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
+	});
+
+	it("moves focus to the question when the bin is pressed, and back to the slip on Keep it", async () => {
+		const { user, board } = await askToDiscardThird();
+
+		expect(document.activeElement).toBe(getSlip(board, 3));
+		await user.click(within(getSlip(board, 3)).getByRole("button", { name: "Keep it" }));
+		expect(document.activeElement).toBe(getSlip(board, 3));
 	});
 
 	it("asks on the slip before discarding, and Keep it keeps the order", async () => {
@@ -224,10 +245,11 @@ describe("OrderBoard", () => {
 		const { user, board } = await askToDiscardThird();
 		await user.click(within(getSlip(board, 3)).getByRole("button", { name: "Discard" }));
 
-		expect(getSlip(board, 3).getAttribute("aria-label")).toBe("Order 3: New order in 5 min");
+		expect(getSlip(board, 3).getAttribute("aria-label")).toBe("Order 3, waiting");
+		expect(within(getSlip(board, 3)).getByText("New order in 5 min")).toBeTruthy();
 		expect(document.activeElement).toBe(getSlip(board, 3));
 		await act(() => vi.advanceTimersByTimeAsync(61_000));
-		expect(getSlip(board, 3).getAttribute("aria-label")).toBe("Order 3: New order in 3 min 59 s");
+		expect(within(getSlip(board, 3)).getByText("New order in 3 min 59 s")).toBeTruthy();
 		await act(() => vi.advanceTimersByTimeAsync(239_000));
 		expect(within(getSlip(board, 3)).getByRole("button", { name: "Deliver" })).toBeTruthy();
 	});

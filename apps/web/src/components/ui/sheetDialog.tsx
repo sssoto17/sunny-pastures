@@ -8,8 +8,8 @@ import { raised } from "./shared";
 export interface SheetDialogProps {
 	/** Shown in the shared header, as the dialog's heading and accessible name. */
 	title: string;
-	/** One muted line under the title: "2 ready to deliver". */
-	subtitle: string;
+	/** One muted line under the title: "2 ready to deliver", or a clock leaf's "Next order in 34 s". */
+	subtitle: ReactNode;
 	/** Art standing on the sheet's top left corner, as decoration only: the board's crate. */
 	picture: ReactNode;
 	children: ReactNode;

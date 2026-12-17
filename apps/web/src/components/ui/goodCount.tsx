@@ -1,6 +1,6 @@
 import { Check, Package } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button as AriaButton } from "react-aria-components";
+import { Button as AriaButton, type PressEvent } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
 import { Sprite, spriteManifest, type SpriteId } from "@/client/sprites";
@@ -49,14 +49,23 @@ export function GoodCount({ id, have, need, isMet, tip, label }: GoodCountProps)
 		};
 	}, [heldAt]);
 
+	// Hover, focus and Escape open and close it as React Aria says; a press never holds it against
+	// them, or Escape would be swallowed while the board waits for it (#1217 review).
 	const handleOpenChange = (isNowOpen: boolean) => {
-		if (!isNowOpen && heldAt !== null) return;
+		if (!isNowOpen) setHeldAt(null);
 
 		setIsOpen(isNowOpen);
 	};
-	const handlePress = () => {
+	// Only a tap or a click holds it 3 s: touch has no hover, and keyboard focus already shows it.
+	const handlePress = (event: PressEvent) => {
+		if (event.pointerType === "keyboard" || event.pointerType === "virtual") return;
+
 		setIsOpen(true);
 		setHeldAt((tap) => (tap ?? 0) + 1);
+	};
+	const handleBlur = () => {
+		setHeldAt(null);
+		setIsOpen(false);
 	};
 
 	return (
@@ -64,7 +73,12 @@ export function GoodCount({ id, have, need, isMet, tip, label }: GoodCountProps)
 			isOpen={isOpen}
 			onOpenChange={handleOpenChange}
 			trigger={
-				<AriaButton aria-label={label} onPress={handlePress} className={styles.root()}>
+				<AriaButton
+					aria-label={label}
+					onPress={handlePress}
+					onBlur={handleBlur}
+					className={styles.root()}
+				>
 					<span className={styles.picture()}>
 						{isSpriteId(id) ? (
 							<Sprite id={id} alt="" className={styles.sprite()} />

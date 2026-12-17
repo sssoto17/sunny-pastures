@@ -1,12 +1,12 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useEffect, useRef, type Ref } from "react";
+import type { Ref } from "react";
 import type { PressEvent } from "react-aria-components";
 
 import { useFarm } from "@/client/store/context";
 import { Button, GoodCount, IconButton, OrderSlip, type ScreenPoint } from "@/components/ui";
-import { phraseOrderWait } from "@/components/words";
+import { phraseOrderWait, phrasePay } from "@/components/words";
 
 import type { Slip } from "./view";
 
@@ -16,10 +16,9 @@ export interface BoardSlipProps {
 	readonly isAsking: boolean;
 	/** How long a discarded slot waits for its next order, in ms: the Level's (MUST-04.5). */
 	readonly discardWait: number;
-	/** True once the board acted on this slip: it takes focus, since its pressed button is gone. */
-	readonly isFocusDue: boolean;
 	readonly isReconnecting: boolean;
-	readonly onFocused: () => void;
+	/** The slip's element, which the board focuses once the button it acted on is gone. */
+	readonly slipRef: Ref<HTMLDivElement>;
 	readonly onDeliver: (index: number, at: ScreenPoint) => void;
 	readonly onAsk: (index: number) => void;
 	readonly onDiscard: (index: number) => void;
@@ -35,23 +34,14 @@ export function BoardSlip({
 	slip,
 	isAsking,
 	discardWait,
-	isFocusDue,
 	isReconnecting,
-	onFocused,
+	slipRef: ref,
 	onDeliver,
 	onAsk,
 	onDiscard,
 	onKeep,
 }: BoardSlipProps) {
-	const ref = useRef<HTMLDivElement>(null);
 	const number = String(slip.index + 1);
-
-	useEffect(() => {
-		if (!isFocusDue) return;
-
-		ref.current?.focus();
-		onFocused();
-	}, [isFocusDue, onFocused]);
 
 	if (slip.kind === "waiting") {
 		return <WaitingSlip ref={ref} refillAt={slip.refillAt} number={number} />;
@@ -107,7 +97,7 @@ export function BoardSlip({
 			pay={{
 				coins: slip.coins,
 				xp: slip.xp,
-				words: `Pays ${String(slip.coins)} coins and ${String(slip.xp)} XP`,
+				words: phrasePay(slip.coins, slip.xp),
 			}}
 			foot={
 				<>
@@ -147,6 +137,13 @@ interface WaitingSlipProps {
  */
 function WaitingSlip({ ref, refillAt, number }: WaitingSlipProps) {
 	const now = useFarm((s) => s.now);
-	const words = phraseOrderWait("new", refillAt - now);
-	return <OrderSlip ref={ref} tone="waiting" label={`Order ${number}: ${words}`} words={words} />;
+	// A fixed name, so a screen reader doesn't read the focused slip's countdown every second.
+	return (
+		<OrderSlip
+			ref={ref}
+			tone="waiting"
+			label={`Order ${number}, waiting`}
+			words={phraseOrderWait("new", refillAt - now)}
+		/>
+	);
 }

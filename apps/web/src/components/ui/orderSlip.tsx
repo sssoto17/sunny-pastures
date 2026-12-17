@@ -117,7 +117,9 @@ const orderSlip = tv({
 	slots: {
 		// 178 px: the prototype's height, three goods with their counts, the pay and the foot.
 		root: `grid h-[178px] grid-rows-[minmax(0,1fr)_auto_auto] gap-1.5 rounded-lg text-ink forced-colors:border-[CanvasText] ${slipFocus}`,
-		goods: "grid auto-cols-fr grid-flow-col content-center items-start justify-center gap-1",
+		// Into the slip's side padding, so three 44 px goods fit a slip at 360 px (#1217 review).
+		goods:
+			"-mx-1 grid auto-cols-fr grid-flow-col content-center items-start justify-center gap-0.5",
 		pay: "flex items-center justify-center gap-3 border-t border-dashed border-scene-wall-2 pt-1.5 text-sm leading-5 font-bold tabular-nums",
 		payPart: "inline-flex items-center gap-1",
 		// The bin's 44 px beside a Deliver that fills the rest.
