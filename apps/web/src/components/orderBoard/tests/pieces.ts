@@ -7,7 +7,7 @@ import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { setFarmFields } from "@/client/store/tests/held";
 
-// The board's pieces on a loaded farm (#914), for the tile's and the panel's tests.
+// The board's pieces on a loaded farm (#914), for the tests of its parts.
 
 const start = 1_000_000;
 

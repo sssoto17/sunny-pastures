@@ -226,6 +226,32 @@ describe("OrderBoard", () => {
 		},
 	);
 
+	it("sums up the orders ready to deliver in its header (#1147)", async () => {
+		const user = await setup();
+		const board = await openBoard(user);
+
+		expect(within(board).getByText("2 ready to deliver")).toBeTruthy();
+	});
+
+	it("says none are ready when every order is short", async () => {
+		const user = await setup(sim.advance(sim.newFarm("farm-test"), start));
+		const board = await openBoard(user);
+
+		expect(within(board).getByText("None ready yet")).toBeTruthy();
+	});
+
+	it("sums up the next order's wait when every slot waits", async () => {
+		const empty = sim.advance(sim.newFarm("farm-test"), start);
+		const waiting: FarmState = {
+			...empty,
+			board: empty.board.map((_slot, i) => ({ status: "empty", refillAt: start + 34_000 + i })),
+		};
+		const user = await setup(waiting);
+		const board = await openBoard(user);
+
+		expect(within(board).getByText("Next order in 34 s")).toBeTruthy();
+	});
+
 	it("closes with its close button", async () => {
 		const user = await setup();
 		const board = await openBoard(user);

@@ -577,22 +577,36 @@ describe("Dialog", () => {
 describe("SheetDialog", () => {
 	it("is a modal named by its title, in the shared header", () => {
 		render(
-			<SheetDialog title="Orders" isOpen onOpenChange={vi.fn()}>
+			<SheetDialog
+				title="Orders"
+				subtitle="2 ready to deliver"
+				picture={<img alt="" />}
+				isOpen
+				onOpenChange={vi.fn()}
+			>
 				<p>Wheat</p>
 			</SheetDialog>,
 		);
 
 		const dialog = screen.getByRole("dialog", { name: "Orders" });
-		expectHeader("Orders");
+		expect(screen.getByRole("heading", { name: "Orders" }).tagName).toBe("H3");
+		expect(screen.getByRole("button", { name: "Close Orders" })).toBeTruthy();
 		expect(screen.queryByRole("tab")).toBeNull();
 		expect(dialog.textContent).toContain("Wheat");
+		expect(dialog.textContent).toContain("2 ready to deliver");
 	});
 
 	it("asks to close from its close button", async () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();
 		render(
-			<SheetDialog title="Orders" isOpen onOpenChange={onOpenChange}>
+			<SheetDialog
+				title="Orders"
+				subtitle="2 ready to deliver"
+				picture={<img alt="" />}
+				isOpen
+				onOpenChange={onOpenChange}
+			>
 				<p>Wheat</p>
 			</SheetDialog>,
 		);
