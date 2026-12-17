@@ -80,51 +80,69 @@ describe("nameRoadPiece", () => {
 	});
 });
 
-describe("decorations", () => {
-	it("asks for exactly these art files, every road piece the tables need included (#1179)", () => {
-		const files = [...new Set(decorations.map((each) => each.path))].sort();
+/** The tiles of each road surface and owner, read back from the decorations' keys. */
+function readRoads(): Record<string, string> {
+	const roads: Record<string, string[]> = {};
+	for (const each of decorations.filter((one) => one.isFlat && !isFill(one))) {
+		const [, surface = ""] =
+			/^roads\/road_(.+?)_(?:isolated|end|straight|corner|junction|cross|surface)/.exec(
+				each.path,
+			) ?? [];
+		const name = `${surface} (${each.owner ?? "map"})`;
+		roads[name] = [...(roads[name] ?? []), each.key.split("@")[1] ?? ""];
+	}
+	return Object.fromEntries(Object.entries(roads).map(([name, tiles]) => [name, tiles.join(" ")]));
+}
 
-		expect(files).toEqual([
-			"props/crops_sign_1.webp",
-			"props/grain_bin_1.webp",
-			"props/milk_can_1.webp",
-			"props/scarecrow_1.webp",
-			"props/stone_1.webp",
-			"props/stone_2.webp",
-			"props/stone_3.webp",
-			"props/stone_5.webp",
-			"props/stone_wall_corner_1.webp",
-			"props/tree_3.webp",
-			"props/tree_4.webp",
-			"props/tree_6.webp",
-			"props/tree_7.webp",
-			"props/tree_8.webp",
-			"props/wood_bench_1.webp",
-			"roads/road_cobblestone_corner_nw_ne_1.webp",
-			"roads/road_cobblestone_end_se_1.webp",
-			"roads/road_cobblestone_end_sw_1.webp",
-			"roads/road_cobblestone_straight_ne_sw_1.webp",
-			"roads/road_cobblestone_straight_nw_se_1.webp",
-			"roads/road_dirt_brown_corner_nw_ne_1.webp",
-			"roads/road_dirt_brown_end_se_1.webp",
-			"roads/road_dirt_brown_end_sw_1.webp",
-			"roads/road_dirt_brown_straight_ne_sw_1.webp",
-			"roads/road_stepping_stone_corner_nw_ne_1.webp",
-			"roads/road_stepping_stone_corner_se_sw_1.webp",
-			"roads/road_stepping_stone_end_ne_1.webp",
-			"roads/road_stepping_stone_end_sw_1.webp",
-			"roads/road_stepping_stone_straight_nw_se_1.webp",
-		]);
+function isFill(decoration: { key: string }): boolean {
+	return decoration.key.includes("@fill");
+}
+
+describe("decorations", () => {
+	it("lays the roads of the admin's layout of 17 Dec, the cobblestones the bakery's (#952)", () => {
+		expect(readRoads()).toEqual({
+			"cobblestone (bakery)": "5,-2 5,-1 5,0 4,0 3,0 2,0 2,-1 3,-1 4,-1 1,-1",
+			"dirt_brown (map)": "8,0 9,0 9,-1 9,-2 8,-2 8,-1",
+			"dirt_yellow (map)": "5,5 5,6 6,6 6,5",
+			"stepping_stone (map)": "5,2 5,1 3,2 4,2 3,3 5,7 6,7 7,7 7,6 7,5 8,5 7,-1 7,-2 -1,4 0,4",
+			"terracotta (map)": "3,4 2,5 3,5 2,6 2,7 1,7 1,6 4,4 4,5",
+			"wood (map)": "9,4 10,4 10,3 9,3 11,3 11,4",
+		});
 	});
 
-	it("draws 14 road pieces and 16 props, tree_3 twice, each with its own key", () => {
-		expect(decorations.filter((each) => each.isFlat)).toHaveLength(14);
+	it("fills each point four tiles of one road share with its surface piece, over the pieces", () => {
+		const fills = decorations.filter(isFill);
+		const lastPiece = decorations.findLastIndex((each) => each.isFlat && !isFill(each));
+
+		expect(fills.map((each) => each.key.split("@")[1]).sort()).toEqual(
+			[
+				"fill1,6",
+				"fill2,-1",
+				"fill3,-1",
+				"fill3,4",
+				"fill4,-1",
+				"fill5,5",
+				"fill8,-1",
+				"fill8,-2",
+				"fill9,3",
+				"fill10,3",
+			].sort(),
+		);
+		expect(decorations.findIndex(isFill)).toBeGreaterThan(lastPiece);
+		// Tile (5, 5)'s bottom corner is the fill's middle, so its bottom stands on tile (6, 6)'s middle.
+		const yellow = findDecoration("roads/road_dirt_yellow_surface_1.webp@fill5,5");
+		expect([yellow.x, yellow.y, yellow.owner]).toEqual([64, 481, null]);
+	});
+
+	it("draws 50 road pieces, 10 fills and 16 props, tree_3 twice, each with its own key", () => {
+		expect(decorations.filter((each) => each.isFlat && !isFill(each))).toHaveLength(50);
+		expect(decorations.filter(isFill)).toHaveLength(10);
 		expect(decorations.filter((each) => !each.isFlat)).toHaveLength(16);
-		expect(new Set(decorations.map((each) => each.key)).size).toBe(30);
+		expect(new Set(decorations.map((each) => each.key)).size).toBe(76);
 	});
 
 	it("stands a road piece on its tile's bottom corner, at 1/6", () => {
-		const piece = findDecoration("roads/road_cobblestone_end_se_1.webp@3,0");
+		const piece = findDecoration("roads/road_cobblestone_junction_t_nw_se_ne_1.webp@3,0");
 
 		// Tile (3, 0)'s box is x 192..320, y 111..185.
 		expect([piece.x, piece.y, piece.scale, piece.depth]).toEqual([256, 185, 1 / 6, null]);
@@ -148,16 +166,13 @@ describe("decorations", () => {
 				.map((each) => each.key)
 				.sort();
 
-		expect(tied("bakery")).toEqual([
+		// The bench, and the cobblestones' 10 pieces and 3 fills.
+		expect(tied("bakery")).toHaveLength(14);
+		expect(tied("bakery").filter((key) => !key.includes("cobblestone"))).toEqual([
 			"props/wood_bench_1.webp@5,-1.5",
-			"roads/road_cobblestone_corner_nw_ne_1.webp@5,0",
-			"roads/road_cobblestone_end_se_1.webp@3,0",
-			"roads/road_cobblestone_end_sw_1.webp@5,-2",
-			"roads/road_cobblestone_straight_ne_sw_1.webp@5,-1",
-			"roads/road_cobblestone_straight_nw_se_1.webp@4,0",
 		]);
 		expect(tied("cowPen")).toEqual(["props/milk_can_1.webp@9.5,-0.5"]);
-		expect(decorations.filter((each) => each.owner === null)).toHaveLength(23);
+		expect(decorations.filter((each) => each.owner === null)).toHaveLength(61);
 	});
 
 	it("stacks a prop over the lot it stands in front of and under the lot in front of it", () => {
@@ -205,9 +220,9 @@ describe("decorations", () => {
 			width: 128,
 			height: 128,
 		});
-		expect(findDecorationReach(findDecoration("roads/road_cobblestone_end_se_1.webp@3,0"))).toEqual(
-			{ x: 192, y: 111, width: 128, height: 74 },
-		);
+		expect(
+			findDecorationReach(findDecoration("roads/road_cobblestone_junction_t_nw_se_ne_1.webp@3,0")),
+		).toEqual({ x: 192, y: 111, width: 128, height: 74 });
 	});
 
 	it("fits every decoration's reach inside the world the lots already make, so no edge moves", () => {
