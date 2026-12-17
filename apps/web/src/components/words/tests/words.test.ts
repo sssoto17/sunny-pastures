@@ -23,6 +23,22 @@ describe("nameGood", () => {
 		expect(nameGood("egg", 0)).toBe("eggs");
 		expect(nameGood("egg", 1)).toBe("egg");
 	});
+
+	it("uses the id for a good with no name", () => {
+		expect(nameGood("truffle", 2)).toBe("truffle");
+	});
+
+	it("names corn and cow feed (#857)", () => {
+		expect(nameGood("corn", 2)).toBe("corn");
+		expect(nameGood("cowFeed", 1)).toBe("cow feed");
+	});
+
+	it("names strawberries and strawberry cake, one and many (#861)", () => {
+		expect(nameGood("strawberries", 1)).toBe("strawberry");
+		expect(nameGood("strawberries", 3)).toBe("strawberries");
+		expect(nameGood("strawberryCake", 1)).toBe("strawberry cake");
+		expect(nameGood("strawberryCake", 2)).toBe("strawberry cakes");
+	});
 });
 
 describe("listGoods", () => {
@@ -75,6 +91,18 @@ describe("formatTimeLeft", () => {
 	it("keeps the two largest units and leaves out a zero second one", () => {
 		expect(formatTimeLeft(3_661_000)).toBe("1 h 1 min");
 		expect(formatTimeLeft(7_200_000)).toBe("2 h");
+	});
+
+	it("rounds a countdown up to the second and drops zero parts", () => {
+		expect(formatTimeLeft(300_000)).toBe("5 min");
+		expect(formatTimeLeft(239_001)).toBe("4 min");
+		expect(formatTimeLeft(59_500)).toBe("1 min");
+		expect(formatTimeLeft(45_000)).toBe("45 s");
+		expect(formatTimeLeft(3_605_000)).toBe("1 h");
+	});
+
+	it("never goes below 0 s", () => {
+		expect(formatTimeLeft(1_000 - 5_000)).toBe("0 s");
 	});
 });
 

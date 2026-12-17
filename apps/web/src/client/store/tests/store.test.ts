@@ -7,6 +7,7 @@ import type { FarmEnvelope } from "@/contract";
 import { clientSim } from "../../sim";
 import {
 	createFarmStore,
+	listNeeds,
 	selectCoins,
 	selectFacility,
 	selectLevel,
@@ -608,5 +609,25 @@ describe("stop", () => {
 		state().stop();
 		vi.advanceTimersByTime(5_000);
 		expect(state().now).toBe(start);
+	});
+});
+
+describe("listNeeds", () => {
+	it("counts a crop in the silo and any other good in the barn, as the sim takes them", () => {
+		const order = {
+			goods: [
+				{ good: "wheat", amount: 2 },
+				{ good: "egg", amount: 1 },
+			],
+		};
+		const storage = {
+			silo: { goods: { wheat: 3, egg: 9 }, used: 12, capacity: 50 },
+			barn: { goods: { wheat: 9 }, used: 9, capacity: 50 },
+		};
+
+		expect(listNeeds(order, storage)).toEqual([
+			{ good: "wheat", amount: 2, have: 3 },
+			{ good: "egg", amount: 1, have: 0 },
+		]);
 	});
 });
