@@ -11,7 +11,7 @@ export { CoinFountain } from "./coinFountain";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
 export { Flight, type ScreenPoint } from "./flight";
 export { Flyout } from "./flyout";
-export { focusFrameClass, focusTargetClass } from "./focus";
+export { focusFrameClass } from "./focus";
 export { GoodCount } from "./goodCount";
 export { GoodPicture } from "./goodPicture";
 export { GoodsToken } from "./goodsToken";
