@@ -466,13 +466,6 @@ alone is under 3:1 on linen, and `edge` is decorative), turning `CanvasText` in 
 Why a button is off (#1051; BASE-03): a short line of 14 px text in body colour, not muted, on its
 own row under the button. Its wording is the sim's or the feature's sentence.
 
-### PickTile
-
-A square oatmeal tile in a set the player picks one of (#914): the picked tile turns linen, raised,
-with a 2 px barn-red edge (a 4 px Highlight edge in forced colours), and `aria-pressed` says so.
-Hover grows it to 104%. A 28 px linen circle on its top corner can act on its item without picking
-it; under the pointer it turns brick. Its name is for assistive tech, since it shows only pictures.
-
 ### BubbleButton
 
 A round choice in a strip over the map (#1091): a 56 px linen bubble, raised, holding a picture,

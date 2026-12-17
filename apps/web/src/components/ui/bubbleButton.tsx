@@ -25,8 +25,8 @@ export interface BubbleButtonProps {
 /**
  * A round choice in a strip over the map (#1091, admin 14 Dec 2026): a linen bubble with a picture
  * and two short lines under it, like a seed packet held up. Pattern: a presentational atom over
- * React Aria's Button, as PickTile is. Rejected: PickTile, a square that says which one is picked,
- * while a bubble acts at once.
+ * React Aria's Button. Rejected: a pick tile (#914), a square that says which one is picked, while a
+ * bubble acts at once.
  */
 export function BubbleButton({
 	label,
