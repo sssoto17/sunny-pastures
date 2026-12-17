@@ -11,16 +11,32 @@ import type { Slip } from "./view";
 
 export interface BoardSlipProps {
 	readonly slip: Slip;
+	/** True while this slip asks whether to discard its order. */
+	readonly isAsking: boolean;
+	/** How long a discarded slot waits for its next order, in ms: the Level's (MUST-04.5). */
+	readonly discardWait: number;
 	readonly isReconnecting: boolean;
 	readonly onDeliver: (index: number, at: ScreenPoint) => void;
 	readonly onAsk: (index: number) => void;
+	readonly onDiscard: (index: number) => void;
+	readonly onKeep: () => void;
 }
 
 /**
- * One slot of the board (#1217, decided in #1147): an order with its goods, pay, bin and Deliver,
- * or the wait for the slot's next order.
+ * One slot of the board (#1217, decided in #1147): an order with its goods, pay, bin and Deliver;
+ * the discard question in its place, with Discard where the bin was and Keep it where Deliver was,
+ * so a double tap on the bin discards nothing; or the wait for the slot's next order.
  */
-export function BoardSlip({ slip, isReconnecting, onDeliver, onAsk }: BoardSlipProps) {
+export function BoardSlip({
+	slip,
+	isAsking,
+	discardWait,
+	isReconnecting,
+	onDeliver,
+	onAsk,
+	onDiscard,
+	onKeep,
+}: BoardSlipProps) {
 	const number = String(slip.index + 1);
 
 	if (slip.kind === "waiting") {
@@ -28,6 +44,31 @@ export function BoardSlip({ slip, isReconnecting, onDeliver, onAsk }: BoardSlipP
 	}
 
 	const { index } = slip;
+	if (isAsking) {
+		return (
+			<OrderSlip
+				tone="asking"
+				label={`Discard order ${number}?`}
+				title="Discard order?"
+				words={phraseOrderWait("discard", discardWait)}
+				actions={
+					<>
+						<Button
+							variant="danger"
+							isDisabled={isReconnecting}
+							onPress={() => {
+								onDiscard(index);
+							}}
+						>
+							Discard
+						</Button>
+						<Button onPress={onKeep}>Keep it</Button>
+					</>
+				}
+			/>
+		);
+	}
+
 	const handleDeliver = (event: PressEvent) => {
 		const box = event.target.getBoundingClientRect();
 		onDeliver(index, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
