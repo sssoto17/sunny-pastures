@@ -8,7 +8,7 @@
 		"bakery", "barn-building", "barn", "bread", "butter", "cheese", "chicken-feed", "chicken-pen", "chicken",
 		"coins", "cookies", "corn-1", "corn-2", "corn-3", "corn", "cow-feed", "cow-pen", "cream", "dairy", "egg",
 		"feed-mill", "grass-tile", "milk", "order-board", "order-stall", "plot-empty", "silo", "strawberries-1",
-		"strawberries-2", "strawberries-3", "strawberries", "strawberry-cake", "wheat-1", "wheat-2", "wheat-3",
+		"strawberries-2", "strawberries-3", "strawberries", "strawberry-cake", "veggie-crate", "wheat-1", "wheat-2", "wheat-3",
 		"wheat", "xp",
 	];
 	const kitUrl = document.currentScript.src;

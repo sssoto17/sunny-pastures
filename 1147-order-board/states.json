@@ -1,0 +1,43 @@
+{
+	"variant": "a3",
+	"states": {
+		"mixed": {
+			"shows": "Some orders ready: ready slips lifted in linen with a barn red Deliver, short ones flat on the oatmeal well, one waiting slot with its time.",
+			"steps": [{"control": "[data-state=mixed]"}, {"away": true}]
+		},
+		"short": {
+			"shows": "No order ready: every slip flat, every Deliver unfilled, the header says None ready yet.",
+			"steps": [{"control": "[data-state=short]"}, {"away": true}]
+		},
+		"empty": {
+			"shows": "Every slot waiting, each with the time to its next order.",
+			"steps": [{"control": "[data-state=empty]"}, {"away": true}]
+		},
+		"full": {
+			"shows": "Nine slots at Level 5, with long counts; the board scrolls inside the dialog.",
+			"steps": [{"control": "[data-state=full]"}, {"away": true}]
+		},
+		"tooltip-missing": {
+			"shows": "A tap on a missing good: \"Missing 1 bread\" over it, what the farm still lacks. The shot scrolls the board a little under the press; the game need not.",
+			"steps": [{"control": "[data-state=mixed]"}, {"away": true}, {"click": ".slip:nth-child(2) .good-cell.short"}]
+		},
+		"tooltip-met": {
+			"shows": "Hover on a good in store: its name only.",
+			"sizes": ["desktop"],
+			"steps": [{"control": "[data-state=mixed]"}, {"hover": ".slip.ready .good-cell.met"}]
+		},
+		"discard": {
+			"shows": "The bin pressed: the slip asks, Discard on top and Keep it where Deliver was.",
+			"steps": [{"control": "[data-state=mixed]"}, {"click": ".slip:nth-child(2) .bin"}, {"away": true}]
+		},
+		"delivered": {
+			"shows": "Just after a Deliver: the slot waits for its next order, +28 rises under the coin meter and it has counted up.",
+			"settle": 1500,
+			"steps": [{"control": "[data-state=mixed]"}, {"click": ".slip.ready .btn.primary"}, {"tick": 1500}, {"away": true}]
+		},
+		"closed": {
+			"shows": "The board closed: the farm and the HUD, the Orders tile with its count.",
+			"steps": [{"control": "[data-state=mixed]"}, {"click": "[data-do=close]"}, {"away": true}]
+		}
+	}
+}

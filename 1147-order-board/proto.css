@@ -1,0 +1,93 @@
+/* ---- The order board (#1147): A's slips, in two button colours. Its own classes, from the current tokens and atoms. ---- */
+
+/* The frame: the Dialog atom, centred over its 40% walnut scrim. The map behind it
+   never moves. It stops short of the HUD's top row, so the coins are seen counting up. */
+.scene > .veil { position: absolute; inset: 0; z-index: 50; background: color-mix(in srgb, var(--color-ink) 40%, transparent); display: grid; place-items: center; padding: 112px 16px 24px; }
+.board { position: relative; display: flex; flex-direction: column; width: 100%; max-height: 100%; min-height: 0; }
+.dock { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; background: var(--color-card); border-radius: var(--radius-xl); box-shadow: var(--shadow-float); }
+@container frame (min-width: 700px) {
+	.board { width: 640px; }
+	.board .slips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.dock-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 22px 16px 8px 132px; }
+.dock-head h3 { font-size: var(--text-lg); line-height: 1.2; }
+.dock-head p { font-size: var(--text-xs); line-height: 1.3; font-weight: 700; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.dock-body { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 16px; scrollbar-width: thin; scrollbar-color: var(--color-scene-wall-2) transparent; }
+.dock :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* Shared pieces: what an order pays, a good with have / need, an empty slot. */
+.pay { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay span { display: inline-flex; align-items: center; gap: 4px; }
+.pay img { width: 18px; height: 18px; }
+.pay .coin.sm { width: 18px; height: 18px; }
+.have { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.have b { font-weight: 800; }
+.short .have b { color: var(--color-danger); }
+.tick { color: var(--color-success); flex: none; display: grid; }
+.tick svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.wait { display: grid; justify-items: center; align-content: center; gap: 4px; color: var(--color-muted); text-align: center; font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.wait svg { width: 28px; height: 28px; }
+.btn.grow { flex: 1; }
+
+/* Every slip is one height, with room for three goods, whatever it holds: an order, the question or
+   the wait. The goods start below the bin and centre in their space. */
+/* ---- Slips, two across, each with its own Deliver. ---- */
+.slips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.slip { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 6px; height: 218px; padding: 32px 10px 10px; border-radius: var(--radius-lg); background: var(--color-inset); border: 1px solid transparent; }
+.slip.ready { background: var(--color-card); box-shadow: var(--shadow-raised); border-color: var(--color-edge); }
+.slip.empty { background: none; border: 2px dashed var(--color-edge); padding: 10px; display: grid; grid-template-rows: 1fr; }
+.slip .bin { position: absolute; z-index: 1; right: 0; top: 0; color: var(--color-muted); }
+.slip .bin:hover { color: var(--color-danger); }
+.slip .bin svg { width: 18px; height: 18px; }
+.slip .pay { justify-content: center; gap: 14px; }
+.slip .pay img, .slip .pay .coin.sm { width: 20px; height: 20px; }
+.lines { display: grid; gap: 0; align-content: center; margin: 0; padding: 0; list-style: none; }
+.good-row { width: 100%; min-height: 32px; display: grid; position: relative; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: left; cursor: default; }
+/* The tick sits on the picture's corner, so on a phone it never meets the bin. */
+.good-row .tick { position: absolute; left: 20px; bottom: 0; width: 16px; height: 16px; place-items: center; border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); box-shadow: 0 0 0 2px var(--color-card); }
+.good-row .tick svg { width: 10px; height: 10px; stroke-width: 4; }
+.slip:not(.ready) .good-row .tick { box-shadow: 0 0 0 2px var(--color-inset); }
+.slip.ask { grid-template-rows: minmax(0, 1fr) auto auto; background: var(--color-card); border-color: var(--color-danger); padding: 10px; }
+.slip.ask p { font-size: var(--text-sm); line-height: 1.35; }
+.slip.ask b { display: block; font: 600 var(--text-base)/1.2 var(--font-display); margin-bottom: 4px; }
+
+/* ---- A3, the rebalanced slip (the critique of draft 6). The board is an oatmeal well, so the linen
+   slips that can be delivered stand out from it and the short ones sink into it. ---- */
+[data-v="a3"] .dock-head { padding-bottom: 12px; }
+[data-v="a3"] .dock-body { background: var(--color-inset); padding: 12px; }
+[data-v="a3"] .slips { gap: 8px; }
+[data-v="a3"] .slip { height: 178px; padding: 12px 8px 8px; gap: 6px; background: color-mix(in srgb, var(--color-card) 40%, var(--color-inset)); border-color: var(--color-edge); box-shadow: none; }
+[data-v="a3"] .slip.ready { background: var(--color-card); border-color: transparent; box-shadow: var(--shadow-raised); }
+[data-v="a3"] .slip.empty { background: none; border-color: var(--color-scene-wall-2); }
+[data-v="a3"] .slip.ask { background: var(--color-card); border-color: var(--color-danger); padding: 10px 8px 8px; }
+/* Goods side by side, each a picture over its count: in store is whole and ticked, missing is a faded picture. */
+.goods { display: flex; justify-content: center; align-items: center; margin: 0; padding: 0; list-style: none; }
+.goods li { flex: 0 1 64px; min-width: 0; }
+.good-cell { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 2px 0; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; font-size: var(--text-sm); cursor: default; }
+.good-cell .pic { position: relative; display: block; width: 40px; height: 40px; }
+.good-cell .pic img { width: 100%; height: 100%; object-fit: contain; }
+.good-cell.short .pic img { opacity: .55; filter: grayscale(.55); }
+.good-cell .tick { position: absolute; right: -4px; bottom: -2px; width: 17px; height: 17px; place-items: center; border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); box-shadow: 0 0 0 2px var(--color-card); }
+.good-cell .tick svg { width: 11px; height: 11px; stroke-width: 4; }
+.good-cell .have { line-height: 1.3; }
+/* Three digits in store: a step down on a phone, so three goods keep a gap between their counts. */
+@container frame (max-width: 699px) { .good-cell .have.long { font-size: 12px; letter-spacing: -0.02em; line-height: 18px; } }
+.good-cell.met .have { color: var(--color-success); }
+[data-v="a3"] .slip .pay { gap: 12px; padding-top: 6px; border-top: 1px dashed var(--color-scene-wall-2); font-size: var(--text-sm); line-height: 20px; }
+[data-v="a3"] .slip .pay img, [data-v="a3"] .slip .pay .coin.sm { width: 16px; height: 16px; }
+.acts { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px; }
+[data-v="a3"] .slip .acts .bin { position: static; }
+.acts .btn { padding-inline: 6px; }
+[data-v="a3"] .slip .acts .btn:disabled { background: transparent; box-shadow: none; }
+@container frame (min-width: 700px) {
+	.good-cell .pic { width: 46px; height: 46px; }
+}
+
+.tip { position: absolute; z-index: 75; width: max-content; pointer-events: none; }
+
+/* ---- The crate (veggie-crate.webp): decoration only. ---- */
+.crate { position: absolute; pointer-events: none; aspect-ratio: 368 / 344; filter: drop-shadow(0 3px 3px rgb(60 40 20 / 0.25)); }
+/* It stands on the dialog's top left corner, in the title picture's place. */
+.crate { z-index: 1; width: 100px; left: 18px; top: -32px; }
+/* On the oatmeal slip a switched-off Deliver would lose its edge, so it sits on linen. */
+.slip .btn:disabled { background: var(--color-card); }

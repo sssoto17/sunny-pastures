@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order board</title>
+<meta name="claude:search" content="A clickable Sunny Pastures UI prototype of the order board as a dialog over a small isometric farm, at phone and desktop size: order slips that each have a Deliver button, in barn red or in beige. Switch between some ready, none ready, all waiting and a full board. Looks like a casual farming game in warm linen and barn red.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="kit/tokens.css">
+<link rel="stylesheet" href="kit/atoms.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="proto.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+</head>
+<body>
+<header>
+	<div>
+		<h1>Order board</h1>
+		<p class="meta">Locked by the admin on 17 Dec 2026 (draft 7, A3): <a href="https://github.com/sssoto17/sunny-pastures/issues/1147">Order board: which orders are ready, deliver in a tap, the farm still in view</a>. Placeholder art. Tokens and atoms from main at <code>8d93bbb7</code>; orders, pay and waits from rules version 3; the HUD is the one locked in #1132. Press anything in the frames: deliver, discard, close the board, open it again from the Orders tile.</p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone 360</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">Both</button></div>
+	</div>
+	<div class="bar" id="try">
+		<div><label>Board</label><button class="chip" data-state="mixed">Some ready</button><button class="chip" data-state="short">None ready</button><button class="chip" data-state="empty">All slots waiting</button><button class="chip" data-state="full">Full, 9 slots</button></div>
+		<div><label>Farm</label><button class="chip" id="stock">Collect missing goods</button><button class="chip" id="skip">Skip 1 min</button></div>
+	</div>
+</header>
+<main>
+	<section>
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span>Phone, 360 × 720</span><div class="frame-body game"></div></div>
+			<div class="frame desktop"><span>Desktop, 1024 × 680</span><div class="frame-body game"></div></div>
+		</div>
+	</section>
+	<section>
+		<h2>What it shows</h2>
+		<div class="notes">
+			<article><h3>A3: Rebalanced</h3><ul>
+				<li>First, what can go now: the board is an oatmeal well, so ready slips stand out in linen with a barn red Deliver. Short slips sink into it and their Deliver has no fill.</li>
+				<li>Second, have or missing: goods stand side by side. In store is full colour with a tick and a green count; missing is a faded picture with a red number.</li>
+				<li>Third, the pay: one quiet line under a seam.</li>
+				<li>The bin stands beside Deliver, so the goods and the pay share one centre line.</li></ul></article>
+			<article><h3>And</h3><ul>
+				<li>Two slips across on a phone, three on desktop: goods with have / need, the pay, then Deliver.</li>
+				<li>Every slip is the same size, with room for three goods.</li>
+				<li>Hover or tap a good for its name, or "Missing 2 eggs": what the farm still lacks, not what the order asks.</li>
+				<li>Discard: the bin; the slip itself asks, and says how long the wait is.</li>
+				<li>A dialog centred over the scrim; the map stays where it was. Close: the ×, a press outside it, or Escape.</li>
+				<li>Orders keep their slots. An empty slot shows its time.</li></ul></article>
+		</div>
+	</section>
+	<section>
+		<h2>Fixed views</h2>
+		<p class="meta">Each link shows one frame alone at its true size, with the clock stopped. <code>#variant=a3&amp;frame=phone&amp;state=empty</code> works too when the page is opened from its folder.</p>
+		<div class="scroll"><table class="views" id="views"></table></div>
+	</section>
+	<section>
+		<h2>Changes from base</h2>
+		<p class="meta"><span id="diff-count"></span></p>
+		<div id="diff"></div>
+	</section>
+	<section>
+		<details><summary>Atoms</summary>
+			<div class="strips"><div class="base-col"><div class="strip base game tablecloth"></div></div><div><div class="strip proposed game tablecloth"></div></div></div></details>
+		<details><summary>Sprites</summary><div id="sprites"></div></details>
+	</section>
+</main>
+<template data-variant="a3" data-label="Rebalanced"><div class="scene"></div></template>
+<script>
+document.querySelector("#views").innerHTML = ["a3"].flatMap((v) => ["phone", "desktop"].map((f) => `<tr><th>${v.toUpperCase()}, ${f}</th>${["mixed", "short", "empty", "full", "refused", "discard", "closed"].map((s) => `<td><a href="#${v}-${f}-${s}">${s}</a></td>`).join("")}</tr>`)).join("");
+</script>
+<script src="../kit/sprites.js"></script>
+<script src="kit/kit.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+{
+	"prototype": "1147-order-board",
+	"issue": 1147,
+	"variant": "a3",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"motions": [
+		{
+			"name": "board-open",
+			"trigger": "The Orders tile pressed while the board is closed.",
+			"moves": "The scrim fades in; the dialog grows from 95% to full size about its centre. The map never moves.",
+			"start": "Scrim opacity 0; dialog scale 0.95.",
+			"end": "Scrim opacity 1; dialog scale 1.",
+			"path": "Opacity and scale only, no translation.",
+			"easing": "Scrim: ease-out. Dialog: cubic-bezier(0.22, 1, 0.36, 1).",
+			"timing": "Both start together.",
+			"time": {"kind": "fixed", "ms": 240},
+			"reducedMotion": "Not decided in the prototype (it runs for every player): follow DESIGN.md's dialog rule in the game.",
+			"decision": "#1147 Resolution: a dialog over the map, the map never moves.",
+			"source": ["1147-order-board/proto.js:232-235"],
+			"strip": {"state": "closed", "trigger": [{"click": "[data-do=orders]"}], "until": 320}
+		},
+		{
+			"name": "board-close",
+			"trigger": "The ×, a press on the scrim, or Escape.",
+			"moves": "Nothing: the dialog and scrim go at once.",
+			"start": "-", "end": "-", "path": "-", "easing": "-", "timing": "-",
+			"time": {"kind": "none"},
+			"reducedMotion": "Same.",
+			"decision": "Not decided: the game's existing dialog close may stay.",
+			"source": ["1147-order-board/proto.js:219-244 (render)"]
+		},
+		{
+			"name": "coin-fountain",
+			"trigger": "Deliver pressed on a ready slip.",
+			"moves": "12 coins spring out of the Deliver button's centre and fall, as the game's coinFountain does today.",
+			"start": "The pressed Deliver's centre.",
+			"end": "Each coin's landing point, opacity 0; then removed.",
+			"path": "The game's coinFountain.tsx table (reach x, peak y, fall y, delay, turn) for 12 coins; x moves linearly, y rises then falls.",
+			"easing": "y up: cubic-bezier(0.33, 1, 0.68, 1); y down: cubic-bezier(0.32, 0, 0.67, 0); x linear.",
+			"timing": "Delays 0 to 200 ms from the table.",
+			"time": {"kind": "fixed", "ms": 650},
+			"reducedMotion": "As the game does today (#1054).",
+			"decision": "#1054: the board doesn't change the fountain; build it from the game's own component, not from this copy.",
+			"source": ["1147-order-board/proto.js:274-291"],
+			"strip": {"state": "mixed", "trigger": [{"click": ".slip.ready .btn.primary"}], "only": ".fx > span"}
+		},
+		{
+			"name": "coin-count-up",
+			"trigger": "Coins come in (an order delivered).",
+			"moves": "The coin meter counts up through every number, each with a small bump, while \"+n\" with a coin rises under it.",
+			"start": "\"+n\": under the meter, opacity 0, 4 px low.",
+			"end": "24 px above its rest, opacity 0, held.",
+			"path": "translate y 4 -> 0 -> -24 px; opacity 0 -> 1 (20%) -> 1 (75%) -> 0.",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1); the bump: scale 1 -> 1.12 (40%) -> 1 over 240 ms.",
+			"timing": "One number every max(16, 900 / amount) ms.",
+			"time": {"kind": "fixed", "ms": 1200, "countMsPerNumber": "max(16, 900 / amount)"},
+			"reducedMotion": "As the HUD's coin meter (#1132, #1054).",
+			"decision": "#1054 and #1132: the HUD's coin meter; nothing new here.",
+			"source": ["1147-order-board/proto.js:292-307"],
+			"strip": {"state": "mixed", "trigger": [{"click": ".slip.ready .btn.primary"}], "only": ".tally"}
+		},
+		{
+			"name": "slip-change",
+			"trigger": "An order delivered or discarded, or goods coming in.",
+			"moves": "Nothing: the slip turns into a waiting slot, or into a ready one, at once and in its own place. Slips never reorder.",
+			"start": "-", "end": "-", "path": "-", "easing": "-", "timing": "-",
+			"time": {"kind": "none"},
+			"reducedMotion": "Same.",
+			"decision": "#1147 Resolution: orders keep their slots.",
+			"source": ["1147-order-board/proto.js:140-153 (slip)"]
+		},
+		{
+			"name": "good-tooltip",
+			"trigger": "Hover on a good (mouse), its keyboard focus, or a tap (touch).",
+			"moves": "Nothing: the tooltip appears at once above the good and goes at once; after a tap it stays 3 s.",
+			"start": "-", "end": "-", "path": "-", "easing": "-",
+			"timing": "A tap's tooltip leaves after 3000 ms.",
+			"time": {"kind": "none", "tapHoldMs": 3000},
+			"reducedMotion": "Same.",
+			"decision": "#1147 Resolution.",
+			"source": ["1147-order-board/proto.js:246-263, 355-362"]
+		}
+	]
+}
