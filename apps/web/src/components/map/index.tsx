@@ -16,11 +16,12 @@ import {
 
 import type { Action } from "@sunny-pastures/sim";
 
-import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/sprites";
+import { useSprite } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
+import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach } from "./decorations";
 import { useGestures } from "./gestures";
@@ -33,6 +34,7 @@ import {
 	tileSize,
 	type Lot,
 } from "./lots";
+import { LotPicture, LotTile, useHitBoard } from "./picture";
 import { LotSale } from "./sale";
 import { Scenery } from "./scenery";
 import {
@@ -257,19 +259,15 @@ export function FarmMap({
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
-				{lots.map((lot) => (
-					<LotButton
-						key={`${lot.kind}-${String(lot.index)}`}
-						lot={lot}
-						level={level}
-						onBuy={onBuy}
-						canAct={canAct}
-						onOpen={onOpen}
-						onCollect={onCollect}
-						onFocusVisible={handleLotFocus}
-						renderLot={renderLot}
-					/>
-				))}
+				<Lots
+					level={level}
+					onBuy={onBuy}
+					canAct={canAct}
+					onOpen={onOpen}
+					onCollect={onCollect}
+					onFocusVisible={handleLotFocus}
+					renderLot={renderLot}
+				/>
 				<Scenery layer="props" />
 			</div>
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
@@ -395,21 +393,6 @@ function keyToView(key: string): KeyMove | null {
 	}
 }
 
-/**
- * A lot's hit area (#699; #950, decision 5): its footprint's diamond, which fills the button's box.
- * It sits inside the lot's button, so a press on it presses the button, while the rest of the lot,
- * its sprite included, lets presses through to the lot behind; tall art never takes a tap from the
- * lots behind it. Footprints don't overlap, so no point on the map belongs to two lots. Rejected:
- * `clip-path` on the button itself, which would also clip its focus ring.
- */
-const footprintHitStyle: CSSProperties = {
-	position: "absolute",
-	left: 0,
-	top: 0,
-	clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-	pointerEvents: "auto",
-};
-
 interface GroundProps {
 	readonly world: Rect;
 	readonly bleed: number;
@@ -429,25 +412,30 @@ function Ground({ world, bleed }: GroundProps) {
 	);
 }
 
+type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board">;
+
 /**
- * Real art (#950, decision 4): its natural size × its manifest scale (#951), with its bottom
- * centre on the footprint's bottom corner. No `width` or `height`, so the browser supplies the size
- * and no anchor file is needed; `maxWidth` undoes the reset that would shrink it to the button's
- * box.
+ * Every lot, stacked back to front, sharing one hit board: each picture's mask, read once, and the
+ * shapes the lots' pictures take (#1207).
  */
-function findArtStyle(sprite: SpriteId): CSSProperties {
-	return {
-		position: "absolute",
-		left: "50%",
-		bottom: 0,
-		maxWidth: "none",
-		transform: `translateX(-50%) scale(${String(readSpriteScale(sprite))})`,
-		transformOrigin: "bottom center",
-	};
+function Lots(props: LotsProps) {
+	const board = useHitBoard();
+	return lots.map((lot, order) => (
+		<LotButton
+			key={`${lot.kind}-${String(lot.index)}`}
+			lot={lot}
+			order={order}
+			board={board}
+			{...props}
+		/>
+	));
 }
 
 interface LotButtonProps {
 	readonly lot: Lot;
+	/** The lot's index in `lots`. */
+	readonly order: number;
+	readonly board: HitBoard;
 	readonly level: number;
 	readonly onBuy: (action: Action) => void;
 	readonly canAct: boolean;
@@ -468,6 +456,8 @@ function showButton(_lot: Lot, button: ReactElement): ReactNode {
  */
 function LotButton({
 	lot,
+	order,
+	board,
 	level,
 	onBuy,
 	canAct,
@@ -501,31 +491,9 @@ function LotButton({
 				{sprite === null ? (
 					<LotOutline name={name} width={width} height={height} />
 				) : (
-					<Sprite
-						id={sprite}
-						alt={name}
-						draggable={false}
-						// A placeholder keeps a fixed square, as wide as the footprint and centred on it;
-						// so does art that failed to load and fell back to one (#1036).
-						sizeFor={(isArt) =>
-							isArt
-								? { style: findArtStyle(sprite) }
-								: {
-										width,
-										height: width,
-										style: { position: "absolute", top: (height - width) / 2 },
-									}
-						}
-					/>
+					<LotPicture lot={lot} order={order} sprite={sprite} name={name} board={board} />
 				)}
-				{/* Named by kind and index, so a swipe across the field finds the plot under the
-				    pointer (#1091). */}
-				<span
-					aria-hidden
-					data-lot-tile={lot.kind}
-					data-lot-index={lot.index}
-					style={{ ...footprintHitStyle, width, height }}
-				/>
+				<LotTile lot={lot} order={order} board={board} />
 			</span>
 		</SpriteButton>
 	);
@@ -537,7 +505,7 @@ function LotButton({
 				top: y,
 				width,
 				zIndex: lotDepth(lot),
-				// The sprite reaches over the lots behind it, so only the footprint takes a press (#699).
+				// The sprite reaches over the lots behind it, so only its hit areas take a press (#1207).
 				pointerEvents: "none",
 			}}
 			onFocus={handleTokenFocus}
