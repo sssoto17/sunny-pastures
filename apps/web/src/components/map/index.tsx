@@ -494,6 +494,7 @@ function LotButton({
 					<LotPicture lot={lot} order={order} sprite={sprite} name={name} board={board} />
 				)}
 				<LotTile lot={lot} order={order} board={board} />
+				{price !== null && <PriceTag price={price} />}
 			</span>
 		</SpriteButton>
 	);
@@ -517,23 +518,31 @@ function LotButton({
 			)}
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
-			{price !== null && (
-				// A lot for sale's coin and price over the footprint's top corner, like a flag on the
-				// piece; its name says the price, and it's neutral, since a price waits on nothing (#950,
-				// decision 8). A ripe plot carries no label: its picture and its hop say it (#1178).
-				<span
-					aria-hidden
-					className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap"
-				>
-					<Badge isLifted>
-						<span className="inline-flex items-center gap-1">
-							<Coin size="sm" />
-							{price.toLocaleString("en")}
-						</span>
-					</Badge>
-				</span>
-			)}
 		</div>
+	);
+}
+
+/**
+ * A lot for sale's coin and price over the footprint's top corner, like a flag on the piece; its
+ * name says the price, and it's neutral, since a price waits on nothing (#950, decision 8). It is
+ * in the lot's button, so a press on it opens the lot too (#1207, rule 4). A ripe plot carries no
+ * label: its picture and its hop say it (#1178).
+ */
+function PriceTag({ price }: { readonly price: number }) {
+	return (
+		<span
+			aria-hidden
+			data-price-tag=""
+			className="absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap"
+			style={{ pointerEvents: "auto" }}
+		>
+			<Badge isLifted>
+				<span className="inline-flex items-center gap-1">
+					<Coin size="sm" />
+					{price.toLocaleString("en")}
+				</span>
+			</Badge>
+		</span>
 	);
 }
 

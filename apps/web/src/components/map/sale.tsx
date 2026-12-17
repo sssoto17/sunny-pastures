@@ -13,7 +13,7 @@ import type { Lot } from "./lots";
 
 /**
  * A lot for sale (ADR-0010, "Buying": a dashed outline of its footprint with a price badge;
- * MUST-05.6): the popover that opens from its outline (the badge takes no press). It shows the
+ * MUST-05.6): the popover that opens from its outline (its price badge is in the outline's button, so it opens it too, #1207). It shows the
  * name and the price, and a "Buy" that sends `buyPen` or `buyFacility` with the lot's content
  * index. While the farm's Level or coins fall short, "Buy" is disabled and the reason shows beside
  * it, naming the Level once (#1052); the sim still decides.
