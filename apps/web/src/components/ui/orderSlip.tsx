@@ -1,5 +1,5 @@
 import { Hourglass } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import { tv } from "tailwind-variants/lite";
 
 import { Sprite } from "@/client/sprites";
@@ -7,10 +7,7 @@ import { Sprite } from "@/client/sprites";
 import { Coin } from "./coin";
 
 /** What the slip holds: an order, the wait for the next one, or the discard question. */
-export type OrderSlipProps = {
-	/** The slip itself, which the board focuses once the button that held focus is gone. */
-	readonly ref?: Ref<HTMLDivElement>;
-} & (
+export type OrderSlipProps =
 	| {
 			/** `ready` is a raised linen slip; `short` sinks flat into the board's well. */
 			readonly tone: "ready" | "short";
@@ -38,8 +35,7 @@ export type OrderSlipProps = {
 			readonly words: string;
 			/** The answers, stacked where the foot was: Discard on top, Keep it below. */
 			readonly actions: ReactNode;
-	  }
-);
+	  };
 
 /**
  * One slot of the order board (#1147's Resolution): every slip is the same height, with room for
@@ -47,13 +43,13 @@ export type OrderSlipProps = {
  * a short one is flat between linen and oatmeal with an edge line, a waiting slot is a dashed
  * outline, and the discard question has a brick edge. Pattern: one frame with a closed set of tones,
  * as the board's slots are one thing in four states; rejected: a component per state, which would
- * let their heights drift apart.
+ * let their heights drift apart. It takes focus (`tabIndex={-1}`), so the board can move focus to it
+ * once the button that held focus is gone.
  */
 export function OrderSlip(props: OrderSlipProps) {
 	const styles = orderSlip({ tone: props.tone });
 	return (
 		<div
-			ref={props.ref}
 			role="group"
 			aria-label={props.label}
 			tabIndex={-1}
