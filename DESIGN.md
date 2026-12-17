@@ -168,9 +168,11 @@ Not for text or state: `edge` (1.39:1 on card), and the scene colours (`scene-gr
 
 **The One Red Rule.** The barn red marks the next action. If two things on a screen are red, one of
 them is wrong. A list of choices (crops, recipes) has no single next action, so its buttons are
-secondary; where one row is the next action (the first order the farm can deliver, eggs to collect
-before feeding), only that row's button is primary (#612). The map carries no attention badge: a
-ready plot says it with its picture and its hop (#1178), and the Orders tile's count is the HUD's.
+secondary; where one row is the next action (eggs to collect before feeding), only that row's button
+is primary (#612). The map carries no attention badge: a ready plot says it with its picture and its
+hop (#1178), and the Orders tile's count is the HUD's. The order board is the exception (#1147):
+every ready order's Deliver is barn red, because each is an equal choice and a player reads which
+orders can go at a glance; a short order's Deliver is switched off, with no fill.
 
 **The Accent Is Not Ink Rule.** Red text is always `accent-ink`; `accent` is only a fill or border.
 
@@ -226,15 +228,18 @@ The map fills the viewport and the interface floats over it (#612):
   `×n` in the corner), and an oatmeal sidebar the panel's full height on the right (a band across
   the top on a phone) with the store's picture and its meter. The store's level and upgrade button
   will join the sidebar with #866.
-- **Order board (#914):** the Orders tile opens a SheetDialog, "Orders" in its header. A grid of
-  oatmeal slot tiles fills the sheet, with an oatmeal panel the sheet's full height on the right
-  (under the grid on a phone). An open order's tile shows only the pictures of the goods it asks
-  for, with a linen × on its corner to discard it; an empty slot's tile shows an hourglass and the
-  time to its next order. The picked tile is linen with a barn-red edge. The panel shows the picked
-  order: each good's picture with `have / need` and a hedge-green check once it is met, the pay as
-  the Coin and the XP sprite with their numbers, the shortfall as a Reason when it is short, and, at
-  its foot, Deliver (barn red, faded while the order is short) and a brick Discard. Discarding, from
-  the panel or a tile's ×, asks first.
+- **Order board (#1147):** the Orders tile shows the veggie crate, with a badge counting the orders
+  ready to deliver, and opens a SheetDialog over the map, which never moves: "Orders" in its header
+  with a summary ("2 ready to deliver", "None ready yet" or "Next order in 34 s"), and the crate
+  standing on its top left corner. The slips sit in an oatmeal well, two across on a phone (one in a
+  well under 18 rem, as at 320 px, where two can't hold three goods each) and three on a wider
+  screen, each slot in its own place: orders never move between slots. Every slip is an OrderSlip,
+  one height whatever it holds. An order's goods stand side by side as GoodCounts, its pay is one
+  quiet line (the Coin and the XP sprite with their numbers) under a dashed seam, and its foot is
+  the bin beside a wide Deliver. A ready order is a raised linen slip with a barn red Deliver; a
+  short one is flat and its Deliver is switched off, with no fill. Deliver delivers in one tap, with
+  the coin fountain and count-up (#1054), and the slip turns into the wait for its next order. The
+  bin asks first, in a Dialog.
 - **Map controls:** drag to pan everywhere. On desktop, the wheel, the zoom in, zoom out and
   recentre buttons on a small linen tray in the bottom right corner, and the keys (arrows, `+`, `−`,
   `0`; Ctrl or Cmd with `+` and `−` stay the browser's). On a phone, pinch, and double tap on the
@@ -316,8 +321,8 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
   divider before the price (#1144).
 - **Danger:** brick with white text, for selling or discarding.
 - **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
-  action beside the screen's primary, where a brick fill would be a second red (the order board's
-  Discard, #914). Its confirm dialog then uses the full Danger button.
+  action beside the screen's primary, where a brick fill would be a second red. Its confirm then
+  uses the full Danger button.
 - **States:** hover and press darken the fill (accent to accent-ink; oatmeal 8% and brick 20% toward
   walnut; quiet to oatmeal; danger quiet to a 10% brick tint); a press also shrinks to 97% when
   motion is allowed. Keyboard focus is a solid 3 px slate-blue ring 2 px out, with a 2 px linen halo
@@ -445,12 +450,10 @@ used.
 
 A good's picture (#914; #1002): its sprite in one of three square boxes, contained, so a sprite that
 isn't square keeps its shape and is never stretched (#1133). `md` (48 px) is the default, for a good
-on its own: a storage slot, an order of one good on the order board. An order's tile shrinks it as
-the order grows, `sm` (40 px) for two goods and `xs` (32 px) for three or more, and the order's
-detail lists each need at `sm` beside its count. A good with no sprite yet shows Lucide's `Package`
-in `muted` ink in the same box, inset 6 px so its line sits like a drawing, and a sprite whose art
-file is missing shows its placeholder (#1036), so new content always shows something. It is
-decoration: the good's name is always text beside it, so the picture is hidden from assistive tech.
+on its own: a storage slot. A good with no sprite yet shows Lucide's `Package` in `muted` ink in the
+same box, inset 6 px so its line sits like a drawing, and a sprite whose art file is missing shows
+its placeholder (#1036), so new content always shows something. It is decoration: the good's name is
+always text beside it, so the picture is hidden from assistive tech.
 
 ### TextField
 

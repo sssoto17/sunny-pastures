@@ -482,6 +482,7 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
+| E38 | test-deleted, assertion-removed | apps/web/src/components/orderBoard/ | #1217: the board's master and detail (the tile grid, the detail panel and its shortfall sentence) give way to slips (#1147), so the board's tests of the tile grid and the panel give way to the slips' tests. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 
