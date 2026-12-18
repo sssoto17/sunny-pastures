@@ -58,12 +58,14 @@ describe("Scenery", () => {
 		expect(map.querySelector('img[src*="props/"], img[src*="roads/"]')).toBeNull();
 	});
 
-	it("draws nature, the dirt road and the pieces by the plots and the barn on a new farm", () => {
+	it("draws nature, the map's roads and props and the order stall's basket on a new farm", () => {
 		setArt();
 		const keys = readKeys(renderMap());
 
-		// 40 road pieces and 7 fills, and 14 props (#952).
-		expect(keys).toHaveLength(61);
+		// 40 road pieces and 7 fills, 34 props and the basket (#952).
+		expect(keys).toHaveLength(82);
+		expect(keys).toContain("props/carrot_basket_1.webp@1.8125,5.9375");
+		expect(keys).not.toContain("props/feed_trough_1.webp@7,-1");
 		expect(keys).toContain("roads/road_dirt_brown_corner_nw_ne_1.webp@9,0");
 		expect(keys).toContain("roads/road_stepping_stone_end_ne_1.webp@3,3");
 		expect(keys).toContain("props/scarecrow_1.webp@6,3");
@@ -72,21 +74,24 @@ describe("Scenery", () => {
 		expect(keys).not.toContain("props/milk_can_1.webp@9.5,-0.5");
 	});
 
-	it("adds the cobblestones and the bench with the bakery, and the milk can with the cow pen", () => {
+	it("adds the cobblestones, the bench and the well with the bakery, and the cow pen's with it", () => {
 		setArt();
 		const withBakery = readKeys(renderMap(buyBuildings(false)));
 
-		expect(withBakery).toHaveLength(75);
+		// The cobblestones' 10 pieces and 3 fills, the bench and the well.
+		expect(withBakery).toHaveLength(97);
 		expect(withBakery.filter((key) => key.includes("cobblestone"))).toHaveLength(13);
 		expect(withBakery).toContain("props/wood_bench_1.webp@5,-1.5");
-		expect(withBakery).not.toContain("props/milk_can_1.webp@9.5,-0.5");
+		expect(withBakery).not.toContain("props/milk_can_1.webp@6.09375,-0.21875");
 	});
 
-	it("draws all 76 once the bakery and the cow pen are bought", () => {
+	it("adds the cow pen's 6 parts and 4 decorations once it is bought (#952)", () => {
 		setArt();
 
-		expect(readKeys(renderMap(buyBuildings(true)))).toContain("props/milk_can_1.webp@9.5,-0.5");
-		expect(listDrawn(screen.getByRole("group", { name: "Farm map" }))).toHaveLength(76);
+		expect(readKeys(renderMap(buyBuildings(true)))).toContain(
+			"props/milk_can_1.webp@6.09375,-0.21875",
+		);
+		expect(listDrawn(screen.getByRole("group", { name: "Farm map" }))).toHaveLength(107);
 	});
 
 	it("serves each picture from the art bucket's roads/ or props/ folder", () => {
@@ -117,6 +122,16 @@ describe("Scenery", () => {
 		expect(Number(scale)).toBeCloseTo(0.73 / 6, 5);
 	});
 
+	it("mirrors a flipped prop left to right, about its bottom centre (#952)", () => {
+		setArt();
+		renderMap(buyBuildings(true));
+		const fence = document.querySelector<HTMLElement>(
+			'[data-decoration="props/wooden_fence_1.webp@7.75,-2.25"]',
+		);
+
+		expect(fence?.style.transform).toMatch(/^translate\(-50%, -100%\) scale\(-([\d.]+), \1\)$/);
+	});
+
 	it("lays the roads under every lot and stacks the props with the lots by depth", () => {
 		setArt();
 		const map = renderMap();
@@ -131,7 +146,7 @@ describe("Scenery", () => {
 			expect(children.indexOf(road)).toBeLessThan(firstLot);
 			expect(road.style.zIndex).toBe("");
 		}
-		expect(props).toHaveLength(14);
+		expect(props).toHaveLength(35);
 		for (const prop of props) {
 			expect(children.indexOf(prop)).toBeGreaterThan(firstLot);
 			expect(prop.style.zIndex).not.toBe("");
@@ -158,7 +173,7 @@ describe("Scenery", () => {
 		const [first] = listDrawn(map);
 		if (first !== undefined) fireEvent.error(first);
 
-		expect(listDrawn(map)).toHaveLength(60);
+		expect(listDrawn(map)).toHaveLength(81);
 		expect(readKeys(map)).not.toContain("roads/road_dirt_brown_corner_se_ne_1.webp@8,0");
 		expect(map.querySelector('img[src*="placeholder/road"]')).toBeNull();
 	});

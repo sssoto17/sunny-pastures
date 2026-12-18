@@ -63,13 +63,14 @@ function DecorationArt({ decoration }: DecorationArtProps) {
  * bottom centre lands on (`x`, `y`). `maxWidth` undoes the reset that would shrink it to its
  * zero-width parent.
  */
-function findDecorationStyle({ x, y, scale, depth }: Decoration): CSSProperties {
+function findDecorationStyle({ x, y, scale, depth, isFlipped }: Decoration): CSSProperties {
 	return {
 		position: "absolute",
 		left: x,
 		top: y,
 		maxWidth: "none",
-		transform: `translate(-50%, -100%) scale(${String(scale)})`,
+		// A flipped prop mirrors about its bottom centre, so it keeps its place (#952).
+		transform: `translate(-50%, -100%) scale(${isFlipped ? `${String(-scale)}, ${String(scale)}` : String(scale)})`,
 		transformOrigin: "bottom center",
 		pointerEvents: "none",
 		...(depth === null ? {} : { zIndex: depth }),

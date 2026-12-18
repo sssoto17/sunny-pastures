@@ -5,6 +5,7 @@ import {
 	findDecorationReach,
 	listShownDecorations,
 	nameRoadPiece,
+	type DecorationOwner,
 	type Tile,
 } from "../decorations";
 import { lotDepth, lots } from "../lots";
@@ -98,6 +99,14 @@ function isFill(decoration: { key: string }): boolean {
 	return decoration.key.includes("@fill");
 }
 
+/** The props of one owner, its lot's parts or not, as `file@col,row` keys. */
+function listProps(owner: DecorationOwner | null, isPart: boolean): string[] {
+	return decorations
+		.filter((each) => !each.isFlat && each.owner === owner && each.isPart === isPart)
+		.map((each) => each.key.replace(/^props\//, ""))
+		.sort();
+}
+
 describe("decorations", () => {
 	it("lays the roads of the admin's layout of 17 Dec, the cobblestones the bakery's (#952)", () => {
 		expect(readRoads()).toEqual({
@@ -140,21 +149,39 @@ describe("decorations", () => {
 		const files = [...new Set(decorations.map((each) => each.path))].sort();
 
 		expect(files).toEqual([
+			"props/carrot_basket_1.webp",
 			"props/crops_sign_1.webp",
+			"props/empty_sack_1.webp",
+			"props/feed_trough_1.webp",
+			"props/filled_sack_1.webp",
 			"props/grain_bin_1.webp",
+			"props/handcart_1.webp",
+			"props/hay_storehouse_2.webp",
+			"props/haystack_1.webp",
+			"props/lettuce_crate_1.webp",
+			"props/manure_pile_1.webp",
 			"props/milk_can_1.webp",
+			"props/pitchfork_1.webp",
 			"props/scarecrow_1.webp",
 			"props/stone_1.webp",
 			"props/stone_2.webp",
 			"props/stone_3.webp",
+			"props/stone_4.webp",
 			"props/stone_5.webp",
 			"props/stone_wall_corner_1.webp",
+			"props/stone_wall_straight_1.webp",
+			"props/straw_cart_1.webp",
+			"props/tree_1.webp",
+			"props/tree_2.webp",
 			"props/tree_3.webp",
 			"props/tree_4.webp",
 			"props/tree_6.webp",
 			"props/tree_7.webp",
 			"props/tree_8.webp",
+			"props/water_tank_1.webp",
+			"props/water_well_1.webp",
 			"props/wood_bench_1.webp",
+			"props/wooden_fence_1.webp",
 			"roads/road_cobblestone_corner_nw_ne_1.webp",
 			"roads/road_cobblestone_corner_se_ne_1.webp",
 			"roads/road_cobblestone_end_se_1.webp",
@@ -200,11 +227,66 @@ describe("decorations", () => {
 		]);
 	});
 
-	it("draws 50 road pieces, 10 fills and 16 props, tree_3 twice, each with its own key", () => {
+	it("composes each pen from its own parts, and gives it decorations that take no press (#952)", () => {
+		expect(listProps("chickenPen", true)).toEqual([
+			"empty_sack_1.webp@6,6.75",
+			"feed_trough_1.webp@5.15625,6.46875",
+			"filled_sack_1.webp@4.90625,5.53125",
+			"grain_bin_1.webp@5.78125,5.09375",
+			"haystack_1.webp@6.9375,5.375",
+		]);
+		expect(listProps("cowPen", true)).toEqual([
+			"feed_trough_1.webp@7,-1",
+			"pitchfork_1.webp@7.6875,-2.1875",
+			"stone_wall_corner_1.webp@8.875,-0.1875",
+			"wooden_fence_1.webp@6.5,-0.5",
+			"wooden_fence_1.webp@6.59375,-1.28125",
+			"wooden_fence_1.webp@7.75,-2.25",
+		]);
+		expect(listProps("chickenPen", false)).toEqual([
+			"stone_wall_straight_1.webp@4.9375,6.4375",
+			"water_tank_1.webp@4.734375,5.234375",
+		]);
+		expect(listProps("cowPen", false)).toEqual([
+			"hay_storehouse_2.webp@7,-3.5",
+			"manure_pile_1.webp@9.25,-2",
+			"milk_can_1.webp@6.09375,-0.21875",
+			"straw_cart_1.webp@8.34375,0.40625",
+		]);
+	});
+
+	it("makes the carrot basket a part of the order stall, and the well by the cobblestones the bakery's", () => {
+		expect(listProps("orderStall", true)).toEqual(["carrot_basket_1.webp@1.8125,5.9375"]);
+		expect(listProps("bakery", false)).toEqual([
+			"water_well_1.webp@0.921875,-0.640625",
+			"wood_bench_1.webp@5,-1.5",
+		]);
+		expect(listProps("bakery", true)).toEqual([]);
+	});
+
+	it("draws the map's own props from the start, the milk can moved off the dirt road", () => {
+		const mapProps = listProps(null, false);
+
+		expect(mapProps).toHaveLength(34);
+		expect(mapProps).toContain("milk_can_1.webp@10.90625,2.90625");
+		expect(mapProps).not.toContain("milk_can_1.webp@9.5,-0.5");
+		expect(mapProps).toContain("stone_1.webp@6,-2.5");
+	});
+
+	it("mirrors the props the layout flips, and no other", () => {
+		const flipped = decorations.filter((each) => each.isFlipped).map((each) => each.key);
+
+		expect(flipped.sort()).toEqual([
+			"props/hay_storehouse_2.webp@7,-3.5",
+			"props/wooden_fence_1.webp@7.75,-2.25",
+		]);
+	});
+
+	it("draws 50 road pieces, 10 fills and 54 props, each with its own key", () => {
 		expect(decorations.filter((each) => each.isFlat && !isFill(each))).toHaveLength(50);
 		expect(decorations.filter(isFill)).toHaveLength(10);
-		expect(decorations.filter((each) => !each.isFlat)).toHaveLength(16);
-		expect(new Set(decorations.map((each) => each.key)).size).toBe(76);
+		expect(decorations.filter((each) => !each.isFlat)).toHaveLength(54);
+		expect(new Set(decorations.map((each) => each.key)).size).toBe(114);
 	});
 
 	it("stands a road piece on its tile's bottom corner, at 1/6", () => {
@@ -225,20 +307,9 @@ describe("decorations", () => {
 		expect(tree.scale).toBeCloseTo(1 / 6, 10);
 	});
 
-	it("ties the cobblestones and the bench to the bakery and the milk can to the cow pen", () => {
-		const tied = (owner: string) =>
-			decorations
-				.filter((each) => each.owner === owner)
-				.map((each) => each.key)
-				.sort();
-
-		// The bench, and the cobblestones' 10 pieces and 3 fills.
-		expect(tied("bakery")).toHaveLength(14);
-		expect(tied("bakery").filter((key) => !key.includes("cobblestone"))).toEqual([
-			"props/wood_bench_1.webp@5,-1.5",
-		]);
-		expect(tied("cowPen")).toEqual(["props/milk_can_1.webp@9.5,-0.5"]);
-		expect(decorations.filter((each) => each.owner === null)).toHaveLength(61);
+	it("never stacks a prop under the grass, however far behind the map's top corner it stands", () => {
+		// -1.75 + -1.75 rounds to -4: a negative z-index would draw it under the ground's layer.
+		expect(findDecoration("props/haystack_1.webp@-1.75,-1.75").depth).toBe(0);
 	});
 
 	it("stacks a prop over the lot it stands in front of and under the lot in front of it", () => {
@@ -254,7 +325,12 @@ describe("decorations", () => {
 
 	describe("the props' drawing order (#1205)", () => {
 		// Every owner bought, so every prop is drawn, in the order the map draws them.
-		const shown = listShownDecorations("props", { bakery: true, cowPen: true });
+		const shown = listShownDecorations("props", {
+			bakery: true,
+			chickenPen: true,
+			cowPen: true,
+			orderStall: true,
+		});
 
 		it("draws the bench in front of tree_6, though both round to depth 3", () => {
 			const keys = shown.map((each) => each.key);
@@ -291,7 +367,11 @@ describe("decorations", () => {
 		).toEqual({ x: 192, y: 111, width: 128, height: 74 });
 	});
 
-	it("fits every decoration's reach inside the world the lots already make, so no edge moves", () => {
-		expect(findWorld(lots, decorations.map(findDecorationReach))).toEqual(findWorld(lots));
+	it("widens the world only up, for the haystack and handcart behind the barn (#952)", () => {
+		const lotsWorld = findWorld(lots);
+		const world = findWorld(lots, decorations.map(findDecorationReach));
+
+		// The haystack at -1.75,-1.75 reaches highest: 65.5 px over the lots' top edge.
+		expect(world).toEqual({ ...lotsWorld, y: lotsWorld.y - 65.5, height: lotsWorld.height + 65.5 });
 	});
 });
