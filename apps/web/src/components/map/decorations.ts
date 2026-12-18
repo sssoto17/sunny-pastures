@@ -101,10 +101,10 @@ const props = [
 	{ file: "tree_6.webp", col: 5, row: -2, size: 1.07, owner: null },
 	{ file: "stone_1.webp", col: 6, row: -2.5, size: 0.73, owner: null },
 	{ file: "scarecrow_1.webp", col: 6, row: 3, size: 0.73, owner: null },
-	// The grain bin before the corner: both stand at col + row 5, where the table's order breaks the
-	// tie (#1205), and the corner draws in front of the bin, which hid it (#1232, admin 18 Dec 2026).
-	{ file: "grain_bin_1.webp", col: 1, row: 4, size: 0.59, owner: null },
+	// The corner before the grain bin: both stand at col + row 5, where the table's order breaks the
+	// tie (#1205), and the bin draws in front of the corner (#1253, admin 18 Dec 2026).
 	{ file: "stone_wall_corner_1.webp", col: 1.5, row: 3.5, size: 0.81, owner: null },
+	{ file: "grain_bin_1.webp", col: 1, row: 4, size: 0.59, owner: null },
 	{ file: "tree_8.webp", col: -1, row: 2, size: 1, owner: null },
 	{ file: "stone_3.webp", col: 2, row: -0.5, size: 1, owner: null },
 	{ file: "tree_3.webp", col: 1, row: -1, size: 1, owner: null },
