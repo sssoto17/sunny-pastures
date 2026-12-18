@@ -5,9 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
+import { defaultArtScale } from "@/client/sprites";
 import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
 
+import { decorations } from "../decorations";
 import { FarmMap } from "../index";
+import { tileSize } from "../lots";
 import { Scenery } from "../scenery";
 
 const farm = sim.newFarm("farm-scenery");
@@ -120,6 +123,32 @@ describe("Scenery", () => {
 		});
 		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
 		expect(Number(scale)).toBeCloseTo(0.73 / 6, 5);
+	});
+
+	it("draws a flat piece 1 px past its tile on every edge, about its tile's centre (#1244)", () => {
+		setArt();
+		renderMap();
+		const key = "roads/road_dirt_brown_corner_nw_ne_1.webp@9,0";
+		const piece = decorations.find((each) => each.key === key);
+		const { left, top, transform } =
+			document.querySelector<HTMLElement>(`[data-decoration="${key}"]`)?.style ?? {};
+		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
+		const growth = Number(scale) / defaultArtScale;
+		const [halfWidth, halfHeight] = [tileSize.width / 2, tileSize.height / 2];
+		const centre = Number.parseFloat(top ?? "") - halfHeight * growth;
+
+		// The art at `defaultArtScale` fills its tile, so the drawn diamond is the tile's × `growth`.
+		expect(left).toBe(`${String(piece?.x)}px`);
+		expect(centre).toBeCloseTo((piece?.y ?? Number.NaN) - halfHeight, 3);
+		// The drawn diamond's right corner, from the centre, against the tile's top right edge: the
+		// line through (halfWidth, 0) and (0, -halfHeight). Its distance from that line is how far
+		// the edge reaches out, measured square to the edge.
+		const corner = { x: halfWidth * growth, y: 0 };
+		const edge = { dx: -halfWidth, dy: -halfHeight };
+		const edgeOut =
+			Math.abs(edge.dy * (corner.x - halfWidth) - edge.dx * corner.y) /
+			Math.hypot(edge.dx, edge.dy);
+		expect(edgeOut).toBeCloseTo(1, 3);
 	});
 
 	it("mirrors a flipped prop left to right, about its bottom centre (#952)", () => {

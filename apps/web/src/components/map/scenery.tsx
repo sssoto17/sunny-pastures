@@ -9,6 +9,7 @@ import {
 	type Decoration,
 	type DecorationLayer,
 } from "./decorations";
+import { tileSize } from "./lots";
 
 export interface SceneryProps {
 	readonly layer: DecorationLayer;
@@ -59,18 +60,39 @@ function DecorationArt({ decoration }: DecorationArtProps) {
 }
 
 /**
- * Scaled about its bottom centre, then moved up its own height and left half its width, so the
- * bottom centre lands on (`x`, `y`). `maxWidth` undoes the reset that would shrink it to its
- * zero-width parent.
+ * How far a flat piece reaches past its tile on every edge, in px, square to the edge (#1244).
+ * Each piece lands on fractional pixels, so the browser antialiases its diamond's edges, and two
+ * half-covered edges side by side let the grass show through as a line. Drawn this much larger,
+ * neighbours overlap by twice it (1.2 CSS px at the smallest zoom, 0.6), so no edge is half-covered.
  */
-function findDecorationStyle({ x, y, scale, depth, isFlipped }: Decoration): CSSProperties {
+const roadOverlap = 1;
+
+/**
+ * What a flat piece's scale is multiplied by for `roadOverlap`: the art at `defaultArtScale` fills
+ * its tile, and growing a diamond by `g` moves each edge out by `(g - 1) × ab / √(a² + b²)`, with
+ * `a` and `b` its half width and half height.
+ */
+const roadGrowth = (() => {
+	const [a, b] = [tileSize.width / 2, tileSize.height / 2];
+	return 1 + (roadOverlap * Math.hypot(a, b)) / (a * b);
+})();
+
+/**
+ * Scaled about its bottom centre, then moved up its own height and left half its width, so the
+ * bottom centre lands on (`x`, `y`). A flat piece grows by `roadGrowth` about its tile's centre:
+ * its bottom centre moves down half the growth, so its edges move out and its middle stays put
+ * (#1244). `maxWidth` undoes the reset that would shrink it to its zero-width parent.
+ */
+function findDecorationStyle({ x, y, scale, depth, isFlat, isFlipped }: Decoration): CSSProperties {
+	const growth = isFlat ? roadGrowth : 1;
+	const drawnScale = scale * growth;
 	return {
 		position: "absolute",
 		left: x,
-		top: y,
+		top: y + ((growth - 1) * tileSize.height) / 2,
 		maxWidth: "none",
 		// A flipped prop mirrors about its bottom centre, so it keeps its place (#952).
-		transform: `translate(-50%, -100%) scale(${isFlipped ? `${String(-scale)}, ${String(scale)}` : String(scale)})`,
+		transform: `translate(-50%, -100%) scale(${isFlipped ? `${String(-drawnScale)}, ${String(drawnScale)}` : String(drawnScale)})`,
 		transformOrigin: "bottom center",
 		pointerEvents: "none",
 		...(depth === null ? {} : { zIndex: depth }),
