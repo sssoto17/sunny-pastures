@@ -387,43 +387,56 @@ describe("Flyout", () => {
 			vi.restoreAllMocks();
 		});
 
-		function spyOnBoxes() {
+		/** Renders the card lined up with the meter, the two boxes placed before it measures. */
+		function renderAligned(button: { left: number; width: number }, meter: typeof button) {
 			vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
 				this: HTMLElement,
 			) {
 				const box = boxes.get(this) ?? { left: 0, width: 0 };
 				return DOMRect.fromRect({ x: box.left, y: 0, width: box.width, height: 10 });
 			});
+			const { rerender } = render(<FlyoutAligned isAligned={false} />);
+			placeBoxes(button, meter);
+			rerender(<FlyoutAligned isAligned />);
+			return findCard();
+		}
+
+		/** How the card is sized: by the variables when lined up, or by its own 18 rem. */
+		function readSizing(card: HTMLElement) {
+			return {
+				width: card.style.getPropertyValue("--flyout-width"),
+				isOwnWidth: card.className.split(" ").includes("w-72"),
+				usesVariables: card.className.includes("--flyout"),
+			};
 		}
 
 		it("starts where the piece starts and is as wide as it, and follows a resize", () => {
-			spyOnBoxes();
-			const { rerender } = render(<FlyoutAligned isAligned={false} />);
-			placeBoxes({ left: 16, width: 380 }, { left: 88, width: 298 });
-			rerender(<FlyoutAligned isAligned />);
+			const card = renderAligned({ left: 16, width: 380 }, { left: 88, width: 298 });
 
-			const card = findCard();
 			expect(card.style.getPropertyValue("--flyout-start")).toBe("72px");
 			expect(card.style.getPropertyValue("--flyout-width")).toBe("298px");
+			expect(card.className).toContain("w-(--flyout-width) translate-x-(--flyout-start)");
 
-			placeBoxes({ left: 16, width: 300 }, { left: 88, width: 218 });
+			placeBoxes({ left: 16, width: 400 }, { left: 88, width: 310 });
 			act(() => {
 				window.dispatchEvent(new Event("resize"));
 			});
-			expect(card.style.getPropertyValue("--flyout-width")).toBe("218px");
+			expect(card.style.getPropertyValue("--flyout-width")).toBe("310px");
+		});
+
+		it("keeps its 18 rem width at the trigger's start while the piece is narrower, so it stays readable (WCAG 1.4.10)", () => {
+			const card = renderAligned({ left: 16, width: 200 }, { left: 88, width: 200 });
+
+			expect(readSizing(card)).toEqual({ width: "", isOwnWidth: true, usesVariables: false });
 		});
 
 		it("keeps the 18 rem width and no shift on a phone, and without a piece to line up with", () => {
-			spyOnBoxes();
-			render(<FlyoutAligned isAligned />);
-			expect(findCard().className).toContain("phone:w-72 phone:translate-x-0");
+			const card = renderAligned({ left: 16, width: 380 }, { left: 88, width: 298 });
+			expect(card.className).toContain("phone:w-72 phone:translate-x-0");
 			cleanup();
 
 			render(<FlyoutAligned isAligned={false} />);
-			const card = findCard();
-			expect(card.style.getPropertyValue("--flyout-width")).toBe("");
-			expect(card.className).toContain("w-72");
-			expect(card.className).not.toContain("--flyout");
+			expect(readSizing(findCard())).toEqual({ width: "", isOwnWidth: true, usesVariables: false });
 		});
 	});
 });

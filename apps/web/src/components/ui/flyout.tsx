@@ -104,9 +104,11 @@ const flyout = tv({
 
 /**
  * Where `alignRef`'s piece stands in its trigger, as the CSS variables `--flyout-start` (from the
- * trigger's left edge) and `--flyout-width`, in px; undefined with no piece, or until it is
- * measured. A layout effect, so the open card is measured before it paints, and it measures again
- * as the piece or the window resizes.
+ * trigger's left edge) and `--flyout-width`, in px; undefined with no piece, until it is measured,
+ * or while it is narrower than the card's own 18 rem, where the card keeps that width at the
+ * trigger's start so a narrow window or a high zoom never squeezes it (WCAG 1.4.10). A layout
+ * effect, so the open card is measured before it paints, and it measures again as the piece or
+ * the window resizes.
  */
 function useAlignment(
 	triggerRef: RefObject<Element | null>,
@@ -122,10 +124,15 @@ function useAlignment(
 
 		const measure = () => {
 			const pieceBox = piece.getBoundingClientRect();
-			setBox({
-				start: pieceBox.left - trigger.getBoundingClientRect().left,
-				width: pieceBox.width,
-			});
+			const next = isReadable(pieceBox.width)
+				? { start: pieceBox.left - trigger.getBoundingClientRect().left, width: pieceBox.width }
+				: null;
+			// The same box keeps the last state, so a resize that moves nothing renders nothing.
+			setBox((last) =>
+				last !== null && next !== null && last.start === next.start && last.width === next.width
+					? last
+					: next,
+			);
 		};
 		measure();
 		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
@@ -144,4 +151,10 @@ function useAlignment(
 		"--flyout-width": `${String(box.width)}px`,
 	};
 	return style;
+}
+
+/** Whether a card this wide, in px, holds the content laid out for the 18 rem card. */
+function isReadable(width: number): boolean {
+	const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+	return width >= 18 * (Number.isFinite(rem) ? rem : 16);
 }
