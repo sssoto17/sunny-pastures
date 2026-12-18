@@ -33,6 +33,23 @@ describe("createHitBoard", () => {
 		expect(first).toMatchObject({ width: 30, height: 15, mask: { cols: 8, rows: 4 } });
 	});
 
+	it("reads a file again for each size it is drawn at, named by its key (#952)", async () => {
+		const reader = makeReader();
+		const board = createHitBoard(reader);
+		const third = ({ width, height }: { width: number; height: number }) => ({
+			width: width / 3,
+			height: height / 3,
+		});
+
+		const [small, large] = await Promise.all([
+			board.readMask("/trough.webp", third, "1/3"),
+			board.readMask("/trough.webp", half, "1/2"),
+		]);
+
+		expect(reader).toHaveBeenCalledTimes(2);
+		expect([small?.width, large?.width]).toEqual([20, 30]);
+	});
+
 	it("answers null for a picture it can't read", async () => {
 		const board = createHitBoard(() => Promise.resolve(null));
 

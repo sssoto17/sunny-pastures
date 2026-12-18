@@ -3,7 +3,7 @@ import type { FarmState } from "@sunny-pastures/sim";
 import { defaultArtScale } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
 
-import { isOwned, lotPosition, lots, tileSize } from "./lots";
+import { isOwned, lotPosition, lots, tileSize, type Lot } from "./lots";
 import type { Rect } from "./world";
 
 // The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
@@ -278,6 +278,11 @@ export const decorations: readonly Decoration[] = [
 	...roads.flatMap(placeRoadFills),
 	...props.toSorted((a, b) => a.col + a.row - (b.col + b.row)).map(placeProp),
 ];
+
+/** `lot`'s parts: the props that compose it, as a pen's fences do (#952), in drawing order. */
+export function listLotParts(lot: Lot): readonly Decoration[] {
+	return decorations.filter((each) => each.isPart && each.owner === lot.sprite);
+}
 
 /** A layer of the map's decorations: the roads lie under the lots, the props stand among them. */
 export type DecorationLayer = "roads" | "props";

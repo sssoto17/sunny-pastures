@@ -111,6 +111,10 @@ what you see is what you hit:
    for its plot only off every other plot's tile.
 4. A lot for sale keeps its diamond, and its price tag, in its button, counts too. Decorations take
    no pointer events.
+5. A lot's **parts** (#952, 17 Dec 2026), props it owns that compose it, count as its picture: a pen
+   (the pack has no pen building) takes the pointer on its tiles and on its parts' visible pixels,
+   and the order stall on its basket's too. With the art set, a pen draws its parts in place of its
+   placeholder. A pen's other decorations still take none.
 
 - **Pattern:** the browser stays the hit tester. Each picture is loaded once with `crossOrigin`, its
   alpha read from a canvas into a mask of 4 px squares (`map/hits.ts`, `map/board.ts`), and the mask
@@ -119,9 +123,13 @@ what you see is what you hit:
   React Aria's press, the drag's capture-phase handler (#1206) and the swipe's `elementFromPoint`
   all follow without code of their own. A plot's crop mask drops the squares over other plots' tiles
   (rule 3); a tile drops the squares where a piece behind it shows, through a small store of the
-  pictures' shapes on the map (rule 2). Nothing is read on a pointer move. The swipe finds a plot by
-  its tile, as before; where a building in front visibly covers a plot's tile, the swipe meets the
-  building there, as a press does (rule 3).
+  pictures' shapes on the map (rule 2). A part draws among the decorations, at its own depth, while
+  its mask's box sits in its lot's button, so the lot's stacking decides its presses as for a
+  picture (rule 5); it is read at the size it is drawn, mirrored if flipped, and reported to the
+  store under its own key. Rejected: a pen drawn as one picture made of its parts, which would stack
+  every part at the pen's depth among the props round it. Nothing is read on a pointer move. The
+  swipe finds a plot by its tile, as before; where a building in front visibly covers a plot's tile,
+  the swipe meets the building there, as a press does (rule 3).
 - **Fallback:** a picture that can't be read (a failed load, no canvas, a refused canvas) leaves its
   lot with its tile's diamond, and nothing throws. Placeholders are read too, so CI tests the rule
   on them. Every sprite loads with `crossOrigin`, so a copy cached without it never taints the

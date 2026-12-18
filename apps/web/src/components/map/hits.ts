@@ -59,6 +59,18 @@ export function buildAlphaMask(pixels: Pixels, cell: number): AlphaMask {
 }
 
 /**
+ * `mask` mirrored left to right, for a picture drawn flipped (#952). A partial last column becomes
+ * the first, so the shape may sit up to a square off the picture's edge.
+ */
+export function mirrorMask(mask: AlphaMask): AlphaMask {
+	const cells = Array.from({ length: mask.cells.length }, (_unused, i) => {
+		const row = Math.floor(i / mask.cols);
+		return mask.cells[row * mask.cols + mask.cols - 1 - (i % mask.cols)] === true;
+	});
+	return { ...mask, cells };
+}
+
+/**
  * A picture's shape on the map. A plot's crop counts only off every other plot's tile, so a tall
  * crop never takes the press, or the swipe, meant for the plot behind it (#1207, rule 3; #699).
  */
