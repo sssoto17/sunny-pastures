@@ -63,7 +63,7 @@ function DecorationArt({ decoration }: DecorationArtProps) {
  * How far a flat piece reaches past its tile on every edge, in px, square to the edge (#1244).
  * Each piece lands on fractional pixels, so the browser antialiases its diamond's edges, and two
  * half-covered edges side by side let the grass show through as a line. Drawn this much larger,
- * neighbours overlap by twice it (1.2 device px at the smallest zoom), so no edge is half-covered.
+ * neighbours overlap by twice it (1.2 CSS px at the smallest zoom, 0.6), so no edge is half-covered.
  */
 const roadOverlap = 1;
 
@@ -85,14 +85,14 @@ const roadGrowth = (() => {
  */
 function findDecorationStyle({ x, y, scale, depth, isFlat, isFlipped }: Decoration): CSSProperties {
 	const growth = isFlat ? roadGrowth : 1;
-	const drawn = scale * growth;
+	const drawnScale = scale * growth;
 	return {
 		position: "absolute",
 		left: x,
 		top: y + ((growth - 1) * tileSize.height) / 2,
 		maxWidth: "none",
 		// A flipped prop mirrors about its bottom centre, so it keeps its place (#952).
-		transform: `translate(-50%, -100%) scale(${isFlipped ? `${String(-drawn)}, ${String(drawn)}` : String(drawn)})`,
+		transform: `translate(-50%, -100%) scale(${isFlipped ? `${String(-drawnScale)}, ${String(drawnScale)}` : String(drawnScale)})`,
 		transformOrigin: "bottom center",
 		pointerEvents: "none",
 		...(depth === null ? {} : { zIndex: depth }),

@@ -140,7 +140,14 @@ describe("Scenery", () => {
 		// The art at `defaultArtScale` fills its tile, so the drawn diamond is the tile's × `growth`.
 		expect(left).toBe(`${String(piece?.x)}px`);
 		expect(centre).toBeCloseTo((piece?.y ?? Number.NaN) - halfHeight, 3);
-		const edgeOut = ((growth - 1) * halfWidth * halfHeight) / Math.hypot(halfWidth, halfHeight);
+		// The drawn diamond's right corner, from the centre, against the tile's top right edge: the
+		// line through (halfWidth, 0) and (0, -halfHeight). Its distance from that line is how far
+		// the edge reaches out, measured square to the edge.
+		const corner = { x: halfWidth * growth, y: 0 };
+		const edge = { dx: -halfWidth, dy: -halfHeight };
+		const edgeOut =
+			Math.abs(edge.dy * (corner.x - halfWidth) - edge.dx * corner.y) /
+			Math.hypot(edge.dx, edge.dy);
 		expect(edgeOut).toBeCloseTo(1, 3);
 	});
 
