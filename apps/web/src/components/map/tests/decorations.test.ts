@@ -134,6 +134,72 @@ describe("decorations", () => {
 		expect([yellow.x, yellow.y, yellow.owner]).toEqual([64, 481, null]);
 	});
 
+	it("asks for exactly these art files, every road piece the tables need included (#1179)", () => {
+		// The one place that pins each file's name: the admin checks it against the pack, so a
+		// misnamed piece (a wrong side order, say) fails here, not as a 404 on the map (#952).
+		const files = [...new Set(decorations.map((each) => each.path))].sort();
+
+		expect(files).toEqual([
+			"props/crops_sign_1.webp",
+			"props/grain_bin_1.webp",
+			"props/milk_can_1.webp",
+			"props/scarecrow_1.webp",
+			"props/stone_1.webp",
+			"props/stone_2.webp",
+			"props/stone_3.webp",
+			"props/stone_5.webp",
+			"props/stone_wall_corner_1.webp",
+			"props/tree_3.webp",
+			"props/tree_4.webp",
+			"props/tree_6.webp",
+			"props/tree_7.webp",
+			"props/tree_8.webp",
+			"props/wood_bench_1.webp",
+			"roads/road_cobblestone_corner_nw_ne_1.webp",
+			"roads/road_cobblestone_corner_se_ne_1.webp",
+			"roads/road_cobblestone_end_se_1.webp",
+			"roads/road_cobblestone_end_sw_1.webp",
+			"roads/road_cobblestone_junction_t_nw_ne_sw_1.webp",
+			"roads/road_cobblestone_junction_t_nw_se_ne_1.webp",
+			"roads/road_cobblestone_junction_t_nw_se_sw_1.webp",
+			"roads/road_cobblestone_surface_1.webp",
+			"roads/road_dirt_brown_corner_nw_ne_1.webp",
+			"roads/road_dirt_brown_corner_nw_sw_1.webp",
+			"roads/road_dirt_brown_corner_se_ne_1.webp",
+			"roads/road_dirt_brown_corner_se_sw_1.webp",
+			"roads/road_dirt_brown_junction_t_nw_ne_sw_1.webp",
+			"roads/road_dirt_brown_junction_t_se_ne_sw_1.webp",
+			"roads/road_dirt_brown_surface_1.webp",
+			"roads/road_dirt_yellow_corner_nw_ne_1.webp",
+			"roads/road_dirt_yellow_corner_nw_sw_1.webp",
+			"roads/road_dirt_yellow_corner_se_ne_1.webp",
+			"roads/road_dirt_yellow_corner_se_sw_1.webp",
+			"roads/road_dirt_yellow_surface_1.webp",
+			"roads/road_stepping_stone_corner_nw_ne_1.webp",
+			"roads/road_stepping_stone_corner_se_sw_1.webp",
+			"roads/road_stepping_stone_end_ne_1.webp",
+			"roads/road_stepping_stone_end_nw_1.webp",
+			"roads/road_stepping_stone_end_se_1.webp",
+			"roads/road_stepping_stone_end_sw_1.webp",
+			"roads/road_stepping_stone_straight_ne_sw_1.webp",
+			"roads/road_stepping_stone_straight_nw_se_1.webp",
+			"roads/road_terracotta_corner_nw_ne_1.webp",
+			"roads/road_terracotta_corner_nw_sw_1.webp",
+			"roads/road_terracotta_corner_se_ne_1.webp",
+			"roads/road_terracotta_corner_se_sw_1.webp",
+			"roads/road_terracotta_junction_t_nw_ne_sw_1.webp",
+			"roads/road_terracotta_junction_t_nw_se_ne_1.webp",
+			"roads/road_terracotta_surface_1.webp",
+			"roads/road_wood_corner_nw_ne_1.webp",
+			"roads/road_wood_corner_nw_sw_1.webp",
+			"roads/road_wood_corner_se_ne_1.webp",
+			"roads/road_wood_corner_se_sw_1.webp",
+			"roads/road_wood_junction_t_nw_se_ne_1.webp",
+			"roads/road_wood_junction_t_nw_se_sw_1.webp",
+			"roads/road_wood_surface_1.webp",
+		]);
+	});
+
 	it("draws 50 road pieces, 10 fills and 16 props, tree_3 twice, each with its own key", () => {
 		expect(decorations.filter((each) => each.isFlat && !isFill(each))).toHaveLength(50);
 		expect(decorations.filter(isFill)).toHaveLength(10);

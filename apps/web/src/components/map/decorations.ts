@@ -6,10 +6,10 @@ import type { FarmStore } from "@/client/store";
 import { isOwned, lotPosition, lots, tileSize } from "./lots";
 import type { Rect } from "./world";
 
-// The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees, stones and props laid out by
-// the admin with the real art on screen. Scenery: they change no rule and hold no state, so the
-// tables are data and only "is its owner bought" comes from the farm. Pure, so the placement,
-// the road pieces and the depth are tested without a layout.
+// The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
+// stones and props laid out by the admin with the real art on screen. Scenery: they change no rule
+// and hold no state, so the tables are data and only "is its owner bought" comes from the farm.
+// Pure, so the placement, the road pieces and the depth are tested without a layout.
 
 /** A tile on the lots' grid: `col` runs down-right and `row` down-left, in whole tiles. */
 export interface Tile {
@@ -255,10 +255,17 @@ function placeProp(prop: Prop): Decoration {
 	};
 }
 
-/** Tiles as a layout lists them: `col,row` pairs, one space apart. */
+/**
+ * Tiles as a layout lists them: `col,row` pairs, one space apart. A malformed pair throws, so a
+ * typo in a table fails the module's load, and every test with it.
+ */
 function readTiles(list: string): Tile[] {
 	return list.split(" ").map((pair) => {
-		const [col = Number.NaN, row = Number.NaN] = pair.split(",").map(Number);
+		const [col, row, extra] = pair.split(",").map(Number);
+		if (col === undefined || row === undefined || extra !== undefined || !isFinite(col + row)) {
+			throw new Error(`The tile "${pair}" is not a column and a row, as "5,-2" is.`);
+		}
+
 		return { col, row };
 	});
 }
