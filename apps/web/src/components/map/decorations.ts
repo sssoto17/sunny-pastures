@@ -6,10 +6,10 @@ import type { FarmStore } from "@/client/store";
 import { isOwned, lotPosition, lots, tileSize } from "./lots";
 import type { Rect } from "./world";
 
-// The map's decorations (#1179, admin 16 Dec 2026): the roads, trees, stones and props laid out by
-// the admin with the real art on screen. Scenery: they change no rule and hold no state, so the
-// tables are data and only "is its owner bought" comes from the farm. Pure, so the placement,
-// the road pieces and the depth are tested without a layout.
+// The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
+// stones and props laid out by the admin with the real art on screen. Scenery: they change no rule
+// and hold no state, so the tables are data and only "is its owner bought" comes from the farm.
+// Pure, so the placement, the road pieces and the depth are tested without a layout.
 
 /** A tile on the lots' grid: `col` runs down-right and `row` down-left, in whole tiles. */
 export interface Tile {
@@ -23,7 +23,8 @@ export interface Tile {
  */
 export type DecorationOwner = "bakery" | "cowPen";
 
-type RoadSurface = "cobblestone" | "dirt_brown" | "stepping_stone";
+type RoadSurface =
+	"cobblestone" | "dirt_brown" | "dirt_yellow" | "stepping_stone" | "terracotta" | "wood";
 
 interface Road {
 	readonly surface: RoadSurface;
@@ -58,40 +59,26 @@ const diagonals = [
 	[1, 1],
 ] as const;
 
-/** The roads, from the issue's table (#1179); the dirt road is there from the start. */
+/**
+ * The roads, from the admin's layout of 17 Dec (#952; #1179 before it): the cobblestones show once
+ * the bakery is bought, and every other road from the start, the pens' ground included, so the
+ * empty pens hint at what belongs there.
+ */
 const roads = [
 	{
 		surface: "cobblestone",
 		owner: "bakery",
-		tiles: [
-			{ col: 5, row: 0 },
-			{ col: 4, row: 0 },
-			{ col: 3, row: 0 },
-			{ col: 5, row: -2 },
-			{ col: 5, row: -1 },
-		],
+		tiles: readTiles("5,-2 5,-1 5,0 4,0 3,0 2,0 2,-1 3,-1 4,-1 1,-1"),
 	},
-	{
-		surface: "dirt_brown",
-		owner: null,
-		tiles: [
-			{ col: 8, row: 0 },
-			{ col: 9, row: 0 },
-			{ col: 9, row: -1 },
-			{ col: 9, row: -2 },
-		],
-	},
+	{ surface: "dirt_brown", owner: null, tiles: readTiles("8,0 9,0 9,-1 9,-2 8,-2 8,-1") },
+	{ surface: "dirt_yellow", owner: null, tiles: readTiles("5,5 5,6 6,6 6,5") },
 	{
 		surface: "stepping_stone",
 		owner: null,
-		tiles: [
-			{ col: 5, row: 2 },
-			{ col: 5, row: 1 },
-			{ col: 3, row: 2 },
-			{ col: 4, row: 2 },
-			{ col: 3, row: 3 },
-		],
+		tiles: readTiles("5,2 5,1 3,2 4,2 3,3 5,7 6,7 7,7 7,6 7,5 8,5 7,-1 7,-2 -1,4 0,4"),
 	},
+	{ surface: "terracotta", owner: null, tiles: readTiles("3,4 2,5 3,5 2,6 2,7 1,7 1,6 4,4 4,5") },
+	{ surface: "wood", owner: null, tiles: readTiles("9,4 10,4 10,3 9,3 11,3 11,4") },
 ] as const satisfies readonly Road[];
 
 /**
@@ -169,6 +156,7 @@ export function nameRoadPiece(road: readonly Tile[], tile: Tile): string {
  */
 export const decorations: readonly Decoration[] = [
 	...roads.flatMap((road) => road.tiles.map((tile) => placeRoadPiece(road, tile))),
+	...roads.flatMap(placeRoadFills),
 	...props.toSorted((a, b) => a.col + a.row - (b.col + b.row)).map(placeProp),
 ];
 
@@ -226,6 +214,30 @@ function placeRoadPiece(road: Road, tile: Tile): Decoration {
 }
 
 /**
+ * A 2×2 patch of one road draws four corner pieces, whose inner curves leave a hole of grass
+ * where they meet: the pack has no piece for that point. A surface piece centred on it covers
+ * each tile's inner quarter only, so the patch keeps its rounded edge (#952, admin 17 Dec 2026).
+ * One for each tile whose neighbours down-right, down-left and below are of the road too, drawn
+ * after every piece: its middle is the tile's bottom corner, so it stands on (col+1, row+1)'s middle.
+ */
+function placeRoadFills(road: Road): Decoration[] {
+	const has = (col: number, row: number) =>
+		road.tiles.some((tile) => tile.col === col && tile.row === row);
+	const path = `roads/road_${road.surface}_surface_1.webp`;
+	return road.tiles
+		.filter(({ col, row }) => has(col + 1, row) && has(col, row + 1) && has(col + 1, row + 1))
+		.map(({ col, row }) => ({
+			key: `${path}@fill${String(col)},${String(row)}`,
+			path,
+			isFlat: true,
+			...findPoint(col + 1, row + 1),
+			scale: defaultArtScale,
+			depth: null,
+			owner: road.owner,
+		}));
+}
+
+/**
  * A prop stands with its bottom centre on its position. Its depth is its position's `col + row`,
  * rounded down: a lot's depth is its front tile's sum, so a prop on a half tile stacks over the lot
  * it stands in front of, and the map draws props after the lots, so a tie goes to the prop.
@@ -241,6 +253,21 @@ function placeProp(prop: Prop): Decoration {
 		depth: Math.floor(prop.col + prop.row),
 		owner: prop.owner,
 	};
+}
+
+/**
+ * Tiles as a layout lists them: `col,row` pairs, one space apart. A malformed pair throws, so a
+ * typo in a table fails the module's load, and every test with it.
+ */
+function readTiles(list: string): Tile[] {
+	return list.split(" ").map((pair) => {
+		const [col, row, extra] = pair.split(",").map(Number);
+		if (col === undefined || row === undefined || extra !== undefined || !isFinite(col + row)) {
+			throw new Error(`The tile "${pair}" is not a column and a row, as "5,-2" is.`);
+		}
+
+		return { col, row };
+	});
 }
 
 /** A grid point in px: half a tile from the top left of the tile's box, its middle. */
