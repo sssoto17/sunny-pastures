@@ -37,6 +37,9 @@ interface DecorationArtProps {
  * browser reads the size as the picture loads, so no size is typed. Unlike a lot's sprite, it has
  * no placeholder: with the art unset or failed it draws nothing, so the map looks as it did
  * without it (#1179). A failed URL is remembered, so it is never retried in a loop.
+ * It loads after the lots' pictures, lazily and at low priority, so the farm is playable before
+ * its trees arrive (#1256, option 2), and with `crossOrigin`, as the hit board reads a lot part's
+ * mask: one CORS mode is one cache entry, so a part's file is requested once, not twice (#1256).
  */
 function DecorationArt({ decoration }: DecorationArtProps) {
 	const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -53,6 +56,10 @@ function DecorationArt({ decoration }: DecorationArtProps) {
 			draggable={false}
 			data-decoration={decoration.key}
 			src={url}
+			crossOrigin="anonymous"
+			loading="lazy"
+			fetchPriority="low"
+			decoding="async"
 			onError={handleError}
 			style={findDecorationStyle(decoration)}
 		/>

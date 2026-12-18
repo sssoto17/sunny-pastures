@@ -106,6 +106,24 @@ describe("Scenery", () => {
 		);
 	});
 
+	it("loads after the lots: lazily, at low priority and decoded off the main thread (#1256)", () => {
+		setArt();
+
+		for (const img of listDrawn(renderMap(buyBuildings(true)))) {
+			expect(img.getAttribute("loading")).toBe("lazy");
+			expect(img.getAttribute("fetchpriority")).toBe("low");
+			expect(img.getAttribute("decoding")).toBe("async");
+		}
+	});
+
+	it("loads with crossOrigin, as the hit board reads a part's mask, so one request serves both (#1256)", () => {
+		setArt();
+
+		for (const img of listDrawn(renderMap(buyBuildings(true)))) {
+			expect(img.getAttribute("crossorigin")).toBe("anonymous");
+		}
+	});
+
 	it("stands a prop's bottom centre on its position at its size × 1/6, with its depth", () => {
 		setArt();
 		renderMap();

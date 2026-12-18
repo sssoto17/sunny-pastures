@@ -132,6 +132,33 @@ describe("FarmMap lot parts", () => {
 		expect(screen.getByRole("button", { name: "Order stall" }).querySelector("img")).not.toBeNull();
 	});
 
+	it("reads each part's mask from the file its decoration draws, in its CORS mode (#1256)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+
+		const parts = await findParts("Cow pen");
+
+		for (const part of parts) {
+			const drawn = document.querySelector(
+				`img[data-decoration="${part.dataset["lotPart"] ?? ""}"]`,
+			);
+			const src = drawn?.getAttribute("src") ?? "";
+			expect(readOpaqueProps).toHaveBeenCalledWith(src, expect.any(Function));
+			// The mask's read loads with `crossOrigin = "anonymous"`: one mode is one request.
+			expect(drawn?.getAttribute("crossorigin")).toBe("anonymous");
+		}
+	});
+
+	it("asks for a lot's own picture first, at high priority and not lazily (#1256)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+
+		const stall = screen.getByRole("img", { name: "Order stall" });
+		expect(stall.getAttribute("src")).toBe("https://art.example.test/sprites/order-stall.webp");
+		expect(stall.getAttribute("fetchpriority")).toBe("high");
+		expect(stall.getAttribute("loading")).toBeNull();
+	});
+
 	it("keeps a pen's placeholder, and draws no parts, while the art is unset", () => {
 		renderMap();
 		const pen = screen.getByRole("button", { name: "Cow pen" });

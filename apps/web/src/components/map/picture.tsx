@@ -89,6 +89,8 @@ function LotPicture({ lot, order, sprite, name, board }: LotPictureProps) {
 				alt={name}
 				src={src}
 				crossOrigin="anonymous"
+				// Buildings and lots before the decorations, which load lazily at low priority (#1256).
+				fetchPriority="high"
 				draggable={false}
 				onError={onError}
 				// A placeholder keeps a fixed square, as wide as the footprint and centred on it; so does
