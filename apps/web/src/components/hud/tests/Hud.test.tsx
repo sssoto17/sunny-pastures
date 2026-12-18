@@ -301,6 +301,34 @@ describe("Hud", () => {
 		expect(screen.queryByRole("group", { name: "Level and XP" })).toBeNull();
 	});
 
+	it.each([
+		["below the top Level", 15, /^Clover, Level 2/],
+		["at the top Level", 1240, /^Clover, Level 5/],
+	])("lines the XP card up with the panel's XP bar %s (#1245)", async (_level, xp, name) => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		renderWithStore(<Hud />, store);
+		await changeFarm(store, { xp });
+		const panel = screen.getByRole("button", { name });
+		const track = panel.querySelector("[style]")?.parentElement;
+		const boxes = new Map<Element | null | undefined, { x: number; width: number }>([
+			[panel, { x: 16, width: 380 }],
+			[track, { x: 88, width: 298 }],
+		]);
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		) {
+			const box = boxes.get(this) ?? { x: 0, width: 0 };
+			return DOMRect.fromRect({ ...box, y: 0, height: 10 });
+		});
+
+		await user.click(panel);
+
+		const card = screen.getByRole("dialog", { name: "Level and XP" }).parentElement;
+		expect(card?.style.getPropertyValue("--flyout-start")).toBe("72px");
+		expect(card?.style.getPropertyValue("--flyout-width")).toBe("298px");
+	});
+
 	it("keeps the silo and the barn behind the Storage button, not on the HUD (#911)", async () => {
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);

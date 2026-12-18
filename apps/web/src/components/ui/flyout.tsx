@@ -1,4 +1,11 @@
-import type { PointerEventHandler, ReactNode, RefObject } from "react";
+import {
+	useLayoutEffect,
+	useState,
+	type CSSProperties,
+	type PointerEventHandler,
+	type ReactNode,
+	type RefObject,
+} from "react";
 import { Dialog as AriaDialog, Popover as AriaPopover } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
@@ -7,6 +14,11 @@ import { raised } from "./shared";
 export interface FlyoutProps {
 	/** The piece it stands under, its start edges lined up with it. */
 	readonly triggerRef: RefObject<Element | null>;
+	/**
+	 * A piece inside the trigger whose left and right edges the card lines up with, kept so as the
+	 * page resizes; on a phone the card keeps its own width and the trigger's start (#1245).
+	 */
+	readonly alignRef?: RefObject<Element | null>;
 	readonly isOpen: boolean;
 	/**
 	 * Pinned by a press: a dialog that takes focus and closes on Escape or a press outside it.
@@ -28,10 +40,14 @@ export interface FlyoutProps {
  * float shadow, with no arrow, 10 px under its piece. A mouse resting on the piece opens it as a
  * card it holds open; a press pins it as a dialog. Pattern: an atom over React Aria's controlled
  * popover, which keeps it on the screen; rejected: the `Popover` atom, whose trigger opens it by a
- * press alone, and `HoverCard`, which takes no focus for the pinned case.
+ * press alone, and `HoverCard`, which takes no focus for the pinned case. Lined up with `alignRef`,
+ * its shift and width are measured into CSS variables the `phone` variant ignores (#1245), so the
+ * breakpoint stays in CSS; rejected: React Aria's `crossOffset`, which would need the phone query
+ * again in script.
  */
 export function Flyout({
 	triggerRef,
+	alignRef,
 	isOpen,
 	isPinned,
 	onOpenChange,
@@ -41,7 +57,8 @@ export function Flyout({
 	onPointerLeave,
 	children,
 }: FlyoutProps) {
-	const styles = flyout({ isWide });
+	const alignment = useAlignment(triggerRef, alignRef, isOpen);
+	const styles = flyout({ isWide, isAligned: alignment !== undefined });
 	const handlers = { onPointerEnter, onPointerLeave };
 	return (
 		<AriaPopover
@@ -53,6 +70,7 @@ export function Flyout({
 			offset={10}
 			containerPadding={12}
 			className={styles.root()}
+			{...(alignment === undefined ? {} : { style: alignment })}
 		>
 			{isPinned ? (
 				<AriaDialog aria-label={label} className={styles.body()} {...handlers}>
@@ -69,8 +87,61 @@ export function Flyout({
 
 const flyout = tv({
 	slots: {
-		root: `${raised} w-72 max-w-[calc(100vw-1.5rem)] rounded-xl shadow-float transition-opacity duration-(--duration-base) ease-out data-entering:opacity-0 data-exiting:pointer-events-none data-exiting:opacity-0`,
+		root: `${raised} max-w-[calc(100vw-1.5rem)] rounded-xl shadow-float transition-opacity duration-(--duration-base) ease-out data-entering:opacity-0 data-exiting:pointer-events-none data-exiting:opacity-0`,
 		body: "grid max-h-[inherit] gap-1.5 overflow-y-auto overscroll-contain p-4 outline-none",
 	},
-	variants: { isWide: { true: { root: "phone-side:w-120" }, false: {} } },
+	variants: {
+		// `phone-side` comes after `phone` in globals.css, so its width wins on a phone on its side.
+		isAligned: {
+			true: {
+				root: "w-(--flyout-width) translate-x-(--flyout-start) phone:w-72 phone:translate-x-0",
+			},
+			false: { root: "w-72" },
+		},
+		isWide: { true: { root: "phone-side:w-120" }, false: {} },
+	},
 });
+
+/**
+ * Where `alignRef`'s piece stands in its trigger, as the CSS variables `--flyout-start` (from the
+ * trigger's left edge) and `--flyout-width`, in px; undefined with no piece, or until it is
+ * measured. A layout effect, so the open card is measured before it paints, and it measures again
+ * as the piece or the window resizes.
+ */
+function useAlignment(
+	triggerRef: RefObject<Element | null>,
+	alignRef: RefObject<Element | null> | undefined,
+	isOpen: boolean,
+): CSSProperties | undefined {
+	const [box, setBox] = useState<{ start: number; width: number } | null>(null);
+
+	useLayoutEffect(() => {
+		const piece = alignRef?.current ?? null;
+		const trigger = triggerRef.current;
+		if (!isOpen || piece === null || trigger === null) return undefined;
+
+		const measure = () => {
+			const pieceBox = piece.getBoundingClientRect();
+			setBox({
+				start: pieceBox.left - trigger.getBoundingClientRect().left,
+				width: pieceBox.width,
+			});
+		};
+		measure();
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+		observer?.observe(piece);
+		window.addEventListener("resize", measure);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener("resize", measure);
+		};
+	}, [triggerRef, alignRef, isOpen]);
+
+	if (alignRef === undefined || box === null) return undefined;
+
+	const style: CSSProperties & Record<`--${string}`, string> = {
+		"--flyout-start": `${String(box.start)}px`,
+		"--flyout-width": `${String(box.width)}px`,
+	};
+	return style;
+}

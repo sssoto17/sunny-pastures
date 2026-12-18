@@ -30,6 +30,7 @@ export function PlayerPanel({ name, progress }: PlayerPanelProps) {
 		<>
 			<ProfileButton
 				ref={card.triggerRef}
+				meterRef={card.meterRef}
 				label={player.label}
 				initial={player.initial}
 				badge={String(player.level)}
