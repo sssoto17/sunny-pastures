@@ -125,30 +125,41 @@ describe("Scenery", () => {
 		expect(Number(scale)).toBeCloseTo(0.73 / 6, 5);
 	});
 
-	it("draws a flat piece 1 px past its tile on every edge, about its tile's centre (#1244)", () => {
+	it("crops a flat piece's diamond by 4 art px and grows it 1 px past its tile (#1244)", () => {
 		setArt();
 		renderMap();
 		const key = "roads/road_dirt_brown_corner_nw_ne_1.webp@9,0";
 		const piece = decorations.find((each) => each.key === key);
-		const { left, top, transform } =
+		const { left, top, transform, clipPath } =
 			document.querySelector<HTMLElement>(`[data-decoration="${key}"]`)?.style ?? {};
 		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
 		const growth = Number(scale) / defaultArtScale;
-		const [halfWidth, halfHeight] = [tileSize.width / 2, tileSize.height / 2];
-		const centre = Number.parseFloat(top ?? "") - halfHeight * growth;
+		const centre = Number.parseFloat(top ?? "") - (tileSize.height / 2) * growth;
 
-		// The art at `defaultArtScale` fills its tile, so the drawn diamond is the tile's × `growth`.
+		// The art at `defaultArtScale` fills its tile, so its diamond is the tile's in art px.
+		const art = {
+			width: tileSize.width / defaultArtScale,
+			height: tileSize.height / defaultArtScale,
+		};
+		const clip = readClip(clipPath ?? "");
+		expect(clip.centre.x).toBeCloseTo(art.width / 2, 2);
+		expect(clip.centre.fromBottom).toBeCloseTo(art.height / 2, 2);
+		expect(clip.halfHeight / clip.halfWidth).toBeCloseTo(art.height / art.width, 3);
+		expect(findEdgeDistance(art) - findEdgeDistance(clip)).toBeCloseTo(4, 2);
+		// Drawn at its scale, the cropped diamond's edge sits 1 px past its tile's, its middle on the
+		// tile's middle, so roads still line up with the lots.
+		expect(findEdgeDistance(clip) * Number(scale) - findEdgeDistance(tileSize)).toBeCloseTo(1, 2);
 		expect(left).toBe(`${String(piece?.x)}px`);
-		expect(centre).toBeCloseTo((piece?.y ?? Number.NaN) - halfHeight, 3);
-		// The drawn diamond's right corner, from the centre, against the tile's top right edge: the
-		// line through (halfWidth, 0) and (0, -halfHeight). Its distance from that line is how far
-		// the edge reaches out, measured square to the edge.
-		const corner = { x: halfWidth * growth, y: 0 };
-		const edge = { dx: -halfWidth, dy: -halfHeight };
-		const edgeOut =
-			Math.abs(edge.dy * (corner.x - halfWidth) - edge.dx * corner.y) /
-			Math.hypot(edge.dx, edge.dy);
-		expect(edgeOut).toBeCloseTo(1, 3);
+		expect(centre).toBeCloseTo((piece?.y ?? Number.NaN) - tileSize.height / 2, 3);
+	});
+
+	it("crops no prop", () => {
+		setArt();
+		const map = renderMap(buyBuildings(true));
+		const props = listDrawn(map).filter((img) => img.dataset["decoration"]?.startsWith("props/"));
+
+		expect(props.length).toBeGreaterThan(0);
+		for (const prop of props) expect(prop.style.clipPath).toBe("");
 	});
 
 	it("mirrors a flipped prop left to right, about its bottom centre (#952)", () => {
@@ -226,3 +237,43 @@ describe("Scenery", () => {
 		expect(onRender).toHaveBeenCalled();
 	});
 });
+
+interface Clip {
+	readonly centre: { readonly x: number; readonly fromBottom: number };
+	readonly halfWidth: number;
+	readonly halfHeight: number;
+}
+
+/**
+ * A flat piece's clip, `polygon()` over its diamond's top, right, bottom and left corners, each
+ * `<x>px calc(100% - <y>px)`: x from the picture's left, y up from its bottom.
+ */
+function readClip(clipPath: string): Clip {
+	const points = [...clipPath.matchAll(/([\d.]+)px calc\(100% - ([\d.]+)px\)/g)].map(
+		([, x, y]) => ({ x: Number(x), y: Number(y) }),
+	);
+	expect(clipPath).toMatch(/^polygon\(/);
+	expect(points).toHaveLength(4);
+	const [topCorner, right, bottom, leftCorner] = points as [Point, Point, Point, Point];
+	return {
+		centre: { x: topCorner.x, fromBottom: right.y },
+		halfWidth: (right.x - leftCorner.x) / 2,
+		halfHeight: (topCorner.y - bottom.y) / 2,
+	};
+}
+
+interface Point {
+	readonly x: number;
+	readonly y: number;
+}
+
+/** How far a diamond's edges lie from its centre, square to the edge. */
+function findEdgeDistance(
+	diamond: { readonly width: number; readonly height: number } | Clip,
+): number {
+	const [a, b] =
+		"halfWidth" in diamond
+			? [diamond.halfWidth, diamond.halfHeight]
+			: [diamond.width / 2, diamond.height / 2];
+	return (a * b) / Math.hypot(a, b);
+}
