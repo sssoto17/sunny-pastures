@@ -351,15 +351,18 @@ describe("decorations", () => {
 			expect(bench).toBeGreaterThan(tree);
 		});
 
-		it("draws the stone wall corner by the barn in front of grain_bin_1, at the same exact depth (#1232)", () => {
+		it("draws grain_bin_1 in front of the stone wall corner by the barn, at the same exact depth (#1253)", () => {
 			const keys = shown.map((each) => each.key);
 			const corner = keys.indexOf("props/stone_wall_corner_1.webp@1.5,3.5");
 			const bin = keys.indexOf("props/grain_bin_1.webp@1,4");
 
+			// Both still draw.
+			expect(corner).toBeGreaterThanOrEqual(0);
+			expect(bin).toBeGreaterThanOrEqual(0);
 			// Both stand at col + row 5.0, so the stable sort keeps the table's order between them.
 			expect(findDecoration("props/stone_wall_corner_1.webp@1.5,3.5").depth).toBe(5);
 			expect(findDecoration("props/grain_bin_1.webp@1,4").depth).toBe(5);
-			expect(corner).toBeGreaterThan(bin);
+			expect(bin).toBeGreaterThan(corner);
 		});
 
 		it("draws the nearer of every two props with the same rounded depth later", () => {
