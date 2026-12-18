@@ -9,19 +9,23 @@ import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import type * as Board from "../board";
 import type { ReadPixels } from "../board";
+import { buildAlphaMask, hitCell, mirrorMask, traceMask } from "../hits";
 import { FarmMap } from "../index";
 import { lots } from "../lots";
 
 // #952's wiring: a bought pen, with the art set, draws its parts as decorations and takes the
 // pointer on their visible pixels, through a box per part in its button. jsdom draws no picture, so
-// the canvas read is replaced: every prop reads as an opaque square, 120 px at its natural size.
+// the canvas read is replaced: every prop reads as 120 px square at its natural size, opaque in its
+// left half only, so a flipped part's shape differs from an unflipped one's.
 
 const { readOpaqueProps } = vi.hoisted(() => ({
 	readOpaqueProps: vi.fn<ReadPixels>((src, toSize) => {
 		if (!src.includes("/props/")) return Promise.resolve(null);
 
 		const size = toSize({ width: 120, height: 120 });
-		const data = Array.from({ length: size.width * size.height * 4 }, () => 255);
+		const data = Array.from({ length: size.width * size.height * 4 }, (_unused, i) =>
+			(i / 4) % size.width < size.width / 2 ? 255 : 0,
+		);
 		return Promise.resolve({ size, pixels: { ...size, data } });
 	}),
 }));
@@ -83,6 +87,26 @@ describe("FarmMap lot parts", () => {
 			pointerEvents: "auto",
 		});
 		expect(fence?.style.clipPath).toMatch(/^path\(/);
+	});
+
+	it("mirrors a flipped part's shape, as the part is drawn (#952)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+		await findParts("Cow pen");
+		// jsdom writes a path back spaced out, so both sides are compared without spaces.
+		const squash = (path: string | undefined) => path?.replaceAll(/\s/g, "").toLowerCase();
+		const clipOf = (key: string) =>
+			squash(
+				document.querySelector<HTMLElement>(`[data-lot-part="props/wooden_fence_1.webp@${key}"]`)
+					?.style.clipPath,
+			);
+		// The fence at 20 px, opaque in its left 10 px, in the board's squares of 4 px.
+		const data = Array.from({ length: 20 * 20 * 4 }, (_unused, i) => ((i / 4) % 20 < 10 ? 255 : 0));
+		const mask = buildAlphaMask({ width: 20, height: 20, data }, hitCell);
+
+		expect(clipOf("6.5,-0.5")).toBe(squash(`path("${traceMask(mask)}")`));
+		expect(clipOf("7.75,-2.25")).toBe(squash(`path("${traceMask(mirrorMask(mask))}")`));
+		expect(clipOf("7.75,-2.25")).not.toBe(clipOf("6.5,-0.5"));
 	});
 
 	it("opens the pen from a press on one of its parts", async () => {
