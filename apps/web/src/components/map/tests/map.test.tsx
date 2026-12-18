@@ -120,12 +120,45 @@ describe("FarmMap lots", () => {
 
 		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
 		expect(bakery.querySelector("img")).toBeNull();
-		const outline = bakery.querySelector("polygon");
+		const outline = document.querySelector('[data-lot-outline="facility-1"] polygon');
 		expect(outline?.getAttribute("class")).toContain("stroke-scene-soil");
 		expect(outline?.getAttribute("stroke-dasharray")).toMatch(/\d/);
 		const badge = bakery.parentElement?.querySelector("[data-tone]");
 		expect(badge?.textContent).toBe(currentContent.facilities[1].price.toLocaleString("en"));
 		expect(badge?.querySelector("svg")).not.toBeNull();
+	});
+
+	it("draws the outlines under every lot and prop, over the roads (#952)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] });
+
+		const outlines = [...document.querySelectorAll<HTMLElement>("[data-lot-outline]")];
+		expect(outlines.map((each) => each.dataset["lotOutline"])).toEqual(
+			expect.arrayContaining(["pen-0", "pen-1", "facility-1"]),
+		);
+		const firstLot = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		for (const outline of outlines) {
+			// No z-index and before every lot in the page, so each lot and prop stacks over it.
+			expect(outline.style.zIndex).toBe("");
+			expect(
+				outline.compareDocumentPosition(firstLot) & Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(outline.closest("button")).toBeNull();
+		}
+	});
+
+	it("draws no outline on a lot that stands built", () => {
+		renderMap();
+
+		expect(document.querySelector('[data-lot-outline="barn-0"]')).toBeNull();
+	});
+
+	it("puts a lot for sale's price tag inside its footprint, near its top corner (#952)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] });
+
+		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const tag = bakery.querySelector<HTMLElement>("[data-price-tag]");
+		expect(tag?.style.top).toBe("24%");
+		expect(tag?.className).toContain("left-1/2");
 	});
 
 	it("draws a placeholder in a fixed box as wide as the footprint, centred on it", () => {

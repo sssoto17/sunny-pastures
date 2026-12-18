@@ -259,6 +259,7 @@ export function FarmMap({
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
+				<LotOutlines />
 				<Lots
 					level={level}
 					onBuy={onBuy}
@@ -489,7 +490,8 @@ function LotButton({
 		>
 			<span style={{ position: "relative", display: "block", width, height }}>
 				{sprite === null ? (
-					<LotOutline name={name} width={width} height={height} />
+					// Its outline is drawn in `LotOutlines`, under the lots and props (#952).
+					<span className="sr-only">{name}</span>
 				) : (
 					<LotPicture lot={lot} order={order} sprite={sprite} name={name} board={board} />
 				)}
@@ -532,13 +534,17 @@ interface PriceTagProps {
 	readonly price: number;
 }
 
+/**
+ * Centred 24% down the footprint's box: near its top corner, yet inside the dashed diamond, where
+ * the diamond is wide enough for the tag (#952, admin 17 Dec 2026).
+ */
 function PriceTag({ price }: PriceTagProps) {
 	return (
 		<span
 			aria-hidden
 			data-price-tag=""
-			className="absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap"
-			style={{ pointerEvents: "auto" }}
+			className="absolute left-1/2 -translate-1/2 whitespace-nowrap"
+			style={{ top: "24%", pointerEvents: "auto" }}
 		>
 			<Badge isLifted>
 				<span className="inline-flex items-center gap-1">
@@ -557,14 +563,28 @@ function findPlotLook(lot: Lot, isRipe: boolean): { variant?: "plot"; motion?: "
 	return { variant: "plot", motion: isRipe ? "hop" : "rest" };
 }
 
-interface LotOutlineProps {
-	readonly name: string;
-	readonly width: number;
-	readonly height: number;
+/**
+ * The dashed outline of each lot for sale (#950, decision 8), in a layer of its own over the roads
+ * and under every lot and prop (#952, admin 17 Dec 2026): in the lot's button it stacked at the
+ * lot's depth, over the props behind the lot. It has no z-index, so all that has one stacks over
+ * it. Scenery: the lot's button keeps its name, its press and its price tag.
+ */
+function LotOutlines() {
+	return lots.map((lot) => <LotOutline key={`${lot.kind}-${String(lot.index)}`} lot={lot} />);
 }
 
-/** A lot for sale (#950, decision 8): no sprite, only its footprint's diamond, dashed, and its name. */
-function LotOutline({ name, width, height }: LotOutlineProps) {
+interface LotOutlineProps {
+	readonly lot: Lot;
+}
+
+/** A lot's outline while nothing stands on it: no sprite, only its footprint's diamond, dashed. */
+function LotOutline({ lot }: LotOutlineProps) {
+	const { isOutlined } = useFarmShallow((store) => ({
+		isOutlined: selectLotLook(lot)(store).sprite === null,
+	}));
+	if (!isOutlined) return null;
+
+	const { x, y, width, height } = findFootprintBox(lot);
 	const points = [
 		[width / 2, 1],
 		[width - 1, height / 2],
@@ -572,16 +592,20 @@ function LotOutline({ name, width, height }: LotOutlineProps) {
 		[1, height / 2],
 	].join(" ");
 	return (
-		<>
-			<svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
-				<polygon
-					points={points}
-					className="fill-none stroke-scene-soil"
-					strokeWidth={2}
-					strokeDasharray="8 6"
-				/>
-			</svg>
-			<span className="sr-only">{name}</span>
-		</>
+		<svg
+			aria-hidden
+			data-lot-outline={`${lot.kind}-${String(lot.index)}`}
+			width={width}
+			height={height}
+			className="absolute overflow-visible"
+			style={{ left: x, top: y, pointerEvents: "none" }}
+		>
+			<polygon
+				points={points}
+				className="fill-none stroke-scene-soil"
+				strokeWidth={2}
+				strokeDasharray="8 6"
+			/>
+		</svg>
 	);
 }
