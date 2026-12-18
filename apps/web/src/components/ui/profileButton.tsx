@@ -19,6 +19,8 @@ export interface ProfileButtonProps extends Pick<ButtonProps, "onPress" | "onHov
 	progress: number;
 	/** The button's element, for a card that stands under it. */
 	ref?: Ref<HTMLButtonElement>;
+	/** The bar's track, for a card lined up with the bar (#1245). */
+	meterRef?: Ref<HTMLSpanElement>;
 }
 
 /**
@@ -36,6 +38,7 @@ export function ProfileButton({
 	title,
 	value,
 	progress,
+	meterRef,
 	...rest
 }: ProfileButtonProps) {
 	const styles = profileButton();
@@ -51,7 +54,7 @@ export function ProfileButton({
 					<span className={styles.title()}>{title}</span>
 					<span className={styles.value()}>{value}</span>
 				</span>
-				<span className={styles.track()}>
+				<span ref={meterRef} className={styles.track()}>
 					<span className={styles.fill()} style={{ width: `${String(percent)}%` }} />
 				</span>
 			</span>

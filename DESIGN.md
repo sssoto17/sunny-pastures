@@ -518,7 +518,9 @@ assistive tech says the Level and the XP to go in words.
 
 A card under a HUD piece (#1177): 18 rem wide (480 px on a phone on its side, its sections side by
 side), linen on the float shadow, no arrow, 10 px under its piece. A mouse resting on the piece
-holds it open; a press pins it as a dialog with a ×, which Escape or a press outside closes.
+holds it open; a press pins it as a dialog with a ×, which Escape or a press outside closes. Off a
+phone, it can line up with a part of its piece instead, from that part's start to its end: the XP
+card under the player panel's XP bar (#1245).
 
 ### PictureList
 

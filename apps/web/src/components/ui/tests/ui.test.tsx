@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef } from "react";
+import { createRef, useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -344,6 +344,101 @@ describe("Flyout", () => {
 			screen.getByRole("group", { name: "Level and XP" }).contains(document.activeElement),
 		).toBe(false);
 	});
+
+	describe("lined up with a piece inside its trigger (#1245)", () => {
+		const boxes = new Map<Element, { left: number; width: number }>();
+
+		function FlyoutAligned({ isAligned }: { isAligned: boolean }) {
+			const ref = useRef<HTMLButtonElement>(null);
+			const meterRef = useRef<HTMLSpanElement>(null);
+			return (
+				<>
+					<button ref={ref} type="button">
+						Robin
+						<span ref={meterRef} data-testid="meter" />
+					</button>
+					<Flyout
+						triggerRef={ref}
+						{...(isAligned ? { alignRef: meterRef } : {})}
+						isOpen
+						isPinned={false}
+						onOpenChange={vi.fn()}
+						label="Level and XP"
+					>
+						<p>Earn 12 XP</p>
+					</Flyout>
+				</>
+			);
+		}
+
+		function placeBoxes(button: { left: number; width: number }, meter: typeof button) {
+			boxes.set(screen.getByRole("button", { name: "Robin" }), button);
+			boxes.set(screen.getByTestId("meter"), meter);
+		}
+
+		function findCard() {
+			const card = screen.getByRole("group", { name: "Level and XP" }).parentElement;
+			if (card === null) throw new Error("The flyout has no card.");
+			return card;
+		}
+
+		afterEach(() => {
+			boxes.clear();
+			vi.restoreAllMocks();
+		});
+
+		/** Renders the card lined up with the meter, the two boxes placed before it measures. */
+		function renderAligned(button: { left: number; width: number }, meter: typeof button) {
+			vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+				this: HTMLElement,
+			) {
+				const box = boxes.get(this) ?? { left: 0, width: 0 };
+				return DOMRect.fromRect({ x: box.left, y: 0, width: box.width, height: 10 });
+			});
+			const { rerender } = render(<FlyoutAligned isAligned={false} />);
+			placeBoxes(button, meter);
+			rerender(<FlyoutAligned isAligned />);
+			return findCard();
+		}
+
+		/** How the card is sized: by the variables when lined up, or by its own 18 rem. */
+		function readSizing(card: HTMLElement) {
+			return {
+				width: card.style.getPropertyValue("--flyout-width"),
+				isOwnWidth: card.className.split(" ").includes("w-72"),
+				usesVariables: card.className.includes("--flyout"),
+			};
+		}
+
+		it("starts where the piece starts and is as wide as it, and follows a resize", () => {
+			const card = renderAligned({ left: 16, width: 380 }, { left: 88, width: 298 });
+
+			expect(card.style.getPropertyValue("--flyout-start")).toBe("72px");
+			expect(card.style.getPropertyValue("--flyout-width")).toBe("298px");
+			expect(card.className).toContain("w-(--flyout-width) translate-x-(--flyout-start)");
+
+			placeBoxes({ left: 16, width: 400 }, { left: 88, width: 310 });
+			act(() => {
+				window.dispatchEvent(new Event("resize"));
+			});
+			expect(card.style.getPropertyValue("--flyout-width")).toBe("310px");
+		});
+
+		it("keeps its 18 rem width at the trigger's start while the piece is narrower, so it stays readable (WCAG 1.4.10)", () => {
+			const card = renderAligned({ left: 16, width: 200 }, { left: 88, width: 200 });
+
+			expect(readSizing(card)).toEqual({ width: "", isOwnWidth: true, usesVariables: false });
+		});
+
+		it("keeps the 18 rem width and no shift on a phone, and without a piece to line up with", () => {
+			const card = renderAligned({ left: 16, width: 380 }, { left: 88, width: 298 });
+			expect(card.className).toContain("phone:w-72 phone:translate-x-0");
+			cleanup();
+
+			render(<FlyoutAligned isAligned={false} />);
+			expect(readSizing(findCard())).toEqual({ width: "", isOwnWidth: true, usesVariables: false });
+		});
+	});
 });
 
 describe("PictureList", () => {
@@ -410,6 +505,23 @@ describe("ProfileButton", () => {
 		expect(fill(0.6)).toBe("60%");
 		expect(fill(1.5)).toBe("100%");
 		expect(fill(-1)).toBe("0%");
+	});
+
+	it("hands its bar's track to meterRef, for a card lined up with it (#1245)", () => {
+		const meterRef = createRef<HTMLSpanElement>();
+		render(
+			<ProfileButton
+				label="P"
+				initial="P"
+				badge="1"
+				title="P"
+				value=""
+				progress={0.6}
+				meterRef={meterRef}
+			/>,
+		);
+
+		expect(meterRef.current?.querySelector<HTMLElement>("[style]")?.style.width).toBe("60%");
 	});
 
 	it("cuts a long name and never the value (#1132's Resolution)", () => {

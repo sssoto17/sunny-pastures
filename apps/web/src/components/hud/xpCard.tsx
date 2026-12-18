@@ -28,6 +28,8 @@ type Mode = "closed" | "hover" | "pinned";
 export function useXpCard() {
 	const [mode, setMode] = useState<Mode>("closed");
 	const triggerRef = useRef<HTMLButtonElement>(null);
+	// The panel's XP bar, which the card lines up with on a desktop (#1245).
+	const meterRef = useRef<HTMLSpanElement>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const cancel = () => {
@@ -64,6 +66,7 @@ export function useXpCard() {
 	};
 	return {
 		triggerRef,
+		meterRef,
 		isOpen: mode !== "closed",
 		isPinned: mode === "pinned",
 		onHoverChange: (isHovering: boolean) => {
@@ -97,6 +100,7 @@ export function XpCard({ player, card }: XpCardProps) {
 	return (
 		<Flyout
 			triggerRef={card.triggerRef}
+			alignRef={card.meterRef}
 			isOpen={card.isOpen}
 			isPinned={card.isPinned}
 			onOpenChange={card.onOpenChange}
