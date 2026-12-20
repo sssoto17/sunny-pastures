@@ -29,6 +29,8 @@ export interface HerdProps {
 	readonly stage: HerdStage;
 	/** Short of feed, a tap on the bubble or a thought goes to the feed mill (#1056). */
 	readonly onGoToMill: () => void;
+	/** Called as a drag starts carrying the feed, and as it ends. */
+	readonly onDragChange: (isDragging: boolean) => void;
 }
 
 /**
@@ -38,12 +40,15 @@ export interface HerdProps {
  * feed, the thoughts and the bubble show the feed mill. Pattern: a container over the store; the
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage.
  */
-export function Herd({ index, stage, onGoToMill }: HerdProps) {
+export function Herd({ index, stage, onGoToMill, onDragChange }: HerdProps) {
 	const { farm, now } = useFarmPlay();
 	const pen = farm?.pens[index] ?? null;
 	const box = useRef<HTMLDivElement>(null);
-	const feeding = useFeeding(index, stage.animals.length, (spot) =>
-		readMiddle(box.current?.querySelector(`[data-spot="${String(spot)}"]`) ?? null),
+	const feeding = useFeeding(
+		index,
+		stage.animals.length,
+		(spot) => readMiddle(box.current?.querySelector(`[data-spot="${String(spot)}"]`) ?? null),
+		onDragChange,
 	);
 	const cue = useMemo<FeedCue>(
 		() => (farm === null ? noCue : findFeedCue(farm, index)),

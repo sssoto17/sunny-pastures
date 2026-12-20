@@ -65,15 +65,17 @@ interface Carried {
 
 /**
  * The pen's one place to feed and to say what happened (#1263, decided in #1056): a tap on an
- * animal or the bubble, a drag across the animals and a hold over the pen each send the sim's own `feed` through here.
- * The sim feeds the first idle animal; the one meant swaps spots with it, so the player sees the
- * animal they pressed eat. Pattern: a hook over the store's `act`, as the field's provider is for
- * the plots; `findSpot` reads an animal's place on screen, which only the herd's layout knows.
+ * animal or the bubble, a drag across the animals and a hold over the pen each send the sim's own
+ * `feed` through here. The sim feeds the first idle animal; the one meant swaps spots with it, so
+ * the player sees the animal they pressed eat. Pattern: a hook over the store's `act`, as the
+ * field's provider is for the plots; `findSpot` reads an animal's place on screen, which only the
+ * herd's layout knows, and `onDragChange` hears a drag start and end.
  */
 export function useFeeding(
 	index: number,
 	size: number,
 	findSpot: (spot: number) => ScreenPoint | null,
+	onDragChange: (isDragging: boolean) => void,
 ): Feeding {
 	const act = useFarm((s) => s.act);
 	const isReconnecting = useFarm((s) => s.isReconnecting);
@@ -167,6 +169,7 @@ export function useFeeding(
 			step: feed,
 			onStart: (at) => {
 				wasDragged.current = true;
+				onDragChange(true);
 				setCarried({ isTouch: at.isTouch, isRefused: false });
 				requestAnimationFrame(() => {
 					place(at);
@@ -178,6 +181,7 @@ export function useFeeding(
 			},
 			onEnd: () => {
 				setCarried(null);
+				onDragChange(false);
 				// The button's press, if it ended on one, has run by now: a later key press feeds.
 				setTimeout(() => {
 					wasDragged.current = false;
