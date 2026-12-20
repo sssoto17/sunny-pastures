@@ -1,0 +1,451 @@
+/* PROTOTYPE, throwaway (#1056). The pen popover's own classes; no token or atom change. */
+:root, :root[data-theme] { color-scheme: light; }
+.try { display: grid; gap: 10px; }
+.bar > div > span { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#state { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; margin: 0; }
+#state b { color: var(--color-ink); }
+.notes { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); max-width: 65ch; }
+.notes li + li { margin-top: 4px; }
+#addresses { overflow-x: auto; }
+#addresses table { border-collapse: collapse; font-size: var(--text-sm); }
+#addresses :is(td, th) { text-align: left; padding: 4px 14px 4px 0; border-bottom: 1px solid var(--color-edge); white-space: nowrap; }
+#addresses a { display: inline-block; padding: 4px 0; color: var(--color-accent-ink); }
+
+/* The stage: both frames, or one alone at a fixed address (#a-phone-empty). */
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+body[data-solo] > header, body[data-solo] main > section:not(.stage-sec), body[data-solo] .frame > span { display: none; }
+body[data-solo] .stage-sec { padding: 0; }
+body[data-solo] #stage { padding: 0; gap: 0; }
+body[data-solo] .frame-body { border-radius: 0; outline: 0; }
+
+/* ---------- the map ---------- */
+.scene { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; background: var(--color-scene-grass); }
+.ground { position: absolute; inset: 0; transition: translate var(--duration-slow) var(--ease-in-out); }
+.deco { position: absolute; width: 96px; pointer-events: none; }
+.deco.p0 { left: 36%; top: 70%; } .deco.p1 { left: 47%; top: 76%; } .deco.p2 { left: 26%; top: 78%; } .deco.p3 { left: 37%; top: 84%; }
+.lot { position: absolute; translate: -50% -50%; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; }
+.lot.pen { left: 440px; top: 320px; width: 240px; }
+.lot.mill { left: 150px; top: 400px; width: 190px; }
+@container frame (max-width: 600px) {
+	.deco { width: 76px; }
+	.deco.p0 { left: 50%; top: 76%; } .deco.p1 { left: 70%; top: 81%; } .deco.p2 { left: 34%; top: 83%; } .deco.p3 { left: 54%; top: 88%; }
+	.lot.pen { left: 222px; top: 268px; width: 168px; }
+	.lot.mill { left: 66px; top: 520px; width: 124px; }
+}
+.lot > .spr { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; transform-origin: 50% 100%; transition: translate var(--duration-base) var(--ease-out), filter var(--duration-fast) var(--ease-out); }
+@media (hover: hover) { .lot:hover > .spr { filter: brightness(1.1) saturate(1.05); } }
+.lot.open > .spr { translate: 0 -6px; filter: brightness(1.1) saturate(1.05) drop-shadow(0 7px 5px rgb(60 40 20 / 0.3)); }
+.lot:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-lg); }
+.lot.sale > .spr { filter: grayscale(1); opacity: .6; }
+.lot .name { position: absolute; left: 50%; bottom: -4px; translate: -50% 0; white-space: nowrap; font-size: var(--text-xs); font-weight: 700; color: var(--color-ink); background: var(--color-card); padding: 0 8px; border-radius: 999px; }
+.lot.pen .name { bottom: 6%; }
+.lot .price-tag { position: absolute; left: 50%; top: 42%; translate: -50% 0; gap: 4px; background: var(--color-card); box-shadow: var(--shadow-raised); font-size: var(--text-sm); }
+.working > .spr { animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { scale: 1.012 .985; } }
+
+/* The badge on a working building (locked on #1055), for a pen: the product in a ring. Hungry: the
+   feed, no ring, and an "!" pip, so colour is never alone. */
+.ring { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 999px; background: conic-gradient(var(--color-success) var(--p, 0deg), var(--ring-rest, var(--color-inset)) 0); }
+.ring::before { content: ""; position: absolute; inset: 4px; border-radius: inherit; background: var(--color-card); }
+.ring > img { position: relative; width: 30px; height: 30px; object-fit: contain; }
+.ring .pip { position: absolute; right: -3px; top: -3px; }
+.pip { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); font: 700 var(--text-xs)/1 var(--font-body); }
+.lot .ring { position: absolute; right: 3%; top: 20%; box-shadow: var(--shadow-raised); --ring-rest: var(--color-edge); }
+.lot.hovering .ring { visibility: hidden; }
+.token-slot { position: absolute; left: 0; top: 0; z-index: 5; translate: -50% -100%; }
+
+/* ---------- the HUD as it is on staging (main at dbf07292; #1132's approved prototype, hud/index.tsx) ----------
+   The player panel top left, the coin meter top right; ⓘ, Orders and Storage in a row bottom left on
+   desktop and a rail bottom right on a phone; the zoom tray bottom right on desktop only. */
+.scene { --pad: 12px; }
+@container frame (min-width: 700px) { .scene { --pad: 16px; } }
+.hud { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.hud > * { position: absolute; }
+.top { top: var(--pad); left: var(--pad); right: var(--pad); display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.me { position: relative; flex: 0 1 var(--w); display: flex; align-items: center; height: 60px; padding: 0; border: 0; border-radius: var(--radius-lg); background: none; color: var(--color-ink); font-family: var(--font-body); text-align: left; cursor: pointer; --w: 204px; min-width: 0; }
+@container frame (min-width: 700px) { .me { --w: 380px; } }
+.me:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.who { position: relative; z-index: 1; flex: none; }
+.face { display: grid; place-items: center; width: 60px; height: 60px; border: 3px solid var(--color-card); border-radius: 999px; background: var(--color-scene-wheat); box-shadow: var(--shadow-raised); font: 600 var(--text-xl)/1 var(--font-display); overflow: hidden; }
+.me .lvl { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border: 2px solid var(--color-card); border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); font: 600 var(--text-sm)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.me-plate { flex: 1; min-width: 0; display: grid; align-content: center; gap: 5px; height: 52px; margin-left: -34px; padding: 0 10px 0 46px; border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.me:hover .me-plate { box-shadow: var(--shadow-float); }
+.me-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: var(--text-xs); line-height: 1.25; }
+.me-line b { font: 600 var(--text-base)/1.2 var(--font-display); overflow: hidden; text-overflow: ellipsis; }
+.me-line span { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.me .track { display: block; grid-column: auto; height: 10px; }
+.me .fill { display: block; height: 100%; }
+.top .coins { position: relative; flex: none; margin: 0; }
+.coins .hud-pill { height: 36px; min-width: 0; padding: 0 12px 0 28px; font-size: var(--text-lg); }
+.hud .tiles { display: flex; gap: 8px; align-items: center; bottom: var(--pad); right: var(--pad); flex-direction: column; pointer-events: auto; }
+@container frame (min-width: 700px) { .hud .tiles { right: auto; left: var(--pad); flex-direction: row; } }
+.info-btn { background: var(--color-card); box-shadow: var(--shadow-raised); border-radius: 999px; }
+.info-btn svg { width: 22px; height: 22px; }
+.tile-btn > .badge { position: absolute; right: -6px; top: -6px; }
+.scene > .tray.corner { right: 16px; bottom: 16px; z-index: 20; }
+.layer { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.layer > * { pointer-events: auto; }
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.fx > * { position: absolute; left: 0; top: 0; }
+.scene > .tooltip { position: absolute; left: 0; top: 0; z-index: 80; pointer-events: none; text-align: center; opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
+.scene > .tooltip.on { opacity: 1; }
+
+/* ---------- shared pieces ---------- */
+.price .coin { margin-right: 3px; }
+.price { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+.small { margin: 0; font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.say { margin: 0; font: 600 var(--text-base)/1.3 var(--font-display); text-align: center; font-variant-numeric: tabular-nums; }
+.btn.wide { width: 100%; min-height: 52px; }
+.btn .sep { width: 1px; height: 20px; background: currentColor; opacity: .35; }
+.btn .uses { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.btn .uses img { width: 28px; height: 28px; object-fit: contain; }
+.scene [aria-disabled="true"] { cursor: not-allowed; }
+
+/* The trough: a wooden box, one place per portion it holds. */
+.trough { position: relative; display: inline-flex; justify-content: center; gap: 4px; padding: 0 12px 10px; min-width: 76px; }
+.trough::before { content: ""; position: absolute; inset: 45% 0 0; border-radius: 4px 4px 12px 12px; background: linear-gradient(var(--color-scene-soil), var(--color-scene-soil-2)); box-shadow: inset 0 3px 0 rgb(255 255 255 / .18), 0 3px 6px rgb(60 40 20 / .25); }
+.trough i { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; }
+.trough i img { width: 34px; height: 34px; object-fit: contain; }
+.trough i.none { border: 2px dashed var(--color-ink); background: color-mix(in srgb, var(--color-card) 75%, transparent); width: 28px; height: 28px; margin: 3px; }
+
+/* An animal: full colour with a ring and its product while producing; faded with the feed it wants when hungry. */
+.animal { position: relative; display: grid; place-items: center; }
+.animal > .body { display: block; object-fit: contain; }
+.animal.hungry > .body { filter: saturate(.35) brightness(1.02); opacity: .8; }
+.want { position: absolute; display: grid; place-items: center; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-raised); }
+.want img { object-fit: contain; }
+
+/* ---------- the docked panel: the locked frame of #1055 ---------- */
+.dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--color-card); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-sheet); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; animation: rise var(--duration-base) var(--ease-out); max-height: 64%; }
+@container frame (min-width: 700px) { .dock { left: auto; right: 16px; top: 88px; bottom: auto; width: 400px; border-radius: var(--radius-xl); box-shadow: var(--shadow-float); max-height: calc(100% - 168px); } }
+@keyframes rise { from { translate: 0 30px; opacity: 0; } }
+.dock-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 8px 4px 16px; }
+.dock-head > img { width: 40px; height: 40px; object-fit: contain; }
+.dock-head h3 { font-size: var(--text-lg); line-height: 1.2; }
+.dock-body { overflow: hidden auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; padding: 4px 16px 12px; }
+.dock-foot { padding: 10px 16px 16px; border-top: 1px solid var(--color-edge); display: grid; gap: 8px; }
+.feed { display: grid; gap: 6px; justify-items: center; text-align: center; }
+
+/* The way to the feed: the mill, what it can do now, and a press that goes there. */
+.source { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) 20px; align-items: center; gap: 10px; min-height: 48px; padding: 3px 12px 3px 8px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-inset); box-shadow: var(--shadow-flat); color: var(--color-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
+.source:hover { background: color-mix(in oklab, var(--color-inset), var(--color-ink) 8%); }
+.source > img { width: 40px; height: 40px; object-fit: contain; }
+.source b { display: block; font-size: var(--text-sm); line-height: 1.3; }
+.source svg { width: 20px; height: 20px; }
+
+/* Upgrades at the foot (A): secondary, since feeding is the one red button. */
+.ups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.up { width: 100%; min-height: 56px; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 2px 8px; padding: 6px 10px; text-align: left; font-size: var(--text-sm); line-height: 1.25; }
+.up .pic { grid-row: span 2; display: grid; place-items: center; }
+.up .pic img { width: 32px; height: 32px; object-fit: contain; }
+.up .at { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.up .at svg:not(.coin) { width: 14px; height: 14px; }
+.cf-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.minitrough { display: block; width: 30px; height: 18px; border-radius: 3px 3px 8px 8px; background: linear-gradient(var(--color-scene-soil), var(--color-scene-soil-2)); box-shadow: inset 0 3px 0 rgb(255 255 255 / .25); }
+
+/* ---------- A · a window into the pen ---------- */
+.yard { position: relative; height: 150px; border-radius: var(--radius-lg); overflow: hidden; background: linear-gradient(var(--color-scene-grass) 0 34%, var(--color-scene-grass-2) 34%); }
+.yard .fence { position: absolute; left: 0; right: 0; top: 22px; height: 42px; background: repeating-linear-gradient(90deg, transparent 0 18px, var(--color-scene-soil-2) 18px 26px, transparent 26px 44px), linear-gradient(transparent 9px, var(--color-scene-soil) 9px 15px, transparent 15px 26px, var(--color-scene-soil) 26px 32px, transparent 32px); }
+.yard ul { position: absolute; inset: 12px 8px 30px; margin: 0; padding: 0; list-style: none; display: flex; justify-content: center; align-items: flex-end; }
+.yard li { flex: 0 1 92px; display: grid; justify-items: center; }
+.yard .animal > .body { width: 84px; height: 84px; }
+.yard .ring { position: absolute; right: -4px; top: -10px; width: 36px; height: 36px; box-shadow: var(--shadow-raised); }
+.yard .ring > img { width: 22px; height: 22px; }
+.yard .want { right: -4px; top: -10px; width: 36px; height: 36px; }
+.yard .want img { width: 26px; height: 26px; }
+.yard[data-n="4"] .animal > .body, .yard[data-n="5"] .animal > .body { width: 66px; height: 66px; }
+.yard .trough { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; }
+.yard .tsay { position: absolute; right: 8px; bottom: 8px; }
+
+/* ---------- B · bubbles on the map ---------- */
+.bub { position: absolute; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100cqi - 16px); animation: fadein var(--duration-base) var(--ease-out); }
+@keyframes fadein { from { opacity: 0; translate: 0 4px; } }
+.plate { display: grid; gap: 6px; justify-items: center; padding: 10px 16px 10px; border-radius: var(--radius-xl); background: var(--color-card); box-shadow: var(--shadow-float); }
+.plate .herd { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.plate .herd .ring { width: 44px; height: 44px; }
+.plate .herd .ring > img { width: 34px; height: 34px; }
+.plate .herd .off > img { filter: saturate(.35); opacity: .7; }
+.plate .trough { margin-left: 8px; min-width: 60px; }
+.plate .herd .ring .pip { width: 18px; height: 18px; }
+.plate.many .herd { gap: 4px; }
+.plate.many .herd .ring { width: 36px; height: 36px; } .plate.many .herd .ring > img { width: 26px; height: 26px; }
+.plate.many .trough { padding-inline: 6px; gap: 2px; margin-left: 4px; } .plate.many .trough i, .plate.many .trough i img { width: 26px; height: 26px; } .plate.many .trough i.none { width: 22px; height: 22px; margin: 2px; }
+.bubbles { display: flex; justify-content: center; align-items: flex-start; gap: 4px; }
+.bubbles .bubble-btn { width: 100px; }
+.bubbles .bubble svg { width: 24px; height: 24px; }
+.bubbles .line { background: color-mix(in srgb, var(--color-card) 88%, transparent); border-radius: 999px; padding: 1px 7px; gap: 3px; }
+.bubbles .minitrough { width: 38px; height: 22px; }
+.bubble-btn[aria-disabled="true"] .minitrough { opacity: .45; filter: grayscale(1); }
+.bubbles .next .bubble { outline: 3px solid var(--color-accent); outline-offset: -3px; }
+.askcard { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-float); }
+.askcard p { margin: 0; font-size: var(--text-sm); }
+.yn { position: relative; width: 44px; height: 44px; flex: none; border-radius: 999px; border: 0; display: grid; place-items: center; color: var(--color-on-accent); cursor: pointer; background: var(--color-success); }
+.yn.no { background: var(--color-danger); }
+.yn svg { width: 20px; height: 20px; }
+
+/* ---------- C · the feed trail ---------- */
+.trail { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr); align-items: start; margin: 0; padding: 8px 0 0; list-style: none; }
+.trail > li { display: grid; justify-items: center; text-align: center; gap: 2px; }
+.stn { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border: 2px solid transparent; border-radius: 999px; background: var(--color-inset); padding: 0; font: inherit; color: var(--color-ink); margin-bottom: 4px; }
+button.stn { cursor: pointer; box-shadow: var(--shadow-flat); transition: scale var(--duration-base) var(--ease-out); }
+button.stn:hover { scale: 1.04; }
+.stn > img { width: 68px; height: 68px; object-fit: contain; }
+.stn.here { border-color: var(--color-accent); background: var(--color-card); }
+.stock { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.stock img { width: 20px; height: 20px; object-fit: contain; }
+.trail b { font-size: var(--text-sm); line-height: 1.3; }
+.trail .link { align-self: start; margin-top: 32px; color: var(--color-success); }
+.trail .link svg { width: 22px; height: 22px; }
+.trail .link.off { color: var(--color-muted); opacity: .6; }
+.stn .trough { scale: .82; min-width: 0; padding-inline: 8px; }
+.stn .trough.n3 { scale: .58; }
+.stn .trough.n2 { scale: .74; }
+.flock { display: flex; justify-content: center; width: 76px; }
+.flock img { width: 42px; height: 42px; object-fit: contain; margin-inline: -9px; }
+.flock img.hungry { filter: saturate(.35); opacity: .7; }
+.flock.many { flex-wrap: wrap; } .flock.many img { width: 34px; height: 34px; margin: -2px -5px; }
+.plusb { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; min-width: 44px; margin-top: 4px; padding: 0 10px; font-size: var(--text-sm); white-space: nowrap; }
+.plusb svg:not(.coin) { width: 16px; height: 16px; }
+.trail .reset { font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); min-height: 44px; display: grid; place-items: center; margin-top: 4px; }
+.asking-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--color-inset); }
+.asking-line p { margin: 0; font-size: var(--text-sm); line-height: 1.3; }
+.asking-line > span { display: flex; gap: 8px; flex: none; }
+
+/* ---------- hover (desktop), grown from the badge as on #1055 ---------- */
+.hpop { position: absolute; z-index: 31; width: max-content; min-width: 17rem; display: grid; gap: 8px; padding: 8px 22px 12px 8px; border-radius: 30px 24px 24px 24px; background: var(--color-card); box-shadow: var(--shadow-float); }
+.hp-head { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center; }
+.hp-head b { display: block; font: 600 var(--text-lg)/1.05 var(--font-display); }
+.hp-body { margin-left: 58px; display: flex; align-items: center; gap: 8px; }
+.hp-body .ring { width: 40px; height: 40px; } .hp-body .ring > img { width: 30px; height: 30px; }
+.hp-body .off > img { filter: saturate(.35); opacity: .7; }
+.hp-body .ring .pip { width: 16px; height: 16px; }
+.hp-body .trough { scale: .85; margin-left: 4px; }
+
+/* ---------- the feed mill's panel, cut down from #1055, so the way to feed can be walked ---------- */
+.queue { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.queue li { display: grid; justify-items: center; gap: 2px; }
+.queue .free { width: 48px; height: 48px; border-radius: 999px; border: 2px dashed var(--color-edge); }
+.rtiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rtile { width: 100%; height: 100%; display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border-radius: var(--radius-lg); border: 0; background: var(--color-inset); cursor: pointer; font: inherit; color: var(--color-ink); }
+.rtile img { width: 44px; height: 44px; object-fit: contain; }
+.rtile b { font: 600 var(--text-sm)/1.15 var(--font-display); }
+.rtile .need { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.rtile .need img { width: 20px; height: 20px; }
+.rtile .need.low { color: var(--color-danger); }
+
+:is(.source, .yn, .stn, .rtile):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .dock, .bub, .working > .spr { animation: none; } .ground { transition: none; } }
+.scene:not([data-v="b"]) .lot.open .name { visibility: hidden; }
+.meta a { color: var(--color-accent-ink); }
+
+/* Draft 2: the map at the game's sizes (parts.js). The ground is the game's content plane in its own
+   px, scaled by the starting camera (--s); labels, rings and tokens keep their screen size, as the
+   game's HUD-like marks do. */
+.scene .ground { inset: auto; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.scene .ground .deco { width: 96px; }
+.scene .ground .lot { translate: none; }
+.scene .ground .lot.mill > .spr { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; object-position: 50% 100%; }
+.scene .ground .lot.pen > .spr { position: relative; display: block; width: 100%; height: 100%; aspect-ratio: auto; }
+.scene .ground .lot.pen > .spr > img { position: absolute; max-width: none; pointer-events: none; }
+.scene .ground .lot .name, .scene .ground .lot .ring, .scene .ground .lot .slot { scale: calc(1 / var(--s)); }
+.scene .ground .lot.pen .name { bottom: 0; }
+.scene .ground .lot.pen .ring { right: 8%; top: 18%; }
+.scene .ground .token-slot { scale: calc(1 / var(--s)); transform-origin: 0 0; }
+/* Only a pen's parts take the pointer (#952); its decorations are scenery. The ring and name stay pressable. */
+.scene .ground .lot.pen { pointer-events: none; }
+.scene .ground .lot.pen > .spr > img.part, .scene .ground .lot.pen .ring, .scene .ground .lot.pen .name { pointer-events: auto; }
+.scene .ground .lot.pen > .spr > img.decor { pointer-events: none; }
+.scene .ground .lot.pen > .spr { filter: none; }
+@media (hover: hover) { .scene .ground .lot.pen:hover > .spr > img.part { filter: brightness(1.1) saturate(1.05); } }
+.scene .ground .lot.pen.open > .spr { translate: none; filter: none; }
+.scene .ground .lot.pen.open > .spr > img.part { translate: 0 -6px; filter: brightness(1.1) saturate(1.05) drop-shadow(0 7px 5px rgb(60 40 20 / 0.3)); }
+/* The map pans with a drag and zooms with the tray, as the game's (view.ts). */
+.scene { cursor: grab; touch-action: none; }
+.scene.dragging, .scene.dragging * { cursor: grabbing; }
+.scene .ground { transition: translate var(--duration-slow) var(--ease-in-out); }
+
+/* ---------- draft 3 ---------- */
+/* Calm hunger in D, E and F: no red "!" on the map's badge or the hover card (the critique, P1). */
+.scene:is([data-v="d"], [data-v="e"], [data-v="f"]) .pip { display: none; }
+.scene[data-v="f"] .ground .lot.pen .ring { display: none; }
+
+/* The flock: pale and thinking of feed while hungry, a ring round its product while fed. */
+.flock-row { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flock-row .animal > .body { width: 64px; height: 64px; }
+.flock-row .want, .flock-row .ring { position: absolute; right: -6px; top: -8px; width: 30px; height: 30px; }
+.flock-row .want img, .flock-row .ring > img { width: 20px; height: 20px; }
+.flock-row.sm .animal > .body { width: 44px; height: 44px; }
+.flock-row.sm .want, .flock-row.sm .ring { width: 24px; height: 24px; right: -8px; top: -6px; }
+.flock-row.sm .want img, .flock-row.sm .ring > img { width: 16px; height: 16px; }
+
+/* The chain: one quiet row. The stop that holds things up gets the warning ring and a bold word. */
+.chain { display: flex; align-items: flex-start; justify-content: space-between; gap: 2px; margin: 0; padding: 6px 4px; list-style: none; border-radius: var(--radius-md); background: var(--color-inset); }
+.chain > li { display: grid; justify-items: center; gap: 1px; min-width: 0; text-align: center; }
+.chain .stop { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: var(--color-card); color: var(--color-ink); font: inherit; }
+button.stop { cursor: pointer; }
+.chain .stop img { width: 28px; height: 28px; object-fit: contain; }
+.chain .stop .num { position: absolute; right: -6px; bottom: -4px; min-width: 18px; padding: 0 4px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); font-size: var(--text-xs); line-height: 16px; font-variant-numeric: tabular-nums; }
+.chain .stop .num:empty { display: none; }
+.chain .stop .trough.mini { transform: scale(.55); }
+.chain .word { font-size: var(--text-xs); line-height: 1.2; color: var(--color-muted); max-width: 64px; }
+.chain .word b { color: var(--color-ink); }
+.chain .held .stop { outline: 3px solid var(--color-warning); outline-offset: -1px; }
+.chain .to { align-self: center; margin-top: -14px; color: var(--color-muted); }
+.chain .to svg { width: 14px; height: 14px; }
+button.stop:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* D: the strip over the pen. */
+.bub.above { animation: fadein var(--duration-base) var(--ease-out); }
+.strip-d .plate, .card-f .plate { display: grid; gap: 8px; justify-items: stretch; width: min(19rem, calc(100cqi - 16px)); }
+.strip-d .plate .say, .card-f .say { margin: 0; text-align: center; font-weight: 700; }
+.strip-d .plate.more { gap: 10px; }
+.reason-line { margin: 0; padding: 4px 10px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); font-size: var(--text-sm); font-weight: 700; color: var(--color-ink); text-align: center; }
+
+/* E: the window takes the sack. */
+.pen-window { height: 168px; }
+.pen-window .flock-row { position: absolute; inset: 14px 8px 34px 64px; align-items: flex-end; }
+.pen-window .trough { left: calc(50% + 28px); }
+.sack { position: absolute; left: 10px; bottom: 10px; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 2px solid transparent; border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); cursor: grab; touch-action: none; }
+.sack img { width: 40px; height: 40px; pointer-events: none; }
+.sack .num { position: absolute; right: -6px; top: -6px; min-width: 22px; padding: 0 5px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); font-size: var(--text-xs); line-height: 20px; font-variant-numeric: tabular-nums; }
+.sack.next { border-color: var(--color-accent); }
+.sack[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
+.sack:focus-visible, .cue:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.pen-window.drop-on, .lot.pen.drop-on .part { filter: brightness(1.12) saturate(1.08); }
+.pen-window.drop-on { box-shadow: inset 0 0 0 3px var(--color-success); }
+.dock-foot.quiet { gap: 10px; background: color-mix(in oklab, var(--color-card), var(--color-inset) 40%); }
+.hint { margin: 0; text-align: center; }
+.btn .ico { width: 24px; height: 24px; object-fit: contain; }
+.asking-line { display: grid; gap: 8px; }
+.asking-line p { margin: 0; }
+.maxed { display: flex; align-items: center; gap: 6px; justify-content: center; margin: 0; }
+.maxed svg { width: 16px; height: 16px; }
+
+/* F: the thought over the trough on the map. Counter-scaled, so it keeps its size at every zoom. */
+.cue-slot { position: absolute; left: 0; top: 0; z-index: 6; scale: calc(1 / var(--s)); transform-origin: 0 0; }
+.cue { position: absolute; left: 0; top: 0; translate: -50% -100%; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-float); cursor: grab; touch-action: none; animation: cue-bob 3s var(--ease-in-out) infinite; }
+.cue::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 12px; height: 12px; translate: -50% 0; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); }
+.cue img { width: 36px; height: 36px; pointer-events: none; }
+.cue .num { position: absolute; right: -6px; top: -4px; min-width: 20px; padding: 0 4px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); font-size: var(--text-xs); line-height: 18px; font-variant-numeric: tabular-nums; }
+.cue.quiet { cursor: pointer; }
+.cue.quiet > img:first-child { opacity: .45; filter: grayscale(.6); }
+.cue .mini { position: absolute; right: -8px; bottom: -6px; width: 26px; height: 26px; }
+@keyframes cue-bob { 50% { translate: -50% calc(-100% - 4px); } }
+.card-f .cf-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+
+/* The carried sack follows the pointer while pouring (#1158's carried picture). */
+.fx .carried { position: absolute; left: 0; top: 0; width: 48px; height: 48px; pointer-events: none; filter: drop-shadow(0 8px 6px rgb(60 40 20 / 0.3)); transition: opacity var(--duration-fast) var(--ease-out); }
+.fx .carried.spent { opacity: .45; }
+.scene.pouring, .scene.pouring * { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .cue { animation: none; } }
+.chain .minitrough { width: 30px; height: 18px; }
+@container frame (max-width: 699px) { .pen-window { height: 136px; } .pen-window .flock-row .animal > .body { width: 52px; height: 52px; } .scene[data-v="e"] .dock { max-height: 72%; } }
+
+/* G: the animals on the map. Each hungry one thinks of its feed; the thought keeps its size at every zoom. */
+.herd-map { position: absolute; left: 0; top: 0; }
+.scene[data-v="g"] .ground .lot.pen .ring { display: none; }
+.hen { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; }
+.hen > img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 1px rgb(60 40 20 / 0.25)); }
+.hen.hungry > img { filter: saturate(.45) brightness(1.03) drop-shadow(0 2px 1px rgb(60 40 20 / 0.25)); }
+.hen.hungry { cursor: grab; }
+.hen::before { content: ""; position: absolute; left: 12%; right: 12%; bottom: -2px; height: 18%; border-radius: 50%; background: rgb(60 40 20 / 0.18); filter: blur(2px); }
+.hen .think { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; scale: calc(1 / var(--s)); transform-origin: 50% 100%; display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 6px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-raised); pointer-events: none; animation: think-bob 3s var(--ease-in-out) infinite; }
+.hen .think::after { content: ""; position: absolute; left: 30%; bottom: -6px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-card); }
+.hen .think img { width: 24px; height: 24px; }
+.hen .think.quiet > img:first-child { opacity: .45; filter: grayscale(.6); }
+.hen .think .mini { position: absolute; right: -8px; bottom: -6px; width: 20px; height: 20px; }
+.hen:nth-child(2) .think { animation-delay: -1s; } .hen:nth-child(3) .think { animation-delay: -2s; }
+@keyframes think-bob { 50% { translate: -50% -3px; } }
+.hen:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-md); }
+@media (prefers-reduced-motion: reduce) { .hen .think { animation: none; } }
+
+/* H: the combination. The pen's badge is the egg on its way; hover grows the queue from it. */
+.scene[data-v="h"] .ground .lot.pen .ring.idle { visibility: hidden; }
+.h-pop .hp-body { margin-left: 58px; }
+.hq { gap: 8px; }
+.hq .ring { width: 40px; height: 40px; } .hq .ring > img { width: 28px; height: 28px; }
+.hq .free { position: relative; display: grid; place-items: center; width: 40px; height: 40px; box-sizing: border-box; }
+.hq .free > img { width: 28px; height: 28px; object-fit: contain; filter: saturate(.45); opacity: .75; }
+.hq .free .want { position: absolute; right: -6px; top: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); }
+.hq .free .want img { width: 14px; height: 14px; }
+.hq .small { font-variant-numeric: tabular-nums; }
+.hp-head .ring.none { background: var(--color-inset); } .hp-head .ring.none > img { width: 34px; height: 34px; object-fit: contain; }
+.dock-h .sec { margin: 4px 0 0; font: 600 var(--text-sm)/1.2 var(--font-display); color: var(--color-muted); }
+.dock-h .queue { flex-wrap: wrap; }
+
+/* The foot follows the panel's bottom corners (rounded on desktop, square on the phone sheet), so a tinted foot doesn't stick out past them. */
+.dock > .dock-foot:last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+
+/* The chain: each good in the big bubble, the place that makes it in a small one at its bottom right. */
+.chain.by .stop { width: 44px; height: 44px; }
+.chain.by .stop > img { width: 30px; height: 30px; }
+.chain .stop .maker { position: absolute; right: -6px; bottom: -5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-flat); }
+.chain .stop .maker img { width: 16px; height: 16px; object-fit: contain; }
+.chain.by .word { max-width: 76px; }
+.chain .stop > img.prop { width: 36px; height: 36px; }
+.up .pic > img.prop { width: 32px; height: 32px; object-fit: contain; }
+/* The last stop: the feed and the trough together in one wide bubble. */
+.chain .stop:has(.pair) { width: auto; padding: 0 8px; gap: 0; }
+.chain .pair { display: flex; align-items: center; gap: 2px; }
+.chain .pair > img { width: 26px; height: 26px; object-fit: contain; }
+.chain .pair .minitrough { width: 30px; height: 18px; }
+.chain .pair img.prop { width: 32px; height: 32px; object-fit: contain; }
+/* Three stops leave room: bigger bubbles (admin, 18 Dec). */
+.chain.by { padding: 10px 12px; justify-content: space-around; }
+.chain.by .stop { width: 60px; height: 60px; }
+.chain.by .stop > img { width: 42px; height: 42px; object-fit: contain; }
+.chain.by .stop:has(.pair) { width: auto; height: 60px; padding: 0 12px; }
+.chain.by .pair > img { width: 36px; height: 36px; }
+.chain.by .pair img.prop { width: 46px; height: 46px; }
+.chain.by .pair .minitrough { width: 42px; height: 24px; }
+.chain.by .word { font-size: var(--text-sm); max-width: 96px; }
+.chain.by .to { margin-top: -18px; }
+/* The feed and the trough share one round bubble, overlapping: the trough behind, the feed in front of it (admin, 18 Dec). */
+.chain.by .stop:has(.pair) { width: 60px; height: 60px; padding: 0; }
+.chain.by .pair { position: relative; display: block; width: 60px; height: 60px; }
+.chain.by .pair img.prop, .chain.by .pair .minitrough { position: absolute; right: 4px; bottom: 12px; width: 40px; height: 40px; }
+.chain.by .pair .minitrough { height: 22px; bottom: 16px; }
+.chain.by .pair > img:first-child { position: absolute; left: 6px; top: 8px; z-index: 1; width: 32px; height: 32px; }
+/* The trough in front, the feed behind it and offset up and left (admin, 18 Dec). Words are in tooltips now. */
+.chain.by .pair > img:first-child { left: 4px; top: 4px; z-index: 0; width: 30px; height: 30px; }
+.chain.by .pair img.prop { right: 2px; bottom: 6px; z-index: 1; width: 40px; height: 40px; }
+.chain.by .pair .minitrough { right: 4px; bottom: 12px; z-index: 1; }
+.chain.by .to { margin-top: 0; }
+.chain.by { align-items: center; }
+.chain .stop { cursor: default; } .chain .stop[data-act="goto"] { cursor: pointer; }
+/* The chain: the trough alone in its bubble; its tooltips are labels. */
+.chain.by .stop > img.prop { width: 46px; height: 46px; }
+.chain.by .stop > .minitrough { width: 42px; height: 24px; }
+.scene > .tooltip.label { font-size: var(--text-base); line-height: 1.25; font-weight: 700; padding: 6px 14px; }
+/* The pen in small, in a heading. */
+.pen-mini { position: relative; display: block; flex: none; }
+.pen-mini > img { position: absolute; object-fit: contain; }
+.dock-head:has(> .pen-mini) { grid-template-columns: 56px minmax(0, 1fr) auto; }
+
+/* The feed bubble asks to be picked up (admin, 18 Dec): the bubble stays still; every 4 s the feed
+   inside it lifts a little, tilting left, then rings like a bell, swinging from its top (about 0.8 s), then settles.
+   Only while it can feed; not mid-drag. It runs under reduced motion too (admin): it is the one sign
+   that the feed can be picked up. */
+.cue { animation: none; }
+.cue:not(.quiet) > img:first-child { animation: cue-ring 4s var(--ease-in-out) 1s infinite; transform-origin: 50% 8%; }
+.scene.pouring .cue > img:first-child { animation: none; }
+@keyframes cue-ring {
+	0%, 22%, 100% { translate: 0 0; rotate: 0deg; }
+	3% { translate: 0 -4px; rotate: -8deg; }
+	5% { translate: 0 -4px; rotate: -8deg; }
+	7% { translate: 0 -4px; rotate: -16deg; }
+	9% { translate: 0 -4px; rotate: 12deg; }
+	12% { translate: 0 -4px; rotate: -8deg; }
+	15% { translate: 0 -4px; rotate: 5deg; }
+	18% { translate: 0 -3px; rotate: -2deg; }
+}

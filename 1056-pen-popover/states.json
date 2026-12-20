@@ -1,0 +1,103 @@
+{
+	"variant": "h",
+	"states": {
+		"map-hungry": {
+			"shows": "Three hungry chickens on the map, each pale with its feed thought over its head; the feed bubble over the trough with 4 in the barn. No badge: no egg is on the way.",
+			"steps": [{"control": "[data-state=empty]"}, {"away": true}]
+		},
+		"map-working": {
+			"shows": "Two chickens fed, one hungry: the badge is the next egg with its ring, the eggs ready wait in the pen's goods token, the feed bubble shows 3.",
+			"steps": [{"control": "[data-state=working]"}, {"away": true}]
+		},
+		"map-short": {
+			"shows": "Hungry chickens and no feed in the barn: the bubble and the thoughts show the feed mill, faded feed, no count.",
+			"steps": [{"control": "[data-state=short]"}, {"away": true}]
+		},
+		"map-full": {
+			"shows": "Every chicken fed and the trough full: no feed bubble, no thoughts, only the badge.",
+			"steps": [{"control": "[data-state=full]"}, {"away": true}]
+		},
+		"map-cows": {
+			"shows": "The cow pen: the cows (a stand-in drawing), one hungry; the badge is the milk on its way.",
+			"steps": [{"control": "[data-state=cows]"}, {"away": true}]
+		},
+		"fed-by-drag": {
+			"shows": "After dragging the feed from its bubble across the three hungry chickens: each one passed was fed (4 - 3 = 1 left in the barn), the badge shows the next egg.",
+			"sizes": ["desktop"],
+			"steps": [{"control": "[data-state=empty]"}, {"away": true}, {"drag": [".cue", ".herd-map .hen:nth-child(1)", ".herd-map .hen:nth-child(2)", ".herd-map .hen:nth-child(3)"]}, {"away": true}, {"tick": 350}]
+		},
+		"fed-by-sweep": {
+			"shows": "A drag started on a hungry chicken and passed over the others: each one passed was fed, 1 left in the barn. On the phone's starting view the feed bubble is off the left edge, so this is the phone's way.",
+			"steps": [{"control": "[data-state=empty]"}, {"away": true}, {"drag": [".herd-map .hen:nth-child(3)", ".herd-map .hen:nth-child(2)", ".herd-map .hen:nth-child(1)"]}, {"away": true}, {"tick": 350}]
+		},
+		"refused-mid-drag": {
+			"shows": "One feed left and three hungry chickens: a drag across them feeds the first, then the carried feed fades and the refusal rises over the pen once, No chicken feed left, while the pointer is still down.",
+			"steps": [{"control": "[data-state=lastfeed]"}, {"away": true}, {"drag": [".herd-map .hen:nth-child(3)", ".herd-map .hen:nth-child(2)", ".herd-map .hen:nth-child(1)"], "hold": true}, {"wait": 300}],
+			"settle": 300
+		},
+		"fed-by-tap": {
+			"shows": "One tap on the feed bubble: one chicken fed, 3 left in the barn.",
+			"sizes": ["desktop"],
+			"steps": [{"control": "[data-state=empty]"}, {"away": true}, {"click": ".cue"}, {"away": true}, {"tick": 350}]
+		},
+		"fed-by-tap-animal": {
+			"shows": "One tap on a hungry chicken: that one fed, 3 left in the barn.",
+			"steps": [{"control": "[data-state=empty]"}, {"away": true}, {"click": ".herd-map .hen:nth-child(3)"}, {"away": true}, {"tick": 350}]
+		},
+		"hover-working": {
+			"shows": "Hover on the pen: the card's head grown from the badge, the egg with its ring, Chicken pen, Laying · next in 1 min 20 s.",
+			"sizes": ["desktop"],
+			"steps": [{"control": "[data-state=working]"}, {"hover": ".lot.pen .name"}]
+		},
+		"hover-idle": {
+			"shows": "Hover with no egg on the way: the pen in small in the disc, No eggs on the way.",
+			"sizes": ["desktop"],
+			"steps": [{"control": "[data-state=empty]"}, {"hover": ".lot.pen .name"}]
+		},
+		"panel-working": {
+			"shows": "The panel: the pen in small, Chicken pen and the egg line; Where chicken feed comes from: wheat 8, the feed mill, chicken feed 3, the feed stop ringed in amber as the trough is empty with a chicken hungry; the hint line; the locked upgrades.",
+			"steps": [{"control": "[data-state=working]"}, {"click": ".lot.pen .name"}, {"away": true}]
+		},
+		"panel-short": {
+			"shows": "No feed: the feed mill stop ringed in amber, No chicken feed left, and the panel's one red, Make chicken feed.",
+			"steps": [{"control": "[data-state=short]"}, {"click": ".lot.pen .name"}, {"away": true}]
+		},
+		"panel-coming": {
+			"shows": "No feed in the barn but some on its way at the mill: No chicken feed left, and the red names it, 2 ready in 46 s, and goes to the mill.",
+			"steps": [{"control": "[data-state=coming]"}, {"click": ".lot.pen .name"}, {"away": true}]
+		},
+		"panel-nomill": {
+			"shows": "No feed mill yet: the red is Buy the feed mill.",
+			"steps": [{"control": "[data-state=nomill]"}, {"click": ".lot.pen .name"}, {"away": true}]
+		},
+		"panel-upgrade": {
+			"shows": "Both upgrades can be bought: each with its picture, name and price.",
+			"steps": [{"control": "[data-state=upgrade]"}, {"click": ".lot.pen .name"}, {"away": true}]
+		},
+		"panel-ask": {
+			"shows": "A press on Larger trough asks in place, with its price, Cancel and Buy.",
+			"steps": [{"control": "[data-state=upgrade]"}, {"click": ".lot.pen .name"}, {"click": ".dock [data-act=ask]"}, {"away": true}]
+		},
+		"panel-nocoins": {
+			"shows": "Upgrades unlocked but short of coins: disabled, with the reason in their tooltips.",
+			"steps": [{"control": "[data-state=nocoins]"}, {"click": ".lot.pen .name"}, {"away": true}]
+		},
+		"panel-maxed": {
+			"shows": "Five chickens and the largest trough: Fully upgraded. Opened by a press on a fed chicken, which opens the pen's panel as a press on the pen does.",
+			"steps": [{"control": "[data-state=maxed]"}, {"click": ".herd-map .hen:not(.hungry)"}, {"away": true}]
+		},
+		"panel-cows": {
+			"shows": "The cow pen's panel: corn, the feed mill, cow feed.",
+			"steps": [{"control": "[data-state=cows]"}, {"click": ".lot.pen .name"}, {"away": true}]
+		},
+		"tooltip-feed": {
+			"shows": "Hover on the chicken feed stop: its label, Feed!, bold, at the base size.",
+			"sizes": ["desktop"],
+			"steps": [{"control": "[data-state=working]"}, {"click": ".lot.pen .name"}, {"hover": ".chain li:last-child .stop"}]
+		},
+		"mill": {
+			"shows": "The feed mill stop pressed from the panel: the mill's panel (settled in #1055, unchanged here), and the map panned to bring the mill into view beside it.",
+			"steps": [{"control": "[data-state=short]"}, {"click": ".lot.pen .name"}, {"click": ".chain [data-act=goto]"}, {"away": true}]
+		}
+	}
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pen popover</title>
+<meta name="claude:search" content="A Sunny Pastures UI prototype: the approved chicken and cow pen over a small farm map, at phone and desktop size: feed the animals on the map by tapping or dragging the feed across them, hover the pen for its next egg, and open its panel for where feed comes from and its upgrades. Each size and state has its own address.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="kit/tokens.css">
+<link rel="stylesheet" href="kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<header>
+	<div>
+		<h1>Pen popover</h1>
+		<p class="meta">Approved on 20 Dec 2026: H, all together. For <a href="https://github.com/sssoto17/sunny-pastures/issues/1056">Pen popover: feed status at a glance and where feed comes from</a>. Tokens and atoms from main at <code>64cc3159</code>; the map from main at <code>dbf07292</code>.</p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone 360</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">Both</button></div>
+		<span id="diff-count">No changes from base</span>
+	</div>
+</header>
+<main>
+	<section class="try">
+		<div class="bar">
+			<div><label>State</label><span id="states"></span></div>
+			<div><label>Clock</label><button class="chip" data-skip="30">Skip 30 s</button><button class="chip" data-skip="180">Skip 3 min</button></div>
+		</div>
+		<p id="state" aria-live="off"></p>
+	</section>
+	<section class="stage-sec">
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span>Phone, 360 × 720</span><div class="frame-body game"></div></div>
+			<div class="frame desktop"><span>Desktop, 1024 × 680</span><div class="frame-body game"></div></div>
+		</div>
+	</section>
+	<section>
+		<h2>H, all together</h2>
+		<p class="meta">The issue's Resolution is the specification. Feeding happens on the map; the panel follows production.</p>
+		<div class="notes">
+			<article><h3>On the map</h3><ul>
+				<li>The animals stand in their pen. A hungry one is pale and thinks of its feed over its head; a fed one shows nothing.</li>
+				<li>While an animal is hungry and the barn has feed, the feed bubble waits over the trough, showing how many are in the barn. Every 4 s the feed in it lifts, tilts left and rings like a bell; the bubble stays still.</li>
+				<li>Drag the feed across the animals to feed each hungry one you pass, or hold it over the pen to keep feeding until all have eaten. A tap on the bubble, or on a hungry animal, feeds one. Short of feed, the bubble and the thoughts show the feed mill, and a tap goes there.</li>
+				<li>The pen's badge is the egg on its way with its ring, as a facility's; with none on the way it isn't shown.</li></ul></article>
+			<article><h3>Hover and panel</h3><ul>
+				<li>Hover (desktop, mouse): the card's head grows from the badge: the egg with its ring, the pen's name and when the next egg is laid. With none on the way, the pen in small and "No eggs on the way".</li>
+				<li>A press on the pen opens the panel: the pen in small, its name and the egg line; "Where chicken feed comes from": wheat, then the feed mill, then chicken feed, each a bubble with its count and a short label in a tooltip; the stop that holds things up ringed in amber; then the upgrades.</li>
+				<li>Short of feed, the panel's one red is "Make chicken feed". The feed mill bubble goes to the mill, and the map pans to it on both sizes.</li></ul></article>
+		</div>
+	</section>
+	<section><h2>Changes from base</h2><div id="diff"></div></section>
+	<section>
+		<details><summary>Fixed addresses</summary>
+			<p class="meta">Each opens one frame alone, with its clock stopped until the first press. Each starts on the closed map. Add <code>-open</code> for the pen's panel, <code>-hover</code> for its hover card or <code>-mill</code> for the feed mill, such as <code>#h-desktop-working-open</code>.</p>
+			<div id="addresses"></div></details>
+		<details><summary>Atoms</summary>
+			<div class="strips">
+				<div class="base-col"><h3>Base</h3><div class="strip base game tablecloth"></div></div>
+				<div><h3>This variant</h3><div class="strip proposed game tablecloth"></div></div>
+			</div></details>
+	</section>
+</main>
+<template data-variant="h" data-label="H: All together"><div class="scene" data-v="h"></div></template>
+<script src="../kit/sprites.js"></script>
+<script src="art.js"></script>
+<script src="parts.js"></script>
+<script src="route.js"></script>
+<script src="kit/kit.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>
