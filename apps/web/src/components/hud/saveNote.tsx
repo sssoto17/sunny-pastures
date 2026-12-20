@@ -31,10 +31,10 @@ const title = "Where your farm is saved";
 /**
  * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): an anonymous
  * farm belongs to the browser, so the note says so, and the HUD adds the way to keep it on any
- * device and hides the note once the farm is linked to Google (MUST-20, #1249). It opens itself on the first visit, then lives behind ⓘ at every size. It
- * opens `below` the ⓘ right of the player panel on a desktop, and `beside` the rail on a phone:
- * left of it, top aligned (#1230). Pattern: a disclosure (the button, then the note it shows, next in the tab order);
- * rejected: a `Popover`, which is modal, so a note that opens itself would take the first visit's
+ * device and hides the note once the farm is linked to Google (MUST-20, #1249). It opens itself
+ * on the first visit, then lives behind ⓘ at every size. It opens `below` the ⓘ right of the
+ * player panel on a desktop, and `beside` the rail on a phone: left of it, bottom aligned (#1230).
+ * Pattern: a disclosure (the button, then the note it shows, next in the tab order); rejected: a `Popover`, which is modal, so a note that opens itself would take the first visit's
  * focus and block the farm, and which places itself by script where CSS places this by the layout.
  */
 export interface SaveNoteProps {
@@ -120,9 +120,10 @@ const noteBase =
 
 /*
  * 8 px under the top row, at the ⓘ's left, 18 rem wide; on a phone, 8 px left of the rail with its
- * top on the rail's, 260 px wide upright and 18 rem on its side (#1132's Resolution; #1230).
+ * bottom on the rail's, so the way to keep the farm under the words stays on screen (#1249), 260 px
+ * wide upright and 18 rem on its side (#1132's Resolution; #1230).
  */
 const noteClass = {
 	below: `${noteBase} top-[calc(100%+0.5rem)] left-0 w-72`,
-	beside: `${noteBase} top-0 right-[calc(100%+0.5rem)] w-65 phone-side:w-72`,
+	beside: `${noteBase} right-[calc(100%+0.5rem)] bottom-0 w-65 phone-side:w-72`,
 } as const satisfies Record<SaveNoteProps["placement"], string>;
