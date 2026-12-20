@@ -11,6 +11,8 @@ import {
 	nameGood,
 	nameLot,
 	phraseChainLabel,
+	phraseChainName,
+	phraseChainTitle,
 	phraseFeedCue,
 	phraseFeedHint,
 	phraseMillCall,
@@ -20,6 +22,7 @@ import {
 	phraseOrderWait,
 	phrasePay,
 	phrasePenLine,
+	phrasePenUpgrade,
 	phraseReadyOrders,
 	phraseXpToLevel,
 } from "../index";
@@ -207,6 +210,22 @@ describe("the pen's words (#1056)", () => {
 		expect(phraseChainLabel({ stop: "mill", state: 46_000 })).toBe("Ready in 46 s");
 		expect(phraseChainLabel({ stop: "feed", good: "cowFeed", isCalling: false })).toBe("Cow feed");
 		expect(phraseChainLabel({ stop: "feed", good: "cowFeed", isCalling: true })).toBe("Feed!");
+	});
+
+	it("phraseChainTitle and phrasePenUpgrade name the panel's chain and upgrades", () => {
+		expect(phraseChainTitle("cowFeed")).toBe("Where cow feed comes from");
+		expect(phrasePenUpgrade("cowPen", "trough")).toBe("Larger trough");
+		expect(phrasePenUpgrade("cowPen", "animals")).toBe("Add a cow");
+	});
+
+	it("phraseChainName names each stop for assistive tech", () => {
+		expect(phraseChainName("wheat", 8, "Wheat")).toBe("Wheat: 8.");
+		expect(phraseChainName("wheat", 1, "Need 2")).toBe("Wheat: 1. Need 2.");
+		expect(phraseChainName("chickenFeed", 3, "Feed!")).toBe("Chicken feed: 3. Feed!");
+		expect(phraseChainName("feedMill", null, "Feed mill")).toBe("Feed mill. Go to the feed mill.");
+		expect(phraseChainName("feedMill", null, "Make feed")).toBe(
+			"Feed mill: Make feed. Go to the feed mill.",
+		);
 	});
 
 	it("phraseMillCall names the panel's one red", () => {

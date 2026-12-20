@@ -375,6 +375,35 @@ export function phraseChainLabel(words: ChainWords): string {
 	}
 }
 
+/** The pen panel's chain, by the feed it makes (#1056): "Where chicken feed comes from". */
+export function phraseChainTitle(feed: string): string {
+	return `Where ${nameGood(feed, 2)} comes from`;
+}
+
+/** A pen upgrade's offer (MUST-06.3): "Larger trough", or "Add a chicken" in the chicken pen. */
+export function phrasePenUpgrade(pen: string, upgrade: "trough" | "animals"): string {
+	return upgrade === "trough" ? "Larger trough" : `Add a ${nameAnimal(pen, 1)}`;
+}
+
+/**
+ * A chain stop's name for assistive tech (#1263): "Wheat: 8. Need 2.", "Chicken feed: 3. Feed!", or
+ * the facility's "Feed mill: Make feed. Go to the feed mill." (`picture` is the stop's good or
+ * facility, `count` null on the facility).
+ */
+export function phraseChainName(picture: string, count: number | null, label: string): string {
+	if (count === null) {
+		const facility = nameFacilityOrPen(picture);
+		const state = label === facility ? "" : `: ${label}`;
+		return `${facility}${state}. Go to the ${facility.toLowerCase()}.`;
+	}
+
+	const good = capitalise(nameGood(picture, 2));
+	const said = `${good}: ${formatCount(count)}.`;
+	if (label === good) return said;
+
+	return /[.!?]$/.test(label) ? `${said} ${label}` : `${said} ${label}.`;
+}
+
 /** The pen panel's one red when short of feed (#1056), as `phraseMillCall` names it. */
 export type MillCall =
 	| { readonly kind: "buy" | "make"; readonly facility: string; readonly good: string }
