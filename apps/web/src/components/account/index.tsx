@@ -14,6 +14,8 @@ export interface AccountProps {
 
 type Shown = "nothing" | "conflict" | "signedOut";
 
+const signInFailed = "Google sign-in couldn't start. Check your connection, then try again.";
+
 /**
  * What the account needs on load (MUST-20, #1229 decisions 2 and 4): after a link comes back from
  * Google, the toast or the conflict Dialog; after "Sign out of this browser", the signed-out card,
@@ -51,8 +53,10 @@ export function Account({ getSession }: AccountProps) {
 
 	if (session === null) return null;
 
-	const handleSignIn = () => {
-		void session.signInWithGoogle();
+	const handleSignIn = async () => {
+		const { kind } = await session.signInWithGoogle();
+		// On success the browser is leaving for Google; only a failure stays to be told.
+		if (kind === "failed") showToast(signInFailed, { tone: "danger" });
 	};
 	const handleStartNewFarm = async () => {
 		await session.startNewFarm();
@@ -64,7 +68,9 @@ export function Account({ getSession }: AccountProps) {
 		<>
 			<ConflictDialog
 				isOpen={shown === "conflict"}
-				onOpenFarm={handleSignIn}
+				onOpenFarm={() => {
+					void handleSignIn();
+				}}
 				onKeep={() => {
 					setShown("nothing");
 				}}
@@ -76,7 +82,12 @@ export function Account({ getSession }: AccountProps) {
 			>
 				<p>Sign in with Google to open your farm, or start a new one here.</p>
 				<div className="grid gap-2">
-					<Button variant="primary" onPress={handleSignIn}>
+					<Button
+						variant="primary"
+						onPress={() => {
+							void handleSignIn();
+						}}
+					>
 						Sign in with Google
 					</Button>
 					<Button

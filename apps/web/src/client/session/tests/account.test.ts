@@ -84,6 +84,12 @@ describe("the return from Google", () => {
 		expect(marks.held.has("linking")).toBe(false);
 	});
 
+	it("reports nothing after a link abandoned at Google, whose session is still anonymous", async () => {
+		const auth = fakeAuth("anon");
+		auth.refreshSession.mockResolvedValueOnce(wrap("fresh"));
+		expect(await build(auth, fakeMarks("linking")).finishGoogleReturn()).toEqual({ kind: "none" });
+	});
+
 	it("returns conflict when the callback carries identity_already_exists", async () => {
 		const auth = fakeAuth("anon");
 		auth.initialize.mockResolvedValueOnce({

@@ -103,15 +103,17 @@ export function createSession(
 
 	const google = { provider: "google", options: { redirectTo } } as const;
 
+	const getAccessToken = async (): Promise<string | null> => {
+		inFlight ??= readToken();
+		try {
+			return await inFlight;
+		} finally {
+			inFlight = null;
+		}
+	};
+
 	return {
-		async getAccessToken() {
-			inFlight ??= readToken();
-			try {
-				return await inFlight;
-			} finally {
-				inFlight = null;
-			}
-		},
+		getAccessToken,
 		async refreshAccessToken() {
 			return readAccessToken(await auth.refreshSession());
 		},
@@ -144,9 +146,12 @@ export function createSession(
 			const { error } = await auth.initialize();
 			if (error !== null) return { kind: isConflict(error) ? "conflict" : "failed" };
 
-			// The link keeps the player's id, but the token still says anonymous until a refresh.
+			// The link keeps the player's id, but the token still says anonymous until a refresh. A
+			// session still anonymous after it is a link given up at Google: nothing to report.
 			const refreshed = await auth.refreshSession();
-			return { kind: refreshed.error === null ? "linked" : "failed" };
+			if (refreshed.error !== null) return { kind: "failed" };
+
+			return { kind: refreshed.data.session?.user.is_anonymous === false ? "linked" : "none" };
 		},
 		async signOut() {
 			const { error } = await auth.signOut({ scope: "local" });
@@ -159,7 +164,7 @@ export function createSession(
 		async startNewFarm() {
 			marks.clear("signedOut");
 			hasPlayer = false;
-			return await this.getAccessToken();
+			return await getAccessToken();
 		},
 	};
 }

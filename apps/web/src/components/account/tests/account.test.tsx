@@ -2,10 +2,11 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { AccountSession } from "@/client/session";
+import type { AccountSession, Redirect } from "@/client/session";
 import { clientSim as sim } from "@/client/sim";
 import { selectLevel } from "@/client/store";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
+import * as ui from "@/components/ui";
 
 import { Account } from "../index";
 
@@ -86,6 +87,19 @@ describe("the signed-out card", () => {
 		await user.click(screen.getByRole("button", { name: "Sign in with Google" }));
 		expect(session.signInWithGoogle).toHaveBeenCalledTimes(1);
 		expect(session.startNewFarm).not.toHaveBeenCalled();
+	});
+
+	it("says so when Google sign-in can't start", async () => {
+		const toast = vi.spyOn(ui, "showToast");
+		const session = fakeSession("none", true);
+		const failed: Redirect = { kind: "failed" };
+		session.signInWithGoogle.mockResolvedValueOnce(failed as never);
+		const { user } = await setup(session, 4);
+		await user.click(await screen.findByRole("button", { name: "Sign in with Google" }));
+		expect(toast).toHaveBeenCalledWith(
+			"Google sign-in couldn't start. Check your connection, then try again.",
+			{ tone: "danger" },
+		);
 	});
 
 	it("signs in anonymously only through Start a new farm", async () => {
