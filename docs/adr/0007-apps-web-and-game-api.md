@@ -30,6 +30,7 @@ Nov, and each resolution comment was written to become one section here:
 | [5. Schema](#5-schema-and-migrations) | [Schema and migrations for the B100 store](https://github.com/sssoto17/sunny-pastures/issues/331) | 17–18 Nov (Q1–Q11) |
 | [6. Tests](#6-test-architecture) | [Test architecture for the game API](https://github.com/sssoto17/sunny-pastures/issues/333) | 18–19 Nov |
 | [5. The per-farm rate limit](#the-per-farm-rate-limit-t7-871) (amendment) | [Decide the T7 action rate limit: number and counter](https://github.com/sssoto17/sunny-pastures/issues/340), built in [#871](https://github.com/sssoto17/sunny-pastures/issues/871) | 4 Dec 2026 |
+| [4. Account linking](#account-linking-must-20-1229) (amendment) | [Account linking: how a player keeps their farm across browsers (MUST-20)](https://github.com/sssoto17/sunny-pastures/issues/1229) | 18 Dec 2026 |
 
 The research the grills started from:
 [Research: Supabase anonymous sign-in verified in Next.js route handlers](https://github.com/sssoto17/sunny-pastures/issues/328)
@@ -322,10 +323,10 @@ there too. `getClaims` checks only `exp` and the signature, so `readPlayer` also
 - `iss === ${SUPABASE_URL}/auth/v1`;
 - `sub` to be a UUID.
 
-Anonymous and email-linked players are both accepted; `is_anonymous` isn't read. Every failure gives
-the same 401, which never says which check failed. **Accepted trade-off:** a token stays valid until
-it expires (`jwt_expiry`, 1 h), even after sign-out. M3 has no admin role and no sign-out route, and
-a stale token reaches only its own farm.
+Anonymous and Google-linked players are both accepted; `is_anonymous` isn't read. Every failure
+gives the same 401, which never says which check failed. **Accepted trade-off:** a token stays valid
+until it expires (`jwt_expiry`, 1 h), even after sign-out. M3 has no admin role and no server
+sign-out route, and a stale token reaches only its own farm.
 
 **Q3. Test identity: real anonymous sign-ups.** Acceptance tests and Locust sign up against the
 local stack (`POST /auth/v1/signup` with the publishable key) and get a fresh player, token and farm
@@ -360,6 +361,62 @@ database call, "checks before any query" still holds. Fallow gains `game` → ty
 - **Next middleware for auth:** it runs on every route, can't reach `getApi()`'s graph, and hides
   the check from the route. **A `withPlayer(handler)` wrapper:** an extra layer over a thin adapter,
   for two routes.
+
+### Account linking (MUST-20; #1229)
+
+Amendment, from #1229's decisions (admin, 18 Dec 2026, grilling session), for MUST-20. The facts
+come from Supabase's docs for `@supabase/supabase-js` 2.119.2, checked against the `supabase/auth`
+source where the docs say nothing. Nothing here changes `server/auth/`: the farm stays keyed on the
+token's `sub`, and Q1 (bearer only, no cookie) and Q2 (`getClaims` plus our own claim checks) stand
+as they are.
+
+- **Google is the only way to link.** An anonymous player links a Google account to their player
+  with `linkIdentity({ provider: 'google' })`, and signs in with Google in another browser with
+  `signInWithOAuth`. The `sub` stays the same and `is_anonymous` turns false, so the farm, its log
+  and its snapshots are unchanged. Only the openid, email and profile scopes are used, which need no
+  Google verification. Both Supabase projects (staging and prod) switch manual linking on
+  (`enable_manual_linking = true`), which `linkIdentity` needs.
+- **PKCE in the browser.** The browser client sets `flowType: 'pkce'`, so the code verifier never
+  leaves the browser that started the flow, and a stolen callback code is no use in another browser
+  (T11).
+- **Farms are never merged.** One farm per identity: there is no mapping table, and a farm is never
+  re-keyed to another `sub`. Linking a Google account that already has a farm fails with
+  `identity_already_exists`, and signing in with it in a browser that has its own anonymous farm
+  gives that farm up. Either way the player is warned first, with this browser's Level, unless this
+  farm has no actions yet. A farm that is given up isn't deleted: its rows stay, unreachable.
+- **Sign-out is `scope: 'local'`.** A linked player's "Sign out of this browser" calls
+  `signOut({ scope: 'local' })`, so their other browsers stay signed in. It never creates an
+  anonymous farm silently. An anonymous player has no sign-out, since it would lose the farm. The Q2
+  trade-off holds: an access token lives up to `jwt_expiry` (1 h) after sign-out, and reaches only
+  its own farm (T16).
+- **An exact redirect allow-list.** Site URL and the redirect allow-list are exact app URLs, with no
+  wildcards, and the client sends a fixed `redirectTo` (T14).
+- **Setup.** One Google OAuth client (Web) for all environments, its redirect URIs the Auth
+  callbacks of staging, prod and the local stack. Local `supabase/config.toml` enables Google
+  through `env(...)`, so no secret enters git. CI keeps Google off: its tests use anonymous users,
+  forged tokens and the Auth admin API. The Google and Supabase settings are the admin's manual
+  work.
+
+**Pattern:** account linking (one user, several identities), with the Authorization Code flow and
+PKCE (RFC 7636). The player is still the Auth user, and the Google identity is one more way to prove
+it, so identity stays a key, never a mapping.
+
+**Rejected (#1229):**
+
+- **A one-time email code:** the hosted built-in sender delivers only to the org's team addresses,
+  at 2 emails an hour, so playtesters would need custom SMTP (a provider, a secret, DNS). Codes also
+  have no per-code attempt counter: the only guard is the per-IP verify limit (30 per 5 min).
+- **A magic link:** it needs redirect URLs, and a PKCE link fails in a different browser from the
+  one that asked for it.
+- **A password:** a reset flow, plus a credential-stuffing threat.
+- **GitHub:** one callback URL per OAuth app, and playtesters may have no account. **Google and
+  GitHub both:** double the setup and checks before the freeze.
+- **Merging farms, or letting the player choose which farm to keep:** that means re-keying a farm to
+  another `sub`, which breaks the rule of no mapping table, and merging is exactly the farm-raising
+  a cheater wants. **Blocking the link outright** when the Google account already has a farm: it
+  strands players who really do own both farms.
+- **Global sign-out:** it ends every browser's session for a "this browser" intent. **No sign-out
+  yet:** the playtest is remote, so a tester on a shared device couldn't sign out.
 
 ## 5. Schema and migrations
 
@@ -791,6 +848,8 @@ Actions minutes are tight.
 | Factory with a closed message catalogue | `http/`'s `buildErrorResponse` | One function makes every error body and its headers; only the sim's refusal reason is free text, so no stack trace or SQL can reach a body | each route building its own `Response`, Next middleware |
 | Envelope | `{ answer, farm }` | The stored answer stays small; the farm is a fresh read | the farm inside the answer, the answer alone |
 | Version negotiation by tag (ADR-0006) | `Rules-Version`, `farm.rulesVersion` | The client reloads on a mismatch | — |
+| Account linking: one user, several identities (#1229) | `linkIdentity` with Google; the farm keyed on `sub` | Linking keeps the player's id, so the farm stays without a mapping table, and farms are never merged | a mapping table, merging farms, email code, magic link, password, GitHub |
+| Authorization Code flow with PKCE (RFC 7636) (#1229) | the browser client's `flowType: 'pkce'` | The code verifier never leaves the browser that started the flow, so a stolen callback code is useless elsewhere (T11) | the implicit flow |
 | Bearer token (RFC 6750) | `Authorization` header | Stateless, no CSRF, the same for the browser, tests and Locust | the `@supabase/ssr` cookie |
 | Result type instead of exceptions | `readPlayer` | A bad token is an expected outcome; the route maps it to 401 | — |
 | Cache-aside (inside supabase-js) | the JWKS behind `getClaims` | Local verification at near-zero cost per request | `getUser` per request |

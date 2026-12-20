@@ -148,6 +148,16 @@ reach the recipient's farm only when the recipient claims it. _Avoid_: present, 
 **Claim**: The recipient's own action that moves a gift's goods into their farm. _Avoid_: accept,
 receive, open
 
+### Sign-in
+
+**Linked player**: A player whose anonymous sign-in also has a Google identity, so the same farm
+opens wherever they sign in with Google. Until they link, a player is anonymous. _Avoid_: registered
+user, signed-up player, account, Google user
+
+**Account dialog**: The modal the avatar in the player panel opens, which holds the player's link to
+a Google account and, once linked, their sign-out of this browser. "Account" here is the Google
+account, never the player. _Avoid_: profile, settings, account page, account menu
+
 ### Client and server agreement
 
 **Prediction**: The client's own result of an action, shown immediately before the server has
