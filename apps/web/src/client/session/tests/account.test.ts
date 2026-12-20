@@ -153,6 +153,28 @@ describe("signing out of this browser", () => {
 		expect(marks.held.has("signedOut")).toBe(false);
 	});
 
+	it("starts a new farm in the same tab that signed out", async () => {
+		const auth = fakeAuth("linked", { is_anonymous: false, email: "a@b.test" });
+		const session = build(auth);
+		expect(await session.signOut()).toEqual({ kind: "signedOut" });
+
+		auth.getSession.mockResolvedValue(wrap(null));
+		expect(await session.startNewFarm()).toBe("anon-token");
+		expect(auth.signInAnonymously).toHaveBeenCalledTimes(1);
+	});
+
+	it("stays signed out in this tab when the browser keeps no marks", async () => {
+		const auth = fakeAuth("linked", { is_anonymous: false, email: "a@b.test" });
+		// Blocked storage: a write keeps nothing, so every read finds no mark.
+		const blocked = { ...fakeMarks(), has: () => false };
+		const session = build(auth, blocked);
+		expect(await session.signOut()).toEqual({ kind: "signedOut" });
+
+		auth.getSession.mockResolvedValue(wrap(null));
+		expect(await session.getAccessToken()).toBeNull();
+		expect(auth.signInAnonymously).not.toHaveBeenCalled();
+	});
+
 	it("forgets the signed-out mark once Google signs the player back in", async () => {
 		const auth = fakeAuth("google", { is_anonymous: false, email: "a@b.test" });
 		const marks = fakeMarks("signedOut");
