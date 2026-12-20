@@ -46,8 +46,13 @@ describe("PickTile (#1265)", () => {
 		const picked = screen.getByRole("button", { name: "Picked" }).className.split(" ");
 		expect(picked).toEqual(expect.arrayContaining(["bg-card", "border-accent", "shadow-raised"]));
 		expect(picked.some((name) => name.startsWith("transition"))).toBe(false);
-		const rest = screen.getByRole("button", { name: "Not picked" }).getAttribute("aria-pressed");
-		expect(rest).toBe("false");
+		const rest = screen.getByRole("button", { name: "Not picked" });
+		expect(rest.getAttribute("aria-pressed")).toBe("false");
+		// One border colour, so the tile's `edge` line can't lose to a transparent one.
+		const borders = rest.className
+			.split(" ")
+			.filter((name) => /^border-(edge|transparent|accent)$/.test(name));
+		expect(borders).toEqual(["border-edge"]);
 	});
 
 	it("fades its picture and count for a good the farm has none of, and shows its corner", () => {

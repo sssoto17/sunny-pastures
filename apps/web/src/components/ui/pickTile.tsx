@@ -79,7 +79,7 @@ const pickTile = tv({
 		isPicked: {
 			true: { root: "border-accent bg-card shadow-raised" },
 			false: {
-				root: "border-transparent bg-[color-mix(in_srgb,var(--color-card)_40%,var(--color-inset))] data-hovered:bg-inset",
+				root: "bg-[color-mix(in_srgb,var(--color-card)_40%,var(--color-inset))] data-hovered:bg-inset",
 			},
 		},
 		isFaded: {
@@ -87,5 +87,10 @@ const pickTile = tv({
 			false: {},
 		},
 	},
-	compoundVariants: [{ layout: "tile", isPicked: false, class: { root: "border-edge" } }],
+	// One border colour per tile, since the lite build merges no classes: a good's tile keeps an
+	// `edge` line unpicked, a store card none.
+	compoundVariants: [
+		{ layout: "tile", isPicked: false, class: { root: "border-edge" } },
+		{ layout: "card", isPicked: false, class: { root: "border-transparent" } },
+	],
 });
