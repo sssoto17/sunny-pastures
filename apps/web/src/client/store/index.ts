@@ -13,6 +13,7 @@ import {
 	type OwnedPen,
 	type Plot,
 	type Refusal,
+	type StoreId,
 } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
@@ -320,10 +321,15 @@ export interface GoodNeed extends GoodCount {
  * board and the facility dialog both show it (#603).
  */
 export function listNeeds(order: Pick<Order, "goods">, storage: FarmStorage): readonly GoodNeed[] {
-	return order.goods.map((good) => {
-		const store = Object.hasOwn(currentContent.crops, good.good) ? storage.silo : storage.barn;
-		return { ...good, have: store.goods[good.good] ?? 0 };
-	});
+	return order.goods.map((good) => ({
+		...good,
+		have: storage[findGoodStore(good.good)].goods[good.good] ?? 0,
+	}));
+}
+
+/** The store that keeps `good`, as the sim's storage reads it: a crop the silo, any other the barn. */
+export function findGoodStore(good: string): StoreId {
+	return Object.hasOwn(currentContent.crops, good) ? "silo" : "barn";
 }
 
 /** Plot `index`, in content order; null before the farm loads or past the last plot. */
