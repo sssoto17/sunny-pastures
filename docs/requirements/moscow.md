@@ -29,7 +29,7 @@ The game is not a valid answer to the research question without these.
 | MUST-07 | Offline progress: the farm keeps producing while the player is away                     |
 | MUST-08 | Moved to SHOULD-09 (#1218): gifting waits until a player keeps their farm across browsers |
 | MUST-09 | Play without a sign-up form (Supabase anonymous sign-in)                               |
-| MUST-20 | Link an email to an anonymous player, to keep the farm across browsers (was SHOULD-04) |
+| MUST-20 | Link a Google account to an anonymous player, to keep the farm across browsers (was SHOULD-04) |
 
 **System qualities**
 
