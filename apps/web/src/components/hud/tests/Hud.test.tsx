@@ -341,7 +341,7 @@ describe("Hud", () => {
 	it("opens the account from the avatar and the XP card from the XP meter only, each by keyboard too (#1249)", async () => {
 		const user = userEvent.setup();
 		const onOpen = vi.fn();
-		const account = { isLinked: false, onOpen, keepFarm: null };
+		const account = { kind: "anonymous" as const, onOpen, keepFarm: null };
 		renderWithStore(<Hud account={account} />, await loadStore());
 		localStorage.setItem("sunny-pastures:save-note-shown", "1");
 
@@ -372,7 +372,7 @@ describe("Hud", () => {
 		localStorage.clear();
 		const store = await loadStore();
 		const keepFarm = <p>Keep your farm on any device.</p>;
-		const anonymous = { isLinked: false, onOpen: vi.fn(), keepFarm };
+		const anonymous = { kind: "anonymous" as const, onOpen: vi.fn(), keepFarm };
 		const { rerender } = renderWithStore(<Hud account={anonymous} />, store);
 
 		const note = screen.getByRole("group", { name: "Where your farm is saved" });
@@ -381,7 +381,7 @@ describe("Hud", () => {
 
 		rerender(
 			<FarmProvider value={store}>
-				<Hud account={{ ...anonymous, isLinked: true }} />
+				<Hud account={{ kind: "linked", onOpen: anonymous.onOpen }} />
 			</FarmProvider>,
 		);
 		expect(screen.queryByRole("button", { name: "Where your farm is saved" })).toBeNull();
@@ -389,7 +389,7 @@ describe("Hud", () => {
 
 		rerender(
 			<FarmProvider value={store}>
-				<Hud account={null} />
+				<Hud account={{ kind: "reading" }} />
 			</FarmProvider>,
 		);
 		expect(screen.queryByRole("button", { name: "Where your farm is saved" })).toBeNull();

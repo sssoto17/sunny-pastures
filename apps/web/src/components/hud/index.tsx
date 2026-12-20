@@ -35,23 +35,25 @@ export interface HudProps {
 	readonly storageRef?: Ref<HTMLButtonElement>;
 	/** Goods landed on Storage: each landing bumps the tile and shows what landed (#1054, #1133). */
 	readonly landed?: Landed;
-	/**
-	 * The player's account (MUST-20, #1249): null while it is read, which shows no ⓘ yet; none in a
-	 * game with no account (a test's), whose ⓘ shows the note alone and whose avatar opens nothing.
-	 */
-	readonly account?: HudAccount | null;
+	/** The player's account (MUST-20, #1249). @default { kind: "none" } */
+	readonly account?: HudAccount;
 }
 
-/** The account as the HUD needs it, which `Game` composes from the account's own feature. */
-export interface HudAccount {
-	readonly isLinked: boolean;
-	/** Opens the account dialog, from the player panel's avatar. */
-	readonly onOpen: () => void;
-	/** Under the save note's words while anonymous: the way to keep the farm on any device. */
-	readonly keepFarm: ReactNode;
-}
+/**
+ * The account as the HUD needs it, which `Game` composes from the account's own feature: `none` in
+ * a game with no account (a test's), whose ⓘ shows the note alone and whose avatar opens nothing;
+ * `reading` until it is read, which shows no ⓘ yet; then anonymous or linked, whose avatar opens
+ * the account dialog (`onOpen`). Only the anonymous farm has the ⓘ, with the way to keep the farm
+ * (`keepFarm`) under the note's words.
+ */
+export type HudAccount =
+	| { readonly kind: "none" | "reading" }
+	| { readonly kind: "anonymous"; readonly onOpen: () => void; readonly keepFarm: ReactNode }
+	| { readonly kind: "linked"; readonly onOpen: () => void };
 
-export function Hud({ notice, account, ...corner }: HudProps) {
+const noAccount: HudAccount = { kind: "none" };
+
+export function Hud({ notice, account = noAccount, ...corner }: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const storage = useFarm(selectStorage);
@@ -75,7 +77,11 @@ export function Hud({ notice, account, ...corner }: HudProps) {
 			<div className={topRowClass}>
 				<div className={playerClass}>
 					<div className="pointer-events-auto flex min-w-0">
-						<PlayerPanel name={name} progress={progress} onOpenAccount={account?.onOpen} />
+						<PlayerPanel
+							name={name}
+							progress={progress}
+							onOpenAccount={"onOpen" in account ? account.onOpen : undefined}
+						/>
 					</div>
 					{/* A notice, under the player's own pieces; empty:hidden drops it while there is nothing. */}
 					<div className="pointer-events-auto empty:hidden">{notice}</div>
@@ -119,10 +125,11 @@ function Corner({ note, actions, storage, storageOpen, storageRef, landed }: Cor
  * The ⓘ and its note, beside the rail on a phone and below the top row elsewhere. It is the
  * anonymous farm's: hidden once linked, and until the account is read (#1249).
  */
-function drawNote(account: HudAccount | null | undefined, isPhone: boolean): ReactNode {
-	if (account === null || account?.isLinked === true) return null;
+function drawNote(account: HudAccount, isPhone: boolean): ReactNode {
+	if (account.kind === "reading" || account.kind === "linked") return null;
 
-	return <SaveNote placement={isPhone ? "beside" : "below"}>{account?.keepFarm}</SaveNote>;
+	const keepFarm = account.kind === "anonymous" ? account.keepFarm : null;
+	return <SaveNote placement={isPhone ? "beside" : "below"}>{keepFarm}</SaveNote>;
 }
 
 /*

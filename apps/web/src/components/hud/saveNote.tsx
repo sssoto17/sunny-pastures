@@ -28,6 +28,12 @@ function markOpenedItself(): void {
 
 const title = "Where your farm is saved";
 
+export interface SaveNoteProps {
+	readonly placement: "below" | "beside";
+	/** After the note's words, while the farm is anonymous: the way to keep it on any device (#1249). */
+	readonly children?: ReactNode;
+}
+
 /**
  * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): an anonymous
  * farm belongs to the browser, so the note says so, and the HUD adds the way to keep it on any
@@ -37,12 +43,6 @@ const title = "Where your farm is saved";
  * Pattern: a disclosure (the button, then the note it shows, next in the tab order); rejected: a `Popover`, which is modal, so a note that opens itself would take the first visit's
  * focus and block the farm, and which places itself by script where CSS places this by the layout.
  */
-export interface SaveNoteProps {
-	readonly placement: "below" | "beside";
-	/** After the note's words, while the farm is anonymous: the way to keep it on any device (#1249). */
-	readonly children?: ReactNode;
-}
-
 export function SaveNote({ placement, children }: SaveNoteProps) {
 	const [isOpen, setIsOpen] = useState(false);
 	const noteId = useId();

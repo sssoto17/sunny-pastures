@@ -23,21 +23,21 @@ export interface AccountProps {
 /** What the game's features need of the account, which `Game` hands to each (#1249). */
 export interface AccountView {
 	/**
-	 * For the HUD: whether the farm is linked, what opens the account dialog, and the save note's
-	 * way to keep the farm. Null while the account is read or signed out; none with no session.
+	 * For the HUD: `none` with no session; `reading` until the account is read, and while signed
+	 * out; then what opens the account dialog and, while anonymous, the save note's way to keep the
+	 * farm.
 	 */
-	readonly hud?: HudAccount | null;
+	readonly hud: HudAccount;
 	/** For a new browser's name screen: "Already playing?" and a way to sign in with Google. */
 	readonly signIn: ReactNode;
 	/** For the level-up dialog: it closed at `level`, which may bring the nudge (#1249). */
 	readonly onLevelUpClose: (level: number) => void;
 }
 
-interface HudAccount {
-	readonly isLinked: boolean;
-	readonly onOpen: () => void;
-	readonly keepFarm: ReactNode;
-}
+type HudAccount =
+	| { readonly kind: "none" | "reading" }
+	| { readonly kind: "anonymous"; readonly onOpen: () => void; readonly keepFarm: ReactNode }
+	| { readonly kind: "linked"; readonly onOpen: () => void };
 
 type Kind = "anonymous" | "linked" | "signedOut";
 type Shown = "nothing" | "conflict" | "signedOut" | "account" | "nudge";
@@ -92,31 +92,33 @@ export function Account({ getSession, children }: AccountProps) {
 	}, [getSession]);
 
 	const isKnown = kind === "anonymous" || kind === "linked";
-	const onLevelUpClose = (level: number) => {
-		if (!shouldNudge(level, isKnown ? kind : null)) return;
+	const handleLevelUpClose = (level: number) => {
+		// The nudge waits its turn: it never covers a dialog the player has open.
+		if (shown !== "nothing" || !shouldNudge(level, isKnown ? kind : null)) return;
 
 		markNudged();
 		setShown("nudge");
 	};
-	if (getSession === null || session === "none") return children({ signIn: null, onLevelUpClose });
+	if (getSession === null || session === "none") {
+		return children({ hud: { kind: "none" }, signIn: null, onLevelUpClose: handleLevelUpClose });
+	}
 
 	// Until the session is read, the game shows no account yet, so the ⓘ can't open itself early.
-	if (session === null) return children({ hud: null, signIn: null, onLevelUpClose });
+	if (session === null) {
+		return children({ hud: { kind: "reading" }, signIn: null, onLevelUpClose: handleLevelUpClose });
+	}
 
-	const close = () => {
-		setShown("nothing");
-	};
-	const handleSignIn = async () => {
+	const signInWithGoogle = async () => {
 		const { kind: result } = await session.signInWithGoogle();
 		// On success the browser is leaving for Google; only a failure stays to be told.
 		if (result === "failed") showToast(signInFailed, { tone: "danger" });
 	};
-	const handleLink = async () => {
+	const linkGoogle = async () => {
 		const { kind: result } = await session.linkGoogle();
 		if (result === "conflict") setShown("conflict");
 		if (result === "failed") showToast(signInFailed, { tone: "danger" });
 	};
-	const handleSignOut = async () => {
+	const signOut = async () => {
 		const { kind: result } = await session.signOut();
 		if (result === "failed") {
 			showToast(signOutFailed, { tone: "danger" });
@@ -126,42 +128,35 @@ export function Account({ getSession, children }: AccountProps) {
 		setKind("signedOut");
 		setShown("signedOut");
 	};
-	const handleStartNewFarm = async () => {
+	const startNewFarm = async () => {
 		await session.startNewFarm();
 		setKind("anonymous");
-		close();
+		setShown("nothing");
 		await retry();
 	};
-	const signIn = () => {
-		void handleSignIn();
+	const handleClose = () => {
+		setShown("nothing");
 	};
-	const link = () => {
-		void handleLink();
+	const handleOpen = () => {
+		setShown("account");
+	};
+	const handleSignIn = () => {
+		void signInWithGoogle();
+	};
+	const handleLink = () => {
+		void linkGoogle();
 	};
 
 	const view: AccountView = {
-		hud: isKnown
-			? {
-					isLinked: kind === "linked",
-					onOpen: () => {
-						setShown("account");
-					},
-					keepFarm: (
-						<div className="grid gap-2 pt-1">
-							<p className="text-sm font-semibold">Keep your farm on any device.</p>
-							<GoogleButton words="Continue with Google" onPress={link} />
-						</div>
-					),
-				}
-			: null,
+		hud: viewHud(kind, handleOpen, handleLink),
 		signIn:
 			kind === "anonymous" ? (
 				<div className="grid gap-2">
 					<p className="text-sm text-muted">Already playing?</p>
-					<GoogleButton words="Sign in with Google" onPress={signIn} />
+					<GoogleButton words="Sign in with Google" onPress={handleSignIn} />
 				</div>
 			) : null,
-		onLevelUpClose,
+		onLevelUpClose: handleLevelUpClose,
 	};
 
 	return (
@@ -169,27 +164,48 @@ export function Account({ getSession, children }: AccountProps) {
 			{children(view)}
 			<AccountDialog
 				isOpen={shown === "account"}
-				onClose={close}
+				onClose={handleClose}
 				linked={kind === "linked" ? { email } : null}
-				onLink={link}
+				onLink={handleLink}
 				onSignOut={() => {
-					void handleSignOut();
+					void signOut();
 				}}
 			/>
-			<NudgeDialog isOpen={shown === "nudge"} onClose={close} onLink={link} />
-			<ConflictDialog isOpen={shown === "conflict"} onOpenFarm={signIn} onKeep={close} />
+			<NudgeDialog isOpen={shown === "nudge"} onClose={handleClose} onLink={handleLink} />
+			<ConflictDialog
+				isOpen={shown === "conflict"}
+				onOpenFarm={handleSignIn}
+				onKeep={handleClose}
+			/>
 			<SignedOutDialog
 				isOpen={shown === "signedOut"}
-				onSignIn={signIn}
+				onSignIn={handleSignIn}
 				onStartNewFarm={() => {
-					void handleStartNewFarm();
+					void startNewFarm();
 				}}
 			/>
 		</>
 	);
 }
 
-/** The session, or `null` when the game isn't configured: the store already says so (#684). */
+/** The HUD's view of the account once its session is read (`reading` while signed out). */
+function viewHud(kind: Kind | null, onOpen: () => void, onLink: () => void): HudAccount {
+	if (kind === "linked") return { kind, onOpen };
+
+	if (kind !== "anonymous") return { kind: "reading" };
+
+	return {
+		kind,
+		onOpen,
+		keepFarm: (
+			<div className="grid gap-2 pt-1">
+				<p className="text-sm font-semibold">Keep your farm on any device.</p>
+				<GoogleButton words="Continue with Google" onPress={onLink} />
+			</div>
+		),
+	};
+}
+
 function readSession(getSession: () => AccountSession): AccountSession | null {
 	try {
 		return getSession();

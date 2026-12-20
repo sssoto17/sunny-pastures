@@ -166,7 +166,7 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 				actions={<OrderBoard open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }} />}
 				storageRef={storageRef}
 				landed={landed}
-				{...(account.hud === undefined ? {} : { account: account.hud })}
+				account={account.hud}
 			/>
 			<GoodsFlights flights={flights} onLand={handleLand} />
 			<ToastRegion />

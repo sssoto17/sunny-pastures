@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -51,19 +51,18 @@ async function setup(session: AccountSession, seq: number) {
 
 /** Stands in for the game: what it gets of the account, laid out where a test can press it. */
 function Game({ account }: { readonly account: AccountView }) {
+	const { hud } = account;
 	return (
 		<>
-			{account.hud === undefined && <p>No account</p>}
-			{account.hud === null && <p>Reading the account</p>}
-			{account.hud?.isLinked === true && <p>Linked</p>}
-			{account.hud !== undefined && account.hud !== null && (
-				<>
-					<button type="button" onClick={account.hud.onOpen}>
-						Avatar
-					</button>
-					<section aria-label="Save note">{account.hud.keepFarm}</section>
-				</>
+			{hud.kind === "none" && <p>No account</p>}
+			{hud.kind === "reading" && <p>Reading the account</p>}
+			{hud.kind === "linked" && <p>Linked</p>}
+			{(hud.kind === "anonymous" || hud.kind === "linked") && (
+				<button type="button" onClick={hud.onOpen}>
+					Avatar
+				</button>
 			)}
+			{hud.kind === "anonymous" && <section aria-label="Save note">{hud.keepFarm}</section>}
 			<section aria-label="Name screen">{account.signIn}</section>
 			{[2, 3, 4].map((level) => (
 				<button
@@ -292,6 +291,21 @@ describe("the nudge (#1249)", () => {
 		const later = await setup(fakeSession("none"), 4);
 		await later.user.click(screen.getByRole("button", { name: "Close level-up at 4" }));
 		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+	});
+
+	it("never covers a dialog that is open, such as the conflict Dialog after a Google return", async () => {
+		localStorage.clear();
+		await setup(fakeSession("conflict"), 4);
+		await screen.findByRole("dialog", { name: "That Google account already has a farm" });
+
+		// A click event alone: a press outside the modal would close it.
+		act(() => {
+			fireEvent.click(screen.getByRole("button", { name: "Close level-up at 3", hidden: true }));
+		});
+		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+		expect(
+			screen.getByRole("dialog", { name: "That Google account already has a farm" }),
+		).toBeTruthy();
 	});
 
 	it("never shows for a linked player", async () => {
