@@ -229,6 +229,30 @@ export function findArtTop(lot: ScreenBox, lotWidth: number, art: ScreenBox): nu
 	return ((art.top - lot.top) * lotWidth) / lot.width;
 }
 
+/** A box as measured on screen, with its left edge too. */
+export interface ScreenRect extends ScreenBox {
+	readonly left: number;
+}
+
+/**
+ * Where the stall's bell sits on its lot's `art` (#1275, decided in #1231): 0.1 of the art's width
+ * in from its left edge and 0.25 of its height down from its top, in the lot's own px, as
+ * `findArtTop` measures, so it holds at every zoom. `null` until both are drawn.
+ */
+export function findArtCorner(lot: ScreenRect, lotWidth: number, art: ScreenRect): Point | null {
+	const top = findArtTop(lot, lotWidth, art);
+	if (top === null) return null;
+
+	const toLot = lotWidth / lot.width;
+	return {
+		x: (art.left - lot.left + art.width * cornerIn.x) * toLot,
+		y: top + art.height * cornerIn.y * toLot,
+	};
+}
+
+/** The bell's place as ratios of the art's width and height (#1231). */
+const cornerIn = { x: 0.1, y: 0.25 } as const;
+
 /** `value` within `min..max`; the middle of the two where the world leaves no such range (#1040). */
 function clampOrCentre(value: number, min: number, max: number): number {
 	return min > max ? (min + max) / 2 : Math.min(max, Math.max(min, value));

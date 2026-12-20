@@ -21,6 +21,7 @@ import { useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 
+import { StallBell } from "./bell";
 import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach } from "./decorations";
@@ -520,6 +521,8 @@ function LotButton({
 			)}
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
+			{/* The stall's bell while an order can be delivered (#1275). */}
+			{lot.kind === "orderStall" && <StallBell onOpen={handleOpen} />}
 		</div>
 	);
 }
