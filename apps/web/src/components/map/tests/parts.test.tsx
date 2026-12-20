@@ -15,14 +15,15 @@ import { lots } from "../lots";
 
 // #952's wiring: a bought pen, with the art set, draws its parts as decorations and takes the
 // pointer on their visible pixels, through a box per part in its button. jsdom draws no picture, so
-// the canvas read is replaced: every prop reads as 120 px square at its natural size, opaque in its
-// left half only, so a flipped part's shape differs from an unflipped one's.
+// the canvas read is replaced: every prop reads as 40 px square at its natural size, as in the v3
+// export (#1274), opaque in its left half only, so a flipped part's shape differs from an
+// unflipped one's.
 
 const { readOpaqueProps } = vi.hoisted(() => ({
 	readOpaqueProps: vi.fn<ReadPixels>((src, toSize) => {
 		if (!src.includes("/props/")) return Promise.resolve(null);
 
-		const size = toSize({ width: 120, height: 120 });
+		const size = toSize({ width: 40, height: 40 });
 		const data = Array.from({ length: size.width * size.height * 4 }, (_unused, i) =>
 			(i / 4) % size.width < size.width / 2 ? 255 : 0,
 		);
@@ -78,7 +79,8 @@ describe("FarmMap lot parts", () => {
 			'[data-lot-part="props/wooden_fence_1.webp@6.5,-0.5"]',
 		);
 
-		// 120 px at 1/6 is 20 px; the fence stands at (512, 259), the pen's box starts at (512, 185).
+		// 40 px at 1/2 is 20 px, as before the v3 export (#1274); the fence stands at (512, 259), the
+		// pen's box starts at (512, 185).
 		expect(fence?.style).toMatchObject({
 			left: "-10px",
 			top: "54px",

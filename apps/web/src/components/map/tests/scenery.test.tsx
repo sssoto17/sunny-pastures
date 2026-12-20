@@ -124,7 +124,7 @@ describe("Scenery", () => {
 		}
 	});
 
-	it("stands a prop's bottom centre on its position at its size × 1/6, with its depth", () => {
+	it("stands a prop's bottom centre on its position at its size × 1/2, with its depth", () => {
 		setArt();
 		renderMap();
 		const sign = document.querySelector<HTMLElement>(
@@ -140,10 +140,10 @@ describe("Scenery", () => {
 			zIndex: "4",
 		});
 		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
-		expect(Number(scale)).toBeCloseTo(0.73 / 6, 5);
+		expect(Number(scale)).toBeCloseTo(0.73 / 2, 5);
 	});
 
-	it("crops a flat piece's diamond by 4 art px and grows it 1 px past its tile (#1244)", () => {
+	it("crops a flat piece's diamond by 4/3 art px, 2/3 drawn px as before the v3 export, and grows it 1 px past its tile (#1244, #1274)", () => {
 		setArt();
 		renderMap();
 		const key = "roads/road_dirt_brown_corner_nw_ne_1.webp@9,0";
@@ -163,7 +163,11 @@ describe("Scenery", () => {
 		expect(clip.centre.x).toBeCloseTo(art.width / 2, 2);
 		expect(clip.centre.fromBottom).toBeCloseTo(art.height / 2, 2);
 		expect(clip.halfHeight / clip.halfWidth).toBeCloseTo(art.height / art.width, 3);
-		expect(findEdgeDistance(art) - findEdgeDistance(clip)).toBeCloseTo(4, 2);
+		expect(findEdgeDistance(art) - findEdgeDistance(clip)).toBeCloseTo(4 / 3, 2);
+		expect((findEdgeDistance(art) - findEdgeDistance(clip)) * defaultArtScale).toBeCloseTo(
+			2 / 3,
+			2,
+		);
 		// Drawn at its scale, the cropped diamond's edge sits 1 px past its tile's, its middle on the
 		// tile's middle, so roads still line up with the lots.
 		expect(findEdgeDistance(clip) * Number(scale) - findEdgeDistance(tileSize)).toBeCloseTo(1, 2);

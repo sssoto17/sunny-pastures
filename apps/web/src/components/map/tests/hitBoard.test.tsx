@@ -104,8 +104,8 @@ describe("readPicturePixels", () => {
 		vi.stubGlobal("Image", function makeCaughtImage() {
 			const image = document.createElement("img");
 			Object.defineProperties(image, {
-				naturalWidth: { value: 600 },
-				naturalHeight: { value: 300 },
+				naturalWidth: { value: 200 },
+				naturalHeight: { value: 100 },
 			});
 			images.push(image);
 			return image;
@@ -123,8 +123,8 @@ describe("readPicturePixels", () => {
 		} as unknown as CanvasRenderingContext2D);
 
 		const read = readPicturePixels("/art/barn.webp", ({ width, height }) => ({
-			width: width / 6,
-			height: height / 6,
+			width: width / 2,
+			height: height / 2,
 		}));
 		await vi.waitFor(() => {
 			expect(images).toHaveLength(1);

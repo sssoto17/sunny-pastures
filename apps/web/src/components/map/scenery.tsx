@@ -71,9 +71,10 @@ function DecorationArt({ decoration }: DecorationArtProps) {
  * admin 18 Dec 2026, option B). The pack's single-tile road pieces aren't seamless: each diamond
  * has a faint edge (the tile's thickness or shadow), so side by side they draw a grid. Cropped on
  * every edge, not only the shared ones: a piece's outer margin is grass-coloured, so a road's
- * outline loses nothing visible. The admin tunes it on staging.
+ * outline loses nothing visible. The admin tunes it on staging. 4/3 in the v3 export, a third of
+ * the pack's size, so the crop stays 2/3 px on the map, as 4 pack px were (#1274).
  */
-const roadCrop = 4;
+const roadCrop = 4 / 3;
 
 /**
  * How far a flat piece's cropped diamond reaches past its tile on every edge, in map px, square to

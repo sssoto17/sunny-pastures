@@ -150,16 +150,16 @@ describe("the sprite manifest", () => {
 		);
 	});
 
-	it("draws a sprite's real art at 1/6 of its natural size when its entry sets no scale, since the WebP exports are the pack exports' pixel size (#950, #1067)", () => {
-		expect(readSpriteScale("bakery")).toBe(1 / 6);
+	it("draws a sprite's real art at 1/2 of its natural size when its entry sets no scale, since the v3 WebP exports are 1/3 of the pack exports' pixel size (#950, #1067, #1274)", () => {
+		expect(readSpriteScale("bakery")).toBe(1 / 2);
 		for (const [id, entry] of Object.entries(spriteManifest)) {
 			if ("scale" in entry) continue;
 
-			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 6);
+			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 2);
 		}
 	});
 
-	it("draws the dairy at 205 / 404, so its widest part sits inside its footprint-2 diamond (#951, #1040)", () => {
-		expect(readSpriteScale("dairy")).toBe(205 / 404);
+	it("draws the dairy at 615 / 404, 3 × its pack-size factor, so its widest part still sits inside its footprint-2 diamond (#951, #1040, #1274)", () => {
+		expect(readSpriteScale("dairy")).toBe(615 / 404);
 	});
 });
