@@ -33,6 +33,7 @@ export type SpriteId =
 	| "strawberryCake"
 	| "chickenPen"
 	| "chicken"
+	| "cow"
 	| "cowPen"
 	| "feedMill"
 	| "bakery"
@@ -85,6 +86,9 @@ export const spriteManifest = {
 	strawberryCake: { name: "strawberry-cake" },
 	chickenPen: { name: "chicken-pen" },
 	chicken: { name: "chicken" },
+	// A placeholder only until the art has a cow (#1263): the art bucket has no `cow.webp`, so the
+	// map falls back to this SVG.
+	cow: { name: "cow" },
 	cowPen: { name: "cow-pen" },
 	feedMill: { name: "feed-mill" },
 	bakery: { name: "bakery" },

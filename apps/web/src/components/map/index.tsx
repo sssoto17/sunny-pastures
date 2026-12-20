@@ -23,7 +23,7 @@ import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/
 
 import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
-import { decorations, findDecorationReach } from "./decorations";
+import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
 import {
 	findFootprintBox,
@@ -71,9 +71,10 @@ export type { Lot } from "./lots";
 export interface FarmMapProps {
 	/**
 	 * Wraps a lot's `Button`, so a screen can open its own UI from it (a plot's popover, #601);
-	 * by default the button stands alone.
+	 * by default the button stands alone. A pen's lot gets its stage: where its animals stand and
+	 * its feed bubble waits, in the lot's own box (#1263); every other lot gets null.
 	 */
-	readonly renderLot?: (lot: Lot, button: ReactElement) => ReactNode;
+	readonly renderLot?: (lot: Lot, button: ReactElement, stage: PenStage | null) => ReactNode;
 	/** The farm's Level, from 1: what decides whether a lot for sale can be bought (#602). */
 	readonly level: number;
 	/** Called with the action a lot's "Buy" sends (`buyPen`, `buyFacility`). */
@@ -516,7 +517,7 @@ function LotButton({
 			{isForSale ? (
 				<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />
 			) : (
-				renderLot(lot, button)
+				renderLot(lot, button, findPenStage(lot))
 			)}
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
