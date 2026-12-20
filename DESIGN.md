@@ -489,14 +489,17 @@ linen over oatmeal (`card` 40% into `inset`), a good's tile with an `edge` line;
 it turns oatmeal. Picked: linen, raised, with a barn red (`accent`) edge, swapped at once, since
 nothing moves on a pick. A good the farm has none of fades its picture (opacity 0.4, 80% greyscale)
 and mutes its count. A small piece sits in its corner: the store's 18 px picture on a good's top
-left, the UpgradeMark on a store card's top right (on its corner on a phone). A good's count sits under its picture, bold and tabular. In forced colours the picked one's edge is Highlight, since its fill and shadow vanish there.
+left, the UpgradeMark on a store card's top right (on its corner on a phone). A good's count sits
+under its picture, bold and tabular. In forced colours the picked one's edge is Highlight, since its
+fill and shadow vanish there.
 
 ### UpgradeMark
 
 The small ↑ on a store card (#1265): a 20 px disc that says an upgrade is there, never a button of
 its own. Barn red with a white arrow only when the store is full and its upgrade can be bought now;
 linen with a muted arrow otherwise; that at half opacity when the upgrade is locked or short of
-coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is Highlight. The card's name says the same in words.
+coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is
+Highlight. The card's name says the same in words.
 
 ### Note
 
@@ -564,9 +567,9 @@ from 80%, and brick (`danger`) when full, the colour changing in 240 ms (`--dura
 out. Its fill also moves to a new share in 400 ms (`--duration-slow`), eased out, as when an upgrade
 raises the store's capacity (#1265). Only Storage turns it on: a full plot or XP bar is good news,
 so it stays hedge green. The value in words still says how full it is, so colour is never the only
-signal. Where a card meter sits on oatmeal (`surface="inset"`, an unpicked store card in Storage), its track is
-linen, since an oatmeal track can't be seen there. Hedge green, honey brown and brick each clear
-4.6:1 on oatmeal and 5.3:1 on linen. In forced colours the fill stays Highlight.
+signal. Where a card meter sits on oatmeal (`surface="inset"`, an unpicked store card in Storage),
+its track is linen, since an oatmeal track can't be seen there. Hedge green, honey brown and brick
+each clear 4.6:1 on oatmeal and 5.3:1 on linen. In forced colours the fill stays Highlight.
 
 The `inline` variant puts the value, short (`18 / 30 XP`), on a 20 px track: white over the fill,
 walnut over the rest (the XP card, #1177). Its label is for assistive tech only, which hears the
