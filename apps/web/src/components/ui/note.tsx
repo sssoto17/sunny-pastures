@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import { tv } from "tailwind-variants/lite";
 
 export interface NoteProps {
-	/** `ok`: hedge green, enough; `short`: brick, not enough; `done`: muted, after a green tick. */
-	readonly tone: "ok" | "short" | "done";
+	/**
+	 * `ok`: hedge green, enough; `short`: brick, not enough; `done`: muted, after a green tick;
+	 * `plain`: body colour, a question that needs no verdict.
+	 */
+	readonly tone: "ok" | "short" | "done" | "plain";
 	/** The line in words, which says it without the colour. */
 	readonly children: ReactNode;
 }
@@ -27,6 +30,6 @@ export function Note({ tone, children }: NoteProps) {
 const note = tv({
 	base: "inline-flex items-center gap-1.5 text-sm font-bold",
 	variants: {
-		tone: { ok: "text-success", short: "text-danger", done: "text-muted" },
+		tone: { ok: "text-success", short: "text-danger", done: "text-muted", plain: "text-ink" },
 	},
 });

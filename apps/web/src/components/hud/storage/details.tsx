@@ -3,7 +3,7 @@ import { ArrowUp } from "lucide-react";
 import type { StoreId } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
-import { Button, Coin, GoodPicture, Note, Panel, Reason, StepLine } from "@/components/ui";
+import { Button, Details, GoodPicture, Note, Price, Reason, StepLine } from "@/components/ui";
 import { phraseCapacityStep, upgradeWords } from "@/components/words";
 
 import { UpgradeQuestion } from "./question";
@@ -13,42 +13,34 @@ import type { GoodDetails, StoreDetails } from "./view";
 export function GoodDetailsPanel({ details }: { readonly details: GoodDetails }) {
 	const { id, name, count, origin, feeds, makes, orders } = details;
 	return (
-		<Panel label={name}>
-			<div className="flex items-center gap-3 @xl:grid @xl:justify-items-start">
-				<GoodPicture id={id} />
-				<div className="grid gap-0.5">
-					<h4 className="font-display text-lg leading-tight font-semibold">
-						{name} <span className="tabular-nums">×{count}</span>
-					</h4>
-					<p className="text-sm text-muted">{origin}</p>
-				</div>
-			</div>
-			<dl className="grid grid-cols-2 items-center gap-x-3 gap-y-1 text-sm @xl:grid-cols-1">
-				{feeds !== null && (
-					<>
-						<dt className="font-bold">Feeds</dt>
-						<dd>{feeds}</dd>
-					</>
-				)}
-				{makes.length > 0 && (
-					<>
-						<dt className="font-bold">Makes</dt>
-						<dd className="flex flex-wrap gap-x-2.5 gap-y-0.5">
-							{makes.map((made) => (
-								<span key={made.id} className="inline-flex items-center gap-1 whitespace-nowrap">
-									<GoodPicture id={made.id} size="xs" />
-									{made.name}
-								</span>
-							))}
-						</dd>
-					</>
-				)}
-				<dt className="font-bold">Orders</dt>
-				<dd>
-					{orders.tone === "none" ? orders.words : <Note tone={orders.tone}>{orders.words}</Note>}
-				</dd>
-			</dl>
-		</Panel>
+		<Details
+			label={name}
+			picture={<GoodPicture id={id} />}
+			title={name}
+			value={`×${String(count)}`}
+			subtitle={origin}
+			facts={[
+				...(feeds === null ? [] : [{ term: "Feeds", detail: feeds }]),
+				...(makes.length === 0
+					? []
+					: [
+							{
+								term: "Makes",
+								detail: null,
+								pictures: makes.map((made) => ({
+									key: made.id,
+									picture: <GoodPicture id={made.id} size="xs" />,
+									name: made.name,
+								})),
+							},
+						]),
+				{
+					term: "Orders",
+					detail:
+						orders.tone === "none" ? orders.words : <Note tone={orders.tone}>{orders.words}</Note>,
+				},
+			]}
+		/>
 	);
 }
 
@@ -79,16 +71,13 @@ export function StoreDetailsPanel({
 }: StoreDetailsPanelProps) {
 	const { id, name, value, contents, offer } = details;
 	return (
-		<Panel label={name}>
-			<div className="flex items-center gap-3 @xl:grid @xl:justify-items-start">
-				<Sprite id={id} alt="" className="size-12 object-contain" />
-				<div className="grid gap-0.5">
-					<h4 className="font-display text-lg leading-tight font-semibold">
-						{name} <span className="tabular-nums">{value}</span>
-					</h4>
-					<p className="text-sm text-muted">{contents}</p>
-				</div>
-			</div>
+		<Details
+			label={name}
+			picture={<Sprite id={id} alt="" />}
+			title={name}
+			value={value}
+			subtitle={contents}
+		>
 			{offer.kind === "max" && <Note tone="done">{upgradeWords.doneLine}</Note>}
 			{offer.kind === "step" && isAsking && (
 				<UpgradeQuestion
@@ -114,11 +103,7 @@ export function StoreDetailsPanel({
 						<span className="sr-only">{offer.label}</span>
 						<ArrowUp aria-hidden className="size-5" />
 						<span aria-hidden>Upgrade</span>
-						<span aria-hidden className="h-5 w-px bg-current opacity-35" />
-						<span aria-hidden className="inline-flex items-center gap-1 tabular-nums">
-							<Coin size="sm" />
-							{offer.price}
-						</span>
+						<Price value={offer.price} isDivided />
 					</Button>
 					{offer.reason === null ? (
 						<span className="justify-self-center">
@@ -134,6 +119,6 @@ export function StoreDetailsPanel({
 					)}
 				</div>
 			)}
-		</Panel>
+		</Details>
 	);
 }

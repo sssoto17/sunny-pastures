@@ -489,20 +489,34 @@ linen over oatmeal (`card` 40% into `inset`), a good's tile with an `edge` line;
 it turns oatmeal. Picked: linen, raised, with a barn red (`accent`) edge, swapped at once, since
 nothing moves on a pick. A good the farm has none of fades its picture (opacity 0.4, 80% greyscale)
 and mutes its count. A small piece sits in its corner: the store's 18 px picture on a good's top
-left, the UpgradeMark on a store card's top right (on its corner on a phone).
+left, the UpgradeMark on a store card's top right (on its corner on a phone). A good's count sits under its picture, bold and tabular. In forced colours the picked one's edge is Highlight, since its fill and shadow vanish there.
 
 ### UpgradeMark
 
 The small ↑ on a store card (#1265): a 20 px disc that says an upgrade is there, never a button of
 its own. Barn red with a white arrow only when the store is full and its upgrade can be bought now;
 linen with a muted arrow otherwise; that at half opacity when the upgrade is locked or short of
-coins; a hedge green tick once the store is fully upgraded. The card's name says the same in words.
+coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is Highlight. The card's name says the same in words.
 
 ### Note
 
 A short bold 14 px line whose colour backs up its words (#1265): `ok` in hedge green ("Ask for 3,
 you have enough"), `short` in brick ("you need 2 more"), `done` muted after an 18 px hedge green
-tick ("Fully upgraded: it holds as much as it can.").
+tick ("Fully upgraded: it holds as much as it can."), or `plain` in body colour (the upgrade's
+question).
+
+### Details
+
+The details of what is picked (#1265): a raised linen panel, 16 px in, with a 48 px picture, a
+Fredoka 18 px title and its tabular value ("Eggs ×9", "Barn 75 / 75"), a muted 14 px line under it,
+then its facts as terms (bold) and details, a detail being words or 24 px pictures beside their
+names; what the player can do comes last. Beside a grid, the picture stands over the title; on a
+phone it sits left of it.
+
+### Price
+
+A price: the 16 px coin and the number, bold and tabular, never broken; after a thin line at 35% of
+the text colour on a wide button ("Upgrade | 150").
 
 ### StepLine
 
@@ -550,7 +564,7 @@ from 80%, and brick (`danger`) when full, the colour changing in 240 ms (`--dura
 out. Its fill also moves to a new share in 400 ms (`--duration-slow`), eased out, as when an upgrade
 raises the store's capacity (#1265). Only Storage turns it on: a full plot or XP bar is good news,
 so it stays hedge green. The value in words still says how full it is, so colour is never the only
-signal. Where a card meter sits on oatmeal (`surface="inset"`, the Storage sidebar), its track is
+signal. Where a card meter sits on oatmeal (`surface="inset"`, an unpicked store card in Storage), its track is
 linen, since an oatmeal track can't be seen there. Hedge green, honey brown and brick each clear
 4.6:1 on oatmeal and 5.3:1 on linen. In forced colours the fill stays Highlight.
 

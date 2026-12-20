@@ -24,12 +24,12 @@ export function GoodsGrid({ goods, pick, onPick }: GoodsGridProps) {
 						isPicked={pick.kind === "good" && pick.id === good.id}
 						isFaded={good.count === 0}
 						corner={<Sprite id={good.store} alt="" />}
+						count={good.count}
 						onPress={() => {
 							onPick({ kind: "good", id: good.id });
 						}}
 					>
 						<GoodPicture id={good.id} size="sm" />
-						<span className="text-sm leading-tight font-extrabold tabular-nums">{good.count}</span>
 					</PickTile>
 				</li>
 			))}

@@ -4,8 +4,14 @@ import { flushSync } from "react-dom";
 import type { StoreId } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
-import { selectLevel, selectOrders, selectStorage } from "@/client/store";
-import { useFarm, useFarmPlay } from "@/client/store/context";
+import {
+	selectCoins,
+	selectIsReconnecting,
+	selectLevel,
+	selectOrders,
+	selectStorage,
+} from "@/client/store";
+import { useFarm, useProvidedFarm } from "@/client/store/context";
 import {
 	RisingGoods,
 	SheetDialog,
@@ -97,27 +103,54 @@ export function StorageButton({ open, tileRef, landed }: StorageProps) {
  * (MUST-12).
  */
 function StorageSheet() {
-	const { farm, isReconnecting, act } = useFarmPlay();
+	const view = useSheetView();
+	return view === null ? null : <SheetBody view={view} />;
+}
+
+type SheetView = NonNullable<ReturnType<typeof useSheetView>>;
+
+/** The slices the sheet shows, each read through its selector, and what the view derives from them. */
+function useSheetView() {
+	const store = useProvidedFarm();
 	const storage = useFarm(selectStorage);
 	const level = useFarm(selectLevel);
+	const coins = useFarm(selectCoins);
 	const board = useFarm(selectOrders);
-	const [picked, setPicked] = useState<StoragePick | null>(null);
-	// The store whose upgrade waits for the player's answer.
-	const [asking, setAsking] = useState<StoreId | null>(null);
-	const cardsRef = useRef<HTMLUListElement>(null);
-	const detailsRef = useRef<HTMLDivElement>(null);
-	const offers = useMemo(
-		() => (farm === null ? null : { barn: findOffer(farm, "barn"), silo: findOffer(farm, "silo") }),
-		[farm],
-	);
+	// The sim's dry runs read the farm, but their answer turns only on the slices they read: the
+	// coins, the Level and the stores' capacities. So they run when those change, never on the
+	// clock's tick, which renews the farm each second (code-style, "Memoise selectors on farm
+	// slices"; #1265 review).
+	const offers = useMemo(() => {
+		const farm = store?.getState().predicted ?? null;
+		if (farm === null || coins === null) return null;
+
+		return { barn: findOffer(farm, "barn"), silo: findOffer(farm, "silo") };
+	}, [store, coins, level, storage]);
 	const grid = useMemo(
 		() => (storage === null || level === null ? [] : listGrid(storage, level)),
 		[storage, level],
 	);
+	const cards = useMemo(
+		() => (storage === null || offers === null ? [] : listStoreCards(storage, offers)),
+		[storage, offers],
+	);
 	if (storage === null || level === null || offers === null) return null;
 
-	const pick = picked ?? findFirstPick(grid);
-	const cards = listStoreCards(storage, offers);
+	return { storage, level, coins: coins ?? 0, board, offers, grid, cards };
+}
+
+/** The sheet's content once the farm is there: the pick, the question, and what they show. */
+function SheetBody({ view }: { readonly view: SheetView }) {
+	const { storage, level, coins, board, offers, grid, cards } = view;
+	const isReconnecting = useFarm(selectIsReconnecting);
+	const act = useFarm((s) => s.act);
+	// The first good the farm holds, picked once as the sheet opens, so goods landing while it is
+	// open don't move the details (#1265 review).
+	const [pick, setPick] = useState<StoragePick>(() => findFirstPick(grid));
+	// The store whose upgrade waits for the player's answer.
+	const [asking, setAsking] = useState<StoreId | null>(null);
+	const cardsRef = useRef<HTMLUListElement>(null);
+	const detailsRef = useRef<HTMLDivElement>(null);
 
 	// Runs `change` and draws it at once, then focuses what `focus` finds in the drawn sheet.
 	const changeAndFocus = (change: () => void, focus: () => Element | null | undefined) => {
@@ -128,7 +161,7 @@ function StorageSheet() {
 	const firstButton = () => detailsRef.current?.querySelector("button");
 	const handlePick = (next: StoragePick) => {
 		setAsking(null);
-		setPicked(next);
+		setPick(next);
 	};
 	const handleAsk = (store: StoreId) => {
 		// The question's last button is its Upgrade, after Cancel.
@@ -175,7 +208,7 @@ function StorageSheet() {
 					) : (
 						<StoreDetailsPanel
 							details={findStoreDetails(pick.id, storage, offers[pick.id])}
-							coins={farm?.coins ?? 0}
+							coins={coins}
 							isAsking={asking === pick.id}
 							isReconnecting={isReconnecting}
 							onAsk={handleAsk}

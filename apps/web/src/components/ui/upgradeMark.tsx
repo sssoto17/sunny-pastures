@@ -31,7 +31,8 @@ const upgradeMark = tv({
 	base: "grid size-5 place-items-center rounded-full border border-transparent forced-colors:border-[CanvasText]",
 	variants: {
 		state: {
-			hot: "bg-accent text-on-accent shadow-flat",
+			// Highlight in forced colours, as Badge's accent is, so hot still differs from quiet.
+			hot: "bg-accent text-on-accent shadow-flat forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none",
 			quiet: "bg-card text-muted shadow-flat",
 			faded: "bg-card text-muted opacity-50 shadow-flat",
 			// On a phone the tick sits on the card's edge, so it keeps a linen disc there.

@@ -3,7 +3,7 @@ import { ArrowUp } from "lucide-react";
 import type { StoreId } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
-import { Button, Coin, StepLine } from "@/components/ui";
+import { Button, Coin, Note, Price, StepLine } from "@/components/ui";
 import {
 	phraseCapacityStep,
 	phraseCoinStep,
@@ -38,18 +38,18 @@ export function UpgradeQuestion({
 	const question = phraseUpgradeQuestion(store, offer.to, offer.price);
 	return (
 		<div role="group" aria-label={question.label} className="grid gap-2">
-			<p aria-hidden className="text-sm font-bold">
-				{question.lead}{" "}
-				<span className="inline-flex items-center gap-1 align-bottom whitespace-nowrap tabular-nums">
-					<Coin size="sm" />
-					{offer.price}?
-				</span>
+			<p aria-hidden>
+				<Note tone="plain">
+					<span>
+						{question.lead} <Price value={offer.price} />?
+					</span>
+				</Note>
 			</p>
 			<div className="grid grid-cols-2 gap-2">
 				<Button onPress={onCancel}>Cancel</Button>
 				<Button
 					variant="primary"
-					isDisabled={isReconnecting}
+					isDisabled={offer.reason !== null || isReconnecting}
 					onPress={() => {
 						onConfirm(store);
 					}}

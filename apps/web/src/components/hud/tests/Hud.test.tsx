@@ -520,6 +520,27 @@ describe("Storage (#1265, decided in #1146)", () => {
 		);
 	});
 
+	it("keeps the opening pick while goods land in the open sheet (#1265 review)", async () => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		renderWithStore(<Hud />, store);
+		await changeFarm(store, { xp: 10, silo: {}, barn: { egg: 2 } });
+		await user.click(screen.getByRole("button", { name: "Storage" }));
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		expect(
+			within(dialog).getByRole("button", { name: "Eggs: 2" }).getAttribute("aria-pressed"),
+		).toBe("true");
+
+		await changeFarm(store, { silo: { wheat: 4 }, barn: { egg: 2 } });
+
+		expect(
+			within(dialog).getByRole("button", { name: "Eggs: 2" }).getAttribute("aria-pressed"),
+		).toBe("true");
+		expect(
+			within(dialog).getByRole("button", { name: "Wheat: 4" }).getAttribute("aria-pressed"),
+		).toBe("false");
+	});
+
 	it("says a feed's animals, and what the orders still need in brick", async () => {
 		const { user, dialog } = await openStorage({
 			xp: 10,

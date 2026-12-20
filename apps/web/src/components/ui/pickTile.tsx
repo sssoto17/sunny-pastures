@@ -15,6 +15,8 @@ export interface PickTileProps {
 	readonly corner?: ReactNode;
 	/** `card`: a store card, its content in a row; `tile`: a good in a grid, centred. @default "tile" */
 	readonly layout?: "card" | "tile";
+	/** A good's count under its picture, bold and tabular; none on a store card. */
+	readonly count?: number;
 	/** Every press, also on a picked one, so a second press keeps it picked. */
 	readonly onPress: () => void;
 	readonly children: ReactNode;
@@ -35,6 +37,7 @@ export function PickTile({
 	isFaded = false,
 	corner = null,
 	layout = "tile",
+	count,
 	onPress,
 	children,
 	ref,
@@ -50,7 +53,10 @@ export function PickTile({
 			{...(ref === undefined ? {} : { ref })}
 			className={styles.root()}
 		>
-			<span className={styles.body()}>{children}</span>
+			<span className={styles.body()}>
+				{children}
+				{count !== undefined && <span className={styles.count()}>{count}</span>}
+			</span>
 			{corner !== null && <span className={styles.corner()}>{corner}</span>}
 		</ToggleButton>
 	);
@@ -58,8 +64,10 @@ export function PickTile({
 
 const pickTile = tv({
 	slots: {
-		root: `relative grid min-h-11 w-full min-w-11 cursor-pointer rounded-lg border-2 text-ink select-none forced-colors:border-[ButtonText] ${focusRing}`,
+		// In forced colours the fill and shadow vanish, so the pick is a Highlight edge (#1265 review).
+		root: `relative grid min-h-11 w-full min-w-11 cursor-pointer rounded-lg border-2 text-ink select-none forced-colors:border-[ButtonText] forced-colors:data-selected:border-[Highlight] ${focusRing}`,
 		body: "grid w-full min-w-0",
+		count: "text-sm leading-tight font-extrabold tabular-nums",
 		corner: "absolute",
 	},
 	variants: {
