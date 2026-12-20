@@ -174,7 +174,7 @@ describe("FarmMap lots", () => {
 		expect(plot.style.top).toBe(`${String((74 - 128) / 2)}px`);
 	});
 
-	it("draws real art at its natural size × 1/6 (#1067), bottom centre on the footprint's bottom corner", () => {
+	it("draws real art at its natural size × 1/2 (#1067, #1274), bottom centre on the footprint's bottom corner", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		renderMap();
 
@@ -188,7 +188,7 @@ describe("FarmMap lots", () => {
 			bottom: "0px",
 			transformOrigin: "center bottom",
 		});
-		expect(readArtScale(plot)).toBeCloseTo(1 / 6, 5);
+		expect(readArtScale(plot)).toBeCloseTo(1 / 2, 5);
 	});
 
 	it("draws the dairy's real art at its entry's scale, on the same bottom-centre anchor (#951)", () => {
@@ -197,7 +197,7 @@ describe("FarmMap lots", () => {
 
 		const dairy = screen.getByRole("img", { name: "Dairy" });
 		expect(dairy.getAttribute("src")).toBe("https://art.example.test/sprites/dairy.webp");
-		expect(readArtScale(dairy)).toBeCloseTo(205 / 404, 5);
+		expect(readArtScale(dairy)).toBeCloseTo(615 / 404, 5);
 		const { left, bottom, transformOrigin } = dairy.style;
 		expect({ left, bottom, transformOrigin }).toEqual({
 			left: "50%",

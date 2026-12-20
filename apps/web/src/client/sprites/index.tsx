@@ -91,10 +91,10 @@ export const spriteManifest = {
 	dairy: {
 		name: "dairy",
 		// From Arti's Miscellaneous Icons Pack, a sheet with its own pixel scale (#951): the admin's
-		// 434 × 393 px crop is 404 px at its widest, drawn here at 205 px, a little inside the
-		// footprint-2 diamond's 256 px (#1040). That widest part is centred at the crop's bottom, so
-		// the default anchor fits it.
-		scale: 205 / 404,
+		// crop is 404 px at its widest at the pack's size, a third of that in the v3 export (#1274),
+		// drawn here at 205 px, a little inside the footprint-2 diamond's 256 px (#1040). That
+		// widest part is centred at the crop's bottom, so the default anchor fits it.
+		scale: (3 * 205) / 404,
 	},
 	coins: { name: "coins" },
 	xp: { name: "xp" },
@@ -189,8 +189,8 @@ export function isArtSet(): boolean {
 
 /**
  * The factor the map draws `id`'s real art at, from its natural size: its entry's `scale`, else
- * 1/6, which fits LeviArt's packs to the 128 × 74 px grid (ADR-0010, "Mood"; #950, decision 4).
- * The WebP exports are the same pixel size as the pack exports, only converted (#1067).
+ * `defaultArtScale`, which fits LeviArt's art to the 128 × 74 px grid (ADR-0010, "Mood"; #950,
+ * decision 4). The WebP exports are a third of the pack exports' pixel size (#1067, #1274).
  * Placeholders ignore it: they are drawn in a fixed box.
  */
 export function readSpriteScale(id: SpriteId): number {
@@ -198,8 +198,11 @@ export function readSpriteScale(id: SpriteId): number {
 	return entry.scale ?? defaultArtScale;
 }
 
-/** The map's default factor on a sprite's natural size: LeviArt's packs fit the grid at 1/6. */
-export const defaultArtScale = 1 / 6;
+/**
+ * The map's default factor on a sprite's natural size: the v3 export, a third of the pack's size,
+ * fits the grid at 1/2 (#1274), so the map draws the same px from a ninth of the pixels.
+ */
+export const defaultArtScale = 1 / 2;
 
 /** Whether `id` names a sprite: a crop's stage is looked up by a name built from its id. */
 export function isSpriteId(id: string): id is SpriteId {
