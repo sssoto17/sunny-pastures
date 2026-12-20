@@ -79,7 +79,8 @@ describe("FarmMap lot parts", () => {
 			'[data-lot-part="props/wooden_fence_1.webp@6.5,-0.5"]',
 		);
 
-		// 40 px at 1/2 is 20 px, as before the v3 export (#1274); the fence stands at (512, 259), the pen's box starts at (512, 185).
+		// 40 px at 1/2 is 20 px, as before the v3 export (#1274); the fence stands at (512, 259), the
+		// pen's box starts at (512, 185).
 		expect(fence?.style).toMatchObject({
 			left: "-10px",
 			top: "54px",
