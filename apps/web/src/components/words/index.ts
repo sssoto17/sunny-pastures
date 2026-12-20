@@ -222,6 +222,18 @@ export function phraseGoodOrigin(good: string, store: StoreId): string {
 	return source === null ? `Kept in the ${store}` : `From ${source}, kept in the ${store}`;
 }
 
+/** A store's upgrade at its last step, and the capacity line's heading (#1146's Resolution). */
+export const upgradeWords = {
+	done: "Fully upgraded",
+	doneLine: "Fully upgraded: it holds as much as it can.",
+	capacity: "Increase capacity",
+} as const;
+
+/** The animals a feed feeds, as a line of a good's details: "The chickens". */
+export function phraseFed(animals: readonly string[]): string {
+	return capitalise(`the ${joinWords(animals)}`);
+}
+
 /**
  * What the open orders ask of a good, all together, beside what the farm `has` (#1146): "Ask for 3,
  * you have enough", "Ask for 3, you need 2 more"; with none asked, "now" for a good orders can ask
