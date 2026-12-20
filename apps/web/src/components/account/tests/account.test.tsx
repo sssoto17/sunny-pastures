@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -62,6 +62,19 @@ function Game({ account }: { readonly account: AccountView }) {
 					Avatar
 				</button>
 			)}
+			{hud.kind === "anonymous" && <section aria-label="Save note">{hud.keepFarm}</section>}
+			<section aria-label="Name screen">{account.signIn}</section>
+			{[2, 3, 4].map((level) => (
+				<button
+					key={level}
+					type="button"
+					onClick={() => {
+						account.onLevelUpClose(level);
+					}}
+				>
+					Close level-up at {level}
+				</button>
+			))}
 		</>
 	);
 }
@@ -224,12 +237,96 @@ describe("the account dialog (#1249)", () => {
 	});
 });
 
+describe("the save note's and the name screen's Google buttons (#1249)", () => {
+	it("give an anonymous farm Keep your farm and Already playing", async () => {
+		const session = fakeSession("none");
+		const { user } = await setup(session, 0);
+		const note = screen.getByRole("region", { name: "Save note" });
+		expect(note.textContent).toContain("Keep your farm on any device.");
+		await user.click(within(note).getByRole("button", { name: "Continue with Google" }));
+		expect(session.linkGoogle).toHaveBeenCalledTimes(1);
+
+		const names = screen.getByRole("region", { name: "Name screen" });
+		expect(names.textContent).toContain("Already playing?");
+		const google = within(names).getByRole("button", { name: "Sign in with Google" });
+		expect(google.querySelector("svg[aria-hidden]")).not.toBeNull();
+		await user.click(google);
+		expect(session.signInWithGoogle).toHaveBeenCalledTimes(1);
+	});
+
+	it("give a linked farm neither", async () => {
+		await setup(fakeSession("none", false, "linked"), 4);
+		expect(screen.getByRole("region", { name: "Name screen" }).textContent).toBe("");
+		expect(screen.queryByRole("button", { name: "Sign in with Google" })).toBeNull();
+	});
+});
+
+describe("the nudge (#1249)", () => {
+	const nudge = { name: "Keep your farm?" };
+
+	it("shows once, after the second level-up, with Continue with Google and Not now", async () => {
+		localStorage.clear();
+		const session = fakeSession("none");
+		const { user } = await setup(session, 4);
+
+		await user.click(screen.getByRole("button", { name: "Close level-up at 2" }));
+		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Close level-up at 3" }));
+		const dialog = screen.getByRole("dialog", nudge);
+		expect(dialog.textContent).toContain("Save it to a Google account to play in any browser.");
+		await user.click(within(dialog).getByRole("button", { name: "Continue with Google" }));
+		expect(session.linkGoogle).toHaveBeenCalledTimes(1);
+	});
+
+	it("never shows again after Not now, even on a later visit", async () => {
+		localStorage.clear();
+		const { user } = await setup(fakeSession("none"), 4);
+		await user.click(screen.getByRole("button", { name: "Close level-up at 3" }));
+		await user.click(screen.getByRole("button", { name: "Not now" }));
+		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Close level-up at 4" }));
+		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+
+		cleanup();
+		const later = await setup(fakeSession("none"), 4);
+		await later.user.click(screen.getByRole("button", { name: "Close level-up at 4" }));
+		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+	});
+
+	it("never covers a dialog that is open, such as the conflict Dialog after a Google return", async () => {
+		localStorage.clear();
+		await setup(fakeSession("conflict"), 4);
+		await screen.findByRole("dialog", { name: "That Google account already has a farm" });
+
+		// A click event alone: a press outside the modal would close it.
+		act(() => {
+			fireEvent.click(screen.getByRole("button", { name: "Close level-up at 3", hidden: true }));
+		});
+		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+		expect(
+			screen.getByRole("dialog", { name: "That Google account already has a farm" }),
+		).toBeTruthy();
+	});
+
+	it("never shows for a linked player", async () => {
+		localStorage.clear();
+		const { user } = await setup(fakeSession("none", false, "linked"), 4);
+		await user.click(screen.getByRole("button", { name: "Close level-up at 3" }));
+		expect(screen.queryByRole("dialog", nudge)).toBeNull();
+	});
+});
+
 describe("a game with no account", () => {
-	it("gets none", () => {
+	it("gets none, and a level-up brings no nudge", async () => {
+		localStorage.clear();
+		const user = userEvent.setup();
 		renderWithStore(
 			<Account getSession={null}>{(account) => <Game account={account} />}</Account>,
 			createHeldStore(sim.newFarm("farm-none")),
 		);
+		await user.click(screen.getByRole("button", { name: "Close level-up at 3" }));
 		expect(screen.getByText("No account")).toBeTruthy();
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});

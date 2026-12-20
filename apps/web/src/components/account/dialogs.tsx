@@ -49,6 +49,33 @@ export function AccountDialog({ isOpen, onClose, linked, onLink, onSignOut }: Ac
 	);
 }
 
+export interface NudgeDialogProps {
+	readonly isOpen: boolean;
+	readonly onClose: () => void;
+	readonly onLink: () => void;
+}
+
+/** The one nudge to keep the farm, after the second level-up (#1249). */
+export function NudgeDialog({ isOpen, onClose, onLink }: NudgeDialogProps) {
+	return (
+		<Dialog
+			title="Keep your farm?"
+			isOpen={isOpen}
+			onOpenChange={(isNowOpen) => {
+				if (!isNowOpen) onClose();
+			}}
+		>
+			<p>Save it to a Google account to play in any browser.</p>
+			<div className="grid gap-2">
+				<GoogleButton words="Continue with Google" onPress={onLink} />
+				<Button variant="quiet" onPress={onClose}>
+					Not now
+				</Button>
+			</div>
+		</Dialog>
+	);
+}
+
 export interface ConflictDialogProps {
 	readonly isOpen: boolean;
 	readonly onOpenFarm: () => void;

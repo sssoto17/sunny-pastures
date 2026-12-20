@@ -41,12 +41,15 @@ export interface HudProps {
 
 /**
  * The account as the HUD needs it, which `Game` composes from the account's own feature: `none` in
- * a game with no account (a test's) and `reading` until it is read, whose avatar opens nothing;
- * then anonymous or linked, whose avatar opens the account dialog (`onOpen`).
+ * a game with no account (a test's), whose ⓘ shows the note alone and whose avatar opens nothing;
+ * `reading` until it is read, which shows no ⓘ yet; then anonymous or linked, whose avatar opens
+ * the account dialog (`onOpen`). Only the anonymous farm has the ⓘ, with the way to keep the farm
+ * (`keepFarm`) under the note's words.
  */
 export type HudAccount =
 	| { readonly kind: "none" | "reading" }
-	| { readonly kind: "anonymous" | "linked"; readonly onOpen: () => void };
+	| { readonly kind: "anonymous"; readonly onOpen: () => void; readonly keepFarm: ReactNode }
+	| { readonly kind: "linked"; readonly onOpen: () => void };
 
 const noAccount: HudAccount = { kind: "none" };
 
@@ -64,7 +67,7 @@ export function Hud({ notice, account = noAccount, ...corner }: HudProps) {
 
 	if (coins === null || progress === null) return null;
 
-	const note = <SaveNote placement={isPhone ? "beside" : "below"} />;
+	const note = drawNote(account, isPhone);
 
 	return (
 		<section aria-label="Farm status" className="pointer-events-none fixed inset-0 z-40">
@@ -113,6 +116,17 @@ function Corner({ note, actions, storageOpen, storageRef, landed }: CornerProps)
 			/>
 		</div>
 	);
+}
+
+/**
+ * The ⓘ and its note, beside the rail on a phone and below the top row elsewhere. It is the
+ * anonymous farm's: hidden once linked, and until the account is read (#1249).
+ */
+function drawNote(account: HudAccount, isPhone: boolean): ReactNode {
+	if (account.kind === "reading" || account.kind === "linked") return null;
+
+	const keepFarm = account.kind === "anonymous" ? account.keepFarm : null;
+	return <SaveNote placement={isPhone ? "beside" : "below"}>{keepFarm}</SaveNote>;
 }
 
 /*
