@@ -1,4 +1,10 @@
-import { currentContent, type AddOn, type Recipe, type Refusal } from "@sunny-pastures/sim";
+import {
+	currentContent,
+	type AddOn,
+	type Recipe,
+	type Refusal,
+	type StoreId,
+} from "@sunny-pastures/sim";
 
 // The one owner of player-facing phrasing (#1002, Q4; ADR-0005): names of goods, crops, lots,
 // facilities, pens, animals and add-ons, their plurals, list joining and time left. Content holds
@@ -196,6 +202,86 @@ export function phraseOrderWait(kind: "next" | "new" | "discard", ms: number): s
 		new: `New order in ${time}`,
 		discard: `New one in ${time}.`,
 	}[kind];
+}
+
+/** A store's name, as the glossary spells it (GLOSSARY.md, "Barn", "Silo"). */
+export function nameStore(store: StoreId): string {
+	return capitalise(store);
+}
+
+/** What lands in a store, for its details in Storage (#1146's Resolution). */
+export function phraseStoreContents(store: StoreId): string {
+	return store === "barn"
+		? "What your buildings and animals make lands here."
+		: "The crops you harvest land here.";
+}
+
+/** Where a good comes from and which store keeps it: "From the chicken pen, kept in the barn". */
+export function phraseGoodOrigin(good: string, store: StoreId): string {
+	const source = findSource(good);
+	return source === null ? `Kept in the ${store}` : `From ${source}, kept in the ${store}`;
+}
+
+/** The animals a feed feeds, as a line of a good's details: "The chickens". */
+export function phraseFed(animals: readonly string[]): string {
+	return capitalise(`the ${joinWords(animals)}`);
+}
+
+/**
+ * What the open orders ask of a good, all together, beside what the farm `has` (#1146): "Ask for 3,
+ * you have enough", "Ask for 3, you need 2 more"; with none asked, "now" for a good orders can ask
+ * for (`isOrdered`) and "yet" for one they never do.
+ */
+export function phraseOrderAsk(asked: number, has: number, isOrdered = true): string {
+	if (asked === 0) return `None ask for it ${isOrdered ? "now" : "yet"}`;
+
+	const need = asked - has;
+	const ask = `Ask for ${formatCount(asked)}`;
+	return need > 0 ? `${ask}, you need ${formatCount(need)} more` : `${ask}, you have enough`;
+}
+
+/**
+ * A store's next upgrade, as a screen reader hears its card and its Upgrade: "Upgrade the barn to
+ * hold 100 for 150 coins", with why it can't be bought after a colon.
+ */
+export function phraseUpgrade(
+	store: StoreId,
+	capacity: number,
+	price: number,
+	reason: string | null,
+): string {
+	const upgrade = `Upgrade the ${store} to hold ${formatCount(capacity)} for ${formatCount(price)} coins`;
+	return reason === null ? upgrade : `${upgrade}: ${reason}`;
+}
+
+/**
+ * The upgrade's question asked in place (#1146), up to its price, which the caller shows with the
+ * coin: "Upgrade the barn to hold 100 for"; `label` is the whole question for a screen reader.
+ */
+export function phraseUpgradeQuestion(
+	store: StoreId,
+	capacity: number,
+	price: number,
+): { readonly lead: string; readonly label: string } {
+	const lead = `Upgrade the ${store} to hold ${formatCount(capacity)} for`;
+	return { lead, label: `${lead} ${formatCount(price)} coins?` };
+}
+
+/** Why a store's upgrade can't be bought, under its Upgrade: "Reach Level 4 to unlock" (#1146). */
+export function phraseUpgradeRefusal(refusal: Refusal): string {
+	return refusal.kind === "locked" && refusal.level !== null
+		? `Reach Level ${String(refusal.level)} to unlock`
+		: phraseRefusal(refusal);
+}
+
+/** The capacity line under Upgrade, read aloud (#1146): "Holds 75 now, 100 after". */
+export function phraseCapacityStep(now: number, after: number): string {
+	return `Holds ${formatCount(now)} now, ${formatCount(after)} after`;
+}
+
+/** The question's coin line, read aloud: "240 coins now, 90 after". */
+export function phraseCoinStep(now: number, after: number): string {
+	return `${formatCount(now)} ${now === 1 ? "coin" : "coins"} now, ${formatCount(after)} after`;
 }
 
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
