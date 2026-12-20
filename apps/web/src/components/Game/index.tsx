@@ -123,6 +123,21 @@ function FarmScreen({ level }: { readonly level: number }) {
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
 	const [isStorageOpen, setIsStorageOpen] = useState(false);
 	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
+	// Lifted, so a pen's "go to the mill" opens the feed mill's panel and the map glides to it,
+	// and glides back as that panel closes (#1263).
+	const [openFacility, setOpenFacility] = useState<number | null>(null);
+	const [glideTo, setGlideTo] = useState<number | null>(null);
+	const handleGoTo = (facility: number) => {
+		setOpenFacility(facility);
+		setGlideTo(facility);
+	};
+	const shareOpen = (index: number) => ({
+		isOpen: openFacility === index,
+		onOpenChange: (isOpen: boolean) => {
+			setOpenFacility(isOpen ? index : null);
+			if (!isOpen) setGlideTo(null);
+		},
+	});
 	const { storageRef, flights, landed, handleCollect, handleLand } = useGoodsFlights();
 
 	const handleOpenLot = (lot: Lot) => {
@@ -140,6 +155,7 @@ function FarmScreen({ level }: { readonly level: number }) {
 						onBuy={act}
 						onOpen={handleOpenLot}
 						onCollect={handleCollect}
+						glideTo={glideTo === null ? null : { kind: "facility", index: glideTo }}
 						renderLot={(lot, button, stage) => {
 							// The barn and the stall open a dialog through onOpen, not a popover.
 							if (lot.kind === "barn" || lot.kind === "orderStall") return button;
@@ -148,11 +164,24 @@ function FarmScreen({ level }: { readonly level: number }) {
 
 							if (lot.kind === "pen") {
 								return (
-									<PenPopover index={lot.index} label={lot.label} trigger={button} stage={stage} />
+									<PenPopover
+										index={lot.index}
+										label={lot.label}
+										trigger={button}
+										stage={stage}
+										onGoTo={handleGoTo}
+									/>
 								);
 							}
 
-							return <FacilityPopover index={lot.index} label={lot.label} trigger={button} />;
+							return (
+								<FacilityPopover
+									index={lot.index}
+									label={lot.label}
+									trigger={button}
+									open={shareOpen(lot.index)}
+								/>
+							);
 						}}
 					/>
 				)}

@@ -12,7 +12,7 @@ import {
 
 import { selectFacility } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { GoodPicture, RingBadge } from "@/components/ui";
+import { GoodPicture, RingBadge, useOpenState, type OpenState } from "@/components/ui";
 
 import { LotCue, useLotCue } from "./cue";
 import { FacilityDialog } from "./dialog";
@@ -36,6 +36,8 @@ export interface FacilityPopoverProps {
 	readonly label: string;
 	/** The lot's `SpriteButton`, which opens the dialog. */
 	readonly trigger: ReactElement;
+	/** The dialog's open state, when `Game` shares it: a pen's "go to the mill" opens it (#1263). */
+	readonly open?: OpenState;
 }
 
 /** How long a touch holds still before it shows the head (#1144, the lane's call). */
@@ -52,9 +54,9 @@ interface FacilityButtonProps {
 	readonly motion?: "breathe";
 }
 
-export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps) {
+export function FacilityPopover({ index, label, trigger, open }: FacilityPopoverProps) {
 	const facility = useFarm(selectFacility(index));
-	const [isOpen, setIsOpen] = useState(false);
+	const { isOpen, onOpenChange: setIsOpen } = useOpenState(open);
 	const hover = useHover();
 	const press = useLongPress();
 	const cue = useLotCue();

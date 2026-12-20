@@ -24,6 +24,7 @@ import {
 } from "@/components/words";
 
 import { Herd, type HerdStage } from "./herd";
+import { findFeedMaker } from "./view";
 
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
@@ -46,6 +47,8 @@ export interface PenPopoverProps {
 	readonly trigger: ReactElement;
 	/** Where the map stands its animals and its feed bubble (#1263); null draws none. */
 	readonly stage: HerdStage | null;
+	/** Opens the panel of the facility with index `facility`, the one that makes the pen's feed. */
+	readonly onGoTo: (facility: number) => void;
 }
 
 /** The pen's two upgrades, each a secondary button: feeding and collecting stay the next thing. */
@@ -62,7 +65,7 @@ function findPenWords(id: string, product: string) {
 	};
 }
 
-export function PenPopover({ index, label, trigger, stage }: PenPopoverProps) {
+export function PenPopover({ index, label, trigger, stage, onGoTo }: PenPopoverProps) {
 	const pen = useFarm(selectPen(index));
 	if (pen === null) return trigger;
 
@@ -72,7 +75,16 @@ export function PenPopover({ index, label, trigger, stage }: PenPopoverProps) {
 			<Popover trigger={trigger} title={label}>
 				<PenStatus index={index} pen={pen} />
 			</Popover>
-			{stage !== null && <Herd index={index} stage={stage} />}
+			{stage !== null && (
+				<Herd
+					index={index}
+					stage={stage}
+					onGoToMill={() => {
+						const maker = findFeedMaker(index);
+						if (maker !== null) onGoTo(maker);
+					}}
+				/>
+			)}
 		</div>
 	);
 }

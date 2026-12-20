@@ -51,6 +51,8 @@ export interface Feeding {
 		first: DragTarget | null,
 	) => void;
 	readonly isDragEnd: () => boolean;
+	/** Whether a drag carries the feed now. */
+	readonly isCarrying: boolean;
 	/** The flights, the carried feed, the refusal's words and the live region, for the herd. */
 	readonly overlay: ReactNode;
 }
@@ -188,7 +190,7 @@ export function useFeeding(
 		wasDragged.current = false;
 		return hasDragged;
 	};
-	return { spots, landed, feed, startDrag, isDragEnd, overlay };
+	return { spots, landed, feed, startDrag, isDragEnd, isCarrying: carried !== null, overlay };
 }
 
 const emptyPen = { trough: 0, animals: [], products: 0 } as const;
