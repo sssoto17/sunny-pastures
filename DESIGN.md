@@ -488,6 +488,33 @@ linen with a muted arrow otherwise; that at half opacity when the upgrade is loc
 coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is
 Highlight. The card's name says the same in words.
 
+### Note
+
+A short bold 14 px line whose colour backs up its words (#1265): `ok` in hedge green ("Ask for 3,
+you have enough"), `short` in brick ("you need 2 more"), `done` muted after an 18 px hedge green
+tick ("Fully upgraded: it holds as much as it can."), or `plain` in body colour (the upgrade's
+question).
+
+### Details
+
+The details of what is picked (#1265): a raised linen panel, 16 px in, with a 48 px picture, a
+Fredoka 18 px title and its tabular value ("Eggs ×9", "Barn 75 / 75"), a muted 14 px line under it,
+then its facts as terms (bold) and details, a detail being words or 24 px pictures beside their
+names; what the player can do comes last. Beside a grid, the picture stands over the title; on a
+phone it sits left of it.
+
+### Price
+
+A price: the 16 px coin and the number, bold and tabular, never broken; after a thin line at 35% of
+the text colour on a wide button ("Upgrade | 150").
+
+### StepLine
+
+What a purchase changes (#1265; the admin's round 4 in #1146): a 24 px picture, an 8 px gap, then a
+heading (12 px, semibold, muted) over the step ("75 → 100", 14 px bold, tabular), at a line height
+of 1.15. The step never breaks across lines. A screen reader hears its words instead ("Holds 75 now,
+100 after").
+
 ### BubbleButton
 
 A round choice in a strip over the map (#1091): a 56 px linen bubble, raised, holding a picture,
