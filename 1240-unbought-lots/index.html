@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unbought lots</title>
+<meta name="claude:search" content="A clickable Sunny Pastures UI prototype of the lots for sale on the farm map: how an unbought lot looks, what its sale label says, and how buying it works. A clickable prototype of the approved design: lots you can buy show a ghost of the building, a rounded dashed outline and a Buy tag under the lot that opens into the offer; locked lots are a faint outline, on the farm at phone and desktop sizes, with Level and coin states. Warm linen cards on a sage isometric farm, like a cosy farm game's land for sale.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<header>
+	<div>
+		<h1>Unbought lots</h1>
+		<p class="meta">Approved by the admin on 20 Dec 2026 (round 2, C with the tag below the lot), for <a href="https://github.com/sssoto17/sunny-pastures/issues/1240">Unbought lots: redesign the for-sale outline, sale label and buy dialog</a>. Tokens and atoms from the kit; the map's places, zoom and HUD from main at <code>d5f54ed8</code>. Everything in the frames is clickable: tap a lot for sale, buy it, drag the map.</p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone 360</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">Both</button></div>
+		<span id="diff-count">No changes from base</span>
+	</div>
+</header>
+<main>
+	<section class="try">
+		<div class="bar">
+			<div><label>Farm</label><span id="states"></span></div>
+			<div><label>Map</label><button class="chip" data-act="recentre-all">Starting view</button></div>
+		</div>
+		<p id="state" aria-live="off"></p>
+	</section>
+	<section class="stage-sec">
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span>Phone, 360 × 720</span><div class="frame-body game"></div></div>
+			<div class="frame desktop"><span>Desktop, 1024 × 680</span><div class="frame-body game"></div></div>
+		</div>
+	</section>
+	<section>
+		<h2>What to look at</h2>
+		<div class="notes">
+			<article><h3>C: Only what's next</h3><ul>
+				<li><b>The lot:</b> its footprint's diamond, dashed, with rounded corners (a fifth of each edge). A locked lot is only a faint outline, so the farm isn't cluttered with things you can't have yet. A lot you can buy now gets a ghost of its building and a stronger outline.</li>
+				<li><b>The tag:</b> "Buy" and the price on a lifted pill hanging just under the lot's front corner, only on lots you can buy at your Level. Tapping a locked outline says "Bakery opens at Level 3" in the same place.</li>
+				<li><b>Buying:</b> no dialog. A tap on the tag or the lot opens the tag downward into a small card (name, what it makes as pictures, Buy with the price), and the map pans the lot into the upper part of the screen so it stays in view. A tap on Buy buys; ×, Escape or a tap elsewhere closes it.</li>
+</ul></article>
+			<article><h3>Around it</h3><ul>
+				<li>A bought lot's building pops in (Base, 240 ms, ease-out) and the coin total drops at once.</li>
+				<li>Prices and Levels are the game's: feed mill and chicken pen 30 at Level 2, bakery 50 at Level 3, dairy and cow pen 80 at Level 4.</li>
+				<li>"Short of coins" keeps Buy off and says how many more; a locked lot names its Level.</li>
+				<li>No new tokens or atoms. On this branch every sprite is a placeholder (README.md).</li></ul></article>
+		</div>
+	</section>
+	<section><h2>Changes from base</h2><div id="diff"></div></section>
+	<section>
+		<details><summary>Fixed addresses</summary>
+			<p class="meta">Each opens one frame alone: variant (<code>c</code>), frame, farm state, and optionally a lot left open (<code>mill</code>, <code>chicken</code>, <code>bakery</code>, <code>cow</code>, <code>dairy</code>).</p>
+			<div id="addresses"></div></details>
+		<details><summary>Atoms</summary>
+			<div class="strips">
+				<div class="base-col"><h3>Base</h3><div class="strip base game"></div></div>
+				<div><h3>This variant</h3><div class="strip proposed game"></div></div>
+			</div></details>
+	</section>
+</main>
+<template data-variant="c" data-label="Tag below the lot"><div class="scene"></div></template>
+<script src="../kit/sprites.js"></script>
+<script src="route.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+/* PROTOTYPE, throwaway (#1240), approved: C with the tag below the lot. The map and HUD are the
+   stand-ins of #1231 and #1132; only the lots for sale are this ticket. */
+:root, :root[data-theme] { color-scheme: light; }
+.try { display: grid; gap: 10px; }
+.bar > div > span { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#state { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; margin: 0; }
+#state b { color: var(--color-ink); }
+.notes { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); max-width: 65ch; }
+.notes li + li { margin-top: 4px; }
+#addresses { overflow-x: auto; }
+#addresses table { border-collapse: collapse; font-size: var(--text-sm); }
+#addresses :is(td, th) { text-align: left; padding: 4px 14px 4px 0; border-bottom: 1px solid var(--color-edge); white-space: nowrap; }
+#addresses a { display: inline-block; padding: 4px 0; color: var(--color-accent-ink); }
+
+/* The stage: both frames, or one alone at a fixed address (#a-phone-one). */
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+body[data-solo] > header, body[data-solo] main > section:not(.stage-sec), body[data-solo] .frame > span { display: none; }
+body[data-solo] .stage-sec { padding: 0; }
+
+/* ---------- the map at the game's sizes (lots.ts, view.ts) ---------- */
+.scene { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; background: var(--color-scene-grass); touch-action: none; cursor: grab; }
+.scene.dragging { cursor: grabbing; }
+.ground { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.ground.glide { transition: transform var(--duration-slow) var(--ease-in-out); }
+.grass { position: absolute; background-repeat: repeat; pointer-events: none; }
+.prop { position: absolute; pointer-events: none; max-width: none; }
+.lot { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; }
+.lot > img { position: absolute; left: 50%; bottom: 0; translate: -50% 0; max-width: none; pointer-events: none; transition: filter var(--duration-fast) var(--ease-out); }
+@media (hover: hover) { .lot:hover > img { filter: brightness(1.1) saturate(1.05); } }
+
+/* ---------- the HUD as on staging (#1132): player panel, coins, ⓘ / Orders / Storage ---------- */
+.scene { --pad: 12px; }
+@container frame (min-width: 700px) { .scene { --pad: 16px; } }
+.hud { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.hud > * { position: absolute; }
+.top { top: var(--pad); left: var(--pad); right: var(--pad); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.top > * { pointer-events: auto; }
+.me { position: relative; flex: 0 1 var(--w); display: flex; align-items: center; height: 60px; --w: 204px; min-width: 0; }
+@container frame (min-width: 700px) { .me { --w: 380px; } }
+.face { position: relative; z-index: 1; display: grid; place-items: center; width: 60px; height: 60px; flex: none; border: 3px solid var(--color-card); border-radius: 999px; background: var(--color-scene-wheat); box-shadow: var(--shadow-raised); font: 600 var(--text-xl)/1 var(--font-display); }
+.lvl { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border: 2px solid var(--color-card); border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); font: 600 var(--text-sm)/1 var(--font-display); }
+.me-plate { flex: 1; min-width: 0; display: grid; align-content: center; gap: 5px; height: 52px; margin-left: -34px; padding: 0 10px 0 46px; border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.me-line { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: var(--text-xs); line-height: 1.25; }
+.me-line b { font: 600 var(--text-base)/1.2 var(--font-display); }
+.me-line span { font-weight: 700; }
+.me-plate .track { display: block; height: 10px; }
+.me-plate .fill { display: block; height: 100%; width: 40%; }
+.top .tally { margin: 0; }
+.top .tally .hud-pill { height: 36px; padding: 0 12px 0 28px; font-size: var(--text-lg); }
+.hud .tiles { display: flex; gap: 8px; align-items: center; bottom: var(--pad); right: var(--pad); flex-direction: column; pointer-events: auto; }
+@container frame (min-width: 700px) { .hud .tiles { right: auto; left: var(--pad); flex-direction: row; } }
+.info-btn { background: var(--color-card); box-shadow: var(--shadow-raised); border-radius: 999px; }
+.info-btn svg { width: 22px; height: 22px; }
+.tile-btn > .badge { position: absolute; right: -6px; top: -6px; }
+.scene > .tray.corner { position: absolute; right: 16px; bottom: 16px; z-index: 20; }
+
+/* ---------- lots for sale (#1240) ---------- */
+/* The footprint's diamond, dashed, its corners rounded over a fifth of each edge (proto.js `diamond`).
+   A locked lot: faint and sparse. A lot you can buy now: a linen wash and a firmer line. */
+.outline { position: absolute; overflow: visible; pointer-events: none; }
+.outline path { fill: none; stroke: var(--color-scene-soil-2); stroke-width: 2; stroke-dasharray: 8 6; stroke-linejoin: round; }
+.outline.locked path { stroke: color-mix(in srgb, var(--color-scene-soil-2) 45%, transparent); stroke-dasharray: 4 8; }
+.outline.open path { fill: color-mix(in srgb, var(--color-card) 45%, transparent); stroke-width: 2.5; }
+
+/* The ghost: the building to come, faint and greyed, only on a lot you can buy now. */
+.lot.sale > img { opacity: 0; }
+.lot.sale.open > img { opacity: .32; filter: grayscale(.7) sepia(.2); }
+@media (hover: hover) { .lot.sale.open:hover > img { opacity: .5; filter: grayscale(.4) sepia(.2); } }
+.lot.sale[aria-expanded="true"] > img { opacity: .55; filter: grayscale(.3) sepia(.15); }
+.lot.pop > img { animation: build-pop var(--duration-base) var(--ease-out); }
+@keyframes build-pop { from { scale: .86; opacity: .4; } }
+
+/* The tag, the tooltip and the offer stand in map space under the lot's front corner, their top
+   centre on it, and never shrink below their real size (as the goods token). */
+.label, .tip, .offer { position: absolute; width: max-content; translate: -50% 0; transform-origin: 50% 0; scale: max(1, calc(1 / var(--s, 1))); }
+.label { z-index: 60; }
+.label button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; display: inline-flex; }
+.label button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; border-radius: 999px; }
+.label .badge { gap: 4px; padding: 3px 11px 3px 9px; font-size: var(--text-sm); background: var(--color-card); color: var(--color-ink); min-height: 30px; white-space: nowrap; }
+.label .badge b { font-weight: 800; }
+.coin { width: 18px; height: 18px; display: block; }
+
+.offer { z-index: 61; }
+.offer .card { width: 272px; display: grid; gap: 10px; padding: 12px; border-radius: var(--radius-xl); background: var(--color-card); box-shadow: var(--shadow-float); animation: grow-in var(--duration-base) var(--ease-out); transform-origin: 50% 0; }
+@keyframes grow-in { from { scale: .6; opacity: 0; } }
+.offer .card .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.offer .card h3 { margin: 0; font: 600 var(--text-lg)/1.2 var(--font-display); }
+.offer .btn { width: 100%; min-height: 44px; }
+
+.tip { z-index: 62; padding: 6px 10px; border-radius: var(--radius-md); background: var(--color-card); box-shadow: 0 6px 18px rgb(60 40 20 / .16); font-size: var(--text-sm); font-weight: 700; white-space: nowrap; animation: fade var(--duration-base) var(--ease-out); }
+.tip svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; color: var(--color-muted); }
+@keyframes fade { from { opacity: 0; } }
+
+/* What a lot makes: pictures with an arrow; the same in words for assistive tech. */
+.makes { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 6px; margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.makes img { width: 28px; height: 28px; object-fit: contain; }
+.makes .arrow { width: 16px; height: 16px; color: var(--color-muted); }
+.makes .flow { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 4px; border-radius: 999px; background: var(--color-inset); color: var(--color-ink); font-weight: 700; }
+.reason { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.reason b { color: var(--color-ink); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

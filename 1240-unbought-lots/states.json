@@ -1,0 +1,33 @@
+{
+	"variant": "c",
+	"states": {
+		"for-sale": {
+			"shows": "Level 2, 240 coins, nothing bought: the feed mill and the chicken pen can be bought, so each has a ghost of its building in a linen-washed, round-cornered dashed outline and a 'Buy · 30' tag under its front corner; the bakery, cow pen and dairy are faint, sparse outlines with no tag.",
+			"steps": [{"control": "#states [data-state=l2]"}, {"wait": 300}, {"away": true}]
+		},
+		"all-locked": {
+			"shows": "Level 1, 40 coins: every lot for sale is locked, so the farm shows only five faint outlines, no ghost and no tag.",
+			"steps": [{"control": "#states [data-state=l1]"}, {"wait": 300}, {"away": true}]
+		},
+		"locked-tip": {
+			"shows": "A tap on a locked outline (the bakery at Level 1): 'Bakery opens at Level 3' with a lock, on a light card where its tag would hang, under the lot's front corner.",
+			"steps": [{"control": "#states [data-state=l1]"}, {"wait": 300}, {"click": ".lot[data-lot='bakery']"}]
+		},
+		"offer": {
+			"shows": "The chicken pen's tag tapped: the map has panned the pen into the upper part of the screen, its ghost a little stronger, and the tag has opened downward into a card: 'Chicken pen' and ×, chicken feed → eggs as pictures with words, and a barn red 'Buy · 30'.",
+			"steps": [{"control": "#states [data-state=l2]"}, {"wait": 300}, {"click": ".lot[data-lot='chicken']"}]
+		},
+		"offer-short": {
+			"shows": "The same offer with 20 coins: Buy unfilled and faded, and under it 'You need 10 more coins. Deliver orders to earn them.'",
+			"steps": [{"control": "#states [data-state=short]"}, {"wait": 300}, {"click": ".lot[data-lot='chicken']"}]
+		},
+		"bought": {
+			"shows": "Buy pressed in the chicken pen's offer: the offer closes, the pen stands there in full colour with no outline or tag, and the coins read 210.",
+			"steps": [{"control": "#states [data-state=l2]"}, {"wait": 300}, {"click": ".lot[data-lot='chicken']"}, {"click": ".offer .btn.primary"}, {"away": true}]
+		},
+		"later": {
+			"shows": "Level 4, 300 coins, the feed mill, chicken pen and bakery bought: only the cow pen and the dairy are for sale, each with its ghost and a 'Buy · 80' tag.",
+			"steps": [{"control": "#states [data-state=l4]"}, {"wait": 300}, {"away": true}]
+		}
+	}
+}

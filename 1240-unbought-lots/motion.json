@@ -1,0 +1,108 @@
+{
+	"prototype": "1240-unbought-lots",
+	"issue": 1240,
+	"variant": "c",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"motions": [
+		{
+			"name": "offer-open",
+			"trigger": "A press on a buyable lot or its 'Buy · price' tag while no offer is open.",
+			"moves": "The tag goes and the offer card grows from 60% to full size about its top centre, which stands where the tag's top was (4 map px under the footprint's front corner), fading in. At the same moment the map pans, at its zoom, so the lot's middle is centred across and 0.3 of the way down the map's box (the screen less the HUD).",
+			"start": "Card scale 0.6, opacity 0. Map where it was.",
+			"end": "Card scale 1, opacity 1. The lot's middle at (0.5, 0.3) of the map's box.",
+			"path": "The card: scale and opacity only, no translation. The map: a straight pan, no zoom.",
+			"easing": "Card: var(--ease-out), cubic-bezier(0.22, 1, 0.36, 1). Map: var(--ease-in-out), cubic-bezier(0.65, 0, 0.35, 1).",
+			"timing": "Both start together on the press.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240,
+				"token": "--duration-base",
+				"note": "The map's pan is 400 ms (--duration-slow), the time the map already uses to recentre."
+			},
+			"reducedMotion": "Not decided: the prototype plays both under reduced motion. DESIGN.md: a primitive's movement and scaling rest under reduce (the card then fades only); the map's own pan is the game's existing camera behaviour.",
+			"decision": "Admin, 20 Dec 2026 (round 2): the offer opens downward from the tag so the lot stays in view above it.",
+			"source": [
+				"1240-unbought-lots/proto.css:92 (.offer .card, grow-in)",
+				"1240-unbought-lots/proto.css:32 (.ground.glide)",
+				"1240-unbought-lots/proto.js:233 (toLot)"
+			],
+			"strip": {
+				"state": "for-sale",
+				"trigger": [{"click": ".lot[data-lot='chicken']"}],
+				"until": 480
+			}
+		},
+		{
+			"name": "offer-close",
+			"trigger": "×, Escape, or a press anywhere on the map outside the card.",
+			"moves": "Nothing: the card goes at once and the tag is back; the map stays where the open panned it.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {"kind": "none"},
+			"reducedMotion": "Same.",
+			"decision": "Not decided: a short fade would be fine.",
+			"source": ["1240-unbought-lots/proto.js:283 (close)"]
+		},
+		{
+			"name": "build-pop",
+			"trigger": "Buy pressed in the offer.",
+			"moves": "The offer goes at once, the outline and ghost go, and the bought building appears in full colour, growing from 86% to full size about its own centre while fading up from 40%. The coin total drops at once.",
+			"start": "Building scale 0.86, opacity 0.4.",
+			"end": "Building scale 1, opacity 1.",
+			"path": "Scale and opacity only.",
+			"easing": "var(--ease-out), cubic-bezier(0.22, 1, 0.36, 1).",
+			"timing": "On the press.",
+			"time": {"kind": "fixed", "ms": 240, "token": "--duration-base"},
+			"reducedMotion": "Not decided: the prototype plays it. It is on the map, so the Still Stall Rule (DESIGN.md) would keep it.",
+			"decision": "-",
+			"source": [
+				"1240-unbought-lots/proto.css:78 (.lot.pop, build-pop)",
+				"1240-unbought-lots/proto.js:270 (buy)"
+			],
+			"strip": {
+				"state": "offer",
+				"trigger": [{"click": ".offer .btn.primary"}],
+				"until": 320
+			}
+		},
+		{
+			"name": "locked-tip",
+			"trigger": "A press on a locked lot's outline.",
+			"moves": "'<Lot> opens at Level n' fades in on a light card, its top centre where the tag would hang. It goes at once 2.4 s later, or on the next press.",
+			"start": "Opacity 0.",
+			"end": "Opacity 1.",
+			"path": "Opacity only.",
+			"easing": "var(--ease-out), cubic-bezier(0.22, 1, 0.36, 1).",
+			"timing": "On the press; shown for 2,400 ms.",
+			"time": {"kind": "fixed", "ms": 240, "token": "--duration-base"},
+			"reducedMotion": "Same: a fade only.",
+			"decision": "-",
+			"source": [
+				"1240-unbought-lots/proto.css:98 (.tip, fade)",
+				"1240-unbought-lots/proto.js:260 (the 2,400 ms timer)"
+			],
+			"strip": {
+				"state": "all-locked",
+				"trigger": [{"click": ".lot[data-lot='bakery']"}],
+				"until": 320
+			}
+		},
+		{
+			"name": "ghost-hover",
+			"trigger": "A mouse over a buyable lot (hover devices only).",
+			"moves": "The ghost turns from 32% to 50% opacity and less grey at once; while its offer is open it stays at 55%.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {"kind": "none"},
+			"reducedMotion": "Same.",
+			"decision": "Not decided: the prototype has no transition on it. The game's SpriteButton fades its hover brightening over Base with ease-in-out (#1189); following that is fine.",
+			"source": ["1240-unbought-lots/proto.css:76"]
+		}
+	]
+}
