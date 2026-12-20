@@ -3,10 +3,18 @@ import { useMemo, type ReactNode } from "react";
 import { currentContent } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
-import { useFarmPlay } from "@/client/store/context";
+import { selectPen } from "@/client/store";
+import { useFarm } from "@/client/store/context";
 import { GoodPicture, MapAnimal, ThoughtBubble } from "@/components/ui";
 
-import { findAnimalSprite, findFeedCue, listAnimals, type AnimalLook, type FeedCue } from "./view";
+import {
+	findAnimalSprite,
+	labelAnimal,
+	listAnimals,
+	selectFeedCue,
+	type AnimalLook,
+	type FeedCue,
+} from "./view";
 
 /** A point in the pen lot's own box, in px from its footprint box's top left. */
 interface StagePoint {
@@ -33,17 +41,16 @@ export interface HerdProps {
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage.
  */
 export function Herd({ index, stage }: HerdProps) {
-	const { farm, now } = useFarmPlay();
-	const pen = farm?.pens[index] ?? null;
-	const cue = useMemo<FeedCue>(
-		() => (farm === null ? noCue : findFeedCue(farm, index)),
-		[farm, index],
-	);
+	// Its pen's slice and its cue, memoised, never the clock: a tick that changes neither draws
+	// nothing again, and each fed animal's time left is its own clock leaf.
+	const pen = useFarm(useMemo(() => selectPen(index), [index]));
+	const findCue = useMemo(() => selectFeedCue(index), [index]);
+	const cue = useFarm((s) => findCue(s.predicted));
 	const animals = useMemo(
-		() => (pen === null ? [] : listAnimals(pen, index, cue, now)),
-		[pen, index, cue, now],
+		() => (pen === null ? [] : listAnimals(pen, index, cue)),
+		[pen, index, cue],
 	);
-	if (farm === null) return null;
+	if (pen === null) return null;
 
 	const rule = currentContent.pens[index];
 	return (
@@ -81,8 +88,9 @@ interface HerdAnimalProps {
 	readonly cue: FeedCue;
 }
 
-/** One animal on its spot. */
+/** One animal on its spot: a clock leaf, since a fed one's name says its time left. */
 function HerdAnimal({ index, look, spot, stage, cue }: HerdAnimalProps) {
+	const label = useFarm((s) => labelAnimal(look, index, s.now));
 	const place = stage.animals[spot] ?? stage.animals.at(-1);
 	if (place === undefined) return null;
 
@@ -91,7 +99,7 @@ function HerdAnimal({ index, look, spot, stage, cue }: HerdAnimalProps) {
 	return (
 		<Placed at={{ x: place.x - size / 2, y: place.y - size }} size={size} spot={spot}>
 			<MapAnimal
-				label={look.label}
+				label={label}
 				picture={<Sprite id={findAnimalSprite(index)} alt="" />}
 				isHungry={look.isHungry}
 				thought={
@@ -146,5 +154,3 @@ function Placed({ at, size, spot, isFeedBubble, className, children }: PlacedPro
 		</div>
 	);
 }
-
-const noCue: FeedCue = { state: "none" };
