@@ -9,7 +9,7 @@ import {
 
 import { checkAction } from "@/client/sim";
 import { Sprite } from "@/client/sprites";
-import { selectCoins, selectLevel, selectStorage } from "@/client/store";
+import { selectCoins, selectLevel, selectOrders, selectStorage } from "@/client/store";
 import { useFarm, useFarmPlay, useProvidedFarm } from "@/client/store/context";
 import {
 	Button,
@@ -24,8 +24,17 @@ import {
 import { phraseRefusal } from "@/components/words";
 
 import { StoreCards } from "./cards";
+import { GoodDetailsPanel, StoreDetailsPanel } from "./details";
 import { GoodsGrid } from "./grid";
-import { findFirstPick, findOffer, listGrid, listStoreCards, type StoragePick } from "./view";
+import {
+	findFirstPick,
+	findGoodDetails,
+	findOffer,
+	findStoreDetails,
+	listGrid,
+	listStoreCards,
+	type StoragePick,
+} from "./view";
 
 export interface StorageProps {
 	/** Shared with the map's barn, which opens the same dialog (#950); the button's own if left out. */
@@ -109,6 +118,7 @@ function useSheetView() {
 	const storage = useFarm(selectStorage);
 	const level = useFarm(selectLevel);
 	const coins = useFarm(selectCoins);
+	const board = useFarm(selectOrders);
 	// The sim's dry runs read the farm, but their answer turns only on the slices they read: the
 	// coins, the Level and the stores' capacities. So they run when those change, never on the
 	// clock's tick, which renews the farm each second (code-style, "Memoise selectors on farm
@@ -129,12 +139,12 @@ function useSheetView() {
 	);
 	if (storage === null || level === null || offers === null) return null;
 
-	return { storage, level, coins: coins ?? 0, offers, grid, cards };
+	return { storage, level, coins: coins ?? 0, board, offers, grid, cards };
 }
 
 /** The sheet's content once the farm is there: the pick and what it shows. */
 function SheetBody({ view }: { readonly view: SheetView }) {
-	const { grid, cards } = view;
+	const { storage, level, board, offers, grid, cards } = view;
 	// The first good the farm holds, picked once as the sheet opens, so goods landing while it is
 	// open don't move the details (#1265 review).
 	const [pick, setPick] = useState<StoragePick>(() => findFirstPick(grid));
@@ -154,6 +164,13 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 			<div className="grid items-start gap-3 @xl:grid-cols-5">
 				<div className="@xl:col-span-3">
 					<GoodsGrid goods={grid} pick={pick} onPick={handlePick} />
+				</div>
+				<div className="@xl:col-span-2">
+					{pick.kind === "good" ? (
+						<GoodDetailsPanel details={findGoodDetails(pick.id, storage, level, board)} />
+					) : (
+						<StoreDetailsPanel details={findStoreDetails(pick.id, storage, offers[pick.id])} />
+					)}
 				</div>
 			</div>
 		</div>

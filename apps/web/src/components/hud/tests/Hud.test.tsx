@@ -333,14 +333,6 @@ describe("Hud", () => {
 		expect(screen.queryByRole("meter", { name: "Barn" })).toBeNull();
 	});
 
-	it("shows how full the barn is on its card's meter", async () => {
-		const { dialog } = await openStorage({ silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
-
-		const meter = within(dialog).getByRole("meter", { name: "Barn" });
-		expect(meter.getAttribute("aria-valuetext")).toBe("7 / 50");
-		expect(meter.getAttribute("aria-valuenow")).toBe("7");
-	});
-
 	it("shows a refusal as a toast and clears it, so the same refusal shows again", async () => {
 		const store = await loadStore();
 		renderWithStore(
@@ -468,6 +460,8 @@ describe("Storage (#1265, decided in #1146)", () => {
 		expect(readGrid(dialog)).toEqual(["Wheat: 12", "Chicken feed: 4", "Eggs: 3"]);
 		const wheat = within(dialog).getByRole("button", { name: "Wheat: 12" });
 		expect(wheat.getAttribute("aria-pressed")).toBe("true");
+		const details = within(dialog).getByRole("region", { name: "Wheat" });
+		expect(within(details).getByText("From a plot, kept in the silo")).toBeTruthy();
 	});
 
 	it("fades a good the farm has none of, with 0 (state empty)", async () => {
@@ -495,9 +489,18 @@ describe("Storage (#1265, decided in #1146)", () => {
 
 		await user.click(readCard(dialog, "Barn"));
 		expect(readCard(dialog, "Barn").getAttribute("aria-pressed")).toBe("true");
+		const barn = within(dialog).getByRole("region", { name: "Barn" });
+		expect(within(barn).getByText("9 / 50")).toBeTruthy();
+		expect(within(barn).getByText("What your buildings and animals make lands here.")).toBeTruthy();
 
 		await user.click(within(dialog).getByRole("button", { name: "Eggs: 9" }));
 		expect(readCard(dialog, "Barn").getAttribute("aria-pressed")).toBe("false");
+		const eggs = within(dialog).getByRole("region", { name: "Eggs" });
+		expect(eggs.textContent).toContain("Eggs ×9");
+		expect(within(eggs).getByText("From the chicken pen, kept in the barn")).toBeTruthy();
+		expect(within(eggs).getByText("Ask for 3, you have enough").className).toContain(
+			"text-success",
+		);
 	});
 
 	it("keeps the opening pick while goods land in the open sheet (#1265 review)", async () => {
@@ -521,6 +524,22 @@ describe("Storage (#1265, decided in #1146)", () => {
 		).toBe("false");
 	});
 
+	it("says a feed's animals, and what the orders still need in brick", async () => {
+		const { user, dialog } = await openStorage({
+			xp: 10,
+			barn: { chickenFeed: 1 },
+			board: [
+				{ status: "open", order: { goods: [{ good: "chickenFeed", amount: 3 }], coins: 9, xp: 2 } },
+			],
+		});
+
+		await user.click(within(dialog).getByRole("button", { name: "Chicken feed: 1" }));
+
+		const feed = within(dialog).getByRole("region", { name: "Chicken feed" });
+		expect(within(feed).getByText("The chickens")).toBeTruthy();
+		expect(within(feed).getByText("Ask for 3, you need 2 more").className).toContain("text-danger");
+	});
+
 	it("turns the ↑ barn red only when the store is full and its upgrade can be bought now (store-full)", async () => {
 		const { dialog } = await openStorage({
 			xp: 10,
@@ -532,6 +551,15 @@ describe("Storage (#1265, decided in #1146)", () => {
 		expect(readMark(readCard(dialog, "Barn"))).toBe("hot");
 		// The silo's first step unlocks at Level 3.
 		expect(readMark(readCard(dialog, "Silo"))).toBe("faded");
+	});
+
+	it("shows a tick and no button once the store is fully upgraded (state max)", async () => {
+		const { user, dialog } = await openStorage({ xp: 100, coins: 500, barnCapacity: 100 });
+
+		expect(readMark(readCard(dialog, "Barn"))).toBe("done");
+		await user.click(readCard(dialog, "Barn"));
+		expect(within(dialog).getByText("Fully upgraded: it holds as much as it can.")).toBeTruthy();
+		expect(within(dialog).queryByRole("button", { name: /^Upgrade/ })).toBeNull();
 	});
 });
 
