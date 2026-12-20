@@ -1,0 +1,7 @@
+/* This prototype's changes from the base (#1146). No new token: both use existing colours. */
+
+/* Meter: the fill takes a tone as a store fills. Honey brown from 80%, brick when full; words say it too. */
+.proposed .meter[data-tone="near"] .fill { background: var(--color-warning); }
+.proposed .meter[data-tone="full"] .fill { background: var(--color-danger); }
+/* Meter: a linen track when it sits on oatmeal, where today's oatmeal track can't be seen. */
+.proposed .on-inset .track { background: var(--color-card); }

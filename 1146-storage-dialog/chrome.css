@@ -1,0 +1,91 @@
+/* The page around the frames, in the game's tokens. The game is light only (DESIGN.md), so is this. */
+:root, :root[data-theme] { color-scheme: light; }
+body { margin: 0; background: var(--color-ground); color: var(--color-ink); font: 16px/1.5 var(--font-body); overflow-x: clip; }
+header, main > section { padding-block: 16px; padding-left: max(3vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(3vw, 16px, env(safe-area-inset-right, 0px)); }
+header { background: var(--color-card); box-shadow: var(--shadow-raised); display: grid; gap: 12px; }
+h1 { font: 600 2rem/1.1 var(--font-display); margin: 0; }
+h2 { font: 600 var(--text-xl)/1.2 var(--font-display); margin: 0 0 12px; }
+h4 { font: 700 var(--text-sm)/1.4 var(--font-body); color: var(--color-muted); margin: 0 0 8px; }
+.meta { margin: 4px 0 0; color: var(--color-muted); font-size: var(--text-sm); max-width: 75ch; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+.bar > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bar .lbl { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+#variants { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--color-edge); background: var(--color-inset); color: var(--color-ink); font: 600 var(--text-sm) var(--font-body); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.chip:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+#diff-count { font-weight: 700; font-size: var(--text-sm); color: var(--color-muted); }
+a { color: var(--color-accent-ink); text-underline-offset: 3px; }
+
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 12px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > .cap { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); box-shadow: var(--shadow-raised); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+
+/* One frame alone, at the window's top left, for a fixed address. */
+.backlink { display: none; }
+[data-solo] :is(header, .about, .frame > .cap) { display: none; }
+[data-solo] main > section { padding: 0; }
+[data-solo] #stage { padding: 0; overflow: visible; }
+[data-solo="phone"] .desktop, [data-solo="desktop"] .phone { display: none !important; }
+[data-solo="phone"] .phone, [data-solo="desktop"] .desktop { display: block !important; zoom: 1 !important; }
+[data-solo] .frame-body { border-radius: 0; outline: 0; box-shadow: none; }
+[data-solo] .backlink { display: inline-block; margin: 12px 16px; font-size: var(--text-sm); }
+
+.notes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes article { background: var(--color-card); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-flat); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); }
+.notes li + li { margin-top: 4px; }
+.scroll { overflow-x: auto; }
+.addr { border-collapse: collapse; font-size: var(--text-sm); }
+.addr td, .addr th { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--color-edge); vertical-align: top; white-space: nowrap; }
+#diff pre { background: var(--color-card); padding: 12px; border-radius: var(--radius-md); overflow-x: auto; font-size: var(--text-xs); }
+.strips { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); margin-top: 12px; }
+.strips > div > h3 { font: 600 var(--text-lg) var(--font-display); margin: 0 0 12px; }
+.strip { display: grid; gap: 20px; padding: 16px; border-radius: var(--radius-xl); }
+.ref-group .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ref-group .row.top { align-items: flex-start; }
+.ref-group .scrim { border-radius: var(--radius-lg); padding: 24px 16px; }
+details { background: var(--color-card); border-radius: var(--radius-lg); padding: 12px 16px; }
+summary { cursor: pointer; font: 600 var(--text-lg) var(--font-display); min-height: 32px; }
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+img[data-missing] { outline: 2px dashed var(--color-danger); }
+
+/* ---- The map and the HUD as staging has them (#1132, as #1147's prototype draws them). Stand-ins. ---- */
+.scene { position: absolute; inset: 0; overflow: clip; user-select: none; -webkit-user-select: none; background: var(--color-scene-grass); }
+.grass { position: absolute; inset: -400px; background-size: 171px; pointer-events: none; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.world img { position: absolute; max-width: none; translate: -50% -100%; pointer-events: none; }
+.world button { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; border-radius: var(--radius-lg); }
+.world button:focus-visible { outline: 5px solid var(--color-focus); outline-offset: 2px; }
+
+/* The HUD locked in #1132: player panel and coins on top; info, orders and Storage on a phone's right
+   edge, or bottom left on desktop. */
+.hud > * { position: absolute; }
+.hud .top { z-index: 20; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
+.me { position: relative; flex: 0 1 204px; min-width: 0; display: flex; align-items: center; height: 60px; }
+.who { position: relative; z-index: 1; flex: none; }
+.face { display: grid; place-items: center; width: 60px; height: 60px; border: 3px solid var(--color-card); border-radius: 999px; background: var(--color-scene-wheat); box-shadow: var(--shadow-raised); font: 600 var(--text-xl)/1 var(--font-display); }
+.lvl { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border: 2px solid var(--color-card); border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); font: 600 var(--text-sm)/1 var(--font-display); }
+.plate { flex: 1; min-width: 0; display: grid; align-content: center; gap: 5px; height: 52px; margin-left: -34px; padding: 0 10px 0 46px; border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: var(--text-xs); line-height: 1.25; }
+.line b { font: 600 var(--text-base)/1.2 var(--font-display); overflow: hidden; text-overflow: ellipsis; }
+.line span { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.me .track { height: 10px; grid-column: auto; }
+.me .fill { display: block; transition: width var(--duration-slow) var(--ease-out); }
+.top .tally { position: relative; flex: none; }
+.top .rise { position: absolute; right: 12px; top: calc(100% + 4px); }
+.hud .tiles { z-index: 20; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.info-btn { background: var(--color-card); box-shadow: var(--shadow-raised); border-radius: 999px; }
+.info-btn svg { width: 22px; height: 22px; }
+.scene > .tray { display: none; }
+@container frame (min-width: 640px) {
+	.hud .top { top: 16px; left: 16px; right: 16px; }
+	.me { flex-basis: 380px; }
+	.hud .tiles { right: auto; left: 16px; bottom: 16px; flex-direction: row; }
+	.scene > .tray { display: flex; position: absolute; right: 16px; bottom: 16px; z-index: 10; }
+}

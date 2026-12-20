@@ -1,0 +1,45 @@
+{
+	"variant": "c1",
+	"states": {
+		"stocked": {
+			"shows": "Storage open on a stocked farm at Level 4: the barn and silo cards on top (name, n / cap, meter, a small ↑), every good in one grid on the oatmeal well, the first good (wheat) picked and its details on the right, or below on a phone.",
+			"steps": [{"control": "#states [data-s=stocked]"}, {"away": true}]
+		},
+		"store": {
+			"shows": "The barn card picked: it lifts with a barn red edge; the details show the barn, 'n / cap', what lands in it, a wide Upgrade with its price and, under it, the barn's picture, 'Increase capacity' small and muted, and '75 → 100'.",
+			"steps": [{"control": "#states [data-s=nearly]"}, {"click": ".c-pick[data-good='store:barn']"}, {"away": true}]
+		},
+		"store-full": {
+			"shows": "Both stores full: the meters brick, the ↑ on each card barn red, since each can be bought now; the barn picked.",
+			"steps": [{"control": "#states [data-s=full]"}, {"click": ".c-pick[data-good='store:barn']"}, {"away": true}]
+		},
+		"confirm": {
+			"shows": "Upgrade pressed: the details ask 'Upgrade the barn to hold 100 for 150?' with Cancel and Upgrade, and under them the barn with 'Increase capacity 75 → 100' and the coin with '240 → 90'.",
+			"steps": [{"control": "#states [data-s=full]"}, {"click": ".c-pick[data-good='store:barn']"}, {"click": ".c-detail .btn.wide"}, {"away": true}]
+		},
+		"locked": {
+			"shows": "The barn's upgrade not unlocked: the Upgrade unfilled and faded, 'Reach Level 4 to unlock' in brick under it; the card's ↑ faded.",
+			"steps": [{"control": "#states [data-s=locked]"}, {"click": ".c-pick[data-good='store:barn']"}, {"away": true}]
+		},
+		"short": {
+			"shows": "Short of coins: the Upgrade unfilled and faded, 'Needs 112 more coins.' in brick under it.",
+			"steps": [{"control": "#states [data-s=short]"}, {"click": ".c-pick[data-good='store:barn']"}, {"away": true}]
+		},
+		"max": {
+			"shows": "Fully upgraded: a green tick in place of the ↑ on both cards; the details say 'Fully upgraded: it holds as much as it can.' with no button.",
+			"steps": [{"control": "#states [data-s=max]"}, {"click": ".c-pick[data-good='store:barn']"}, {"away": true}]
+		},
+		"empty": {
+			"shows": "A new farm at Level 1: both stores empty, only wheat in the grid, faded with 0.",
+			"steps": [{"control": "#states [data-s=empty]"}, {"away": true}]
+		},
+		"good": {
+			"shows": "A good picked after a store: eggs, with where they come from, what they make and what orders ask; the store card is no longer picked.",
+			"steps": [{"control": "#states [data-s=stocked]"}, {"click": ".c-pick[data-good='store:barn']"}, {"click": ".c-grid [data-good=egg]"}, {"away": true}]
+		},
+		"closed": {
+			"shows": "Storage closed: the farm and the HUD, the Storage tile in the corner rail.",
+			"steps": [{"control": "#states [data-s=stocked]"}, {"click": "[data-act=close]"}, {"away": true}]
+		}
+	}
+}

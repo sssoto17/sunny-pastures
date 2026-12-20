@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Storage dialog</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A clickable Sunny Pastures UI prototype of the Storage dialog: what the barn and the silo hold, how full they are and what the next upgrade costs. One grid of every good with its details, in a centred sheet over the farm map and its corner HUD, where a store is picked like a good to show its upgrade and stocked, empty, nearly full, full, short of coins, locked and fully upgraded states. Warm linen panels on a sage map, like a cosy farm game's inventory.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="kit/tokens.css">
+<link rel="stylesheet" href="kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<script src="address.js"></script>
+<header>
+	<div>
+		<h1>Storage dialog</h1>
+		<p class="meta">Prototype, round 4, for <a href="https://github.com/sssoto17/sunny-pastures/issues/1146">#1146</a>, over the game as staging has it on 18 Dec (main <code>b1fee691</code>): the new HUD and map, and the order board's frame. You chose C, with C1's way to offer a store's upgrade; round 4 drops "Room for n" from the store cards and shows a capacity as the store's picture and "Increase capacity 75 → 100". Everything in the frames is clickable: harvest a plot or collect a token, open Storage from the tile or the barn, tap a good, buy an upgrade.</p>
+	</div>
+	<div class="bar">
+		<div><span class="lbl">Variant</span><span id="variants"></span></div>
+		<div id="widths"><span class="lbl">Frame</span>
+			<button class="chip" data-w="phone">Phone</button><button class="chip" data-w="desktop">Desktop</button><button class="chip" data-w="both">Both</button></div>
+	</div>
+	<div class="bar"><div id="states"><span class="lbl">State</span></div></div>
+</header>
+<main>
+	<section>
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span class="cap">Phone, 360 × 720</span><div class="frame-body game"></div></div>
+			<div class="frame desktop"><span class="cap">Desktop, 1024 × 680</span><div class="frame-body game"></div></div>
+		</div>
+		<a class="backlink" href="#c1-stocked">Show the whole prototype</a>
+	</section>
+
+	<section class="about">
+		<h2>How it works</h2>
+		<div class="notes">
+			<article><h3>C1: The store is a pick</h3><ul>
+				<li>Each store card is picked like a good. The details then show the store: what lands in it, how full it is, and one wide Upgrade with the price.</li>
+				<li>The question asks in the details, where the button was; a reason shows as words under it, not only on hover.</li>
+				<li>A small ↑ on the card says an upgrade is there, red when the store is full and you can pay.</li>
+				<li>The cards show only the name, "n / cap" and the meter. Under Upgrade, the store's picture and "Increase capacity 75 → 100"; the question shows coins the same way.</li>
+				<li>No upgrade button in the stores' row at all.</li></ul></article>
+			<article><h3>Around it</h3><ul>
+				<li>C's grid of every good, with the picked good's details on the right (below on a phone), in the order board's frame.</li>
+				<li>“n / capacity” with a meter: green, honey brown from 80%, brick when full, so colour never says it alone.</li>
+				<li>The upgrade asks in place, with the size and the coins before and after. When you can't buy it, a tap or hover says why.</li>
+				<li>It opens from the Storage tile (in the corner rail) or the barn, and closes with ×, Escape or a tap outside it.</li>
+				<li>The HUD, the map and the atoms are staging's. The map is a stand-in, not its art's exact placement.</li></ul></article>
+		</div>
+	</section>
+
+	<section class="about">
+		<h2>Changes from base</h2>
+		<p class="meta" id="diff-count"></p>
+		<div id="diff"></div>
+	</section>
+
+	<section class="about">
+		<details><summary>Fixed addresses</summary>
+			<p class="meta">Put one after the page's link to see only that frame. <code>#c1-phone-full</code> is variant, frame, state, and an optional view. Opened as a file, <code>#variant=c1&amp;frame=phone&amp;state=full&amp;view=confirm</code> works too.</p>
+			<div class="scroll"><table class="addr"><tbody>
+				<tr><th>Variant</th><td><code>c1</code></td></tr>
+				<tr><th>Frame</th><td><code>phone</code> <code>desktop</code></td></tr>
+				<tr><th>State</th><td><code>stocked</code> <code>empty</code> <code>siloempty</code> <code>nearly</code> <code>full</code> <code>short</code> <code>locked</code> <code>max</code></td></tr>
+				<tr><th>View</th><td><code>confirm</code> (upgrade asked) <code>store</code> (C1: a store picked) <code>closed</code></td></tr>
+			</tbody></table></div></details>
+	</section>
+
+	<section class="about">
+		<details><summary>Atoms, base and proposed</summary>
+			<div class="strips">
+				<div><h3>Base</h3><div class="strip base game tablecloth"></div></div>
+				<div><h3>This prototype</h3><div class="strip proposed game tablecloth"></div></div>
+			</div></details>
+	</section>
+</main>
+
+<template data-variant="c1" data-label="The store is a pick"><div class="scene" data-v="c1"></div></template>
+
+<script src="../kit/sprites.js"></script>
+<script src="kit/kit.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>
+
+</body></html>

@@ -12,6 +12,7 @@ throwaway code: match how they look and behave, don't copy their code into the g
 | `1132-hud/` | HUD: player panel, XP card, coin meter, save note, phone layouts | #1132 |
 | `1147-order-board/` | Order board: slips with ready state, have / need, pay, Deliver and discard | #1147 |
 | `1056-pen-popover/` | Pen popover: animals on the map, drag-to-feed, egg badge and hover, production panel | #1056 |
+| `1146-storage-dialog/` | Storage dialog: every good in one grid, the barn and silo picked for their upgrade | #1146 |
 
 Each folder's README names the approved version and variant. The issue's Resolution comment is the
 specification; where a picture and the Resolution disagree, ask on the issue.

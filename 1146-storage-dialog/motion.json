@@ -1,0 +1,151 @@
+{
+	"prototype": "1146-storage-dialog",
+	"issue": 1146,
+	"variant": "c1",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"motions": [
+		{
+			"name": "sheet-open",
+			"trigger": "The Storage tile or the map's barn pressed while Storage is closed.",
+			"moves": "The 40% scrim fades in; the sheet, with the barn standing on its corner, grows from 95% to full size about its centre. The map never moves.",
+			"start": "Scrim opacity 0; sheet scale 0.95.",
+			"end": "Scrim opacity 1; sheet scale 1.",
+			"path": "Opacity and scale only, no translation.",
+			"easing": "Both: var(--ease-out), cubic-bezier(0.22, 1, 0.36, 1).",
+			"timing": "Both start together.",
+			"time": {
+				"kind": "fixed",
+				"ms": 400,
+				"token": "--duration-slow"
+			},
+			"reducedMotion": "None: both show at once.",
+			"decision": "#1147: the order board's frame (SheetDialog), which already opens this way in the game; use it.",
+			"source": [
+				"1146-storage-dialog/proto.css:54-61",
+				"1146-storage-dialog/proto.js:314 (render, enter)"
+			],
+			"strip": {
+				"state": "closed",
+				"trigger": [
+					{
+						"click": "[data-tile]"
+					}
+				],
+				"until": 480
+			}
+		},
+		{
+			"name": "sheet-close",
+			"trigger": "The ×, a press on the scrim, or Escape.",
+			"moves": "Nothing: the sheet and scrim go at once, and focus returns to the Storage tile.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "Same.",
+			"decision": "Not decided: SheetDialog's existing close may stay.",
+			"source": [
+				"1146-storage-dialog/proto.js:398 (close)"
+			]
+		},
+		{
+			"name": "pick",
+			"trigger": "A store card or a good pressed.",
+			"moves": "Nothing: the picked card turns linen with its raised shadow and barn red edge at once, and the details are swapped at once. (The card's CSS transition never runs, as the panel is drawn again on each press.)",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "Same.",
+			"decision": "Not decided: a short colour change would be fine; no movement.",
+			"source": [
+				"1146-storage-dialog/proto.css:175 (.c-pick)",
+				"1146-storage-dialog/proto.js:314 (render)"
+			]
+		},
+		{
+			"name": "upgrade-ask",
+			"trigger": "The wide Upgrade pressed in a store's details.",
+			"moves": "Nothing: the question, with Cancel and Upgrade, takes the button's place at once; Cancel or Escape puts the button back at once.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "Same.",
+			"source": [
+				"1146-storage-dialog/proto.js:421 (press: ask, cancel, confirm)"
+			]
+		},
+		{
+			"name": "meter-grow",
+			"trigger": "Upgrade confirmed.",
+			"moves": "The store's capacity grows, so its meter's fill shrinks to the new share, and takes its new tone (a full brick fill turns green or honey brown). The coin meter shows the coins left at once.",
+			"start": "The fill at used / old capacity, in the old tone.",
+			"end": "The fill at used / new capacity, in the new tone.",
+			"path": "Width only, from the left edge.",
+			"easing": "var(--ease-out).",
+			"timing": "Width 400 ms, ease-out; the colour changes at once.",
+			"time": {
+				"kind": "fixed",
+				"ms": 400,
+				"token": "--duration-slow"
+			},
+			"reducedMotion": "Not decided in the prototype: follow the game's Meter.",
+			"decision": "The tone is the Meter atom change the admin approved (20 Dec 2026, #1146 Resolution); its own build issue.",
+			"source": [
+				"1146-storage-dialog/proto.js:322-330 (render: each changed fill animates from its old width)"
+			],
+			"strip": {
+				"state": "confirm",
+				"trigger": [
+					{
+						"click": "[data-act=confirm]"
+					}
+				],
+				"until": 480,
+				"only": ".c-pick .fill"
+			}
+		},
+		{
+			"name": "goods-to-storage",
+			"trigger": "A ripe plot harvested or a goods token collected, with Storage closed.",
+			"moves": "The goods arc to the Storage tile in the corner rail, which bumps; '+n' with the good's picture rises beside the tile on a phone, above it on desktop.",
+			"start": "The plot or token's centre.",
+			"end": "The Storage tile's centre.",
+			"path": "#1054's arc.",
+			"easing": "#1054's.",
+			"timing": "#1054's.",
+			"time": {
+				"kind": "speed",
+				"note": "#1054's flight: --duration-fly 650 ms at least, at the game's on-screen speed (#1164)."
+			},
+			"reducedMotion": "As the game does today (#1054).",
+			"decision": "#1054 and #1164: the game's own flight, bump and rising goods. This prototype only shows them reaching the tile in its new place (#1132); build nothing from this copy.",
+			"source": [
+				"1146-storage-dialog/proto.js:353-376 (fly, land)"
+			],
+			"strip": {
+				"state": "closed",
+				"trigger": [
+					{
+						"click": ".plot.ripe"
+					}
+				],
+				"until": 1600,
+				"only": ".fx > *, [data-tile], .landed > *"
+			}
+		}
+	]
+}
