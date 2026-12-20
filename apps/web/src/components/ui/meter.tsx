@@ -19,6 +19,11 @@ interface CardMeterProps extends MeterBaseProps {
 	warn?: boolean;
 	/** The surface the meter sits on: on `inset` (oatmeal) its track is linen (#1264). @default "card" */
 	surface?: "card" | "inset";
+	/**
+	 * With `warn`, the fill also moves to a new share in 400 ms, as an upgrade raises a store's
+	 * capacity (#1265); off where the value moves each second (a plot's growth). @default false
+	 */
+	grows?: boolean;
 }
 
 interface InlineMeterProps extends MeterBaseProps {
@@ -51,6 +56,7 @@ export function Meter(props: MeterProps) {
 					variant: "card",
 					tone: props.warn ? findTone(value, max) : "plain",
 					surface: props.surface ?? "card",
+					grows: props.grows ?? false,
 				});
 	return (
 		<AriaMeter
@@ -142,12 +148,23 @@ const meter = tv({
 			card: { track: "bg-inset" },
 			inset: { track: "bg-card" },
 		},
+		grows: { true: {}, false: {} },
 	},
 	compoundVariants: [
 		{
 			tone: ["ok", "near", "full"],
+			grows: false,
 			class: { fill: "transition-colors duration-(--duration-base) ease-out" },
 		},
+		// A store's fill also moves to its new share in 400 ms as an upgrade raises its capacity
+		// (#1265, the prototype's meter-grow); its colour still changes in 240 ms (#1264).
+		{
+			tone: ["ok", "near", "full"],
+			grows: true,
+			class: {
+				fill: "transition-[width,background-color] duration-[var(--duration-slow),var(--duration-base)] ease-out",
+			},
+		},
 	],
-	defaultVariants: { tone: "plain", surface: "card" },
+	defaultVariants: { tone: "plain", surface: "card", grows: false },
 });

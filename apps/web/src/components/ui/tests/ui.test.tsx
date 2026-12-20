@@ -294,6 +294,22 @@ describe("Meter", () => {
 			);
 		});
 
+		it("also moves its fill to a new share in 400 ms, eased out, when it grows (#1265)", () => {
+			render(<Meter label="Barn" value={50} max={75} warn grows />);
+			const fill = screen
+				.getByRole("meter", { name: "Barn" })
+				.querySelector<HTMLElement>("[data-meter-fill]");
+
+			expect(fill?.className.split(" ")).toEqual(
+				expect.arrayContaining([
+					"transition-[width,background-color]",
+					"duration-[var(--duration-slow),var(--duration-base)]",
+					"ease-out",
+				]),
+			);
+			expect(fill?.className.split(" ")).not.toContain("transition-colors");
+		});
+
 		it("keeps the fill Highlight in forced colours", () => {
 			expect(renderFill(100, true)).toEqual(
 				expect.arrayContaining([
