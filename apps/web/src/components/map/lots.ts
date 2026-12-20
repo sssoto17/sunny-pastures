@@ -156,8 +156,8 @@ export const lots = [
 ] as const satisfies readonly Lot[];
 
 /**
- * A tile's drawn size, in px: the art pack's 768 × 444 grass tile at 1/6, so the diamond is 1.73
- * times as wide as it is tall (#950; ADR-0010, "Map").
+ * A tile's drawn size, in px: the art's 256 × 148 grass tile at `defaultArtScale`, 1/2, so the
+ * diamond is 1.73 times as wide as it is tall (#950, #1274; ADR-0010, "Map").
  */
 export const tileSize = { width: 128, height: 74 } as const;
 

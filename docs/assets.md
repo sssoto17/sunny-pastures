@@ -8,7 +8,7 @@ Source: a deep-research run on 2026-10-26 that covered several cosy-game themes.
 packs that fit Sunny Pastures' farm and bakery. Licences are as reported then and have not been
 rechecked; check each pack's page before using it.
 
-Last changed: 2026-12-14.
+Last changed: 2026-12-20.
 
 ## Chosen for M4
 
@@ -20,9 +20,11 @@ Decided 19 Nov 2026 (meeting with Dannie, #127) and 22 Nov (ADR-0010, section 7)
   Supabase Storage bucket, whose base URL is `NEXT_PUBLIC_ART_BASE_URL`. The pack files and PSDs
   stay on the admin's machine. The admin checks that the licence allows the game to serve the
   exported sprites before uploading. Each export is `<name>.webp`, one per `spriteManifest` entry
-  (#943), converted to WebP at the same pixel size as the pack export (#1035, #1067), so the map
-  draws it at 1/6, except the dairy, which keeps its own `scale` (#951). Locally, `pnpm dev` serves
-  a folder of them from outside the repo when `.env` sets `LOCAL_ART_DIR` (`.env.example`).
+  (#943), converted to WebP (#1035). Since the v3 export (#1274, 20 Dec 2026) each is 1/3 of the
+  pack export's width, in the bucket's `v3/` folder, and the map draws it at 1/2, except the dairy,
+  which keeps its own `scale` (#951): the same size on the map from a ninth of the pixels. Before
+  it, the exports were the pack export's size, drawn at 1/6 (#1067). Locally, `pnpm dev` serves a
+  folder of them from outside the repo when `.env` sets `LOCAL_ART_DIR` (`.env.example`).
 - **Placeholders** in `apps/web/public/sprites/placeholder/` are hand-written SVGs, committed; the
   game falls back to them when the variable is unset, as in CI.
 - The packs are credited in [`CREDITS.md`](../CREDITS.md), since their sprites shipped on staging
