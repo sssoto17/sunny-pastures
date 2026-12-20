@@ -140,14 +140,16 @@ function FarmScreen({ level }: { readonly level: number }) {
 						onBuy={act}
 						onOpen={handleOpenLot}
 						onCollect={handleCollect}
-						renderLot={(lot, button) => {
+						renderLot={(lot, button, stage) => {
 							// The barn and the stall open a dialog through onOpen, not a popover.
 							if (lot.kind === "barn" || lot.kind === "orderStall") return button;
 
 							if (lot.kind === "plot") return renderPlot(lot.index, lot.label, button);
 
 							if (lot.kind === "pen") {
-								return <PenPopover index={lot.index} label={lot.label} trigger={button} />;
+								return (
+									<PenPopover index={lot.index} label={lot.label} trigger={button} stage={stage} />
+								);
 							}
 
 							return <FacilityPopover index={lot.index} label={lot.label} trigger={button} />;
