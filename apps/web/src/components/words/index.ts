@@ -291,6 +291,53 @@ export function phraseCoinStep(now: number, after: number): string {
 	return `${formatCount(now)} ${now === 1 ? "coin" : "coins"} now, ${formatCount(after)} after`;
 }
 
+/**
+ * A pen's line under its name (#1056): "Laying · next in 1 min 20 s" while a product is on its way
+ * (`nextMs`), else "Eggs ready to collect" while products wait, else "No eggs on the way".
+ */
+export function phrasePenLine(pen: string, nextMs: number | null, waiting: number): string {
+	const product = findPenProduct(pen);
+	if (nextMs !== null) {
+		return `${capitalise(findPenWords(pen).doing)} · next in ${formatTimeLeft(nextMs)}`;
+	}
+
+	return waiting > 0
+		? `${capitalise(nameGood(product, 2))} ready to collect`
+		: `No ${nameGood(product, 2)} on the way`;
+}
+
+/**
+ * An animal on the map, for assistive tech (#1056): "Chicken 2: hungry. Tap to feed, or drag across
+ * the chickens to feed each", "…: hungry, no chicken feed left: go to the feed mill", or "Chicken 2:
+ * laying, 2 min left" (`readyMs`).
+ */
+export function phraseAnimal(
+	pen: string,
+	slot: number,
+	readyMs: number | "feed" | "short",
+): string {
+	const name = `${capitalise(nameAnimal(pen, 1))} ${String(slot + 1)}`;
+	const feed = nameGood(findPenFeed(pen), 2);
+	if (readyMs === "short") return `${name}: hungry, no ${feed} left: go to the feed mill`;
+
+	return readyMs === "feed"
+		? `${name}: hungry. Tap to feed, or drag across the ${nameAnimal(pen, 2)} to feed each`
+		: `${name}: ${findPenWords(pen).doing}, ${formatTimeLeft(readyMs)} left`;
+}
+
+/**
+ * The feed bubble over the trough, for assistive tech (#1056): "Feed the chickens: 4 chicken feed
+ * in the barn. Tap to feed, or drag it across the chickens.", or, with none (`null`), "No chicken
+ * feed left: go to the feed mill."
+ */
+export function phraseFeedCue(pen: string, inBarn: number | null): string {
+	const feed = nameGood(findPenFeed(pen), 2);
+	if (inBarn === null) return `No ${feed} left: go to the feed mill.`;
+
+	const animals = nameAnimal(pen, 2);
+	return `Feed the ${animals}: ${formatCount(inBarn)} ${feed} in the barn. Tap to feed, or drag it across the ${animals}.`;
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);
@@ -338,6 +385,12 @@ const animalNames = {
 	cowPen: { one: "cow", other: "cows" },
 } as const satisfies Record<string, { readonly one: string; readonly other: string }>;
 
+/** What the current content's pens' animals do while they produce (#1056), by pen id. */
+const penWords = {
+	chickenPen: { doing: "laying" },
+	cowPen: { doing: "making milk" },
+} as const satisfies Record<string, { readonly doing: string }>;
+
 const addOnNames = {
 	loop: "Loop",
 	collector: "Auto Collect",
@@ -374,6 +427,19 @@ function findSource(good: string): string | null {
 			Object.values(facility.recipes).some((recipe: Recipe) => recipe.output.good === good),
 		) ?? currentContent.pens.find((pen) => pen.product === good);
 	return maker === undefined ? null : `the ${nameFacilityOrPen(maker.id).toLowerCase()}`;
+}
+
+function findPenWords(pen: string): { readonly doing: string } {
+	const words: Readonly<Record<string, { readonly doing: string }>> = penWords;
+	return words[pen] ?? { doing: "producing" };
+}
+
+function findPenProduct(pen: string): string {
+	return currentContent.pens.find((each) => each.id === pen)?.product ?? "goods";
+}
+
+function findPenFeed(pen: string): string {
+	return currentContent.pens.find((each) => each.id === pen)?.feed ?? "feed";
 }
 
 function formatCount(count: number): string {
