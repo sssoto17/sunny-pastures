@@ -1,5 +1,5 @@
 import { act, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OrderSlot } from "@sunny-pastures/sim";
 
@@ -78,5 +78,37 @@ describe("the order stall's bell (#1275)", () => {
 		expect(bell.getAttribute("data-motion")).toBe("pop");
 		await waitPastPop();
 		expect(screen.queryByRole("button", { name: bellName })).toBeNull();
+	});
+
+	it("hands focus to the stall when the board closes after the last ready order went", async () => {
+		const user = await renderLoadedFarm(harness, start, withReady(1));
+		screen.getByRole("button", { name: bellName }).focus();
+		await user.keyboard("{Enter}");
+
+		act(() => {
+			harness.store.getState().act({ type: "deliver", slot: 0 });
+		});
+		await waitPastPop();
+		await user.keyboard("{Escape}");
+		await waitPastPop();
+		// React Aria hands focus back on an animation frame, which the harness fakes.
+		act(() => {
+			vi.advanceTimersByTime(100);
+		});
+
+		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Order stall/ }));
+	});
+
+	it("hands focus to the stall when the focused bell pops away", async () => {
+		await renderLoadedFarm(harness, start, withReady(1));
+		screen.getByRole("button", { name: bellName }).focus();
+
+		act(() => {
+			harness.store.getState().act({ type: "deliver", slot: 0 });
+		});
+		await waitPastPop();
+
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Order stall/ }));
 	});
 });
