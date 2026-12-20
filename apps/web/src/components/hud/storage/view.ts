@@ -3,6 +3,7 @@ import {
 	currentContent,
 	findNextStorageUpgrade,
 	type FarmState,
+	type OrderSlot,
 	type Recipe,
 	type StoreId,
 } from "@sunny-pastures/sim";
@@ -11,8 +12,15 @@ import { checkAction } from "@/client/sim";
 import { findGoodStore, type FarmStorage } from "@/client/store";
 import { findUnlockLevel } from "@/client/unlocks";
 import {
+	capitalise,
 	listGoods,
+	nameAnimal,
+	nameGood,
 	nameStore,
+	phraseFed,
+	phraseGoodOrigin,
+	phraseOrderAsk,
+	phraseStoreContents,
 	phraseUpgrade,
 	phraseUpgradeRefusal,
 	upgradeWords,
@@ -68,6 +76,28 @@ export interface GridGood {
 	readonly count: number;
 	readonly store: StoreId;
 	readonly label: string;
+}
+
+export interface GoodDetails {
+	readonly id: string;
+	readonly name: string;
+	readonly count: number;
+	/** "From the chicken pen, kept in the barn". */
+	readonly origin: string;
+	/** "The chickens", for a feed; null for any other good. */
+	readonly feeds: string | null;
+	/** The goods it goes into, unlocked at the farm's Level. */
+	readonly makes: readonly { readonly id: string; readonly name: string }[];
+	readonly orders: { readonly tone: "ok" | "short" | "none"; readonly words: string };
+}
+
+export interface StoreDetails {
+	readonly id: StoreId;
+	readonly name: string;
+	readonly value: string;
+	/** What lands in it. */
+	readonly contents: string;
+	readonly offer: UpgradeOffer;
 }
 
 /** The store's next upgrade: its price and capacity from the sim, and the sim's reason (MUST-12). */
@@ -133,6 +163,56 @@ export function findFirstPick(grid: readonly GridGood[]): StoragePick {
 	return good === undefined ? { kind: "store", id: "barn" } : { kind: "good", id: good.id };
 }
 
+/** A good's details: where it comes from, what it makes or feeds, and what the orders ask. */
+export function findGoodDetails(
+	good: string,
+	storage: FarmStorage,
+	level: number,
+	board: readonly OrderSlot[],
+): GoodDetails {
+	const store = findGoodStore(good);
+	const count = storage[store].goods[good] ?? 0;
+	const asked = board.reduce(
+		(sum, slot) =>
+			slot.status === "open"
+				? sum + slot.order.goods.reduce((n, each) => n + (each.good === good ? each.amount : 0), 0)
+				: sum,
+		0,
+	);
+	const isOrdered = currentContent.orderGoods.some((each) => each.good === good);
+	const animals = currentContent.pens
+		.filter((pen) => pen.feed === good && isUnlocked(findPenLevel(pen.id), level))
+		.map((pen) => nameAnimal(pen.id, 2));
+	return {
+		id: good,
+		name: capitalise(nameGood(good, 2)),
+		count,
+		origin: phraseGoodOrigin(good, store),
+		feeds: animals.length === 0 ? null : phraseFed(animals),
+		makes: listMade(good, level),
+		orders: {
+			tone: findAskTone(asked, count),
+			words: phraseOrderAsk(asked, count, isOrdered),
+		},
+	};
+}
+
+/** A store's details: its fill, what lands there and its upgrade. */
+export function findStoreDetails(
+	store: StoreId,
+	storage: FarmStorage,
+	offer: UpgradeOffer,
+): StoreDetails {
+	const { used, capacity } = storage[store];
+	return {
+		id: store,
+		name: nameStore(store),
+		value: `${String(used)} / ${String(capacity)}`,
+		contents: phraseStoreContents(store),
+		offer,
+	};
+}
+
 /** Every recipe in content, with the facility that makes it, in content order. */
 const recipes: readonly { readonly facility: string; readonly recipe: Recipe }[] =
 	currentContent.facilities.flatMap((facility) =>
@@ -146,11 +226,28 @@ const contentGoods: readonly string[] = [
 	...currentContent.pens.map((pen) => pen.product),
 ];
 
+function findAskTone(asked: number, has: number): GoodDetails["orders"]["tone"] {
+	if (asked === 0) return "none";
+
+	return asked > has ? "short" : "ok";
+}
+
 function findMark(offer: UpgradeOffer, isFull: boolean): UpgradeMarkState {
 	if (offer.kind === "max") return "done";
 	if (offer.reason !== null) return "faded";
 
 	return isFull ? "hot" : "quiet";
+}
+
+/** The goods `good` goes into, by their recipes, once the farm's Level makes them. */
+function listMade(good: string, level: number): GoodDetails["makes"] {
+	const made = recipes.flatMap(({ facility, recipe }) =>
+		recipe.inputs.some((input) => input.good === good) &&
+		isUnlocked(findRecipeLevel(facility, recipe.tier), level)
+			? [recipe.output.good]
+			: [],
+	);
+	return [...new Set(made)].map((id) => ({ id, name: capitalise(nameGood(id, 2)) }));
 }
 
 /** The first Level at which the farm can make `good`, by any of its sources; null if none. */
@@ -178,4 +275,8 @@ function findRecipeLevel(facility: string, tier: number): number | null {
 
 function findPenLevel(pen: string): number | null {
 	return findUnlockLevel((row) => row.pens.includes(pen));
+}
+
+function isUnlocked(unlockLevel: number | null, level: number): boolean {
+	return unlockLevel !== null && unlockLevel <= level;
 }
