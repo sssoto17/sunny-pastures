@@ -333,62 +333,12 @@ describe("Hud", () => {
 		expect(screen.queryByRole("meter", { name: "Barn" })).toBeNull();
 	});
 
-	it("opens the storage dialog on the barn, with its goods and how full it is", async () => {
+	it("shows how full the barn is on its card's meter", async () => {
 		const { dialog } = await openStorage({ silo: { wheat: 12 }, barn: { egg: 3, chickenFeed: 4 } });
 
-		const barn = within(dialog).getByRole("list", { name: "Barn" });
-		expect(
-			within(barn)
-				.getAllByRole("listitem")
-				.map((item) => item.textContent),
-		).toEqual(["Chicken feed: 4", "Eggs: 3"]);
 		const meter = within(dialog).getByRole("meter", { name: "Barn" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("7 / 50");
 		expect(meter.getAttribute("aria-valuenow")).toBe("7");
-	});
-
-	it("opens on the silo when only it holds goods, and says when a store is empty (#1052)", async () => {
-		const { dialog } = await openStorage({ silo: { wheat: 50 }, barn: {} });
-
-		const silo = within(dialog).getByRole("list", { name: "Silo" });
-		expect(within(silo).getByRole("listitem").textContent).toBe("Wheat: 50");
-		const meter = within(dialog).getByRole("meter", { name: "Silo" });
-		expect(meter.getAttribute("aria-valuetext")).toBe("50 / 50");
-		// The full store warns in brick, on a linen track over the oatmeal well (#1264).
-		expect(meter.querySelector("[data-meter-fill]")?.classList.contains("bg-danger")).toBe(true);
-		expect(meter.querySelector("[data-meter-track]")?.classList.contains("bg-card")).toBe(true);
-		const barn = within(dialog).getByRole("list", { name: "Barn" });
-		expect(within(barn).getByRole("listitem").textContent).toBe("Empty");
-	});
-
-	it("names corn in the silo and cow feed in the barn (#857)", async () => {
-		const user = userEvent.setup();
-		const store = await loadStore();
-		renderWithStore(<Hud />, store);
-		await changeFarm(store, { silo: { corn: 2, wheat: 1 }, barn: { cowFeed: 4, chickenFeed: 1 } });
-
-		await user.click(screen.getByRole("button", { name: "Storage" }));
-		const dialog = screen.getByRole("dialog", { name: "Storage" });
-		const readItems = (label: string) =>
-			within(within(dialog).getByRole("list", { name: label }))
-				.getAllByRole("listitem")
-				.map((item) => item.textContent);
-
-		// Each store's goods in a list of their own: the barn first, then the silo.
-		expect(readItems("Barn")).toEqual(["Chicken feed: 1", "Cow feed: 4"]);
-		expect(readItems("Silo")).toEqual(["Wheat: 1", "Corn: 2"]);
-	});
-
-	it("names a good the HUD has no name for by its id", async () => {
-		const user = userEvent.setup();
-		const store = await loadStore();
-		renderWithStore(<Hud />, store);
-		await changeFarm(store, { barn: { jam: 2 } });
-
-		await user.click(screen.getByRole("button", { name: "Storage" }));
-
-		const barn = screen.getByRole("list", { name: "Barn" });
-		expect(within(barn).getByRole("listitem").textContent).toBe("jam: 2");
 	});
 
 	it("shows a refusal as a toast and clears it, so the same refusal shows again", async () => {
@@ -496,6 +446,12 @@ describe("Storage (#1265, decided in #1146)", () => {
 		return card.querySelector("[data-state]")?.getAttribute("data-state");
 	}
 
+	function readGrid(dialog: HTMLElement) {
+		return within(within(dialog).getByRole("list", { name: "Goods" }))
+			.getAllByRole("button")
+			.map((tile) => tile.getAttribute("aria-label"));
+	}
+
 	const offerBarn = "Upgrade the barn to hold 75 for 60 coins";
 
 	it("shows both stores and every good at once, the first good held picked (no tabs)", async () => {
@@ -509,6 +465,24 @@ describe("Storage (#1265, decided in #1146)", () => {
 		expect(within(dialog).queryByRole("tab")).toBeNull();
 		expect(readCard(dialog, "Barn").getAttribute("aria-label")).toBe(`Barn, 7 of 50. ${offerBarn}`);
 		expect(readCard(dialog, "Silo").textContent).toContain("12 / 50");
+		expect(readGrid(dialog)).toEqual(["Wheat: 12", "Chicken feed: 4", "Eggs: 3"]);
+		const wheat = within(dialog).getByRole("button", { name: "Wheat: 12" });
+		expect(wheat.getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("fades a good the farm has none of, with 0 (state empty)", async () => {
+		const { dialog } = await openStorage({ xp: 0, silo: {}, barn: {} });
+
+		expect(readGrid(dialog)).toEqual(["Wheat: 0"]);
+		const wheat = within(dialog).getByRole("button", { name: "Wheat: 0" });
+		expect(wheat.getAttribute("data-faded")).toBe("");
+		expect(wheat.textContent).toBe("0");
+	});
+
+	it("names a good content has no name for by its id", async () => {
+		const { dialog } = await openStorage({ barn: { jam: 2 } });
+
+		expect(readGrid(dialog)).toContain("jam: 2");
 	});
 
 	it("picks a store card like a good, and a good after it unpicks the card (state good)", async () => {
@@ -521,6 +495,30 @@ describe("Storage (#1265, decided in #1146)", () => {
 
 		await user.click(readCard(dialog, "Barn"));
 		expect(readCard(dialog, "Barn").getAttribute("aria-pressed")).toBe("true");
+
+		await user.click(within(dialog).getByRole("button", { name: "Eggs: 9" }));
+		expect(readCard(dialog, "Barn").getAttribute("aria-pressed")).toBe("false");
+	});
+
+	it("keeps the opening pick while goods land in the open sheet (#1265 review)", async () => {
+		const user = userEvent.setup();
+		const store = await loadStore();
+		renderWithStore(<Hud />, store);
+		await changeFarm(store, { xp: 10, silo: {}, barn: { egg: 2 } });
+		await user.click(screen.getByRole("button", { name: "Storage" }));
+		const dialog = screen.getByRole("dialog", { name: "Storage" });
+		expect(
+			within(dialog).getByRole("button", { name: "Eggs: 2" }).getAttribute("aria-pressed"),
+		).toBe("true");
+
+		await changeFarm(store, { silo: { wheat: 4 }, barn: { egg: 2 } });
+
+		expect(
+			within(dialog).getByRole("button", { name: "Eggs: 2" }).getAttribute("aria-pressed"),
+		).toBe("true");
+		expect(
+			within(dialog).getByRole("button", { name: "Wheat: 4" }).getAttribute("aria-pressed"),
+		).toBe("false");
 	});
 
 	it("turns the ↑ barn red only when the store is full and its upgrade can be bought now (store-full)", async () => {
