@@ -1,6 +1,6 @@
 import { currentContent, type OrderSlot } from "@sunny-pastures/sim";
 
-import { listNeeds, type FarmStorage } from "@/client/store";
+import { isOrderReady, listNeeds, type FarmStorage } from "@/client/store";
 import { capitalise, nameGood, phraseMissing } from "@/components/words";
 
 // The board's derived values (#1217, decided in #1147): each slot as a slip, each good as met or
@@ -49,8 +49,9 @@ export function listSlips(
 				? slot.order.goods.map((good) => ({ ...good, have: 0 }))
 				: listNeeds(slot.order, storage);
 		const goods = needs.map(({ good, amount, have }) => describeGood(good, have, amount));
-		// The sim refuses a delivery only when a good is short (MUST-04.4).
-		const isReady = goods.every((each) => each.isMet);
+		// The sim refuses a delivery only when a good is short (MUST-04.4); the stall's bell reads the
+		// same check (#1275).
+		const isReady = storage !== null && isOrderReady(slot.order, storage);
 		const number = String(index + 1);
 		return {
 			kind: "order",

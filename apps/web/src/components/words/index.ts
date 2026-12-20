@@ -191,6 +191,11 @@ export function phraseReadyOrders(count: number): string {
 	return count > 0 ? `${formatCount(count)} ready to deliver` : "None ready yet";
 }
 
+/** The order stall's bell: what a tap opens and how many orders wait there (#1275). */
+export function phraseStallBell(count: number): string {
+	return `Orders: ${formatCount(count)} ${count === 1 ? "order" : "orders"} ready to deliver`;
+}
+
 /**
  * When an order comes, `ms` from now: the board's summary ("Next order in 34 s") when every slot
  * waits, a waiting slot ("New order in 48 s") and a discard's question ("New one in 4 min.").
