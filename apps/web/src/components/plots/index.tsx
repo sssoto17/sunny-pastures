@@ -7,7 +7,7 @@ import { useFarm } from "@/client/store/context";
 import { Popover, RisingGoods } from "@/components/ui";
 
 import { FieldProvider, useField, type HarvestFlight } from "./field";
-import { GrowingStatus, TimePill } from "./growing";
+import { GrowingPopover, TimePill } from "./growing";
 import { CropStrip } from "./strip";
 import { isRipe, startSweep, stopAtField } from "./sweep";
 
@@ -44,7 +44,10 @@ export function PlotField({ onHarvest, children }: PlotFieldProps) {
 
 interface PlotLotProps {
 	readonly index: number;
-	/** The lot's label ("Plot 1"), which names the popover ("Plant on plot 1" for the strip). */
+	/**
+	 * The lot's label ("Plot 1"), which names the popover: "Plant on plot 1" for the strip, "Wheat on
+	 * plot 1" for a growing plot.
+	 */
 	readonly label: string;
 	/** The lot's `SpriteButton`. */
 	readonly trigger: ReactElement;
@@ -123,9 +126,7 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 			)}
 			{status === "growing" && (
 				<>
-					<Popover trigger={trigger} title={label} placement="top">
-						<GrowingStatus index={index} />
-					</Popover>
+					<GrowingPopover index={index} label={label} trigger={trigger} />
 					<TimePill index={index} />
 				</>
 			)}
