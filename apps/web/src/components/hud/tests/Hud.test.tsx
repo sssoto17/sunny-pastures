@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +7,8 @@ import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
-import { renderWithStore } from "@/client/store/tests/held";
+import { createFakeApi } from "@/client/store/tests/fakeApi";
+import { holdFarm, renderWithStore } from "@/client/store/tests/held";
 import { LayoutProvider, useHudInset } from "@/components/layout";
 import { GoodPicture, ToastRegion } from "@/components/ui";
 import { listGoods, phraseRefusal } from "@/components/words";
@@ -429,6 +430,22 @@ describe("listGoods", () => {
 });
 
 describe("Storage (#1265, decided in #1146)", () => {
+	/** Opens Storage on a farm changed by `change`, its actions held unanswered, as a slow network. */
+	async function openHeld(change: Partial<FarmState>) {
+		const user = userEvent.setup();
+		const fake = createFakeApi();
+		const store = createFarmStore({ api: fake.api });
+		holdFarm(store, { ...newFarm, ...change });
+		renderWithStore(<Hud />, store);
+		await user.click(screen.getByRole("button", { name: "Storage" }));
+		return {
+			user,
+			store,
+			sends: fake.sends,
+			dialog: screen.getByRole("dialog", { name: "Storage" }),
+		};
+	}
+
 	function readCard(dialog: HTMLElement, store: "Barn" | "Silo") {
 		const stores = within(dialog).getByRole("list", { name: "Stores" });
 		return within(stores).getByRole("button", { name: new RegExp(`^${store}, `) });
@@ -553,6 +570,32 @@ describe("Storage (#1265, decided in #1146)", () => {
 		expect(readMark(readCard(dialog, "Silo"))).toBe("faded");
 	});
 
+	it("offers the store's upgrade with its price and the capacity it reaches (state store)", async () => {
+		const { user, dialog } = await openStorage({ xp: 10, coins: 60 });
+
+		await user.click(readCard(dialog, "Barn"));
+
+		const upgrade = within(dialog).getByRole("button", { name: offerBarn });
+		expect(upgrade.hasAttribute("disabled")).toBe(false);
+		expect(within(dialog).getByText("Holds 50 now, 75 after")).toBeTruthy();
+		expect(within(dialog).getByText("50 → 75").className).toContain("whitespace-nowrap");
+	});
+
+	it("can't buy a locked or short upgrade, and says why in words (states locked and short)", async () => {
+		const locked = await openStorage({ xp: 0, coins: 500 });
+		await locked.user.click(readCard(locked.dialog, "Barn"));
+
+		const name = `${offerBarn}: Reach Level 2 to unlock`;
+		expect(within(locked.dialog).getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
+		expect(within(locked.dialog).getByText("Reach Level 2 to unlock")).toBeTruthy();
+		expect(readMark(readCard(locked.dialog, "Barn"))).toBe("faded");
+		cleanup();
+
+		const short = await openStorage({ xp: 10, coins: 0 });
+		await short.user.click(readCard(short.dialog, "Barn"));
+		expect(within(short.dialog).getByText("Needs 60 more coins.")).toBeTruthy();
+	});
+
 	it("shows a tick and no button once the store is fully upgraded (state max)", async () => {
 		const { user, dialog } = await openStorage({ xp: 100, coins: 500, barnCapacity: 100 });
 
@@ -561,39 +604,53 @@ describe("Storage (#1265, decided in #1146)", () => {
 		expect(within(dialog).getByText("Fully upgraded: it holds as much as it can.")).toBeTruthy();
 		expect(within(dialog).queryByRole("button", { name: /^Upgrade/ })).toBeNull();
 	});
-});
 
-describe("Storage's upgrades (MUST-06.4; #866)", () => {
-	/** Whether the store's upgrade button named `name` is off. */
-	function isOff(dialog: HTMLElement, name: string): boolean {
-		return within(dialog).getByRole("button", { name }).hasAttribute("disabled");
-	}
+	it("asks in place; Cancel and then Escape keep the store, and Escape only then closes (state confirm)", async () => {
+		const { user, store, dialog } = await openHeld({ xp: 10, coins: 240 });
+		await user.click(readCard(dialog, "Barn"));
 
-	it("offers the barn's next step with its price, and the sim's reason while it is locked", async () => {
-		const { dialog } = await openStorage({ xp: 0, coins: 500 });
+		await user.click(within(dialog).getByRole("button", { name: offerBarn }));
+		const question = within(dialog).getByRole("group", { name: `${offerBarn}?` });
+		expect(question.textContent).toContain("Upgrade the barn to hold 75 for");
+		expect(within(question).getByText("Holds 50 now, 75 after")).toBeTruthy();
+		expect(within(question).getByText("240 coins now, 180 after")).toBeTruthy();
+		expect(document.activeElement?.textContent).toBe("Upgrade");
 
-		expect(isOff(dialog, "Larger barn, 60 coins")).toBe(true);
-		expect(within(dialog).getByText("Unlocks at Level 2.")).toBeTruthy();
+		await user.click(within(question).getByRole("button", { name: "Cancel" }));
+		expect(within(dialog).queryByRole("group")).toBeNull();
+		expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: offerBarn }));
+
+		await user.click(within(dialog).getByRole("button", { name: offerBarn }));
+		await user.keyboard("{Escape}");
+		expect(within(dialog).queryByRole("group")).toBeNull();
+		expect(screen.getByRole("dialog", { name: "Storage" })).toBeTruthy();
+		expect(store.getState().predicted?.barnCapacity).toBeUndefined();
+
+		await user.keyboard("{Escape}");
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog", { name: "Storage" })).toBeNull();
+		});
 	});
 
-	it("offers the step once its Level is reached and the farm has the coins", async () => {
-		const { dialog } = await openStorage({ xp: 10, coins: 60 });
+	it("upgrades once through the sim's command on a double tap, and the meter shows the new capacity", async () => {
+		const { user, store, sends, dialog } = await openHeld({
+			xp: 60,
+			coins: 500,
+			barn: { egg: 50 },
+		});
+		await user.click(readCard(dialog, "Barn"));
+		await user.click(within(dialog).getByRole("button", { name: offerBarn }));
 
-		expect(isOff(dialog, "Larger barn, 60 coins")).toBe(false);
-	});
+		await user.dblClick(within(dialog).getByRole("button", { name: "Upgrade" }));
 
-	it("shows the bought capacity and the next step's price", async () => {
-		const { dialog } = await openStorage({ xp: 10, coins: 0, barnCapacity: 75 });
-
-		expect(within(dialog).getByText("0 / 75")).toBeTruthy();
-		expect(isOff(dialog, "Larger barn, 150 coins")).toBe(true);
-		expect(within(dialog).getByText(phraseRefusal({ kind: "locked", level: 4 }))).toBeTruthy();
-	});
-
-	it("offers no price at the last step", async () => {
-		const { dialog } = await openStorage({ xp: 100, coins: 500, barnCapacity: 100 });
-
-		expect(isOff(dialog, "Larger barn")).toBe(true);
-		expect(within(dialog).getByText("No more to buy.")).toBeTruthy();
+		expect(sends).toHaveLength(1);
+		expect(store.getState().predicted).toMatchObject({ coins: 440, barnCapacity: 75 });
+		expect(readCard(dialog, "Barn").getAttribute("aria-label")).toBe(
+			"Barn, 50 of 75. Upgrade the barn to hold 100 for 150 coins",
+		);
+		expect(within(readCard(dialog, "Barn")).getByRole("meter").getAttribute("aria-valuemax")).toBe(
+			"75",
+		);
+		expect(document.activeElement).toBe(readCard(dialog, "Barn"));
 	});
 });

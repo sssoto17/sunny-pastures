@@ -1,27 +1,24 @@
-import { useMemo, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { flushSync } from "react-dom";
 
-import {
-	currentContent,
-	findNextStorageUpgrade,
-	type Action,
-	type StoreId,
-} from "@sunny-pastures/sim";
+import type { StoreId } from "@sunny-pastures/sim";
 
-import { checkAction } from "@/client/sim";
 import { Sprite } from "@/client/sprites";
-import { selectCoins, selectLevel, selectOrders, selectStorage } from "@/client/store";
-import { useFarm, useFarmPlay, useProvidedFarm } from "@/client/store/context";
 import {
-	Button,
-	Coin,
-	Reason,
+	selectCoins,
+	selectIsReconnecting,
+	selectLevel,
+	selectOrders,
+	selectStorage,
+} from "@/client/store";
+import { useFarm, useProvidedFarm } from "@/client/store/context";
+import {
 	RisingGoods,
 	SheetDialog,
 	TileButton,
 	useOpenState,
 	type OpenState,
 } from "@/components/ui";
-import { phraseRefusal } from "@/components/words";
 
 import { StoreCards } from "./cards";
 import { GoodDetailsPanel, StoreDetailsPanel } from "./details";
@@ -142,76 +139,85 @@ function useSheetView() {
 	return { storage, level, coins: coins ?? 0, board, offers, grid, cards };
 }
 
-/** The sheet's content once the farm is there: the pick and what it shows. */
+/** The sheet's content once the farm is there: the pick, the question, and what they show. */
 function SheetBody({ view }: { readonly view: SheetView }) {
-	const { storage, level, board, offers, grid, cards } = view;
+	const { storage, level, coins, board, offers, grid, cards } = view;
+	const isReconnecting = useFarm(selectIsReconnecting);
+	const act = useFarm((s) => s.act);
 	// The first good the farm holds, picked once as the sheet opens, so goods landing while it is
 	// open don't move the details (#1265 review).
 	const [pick, setPick] = useState<StoragePick>(() => findFirstPick(grid));
+	// The store whose upgrade waits for the player's answer.
+	const [asking, setAsking] = useState<StoreId | null>(null);
+	const cardsRef = useRef<HTMLUListElement>(null);
+	const detailsRef = useRef<HTMLDivElement>(null);
+
+	// Runs `change` and draws it at once, then focuses what `focus` finds in the drawn sheet.
+	const changeAndFocus = (change: () => void, focus: () => Element | null | undefined) => {
+		flushSync(change);
+		const target = focus();
+		if (target instanceof HTMLElement) target.focus();
+	};
+	const firstButton = () => detailsRef.current?.querySelector("button");
 	const handlePick = (next: StoragePick) => {
+		setAsking(null);
 		setPick(next);
+	};
+	const handleAsk = (store: StoreId) => {
+		// The question's last button is its Upgrade, after Cancel.
+		changeAndFocus(
+			() => {
+				setAsking(store);
+			},
+			() => detailsRef.current?.querySelector("[role=group] button:last-of-type"),
+		);
+	};
+	const handleCancel = () => {
+		changeAndFocus(() => {
+			setAsking(null);
+		}, firstButton);
+	};
+	// The question goes as the upgrade is sent, so a second tap finds no Upgrade to press.
+	const handleConfirm = (store: StoreId) => {
+		changeAndFocus(
+			() => {
+				setAsking(null);
+				act({ type: "upgradeStorage", store });
+			},
+			() => cardsRef.current?.querySelector("[aria-pressed=true]"),
+		);
+	};
+	// Escape answers the question first, as Cancel, and only then closes the sheet (#1146).
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || asking === null) return;
+
+		event.stopPropagation();
+		handleCancel();
 	};
 
 	return (
-		<div className="@container grid gap-3">
-			<StoreCards cards={cards} pick={pick} onPick={handlePick} />
-			{/* Each store's upgrade (#866) stays under its card until the store's details hold it. */}
-			<div className="grid grid-cols-2 gap-2 @xl:gap-6">
-				{cards.map((card) => (
-					<StoreUpgrade key={card.id} id={card.id} label={card.name} />
-				))}
-			</div>
+		<div className="@container grid gap-3" onKeyDown={handleKeyDown}>
+			<StoreCards ref={cardsRef} cards={cards} pick={pick} onPick={handlePick} />
 			<div className="grid items-start gap-3 @xl:grid-cols-5">
 				<div className="@xl:col-span-3">
 					<GoodsGrid goods={grid} pick={pick} onPick={handlePick} />
 				</div>
-				<div className="@xl:col-span-2">
+				<div ref={detailsRef} className="@xl:col-span-2">
 					{pick.kind === "good" ? (
 						<GoodDetailsPanel details={findGoodDetails(pick.id, storage, level, board)} />
 					) : (
-						<StoreDetailsPanel details={findStoreDetails(pick.id, storage, offers[pick.id])} />
+						<StoreDetailsPanel
+							details={findStoreDetails(pick.id, storage, offers[pick.id])}
+							coins={coins}
+							isAsking={asking === pick.id}
+							isReconnecting={isReconnecting}
+							onAsk={handleAsk}
+							onCancel={handleCancel}
+							onConfirm={handleConfirm}
+						/>
 					)}
 				</div>
 			</div>
-		</div>
-	);
-}
-
-interface StoreUpgradeProps {
-	readonly id: StoreId;
-	readonly label: string;
-}
-
-/**
- * The store's next upgrade step, a secondary button with its price (MUST-06.4; #866). As in the pen
- * popover, whether it is off is a dry run of the same action on the shared sim, so the reason is
- * the sim's (MUST-12), and the price is the sim's `findNextStorageUpgrade`, the lookup it charges by.
- */
-function StoreUpgrade({ id, label }: StoreUpgradeProps) {
-	const { farm, isReconnecting, act } = useFarmPlay();
-	if (farm === null) return null;
-
-	const action: Action = { type: "upgradeStorage", store: id };
-	const tried = checkAction(farm, action);
-	const next = findNextStorageUpgrade(farm, id, currentContent[id]);
-	const offer = `Larger ${label.toLowerCase()}`;
-
-	function handleUpgrade() {
-		act(action);
-	}
-
-	return (
-		<div className="grid w-full gap-2 max-sm:col-span-2">
-			<Button variant="secondary" isDisabled={!tried.ok || isReconnecting} onPress={handleUpgrade}>
-				{next === null ? (
-					offer
-				) : (
-					<>
-						{offer}, <Coin size="sm" /> {String(next.price)} coins
-					</>
-				)}
-			</Button>
-			{!tried.ok && <Reason>{phraseRefusal(tried.refusal)}</Reason>}
 		</div>
 	);
 }
