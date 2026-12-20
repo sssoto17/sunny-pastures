@@ -771,6 +771,21 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   says a press harvests it (#1178, as the prototype in #1070). A building or pen with finished goods
   shows a GoodsToken above its art (#1054, #1133). "Barn full!" rises to the right of the building,
   or to the left where the right has no room.
+- **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
+  in it as MapAnimals; each hungry one is pale and thinks of its feed, and the feed bubble (a
+  ThoughtBubble) waits over the trough with the barn's count. A tap on the bubble or a hungry animal
+  feeds one, which the feed flies to; a drag from either across the animals feeds each one it
+  passes, and holding it over the pen feeds one at once and then one every 450 ms until every animal
+  has eaten or the sim refuses. Running out mid-drag says the sim's reason once, rising at the
+  pointer. Short of feed, the bubble and the thoughts show the feed mill, and a tap goes there. The
+  pen's badge is its product on the way in a RingBadge, and a desktop hover grows the head of a
+  HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its parts, its
+  badge or a fed animal opens its panel in the facility panel's dock: the pen in small and its
+  product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of
+  feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel
+  as its Chain stop does, while the map glides the mill clear of the dock (400 ms, `ease-in-out`,
+  none under reduced motion). On a phone the pen's own panel glides the pen to the top middle, over
+  the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

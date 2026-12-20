@@ -73,6 +73,9 @@ export type { Lot } from "./lots";
  * producing the next `View`.
  * Rejected: a canvas, which would need its own hit-testing and accessibility tree.
  */
+/** A lot to glide to, as `FarmMap`'s `glideTo` takes it. */
+export type GlideTo = Pick<Lot, "kind" | "index"> & { readonly isPhoneOnly?: boolean };
+
 export interface FarmMapProps {
 	/**
 	 * Wraps a lot's `Button`, so a screen can open its own UI from it (a plot's popover, #601);
@@ -95,9 +98,10 @@ export interface FarmMapProps {
 	readonly onCollect?: (flight: GoodsFlight) => void;
 	/**
 	 * A lot the map glides to bring clear of the docked panel (#1263): set, it glides there; back
-	 * to null, it glides back to where it was.
+	 * to null, it glides back to where it was. `isPhoneOnly` glides only on a phone, where the
+	 * panel's sheet covers the lower map: a pen's panel brings its pen to the top middle.
 	 */
-	readonly glideTo?: Pick<Lot, "kind" | "index"> | null;
+	readonly glideTo?: GlideTo | null;
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
@@ -348,7 +352,7 @@ const phoneQuery =
  * effect, since the glide reads the container's size on screen and the device's pointer.
  */
 function useGlide(
-	lot: Pick<Lot, "kind" | "index"> | null,
+	lot: GlideTo | null,
 	container: RefObject<HTMLDivElement | null>,
 	setView: (update: (view: View) => View, isFree: boolean) => void,
 ): boolean {
@@ -356,13 +360,15 @@ function useGlide(
 	const before = useRef<View | null>(null);
 	const kind = lot?.kind ?? null;
 	const index = lot?.index ?? null;
+	const isPhoneOnly = lot?.isPhoneOnly ?? false;
 	useEffect(() => {
-		const found = lots.find((each) => each.kind === kind && each.index === index) ?? null;
+		const isPhone =
+			typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches;
+		const wanted = isPhoneOnly && !isPhone ? null : { kind, index };
+		const found = lots.find((each) => each.kind === wanted?.kind && each.index === index) ?? null;
 		const back = before.current;
 		if (found === null && back === null) return;
 
-		const isPhone =
-			typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches;
 		const target = findGlideTarget(readSize(container.current), isPhone);
 		setIsGliding(true);
 		setView((view) => {
@@ -378,7 +384,7 @@ function useGlide(
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [kind, index, container, setView]);
+	}, [kind, index, isPhoneOnly, container, setView]);
 	return isGliding;
 }
 
