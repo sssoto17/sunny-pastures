@@ -8,6 +8,7 @@ import { usePublishHudInset, type HudInset } from "@/components/layout";
 import type { OpenState } from "@/components/ui";
 
 import { CoinMeter, PlayerPanel } from "./meters";
+import { useIsPhone } from "./phone";
 import { useRefusalToasts } from "./refusals";
 import { SaveNote } from "./saveNote";
 import { StorageButton, type Landed } from "./storage";
@@ -19,8 +20,9 @@ export type { Landed } from "./storage";
  * storage, each read from the store through its selector so the clock tick redraws only what
  * changed. It also shows each refusal as a toast. It is the player's own board over the map
  * (#612), in pieces at the screen's corners (#1177): the player's top left, the coins top right,
- * and the ⓘ for the save note, the order board and Storage buttons in the bottom corner (#911). Its z-index is under the
- * dialogs' scrim (z-50), so a dialog covers it.
+ * and the order board and Storage buttons in the bottom corner (#911). The ⓘ for the save note
+ * stands right of the player on a desktop and tops the corner's rail on a phone (#1230). Its
+ * z-index is under the dialogs' scrim (z-50), so a dialog covers it.
  */
 export interface HudProps {
 	/** More buttons left of "Storage": the game puts the order board's here (#606). */
@@ -35,11 +37,12 @@ export interface HudProps {
 	readonly landed?: Landed;
 }
 
-export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudProps) {
+export function Hud({ notice, ...corner }: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const storage = useFarm(selectStorage);
 	const name = useFarm((s) => s.name);
+	const isPhone = useIsPhone();
 	useRefusalToasts();
 	const publish = usePublishHudInset();
 	const publishInset = useCallback(
@@ -61,27 +64,45 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 					{/* A notice, under the player's own pieces; empty:hidden drops it while there is nothing. */}
 					<div className="pointer-events-auto empty:hidden">{notice}</div>
 				</div>
+				{!isPhone && (
+					// mr-auto: the coins keep the row's right end.
+					<div className="pointer-events-auto relative mr-auto flex h-15 shrink-0 items-center">
+						<SaveNote placement="below" />
+					</div>
+				)}
 				<div className="pointer-events-auto flex h-15 shrink-0 items-center">
 					<CoinMeter coins={coins} />
 				</div>
 			</div>
-			<div className={cornerClass}>
-				<SaveNote />
-				{actions}
-				<StorageButton
-					storage={storage}
-					{...(storageOpen ? { open: storageOpen } : {})}
-					{...(storageRef === undefined ? {} : { tileRef: storageRef })}
-					{...(landed === undefined ? {} : { landed })}
-				/>
-			</div>
+			<Corner isPhone={isPhone} storage={storage} {...corner} />
 		</section>
 	);
 }
 
+interface CornerProps extends Omit<HudProps, "notice"> {
+	readonly isPhone: boolean;
+	readonly storage: NonNullable<ReturnType<typeof selectStorage>>;
+}
+
+/** The bottom corner: the ⓘ on top of the rail on a phone, the order board and Storage. */
+function Corner({ isPhone, actions, storage, storageOpen, storageRef, landed }: CornerProps) {
+	return (
+		<div className={cornerClass}>
+			{isPhone && <SaveNote placement="beside" />}
+			{actions}
+			<StorageButton
+				storage={storage}
+				{...(storageOpen ? { open: storageOpen } : {})}
+				{...(storageRef === undefined ? {} : { tileRef: storageRef })}
+				{...(landed === undefined ? {} : { landed })}
+			/>
+		</div>
+	);
+}
+
 /*
- * Where the pieces stand (#1132's Resolution; #1177): the player and the coins along the top; the
- * order board and Storage in a rail in the bottom right corner on a phone (`phone`, globals.css)
+ * Where the pieces stand (#1132's Resolution; #1177): the player, the ⓘ (not on a phone, #1230) and
+ * the coins along the top; the order board and Storage in a rail in the bottom right corner on a phone (`phone`, globals.css)
  * and in a row in the bottom left corner elsewhere. The edges are 12 px on a phone and 16 px
  * elsewhere, or the notch and the home bar where those are wider. The map's box is the screen less
  * 76 px at the top and the right on a phone, and 84 px at the top and 88 px at the bottom elsewhere.

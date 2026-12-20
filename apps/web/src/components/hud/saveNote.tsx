@@ -32,12 +32,16 @@ const title = "Where your farm is saved";
  * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): the farm belongs
  * to the browser's anonymous user until email linking (MUST-20) exists, so the note names only
  * what is true now. It opens itself on the first visit, then lives behind ⓘ at every size. It
- * stands beside the HUD's bottom pieces: left of the rail, top aligned, on a phone, and over the row
- * elsewhere. Pattern: a disclosure (the button, then the note it shows, next in the tab order);
+ * opens `below` the ⓘ right of the player panel on a desktop, and `beside` the rail on a phone:
+ * left of it, top aligned (#1230). Pattern: a disclosure (the button, then the note it shows, next in the tab order);
  * rejected: a `Popover`, which is modal, so a note that opens itself would take the first visit's
  * focus and block the farm, and which places itself by script where CSS places this by the layout.
  */
-export function SaveNote() {
+export interface SaveNoteProps {
+	readonly placement: "below" | "beside";
+}
+
+export function SaveNote({ placement }: SaveNoteProps) {
 	const [isOpen, setIsOpen] = useState(false);
 	const noteId = useId();
 	const buttonRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +89,13 @@ export function SaveNote() {
 				<Info aria-hidden size={22} />
 			</IconButton>
 			{isOpen && (
-				<div id={noteId} role="group" aria-label={title} ref={noteRef} className={noteClass}>
+				<div
+					id={noteId}
+					role="group"
+					aria-label={title}
+					ref={noteRef}
+					className={noteClass[placement]}
+				>
 					<div className="-mt-2 -mr-2 flex items-start justify-between gap-3">
 						<h3 className="pt-2.5 text-lg">{title}</h3>
 						<IconButton label={`Close ${title}`} onPress={handleClose}>
@@ -102,9 +112,14 @@ export function SaveNote() {
 	);
 }
 
+const noteBase =
+	"absolute grid max-w-[calc(100vw-1.5rem)] gap-1.5 rounded-xl border border-transparent bg-card p-4 text-ink shadow-float forced-colors:border-[CanvasText]";
+
 /*
- * 16 px over the bottom row, at its left, 18 rem wide; on a phone, 8 px left of the rail with its
- * top on the rail's, 260 px wide upright and 18 rem on its side (#1132's Resolution).
+ * 8 px under the top row, at the ⓘ's left, 18 rem wide; on a phone, 8 px left of the rail with its
+ * top on the rail's, 260 px wide upright and 18 rem on its side (#1132's Resolution; #1230).
  */
-const noteClass =
-	"absolute bottom-[calc(100%+1rem)] left-0 grid w-72 max-w-[calc(100vw-1.5rem)] gap-1.5 rounded-xl border border-transparent bg-card p-4 text-ink shadow-float forced-colors:border-[CanvasText] phone:top-0 phone:right-[calc(100%+0.5rem)] phone:bottom-auto phone:left-auto phone:w-65 phone-side:w-72";
+const noteClass = {
+	below: `${noteBase} top-[calc(100%+0.5rem)] left-0 w-72`,
+	beside: `${noteBase} top-0 right-[calc(100%+0.5rem)] w-65 phone-side:w-72`,
+} as const satisfies Record<SaveNoteProps["placement"], string>;
