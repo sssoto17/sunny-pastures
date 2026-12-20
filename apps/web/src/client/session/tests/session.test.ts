@@ -6,7 +6,7 @@ import { fakeMarks } from "./marks";
 type Auth = AuthClient;
 
 /** Session options with no marks set, as on a first visit. */
-const options = () => ({ marks: fakeMarks() });
+const options = () => ({ redirectTo: "https://farm.test", marks: fakeMarks() });
 
 function fakeAuth(
 	stored: string | null,

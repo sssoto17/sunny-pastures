@@ -72,7 +72,10 @@ function setup(refresh: (() => Response) | null, expiresAt = start - 60_000) {
 		global: { fetch },
 	});
 	return {
-		session: createSession(client.auth, { marks: fakeMarks() }),
+		session: createSession(client.auth, {
+			redirectTo: url,
+			marks: fakeMarks(),
+		}),
 		signUps,
 	};
 }

@@ -1,9 +1,10 @@
-// The flags the session keeps across a reload (#1229): `signedOut` stops a reload from starting an
-// anonymous farm after "Sign out of this browser". Kept in `localStorage`, as the save note keeps
-// its flag; a browser that blocks storage keeps nothing, so there a reload after a sign-out starts
-// a new farm.
+// The flags the session keeps across a reload and the trip to Google (#1229): `signedOut` stops a
+// reload from starting an anonymous farm after "Sign out of this browser", and `linking` says the
+// next load is the return from a link this browser started. Kept in `localStorage`, as the save
+// note keeps its flag; a browser that blocks storage keeps nothing, so there a reload after a
+// sign-out starts a new farm, and a return from a link shows no toast.
 
-export type Mark = "signedOut";
+export type Mark = "signedOut" | "linking";
 
 /** The session's marks, so a test passes a fake. */
 export interface Marks {
@@ -14,6 +15,7 @@ export interface Marks {
 
 const keys = {
 	signedOut: "sunny-pastures:signed-out",
+	linking: "sunny-pastures:linking",
 } as const satisfies Record<Mark, string>;
 
 export const browserMarks: Marks = {
