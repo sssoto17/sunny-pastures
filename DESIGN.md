@@ -223,11 +223,24 @@ The map fills the viewport and the interface floats over it (#612):
   rail's, 260 px wide on an upright phone. A phone is a coarse pointer under 700 px wide or 500 px
   tall (the `phone` variant, `globals.css`; `phone-side` is one on its side); a tablet or a narrow
   desktop window keeps the desktop layout and its map buttons, so every screen can zoom.
-- **Storage dialog (#911):** the Storage tile opens a TabbedDialog, "Storage" in its header, with a
-  tab per store, Barn first. Each tab holds a grid of oatmeal tiles, one per good (picture, name,
-  `×n` in the corner), and an oatmeal sidebar the panel's full height on the right (a band across
-  the top on a phone) with the store's picture and its meter. The store's level and upgrade button
-  will join the sidebar with #866.
+- **Storage dialog (#1265, decided in #1146):** the Storage tile, or the map's barn, opens a
+  SheetDialog over the map, which never moves: "Storage" in its header with a ×, the barn building
+  standing on its corner, and no tabs. In the oatmeal well, the barn's and the silo's cards side by
+  side on top (each a PickTile: picture, name, "n / cap" and the warn Meter, an UpgradeMark on its
+  corner), then every good the farm's Level makes, and any it holds besides, in one grid of
+  PickTiles five across (picture, count, the store's picture in the corner; faded with 0 when the
+  farm has none). Whatever is picked, a good or a store card, shows its details in a Panel: right of
+  the grid once the well is 36 rem wide, under it on a phone. A good's: picture, "Eggs ×9", where it
+  comes from and which store keeps it, what it makes or feeds, and what the orders ask (a Note,
+  green "you have enough" or brick "you need 2 more"). A store's: picture, "Barn 75 / 75", what
+  lands there, one wide Upgrade with ↑ and the price after a divider, and 6 px under it a StepLine,
+  "Increase capacity" over "75 → 100". An upgrade that can't be bought has a quiet, faded Upgrade
+  and its Reason under it ("Reach Level 4 to unlock", "Needs 112 more coins."); a full one says
+  "Fully upgraded: it holds as much as it can." with no button. Upgrade asks in place: "Upgrade the
+  barn to hold 100 for 150?", Cancel and Upgrade, then the capacity and coin StepLines. Escape or
+  Cancel puts the button back; Escape again closes the sheet. Confirming sends the sim's
+  `upgradeStorage`, and the store's meter moves to its new share in 400 ms. The sheet opens on the
+  first good the farm holds, and a pick swaps at once.
 - **Order board (#1147):** the Orders tile shows the veggie crate, with a badge counting the orders
   ready to deliver, and opens a SheetDialog over the map, which never moves: "Orders" in its header
   with a summary ("2 ready to deliver", "None ready yet" or "Next order in 34 s"), and the crate
@@ -554,9 +567,9 @@ from 80%, and brick (`danger`) when full, the colour changing in 240 ms (`--dura
 out. Its fill also moves to a new share in 400 ms (`--duration-slow`), eased out, as when an upgrade
 raises the store's capacity (#1265). Only Storage turns it on: a full plot or XP bar is good news,
 so it stays hedge green. The value in words still says how full it is, so colour is never the only
-signal. Where a card meter sits on oatmeal (`surface="inset"`, the Storage sidebar), its track is
-linen, since an oatmeal track can't be seen there. Hedge green, honey brown and brick each clear
-4.6:1 on oatmeal and 5.3:1 on linen. In forced colours the fill stays Highlight.
+signal. Where a card meter sits on oatmeal (`surface="inset"`, an unpicked store card in Storage),
+its track is linen, since an oatmeal track can't be seen there. Hedge green, honey brown and brick
+each clear 4.6:1 on oatmeal and 5.3:1 on linen. In forced colours the fill stays Highlight.
 
 The `inline` variant puts the value, short (`18 / 30 XP`), on a 20 px track: white over the fill,
 walnut over the rest (the XP card, #1177). Its label is for assistive tech only, which hears the
