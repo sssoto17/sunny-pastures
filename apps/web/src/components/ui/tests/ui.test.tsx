@@ -263,8 +263,8 @@ describe("Meter", () => {
 	});
 
 	describe("the warn tone (#1264)", () => {
-		function renderFill(value: number, warn?: boolean) {
-			render(<Meter label="Barn" value={value} max={100} {...(warn ? { warn } : {})} />);
+		function renderFill(value: number, isWarning?: boolean) {
+			render(<Meter label="Barn" value={value} max={100} {...(isWarning ? { warn: true } : {})} />);
 			const fill = screen
 				.getByRole("meter", { name: "Barn" })
 				.querySelector<HTMLElement>("[data-meter-fill]");
