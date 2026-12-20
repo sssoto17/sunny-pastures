@@ -5,7 +5,7 @@ import { selectIsReconnecting } from "@/client/store";
 import { useFarm, useFarmShallow } from "@/client/store/context";
 import { GoodPicture, GoodsToken, RisingGoods, RisingWords } from "@/components/ui";
 
-import { useLotArt } from "./art";
+import { moveFocusToLot, useLotArt } from "./art";
 import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
 import type { Lot } from "./lots";
 import { findArtTop } from "./view";
@@ -174,13 +174,6 @@ function useCollect(
 	}, [act, goods, leaving, lot, onCollect, place]);
 
 	return { leaving, refusals, added, full, announcement, handleCollect };
-}
-
-/** Moves keyboard focus from the token in `place` to its lot's button, if the token had it. */
-function moveFocusToLot(place: HTMLElement | null): void {
-	if (!place?.contains(document.activeElement)) return;
-
-	place.parentElement?.querySelector<HTMLElement>("button")?.focus();
 }
 
 /** The token pops while its goods leave, shakes after a refused tap, and else rests. */

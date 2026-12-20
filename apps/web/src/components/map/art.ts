@@ -35,3 +35,10 @@ export function useLotArt<T>(
 function findLotArt(lot: HTMLElement, token: HTMLElement): HTMLImageElement | null {
 	return [...lot.querySelectorAll("img")].find((image) => !token.contains(image)) ?? null;
 }
+
+/** Moves keyboard focus from the token in `place` to its lot's button, if the token had it. */
+export function moveFocusToLot(place: HTMLElement | null): void {
+	if (!place?.contains(document.activeElement)) return;
+
+	place.parentElement?.querySelector<HTMLElement>("button")?.focus();
+}
