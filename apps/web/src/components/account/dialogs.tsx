@@ -6,6 +6,49 @@ import { GoogleButton } from "./googleButton";
 
 // The account's dialogs (MUST-20; #1229, #1248, #1249): each a `Dialog`, modal over the map.
 
+export interface AccountDialogProps {
+	readonly isOpen: boolean;
+	readonly onClose: () => void;
+	/** The linked Google account's email, or null while the farm is anonymous. */
+	readonly linked: { readonly email: string | null } | null;
+	readonly onLink: () => void;
+	readonly onSignOut: () => void;
+}
+
+/**
+ * The account dialog the avatar opens (#1249, decision 5 of #1229): for an anonymous farm, the way
+ * to keep it on any device; for a linked one, where it is saved and how to leave this browser.
+ * Settings may join it later.
+ */
+export function AccountDialog({ isOpen, onClose, linked, onLink, onSignOut }: AccountDialogProps) {
+	return (
+		<Dialog
+			title="Your account"
+			isOpen={isOpen}
+			onOpenChange={(isNowOpen) => {
+				if (!isNowOpen) onClose();
+			}}
+		>
+			{linked === null ? (
+				<>
+					<p>Keep your farm on any device.</p>
+					<GoogleButton words="Continue with Google" onPress={onLink} />
+				</>
+			) : (
+				<>
+					<p>
+						{linked.email === null
+							? "Saved to your Google account."
+							: `Saved to your Google account (${linked.email}).`}{" "}
+						Sign in with Google in any browser to open it.
+					</p>
+					<Button onPress={onSignOut}>Sign out of this browser</Button>
+				</>
+			)}
+		</Dialog>
+	);
+}
+
 export interface ConflictDialogProps {
 	readonly isOpen: boolean;
 	readonly onOpenFarm: () => void;

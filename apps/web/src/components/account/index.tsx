@@ -1,39 +1,67 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { AccountSession } from "@/client/session";
 import { useFarm } from "@/client/store/context";
 import { showToast } from "@/components/ui";
 
-import { ConflictDialog, SignedOutDialog } from "./dialogs";
+import { AccountDialog, ConflictDialog, SignedOutDialog } from "./dialogs";
 
 export interface AccountProps {
-	/** The browser's session; it throws when the game isn't configured (#684). */
-	readonly getSession: () => AccountSession;
+	/**
+	 * The browser's session; it throws when the game isn't configured (#684). Null for a game with
+	 * no account (a test's own store): the game below gets no account.
+	 */
+	readonly getSession: (() => AccountSession) | null;
+	/** The game, given what its features need of the account. */
+	readonly children: (account: AccountView) => ReactNode;
 }
 
-type Shown = "nothing" | "conflict" | "signedOut";
+/** What the game's features need of the account, which `Game` hands to each (#1249). */
+export interface AccountView {
+	/**
+	 * For the HUD: `none` with no session; `reading` until the account is read, and while signed
+	 * out; then what opens the account dialog.
+	 */
+	readonly hud: HudAccount;
+}
+
+type HudAccount =
+	| { readonly kind: "none" | "reading" }
+	| { readonly kind: "anonymous" | "linked"; readonly onOpen: () => void };
+
+type Kind = "anonymous" | "linked" | "signedOut";
+type Shown = "nothing" | "conflict" | "signedOut" | "account";
 
 const signInFailed = "Google sign-in couldn't start. Check your connection, then try again.";
+const signOutFailed = "Couldn't sign out. Check your connection, then try again.";
 
 /**
- * What the account needs on load (MUST-20, #1229 decisions 2 and 4): after a link comes back from
+ * The player's account (MUST-20; #1229, #1248, #1249): on load, after a link comes back from
  * Google, the toast or the conflict Dialog; after "Sign out of this browser", the signed-out card,
- * whose "Start a new farm" is the only way to a new anonymous farm. `Game` shows it over the real
- * store. Pattern: an effect that syncs with Auth once on load; rejected: an account slice in the
- * farm store, which would make the store own Auth beside the farm.
+ * whose "Start a new farm" is the only way to a new anonymous farm. Over the game, the account
+ * dialog the avatar opens. Pattern: a render prop over the game, as `PlotField` is over the map, so
+ * the account's pieces reach the HUD through `Game` and no feature imports another; an effect syncs
+ * with Auth once on load. Rejected: an account slice in the farm store, which would make the store
+ * own Auth beside the farm, and a context, which would hide from `Game` which features use the
+ * account.
  */
-export function Account({ getSession }: AccountProps) {
+export function Account({ getSession, children }: AccountProps) {
+	// Null while the effect reads it; "none" when the game isn't configured.
+	const [session, setSession] = useState<AccountSession | "none" | null>(null);
+	const [kind, setKind] = useState<Kind | null>(null);
+	const [email, setEmail] = useState<string | null>(null);
 	const [shown, setShown] = useState<Shown>("nothing");
-	const [session, setSession] = useState<AccountSession | null>(null);
 	const retry = useFarm((s) => s.retry);
 
 	useEffect(() => {
+		if (getSession === null) return;
+
 		const read = readSession(getSession);
+		setSession(read ?? "none");
 		if (read === null) return;
 
-		setSession(read);
 		// Read through an object, so the check sees the cleanup's write.
 		const run = { isCurrent: true };
 		void (async () => {
@@ -44,6 +72,8 @@ export function Account({ getSession }: AccountProps) {
 			if (back.kind === "linked") {
 				showToast("Farm saved to your Google account.", { tone: "success" });
 			}
+			setKind(account.kind);
+			if (account.kind === "linked") setEmail(account.email);
 			if (back.kind === "conflict") setShown("conflict");
 			if (account.kind === "signedOut") setShown("signedOut");
 		})();
@@ -52,41 +82,82 @@ export function Account({ getSession }: AccountProps) {
 		};
 	}, [getSession]);
 
-	if (session === null) return null;
+	if (getSession === null || session === "none") return children({ hud: { kind: "none" } });
 
-	const handleSignIn = async () => {
-		const { kind } = await session.signInWithGoogle();
+	// Until the session is read, the game shows no account yet.
+	if (session === null) return children({ hud: { kind: "reading" } });
+
+	const signInWithGoogle = async () => {
+		const { kind: result } = await session.signInWithGoogle();
 		// On success the browser is leaving for Google; only a failure stays to be told.
-		if (kind === "failed") showToast(signInFailed, { tone: "danger" });
+		if (result === "failed") showToast(signInFailed, { tone: "danger" });
 	};
-	const handleStartNewFarm = async () => {
+	const linkGoogle = async () => {
+		const { kind: result } = await session.linkGoogle();
+		if (result === "conflict") setShown("conflict");
+		if (result === "failed") showToast(signInFailed, { tone: "danger" });
+	};
+	const signOut = async () => {
+		const { kind: result } = await session.signOut();
+		if (result === "failed") {
+			showToast(signOutFailed, { tone: "danger" });
+			return;
+		}
+
+		setKind("signedOut");
+		setShown("signedOut");
+	};
+	const startNewFarm = async () => {
 		await session.startNewFarm();
+		setKind("anonymous");
 		setShown("nothing");
 		await retry();
+	};
+	const handleClose = () => {
+		setShown("nothing");
+	};
+	const handleSignIn = () => {
+		void signInWithGoogle();
+	};
+	const handleOpen = () => {
+		setShown("account");
 	};
 
 	return (
 		<>
+			{children({ hud: viewHud(kind, handleOpen) })}
+			<AccountDialog
+				isOpen={shown === "account"}
+				onClose={handleClose}
+				linked={kind === "linked" ? { email } : null}
+				onLink={() => {
+					void linkGoogle();
+				}}
+				onSignOut={() => {
+					void signOut();
+				}}
+			/>
 			<ConflictDialog
 				isOpen={shown === "conflict"}
-				onOpenFarm={() => {
-					void handleSignIn();
-				}}
-				onKeep={() => {
-					setShown("nothing");
-				}}
+				onOpenFarm={handleSignIn}
+				onKeep={handleClose}
 			/>
 			<SignedOutDialog
 				isOpen={shown === "signedOut"}
-				onSignIn={() => {
-					void handleSignIn();
-				}}
+				onSignIn={handleSignIn}
 				onStartNewFarm={() => {
-					void handleStartNewFarm();
+					void startNewFarm();
 				}}
 			/>
 		</>
 	);
+}
+
+/** The HUD's view of the account once its session is read (`reading` while signed out). */
+function viewHud(kind: Kind | null, onOpen: () => void): HudAccount {
+	if (kind === "anonymous" || kind === "linked") return { kind, onOpen };
+
+	return { kind: "reading" };
 }
 
 /** The session, or `null` when the game isn't configured: the store already says so (#684). */

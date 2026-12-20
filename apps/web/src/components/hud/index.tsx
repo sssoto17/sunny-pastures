@@ -35,9 +35,22 @@ export interface HudProps {
 	readonly storageRef?: Ref<HTMLButtonElement>;
 	/** Goods landed on Storage: each landing bumps the tile and shows what landed (#1054, #1133). */
 	readonly landed?: Landed;
+	/** The player's account (MUST-20, #1249). @default { kind: "none" } */
+	readonly account?: HudAccount;
 }
 
-export function Hud({ notice, ...corner }: HudProps) {
+/**
+ * The account as the HUD needs it, which `Game` composes from the account's own feature: `none` in
+ * a game with no account (a test's) and `reading` until it is read, whose avatar opens nothing;
+ * then anonymous or linked, whose avatar opens the account dialog (`onOpen`).
+ */
+export type HudAccount =
+	| { readonly kind: "none" | "reading" }
+	| { readonly kind: "anonymous" | "linked"; readonly onOpen: () => void };
+
+const noAccount: HudAccount = { kind: "none" };
+
+export function Hud({ notice, account = noAccount, ...corner }: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const name = useFarm((s) => s.name);
@@ -60,7 +73,11 @@ export function Hud({ notice, ...corner }: HudProps) {
 			<div className={topRowClass}>
 				<div className={playerClass}>
 					<div className="pointer-events-auto flex min-w-0">
-						<PlayerPanel name={name} progress={progress} />
+						<PlayerPanel
+							name={name}
+							progress={progress}
+							onOpenAccount={"onOpen" in account ? account.onOpen : undefined}
+						/>
 					</div>
 					{/* A notice, under the player's own pieces; empty:hidden drops it while there is nothing. */}
 					<div className="pointer-events-auto empty:hidden">{notice}</div>
@@ -78,7 +95,7 @@ export function Hud({ notice, ...corner }: HudProps) {
 	);
 }
 
-interface CornerProps extends Omit<HudProps, "notice"> {
+interface CornerProps extends Omit<HudProps, "notice" | "account"> {
 	/** The ⓘ, on top of the rail on a phone. */
 	readonly note: ReactNode;
 }
