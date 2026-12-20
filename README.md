@@ -13,6 +13,7 @@ throwaway code: match how they look and behave, don't copy their code into the g
 | `1147-order-board/` | Order board: slips with ready state, have / need, pay, Deliver and discard | #1147 |
 | `1056-pen-popover/` | Pen popover: animals on the map, drag-to-feed, egg badge and hover, production panel | #1056 |
 | `1146-storage-dialog/` | Storage dialog: every good in one grid, the barn and silo picked for their upgrade | #1146 |
+| `1231-order-stall/` | Order stall bell: the ringing handbell on the stall while an order can be delivered | #1231 |
 
 Each folder's README names the approved version and variant. The issue's Resolution comment is the
 specification; where a picture and the Resolution disagree, ask on the issue.

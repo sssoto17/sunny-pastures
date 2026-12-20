@@ -1,0 +1,29 @@
+{
+	"variant": "a",
+	"states": {
+		"starting-view": {
+			"shows": "Two orders ready, the map at the game's starting view: the stall sits at the far left of the farm, cut by the desktop's left edge and off the phone's screen. The Orders tile's badge says 2.",
+			"steps": [{"control": "[data-state=two]"}, {"away": true}]
+		},
+		"ready-one": {
+			"shows": "One order ready, the map panned to the stall: the gold handbell, tilted 20deg left, in the goods token's round linen pill on the stall's upper left corner, overlapping it a little. The feed mill's goods token beside it for comparison. The Orders tile's badge says 1.",
+			"steps": [{"control": "[data-state=one]"}, {"control": "[data-act=to-stall]"}, {"away": true}]
+		},
+		"ready-three": {
+			"shows": "Three orders ready: the same bell, no count on it (the count is on the Orders tile, 3).",
+			"steps": [{"control": "[data-state=three]"}, {"control": "[data-act=to-stall]"}, {"away": true}]
+		},
+		"none-ready": {
+			"shows": "No order can be delivered: no bell on the stall, no badge on the Orders tile.",
+			"steps": [{"control": "[data-state=none]"}, {"control": "[data-act=to-stall]"}, {"away": true}]
+		},
+		"board-open": {
+			"shows": "A tap on the bell opens the order board (a stand-in here: its look is #1147's).",
+			"steps": [{"control": "[data-state=two]"}, {"control": "[data-act=to-stall]"}, {"click": ".marker-slot[data-of=stall] .pill-btn"}, {"away": true}]
+		},
+		"delivered-last": {
+			"shows": "The last ready order delivered: the board closes, the bell has popped away, the coins went up by 40.",
+			"steps": [{"control": "[data-state=one]"}, {"control": "[data-act=to-stall]"}, {"click": ".marker-slot[data-of=stall] .pill-btn"}, {"click": "[data-act=deliver]"}, {"wait": 400}, {"away": true}]
+		}
+	}
+}

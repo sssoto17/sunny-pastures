@@ -1,0 +1,49 @@
+{
+	"prototype": "1231-order-stall",
+	"issue": 1231,
+	"variant": "a",
+	"header": "Motion sheet: every motion a player sees in this prototype. Read it before writing any animation. Sizes and distances are ratios of something the game has; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied unless an entry says they are fixed. `strip` is how shoot.mjs --motion films it (README.md on this branch, Motion). The map is drawn at the game's own sizes (tiles 128 x 74, art at 1/6), and the bell's pill keeps its size at every zoom, as the goods token does.",
+	"motions": [
+		{
+			"name": "bell-ring",
+			"trigger": "The bell is shown on the order stall: at least one order can be delivered (as the order board's slips judge it, #1217). It repeats for as long as it stays.",
+			"moves": "Only the bell inside the pill: it lifts and tilts further left, holds, then swings like a bell from its top and settles back to its 20deg left tilt. The pill itself stays still.",
+			"start": "The bell at rest: translate 0, rotate 0 on top of its resting tilt of -20deg (the tilt is a separate, still rotation on a wrapper).",
+			"end": "Back at rest, tilted -20deg.",
+			"path": "The pen feed's keyframes exactly (#1056 motion.json, feed-nudge), over one 4 s cycle: 0% rest; 3% up 3 px and -8deg; 5% held; then, still 3 px up, 7% -16deg, 9% +12deg, 12% -8deg, 15% +5deg; 18% up 2.25 px, -2deg; 22% to 100% rest. Rotation about 50% 8% of the bell (its knob). The lift is 0.11 of the bell's height (3 of 28 px), as the feed's (4 of 36). The rotations add to the -20deg tilt.",
+			"easing": "cubic-bezier(0.65, 0, 0.35, 1) (--ease-in-out) between keyframes.",
+			"timing": "First 1 s after the bell appears, then every 4 s. About 0.9 s of movement in each cycle (22% of 4 s, 880 ms). A new bell (the count went from 0 to 1 or more) starts its cycle again.",
+			"time": {"kind": "fixed", "ms": 4000, "delayMs": 1000, "iterations": "infinite"},
+			"reducedMotion": "Runs under reduced motion too, as the pen's feed does: it is the sign that an order can be delivered (admin, #1231, 20 Dec; the feed's rule from #1056, 18 Dec). That misses WCAG 2.3.3 (AAA); keep it this short and small.",
+			"decision": "#1231 Resolution: A, gold handbell tilted left, upper left corner, rings every 4 s for 0.9 s, rings under reduced motion like the feed.",
+			"source": ["1231-order-stall/proto.css:54-70 (.tilt, .bell, bell-ring)"],
+			"strip": {"state": "ready-one", "trigger": [{"control": "[data-state=two]"}], "only": ".marker-slot .bell", "until": 2100}
+		},
+		{
+			"name": "bell-appear",
+			"trigger": "The count of ready orders goes from 0 to 1 or more.",
+			"moves": "Nothing: the bell appears in place at once; its first ring comes 1 s later (bell-ring).",
+			"start": "-", "end": "-", "path": "None.", "easing": "-",
+			"timing": "At once.",
+			"time": {"kind": "fixed", "ms": 0},
+			"reducedMotion": "-",
+			"source": ["1231-order-stall/proto.js:165-199 (draw)"],
+			"strip": {"state": "none-ready", "trigger": [{"control": "[data-state=one]"}], "only": ".marker-slot .pill", "still": true, "max": 400}
+		},
+		{
+			"name": "bell-pop",
+			"trigger": "The last ready order is delivered (or stops being deliverable): the count goes to 0.",
+			"moves": "The pill, with its bell, pops away as the goods token does when collected (#1054): it grows a little, then shrinks to nothing and fades.",
+			"start": "scale 1, opacity 1.",
+			"end": "scale 0, opacity 0, then removed.",
+			"path": "35%: scale 1.12, opacity 1; 100%: scale 0, opacity 0. About the pill's centre (the bell's place on the stall's corner).",
+			"easing": "cubic-bezier(0.22, 1, 0.36, 1) (--ease-out)",
+			"timing": "At once.",
+			"time": {"kind": "fixed", "ms": 220},
+			"reducedMotion": "As the goods token's pop (#1054): follow the game's goods token.",
+			"decision": "#1054 Resolution: the goods token's pop.",
+			"source": ["1231-order-stall/proto.css:72-73 (.marker-pop, token-pop)", "1231-order-stall/proto.js:169-174 (draw)"],
+			"strip": {"state": "ready-one", "setup": [{"click": ".marker-slot[data-of=stall] .pill-btn"}], "trigger": [{"click": "[data-act=deliver]"}], "only": ".marker-slot .pill", "until": 300}
+		}
+	]
+}

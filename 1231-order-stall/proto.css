@@ -1,0 +1,113 @@
+/* PROTOTYPE, throwaway (#1231). The order stall's bell marker; no token or atom change. */
+:root, :root[data-theme] { color-scheme: light; }
+.try { display: grid; gap: 10px; }
+.bar > div > span { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#state { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; margin: 0; }
+#state b { color: var(--color-ink); }
+.notes { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); max-width: 65ch; }
+.notes li + li { margin-top: 4px; }
+#addresses { overflow-x: auto; }
+#addresses table { border-collapse: collapse; font-size: var(--text-sm); }
+#addresses :is(td, th) { text-align: left; padding: 4px 14px 4px 0; border-bottom: 1px solid var(--color-edge); white-space: nowrap; }
+#addresses a { display: inline-block; padding: 4px 0; color: var(--color-accent-ink); }
+
+/* The stage: both frames, or one alone at a fixed address (#a-phone-one). */
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+body[data-solo] > header, body[data-solo] main > section:not(.stage-sec), body[data-solo] .frame > span { display: none; }
+body[data-solo] .stage-sec { padding: 0; }
+
+/* ---------- the map at the game's sizes (lots.ts, view.ts) ---------- */
+.scene { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; background: var(--color-scene-grass); touch-action: none; cursor: grab; }
+.scene.dragging { cursor: grabbing; }
+.ground { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.ground.glide { transition: transform var(--duration-slow) var(--ease-in-out); }
+.grass { position: absolute; background-repeat: repeat; pointer-events: none; }
+.prop { position: absolute; pointer-events: none; max-width: none; }
+.lot { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; }
+.lot > img { position: absolute; left: 50%; bottom: 0; translate: -50% 0; max-width: none; pointer-events: none; transition: filter var(--duration-fast) var(--ease-out); }
+@media (hover: hover) { .lot:hover > img { filter: brightness(1.1) saturate(1.05); } }
+.lot:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-lg); }
+.lot.plot > img { opacity: .95; }
+
+/* The marker's place: its bottom centre over the art's top, as the goods token (collect.tsx). It
+   never goes below 44 × 44 CSS px however far the map is zoomed out (GoodsToken, WCAG 2.5.8). */
+.marker-slot { position: absolute; z-index: 5; translate: -50% -100%; scale: max(1, calc(1 / var(--s, 1))); transform-origin: 50% 100%; padding-bottom: 4px; }
+
+/* The goods token as built (ui/goodsToken.tsx): a linen pill, 44 px at least, raised. */
+.pill-btn { display: inline-flex; padding: 0; border: 0; background: none; border-radius: 999px; cursor: pointer; font: inherit; color: var(--color-ink); }
+.pill-btn:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.pill { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 4px 8px; border: 1px solid transparent; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-raised); }
+.pill .piece { display: inline-block; margin: 0 -4px; animation: goods-wave 6s var(--ease-in-out) infinite; }
+.pill .piece:first-child { margin-left: 0; } .pill .piece:last-child { margin-right: 0; }
+.pill .piece img { width: 28px; height: 28px; object-fit: contain; display: block; }
+.pill .count { font: 600 var(--text-base)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+@keyframes goods-wave { 0%, 8.667%, 100% { translate: 0 0; } 4.333% { translate: 0 -7px; } }
+
+/* The handbell, a good's picture size in the token (28 px), tilted 20deg left at rest. It rings
+   exactly as the pen's feed does (#1056 cue-ring, the same keyframes): every 4 s, first 1 s after it
+   shows, about 0.9 s of movement, swinging from its top (50% 8%). The lift is 0.11 of the bell's
+   height (3 of 28 px; the feed's 4 of 36). It runs under reduced motion too (admin, 20 Dec), as the
+   feed does. The pill stays still. */
+.tilt { display: block; rotate: -20deg; }
+.bell { display: block; width: 28px; height: 28px; overflow: visible; transform-origin: 50% 8%; animation: bell-ring 4s var(--ease-in-out) 1s infinite; }
+@keyframes bell-ring {
+	0%, 22%, 100% { translate: 0 0; rotate: 0deg; }
+	3% { translate: 0 -3px; rotate: -8deg; }
+	5% { translate: 0 -3px; rotate: -8deg; }
+	7% { translate: 0 -3px; rotate: -16deg; }
+	9% { translate: 0 -3px; rotate: 12deg; }
+	12% { translate: 0 -3px; rotate: -8deg; }
+	15% { translate: 0 -3px; rotate: 5deg; }
+	18% { translate: 0 -2.25px; rotate: -2deg; }
+}
+.marker-slot.corner { translate: -50% -50%; transform-origin: 50% 50%; padding-bottom: 0; }
+.marker-pop { animation: token-pop 220ms var(--ease-out) forwards; }
+@keyframes token-pop { 0% { scale: 1; opacity: 1; } 35% { scale: 1.12; opacity: 1; } 100% { scale: 0; opacity: 0; } }
+
+/* ---------- the HUD as on staging (#1132): player panel, coins, ⓘ / Orders / Storage ---------- */
+.scene { --pad: 12px; }
+@container frame (min-width: 700px) { .scene { --pad: 16px; } }
+.hud { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.hud > * { position: absolute; }
+.top { top: var(--pad); left: var(--pad); right: var(--pad); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.top > * { pointer-events: auto; }
+.me { position: relative; flex: 0 1 var(--w); display: flex; align-items: center; height: 60px; --w: 204px; min-width: 0; }
+@container frame (min-width: 700px) { .me { --w: 380px; } }
+.face { position: relative; z-index: 1; display: grid; place-items: center; width: 60px; height: 60px; flex: none; border: 3px solid var(--color-card); border-radius: 999px; background: var(--color-scene-wheat); box-shadow: var(--shadow-raised); font: 600 var(--text-xl)/1 var(--font-display); }
+.lvl { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border: 2px solid var(--color-card); border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); font: 600 var(--text-sm)/1 var(--font-display); }
+.me-plate { flex: 1; min-width: 0; display: grid; align-content: center; gap: 5px; height: 52px; margin-left: -34px; padding: 0 10px 0 46px; border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.me-line { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: var(--text-xs); line-height: 1.25; }
+.me-line b { font: 600 var(--text-base)/1.2 var(--font-display); }
+.me-line span { font-weight: 700; }
+.me-plate .track { display: block; height: 10px; }
+.me-plate .fill { display: block; height: 100%; width: 40%; }
+.top .tally { margin: 0; }
+.top .tally .hud-pill { height: 36px; padding: 0 12px 0 28px; font-size: var(--text-lg); }
+.hud .tiles { display: flex; gap: 8px; align-items: center; bottom: var(--pad); right: var(--pad); flex-direction: column; pointer-events: auto; }
+@container frame (min-width: 700px) { .hud .tiles { right: auto; left: var(--pad); flex-direction: row; } }
+.info-btn { background: var(--color-card); box-shadow: var(--shadow-raised); border-radius: 999px; }
+.info-btn svg { width: 22px; height: 22px; }
+.tile-btn > .badge { position: absolute; right: -6px; top: -6px; }
+.scene > .tray.corner { position: absolute; right: 16px; bottom: 16px; z-index: 20; }
+
+/* ---------- the order board, a stand-in (#1147 decided its look) ---------- */
+.board-scrim { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--color-ink) 40%, transparent); cursor: default; animation: fade var(--duration-base) var(--ease-out); }
+@keyframes fade { from { opacity: 0; } }
+.board-scrim .dialog { display: grid; gap: 12px; max-width: 36rem; }
+.slips { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container frame (min-width: 700px) { .slips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.slip { display: grid; gap: 6px; padding: 10px; border-radius: var(--radius-lg); background: var(--color-inset); font-size: var(--text-sm); }
+.slip.ready { background: var(--color-card); box-shadow: var(--shadow-raised); }
+.slip .goods { display: flex; gap: 4px; }
+.slip .goods img { width: 28px; height: 28px; }
+.slip:not(.ready) .goods img { opacity: .45; }
+.slip .btn { min-height: 40px; }
+.stand-in { margin: 0; font-size: var(--text-xs); color: var(--color-muted); }
