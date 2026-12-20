@@ -59,8 +59,9 @@ describe("lots", () => {
 	it("keeps the barn's art clear of the order stall (#1040)", () => {
 		const barn = findFootprintBox(findLot("Barn"));
 		const stall = findFootprintBox(findLot("Order stall"));
-		// The barn's art is 1863 px wide and centred on its footprint, so it hangs over.
-		const artLeft = barn.x + barn.width / 2 - (1863 * readSpriteScale("barnBuilding")) / 2;
+		// The barn's art is 621 px wide in the v3 export (#1274) and centred on its footprint, so it
+		// hangs over.
+		const artLeft = barn.x + barn.width / 2 - (621 * readSpriteScale("barnBuilding")) / 2;
 
 		expect(stall.x + stall.width).toBeLessThan(artLeft);
 	});

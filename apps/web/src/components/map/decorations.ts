@@ -43,7 +43,7 @@ interface Prop {
 	/** Where its bottom centre stands: a whole number is the middle of a tile, a half its edge. */
 	readonly col: number;
 	readonly row: number;
-	/** The factor on the map's default 1/6 scale. */
+	/** The factor on the map's `defaultArtScale`. */
 	readonly size: number;
 	readonly owner: DecorationOwner | null;
 	/** Part of its owner's lot, so it takes the lot's presses (#952); else scenery only. */

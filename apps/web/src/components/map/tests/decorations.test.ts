@@ -298,22 +298,22 @@ describe("decorations", () => {
 		expect(new Set(decorations.map((each) => each.key)).size).toBe(114);
 	});
 
-	it("stands a road piece on its tile's bottom corner, at 1/6", () => {
+	it("stands a road piece on its tile's bottom corner, at 1/2", () => {
 		const piece = findDecoration("roads/road_cobblestone_junction_t_nw_se_ne_1.webp@3,0");
 
 		// Tile (3, 0)'s box is x 192..320, y 111..185.
-		expect([piece.x, piece.y, piece.scale, piece.depth]).toEqual([256, 185, 1 / 6, null]);
+		expect([piece.x, piece.y, piece.scale, piece.depth]).toEqual([256, 185, 1 / 2, null]);
 	});
 
-	it("stands a prop's bottom centre on its position, at its size × 1/6", () => {
+	it("stands a prop's bottom centre on its position, at its size × 1/2", () => {
 		const sign = findDecoration("props/crops_sign_1.webp@2.5,1.5");
 		const tree = findDecoration("props/tree_7.webp@-1,6.5");
 
 		// 2.5,1.5 is tile (2, 1)'s bottom corner; -1,6.5 half a tile in front of tile (-1, 6)'s middle.
 		expect([sign.x, sign.y]).toEqual([128, 185]);
-		expect(sign.scale).toBeCloseTo(0.73 / 6, 10);
+		expect(sign.scale).toBeCloseTo(0.73 / 2, 10);
 		expect([tree.x, tree.y]).toEqual([-416, 240.5]);
-		expect(tree.scale).toBeCloseTo(1 / 6, 10);
+		expect(tree.scale).toBeCloseTo(1 / 2, 10);
 	});
 
 	it("never stacks a prop under the grass, however far behind the map's top corner it stands", () => {
