@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSession, getBrowserSession, type AuthClient, type Session } from "../index";
+import { fakeMarks } from "./marks";
 
 type Auth = AuthClient;
+
+/** Session options with no marks set, as on a first visit. */
+const options = () => ({ marks: fakeMarks() });
 
 function fakeAuth(
 	stored: string | null,
@@ -24,13 +28,13 @@ function fakeAuth(
 describe("the session", () => {
 	it("signs in anonymously when there is no session", async () => {
 		const { auth, typed } = fakeAuth(null);
-		expect(await createSession(typed).getAccessToken()).toBe("anon-token");
+		expect(await createSession(typed, options()).getAccessToken()).toBe("anon-token");
 		expect(auth.signInAnonymously).toHaveBeenCalledTimes(1);
 	});
 
 	it("reuses the stored session without signing in", async () => {
 		const { auth, typed } = fakeAuth("stored");
-		const session = createSession(typed);
+		const session = createSession(typed, options());
 		expect(await session.getAccessToken()).toBe("stored");
 		expect(await session.getAccessToken()).toBe("stored");
 		expect(auth.signInAnonymously).not.toHaveBeenCalled();
@@ -38,18 +42,18 @@ describe("the session", () => {
 
 	it("returns null when anonymous sign-in gives no session", async () => {
 		const { typed } = fakeAuth(null, null);
-		expect(await createSession(typed).getAccessToken()).toBeNull();
+		expect(await createSession(typed, options()).getAccessToken()).toBeNull();
 	});
 
 	it("forces a refresh on request", async () => {
 		const { auth, typed } = fakeAuth("stored");
-		expect(await createSession(typed).refreshAccessToken()).toBe("fresh");
+		expect(await createSession(typed, options()).refreshAccessToken()).toBe("fresh");
 		expect(auth.refreshSession).toHaveBeenCalledTimes(1);
 	});
 
 	it("returns null when the refresh gives no session", async () => {
 		const { typed } = fakeAuth("stored", "x", null);
-		expect(await createSession(typed).refreshAccessToken()).toBeNull();
+		expect(await createSession(typed, options()).refreshAccessToken()).toBeNull();
 	});
 });
 
@@ -71,7 +75,10 @@ describe("when the session signs in (#882)", () => {
 		for (let i = 0; i < failures; i += 1) {
 			fake.auth.getSession.mockResolvedValueOnce(failedRefresh as never);
 		}
-		return { ...fake, session: createSession(fake.typed) };
+		return {
+			...fake,
+			session: createSession(fake.typed, options()),
+		};
 	}
 
 	/** Asks for a token and lets every retry's wait pass. */

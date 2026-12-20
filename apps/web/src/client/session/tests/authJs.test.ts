@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createSession } from "../index";
+import { fakeMarks } from "./marks";
 
 // #882 against the installed auth-js, not a fake: a stored session whose access token has expired
 // and whose refresh fails makes `getSession()` return `{ session: null, error }` while the session
@@ -70,7 +71,10 @@ function setup(refresh: (() => Response) | null, expiresAt = start - 60_000) {
 		},
 		global: { fetch },
 	});
-	return { session: createSession(client.auth), signUps };
+	return {
+		session: createSession(client.auth, { marks: fakeMarks() }),
+		signUps,
+	};
 }
 
 describe("the session over auth-js (#882)", () => {
