@@ -93,15 +93,18 @@ describe("the pen's panel (#1263)", () => {
 		expect(within(dialog).getByRole("button", { name: "Buy the feed mill" })).toBeTruthy();
 	});
 
-	it("buys an upgrade, and says the sim's reason under one that's off", async () => {
+	it("buys an upgrade, and says the sim's reason in the tooltip of one that's off", async () => {
 		const user = userEvent.setup();
 		const { dialog, store } = renderPanel({ coins: 45 });
 
 		await user.click(within(dialog).getByRole("button", { name: "Larger trough, 40 coins" }));
 		expect(store.getState().predicted?.pens[0]?.troughCapacity).toBe(2);
-		const add = within(dialog).getByRole("button", { name: "Add a chicken, 50 coins" });
-		expect(add.hasAttribute("disabled")).toBe(true);
-		expect(within(dialog).getByText("Needs 45 more coins.")).toBeTruthy();
+		const add = within(dialog).getByRole("button", { name: "Add a chicken. Needs 45 more coins." });
+		expect(add.getAttribute("aria-disabled")).toBe("true");
+		await user.click(add);
+		expect((await screen.findByRole("tooltip", { hidden: true })).textContent).toBe(
+			"Needs 45 more coins.",
+		);
 	});
 
 	it("does the same for the cow pen, with its own feed", () => {

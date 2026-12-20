@@ -44,8 +44,8 @@ async function closePopover(user: ReturnType<typeof userEvent.setup>, name: stri
 	});
 }
 
-function isOff(popover: HTMLElement, name: string): boolean {
-	return within(popover).getByRole("button", { name }).hasAttribute("disabled");
+function isOff(popover: HTMLElement, name: RegExp | string): boolean {
+	return within(popover).getByRole("button", { name }).getAttribute("aria-disabled") === "true";
 }
 
 async function openPopover(user: ReturnType<typeof userEvent.setup>) {
@@ -272,9 +272,9 @@ describe("PenPopover", () => {
 		const user = await renderFarm({ pens: [maxed], coins: 500 });
 		const popover = await openPopover(user);
 
-		expect(isOff(popover, "Larger trough")).toBe(true);
-		expect(isOff(popover, "Add a chicken")).toBe(true);
-		expect(within(popover).getAllByText("No more to buy.")).toHaveLength(2);
+		expect(isOff(popover, "Larger trough. No more to buy.")).toBe(true);
+		expect(isOff(popover, "Add a chicken. No more to buy.")).toBe(true);
+		expect(within(popover).getAllByText("Maxed")).toHaveLength(2);
 		expect(within(popover).queryByText(/chickenPen/)).toBeNull();
 	});
 });
@@ -319,13 +319,13 @@ function readRisingGoods(): { words: string; pictures: readonly string[] } {
 // Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
 // Level last shown is kept in localStorage (#607).
 describe("PenPopover, below the upgrades' Levels (#862)", () => {
-	it("shows both upgrades with their prices, off with the sim's reasons while locked (#862)", async () => {
+	it("shows both upgrades off while locked, with the Level that unlocks each and the sim's reason (#862)", async () => {
 		const user = await renderFarm({ xp: 10 });
 		const popover = await openPopover(user);
 
-		expect(isOff(popover, "Larger trough, 40 coins")).toBe(true);
-		expect(isOff(popover, "Add a chicken, 50 coins")).toBe(true);
-		expect(within(popover).getByText("Unlocks at Level 3.")).toBeTruthy();
-		expect(within(popover).getByText("Unlocks at Level 4.")).toBeTruthy();
+		expect(isOff(popover, "Larger trough. Unlocks at Level 3.")).toBe(true);
+		expect(isOff(popover, "Add a chicken. Unlocks at Level 4.")).toBe(true);
+		expect(within(popover).getByText("Level 3")).toBeTruthy();
+		expect(within(popover).getByText("Level 4")).toBeTruthy();
 	});
 });
