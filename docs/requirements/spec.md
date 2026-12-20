@@ -7,8 +7,8 @@ starting point for the report's requirements chapter and for planning M2–M4.
 Status: **ready for review**. The few points still open are marked _Open_ and listed under
 [Open questions](#open-questions). The grill behind it is on issue #2.
 
-Last changed: 2026-12-17 (M6 refocus, #1218: SHOULD-04 to MUST-20, gifting from MUST-08 to SHOULD-09
-with MUST-11.4, 13.4 and 13.5, SHOULD-01 to COULD-10; the display name stays a Must as MUST-09.5).
+Last changed: 2026-12-20 (account linking with Google, #1229 and #1247: MUST-20.1 to MUST-20.8,
+MUST-09.3, threats T11–T16 and MUST-16.1).
 
 ## Objective
 
@@ -218,20 +218,29 @@ Supabase anonymous sign-in.
 | --- | --- | --- |
 | MUST-09.1 | A first visit creates an anonymous user and a new farm without asking for anything but a display name. | `accept`, `ui` |
 | MUST-09.2 | Returning in the same browser opens the same farm. | `ui` |
-| MUST-09.3 | The UI tells the player that the farm lives in this browser until they link an email (MUST-20). | `ui`, `review` |
+| MUST-09.3 | The UI tells the player that the farm lives in this browser until they link a Google account (MUST-20). | `ui`, `review` |
 | MUST-09.4 | Every game request is authenticated, and no request can read or change a farm other than the caller's. A visit (COULD-10) reads, and never writes. | `attack` (T5) |
 | MUST-09.5 | On first play, a player picks a display name. Display names don't have to be unique. _Was MUST-08.1 (#1218)._ | `ui` |
 
 ### MUST-20 Keep the farm across browsers
 
-Link an email to an anonymous player (was SHOULD-04; admin, 17 Dec 2026, #1218). A farm the player
-keeps is what a cheater would want to raise, so it makes the cheat resistance count. _Criteria to be
-refined_: the full criteria come from the design issue for account linking.
+Link a Google account to an anonymous player (was SHOULD-04; admin, 17 Dec 2026, #1218; Google
+chosen 18 Dec 2026, #1229). Linking keeps the player's id, so the farm stays
+([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 4, "Account linking"). A farm the player
+keeps is what a cheater would want to raise, so it makes the cheat resistance count: threats T11–T16
+in MUST-16 cover it.
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-20.1 | An anonymous player can link an email. Signing in with it in another browser opens the same farm. | _to be refined_ |
+| MUST-20.1 | An anonymous player can link a Google account to their farm. Signing in with that Google account in another browser opens the same farm. | `accept`, `review` |
+| MUST-20.2 | Linking keeps the player's id, so the farm, its log and its snapshots are unchanged. The game API reads no identity but the token's `sub`. | `accept`, `attack` (T11) |
+| MUST-20.3 | Farms are never merged. If the Google account already has a farm, the player is told before this browser's farm is given up, with its Level, and can cancel. With no actions yet, there is nothing to warn about. A farm that is given up isn't deleted. | `ui`, `unit` |
+| MUST-20.4 | The avatar opens the **account dialog**. An anonymous player sees Continue with Google. A **linked player** sees their Google email and Sign out of this browser, which ends this browser's session only and leads to a card offering Sign in with Google or Start a new farm. | `ui`, `attack` (T16) |
+| MUST-20.5 | The save note's ⓘ offers Continue with Google while the farm is anonymous, and is hidden once it's linked. On desktop it sits right of the player panel. On a phone it keeps its place in the corner rail. | `ui` |
+| MUST-20.6 | Once, after the second level-up, a dialog offers to keep the farm with Google. After "Not now" it doesn't come back by itself. | `ui`, `unit` |
+| MUST-20.7 | A new browser's display-name screen offers "Already playing? Sign in with Google". | `ui` |
+| MUST-20.8 | The same farm can be open in two browsers at once. Writes stay serialised (T4), and each browser catches up on its next answer. | `accept` (T4) |
 
 ## Must have: system qualities
 
@@ -337,9 +346,9 @@ The setup itself belongs to the M2 GitHub-strategy issue.
 
 Mapped to the threat model and the OWASP Top 10 (2025).
 
-Each threat has at least one attack test, and each test fails if the attack succeeds. These tests
-_prevent_ cheating and don't depend on the store. _Detecting_ cheating after the fact is MUST-16.2
-to MUST-16.5.
+Each threat that applies has at least one attack test, and each test fails if the attack succeeds.
+These tests _prevent_ cheating and don't depend on the store. _Detecting_ cheating after the fact is
+MUST-16.2 to MUST-16.5.
 
 <!-- prettier-ignore -->
 | Threat | Attack | Expected result | OWASP 2025 |
@@ -354,11 +363,17 @@ to MUST-16.5.
 | T8 | Malformed or oversized input | 400/413/415/422, no 500, no partial write | A05 Injection, A10 Mishandling of Exceptional Conditions |
 | T9 | Alt accounts funnelling goods by gifts (SHOULD-09's) | Capped by friends-only gifting, goods-only gifts and the daily limit | A06 Insecure Design |
 | T10 | Editing a log or snapshot row directly in the database | The audit flags the farm | A08 Software or Data Integrity Failures |
+| T11 | Taking over a farm through linking: a request that names another player's id or an email, or a linked player's token used on another farm | The farm comes only from the verified token's `sub`. A request that names a player, a farm or an email is refused (400), and a linked player reaches only their own farm. The browser starts the link with PKCE, so a stolen callback code is no use in another browser. | A07 Authentication Failures |
+| T12 | Finding out which accounts exist | No game route takes an email, and no response or error body contains one. Only someone who has just signed in to that Google account learns that it already has a farm. | A07 Authentication Failures |
+| T13 | Brute-forcing sign-in codes or links | Not applicable: Google sign-in issues no code and no link that the game checks. Recorded so that the threat model shows it was considered. | A07 Authentication Failures |
+| T14 | Redirect abuse: a sign-in that returns to an attacker's URL | Site URL and the redirect allow-list are exact URLs, with no wildcards, and the client sends a fixed `redirectTo`. Any other `redirect_to` falls back to the Site URL. | A07 Authentication Failures |
+| T15 | Flooding the Auth endpoints (sign-ins, sign-ups, token refresh) | Supabase's per-IP limits answer 429. The game's per-farm limit (T7) is unchanged. | A07 Authentication Failures |
+| T16 | Using a session after sign-out | The refresh token is refused at once. The access token lives up to `jwt_expiry` (1 h) and reaches only its own farm ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 4, accepted trade-off). | A07 Authentication Failures |
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-16.1 | T1–T10 each have a passing attack test, and the table above is the report's threat model. T6 and T9 belong to SHOULD-09: their tests come with gifting, and while gifting isn't built there is nothing for them to attack. | `attack` |
+| MUST-16.1 | T1–T16 each have a passing attack test, and the table above is the report's threat model. T6 and T9 belong to SHOULD-09: their tests come with gifting, and while gifting isn't built there is nothing for them to attack. T13 has no test, because it is not applicable. T14's fallback is checked by hand on staging, since CI has no Google provider. | `attack` |
 | MUST-16.2 | **Audit route**: it rebuilds a farm at a time `t` from its log (`stateAt`) and checks it against the invariants in MUST-14. It refuses a `t` later than server time. | `accept` |
 | MUST-16.3 | **Log against snapshots**: replaying a farm's log from its first action gives the same state hash as every snapshot stored for it. A farm where they differ is flagged. Each snapshot is compared under the rules and content it was written with (#31), so a content tuning doesn't flag every farm. | `accept`, `attack` (T10) |
 | MUST-16.4 | Editing a log row or a snapshot row directly in the database makes the audit flag that farm (T10). | `attack` (T10) |
