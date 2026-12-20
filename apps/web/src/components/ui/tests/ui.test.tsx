@@ -286,16 +286,28 @@ describe("Meter", () => {
 			).toEqual([colour]);
 		});
 
-		it("changes its fill's colour in 240 ms and its width in 400 ms, eased out (#1265)", () => {
+		it("changes its fill's colour in 240 ms, eased out", () => {
 			const classes = renderFill(80, true);
 
 			expect(classes).toEqual(
+				expect.arrayContaining(["transition-colors", "duration-(--duration-base)", "ease-out"]),
+			);
+		});
+
+		it("also moves its fill to a new share in 400 ms, eased out, when it grows (#1265)", () => {
+			render(<Meter label="Barn" value={50} max={75} warn grows />);
+			const fill = screen
+				.getByRole("meter", { name: "Barn" })
+				.querySelector<HTMLElement>("[data-meter-fill]");
+
+			expect(fill?.className.split(" ")).toEqual(
 				expect.arrayContaining([
 					"transition-[width,background-color]",
 					"duration-[var(--duration-slow),var(--duration-base)]",
 					"ease-out",
 				]),
 			);
+			expect(fill?.className.split(" ")).not.toContain("transition-colors");
 		});
 
 		it("keeps the fill Highlight in forced colours", () => {
@@ -312,7 +324,7 @@ describe("Meter", () => {
 
 			expect(classes).toContain("bg-success");
 			expect(classes).not.toContain("bg-danger");
-			expect(classes.some((name) => name.startsWith("transition"))).toBe(false);
+			expect(classes).not.toContain("transition-colors");
 		});
 	});
 

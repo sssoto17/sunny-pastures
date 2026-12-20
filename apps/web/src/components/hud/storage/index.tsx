@@ -1,40 +1,33 @@
-import type { Ref } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { flushSync } from "react-dom";
 
-import { currentContent, findNextStorageUpgrade, type Action } from "@sunny-pastures/sim";
+import type { StoreId } from "@sunny-pastures/sim";
 
-import { checkAction } from "@/client/sim";
 import { Sprite } from "@/client/sprites";
-import type { FarmStorage } from "@/client/store";
-import { useFarmPlay } from "@/client/store/context";
+import { selectLevel, selectOrders, selectStorage } from "@/client/store";
+import { useFarm, useFarmPlay } from "@/client/store/context";
 import {
-	Button,
-	Coin,
-	GoodPicture,
-	Meter,
-	Reason,
 	RisingGoods,
-	TabbedDialog,
+	SheetDialog,
 	TileButton,
 	useOpenState,
 	type OpenState,
 } from "@/components/ui";
-import { listGoods, phraseRefusal } from "@/components/words";
 
-type StoredGoods = FarmStorage["silo"];
-type StoreId = "barn" | "silo";
-
-/**
- * The stores in tab order: the barn first, since the button is the barn (#911); the dialog opens
- * on the first that holds goods (#1052).
- * The labels are the glossary's names (GLOSSARY.md, "Barn", "Silo").
- */
-const stores = [
-	{ id: "barn", label: "Barn" },
-	{ id: "silo", label: "Silo" },
-] as const satisfies readonly { id: StoreId; label: string }[];
+import { StoreCards } from "./cards";
+import { GoodDetailsPanel, StoreDetailsPanel } from "./details";
+import { GoodsGrid } from "./grid";
+import {
+	findFirstPick,
+	findGoodDetails,
+	findOffer,
+	findStoreDetails,
+	listGrid,
+	listStoreCards,
+	type StoragePick,
+} from "./view";
 
 export interface StorageProps {
-	readonly storage: FarmStorage;
 	/** Shared with the map's barn, which opens the same dialog (#950); the button's own if left out. */
 	readonly open?: OpenState;
 	/** The tile's element, where collected goods fly to (#1054). */
@@ -51,12 +44,15 @@ export interface Landed {
 }
 
 /**
- * The Storage button, a barn on a HUD tile, and the dialog it opens (#911): a folder tab per store,
- * each with a grid of what it holds and a sidebar with how full it is and its next upgrade (#866).
- * Pattern: a modal over the map, as the order board is, since the player reads it rather than
- * acting on the farm behind it.
+ * The Storage button, a barn on a HUD tile, and the dialog it opens (#1265, decided in #1146, C1):
+ * the order board's frame over the map, which never moves, with the barn's and the silo's cards on
+ * top, every good in one grid, and the details of what is picked, a good or a store, beside the
+ * grid on a wider screen and under it on a phone. A store's details hold its upgrade, which asks
+ * in place. Pattern: master and detail in one sheet, the store cards picked like goods. Rejected:
+ * a tab per store (#911), which hid one store's fill behind the other, and an upgrade button on
+ * each card (#1146, C2), which put two buttons where the player only reads.
  */
-export function StorageButton({ storage, open, tileRef, landed }: StorageProps) {
+export function StorageButton({ open, tileRef, landed }: StorageProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
 
 	function handleOpen() {
@@ -81,136 +77,114 @@ export function StorageButton({ storage, open, tileRef, landed }: StorageProps) 
 					</span>
 				)}
 			</span>
-			<TabbedDialog
+			{/* The sheet closes at once, as SheetDialog does for the order board (#1146's choice). */}
+			<SheetDialog
 				title="Storage"
-				tabsLabel="Stores"
-				defaultTab={findFirstFilled(storage)}
+				subtitle={null}
+				picture={<Sprite id="barnBuilding" alt="" />}
 				isOpen={isOpen}
 				onOpenChange={onOpenChange}
-				tabs={stores.map((store) => ({
-					id: store.id,
-					label: store.label,
-					icon: <Sprite id={store.id} alt="" className="size-8" />,
-					content: <StorePanel id={store.id} label={store.label} stored={storage[store.id]} />,
-				}))}
-			/>
+			>
+				<StorageSheet />
+			</SheetDialog>
 		</>
 	);
 }
 
-/** The first store in tab order that holds goods, so it opens on them; the barn when both are empty (#1052). */
-function findFirstFilled(storage: FarmStorage): StoreId {
-	return stores.find((store) => storage[store.id].used > 0)?.id ?? "barn";
-}
-
-interface StorePanelProps {
-	readonly id: StoreId;
-	readonly label: string;
-	readonly stored: StoredGoods;
-}
-
 /**
- * One store: its goods as a grid, and a sidebar the sheet's full height on the right (a band
- * across the top on a phone) with its picture and how full it is.
+ * The sheet's content, mounted while it is open, so each opening starts on the first good again.
+ * It reads the predicted farm, so an upgrade shows at once and rolls back if the server refuses
+ * (MUST-12).
  */
-function StorePanel({ id, label, stored }: StorePanelProps) {
-	return (
-		<div className="grid min-h-full sm:grid-cols-[minmax(0,1fr)_12rem]">
-			<aside
-				aria-label={`${label} room`}
-				className="grid content-center items-center gap-4 bg-inset p-5 max-sm:grid-cols-[auto_minmax(0,1fr)] sm:order-last sm:justify-items-center"
-			>
-				<Sprite id={id} alt="" className="size-12 sm:size-20" />
-				<div className="w-full">
-					<Meter
-						label={label}
-						value={stored.used}
-						max={stored.capacity}
-						valueLabel={`${String(stored.used)} of ${String(stored.capacity)}`}
-						warn
-						surface="inset"
-					/>
-				</div>
-				<StoreUpgrade id={id} label={label} />
-			</aside>
-			<div className="p-5">
-				<GoodsGrid label={label} stored={stored} />
-			</div>
-		</div>
-	);
-}
-
-interface GoodsGridProps {
-	readonly label: string;
-	readonly stored: StoredGoods;
-}
-
-/** What a store holds, a tile per good with its picture, name and count, in production order. */
-function GoodsGrid({ label, stored }: GoodsGridProps) {
-	const goods = listGoods(stored.goods);
-	return (
-		<ul
-			aria-label={label}
-			className="grid min-h-40 grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] content-start gap-2"
-		>
-			{goods.length === 0 && (
-				<li className="col-span-full grid min-h-40 place-items-center rounded-lg border-2 border-dashed border-inset text-muted">
-					Empty
-				</li>
-			)}
-			{goods.map((good) => (
-				<li
-					key={good.id}
-					className="relative grid justify-items-center gap-1 rounded-lg bg-inset px-1 pt-3 pb-2 text-center"
-				>
-					<GoodPicture id={good.id} />
-					<span className="text-xs leading-tight font-bold">{good.name}</span>
-					<span className="sr-only">: </span>
-					{/* The × is drawn, not text, so the item reads "Eggs: 9". */}
-					<span className="absolute top-1 right-1.5 text-sm font-bold tabular-nums before:content-['×']">
-						{good.count}
-					</span>
-				</li>
-			))}
-		</ul>
-	);
-}
-
-interface StoreUpgradeProps {
-	readonly id: StoreId;
-	readonly label: string;
-}
-
-/**
- * The store's next upgrade step, a secondary button with its price (MUST-06.4; #866). As in the pen
- * popover, whether it is off is a dry run of the same action on the shared sim, so the reason is
- * the sim's (MUST-12), and the price is the sim's `findNextStorageUpgrade`, the lookup it charges by.
- */
-function StoreUpgrade({ id, label }: StoreUpgradeProps) {
+function StorageSheet() {
 	const { farm, isReconnecting, act } = useFarmPlay();
-	if (farm === null) return null;
+	const storage = useFarm(selectStorage);
+	const level = useFarm(selectLevel);
+	const board = useFarm(selectOrders);
+	const [picked, setPicked] = useState<StoragePick | null>(null);
+	// The store whose upgrade waits for the player's answer.
+	const [asking, setAsking] = useState<StoreId | null>(null);
+	const cardsRef = useRef<HTMLUListElement>(null);
+	const detailsRef = useRef<HTMLDivElement>(null);
+	const offers = useMemo(
+		() => (farm === null ? null : { barn: findOffer(farm, "barn"), silo: findOffer(farm, "silo") }),
+		[farm],
+	);
+	const grid = useMemo(
+		() => (storage === null || level === null ? [] : listGrid(storage, level)),
+		[storage, level],
+	);
+	if (storage === null || level === null || offers === null) return null;
 
-	const action: Action = { type: "upgradeStorage", store: id };
-	const tried = checkAction(farm, action);
-	const next = findNextStorageUpgrade(farm, id, currentContent[id]);
-	const offer = `Larger ${label.toLowerCase()}`;
+	const pick = picked ?? findFirstPick(grid);
+	const cards = listStoreCards(storage, offers);
 
-	function handleUpgrade() {
-		act(action);
-	}
+	// Runs `change` and draws it at once, then focuses what `focus` finds in the drawn sheet.
+	const changeAndFocus = (change: () => void, focus: () => Element | null | undefined) => {
+		flushSync(change);
+		const target = focus();
+		if (target instanceof HTMLElement) target.focus();
+	};
+	const firstButton = () => detailsRef.current?.querySelector("button");
+	const handlePick = (next: StoragePick) => {
+		setAsking(null);
+		setPicked(next);
+	};
+	const handleAsk = (store: StoreId) => {
+		// The question's last button is its Upgrade, after Cancel.
+		changeAndFocus(
+			() => {
+				setAsking(store);
+			},
+			() => detailsRef.current?.querySelector("[role=group] button:last-of-type"),
+		);
+	};
+	const handleCancel = () => {
+		changeAndFocus(() => {
+			setAsking(null);
+		}, firstButton);
+	};
+	// The question goes as the upgrade is sent, so a second tap finds no Upgrade to press.
+	const handleConfirm = (store: StoreId) => {
+		changeAndFocus(
+			() => {
+				setAsking(null);
+				act({ type: "upgradeStorage", store });
+			},
+			() => cardsRef.current?.querySelector("[aria-pressed=true]"),
+		);
+	};
+	// Escape answers the question first, as Cancel, and only then closes the sheet (#1146).
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || asking === null) return;
+
+		event.stopPropagation();
+		handleCancel();
+	};
 
 	return (
-		<div className="grid w-full gap-2 max-sm:col-span-2">
-			<Button variant="secondary" isDisabled={!tried.ok || isReconnecting} onPress={handleUpgrade}>
-				{next === null ? (
-					offer
-				) : (
-					<>
-						{offer}, <Coin size="sm" /> {String(next.price)} coins
-					</>
-				)}
-			</Button>
-			{!tried.ok && <Reason>{phraseRefusal(tried.refusal)}</Reason>}
+		<div className="@container grid gap-3" onKeyDown={handleKeyDown}>
+			<StoreCards ref={cardsRef} cards={cards} pick={pick} onPick={handlePick} />
+			<div className="grid items-start gap-3 @xl:grid-cols-5">
+				<div className="@xl:col-span-3">
+					<GoodsGrid goods={grid} pick={pick} onPick={handlePick} />
+				</div>
+				<div ref={detailsRef} className="@xl:col-span-2">
+					{pick.kind === "good" ? (
+						<GoodDetailsPanel details={findGoodDetails(pick.id, storage, level, board)} />
+					) : (
+						<StoreDetailsPanel
+							details={findStoreDetails(pick.id, storage, offers[pick.id])}
+							coins={farm?.coins ?? 0}
+							isAsking={asking === pick.id}
+							isReconnecting={isReconnecting}
+							onAsk={handleAsk}
+							onCancel={handleCancel}
+							onConfirm={handleConfirm}
+						/>
+					)}
+				</div>
+			</div>
 		</div>
 	);
 }

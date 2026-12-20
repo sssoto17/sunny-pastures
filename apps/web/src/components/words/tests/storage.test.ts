@@ -4,10 +4,12 @@ import {
 	nameStore,
 	phraseCapacityStep,
 	phraseCoinStep,
+	phraseFed,
 	phraseGoodOrigin,
 	phraseOrderAsk,
 	phraseStoreContents,
 	phraseUpgrade,
+	phraseUpgradeQuestion,
 	phraseUpgradeRefusal,
 } from "../index";
 
@@ -43,6 +45,18 @@ describe("the Storage dialog's words (#1265)", () => {
 		expect(phraseUpgrade("silo", 75, 60, "Reach Level 3 to unlock")).toBe(
 			"Upgrade the silo to hold 75 for 60 coins: Reach Level 3 to unlock",
 		);
+	});
+
+	it("asks the upgrade's question up to its price, and whole for a screen reader", () => {
+		expect(phraseUpgradeQuestion("barn", 100, 150)).toEqual({
+			lead: "Upgrade the barn to hold 100 for",
+			label: "Upgrade the barn to hold 100 for 150 coins?",
+		});
+	});
+
+	it("names the animals a feed feeds", () => {
+		expect(phraseFed(["chickens"])).toBe("The chickens");
+		expect(phraseFed(["chickens", "cows"])).toBe("The chickens and cows");
 	});
 
 	it("says a locked upgrade's Level, and a short one's coins as the sim's refusal does", () => {

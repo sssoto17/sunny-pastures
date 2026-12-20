@@ -261,6 +261,19 @@ export function phraseUpgrade(
 	return reason === null ? upgrade : `${upgrade}: ${reason}`;
 }
 
+/**
+ * The upgrade's question asked in place (#1146), up to its price, which the caller shows with the
+ * coin: "Upgrade the barn to hold 100 for"; `label` is the whole question for a screen reader.
+ */
+export function phraseUpgradeQuestion(
+	store: StoreId,
+	capacity: number,
+	price: number,
+): { readonly lead: string; readonly label: string } {
+	const lead = `Upgrade the ${store} to hold ${formatCount(capacity)} for`;
+	return { lead, label: `${lead} ${formatCount(price)} coins?` };
+}
+
 /** Why a store's upgrade can't be bought, under its Upgrade: "Reach Level 4 to unlock" (#1146). */
 export function phraseUpgradeRefusal(refusal: Refusal): string {
 	return refusal.kind === "locked" && refusal.level !== null

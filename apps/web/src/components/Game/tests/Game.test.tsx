@@ -193,15 +193,19 @@ describe("Game", () => {
 		expect(unanswered).toHaveLength(1);
 	});
 
-	it("opens the HUD's storage dialog on the Barn tab from the map's barn (#950)", async () => {
+	it("opens the HUD's storage dialog, both stores in it, from the map's barn (#950, #1265)", async () => {
 		localStorage.clear();
 		setup(farm);
 		await screen.findByRole("group", { name: "Farm map" });
 
 		await userEvent.click(getLotTile("Barn"));
 		const dialog = screen.getByRole("dialog", { name: "Storage" });
-		const tab = within(dialog).getByRole("tab", { name: "Barn" });
-		expect(tab.getAttribute("aria-selected")).toBe("true");
+		const stores = within(dialog).getByRole("list", { name: "Stores" });
+		expect(
+			within(stores)
+				.getAllByRole("button")
+				.map((card) => card.textContent),
+		).toEqual([expect.stringContaining("Barn"), expect.stringContaining("Silo")]);
 		// The one dialog: it is the HUD's own, so closing it leaves no second copy behind.
 		expect(screen.getAllByRole("dialog")).toHaveLength(1);
 		await userEvent.click(within(dialog).getByRole("button", { name: "Close Storage" }));

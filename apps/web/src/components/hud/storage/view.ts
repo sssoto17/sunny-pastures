@@ -36,8 +36,7 @@ const storeIds = ["barn", "silo"] as const satisfies readonly StoreId[];
 
 /** What the player has picked: a good in the grid or a store card (#1146, C1). */
 export type StoragePick =
-	| { readonly kind: "good"; readonly id: string }
-	| { readonly kind: "store"; readonly id: StoreId };
+	{ readonly kind: "good"; readonly id: string } | { readonly kind: "store"; readonly id: StoreId };
 
 /** A store's next upgrade, or none once it holds as much as it can. */
 export type UpgradeOffer =
@@ -192,7 +191,7 @@ export function findGoodDetails(
 		feeds: animals.length === 0 ? null : phraseFed(animals),
 		makes: listMade(good, level),
 		orders: {
-			tone: asked === 0 ? "none" : asked > count ? "short" : "ok",
+			tone: findAskTone(asked, count),
 			words: phraseOrderAsk(asked, count, isOrdered),
 		},
 	};
@@ -214,14 +213,24 @@ export function findStoreDetails(
 	};
 }
 
+/** Every recipe in content, with the facility that makes it, in content order. */
+const recipes: readonly { readonly facility: string; readonly recipe: Recipe }[] =
+	currentContent.facilities.flatMap((facility) =>
+		Object.values<Recipe>(facility.recipes).map((recipe) => ({ facility: facility.id, recipe })),
+	);
+
 /** Every good content names, crops first: what plots grow, facilities make and pens produce. */
 const contentGoods: readonly string[] = [
 	...Object.keys(currentContent.crops),
-	...currentContent.facilities.flatMap((facility) =>
-		Object.values(facility.recipes).map((recipe) => recipe.output.good),
-	),
+	...recipes.map(({ recipe }) => recipe.output.good),
 	...currentContent.pens.map((pen) => pen.product),
 ];
+
+function findAskTone(asked: number, has: number): GoodDetails["orders"]["tone"] {
+	if (asked === 0) return "none";
+
+	return asked > has ? "short" : "ok";
+}
 
 function findMark(offer: UpgradeOffer, isFull: boolean): UpgradeMarkState {
 	if (offer.kind === "max") return "done";
@@ -232,13 +241,11 @@ function findMark(offer: UpgradeOffer, isFull: boolean): UpgradeMarkState {
 
 /** The goods `good` goes into, by their recipes, once the farm's Level makes them. */
 function listMade(good: string, level: number): GoodDetails["makes"] {
-	const made = currentContent.facilities.flatMap((facility) =>
-		Object.values(facility.recipes).flatMap((recipe: Recipe) =>
-			recipe.inputs.some((input) => input.good === good) &&
-			isUnlocked(findRecipeLevel(facility.id, recipe.tier), level)
-				? [recipe.output.good]
-				: [],
-		),
+	const made = recipes.flatMap(({ facility, recipe }) =>
+		recipe.inputs.some((input) => input.good === good) &&
+		isUnlocked(findRecipeLevel(facility, recipe.tier), level)
+			? [recipe.output.good]
+			: [],
 	);
 	return [...new Set(made)].map((id) => ({ id, name: capitalise(nameGood(id, 2)) }));
 }
@@ -247,11 +254,9 @@ function listMade(good: string, level: number): GoodDetails["makes"] {
 function findGoodLevel(good: string): number | null {
 	const levels = [
 		findUnlockLevel((row) => row.crops.includes(good)),
-		...currentContent.facilities.flatMap((facility) =>
-			Object.values(facility.recipes)
-				.filter((recipe) => recipe.output.good === good)
-				.map((recipe) => findRecipeLevel(facility.id, recipe.tier)),
-		),
+		...recipes
+			.filter(({ recipe }) => recipe.output.good === good)
+			.map(({ facility, recipe }) => findRecipeLevel(facility, recipe.tier)),
 		...currentContent.pens.filter((pen) => pen.product === good).map((pen) => findPenLevel(pen.id)),
 	].filter((each) => each !== null);
 	return levels.length === 0 ? null : Math.min(...levels);

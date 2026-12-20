@@ -37,7 +37,11 @@ function storage(
 function order(goods: Record<string, number>): OrderSlot {
 	return {
 		status: "open",
-		order: { goods: Object.entries(goods).map(([good, amount]) => ({ good, amount })), coins: 9, xp: 2 },
+		order: {
+			goods: Object.entries(goods).map(([good, amount]) => ({ good, amount })),
+			coins: 9,
+			xp: 2,
+		},
 	};
 }
 
@@ -148,7 +152,10 @@ describe("listGrid", () => {
 
 describe("findFirstPick", () => {
 	it("picks the first good the farm holds, or the grid's first when it holds none", () => {
-		expect(findFirstPick(listGrid(storage({}, { egg: 3 }), 2))).toEqual({ kind: "good", id: "egg" });
+		expect(findFirstPick(listGrid(storage({}, { egg: 3 }), 2))).toEqual({
+			kind: "good",
+			id: "egg",
+		});
 		expect(findFirstPick(listGrid(storage({}), 2))).toEqual({ kind: "good", id: "wheat" });
 	});
 });
@@ -193,9 +200,7 @@ describe("findGoodDetails", () => {
 			tone: "none",
 			words: "None ask for it now",
 		});
-		expect(findGoodDetails("cookies", storage({}), 4, []).orders.words).toBe(
-			"None ask for it yet",
-		);
+		expect(findGoodDetails("cookies", storage({}), 4, []).orders.words).toBe("None ask for it yet");
 	});
 });
 

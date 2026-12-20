@@ -2,7 +2,7 @@
 
 import { useCallback, type ReactNode, type Ref } from "react";
 
-import { selectCoins, selectLevelProgress, selectStorage } from "@/client/store";
+import { selectCoins, selectLevelProgress } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { usePublishHudInset, type HudInset } from "@/components/layout";
 import type { OpenState } from "@/components/ui";
@@ -38,7 +38,6 @@ export interface HudProps {
 export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
-	const storage = useFarm(selectStorage);
 	const name = useFarm((s) => s.name);
 	useRefusalToasts();
 	const publish = usePublishHudInset();
@@ -47,7 +46,7 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 		[publish],
 	);
 
-	if (coins === null || progress === null || storage === null) return null;
+	if (coins === null || progress === null) return null;
 
 	return (
 		<section aria-label="Farm status" className="pointer-events-none fixed inset-0 z-40">
@@ -69,7 +68,6 @@ export function Hud({ actions, notice, storageOpen, storageRef, landed }: HudPro
 				<SaveNote />
 				{actions}
 				<StorageButton
-					storage={storage}
 					{...(storageOpen ? { open: storageOpen } : {})}
 					{...(storageRef === undefined ? {} : { tileRef: storageRef })}
 					{...(landed === undefined ? {} : { landed })}
