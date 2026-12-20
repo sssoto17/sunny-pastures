@@ -9,12 +9,11 @@ import {
 
 import { checkAction } from "@/client/sim";
 import { Sprite } from "@/client/sprites";
-import { selectCoins, selectLevel, selectStorage, type FarmStorage } from "@/client/store";
+import { selectCoins, selectLevel, selectStorage } from "@/client/store";
 import { useFarm, useFarmPlay, useProvidedFarm } from "@/client/store/context";
 import {
 	Button,
 	Coin,
-	GoodPicture,
 	Reason,
 	RisingGoods,
 	SheetDialog,
@@ -22,12 +21,11 @@ import {
 	useOpenState,
 	type OpenState,
 } from "@/components/ui";
-import { listGoods, phraseRefusal } from "@/components/words";
+import { phraseRefusal } from "@/components/words";
 
 import { StoreCards } from "./cards";
+import { GoodsGrid } from "./grid";
 import { findFirstPick, findOffer, listGrid, listStoreCards, type StoragePick } from "./view";
-
-type StoredGoods = FarmStorage["silo"];
 
 export interface StorageProps {
 	/** Shared with the map's barn, which opens the same dialog (#950); the button's own if left out. */
@@ -136,7 +134,7 @@ function useSheetView() {
 
 /** The sheet's content once the farm is there: the pick and what it shows. */
 function SheetBody({ view }: { readonly view: SheetView }) {
-	const { storage, grid, cards } = view;
+	const { grid, cards } = view;
 	// The first good the farm holds, picked once as the sheet opens, so goods landing while it is
 	// open don't move the details (#1265 review).
 	const [pick, setPick] = useState<StoragePick>(() => findFirstPick(grid));
@@ -154,50 +152,11 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 				))}
 			</div>
 			<div className="grid items-start gap-3 @xl:grid-cols-5">
-				{/* Each store's goods keep a list of their own until one grid holds every good. */}
-				<div className="grid gap-3 @xl:col-span-3">
-					{cards.map((card) => (
-						<GoodsGrid key={card.id} label={card.name} stored={storage[card.id]} />
-					))}
+				<div className="@xl:col-span-3">
+					<GoodsGrid goods={grid} pick={pick} onPick={handlePick} />
 				</div>
 			</div>
 		</div>
-	);
-}
-
-interface GoodsGridProps {
-	readonly label: string;
-	readonly stored: StoredGoods;
-}
-
-/** What a store holds, a tile per good with its picture, name and count, in production order. */
-function GoodsGrid({ label, stored }: GoodsGridProps) {
-	const goods = listGoods(stored.goods);
-	return (
-		<ul
-			aria-label={label}
-			className="grid min-h-40 grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] content-start gap-2"
-		>
-			{goods.length === 0 && (
-				<li className="col-span-full grid min-h-40 place-items-center rounded-lg border-2 border-dashed border-inset text-muted">
-					Empty
-				</li>
-			)}
-			{goods.map((good) => (
-				<li
-					key={good.id}
-					className="relative grid justify-items-center gap-1 rounded-lg bg-inset px-1 pt-3 pb-2 text-center"
-				>
-					<GoodPicture id={good.id} />
-					<span className="text-xs leading-tight font-bold">{good.name}</span>
-					<span className="sr-only">: </span>
-					{/* The × is drawn, not text, so the item reads "Eggs: 9". */}
-					<span className="absolute top-1 right-1.5 text-sm font-bold tabular-nums before:content-['×']">
-						{good.count}
-					</span>
-				</li>
-			))}
-		</ul>
 	);
 }
 
