@@ -327,6 +327,14 @@ export function listNeeds(order: Pick<Order, "goods">, storage: FarmStorage): re
 	}));
 }
 
+/**
+ * True when the farm holds every good of `order`, as `listNeeds` counts them: the one check the
+ * sim's `deliver` makes (MUST-04.4), read by the order board's slips and the stall's bell (#1275).
+ */
+export function isOrderReady(order: Pick<Order, "goods">, storage: FarmStorage): boolean {
+	return listNeeds(order, storage).every(({ amount, have }) => have >= amount);
+}
+
 /** The store that keeps `good`, as the sim's storage reads it: a crop the silo, any other the barn. */
 export function findGoodStore(good: string): StoreId {
 	return Object.hasOwn(currentContent.crops, good) ? "silo" : "barn";
@@ -355,6 +363,16 @@ const noOrders: readonly OrderSlot[] = [];
 /** The order board's slots; empty before the farm loads. */
 export const selectOrders = (store: FarmStore): readonly OrderSlot[] =>
 	store.predicted?.board ?? noOrders;
+
+/** How many of the board's orders the farm can deliver now; 0 before it loads (#1275). */
+export function selectReadyOrders(store: FarmStore): number {
+	const { storage } = store;
+	if (storage === null) return 0;
+
+	return selectOrders(store).filter(
+		(slot) => slot.status === "open" && isOrderReady(slot.order, storage),
+	).length;
+}
 
 /** Why `farm` refuses the undone action, or that the farm had changed if it doesn't (#1052). */
 function findRefusal(farm: FarmState | null, undone: PendingAction | undefined): string | Refusal {
