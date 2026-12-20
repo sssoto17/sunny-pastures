@@ -164,7 +164,10 @@ describe("Scenery", () => {
 		expect(clip.centre.fromBottom).toBeCloseTo(art.height / 2, 2);
 		expect(clip.halfHeight / clip.halfWidth).toBeCloseTo(art.height / art.width, 3);
 		expect(findEdgeDistance(art) - findEdgeDistance(clip)).toBeCloseTo(4 / 3, 2);
-		expect((findEdgeDistance(art) - findEdgeDistance(clip)) * defaultArtScale).toBeCloseTo(2 / 3, 2);
+		expect((findEdgeDistance(art) - findEdgeDistance(clip)) * defaultArtScale).toBeCloseTo(
+			2 / 3,
+			2,
+		);
 		// Drawn at its scale, the cropped diamond's edge sits 1 px past its tile's, its middle on the
 		// tile's middle, so roads still line up with the lots.
 		expect(findEdgeDistance(clip) * Number(scale) - findEdgeDistance(tileSize)).toBeCloseTo(1, 2);
