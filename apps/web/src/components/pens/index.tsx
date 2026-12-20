@@ -67,12 +67,13 @@ export function PenPopover({ index, label, trigger, stage }: PenPopoverProps) {
 	if (pen === null) return trigger;
 
 	return (
-		<>
+		// The pen's parts and animals: a feed held over them feeds the pen (#1263).
+		<div data-pen={index} className="contents">
 			<Popover trigger={trigger} title={label}>
 				<PenStatus index={index} pen={pen} />
 			</Popover>
 			{stage !== null && <Herd index={index} stage={stage} />}
-		</>
+		</div>
 	);
 }
 

@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedPen } from "@sunny-pastures/sim";
@@ -38,6 +38,35 @@ function readFeedLeft() {
 	return {
 		inBarn: farm?.barn["chickenFeed"] ?? 0,
 		hungry: farm?.pens[0]?.animals.filter((animal) => animal.status === "idle").length ?? 0,
+	};
+}
+
+/** A chicken's box on the map, which the drag's hit test finds. */
+function chickenBox(slot: number): HTMLElement {
+	const box = document.querySelector<HTMLElement>(`[data-slot="${String(slot)}"]`);
+	if (box === null) throw new Error(`No chicken in slot ${String(slot)}.`);
+
+	return box;
+}
+
+/**
+ * Presses `from` and returns the drag's moves and its end: jsdom has no layout, so what is under
+ * the pointer is answered by a stubbed `elementFromPoint`, as the field's tests do.
+ */
+function press(from: Element) {
+	let under: Element | null = null;
+	document.elementFromPoint = () => under;
+	fireEvent.pointerDown(from, { pointerId: 1, pointerType: "mouse", clientX: 0, clientY: 0 });
+	let x = 0;
+	return {
+		move: (over: Element | null) => {
+			under = over;
+			x += 20;
+			fireEvent.pointerMove(window, { pointerId: 1, clientX: x, clientY: 10, buttons: 1 });
+		},
+		end: () => {
+			fireEvent.pointerUp(window, { pointerId: 1 });
+		},
 	};
 }
 
@@ -138,5 +167,75 @@ describe("feeding the pen's animals on the map (#1263)", () => {
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "feed", pen: 1 });
 		expect(screen.getByRole("button", { name: /^Cow 1: making milk/ })).toBeTruthy();
+	});
+});
+
+describe("dragging feed across the pen's animals (#1263)", () => {
+	it("feeds each hungry animal a drag from the bubble passes, and leaves the rest of the feed", async () => {
+		await renderFarm({ barn: { chickenFeed: 4 } });
+
+		const drag = press(screen.getByRole("button", { name: /^Feed the chickens/ }));
+		drag.move(chickenBox(0));
+		expect(document.querySelector("[data-carried='chickenFeed']")).not.toBeNull();
+		drag.move(chickenBox(1));
+		drag.move(chickenBox(1));
+		drag.move(chickenBox(2));
+		drag.end();
+		land();
+
+		expect(document.querySelector("[data-carried]")).toBeNull();
+		expect(readFeedLeft()).toEqual({ inBarn: 1, hungry: 0 });
+		expect(screen.getAllByRole("button", { name: /: laying/ })).toHaveLength(3);
+	});
+
+	it("feeds the animal a drag starts from first", async () => {
+		await renderFarm({ barn: { chickenFeed: 4 } });
+
+		const drag = press(screen.getByRole("button", { name: /^Chicken 2: hungry/ }));
+		// The browser's own drag of the animal's image would cancel the press.
+		expect(fireEvent(window, new Event("dragstart", { cancelable: true }))).toBe(false);
+		drag.move(null);
+		drag.end();
+
+		expect(readFeedLeft()).toEqual({ inBarn: 3, hungry: 2 });
+	});
+
+	it("feeds at once held over the pen, then once every 450 ms until every animal has eaten", async () => {
+		await renderFarm({ barn: { chickenFeed: 4 } });
+		const pen = document.querySelector("[data-pen='0']")?.firstElementChild ?? null;
+
+		const drag = press(screen.getByRole("button", { name: /^Feed the chickens/ }));
+		drag.move(pen);
+		expect(readFeedLeft().hungry).toBe(2);
+		act(() => {
+			vi.advanceTimersByTime(449);
+		});
+		expect(readFeedLeft().hungry).toBe(2);
+		act(() => {
+			vi.advanceTimersByTime(1);
+		});
+		expect(readFeedLeft().hungry).toBe(1);
+		// Past the last hungry animal a feed would only fill the trough: the hold stops.
+		act(() => {
+			vi.advanceTimersByTime(1800);
+		});
+		expect(readFeedLeft()).toEqual({ inBarn: 1, hungry: 0 });
+		expect(screen.queryByText(/trough is full/)).toBeNull();
+		drag.end();
+	});
+
+	it("feeds what it can when the feed runs out mid-drag, and says why once", async () => {
+		await renderFarm({ barn: { chickenFeed: 1 } });
+
+		const drag = press(screen.getByRole("button", { name: /^Feed the chickens/ }));
+		drag.move(chickenBox(0));
+		drag.move(chickenBox(1));
+		expect(document.querySelector("[data-carried]")).not.toBeNull();
+		drag.move(chickenBox(2));
+		drag.end();
+		land();
+
+		expect(readFeedLeft()).toEqual({ inBarn: 0, hungry: 2 });
+		expect(screen.getAllByText("Needs 1 chicken feed from the feed mill.")).toHaveLength(2);
 	});
 });

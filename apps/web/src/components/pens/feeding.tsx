@@ -1,14 +1,15 @@
 import { CircleAlert } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { currentContent, type FarmState, type Refusal } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import { useFarm } from "@/client/store/context";
-import { Flight, GoodPicture, RisingWords, type ScreenPoint } from "@/components/ui";
+import { CarriedGood, Flight, GoodPicture, RisingWords, type ScreenPoint } from "@/components/ui";
 import { phraseAnimalFed, phraseRefusal } from "@/components/words";
 
+import { startFeedDrag, type DragPointer, type DragTarget, type FeedTarget } from "./drag";
 import { findFedSlot, placeFed } from "./view";
 
 /** One feed on its way, from the press to the animal that eats it. */
@@ -22,12 +23,6 @@ interface FeedFlight {
 interface Notice {
 	readonly key: number;
 	readonly text: string;
-	readonly at: ScreenPoint;
-}
-
-/** The animal a feed was meant for: its slot, and where it stands on screen. */
-export interface FeedTarget {
-	readonly slot: number;
 	readonly at: ScreenPoint;
 }
 
@@ -46,13 +41,29 @@ export interface Feeding {
 		from: ScreenPoint,
 		target: FeedTarget | null,
 	) => FarmState | null;
-	/** The flights, the refusal's words and the live region, for the herd to draw. */
+	/**
+	 * Follows a press on the bubble or a hungry animal (`first`) as a possible drag on `farm`. A
+	 * press that became a drag ends without its tap: `isDragEnd` says so once.
+	 */
+	readonly startDrag: (
+		event: PointerEvent<HTMLElement>,
+		farm: FarmState,
+		first: DragTarget | null,
+	) => void;
+	readonly isDragEnd: () => boolean;
+	/** The flights, the carried feed, the refusal's words and the live region, for the herd. */
 	readonly overlay: ReactNode;
+}
+
+/** The feed a drag carries: whether it sits above a finger, and whether the sim refused it. */
+interface Carried {
+	readonly isTouch: boolean;
+	readonly isRefused: boolean;
 }
 
 /**
  * The pen's one place to feed and to say what happened (#1263, decided in #1056): a tap on an
- * animal or the bubble, and later a drag or a hold, each send the sim's own `feed` through here.
+ * animal or the bubble, a drag across the animals and a hold over the pen each send the sim's own `feed` through here.
  * The sim feeds the first idle animal; the one meant swaps spots with it, so the player sees the
  * animal they pressed eat. Pattern: a hook over the store's `act`, as the field's provider is for
  * the plots; `findSpot` reads an animal's place on screen, which only the herd's layout knows.
@@ -72,6 +83,9 @@ export function useFeeding(
 	const [flights, setFlights] = useState<readonly FeedFlight[]>([]);
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [announcement, setAnnouncement] = useState("");
+	const [carried, setCarried] = useState<Carried | null>(null);
+	const carriedBox = useRef<HTMLSpanElement>(null);
+	const wasDragged = useRef(false);
 	const key = useRef(0);
 	const rule = currentContent.pens[index];
 	const nextKey = () => (key.current += 1);
@@ -117,22 +131,76 @@ export function useFeeding(
 			))}
 			{/* On the body: the live region, always in the page, so a screen reader hears what a feed
 			    did (BASE-03), with React Aria's top-layer mark, so an open popover doesn't hide it; and
-			    the refusal's words over the press, fixed, so the lots in front never cover them. */}
+			    the refusal's words over the press and the carried feed, fixed, so the lots in front never cover them. */}
 			{createPortal(
 				<>
 					<p aria-live="polite" data-react-aria-top-layer="true" className="sr-only">
 						{announcement}
 					</p>
 					{notice !== null && <Rising key={notice.key} notice={notice} />}
+					{carried !== null && (
+						<span
+							ref={carriedBox}
+							aria-hidden
+							data-carried={rule?.feed}
+							className="pointer-events-none fixed top-0 left-0 z-50 will-change-transform"
+						>
+							<CarriedGood id={rule?.feed ?? ""} isRefused={carried.isRefused} />
+						</span>
+					)}
 				</>,
 				document.body,
 			)}
 		</>
 	);
-	return { spots, landed, feed, overlay };
+	const place = (at: DragPointer) => {
+		if (carriedBox.current !== null) carriedBox.current.style.transform = placeCarried(at);
+	};
+	const startDrag: Feeding["startDrag"] = (event, farm, first) => {
+		wasDragged.current = false;
+		startFeedDrag(event, {
+			farm,
+			pen: index,
+			first,
+			step: feed,
+			onStart: (at) => {
+				wasDragged.current = true;
+				setCarried({ isTouch: at.isTouch, isRefused: false });
+				requestAnimationFrame(() => {
+					place(at);
+				});
+			},
+			onMove: place,
+			onRefused: () => {
+				setCarried((now) => (now === null ? null : { ...now, isRefused: true }));
+			},
+			onEnd: () => {
+				setCarried(null);
+				// The button's press, if it ended on one, has run by now: a later key press feeds.
+				setTimeout(() => {
+					wasDragged.current = false;
+				}, 0);
+			},
+		});
+	};
+	const isDragEnd = () => {
+		const hasDragged = wasDragged.current;
+		wasDragged.current = false;
+		return hasDragged;
+	};
+	return { spots, landed, feed, startDrag, isDragEnd, overlay };
 }
 
 const emptyPen = { trough: 0, animals: [], products: 0 } as const;
+
+/** How far above a finger the carried feed sits, in px, so the finger doesn't cover it (#1158). */
+const fingerGap = 24;
+
+/** The carried feed's place: centred on a mouse, above a finger. */
+function placeCarried({ x, y, isTouch }: DragPointer): string {
+	const lift = isTouch ? `calc(-100% - ${String(fingerGap)}px)` : "-50%";
+	return `translate(${String(x)}px, ${String(y)}px) translate(-50%, ${lift})`;
+}
 
 /** A refusal's words, rising once over where the feed was pressed or carried. */
 function Rising({ notice }: { readonly notice: Notice }) {

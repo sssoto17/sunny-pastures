@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { useMemo, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 import { currentContent } from "@sunny-pastures/sim";
 
@@ -7,6 +7,7 @@ import { useFarmPlay } from "@/client/store/context";
 import { GoodPicture, MapAnimal, ThoughtBubble, type ScreenPoint } from "@/components/ui";
 import { phraseFeedCue } from "@/components/words";
 
+import type { DragTarget } from "./drag";
 import { useFeeding } from "./feeding";
 import { findAnimalSprite, findFeedCue, listAnimals, type AnimalLook, type FeedCue } from "./view";
 
@@ -54,6 +55,9 @@ export function Herd({ index, stage }: HerdProps) {
 
 	const rule = currentContent.pens[index];
 	const feedOne = (from: Element | null, slot: number | null) => {
+		// A drag that ends on what it started from is no tap as well.
+		if (feeding.isDragEnd()) return;
+
 		const at = readMiddle(from) ?? origin;
 		feeding.feed(farm, at, slot === null ? null : { slot, at });
 	};
@@ -71,10 +75,24 @@ export function Herd({ index, stage }: HerdProps) {
 					onFeed={(element) => {
 						feedOne(element, look.slot);
 					}}
+					onDragStart={(event, first) => {
+						feeding.startDrag(event, farm, first);
+					}}
 				/>
 			))}
 			{cue.state !== "none" && (
-				<Placed at={stage.trough} className="-translate-x-1/2 -translate-y-full" isFeedBubble>
+				<Placed
+					at={stage.trough}
+					className="-translate-x-1/2 -translate-y-full"
+					isFeedBubble
+					{...(cue.state === "feed"
+						? {
+								onDragStart: (event: PointerEvent<HTMLElement>) => {
+									feeding.startDrag(event, farm, null);
+								},
+							}
+						: {})}
+				>
 					<ThoughtBubble
 						size="md"
 						picture={<GoodPicture id={rule?.feed ?? ""} />}
@@ -106,10 +124,12 @@ interface HerdAnimalProps {
 	readonly cue: FeedCue;
 	readonly landed: number;
 	readonly onFeed: (element: Element | null) => void;
+	readonly onDragStart: (event: PointerEvent<HTMLElement>, first: DragTarget) => void;
 }
 
-/** One animal on its spot: a tap feeds it while the barn holds feed. */
-function HerdAnimal({ index, look, spot, stage, cue, landed, onFeed }: HerdAnimalProps) {
+/** One animal on its spot: a tap feeds it while the barn holds feed, and a drag starts from it. */
+function HerdAnimal(props: HerdAnimalProps) {
+	const { index, look, spot, stage, cue, landed, onFeed, onDragStart } = props;
 	const box = useRef<HTMLDivElement>(null);
 	const place = stage.animals[spot] ?? stage.animals.at(-1);
 	if (place === undefined) return null;
@@ -120,6 +140,10 @@ function HerdAnimal({ index, look, spot, stage, cue, landed, onFeed }: HerdAnima
 	const press = () => {
 		onFeed(box.current);
 	};
+	const drag = (event: PointerEvent<HTMLElement>) => {
+		const at = readMiddle(box.current) ?? origin;
+		onDragStart(event, { slot: look.slot, spot: String(spot), at });
+	};
 	return (
 		<Placed
 			at={{ x: place.x - size / 2, y: place.y - size }}
@@ -127,6 +151,7 @@ function HerdAnimal({ index, look, spot, stage, cue, landed, onFeed }: HerdAnima
 			slot={look.slot}
 			spot={spot}
 			box={box}
+			{...(canFeed ? { onDragStart: drag } : {})}
 		>
 			<MapAnimal
 				label={look.label}
@@ -167,6 +192,8 @@ interface PlacedProps {
 	readonly slot?: number;
 	readonly spot?: number;
 	readonly isFeedBubble?: boolean;
+	/** A press here may become a drag that feeds: the map doesn't pan under it. */
+	readonly onDragStart?: (event: PointerEvent<HTMLElement>) => void;
 	readonly className?: string;
 	readonly box?: RefObject<HTMLDivElement | null>;
 	readonly children: ReactNode;
@@ -176,12 +203,15 @@ interface PlacedProps {
  * A box at a point of the pen's stage, which takes presses: the lot's own box takes none, so its
  * sprite never covers the lots behind it (#1207).
  */
-function Placed({ at, size, slot, spot, isFeedBubble, className, box, children }: PlacedProps) {
+function Placed(props: PlacedProps) {
+	const { at, size, slot, spot, isFeedBubble, className, box, onDragStart, children } = props;
 	return (
 		<div
 			ref={box}
 			data-slot={slot}
 			data-spot={spot}
+			data-keeps-press={onDragStart === undefined ? undefined : ""}
+			onPointerDownCapture={onDragStart}
 			data-feed-bubble={isFeedBubble}
 			className={`absolute ${className ?? ""}`}
 			style={{ pointerEvents: "auto", left: at.x, top: at.y, width: size, height: size }}
