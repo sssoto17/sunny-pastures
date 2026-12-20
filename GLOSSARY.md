@@ -151,8 +151,8 @@ receive, open
 ### Sign-in
 
 **Linked player**: A player whose anonymous sign-in also has a Google identity, so the same farm
-opens wherever they sign in with Google. A player who hasn't linked is an anonymous player. _Avoid_:
-registered user, signed-up player, account, Google user
+opens wherever they sign in with Google. Until they link, a player is anonymous. _Avoid_: registered
+user, signed-up player, account, Google user
 
 **Account dialog**: The modal the avatar in the player panel opens, which holds the player's link to
 a Google account and, once linked, their sign-out of this browser. "Account" here is the Google

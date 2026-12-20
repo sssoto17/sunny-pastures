@@ -226,9 +226,9 @@ Supabase anonymous sign-in.
 
 Link a Google account to an anonymous player (was SHOULD-04; admin, 17 Dec 2026, #1218; Google
 chosen 18 Dec 2026, #1229). Linking keeps the player's id, so the farm stays
-([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 4, "Account linking"). A farm the player
-keeps is what a cheater would want to raise, so it makes the cheat resistance count: threats T11–T16
-in MUST-16 cover it.
+([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 4, "Account linking (MUST-20; #1229)"). A
+farm the player keeps is what a cheater would want to raise, so it makes the cheat resistance count:
+threats T11–T16 in MUST-16 cover it.
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
@@ -373,7 +373,7 @@ MUST-16.2 to MUST-16.5.
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-16.1 | T1–T16 each have a passing attack test, and the table above is the report's threat model. T6 and T9 belong to SHOULD-09: their tests come with gifting, and while gifting isn't built there is nothing for them to attack. T13 has no test, because it is not applicable. T14's fallback is checked by hand on staging, since CI has no Google provider. | `attack` |
+| MUST-16.1 | Each threat in T1–T16 that applies has a passing attack test, and the table above is the report's threat model. T6 and T9 belong to SHOULD-09: their tests come with gifting, and while gifting isn't built there is nothing for them to attack. T13 has no test, because it is not applicable. T14's fallback is checked by hand on staging, since CI has no Google provider. | `attack`, `review` (T14) |
 | MUST-16.2 | **Audit route**: it rebuilds a farm at a time `t` from its log (`stateAt`) and checks it against the invariants in MUST-14. It refuses a `t` later than server time. | `accept` |
 | MUST-16.3 | **Log against snapshots**: replaying a farm's log from its first action gives the same state hash as every snapshot stored for it. A farm where they differ is flagged. Each snapshot is compared under the rules and content it was written with (#31), so a content tuning doesn't flag every farm. | `accept`, `attack` (T10) |
 | MUST-16.4 | Editing a log row or a snapshot row directly in the database makes the audit flag that farm (T10). | `attack` (T10) |

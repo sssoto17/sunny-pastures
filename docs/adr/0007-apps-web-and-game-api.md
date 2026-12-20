@@ -30,7 +30,7 @@ Nov, and each resolution comment was written to become one section here:
 | [5. Schema](#5-schema-and-migrations) | [Schema and migrations for the B100 store](https://github.com/sssoto17/sunny-pastures/issues/331) | 17–18 Nov (Q1–Q11) |
 | [6. Tests](#6-test-architecture) | [Test architecture for the game API](https://github.com/sssoto17/sunny-pastures/issues/333) | 18–19 Nov |
 | [5. The per-farm rate limit](#the-per-farm-rate-limit-t7-871) (amendment) | [Decide the T7 action rate limit: number and counter](https://github.com/sssoto17/sunny-pastures/issues/340), built in [#871](https://github.com/sssoto17/sunny-pastures/issues/871) | 4 Dec 2026 |
-| [4. Account linking](#account-linking-1229) (amendment) | [Account linking: how a player keeps their farm across browsers (MUST-20)](https://github.com/sssoto17/sunny-pastures/issues/1229) | 18 Dec 2026 |
+| [4. Account linking](#account-linking-must-20-1229) (amendment) | [Account linking: how a player keeps their farm across browsers (MUST-20)](https://github.com/sssoto17/sunny-pastures/issues/1229) | 18 Dec 2026 |
 
 The research the grills started from:
 [Research: Supabase anonymous sign-in verified in Next.js route handlers](https://github.com/sssoto17/sunny-pastures/issues/328)
@@ -325,8 +325,8 @@ there too. `getClaims` checks only `exp` and the signature, so `readPlayer` also
 
 Anonymous and Google-linked players are both accepted; `is_anonymous` isn't read. Every failure
 gives the same 401, which never says which check failed. **Accepted trade-off:** a token stays valid
-until it expires (`jwt_expiry`, 1 h), even after sign-out. M3 has no admin role and no sign-out
-route, and a stale token reaches only its own farm.
+until it expires (`jwt_expiry`, 1 h), even after sign-out. M3 has no admin role and no server
+sign-out route, and a stale token reaches only its own farm.
 
 **Q3. Test identity: real anonymous sign-ups.** Acceptance tests and Locust sign up against the
 local stack (`POST /auth/v1/signup` with the publishable key) and get a fresh player, token and farm
@@ -362,7 +362,7 @@ database call, "checks before any query" still holds. Fallow gains `game` → ty
   the check from the route. **A `withPlayer(handler)` wrapper:** an extra layer over a thin adapter,
   for two routes.
 
-### Account linking (#1229)
+### Account linking (MUST-20; #1229)
 
 Amendment, from #1229's decisions (admin, 18 Dec 2026, grilling session), for MUST-20. The facts
 come from Supabase's docs for `@supabase/supabase-js` 2.119.2, checked against the `supabase/auth`
@@ -374,7 +374,7 @@ as they are.
   with `linkIdentity({ provider: 'google' })`, and signs in with Google in another browser with
   `signInWithOAuth`. The `sub` stays the same and `is_anonymous` turns false, so the farm, its log
   and its snapshots are unchanged. Only the openid, email and profile scopes are used, which need no
-  Google verification. Both Supabase projects switch manual linking on
+  Google verification. Both Supabase projects (staging and prod) switch manual linking on
   (`enable_manual_linking = true`), which `linkIdentity` needs.
 - **PKCE in the browser.** The browser client sets `flowType: 'pkce'`, so the code verifier never
   leaves the browser that started the flow, and a stolen callback code is no use in another browser
@@ -401,7 +401,7 @@ as they are.
 PKCE (RFC 7636). The player is still the Auth user, and the Google identity is one more way to prove
 it, so identity stays a key, never a mapping.
 
-**Rejected:**
+**Rejected (#1229):**
 
 - **A one-time email code:** the hosted built-in sender delivers only to the org's team addresses,
   at 2 emails an hour, so playtesters would need custom SMTP (a provider, a secret, DNS). Codes also
