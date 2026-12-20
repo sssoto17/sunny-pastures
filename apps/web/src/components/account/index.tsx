@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 
 import type { AccountSession } from "@/client/session";
-import { selectLevel } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { Button, Dialog, showToast } from "@/components/ui";
+import { showToast } from "@/components/ui";
+
+import { ConflictDialog, SignedOutDialog } from "./dialogs";
 
 export interface AccountProps {
 	/** The browser's session; it throws when the game isn't configured (#684). */
@@ -75,68 +76,16 @@ export function Account({ getSession }: AccountProps) {
 					setShown("nothing");
 				}}
 			/>
-			<Dialog
-				title="You're signed out of this browser"
+			<SignedOutDialog
 				isOpen={shown === "signedOut"}
-				isDismissable={false}
-			>
-				<p>Sign in with Google to open your farm, or start a new one here.</p>
-				<div className="grid gap-2">
-					<Button
-						variant="primary"
-						onPress={() => {
-							void handleSignIn();
-						}}
-					>
-						Sign in with Google
-					</Button>
-					<Button
-						onPress={() => {
-							void handleStartNewFarm();
-						}}
-					>
-						Start a new farm
-					</Button>
-				</div>
-			</Dialog>
+				onSignIn={() => {
+					void handleSignIn();
+				}}
+				onStartNewFarm={() => {
+					void handleStartNewFarm();
+				}}
+			/>
 		</>
-	);
-}
-
-interface ConflictDialogProps {
-	readonly isOpen: boolean;
-	readonly onOpenFarm: () => void;
-	readonly onKeep: () => void;
-}
-
-/**
- * The Google account already has a farm (#1229, decision 2): farms are never merged, so opening it
- * gives up this browser's farm, which the warning names by its Level. A farm with no actions yet has
- * nothing to lose, so it gets no warning.
- */
-function ConflictDialog({ isOpen, onOpenFarm, onKeep }: ConflictDialogProps) {
-	const level = useFarm(selectLevel);
-	const hasActions = useFarm((s) => (s.confirmed?.seq ?? 0) > 0 || s.pending.length > 0);
-
-	return (
-		<Dialog
-			title="That Google account already has a farm"
-			isOpen={isOpen}
-			onOpenChange={(isOpen) => {
-				if (!isOpen) onKeep();
-			}}
-		>
-			<p>
-				Open it?
-				{hasActions && ` The farm in this browser (Level ${String(level ?? 1)}) will be lost.`}
-			</p>
-			<div className="grid gap-2">
-				<Button variant="primary" onPress={onOpenFarm}>
-					Open my farm
-				</Button>
-				<Button onPress={onKeep}>Keep this one</Button>
-			</div>
-		</Dialog>
 	);
 }
 

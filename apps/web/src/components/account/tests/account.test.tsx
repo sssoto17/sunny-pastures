@@ -79,12 +79,14 @@ describe("the conflict Dialog", () => {
 });
 
 describe("the signed-out card", () => {
-	it("offers Sign in with Google and Start a new farm", async () => {
+	it("offers Sign in with Google, with Google's mark, and Start a new farm", async () => {
 		const session = fakeSession("none", true);
 		const { user } = await setup(session, 4);
 		await screen.findByRole("dialog", { name: "You're signed out of this browser" });
 
-		await user.click(screen.getByRole("button", { name: "Sign in with Google" }));
+		const google = screen.getByRole("button", { name: "Sign in with Google" });
+		expect(google.querySelector("svg[aria-hidden]")).not.toBeNull();
+		await user.click(google);
 		expect(session.signInWithGoogle).toHaveBeenCalledTimes(1);
 		expect(session.startNewFarm).not.toHaveBeenCalled();
 	});
