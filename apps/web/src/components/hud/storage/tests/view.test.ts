@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import type { FarmState } from "@sunny-pastures/sim";
+import type { FarmState, OrderSlot } from "@sunny-pastures/sim";
 
 import { clientSim } from "@/client/sim";
 import type { FarmStorage } from "@/client/store";
 
-import { findFirstPick, findOffer, listGrid, listStoreCards } from "../view";
+import {
+	findFirstPick,
+	findGoodDetails,
+	findOffer,
+	findStoreDetails,
+	listGrid,
+	listStoreCards,
+} from "../view";
 
 const newFarm = clientSim.newFarm("farm-storage-view");
 
@@ -24,6 +31,17 @@ function storage(
 	return {
 		silo: { goods: silo, used: sum(silo), capacity: capacity.silo },
 		barn: { goods: barn, used: sum(barn), capacity: capacity.barn },
+	};
+}
+
+function order(goods: Record<string, number>): OrderSlot {
+	return {
+		status: "open",
+		order: {
+			goods: Object.entries(goods).map(([good, amount]) => ({ good, amount })),
+			coins: 9,
+			xp: 2,
+		},
 	};
 }
 
@@ -139,5 +157,63 @@ describe("findFirstPick", () => {
 			id: "egg",
 		});
 		expect(findFirstPick(listGrid(storage({}), 2))).toEqual({ kind: "good", id: "wheat" });
+	});
+});
+
+describe("findGoodDetails", () => {
+	it("says where a good comes from, what it makes at the farm's Level and what the orders ask", () => {
+		const details = findGoodDetails("wheat", storage({ wheat: 4 }), 3, [
+			order({ wheat: 2 }),
+			order({ wheat: 4, egg: 1 }),
+			{ status: "empty", refillAt: 9 },
+		]);
+
+		expect(details).toEqual({
+			id: "wheat",
+			name: "Wheat",
+			count: 4,
+			origin: "From a plot, kept in the silo",
+			feeds: null,
+			makes: [
+				{ id: "chickenFeed", name: "Chicken feed" },
+				{ id: "bread", name: "Bread" },
+			],
+			orders: { tone: "short", words: "Ask for 6, you need 2 more" },
+		});
+	});
+
+	it("says which animals a feed feeds, and when the farm has enough for the orders", () => {
+		const details = findGoodDetails("chickenFeed", storage({}, { chickenFeed: 6 }), 2, [
+			order({ chickenFeed: 3 }),
+		]);
+
+		expect(details).toMatchObject({
+			origin: "From the feed mill, kept in the barn",
+			feeds: "The chickens",
+			makes: [],
+			orders: { tone: "ok", words: "Ask for 3, you have enough" },
+		});
+	});
+
+	it("says no order asks for a good now, or yet for one orders never ask for", () => {
+		expect(findGoodDetails("egg", storage({}), 2, []).orders).toEqual({
+			tone: "none",
+			words: "None ask for it now",
+		});
+		expect(findGoodDetails("cookies", storage({}), 4, []).orders.words).toBe("None ask for it yet");
+	});
+});
+
+describe("findStoreDetails", () => {
+	it("shows the store's fill, what lands there and its upgrade", () => {
+		const offer = { kind: "max" } as const;
+
+		expect(findStoreDetails("silo", storage({ wheat: 7 }), offer)).toEqual({
+			id: "silo",
+			name: "Silo",
+			value: "7 / 50",
+			contents: "The crops you harvest land here.",
+			offer,
+		});
 	});
 });
