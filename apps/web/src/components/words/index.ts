@@ -338,6 +338,65 @@ export function phraseFeedCue(pen: string, inBarn: number | null): string {
 	return `Feed the ${animals}: ${formatCount(inBarn)} ${feed} in the barn. Tap to feed, or drag it across the ${animals}.`;
 }
 
+/** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
+export function phraseFeedHint(pen: string, hungry: number): string {
+	const verb = hungry === 1 ? "is" : "are";
+	const animals = `${formatCount(hungry)} ${nameAnimal(pen, hungry)} ${verb} hungry`;
+	return `${animals}: drag the feed across them on the map.`;
+}
+
+/** The pen panel's reason line while the barn holds no feed (#1056): "No chicken feed left." */
+export function phraseNoneLeft(good: string): string {
+	return `No ${nameGood(good, 2)} left.`;
+}
+
+/** A stop of "Where chicken feed comes from" (#1056), as `phraseChainLabel` names it. */
+export type ChainWords =
+	| { readonly stop: "crop"; readonly good: string; readonly need: number | null }
+	| { readonly stop: "mill"; readonly state: "idle" | "make" | "buy" | number }
+	| { readonly stop: "feed"; readonly good: string; readonly isCalling: boolean };
+
+/**
+ * A stop's tooltip label (#1056): "Wheat" or "Need 2"; "Feed mill", "Make feed", "Buy the mill" or
+ * "Ready in 46 s" (a number, in ms); "Chicken feed", or "Feed!" when the trough waits for it.
+ */
+export function phraseChainLabel(words: ChainWords): string {
+	switch (words.stop) {
+		case "crop":
+			return words.need === null
+				? capitalise(nameGood(words.good, 2))
+				: `Need ${formatCount(words.need)}`;
+		case "mill":
+			return typeof words.state === "number"
+				? `Ready in ${formatTimeLeft(words.state)}`
+				: millLabels[words.state];
+		case "feed":
+			return words.isCalling ? "Feed!" : capitalise(nameGood(words.good, 2));
+	}
+}
+
+/** The pen panel's one red when short of feed (#1056), as `phraseMillCall` names it. */
+export type MillCall =
+	| { readonly kind: "buy" | "make"; readonly facility: string; readonly good: string }
+	| { readonly kind: "coming"; readonly amount: number; readonly ms: number }
+	| { readonly kind: "ready"; readonly amount: number; readonly facility: string };
+
+/**
+ * "Buy the feed mill", "Make chicken feed", "2 ready in 46 s" or "2 ready at the feed mill" (#1056).
+ */
+export function phraseMillCall(call: MillCall): string {
+	switch (call.kind) {
+		case "buy":
+			return `Buy the ${nameFacilityOrPen(call.facility).toLowerCase()}`;
+		case "make":
+			return `Make ${nameGood(call.good, 2)}`;
+		case "coming":
+			return `${formatCount(call.amount)} ready in ${formatTimeLeft(call.ms)}`;
+		case "ready":
+			return `${formatCount(call.amount)} ready at the ${nameFacilityOrPen(call.facility).toLowerCase()}`;
+	}
+}
+
 /** What the live region says as a feed lands: "Chicken 2 is fed." (#1263). */
 export function phraseAnimalFed(pen: string, slot: number): string {
 	return `${capitalise(nameAnimal(pen, 1))} ${String(slot + 1)} is fed.`;
@@ -459,3 +518,9 @@ function rankGood(id: string): number {
 	const index = goodOrder.indexOf(id);
 	return index === -1 ? goodOrder.length : index;
 }
+
+const millLabels = {
+	idle: "Feed mill",
+	make: "Make feed",
+	buy: "Buy the mill",
+} as const satisfies Record<"idle" | "make" | "buy", string>;

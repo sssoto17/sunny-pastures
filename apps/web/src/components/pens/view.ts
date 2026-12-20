@@ -1,5 +1,6 @@
 import {
 	currentContent,
+	type Action,
 	type Animal,
 	type FarmState,
 	type OwnedPen,
@@ -8,7 +9,14 @@ import {
 
 import { checkAction } from "@/client/sim";
 import type { SpriteId } from "@/client/sprites";
-import { phraseAnimal, phrasePenLine } from "@/components/words";
+import {
+	phraseAnimal,
+	phraseChainLabel,
+	phraseMillCall,
+	phrasePenLine,
+	type ChainWords,
+	type MillCall,
+} from "@/components/words";
 
 // The pen's derived values (#1263, decided in #1056): what the map's animals, the feed bubble, the
 // badge, the hover and the panel show, pure, so the tests read them without a layout. Whether the
@@ -118,6 +126,50 @@ export function placeFed(spots: readonly number[], pressed: number, fed: number)
 	return next;
 }
 
+/** One stop of "Where chicken feed comes from" (#1056). */
+export interface ChainStop {
+	readonly stop: ChainWords["stop"];
+	/** The picture in its bubble, by sprite id: the crop, the facility or the feed. */
+	readonly picture: string;
+	/** The count on it: the crop in the silo, the feed in the barn; null on the facility. */
+	readonly count: number | null;
+	/** Its tooltip label: "Wheat", "Make feed", "Feed!". */
+	readonly label: string;
+	/** The stop that holds things up, which takes the amber ring. */
+	readonly isHeld: boolean;
+}
+
+/** Where pen `index`'s feed comes from, and the panel's one red while the barn holds none. */
+export interface FeedChain {
+	/** The facility that makes the feed, by index: its stop and the red go there. */
+	readonly facility: number;
+	readonly stops: readonly ChainStop[];
+	/** "Make chicken feed", "Buy the feed mill", "2 ready in 46 s"; null while feed is in the barn. */
+	readonly call: string | null;
+}
+
+/**
+ * Pen `index`'s feed chain at `now`: its crop, the facility that makes its feed, and the feed, or
+ * null when no facility makes it. The held stop (#1056): the feed while it waits in the barn for a
+ * hungry animal; with none in the barn and none on its way, the facility to buy, else the crop
+ * when the sim refuses the recipe for want of it, else the facility.
+ */
+export function findFeedChain(farm: FarmState, index: number, now: number): FeedChain | null {
+	const pen = farm.pens[index] ?? null;
+	const rule = currentContent.pens[index];
+	const maker = rule === undefined ? null : findMaker(rule.feed);
+	if (pen === null || rule === undefined || maker === null) return null;
+
+	const supply = findSupply(farm, pen, rule.feed, maker, now);
+	const held = findHeld(supply);
+	const call = findCall(maker, rule.feed, supply);
+	return {
+		facility: maker.index,
+		stops: findStops(maker, rule.feed, supply, held),
+		call: call === null ? null : phraseMillCall(call),
+	};
+}
+
 /** The facility that makes pen `index`'s feed, by its index: where "go to the mill" goes. */
 export function findFeedMaker(index: number): number | null {
 	const rule = currentContent.pens[index];
@@ -151,4 +203,89 @@ function findMaker(good: string): Maker | null {
 		}
 	}
 	return null;
+}
+
+/** What the chain reads off the farm: the feed in the barn and how its maker stands. */
+interface Supply {
+	readonly inSilo: number;
+	readonly inBarn: number;
+	readonly hasHungry: boolean;
+	readonly isUnbought: boolean;
+	/** Whether the sim refuses the recipe for want of the crop. */
+	readonly isCropShort: boolean;
+	/** The feed made and waiting at the facility. */
+	readonly done: number;
+	/** The time left on the running job, if one runs. */
+	readonly ms: number | null;
+}
+
+function findSupply(
+	farm: FarmState,
+	pen: OwnedPen,
+	feed: string,
+	maker: Maker,
+	now: number,
+): Supply {
+	const facility = farm.facilities[maker.index] ?? null;
+	const jobs = (facility?.jobs ?? []).filter((job) => job.recipe === maker.recipe);
+	const running = jobs.find((job) => job.status === "running");
+	const start: Action = { type: "startJob", facility: maker.index, recipe: maker.recipe };
+	const tried = facility === null ? null : checkAction(farm, start);
+	return {
+		inSilo: farm.silo[maker.crop] ?? 0,
+		inBarn: farm.barn[feed] ?? 0,
+		hasHungry: pen.animals.some(isHungry),
+		isUnbought: facility === null,
+		isCropShort: tried !== null && !tried.ok && tried.refusal.kind === "goods",
+		done: jobs.filter((job) => job.status === "done").length * maker.amount,
+		ms: running?.status === "running" ? running.readyAt - now : null,
+	};
+}
+
+function findStops(
+	maker: Maker,
+	feed: string,
+	supply: Supply,
+	held: ChainStop["stop"] | null,
+): ChainStop[] {
+	const { inSilo, inBarn, isUnbought, ms } = supply;
+	const millState = isUnbought ? "buy" : (ms ?? (held === "mill" ? "make" : "idle"));
+	const words: ChainWords[] = [
+		{ stop: "crop", good: maker.crop, need: held === "crop" ? maker.need : null },
+		{ stop: "mill", state: millState },
+		{ stop: "feed", good: feed, isCalling: held === "feed" },
+	];
+	const counts = { crop: inSilo, mill: null, feed: inBarn };
+	const pictures = { crop: maker.crop, mill: maker.id, feed };
+	return words.map((each) => ({
+		stop: each.stop,
+		picture: pictures[each.stop],
+		count: counts[each.stop],
+		label: phraseChainLabel(each),
+		isHeld: held === each.stop,
+	}));
+}
+
+function findHeld(supply: Supply): ChainStop["stop"] | null {
+	const { inBarn, hasHungry, done, ms, isUnbought, isCropShort } = supply;
+	if (inBarn > 0) return hasHungry ? "feed" : null;
+
+	if (ms !== null || done > 0) return null;
+
+	if (isUnbought) return "mill";
+
+	return isCropShort ? "crop" : "mill";
+}
+
+function findCall(maker: Maker, feed: string, supply: Supply): MillCall | null {
+	const { inBarn, hasHungry, done, ms, isUnbought } = supply;
+	if (!hasHungry || inBarn > 0) return null;
+
+	if (isUnbought) return { kind: "buy", facility: maker.id, good: feed };
+
+	if (done > 0) return { kind: "ready", amount: done, facility: maker.id };
+
+	return ms === null
+		? { kind: "make", facility: maker.id, good: feed }
+		: { kind: "coming", amount: maker.amount, ms };
 }
