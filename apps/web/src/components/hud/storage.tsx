@@ -127,6 +127,8 @@ function StorePanel({ id, label, stored }: StorePanelProps) {
 						value={stored.used}
 						max={stored.capacity}
 						valueLabel={`${String(stored.used)} of ${String(stored.capacity)}`}
+						warn
+						surface="inset"
 					/>
 				</div>
 				<StoreUpgrade id={id} label={label} />
