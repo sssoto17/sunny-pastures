@@ -1,40 +1,35 @@
-import type { Ref } from "react";
+import { useMemo, useState, type Ref } from "react";
 
-import { currentContent, findNextStorageUpgrade, type Action } from "@sunny-pastures/sim";
+import {
+	currentContent,
+	findNextStorageUpgrade,
+	type Action,
+	type StoreId,
+} from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import { Sprite } from "@/client/sprites";
-import type { FarmStorage } from "@/client/store";
-import { useFarmPlay } from "@/client/store/context";
+import { selectCoins, selectLevel, selectStorage, type FarmStorage } from "@/client/store";
+import { useFarm, useFarmPlay, useProvidedFarm } from "@/client/store/context";
 import {
 	Button,
 	Coin,
 	GoodPicture,
-	Meter,
 	Reason,
 	RisingGoods,
-	TabbedDialog,
+	SheetDialog,
 	TileButton,
 	useOpenState,
 	type OpenState,
 } from "@/components/ui";
 import { listGoods, phraseRefusal } from "@/components/words";
 
-type StoredGoods = FarmStorage["silo"];
-type StoreId = "barn" | "silo";
+import { StoreCards } from "./cards";
+import { findFirstPick, findOffer, listGrid, listStoreCards, type StoragePick } from "./view";
 
-/**
- * The stores in tab order: the barn first, since the button is the barn (#911); the dialog opens
- * on the first that holds goods (#1052).
- * The labels are the glossary's names (GLOSSARY.md, "Barn", "Silo").
- */
-const stores = [
-	{ id: "barn", label: "Barn" },
-	{ id: "silo", label: "Silo" },
-] as const satisfies readonly { id: StoreId; label: string }[];
+type StoredGoods = FarmStorage["silo"];
 
 export interface StorageProps {
-	readonly storage: FarmStorage;
 	/** Shared with the map's barn, which opens the same dialog (#950); the button's own if left out. */
 	readonly open?: OpenState;
 	/** The tile's element, where collected goods fly to (#1054). */
@@ -51,12 +46,15 @@ export interface Landed {
 }
 
 /**
- * The Storage button, a barn on a HUD tile, and the dialog it opens (#911): a folder tab per store,
- * each with a grid of what it holds and a sidebar with how full it is and its next upgrade (#866).
- * Pattern: a modal over the map, as the order board is, since the player reads it rather than
- * acting on the farm behind it.
+ * The Storage button, a barn on a HUD tile, and the dialog it opens (#1265, decided in #1146, C1):
+ * the order board's frame over the map, which never moves, with the barn's and the silo's cards on
+ * top, every good in one grid, and the details of what is picked, a good or a store, beside the
+ * grid on a wider screen and under it on a phone. A store's details hold its upgrade, which asks
+ * in place. Pattern: master and detail in one sheet, the store cards picked like goods. Rejected:
+ * a tab per store (#911), which hid one store's fill behind the other, and an upgrade button on
+ * each card (#1146, C2), which put two buttons where the player only reads.
  */
-export function StorageButton({ storage, open, tileRef, landed }: StorageProps) {
+export function StorageButton({ open, tileRef, landed }: StorageProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
 
 	function handleOpen() {
@@ -81,60 +79,87 @@ export function StorageButton({ storage, open, tileRef, landed }: StorageProps) 
 					</span>
 				)}
 			</span>
-			<TabbedDialog
+			{/* The sheet closes at once, as SheetDialog does for the order board (#1146's choice). */}
+			<SheetDialog
 				title="Storage"
-				tabsLabel="Stores"
-				defaultTab={findFirstFilled(storage)}
+				subtitle={null}
+				picture={<Sprite id="barnBuilding" alt="" />}
 				isOpen={isOpen}
 				onOpenChange={onOpenChange}
-				tabs={stores.map((store) => ({
-					id: store.id,
-					label: store.label,
-					icon: <Sprite id={store.id} alt="" className="size-8" />,
-					content: <StorePanel id={store.id} label={store.label} stored={storage[store.id]} />,
-				}))}
-			/>
+			>
+				<StorageSheet />
+			</SheetDialog>
 		</>
 	);
 }
 
-/** The first store in tab order that holds goods, so it opens on them; the barn when both are empty (#1052). */
-function findFirstFilled(storage: FarmStorage): StoreId {
-	return stores.find((store) => storage[store.id].used > 0)?.id ?? "barn";
-}
-
-interface StorePanelProps {
-	readonly id: StoreId;
-	readonly label: string;
-	readonly stored: StoredGoods;
-}
-
 /**
- * One store: its goods as a grid, and a sidebar the sheet's full height on the right (a band
- * across the top on a phone) with its picture and how full it is.
+ * The sheet's content, mounted while it is open, so each opening starts on the first good again.
+ * It reads the predicted farm, so an upgrade shows at once and rolls back if the server refuses
+ * (MUST-12).
  */
-function StorePanel({ id, label, stored }: StorePanelProps) {
+function StorageSheet() {
+	const view = useSheetView();
+	return view === null ? null : <SheetBody view={view} />;
+}
+
+type SheetView = NonNullable<ReturnType<typeof useSheetView>>;
+
+/** The slices the sheet shows, each read through its selector, and what the view derives from them. */
+function useSheetView() {
+	const store = useProvidedFarm();
+	const storage = useFarm(selectStorage);
+	const level = useFarm(selectLevel);
+	const coins = useFarm(selectCoins);
+	// The sim's dry runs read the farm, but their answer turns only on the slices they read: the
+	// coins, the Level and the stores' capacities. So they run when those change, never on the
+	// clock's tick, which renews the farm each second (code-style, "Memoise selectors on farm
+	// slices"; #1265 review).
+	const offers = useMemo(() => {
+		const farm = store?.getState().predicted ?? null;
+		if (farm === null || coins === null) return null;
+
+		return { barn: findOffer(farm, "barn"), silo: findOffer(farm, "silo") };
+	}, [store, coins, level, storage]);
+	const grid = useMemo(
+		() => (storage === null || level === null ? [] : listGrid(storage, level)),
+		[storage, level],
+	);
+	const cards = useMemo(
+		() => (storage === null || offers === null ? [] : listStoreCards(storage, offers)),
+		[storage, offers],
+	);
+	if (storage === null || level === null || offers === null) return null;
+
+	return { storage, level, coins: coins ?? 0, offers, grid, cards };
+}
+
+/** The sheet's content once the farm is there: the pick and what it shows. */
+function SheetBody({ view }: { readonly view: SheetView }) {
+	const { storage, grid, cards } = view;
+	// The first good the farm holds, picked once as the sheet opens, so goods landing while it is
+	// open don't move the details (#1265 review).
+	const [pick, setPick] = useState<StoragePick>(() => findFirstPick(grid));
+	const handlePick = (next: StoragePick) => {
+		setPick(next);
+	};
+
 	return (
-		<div className="grid min-h-full sm:grid-cols-[minmax(0,1fr)_12rem]">
-			<aside
-				aria-label={`${label} room`}
-				className="grid content-center items-center gap-4 bg-inset p-5 max-sm:grid-cols-[auto_minmax(0,1fr)] sm:order-last sm:justify-items-center"
-			>
-				<Sprite id={id} alt="" className="size-12 sm:size-20" />
-				<div className="w-full">
-					<Meter
-						label={label}
-						value={stored.used}
-						max={stored.capacity}
-						valueLabel={`${String(stored.used)} of ${String(stored.capacity)}`}
-						warn
-						surface="inset"
-					/>
+		<div className="@container grid gap-3">
+			<StoreCards cards={cards} pick={pick} onPick={handlePick} />
+			{/* Each store's upgrade (#866) stays under its card until the store's details hold it. */}
+			<div className="grid grid-cols-2 gap-2 @xl:gap-6">
+				{cards.map((card) => (
+					<StoreUpgrade key={card.id} id={card.id} label={card.name} />
+				))}
+			</div>
+			<div className="grid items-start gap-3 @xl:grid-cols-5">
+				{/* Each store's goods keep a list of their own until one grid holds every good. */}
+				<div className="grid gap-3 @xl:col-span-3">
+					{cards.map((card) => (
+						<GoodsGrid key={card.id} label={card.name} stored={storage[card.id]} />
+					))}
 				</div>
-				<StoreUpgrade id={id} label={label} />
-			</aside>
-			<div className="p-5">
-				<GoodsGrid label={label} stored={stored} />
 			</div>
 		</div>
 	);
