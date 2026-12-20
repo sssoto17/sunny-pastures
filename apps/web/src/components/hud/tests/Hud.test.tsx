@@ -361,6 +361,9 @@ describe("Hud", () => {
 		expect(within(silo).getByRole("listitem").textContent).toBe("Wheat: 50");
 		const meter = within(dialog).getByRole("meter", { name: "Silo" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("50 of 50");
+		// The full store warns in brick, on a linen track over the oatmeal sidebar (#1264).
+		expect(meter.querySelector("[data-meter-fill]")?.classList.contains("bg-danger")).toBe(true);
+		expect(meter.querySelector("[data-meter-track]")?.classList.contains("bg-card")).toBe(true);
 
 		await user.click(within(dialog).getByRole("tab", { name: "Barn" }));
 		const barn = within(dialog).getByRole("list", { name: "Barn" });

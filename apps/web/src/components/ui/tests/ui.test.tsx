@@ -261,6 +261,76 @@ describe("Meter", () => {
 		expect(meter.getAttribute("aria-valuetext")).toBe("30 of 50 goods");
 		expect(meter.textContent).toContain("30 of 50 goods");
 	});
+
+	describe("the warn tone (#1264)", () => {
+		function renderFill(value: number, warn?: boolean) {
+			render(<Meter label="Barn" value={value} max={100} {...(warn ? { warn } : {})} />);
+			const fill = screen
+				.getByRole("meter", { name: "Barn" })
+				.querySelector<HTMLElement>("[data-meter-fill]");
+			return fill?.className.split(" ") ?? [];
+		}
+
+		it.each([
+			[0, "bg-success"],
+			[79, "bg-success"],
+			[80, "bg-warning"],
+			[99, "bg-warning"],
+			[100, "bg-danger"],
+		])("at %i%% fills in %s", (value, colour) => {
+			const classes = renderFill(value, true);
+
+			expect(classes).toContain(colour);
+			expect(
+				["bg-success", "bg-warning", "bg-danger"].filter((tone) => classes.includes(tone)),
+			).toEqual([colour]);
+		});
+
+		it("changes its fill's colour in 240 ms, eased out", () => {
+			const classes = renderFill(80, true);
+
+			expect(classes).toEqual(
+				expect.arrayContaining(["transition-colors", "duration-(--duration-base)", "ease-out"]),
+			);
+		});
+
+		it("keeps the fill Highlight in forced colours", () => {
+			expect(renderFill(100, true)).toEqual(
+				expect.arrayContaining([
+					"forced-colors:bg-[Highlight]",
+					"forced-colors:forced-color-adjust-none",
+				]),
+			);
+		});
+
+		it("is off by default: a full meter stays hedge green, with no transition", () => {
+			const classes = renderFill(100);
+
+			expect(classes).toContain("bg-success");
+			expect(classes).not.toContain("bg-danger");
+			expect(classes).not.toContain("transition-colors");
+		});
+	});
+
+	it("has an oatmeal track by default and a linen one on an oatmeal surface (#1264)", () => {
+		render(
+			<>
+				<Meter label="Barn" value={30} max={50} />
+				<Meter label="Silo" value={30} max={50} surface="inset" />
+			</>,
+		);
+		const track = (name: string) =>
+			screen
+				.getByRole("meter", { name })
+				.querySelector<HTMLElement>("[data-meter-track]")
+				?.className.split(" ") ?? [];
+
+		expect(track("Barn")).toContain("bg-inset");
+		expect(track("Barn")).not.toContain("bg-card");
+		expect(track("Silo")).toContain("bg-card");
+		expect(track("Silo")).not.toContain("bg-inset");
+	});
+
 	describe("the inline variant (#1177)", () => {
 		function renderInline() {
 			render(

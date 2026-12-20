@@ -12,6 +12,13 @@ interface MeterBaseProps {
 interface CardMeterProps extends MeterBaseProps {
 	/** The labelled bar for cards and popovers. @default "card" */
 	variant?: "card";
+	/**
+	 * The fill warns as it fills (#1264): honey brown from 80%, brick when full. For a store's
+	 * capacity; off where a full meter is good news (a plot's growth, a pen). @default false
+	 */
+	warn?: boolean;
+	/** The surface the meter sits on: on `inset` (oatmeal) its track is linen (#1264). @default "card" */
+	surface?: "card" | "inset";
 }
 
 interface InlineMeterProps extends MeterBaseProps {
@@ -31,11 +38,20 @@ export type MeterProps = CardMeterProps | InlineMeterProps;
  * A meter (ADR-0010, section 6). Pattern: one atom with a closed set of layouts keyed on `variant`,
  * so the XP card's bar shares React Aria's meter semantics with the cards' (#1016, #1177);
  * rejected: a HUD-only copy on raw React Aria, which features may not import. The `hud` variant,
- * the Level meter, gave way to the player panel's `ProfileButton` (#1177).
+ * the Level meter, gave way to the player panel's `ProfileButton` (#1177). The warn tone and the
+ * inset surface are options a caller turns on (#1264), not variants of their own, since they set
+ * colours on the card layout; rejected: a tone on by default, which would turn a ripe plot red.
  */
 export function Meter(props: MeterProps) {
 	const { label, value, max, valueLabel } = props;
-	const styles = meter({ variant: props.variant ?? "card" });
+	const styles =
+		props.variant === "inline"
+			? meter({ variant: "inline" })
+			: meter({
+					variant: "card",
+					tone: props.warn ? findTone(value, max) : "plain",
+					surface: props.surface ?? "card",
+				});
 	return (
 		<AriaMeter
 			value={value}
@@ -83,16 +99,22 @@ export function Meter(props: MeterProps) {
 	);
 }
 
+/** The warn tone's step for a value: `ok` below 80% of the maximum, `near` from 80%, `full` at it. */
+function findTone(value: number, max: number): "ok" | "near" | "full" {
+	if (value >= max) return "full";
+	return value >= max * 0.8 ? "near" : "ok";
+}
+
 const meter = tv({
 	slots: {
 		root: "",
 		label: "text-sm font-bold",
 		value: "tabular-nums",
 		track:
-			"overflow-hidden rounded-full border border-transparent bg-inset forced-colors:border-[CanvasText]",
+			"overflow-hidden rounded-full border border-transparent forced-colors:border-[CanvasText]",
 		// The fill is the meter's information, so in forced colours it keeps a system colour
 		// (Highlight) instead of vanishing into Canvas; that is what forced-color-adjust is for (#842).
-		fill: "h-full rounded-full bg-success forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none",
+		fill: "h-full rounded-full forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none",
 	},
 	variants: {
 		variant: {
@@ -108,5 +130,24 @@ const meter = tv({
 				fill: "absolute inset-0 text-on-accent transition-[clip-path] duration-(--duration-slow) ease-out",
 			},
 		},
+		// Each tone sets the fill's one colour, so no two backgrounds compete in the class list.
+		tone: {
+			plain: { fill: "bg-success" },
+			ok: { fill: "bg-success" },
+			near: { fill: "bg-warning" },
+			full: { fill: "bg-danger" },
+		},
+		// Oatmeal under oatmeal can't be seen, so on an inset surface the track is linen (#1264).
+		surface: {
+			card: { track: "bg-inset" },
+			inset: { track: "bg-card" },
+		},
 	},
+	compoundVariants: [
+		{
+			tone: ["ok", "near", "full"],
+			class: { fill: "transition-colors duration-(--duration-base) ease-out" },
+		},
+	],
+	defaultVariants: { tone: "plain", surface: "card" },
 });
