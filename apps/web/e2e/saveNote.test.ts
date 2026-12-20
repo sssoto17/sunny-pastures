@@ -132,8 +132,9 @@ test.describe("the save note's ⓘ (#1230)", () => {
 			else await expectBesidePanel(page, hud);
 
 			const note = hud.getByRole("group", { name: noteName });
-			if (!(await note.isVisible()))
+			if (!(await note.isVisible())) {
 				await hud.getByRole("button", { name: noteName, exact: true }).click();
+			}
 			await expectNoteOnScreen(hud, size, isPhone);
 			await expectNoteCloses(page, hud);
 		}

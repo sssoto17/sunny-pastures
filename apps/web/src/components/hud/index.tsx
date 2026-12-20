@@ -35,9 +35,23 @@ export interface HudProps {
 	readonly storageRef?: Ref<HTMLButtonElement>;
 	/** Goods landed on Storage: each landing bumps the tile and shows what landed (#1054, #1133). */
 	readonly landed?: Landed;
+	/**
+	 * The player's account (MUST-20, #1249): null while it is read, which shows no ⓘ yet; none in a
+	 * game with no account (a test's), whose ⓘ shows the note alone and whose avatar opens nothing.
+	 */
+	readonly account?: HudAccount | null;
 }
 
-export function Hud({ notice, ...corner }: HudProps) {
+/** The account as the HUD needs it, which `Game` composes from the account's own feature. */
+export interface HudAccount {
+	readonly isLinked: boolean;
+	/** Opens the account dialog, from the player panel's avatar. */
+	readonly onOpen: () => void;
+	/** Under the save note's words while anonymous: the way to keep the farm on any device. */
+	readonly keepFarm: ReactNode;
+}
+
+export function Hud({ notice, account, ...corner }: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const storage = useFarm(selectStorage);
@@ -52,6 +66,8 @@ export function Hud({ notice, ...corner }: HudProps) {
 
 	if (coins === null || progress === null || storage === null) return null;
 
+	const note = drawNote(account, isPhone);
+
 	return (
 		<section aria-label="Farm status" className="pointer-events-none fixed inset-0 z-40">
 			{/* The box the HUD leaves the map, as #1132's Resolution sets it: measured, never seen. */}
@@ -59,36 +75,35 @@ export function Hud({ notice, ...corner }: HudProps) {
 			<div className={topRowClass}>
 				<div className={playerClass}>
 					<div className="pointer-events-auto flex min-w-0">
-						<PlayerPanel name={name} progress={progress} />
+						<PlayerPanel name={name} progress={progress} onOpenAccount={account?.onOpen} />
 					</div>
 					{/* A notice, under the player's own pieces; empty:hidden drops it while there is nothing. */}
 					<div className="pointer-events-auto empty:hidden">{notice}</div>
 				</div>
-				{!isPhone && (
-					// mr-auto: the coins keep the row's right end.
-					<div className="pointer-events-auto relative mr-auto flex h-15 shrink-0 items-center">
-						<SaveNote placement="below" />
-					</div>
-				)}
+				{/* mr-auto: the coins keep the row's right end. */}
+				<div className="pointer-events-auto relative mr-auto flex h-15 shrink-0 items-center empty:hidden">
+					{!isPhone && note}
+				</div>
 				<div className="pointer-events-auto flex h-15 shrink-0 items-center">
 					<CoinMeter coins={coins} />
 				</div>
 			</div>
-			<Corner isPhone={isPhone} storage={storage} {...corner} />
+			<Corner note={isPhone ? note : null} storage={storage} {...corner} />
 		</section>
 	);
 }
 
-interface CornerProps extends Omit<HudProps, "notice"> {
-	readonly isPhone: boolean;
+interface CornerProps extends Omit<HudProps, "notice" | "account"> {
+	/** The ⓘ, on top of the rail on a phone. */
+	readonly note: ReactNode;
 	readonly storage: NonNullable<ReturnType<typeof selectStorage>>;
 }
 
 /** The bottom corner: the ⓘ on top of the rail on a phone, the order board and Storage. */
-function Corner({ isPhone, actions, storage, storageOpen, storageRef, landed }: CornerProps) {
+function Corner({ note, actions, storage, storageOpen, storageRef, landed }: CornerProps) {
 	return (
 		<div className={cornerClass}>
-			{isPhone && <SaveNote placement="beside" />}
+			{note}
 			{actions}
 			<StorageButton
 				storage={storage}
@@ -98,6 +113,16 @@ function Corner({ isPhone, actions, storage, storageOpen, storageRef, landed }: 
 			/>
 		</div>
 	);
+}
+
+/**
+ * The ⓘ and its note, beside the rail on a phone and below the top row elsewhere. It is the
+ * anonymous farm's: hidden once linked, and until the account is read (#1249).
+ */
+function drawNote(account: HudAccount | null | undefined, isPhone: boolean): ReactNode {
+	if (account === null || account?.isLinked === true) return null;
+
+	return <SaveNote placement={isPhone ? "beside" : "below"}>{account?.keepFarm}</SaveNote>;
 }
 
 /*

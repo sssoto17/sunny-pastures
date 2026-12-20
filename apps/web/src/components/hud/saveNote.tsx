@@ -1,5 +1,5 @@
 import { Info, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { IconButton } from "@/components/ui";
 
@@ -29,9 +29,9 @@ function markOpenedItself(): void {
 const title = "Where your farm is saved";
 
 /**
- * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): the farm belongs
- * to the browser's anonymous user until email linking (MUST-20) exists, so the note names only
- * what is true now. It opens itself on the first visit, then lives behind ⓘ at every size. It
+ * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): an anonymous
+ * farm belongs to the browser, so the note says so, and the HUD adds the way to keep it on any
+ * device and hides the note once the farm is linked to Google (MUST-20, #1249). It opens itself on the first visit, then lives behind ⓘ at every size. It
  * opens `below` the ⓘ right of the player panel on a desktop, and `beside` the rail on a phone:
  * left of it, top aligned (#1230). Pattern: a disclosure (the button, then the note it shows, next in the tab order);
  * rejected: a `Popover`, which is modal, so a note that opens itself would take the first visit's
@@ -39,9 +39,11 @@ const title = "Where your farm is saved";
  */
 export interface SaveNoteProps {
 	readonly placement: "below" | "beside";
+	/** After the note's words, while the farm is anonymous: the way to keep it on any device (#1249). */
+	readonly children?: ReactNode;
 }
 
-export function SaveNote({ placement }: SaveNoteProps) {
+export function SaveNote({ placement, children }: SaveNoteProps) {
 	const [isOpen, setIsOpen] = useState(false);
 	const noteId = useId();
 	const buttonRef = useRef<HTMLButtonElement>(null);
@@ -106,6 +108,7 @@ export function SaveNote({ placement }: SaveNoteProps) {
 						Your farm is saved in this browser only, so clearing its data or using another browser
 						starts a new farm.
 					</p>
+					{children}
 				</div>
 			)}
 		</>

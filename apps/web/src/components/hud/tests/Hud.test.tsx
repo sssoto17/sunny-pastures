@@ -7,6 +7,7 @@ import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
+import { FarmProvider } from "@/client/store/context";
 import { renderWithStore } from "@/client/store/tests/held";
 import { LayoutProvider, useHudInset } from "@/components/layout";
 import { GoodPicture, ToastRegion } from "@/components/ui";
@@ -99,6 +100,14 @@ function layOutHud(box: { top: number; right: number; bottom: number; left: numb
 			height: window.innerHeight - box.top - box.bottom,
 		}),
 	);
+}
+
+/** The whole player panel, avatar and XP meter, around the meter's button. */
+function findPanel(meter: HTMLElement): HTMLElement {
+	const panel = meter.closest<HTMLElement>("[data-player-panel]");
+	if (panel === null) throw new Error("The player panel isn't drawn.");
+
+	return panel;
 }
 
 describe("Hud", () => {
@@ -223,13 +232,13 @@ describe("Hud", () => {
 		renderWithStore(<Hud />, store);
 
 		const panel = screen.getByRole("button", { name: "Clover, Level 1, 10 XP to Level 2" });
-		expect(panel.textContent).toBe("C1Clover0 / 10 XP");
+		expect(findPanel(panel).textContent).toBe("C1Clover0 / 10 XP");
 
 		// The Level table: Level 2 at 10 XP, Level 3 at 30.
 		await changeFarm(store, { xp: 15 });
 
 		const next = screen.getByRole("button", { name: "Clover, Level 2, 15 XP to Level 3" });
-		expect(next.textContent).toBe("C2Clover5 / 20 XP");
+		expect(findPanel(next).textContent).toBe("C2Clover5 / 20 XP");
 		expect(next.querySelector<HTMLElement>("[style]")?.style.width).toBe("25%");
 		expect(screen.queryByRole("meter")).toBeNull();
 	});
@@ -243,7 +252,7 @@ describe("Hud", () => {
 		await changeFarm(store, { xp: 1240 });
 
 		const panel = screen.getByRole("button", { name: "Clover, Level 5, the top Level" });
-		expect(panel.textContent).toBe("C5Clover1,240 XP");
+		expect(findPanel(panel).textContent).toBe("C5Clover1,240 XP");
 		expect(panel.querySelector<HTMLElement>("[style]")?.style.width).toBe("100%");
 		expect(within(panel).getByText("1,240 XP")).toBeTruthy();
 
@@ -312,7 +321,7 @@ describe("Hud", () => {
 		const panel = screen.getByRole("button", { name });
 		const track = panel.querySelector("[style]")?.parentElement;
 		const boxes = new Map<Element | null | undefined, { x: number; width: number }>([
-			[panel, { x: 16, width: 380 }],
+			[findPanel(panel), { x: 16, width: 380 }],
 			[track, { x: 88, width: 298 }],
 		]);
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -327,6 +336,63 @@ describe("Hud", () => {
 		const card = screen.getByRole("dialog", { name: "Level and XP" }).parentElement;
 		expect(card?.style.getPropertyValue("--flyout-start")).toBe("72px");
 		expect(card?.style.getPropertyValue("--flyout-width")).toBe("298px");
+	});
+
+	it("opens the account from the avatar and the XP card from the XP meter only, each by keyboard too (#1249)", async () => {
+		const user = userEvent.setup();
+		const onOpen = vi.fn();
+		const account = { isLinked: false, onOpen, keepFarm: null };
+		renderWithStore(<Hud account={account} />, await loadStore());
+		localStorage.setItem("sunny-pastures:save-note-shown", "1");
+
+		const avatar = screen.getByRole("button", { name: "Your account" });
+		const meter = screen.getByRole("button", { name: "Clover, Level 1, 10 XP to Level 2" });
+		await user.click(avatar);
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole("dialog", { name: "Level and XP" })).toBeNull();
+
+		// The avatar, then the meter, are next in the tab order, and Enter presses each.
+		avatar.focus();
+		await user.keyboard("{Enter}");
+		expect(onOpen).toHaveBeenCalledTimes(2);
+		await user.tab();
+		expect(document.activeElement).toBe(meter);
+		await user.keyboard("{Enter}");
+		expect(screen.getByRole("dialog", { name: "Level and XP" })).toBeTruthy();
+		expect(onOpen).toHaveBeenCalledTimes(2);
+	});
+
+	it("draws the avatar only, with no button, in a game with no account", async () => {
+		renderWithStore(<Hud />, await loadStore());
+		expect(screen.queryByRole("button", { name: "Your account" })).toBeNull();
+		expect(screen.getAllByRole("button", { name: /^Clover, Level 1/ })).toHaveLength(1);
+	});
+
+	it("adds the way to keep the farm to the save note while anonymous, and hides ⓘ once linked or while the account is read (#1249)", async () => {
+		localStorage.clear();
+		const store = await loadStore();
+		const keepFarm = <p>Keep your farm on any device.</p>;
+		const anonymous = { isLinked: false, onOpen: vi.fn(), keepFarm };
+		const { rerender } = renderWithStore(<Hud account={anonymous} />, store);
+
+		const note = screen.getByRole("group", { name: "Where your farm is saved" });
+		expect(note.textContent).toContain("Your farm is saved in this browser only");
+		expect(within(note).getByText("Keep your farm on any device.")).toBeTruthy();
+
+		rerender(
+			<FarmProvider value={store}>
+				<Hud account={{ ...anonymous, isLinked: true }} />
+			</FarmProvider>,
+		);
+		expect(screen.queryByRole("button", { name: "Where your farm is saved" })).toBeNull();
+		expect(screen.queryByRole("group", { name: "Where your farm is saved" })).toBeNull();
+
+		rerender(
+			<FarmProvider value={store}>
+				<Hud account={null} />
+			</FarmProvider>,
+		);
+		expect(screen.queryByRole("button", { name: "Where your farm is saved" })).toBeNull();
 	});
 
 	it("keeps the silo and the barn behind the Storage button, not on the HUD (#911)", async () => {
