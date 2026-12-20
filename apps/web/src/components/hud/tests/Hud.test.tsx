@@ -98,6 +98,14 @@ function layOutHud(box: { top: number; right: number; bottom: number; left: numb
 	);
 }
 
+/** The whole player panel, avatar and XP meter, around the meter's button. */
+function findPanel(meter: HTMLElement): HTMLElement {
+	const panel = meter.closest<HTMLElement>("[data-player-panel]");
+	if (panel === null) throw new Error("The player panel isn't drawn.");
+
+	return panel;
+}
+
 describe("Hud", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -220,13 +228,13 @@ describe("Hud", () => {
 		renderWithStore(<Hud />, store);
 
 		const panel = screen.getByRole("button", { name: "Clover, Level 1, 10 XP to Level 2" });
-		expect(panel.textContent).toBe("C1Clover0 / 10 XP");
+		expect(findPanel(panel).textContent).toBe("C1Clover0 / 10 XP");
 
 		// The Level table: Level 2 at 10 XP, Level 3 at 30.
 		await changeFarm(store, { xp: 15 });
 
 		const next = screen.getByRole("button", { name: "Clover, Level 2, 15 XP to Level 3" });
-		expect(next.textContent).toBe("C2Clover5 / 20 XP");
+		expect(findPanel(next).textContent).toBe("C2Clover5 / 20 XP");
 		expect(next.querySelector<HTMLElement>("[style]")?.style.width).toBe("25%");
 		expect(screen.queryByRole("meter")).toBeNull();
 	});
@@ -240,7 +248,7 @@ describe("Hud", () => {
 		await changeFarm(store, { xp: 1240 });
 
 		const panel = screen.getByRole("button", { name: "Clover, Level 5, the top Level" });
-		expect(panel.textContent).toBe("C5Clover1,240 XP");
+		expect(findPanel(panel).textContent).toBe("C5Clover1,240 XP");
 		expect(panel.querySelector<HTMLElement>("[style]")?.style.width).toBe("100%");
 		expect(within(panel).getByText("1,240 XP")).toBeTruthy();
 
@@ -309,7 +317,7 @@ describe("Hud", () => {
 		const panel = screen.getByRole("button", { name });
 		const track = panel.querySelector("[style]")?.parentElement;
 		const boxes = new Map<Element | null | undefined, { x: number; width: number }>([
-			[panel, { x: 16, width: 380 }],
+			[findPanel(panel), { x: 16, width: 380 }],
 			[track, { x: 88, width: 298 }],
 		]);
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -324,6 +332,12 @@ describe("Hud", () => {
 		const card = screen.getByRole("dialog", { name: "Level and XP" }).parentElement;
 		expect(card?.style.getPropertyValue("--flyout-start")).toBe("72px");
 		expect(card?.style.getPropertyValue("--flyout-width")).toBe("298px");
+	});
+
+	it("draws the avatar only, with no button, in a game with no account", async () => {
+		renderWithStore(<Hud />, await loadStore());
+		expect(screen.queryByRole("button", { name: "Your account" })).toBeNull();
+		expect(screen.getAllByRole("button", { name: /^Clover, Level 1/ })).toHaveLength(1);
 	});
 
 	it("keeps the silo and the barn behind the Storage button, not on the HUD (#911)", async () => {
