@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import type { StoreApi } from "zustand/vanilla";
 
 import { createBrowserApi } from "@/client/api";
+import { getBrowserSession } from "@/client/session";
 import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { LayoutProvider } from "@/components/layout";
 import { Button, Flight, GoodPicture, Panel, ToastRegion } from "@/components/ui";
 
+import { Account } from "../account";
 import { FacilityPopover } from "../facilities";
 import { Hud, type Landed } from "../hud";
 import { LevelUp } from "../levelUp";
@@ -52,6 +54,8 @@ export default function Game() {
 		<FarmProvider value={farmStore}>
 			<LayoutProvider>
 				<GameScreen />
+				{/* The account talks to Auth, so only the real store's game has one (MUST-20). */}
+				{provided === null && <Account getSession={getBrowserSession} />}
 			</LayoutProvider>
 		</FarmProvider>
 	);
