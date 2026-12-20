@@ -143,10 +143,14 @@ const meter = tv({
 			inset: { track: "bg-card" },
 		},
 	},
+	// A store's fill moves to its new share in 400 ms when its capacity grows, as an upgrade lands
+	// (#1265, the prototype's meter-grow), and changes colour in 240 ms (#1264).
 	compoundVariants: [
 		{
 			tone: ["ok", "near", "full"],
-			class: { fill: "transition-colors duration-(--duration-base) ease-out" },
+			class: {
+				fill: "transition-[width,background-color] duration-[var(--duration-slow),var(--duration-base)] ease-out",
+			},
 		},
 	],
 	defaultVariants: { tone: "plain", surface: "card" },

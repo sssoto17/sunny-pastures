@@ -286,11 +286,15 @@ describe("Meter", () => {
 			).toEqual([colour]);
 		});
 
-		it("changes its fill's colour in 240 ms, eased out", () => {
+		it("changes its fill's colour in 240 ms and its width in 400 ms, eased out (#1265)", () => {
 			const classes = renderFill(80, true);
 
 			expect(classes).toEqual(
-				expect.arrayContaining(["transition-colors", "duration-(--duration-base)", "ease-out"]),
+				expect.arrayContaining([
+					"transition-[width,background-color]",
+					"duration-[var(--duration-slow),var(--duration-base)]",
+					"ease-out",
+				]),
 			);
 		});
 
@@ -308,7 +312,7 @@ describe("Meter", () => {
 
 			expect(classes).toContain("bg-success");
 			expect(classes).not.toContain("bg-danger");
-			expect(classes).not.toContain("transition-colors");
+			expect(classes.some((name) => name.startsWith("transition"))).toBe(false);
 		});
 	});
 
