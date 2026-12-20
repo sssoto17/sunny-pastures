@@ -195,6 +195,44 @@
 	}
 }
 
+/* A bell rings (#1275): the pen feed's nudge from #1056 (its motion.json, `feed-nudge`), for the
+   feed's bell to share when it lands. It lifts and tilts further left, holds, swings from its knob
+   and settles, all in the first 22% of the cycle. The lift is a ratio of the bell's own height
+   (0.11, then 0.08), and the turns add to its resting tilt. */
+@keyframes bell-ring {
+	0%,
+	22%,
+	100% {
+		translate: 0 0;
+		rotate: 0deg;
+	}
+	3%,
+	5% {
+		translate: 0 -11%;
+		rotate: -8deg;
+	}
+	7% {
+		translate: 0 -11%;
+		rotate: -16deg;
+	}
+	9% {
+		translate: 0 -11%;
+		rotate: 12deg;
+	}
+	12% {
+		translate: 0 -11%;
+		rotate: -8deg;
+	}
+	15% {
+		translate: 0 -11%;
+		rotate: 5deg;
+	}
+	18% {
+		translate: 0 -8%;
+		rotate: -2deg;
+	}
+}
+
 /* A working building breathes from its base (#1144): a slow swell, on the ambient beat. */
 @keyframes building-breathe {
 	50% {
