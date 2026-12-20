@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
-import { focusRing } from "./shared";
+import { focusRing, tokenPill, tokenZoom } from "./shared";
 
 export interface GoodsTokenProps {
 	/** What a press does, in words, for assistive tech ("Collect 3 bread from the bakery"). */
@@ -90,7 +90,7 @@ const tilts = ["-8deg", "0deg", "8deg"] as const;
 /** Grows the token back to its CSS size when the map is zoomed out (the map sets `--map-zoom`). */
 const zoomStyle: CSSProperties = {
 	display: "inline-block",
-	scale: "max(1, calc(1 / var(--map-zoom, 1)))",
+	scale: tokenZoom,
 	transformOrigin: "bottom center",
 };
 
@@ -99,7 +99,7 @@ const goodsToken = tv({
 		zoom: "",
 		// The button holds focus and its ring; the pill inside moves, so a replay never remounts it.
 		root: `inline-flex min-h-11 min-w-11 cursor-pointer rounded-full select-none ${focusRing}`,
-		pill: "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-transparent bg-card px-2 py-1 text-ink shadow-raised forced-colors:border-[ButtonText]",
+		pill: tokenPill,
 		fan: "flex items-end",
 		piece:
 			"-mx-1 inline-block animate-[goods-wave_6s_var(--ease-in-out)_infinite] first:ml-0 last:mr-0",

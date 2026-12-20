@@ -43,3 +43,12 @@ export const hudPiece = "relative z-10 -my-1 grid size-12 shrink-0 place-items-c
 
 /** A piece bumping to 112% and back once, as a count passes a number (#1054). */
 export const bump = "animate-[piece-bump_var(--duration-base)_var(--ease-out)]";
+
+/**
+ * The map's tokens (#1054, #1275): a raised linen pill, 44 × 44 px at least, that grows back by
+ * `max(1, 1 / --map-zoom)` (the map sets it on its content), so its tap area holds at every zoom
+ * (WCAG 2.5.8). The goods token and the bell token share it, so they keep one look.
+ */
+export const tokenPill =
+	"inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-transparent bg-card px-2 py-1 text-ink shadow-raised forced-colors:border-[ButtonText]";
+export const tokenZoom = "max(1, calc(1 / var(--map-zoom, 1)))";
