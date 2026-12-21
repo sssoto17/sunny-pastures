@@ -153,6 +153,24 @@ describe("FarmMap lots for sale", () => {
 		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Feed mill" }));
 	});
 
+	it("pops the bought building in, 86% to full size over 240 ms (#1288)", async () => {
+		const animate = vi.fn();
+		Element.prototype.animate = animate;
+
+		await openOffer("Chicken pen");
+		expect(animate).not.toHaveBeenCalled();
+		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
+
+		expect(animate).toHaveBeenCalledExactlyOnceWith(
+			[
+				{ scale: "0.86", opacity: 0.4 },
+				{ scale: "1", opacity: 1 },
+			],
+			expect.objectContaining({ duration: 240 }),
+		);
+		Reflect.deleteProperty(Element.prototype, "animate");
+	});
+
 	it.each([
 		["Cow pen", "pen", 1],
 		["Dairy", "facility", 2],

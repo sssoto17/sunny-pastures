@@ -467,6 +467,22 @@ describe("FarmMap camera", () => {
 		expect(readTransform(map) !== start).toBe(isPanned);
 	});
 
+	it("pans a lot whose offer opens to the middle across and 0.3 down, past the clamp (#1288)", async () => {
+		// A phone-sized map, where a clamped pan would leave the pen, near the world's front edge,
+		// low on the screen.
+		layOutMap(400, 600);
+		const map = renderMap({ ...farm, pens: [], facilities: [] }, 2);
+		const pen = findLot("Chicken pen");
+		const { x, y, width, height } = findFootprintBox(pen);
+
+		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
+
+		const offset = readOffset(map);
+		const scale = readScale(map);
+		expect(offset.x + (x + width / 2) * scale).toBeCloseTo(200);
+		expect(offset.y + (y + height / 2) * scale).toBeCloseTo(600 * 0.3);
+	});
+
 	it("pans to a goods token that takes keyboard focus, which stands above its lot (#1133)", () => {
 		layOutMap();
 		const pen = { trough: 0, animals: [{ status: "idle" as const }], products: 1 };

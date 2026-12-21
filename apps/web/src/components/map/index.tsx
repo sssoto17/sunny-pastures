@@ -59,8 +59,10 @@ import {
 	findOpenBleed,
 	frameRect,
 	fromScreen,
+	offerDown,
 	panBy,
 	panStep,
+	placeAt,
 	startingFill,
 	toTransform,
 	zoomAt,
@@ -196,10 +198,6 @@ export function FarmMap({
 	const { gestures, isDragging } = useGestures(container, setView, handleDoubleTap);
 	const isGliding = useGlide(glideTo, container, setView);
 
-	const containerCenter = () => {
-		const rect = container.current?.getBoundingClientRect();
-		return { x: (rect?.width ?? 0) / 2, y: (rect?.height ?? 0) / 2 };
-	};
 	const handleRecentre = useCallback(() => {
 		// The starting lots, framed in the part of the map the HUD leaves visible, not on the whole
 		// screen (#612), at a zoom that follows its size (#1039).
@@ -207,7 +205,7 @@ export function FarmMap({
 			frameRect(startingFrame, readVisible(container.current, inset.current), startingFill),
 		);
 	}, [setView]);
-	const handleLotFocus = useLotFocus(container, inset, setView);
+	const lotPans = useLotPans(container, inset, setView);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -215,7 +213,7 @@ export function FarmMap({
 		event.currentTarget.scrollLeft = 0;
 	};
 	const handleZoom = (factor: number) => {
-		setView((v) => zoomAt(v, factor, containerCenter()));
+		setView((v) => zoomAt(v, factor, readCentre(container.current)));
 	};
 
 	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
@@ -282,7 +280,7 @@ export function FarmMap({
 					canAct={canAct}
 					onOpen={onOpen}
 					onCollect={onCollect}
-					onFocusVisible={handleLotFocus}
+					pans={lotPans}
 					renderLot={renderLot}
 				/>
 			</div>
@@ -315,19 +313,35 @@ export function FarmMap({
 	);
 }
 
+/** What a lot does to the camera, as `useLotPans` returns it. */
+interface LotPans {
+	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
+	readonly focus: (lot: Lot, token: Element | null) => void;
+	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
+	readonly openOffer: (lot: Lot) => void;
+}
+
 /**
- * What a lot's keyboard focus does: it pans the lot into view. Only keyboard focus pans to a lot:
- * opening a plot never pans the map (#1091). A goods token stands above its lot's art (#1133), so
- * its focus pans to the token's own middle, read from its box on screen; the lot's own focus pans
- * to its footprint's middle.
+ * What a lot does to the camera. Its keyboard focus pans it into view: only keyboard focus pans to
+ * a lot, opening a plot never pans the map (#1091). A goods token stands above its lot's art
+ * (#1133), so its focus pans to the token's own middle, read from its box on screen; the lot's own
+ * focus pans to its footprint's middle.
+ *
+ * Its offer pans its middle centred across and `offerDown` of the way down the visible part, at
+ * once, in the same render that opens the offer: the Popover places itself from the lot's box as it
+ * opens and doesn't follow a moving lot, so a glide (the prototype's 400 ms) would leave it where
+ * the lot was, flipped above it (#1288). That pan goes unclamped (`isFree`), as #1263's glide does:
+ * a lot near the world's front edge, the chicken pen on a phone, would stay low, and its offer would
+ * flip above it instead of opening downward. The ground reaches as far as the screen shows, and the
+ * next move clamps again.
  */
-function useLotFocus(
+function useLotPans(
 	container: RefObject<HTMLDivElement | null>,
 	inset: RefObject<HudInset>,
-	setView: (update: (view: View) => View) => void,
-) {
+	setView: (update: (view: View) => View, isFree?: boolean) => void,
+): LotPans {
 	const isKeyboard = useIsKeyboard();
-	return useCallback(
+	const focus = useCallback(
 		(lot: Lot, token: Element | null) => {
 			if (!isKeyboard.current) return;
 
@@ -340,6 +354,14 @@ function useLotFocus(
 		},
 		[container, inset, isKeyboard, setView],
 	);
+	const openOffer = useCallback(
+		(lot: Lot) => {
+			const visible = readVisible(container.current, inset.current);
+			setView((view) => placeAt(view, findLotMiddle(lot), visible, offerDown), true);
+		},
+		[container, inset, setView],
+	);
+	return { focus, openOffer };
 }
 
 /** The content's transition, only while a glide moves it. */
@@ -452,6 +474,12 @@ function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
 		right: Math.max(inset.left, width - inset.right),
 		bottom: Math.max(inset.top, height - inset.bottom),
 	};
+}
+
+/** The middle of the container's box, in its own px: where the zoom buttons zoom about. */
+function readCentre(element: HTMLElement | null): Point {
+	const { width, height } = readSize(element);
+	return { x: width / 2, y: height / 2 };
 }
 
 /** The pen the pointer is over or keyboard focus is on, whose parts light with it (#1291). */
@@ -583,8 +611,8 @@ interface LotButtonProps {
 	readonly canAct: boolean;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
 	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
-	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
-	readonly onFocusVisible: (lot: Lot, token: Element | null) => void;
+	/** What a lot's keyboard focus and its offer's opening do to the camera. */
+	readonly pans: LotPans;
 	/** Lights or puts out a lot's parts, for its hover or its keyboard focus (#1291). */
 	readonly onLight: (cause: LightCause, lot: Lot, isOn: boolean) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
@@ -609,7 +637,7 @@ function LotButton({
 	canAct,
 	onOpen,
 	onCollect,
-	onFocusVisible,
+	pans,
 	onLight,
 	renderLot,
 	labels,
@@ -622,7 +650,7 @@ function LotButton({
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
-	const offer = useOfferOpen();
+	const offer = useOfferOpen(lot, pans.openOffer);
 	const handlePress = findPress(look, {
 		showTip: tip.show,
 		openOffer: offer.open,
@@ -632,13 +660,13 @@ function LotButton({
 	const isLightable = lot.kind === "pen" && !isForSale;
 	const handleFocus = (event: FocusEvent) => {
 		const isVisible = isFocusVisible(event.target);
-		if (isVisible) onFocusVisible(lot, null);
+		if (isVisible) pans.focus(lot, null);
 		if (isLightable) onLight("focused", lot, isVisible);
 	};
 	// The token is a sibling of the lot's button, so its focus reaches the lot's box instead.
 	const handleTokenFocus = (event: FocusEvent<HTMLDivElement>) => {
 		const isToken = event.target.closest("[data-goods-place]") !== null;
-		if (isToken && isFocusVisible(event.target)) onFocusVisible(lot, event.target);
+		if (isToken && isFocusVisible(event.target)) pans.focus(lot, event.target);
 	};
 	const { x, y, width } = findFootprintBox(lot);
 	const button = (
@@ -747,7 +775,7 @@ interface LotPresses {
 
 /**
  * What a press on a lot does: a bought lot opens its building; a locked one says which Level opens
- * it (#1240's Resolution); on one you can buy, the popover around it opens its offer.
+ * it (#1240's Resolution); one you can buy pans up as the popover around it opens its offer.
  */
 function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => void {
 	if (!look.isForSale) return presses.open;
@@ -756,18 +784,31 @@ function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => v
 }
 
 /**
- * A lot's offer opening: it remembers whether a key opened it, so Buy takes the focus then, and
- * whether it shows. Pattern: a hook over the press event's pointer type.
+ * A lot's offer opening: it pans the lot up (`onOpen`), and remembers whether a key opened it, so
+ * Buy takes the focus then, and whether it shows. Pattern: a hook over the press event's pointer
+ * type.
  */
-function useOfferOpen() {
+function useOfferOpen(lot: Lot, onOpen: (lot: Lot) => void) {
 	const [isByKey, setIsByKey] = useState(false);
 	// Whether the offer shows, as the offer reports it, so the tag goes while it does.
 	const [isShown, setIsShown] = useState(false);
 	const open = (event: PressEvent) => {
 		setIsByKey(event.pointerType === "keyboard");
+		onOpen(lot);
 	};
 	return { isByKey, isShown, setIsShown, open };
 }
+
+/** A bought building's pop (#1240's Resolution): 86% to full size and 40% to full, over Base. */
+const popKeyframes: Keyframe[] = [
+	{ scale: "0.86", opacity: 0.4 },
+	{ scale: "1", opacity: 1 },
+];
+/** `--duration-base` and `--ease-out`. */
+const popTiming: KeyframeAnimationOptions = {
+	duration: 240,
+	easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+};
 
 /**
  * The lot's box, which settles the lot as it turns from for sale to bought while the map shows it,
@@ -787,11 +828,14 @@ function useBought(isForSale: boolean): RefObject<HTMLDivElement | null> {
 /**
  * A bought lot's button takes the focus the offer's Buy had (#1288): it moves out of the offer's
  * popover as the lot turns bought, so the focus would fall to the page, and a keyboard player would
- * start again from the top. A pointer's focus shows no ring, so this moves only the focus.
+ * start again from the top. A pointer's focus shows no ring, so this moves only the focus. Then the
+ * building pops in. That plays under reduced motion too: it is the map's own motion (DESIGN.md, "The
+ * Still Stall Rule").
  */
 function settleBought(box: HTMLElement) {
 	const active = document.activeElement;
 	if (active === null || active === document.body) box.querySelector("button")?.focus();
+	if (typeof box.animate === "function") box.animate(popKeyframes, popTiming);
 }
 
 /**
