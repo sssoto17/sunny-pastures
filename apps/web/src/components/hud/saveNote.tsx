@@ -1,5 +1,5 @@
 import { Info, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { IconButton } from "@/components/ui";
 
@@ -28,16 +28,23 @@ function markOpenedItself(): void {
 
 const title = "Where your farm is saved";
 
+export interface SaveNoteProps {
+	readonly placement: "below" | "beside";
+	/** After the note's words, while the farm is anonymous: the way to keep it on any device (#1249). */
+	readonly children?: ReactNode;
+}
+
 /**
  * The ⓘ button and the save note it opens (#1132's Resolution; #1177; MUST-09.3): the farm belongs
- * to the browser's anonymous user until email linking (MUST-20) exists, so the note names only
- * what is true now. It opens itself on the first visit, then lives behind ⓘ at every size. It
- * stands beside the HUD's bottom pieces: left of the rail, top aligned, on a phone, and over the row
- * elsewhere. Pattern: a disclosure (the button, then the note it shows, next in the tab order);
- * rejected: a `Popover`, which is modal, so a note that opens itself would take the first visit's
- * focus and block the farm, and which places itself by script where CSS places this by the layout.
+ * to the browser until it is linked to Google, so the note says so, with the HUD's way to keep it
+ * on any device (MUST-20, #1249). It opens itself on the first visit, then lives behind ⓘ. It opens
+ * `below` the ⓘ right of the player panel on a desktop, and `beside` the rail on a phone: left of
+ * it, bottom aligned (#1230). Pattern: a disclosure (the button, then its note, next in the
+ * tab order); rejected: a `Popover`, which is modal, so a note that opens itself would take the
+ * first visit's focus and block the farm, and which places itself by script where CSS places this
+ * by the layout.
  */
-export function SaveNote() {
+export function SaveNote({ placement, children }: SaveNoteProps) {
 	const [isOpen, setIsOpen] = useState(false);
 	const noteId = useId();
 	const buttonRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +92,13 @@ export function SaveNote() {
 				<Info aria-hidden size={22} />
 			</IconButton>
 			{isOpen && (
-				<div id={noteId} role="group" aria-label={title} ref={noteRef} className={noteClass}>
+				<div
+					id={noteId}
+					role="group"
+					aria-label={title}
+					ref={noteRef}
+					className={noteClass[placement]}
+				>
 					<div className="-mt-2 -mr-2 flex items-start justify-between gap-3">
 						<h3 className="pt-2.5 text-lg">{title}</h3>
 						<IconButton label={`Close ${title}`} onPress={handleClose}>
@@ -96,15 +109,27 @@ export function SaveNote() {
 						Your farm is saved in this browser only, so clearing its data or using another browser
 						starts a new farm.
 					</p>
+					{children}
 				</div>
 			)}
 		</>
 	);
 }
 
+const noteBase =
+	"absolute grid max-w-[calc(100vw-1.5rem)] gap-1.5 rounded-xl border border-transparent bg-card p-4 text-ink shadow-float forced-colors:border-[CanvasText]";
+
 /*
- * 16 px over the bottom row, at its left, 18 rem wide; on a phone, 8 px left of the rail with its
- * top on the rail's, 260 px wide upright and 18 rem on its side (#1132's Resolution).
+ * `below`: placed in the HUD's top row, which the ⓘ's wrapper leaves it to: 8 px under the ⓘ's
+ * 60 px line (`top-17`), 18 rem wide. Its left is the ⓘ's own (left `auto`, the static place) in a
+ * row of 42 rem and over: a desktop row is 62 rem at 1024 px. The ⓘ stands at most 24.25 rem in,
+ * so there the note ends at most 4 px past the row, inside its 16 px edge. In a narrower row, a
+ * desktop window at 320 px or at 400% zoom, it keeps to the row's right end instead, so it never
+ * runs off the screen (WCAG 1.4.10; #1249). `beside`: on a phone, 8 px left of the rail with its
+ * bottom on the rail's, so the way to keep the farm under the words stays on screen, 260 px wide
+ * upright and 18 rem on its side (#1132's Resolution; #1230).
  */
-const noteClass =
-	"absolute bottom-[calc(100%+1rem)] left-0 grid w-72 max-w-[calc(100vw-1.5rem)] gap-1.5 rounded-xl border border-transparent bg-card p-4 text-ink shadow-float forced-colors:border-[CanvasText] phone:top-0 phone:right-[calc(100%+0.5rem)] phone:bottom-auto phone:left-auto phone:w-65 phone-side:w-72";
+const noteClass = {
+	below: `${noteBase} top-17 w-72 @max-2xl:right-0`,
+	beside: `${noteBase} right-[calc(100%+0.5rem)] bottom-0 w-65 phone-side:w-72`,
+} as const satisfies Record<SaveNoteProps["placement"], string>;
