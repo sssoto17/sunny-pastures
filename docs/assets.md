@@ -1,14 +1,14 @@
 # Game assets
 
-Candidate art packs for SHOULD-02 (free game assets instead of placeholder UI). Only human-made art:
-no generative-AI packs. Assets that end up in the game are credited in
-[`CREDITS.md`](../CREDITS.md).
+Candidate art packs for SHOULD-02 (free game assets instead of placeholder UI). Art made with
+generative AI is used only where [`CREDITS.md`](../CREDITS.md) says so, with its source and why
+(#1311). Assets that end up in the game are credited there.
 
 Source: a deep-research run on 2026-10-26 that covered several cosy-game themes. This list keeps the
 packs that fit Sunny Pastures' farm and bakery. Licences are as reported then and have not been
 rechecked; check each pack's page before using it.
 
-Last changed: 2026-12-20.
+Last changed: 2026-12-21.
 
 ## Chosen for M4
 
