@@ -296,6 +296,155 @@ export function phraseCoinStep(now: number, after: number): string {
 	return `${formatCount(now)} ${now === 1 ? "coin" : "coins"} now, ${formatCount(after)} after`;
 }
 
+/**
+ * A pen's line under its name (#1056): "Laying · next in 1 min 20 s" while a product is on its way
+ * (`nextMs`), else "Eggs ready to collect" while products wait, else "No eggs on the way".
+ */
+export function phrasePenLine(pen: string, nextMs: number | null, waiting: number): string {
+	const product = findPenProduct(pen);
+	if (nextMs !== null) {
+		return `${capitalise(findPenWords(pen).doing)} · next in ${formatTimeLeft(nextMs)}`;
+	}
+
+	return waiting > 0
+		? `${capitalise(nameGood(product, 2))} ready to collect`
+		: `No ${nameGood(product, 2)} on the way`;
+}
+
+/**
+ * An animal on the map, for assistive tech (#1056): "Chicken 2: hungry. Tap to feed, or drag across
+ * the chickens to feed each", "…: hungry, no chicken feed left: go to the feed mill", or "Chicken 2:
+ * laying, 2 min left" (`readyMs`).
+ */
+export function phraseAnimal(
+	pen: string,
+	slot: number,
+	readyMs: number | "feed" | "short",
+): string {
+	const name = `${capitalise(nameAnimal(pen, 1))} ${String(slot + 1)}`;
+	const feed = nameGood(findPenFeed(pen), 2);
+	if (readyMs === "short") return `${name}: hungry, no ${feed} left: go to the feed mill`;
+
+	return readyMs === "feed"
+		? `${name}: hungry. Tap to feed, or drag across the ${nameAnimal(pen, 2)} to feed each`
+		: `${name}: ${findPenWords(pen).doing}, ${formatTimeLeft(readyMs)} left`;
+}
+
+/**
+ * The feed bubble over the trough, for assistive tech (#1056): "Feed the chickens: 4 chicken feed
+ * in the barn. Tap to feed, or drag it across the chickens.", or, with none (`null`), "No chicken
+ * feed left: go to the feed mill."
+ */
+export function phraseFeedCue(pen: string, inBarn: number | null): string {
+	const feed = nameGood(findPenFeed(pen), 2);
+	if (inBarn === null) return `No ${feed} left: go to the feed mill.`;
+
+	const animals = nameAnimal(pen, 2);
+	return `Feed the ${animals}: ${formatCount(inBarn)} ${feed} in the barn. Tap to feed, or drag it across the ${animals}.`;
+}
+
+/** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
+export function phraseFeedHint(pen: string, hungry: number): string {
+	const verb = hungry === 1 ? "is" : "are";
+	const animals = `${formatCount(hungry)} ${nameAnimal(pen, hungry)} ${verb} hungry`;
+	return `${animals}: drag the feed across them on the map.`;
+}
+
+/** The pen panel's reason line while the barn holds no feed (#1056): "No chicken feed left." */
+export function phraseNoneLeft(good: string): string {
+	return `No ${nameGood(good, 2)} left.`;
+}
+
+/** A stop of "Where chicken feed comes from" (#1056), as `phraseChainLabel` names it. */
+export type ChainWords =
+	| { readonly stop: "crop"; readonly good: string; readonly need: number | null }
+	| { readonly stop: "mill"; readonly state: "idle" | "make" | "buy" | number }
+	| { readonly stop: "feed"; readonly good: string; readonly isCalling: boolean };
+
+/**
+ * A stop's tooltip label (#1056): "Wheat" or "Need 2"; "Feed mill", "Make feed", "Buy the mill" or
+ * "Ready in 46 s" (a number, in ms); "Chicken feed", or "Feed!" when the trough waits for it.
+ */
+export function phraseChainLabel(words: ChainWords): string {
+	switch (words.stop) {
+		case "crop":
+			return words.need === null
+				? capitalise(nameGood(words.good, 2))
+				: `Need ${formatCount(words.need)}`;
+		case "mill":
+			return typeof words.state === "number"
+				? `Ready in ${formatTimeLeft(words.state)}`
+				: millLabels[words.state];
+		case "feed":
+			return words.isCalling ? "Feed!" : capitalise(nameGood(words.good, 2));
+	}
+}
+
+/** The pen panel's chain, by the feed it makes (#1056): "Where chicken feed comes from". */
+export function phraseChainTitle(feed: string): string {
+	return `Where ${nameGood(feed, 2)} comes from`;
+}
+
+/** A pen upgrade's offer (MUST-06.3): "Larger trough", or "Add a chicken" in the chicken pen. */
+export function phrasePenUpgrade(pen: string, upgrade: "trough" | "animals"): string {
+	return upgrade === "trough" ? "Larger trough" : `Add a ${nameAnimal(pen, 1)}`;
+}
+
+/** The line under a pen upgrade's name (#1056): its price, "Level 3" while locked, or "Maxed". */
+export function phraseUpgradeTag(refusal: Refusal | null, price: number | null): string {
+	if (refusal?.kind === "locked" && refusal.level !== null) return `Level ${String(refusal.level)}`;
+
+	if (refusal?.kind === "maxed" || price === null) return "Maxed";
+
+	return String(price);
+}
+
+/**
+ * A chain stop's name for assistive tech (#1263): "Wheat: 8. Need 2.", "Chicken feed: 3. Feed!", or
+ * the facility's "Feed mill: Make feed. Go to the feed mill." (`picture` is the stop's good or
+ * facility, `count` null on the facility).
+ */
+export function phraseChainName(picture: string, count: number | null, label: string): string {
+	if (count === null) {
+		const facility = nameFacilityOrPen(picture);
+		const state = label === facility ? "" : `: ${label}`;
+		return `${facility}${state}. Go to the ${facility.toLowerCase()}.`;
+	}
+
+	const good = capitalise(nameGood(picture, 2));
+	const said = `${good}: ${formatCount(count)}.`;
+	if (label === good) return said;
+
+	return /[.!?]$/.test(label) ? `${said} ${label}` : `${said} ${label}.`;
+}
+
+/** The pen panel's one red when short of feed (#1056), as `phraseMillCall` names it. */
+export type MillCall =
+	| { readonly kind: "buy" | "make"; readonly facility: string; readonly good: string }
+	| { readonly kind: "coming"; readonly amount: number; readonly ms: number }
+	| { readonly kind: "ready"; readonly amount: number; readonly facility: string };
+
+/**
+ * "Buy the feed mill", "Make chicken feed", "2 ready in 46 s" or "2 ready at the feed mill" (#1056).
+ */
+export function phraseMillCall(call: MillCall): string {
+	switch (call.kind) {
+		case "buy":
+			return `Buy the ${nameFacilityOrPen(call.facility).toLowerCase()}`;
+		case "make":
+			return `Make ${nameGood(call.good, 2)}`;
+		case "coming":
+			return `${formatCount(call.amount)} ready in ${formatTimeLeft(call.ms)}`;
+		case "ready":
+			return `${formatCount(call.amount)} ready at the ${nameFacilityOrPen(call.facility).toLowerCase()}`;
+	}
+}
+
+/** What the live region says as a feed lands: "Chicken 2 is fed." (#1263). */
+export function phraseAnimalFed(pen: string, slot: number): string {
+	return `${capitalise(nameAnimal(pen, 1))} ${String(slot + 1)} is fed.`;
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);
@@ -343,6 +492,12 @@ const animalNames = {
 	cowPen: { one: "cow", other: "cows" },
 } as const satisfies Record<string, { readonly one: string; readonly other: string }>;
 
+/** What the current content's pens' animals do while they produce (#1056), by pen id. */
+const penWords = {
+	chickenPen: { doing: "laying" },
+	cowPen: { doing: "making milk" },
+} as const satisfies Record<string, { readonly doing: string }>;
+
 const addOnNames = {
 	loop: "Loop",
 	collector: "Auto Collect",
@@ -381,6 +536,19 @@ function findSource(good: string): string | null {
 	return maker === undefined ? null : `the ${nameFacilityOrPen(maker.id).toLowerCase()}`;
 }
 
+function findPenWords(pen: string): { readonly doing: string } {
+	const words: Readonly<Record<string, { readonly doing: string }>> = penWords;
+	return words[pen] ?? { doing: "producing" };
+}
+
+function findPenProduct(pen: string): string {
+	return currentContent.pens.find((each) => each.id === pen)?.product ?? "goods";
+}
+
+function findPenFeed(pen: string): string {
+	return currentContent.pens.find((each) => each.id === pen)?.feed ?? "feed";
+}
+
 function formatCount(count: number): string {
 	return count.toLocaleString("en-GB");
 }
@@ -393,3 +561,9 @@ function rankGood(id: string): number {
 	const index = goodOrder.indexOf(id);
 	return index === -1 ? goodOrder.length : index;
 }
+
+const millLabels = {
+	idle: "Feed mill",
+	make: "Make feed",
+	buy: "Buy the mill",
+} as const satisfies Record<"idle" | "make" | "buy", string>;

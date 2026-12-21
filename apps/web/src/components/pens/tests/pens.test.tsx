@@ -1,8 +1,8 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FarmState, OwnedPen } from "@sunny-pastures/sim";
+import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
@@ -20,6 +20,17 @@ const emptyPen: OwnedPen = {
 	products: 0,
 };
 
+const mill: OwnedFacility = {
+	tier: 1,
+	jobs: [],
+	lastRecipe: null,
+	addOns: { loop: false, collector: false },
+};
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
 /** A farm with the chicken pen bought and no feed in the barn, `changes` over a new farm. */
 function renderFarm(changes: Partial<FarmState>) {
 	return renderLoadedFarm(harness, start, { pens: [emptyPen], ...changes });
@@ -29,16 +40,12 @@ function renderFarm(changes: Partial<FarmState>) {
 async function closePopover(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(screen.getByRole("button", { name: `Close ${name}` }));
 	act(() => {
-		vi.advanceTimersByTime(100);
+		vi.advanceTimersByTime(500);
 	});
 }
 
-function isOff(popover: HTMLElement, name: string): boolean {
-	return within(popover).getByRole("button", { name }).hasAttribute("disabled");
-}
-
-function readVariant(popover: HTMLElement, name: string): string | null {
-	return within(popover).getByRole("button", { name }).getAttribute("data-variant");
+function isOff(popover: HTMLElement, name: RegExp | string): boolean {
+	return within(popover).getByRole("button", { name }).getAttribute("aria-disabled") === "true";
 }
 
 async function openPopover(user: ReturnType<typeof userEvent.setup>) {
@@ -46,8 +53,22 @@ async function openPopover(user: ReturnType<typeof userEvent.setup>) {
 	return screen.getByRole("dialog", { name: "Chicken pen" });
 }
 
+/** The map's moving content, whose transform is the camera. */
+function readCamera(): HTMLElement | null {
+	return document.querySelector<HTMLElement>("[style*='--map-zoom']");
+}
+
+/** Taps the feed bubble named `bubble` on the map, lands its feed, and returns the action sent. */
+async function feedOnMap(user: ReturnType<typeof userEvent.setup>, bubble: RegExp) {
+	await user.click(screen.getByRole("button", { name: bubble }));
+	act(() => {
+		vi.advanceTimersByTime(2000);
+	});
+	return harness.fake.sends[0]?.request.action;
+}
+
 describe("PenPopover", () => {
-	it("shows the chickens, the trough, the next egg's time left and the eggs waiting", async () => {
+	it("opens on a press on the pen: the egg line, the chain and the hint, with no Feed", async () => {
 		const pen: OwnedPen = {
 			trough: 0,
 			animals: [
@@ -57,62 +78,146 @@ describe("PenPopover", () => {
 			],
 			products: 2,
 		};
-		const user = await renderFarm({ pens: [pen] });
+		const user = await renderFarm({ pens: [pen], barn: { chickenFeed: 2 } });
 
 		const popover = await openPopover(user);
 
-		expect(within(popover).getByText("3 chickens, 1 waiting for feed")).toBeTruthy();
-		expect(within(popover).getByRole("meter", { name: "Trough" })).toBeTruthy();
-		expect(within(popover).getByText("0 of 1 portions")).toBeTruthy();
-		expect(within(popover).getByText("Next egg in 1 min 30 s.")).toBeTruthy();
-		expect(within(popover).getByText("Eggs waiting: 2")).toBeTruthy();
+		expect(within(popover).getByText("Laying · next in 1 min 30 s")).toBeTruthy();
+		expect(
+			within(popover).getByRole("list", { name: "Where chicken feed comes from" }),
+		).toBeTruthy();
+		const hint = "1 chicken is hungry: drag the feed across them on the map.";
+		expect(within(popover).getByText(hint)).toBeTruthy();
+		const feed = within(popover).getByRole("button", { name: "Chicken feed: 2. Feed!" });
+		expect(feed.getAttribute("data-held")).toBe("true");
+		expect(within(popover).getByRole("button", { name: "Wheat: 0." })).toBeTruthy();
+		// Feeding stays on the map, and collecting is the map token's (#1054).
+		expect(within(popover).queryByRole("button", { name: /^Feed$/ })).toBeNull();
+		expect(within(popover).queryByRole("button", { name: /^Collect/ })).toBeNull();
+		const token = { hidden: true, name: "Collect 2 eggs from the chicken pen" } as const;
+		expect(screen.getByRole("button", token)).toBeTruthy();
 	});
 
-	it("disables Feed with the sim's reason when the barn holds no feed", async () => {
-		const user = await renderFarm({});
-		const popover = await openPopover(user);
-		expect(isOff(popover, "Feed")).toBe(true);
-		expect(within(popover).getByText("Needs 1 chicken feed from the feed mill.")).toBeTruthy();
-		// Collecting is the map token's (#1054), so the popover holds no Collect to disable.
-		expect(within(popover).queryByRole("button", { name: /^Collect/ })).toBeNull();
+	it("opens on a press on a fed animal, while a hungry one is fed instead", async () => {
+		const pen: OwnedPen = {
+			trough: 0,
+			animals: [{ status: "producing", readyAt: start + 90_000 }, { status: "idle" }],
+			products: 0,
+		};
+		const user = await renderFarm({ pens: [pen], barn: { chickenFeed: 2 } });
+
+		await user.click(screen.getByRole("button", { name: /^Chicken 2: hungry/ }));
+		act(() => {
+			vi.advanceTimersByTime(2000);
+		});
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "feed", pen: 0 });
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: /^Chicken 1: laying/ }));
+		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeTruthy();
+		expect(harness.fake.sends).toHaveLength(1);
+	});
+
+	it("opens nothing as a drag from a hungry animal ends on it, now fed", async () => {
+		const pen: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
+		await renderFarm({ pens: [pen], barn: { chickenFeed: 2 } });
+		document.elementFromPoint = () => null;
+		const chicken = screen.getByRole("button", { name: /^Chicken 1: hungry/ });
+		const at = (x: number) => ({ pointerId: 1, pointerType: "mouse", clientX: x, clientY: 0 });
+		fireEvent.pointerDown(chicken, at(0));
+		fireEvent.pointerMove(chicken, { ...at(20), buttons: 1 });
+		fireEvent.pointerUp(chicken, at(20));
+		fireEvent.click(chicken, at(20));
+
+		expect(screen.getByRole("button", { name: /^Chicken 1: laying/ })).toBeTruthy();
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+	});
+
+	it("opens on a press on its badge", async () => {
+		const pen: OwnedPen = {
+			trough: 0,
+			animals: [{ status: "producing", readyAt: start + 90_000 }],
+			products: 0,
+		};
+		await renderFarm({ pens: [pen] });
+		const badge = document.querySelector("[data-pen-badge]");
+		if (badge === null) throw new Error("The pen has no badge.");
+
+		fireEvent.click(badge);
+
+		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeTruthy();
 		expect(harness.fake.sends).toHaveLength(0);
 	});
 
-	it("says one chicken, not one chickens, for a pen of one", async () => {
-		const one: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
-		const user = await renderFarm({ pens: [one] });
+	it("glides the pen into view on a phone, and back as the popover closes", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: true,
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		const user = await renderFarm({});
+		const camera = readCamera();
+		const from = camera?.style.transform;
 
-		const popover = await openPopover(user);
-
-		expect(within(popover).getByText("1 chicken, 1 waiting for feed")).toBeTruthy();
+		await openPopover(user);
+		expect(camera?.style.transform).not.toBe(from);
+		await closePopover(user, "Chicken pen");
+		expect(camera?.style.transform).toBe(from);
 	});
 
-	it("says the trough is full when it is", async () => {
-		const full: OwnedPen = {
-			trough: 1,
-			animals: [{ status: "idle" }],
-			products: 0,
-		};
-		const user = await renderFarm({ pens: [full], barn: { chickenFeed: 2 } });
+	it("leaves the map where it is on a desktop", async () => {
+		const user = await renderFarm({});
+		const from = readCamera()?.style.transform;
 
-		const popover = await openPopover(user);
+		await openPopover(user);
 
-		expect(isOff(popover, "Feed")).toBe(true);
-		expect(within(popover).getByText("The trough is full.")).toBeTruthy();
+		expect(readCamera()?.style.transform).toBe(from);
 	});
 
-	it("feeds, lays an egg after the production time, and collect puts it in the barn", async () => {
+	it("short of feed, its one red opens the feed mill's panel and the map glides there", async () => {
+		const user = await renderFarm({ facilities: [mill] });
+		const camera = readCamera();
+		const from = camera?.style.transform;
+		const popover = await openPopover(user);
+
+		expect(within(popover).getByText("No chicken feed left.")).toBeTruthy();
+		const red = within(popover).getByRole("button", { name: "Make chicken feed" });
+		expect(red.getAttribute("data-variant")).toBe("primary");
+		await user.click(red);
+
+		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+		expect(camera?.className).toContain("transition-transform");
+		expect(camera?.style.transform).not.toBe(from);
+		await closePopover(user, "Feed mill");
+		expect(camera?.style.transform).toBe(from);
+	});
+
+	it("opens the feed mill's panel from the chain's mill stop too", async () => {
+		const user = await renderFarm({ facilities: [mill], barn: { chickenFeed: 1 } });
+		const popover = await openPopover(user);
+
+		await user.click(within(popover).getByRole("button", { name: /^Feed mill/ }));
+
+		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+		expect(harness.fake.sends).toHaveLength(0);
+	});
+
+	it("feeds on the map, lays an egg after the production time, and collect puts it in the barn", async () => {
 		const user = await renderFarm({ barn: { chickenFeed: 1 } });
-		const popover = await openPopover(user);
 
-		await user.click(within(popover).getByRole("button", { name: "Feed" }));
-		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "feed", pen: 0 });
-		expect(within(popover).getByText("Next egg in 3 min.")).toBeTruthy();
+		expect(await feedOnMap(user, /^Feed the chickens: 1 chicken feed/)).toEqual({
+			type: "feed",
+			pen: 0,
+		});
+		const popover = await openPopover(user);
+		expect(within(popover).getByText("Laying · next in 2 min 58 s")).toBeTruthy();
 
 		act(() => {
 			vi.advanceTimersByTime(180_000);
 		});
-		expect(within(popover).getByText("Eggs waiting: 1")).toBeTruthy();
 		await closePopover(user, "Chicken pen");
 
 		// One tap on the map's token collects, with no popover (#1054).
@@ -125,53 +230,40 @@ describe("PenPopover", () => {
 		expect(harness.store.getState().predicted?.pens[0]?.products).toBe(0);
 	});
 
-	it("has no Collect while eggs wait: the map's token collects them (#1054)", async () => {
-		const laid: OwnedPen = { ...emptyPen, products: 2 };
-		const user = await renderFarm({ pens: [laid], barn: { chickenFeed: 1 } });
+	it("says one chicken is hungry, not one chickens, for a pen of one", async () => {
+		const one: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
+		const user = await renderFarm({ pens: [one], barn: { chickenFeed: 1 } });
+
 		const popover = await openPopover(user);
 
-		expect(within(popover).queryByRole("button", { name: /^Collect/ })).toBeNull();
-		expect(within(popover).getByText("Eggs waiting: 2")).toBeTruthy();
-		const token = { hidden: true, name: "Collect 2 eggs from the chicken pen" } as const;
-		expect(screen.getByRole("button", token)).toBeTruthy();
-		expect(readVariant(popover, "Feed")).toBe("primary");
+		const hint = "1 chicken is hungry: drag the feed across them on the map.";
+		expect(within(popover).getByText(hint)).toBeTruthy();
+		expect(within(popover).getByText("No eggs on the way")).toBeTruthy();
+		// The feed is on the map: the bubble over the trough.
+		const bubble = { hidden: true, name: /^Feed the chickens: 1 chicken feed/ } as const;
+		expect(screen.getByRole("button", bubble)).toBeTruthy();
 	});
 
-	it("makes Feed primary when no eggs wait and the barn holds feed", async () => {
-		const user = await renderFarm({ barn: { chickenFeed: 1 } });
-		const popover = await openPopover(user);
-
-		expect(readVariant(popover, "Feed")).toBe("primary");
-	});
-
-	it("keeps Feed primary, disabled and faded, when there are no eggs and no feed (#1051)", async () => {
-		const user = await renderFarm({});
-		const popover = await openPopover(user);
-
-		const feed = within(popover).getByRole("button", { name: "Feed" });
-		expect(feed.hasAttribute("disabled")).toBe(true);
-		expect(readVariant(popover, "Feed")).toBe("primary");
-	});
-
-	it("buys a larger trough, and the meter and the next step's price follow (MUST-06.3)", async () => {
+	it("buys a larger trough, and the next step's price follows (MUST-06.3)", async () => {
 		const user = await renderFarm({ coins: 120 });
 		const popover = await openPopover(user);
 
 		await user.click(within(popover).getByRole("button", { name: "Larger trough, 40 coins" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "upgradeTrough", pen: 0 });
-		expect(within(popover).getByText("0 of 2 portions")).toBeTruthy();
+		expect(harness.store.getState().predicted?.pens[0]?.troughCapacity).toBe(2);
 		expect(isOff(popover, "Larger trough, 80 coins")).toBe(false);
 	});
 
 	it("adds a chicken (MUST-06.3)", async () => {
-		const user = await renderFarm({ coins: 100 });
+		const user = await renderFarm({ coins: 100, barn: { chickenFeed: 1 } });
 		const popover = await openPopover(user);
 
 		await user.click(within(popover).getByRole("button", { name: "Add a chicken, 50 coins" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "addAnimal", pen: 0 });
-		expect(within(popover).getByText("4 chickens, 4 waiting for feed")).toBeTruthy();
+		const hint = "4 chickens are hungry: drag the feed across them on the map.";
+		expect(within(popover).getByText(hint)).toBeTruthy();
 	});
 
 	it("names no price at the pen's maximum, and says why", async () => {
@@ -185,15 +277,15 @@ describe("PenPopover", () => {
 		const user = await renderFarm({ pens: [maxed], coins: 500 });
 		const popover = await openPopover(user);
 
-		expect(isOff(popover, "Larger trough")).toBe(true);
-		expect(isOff(popover, "Add a chicken")).toBe(true);
-		expect(within(popover).getAllByText("No more to buy.")).toHaveLength(2);
+		expect(isOff(popover, "Larger trough. No more to buy.")).toBe(true);
+		expect(isOff(popover, "Add a chicken. No more to buy.")).toBe(true);
+		expect(within(popover).getAllByText("Maxed")).toHaveLength(2);
 		expect(within(popover).queryByText(/chickenPen/)).toBeNull();
 	});
 });
 
 describe("PenPopover, the cow pen (#859)", () => {
-	it("names the cows and their milk, feeds, and collects the milk into the barn", async () => {
+	it("names the cows, their milk and their feed; feeds on the map and collects the milk", async () => {
 		const cows: OwnedPen = {
 			trough: 0,
 			animals: [{ status: "idle" }, { status: "idle" }],
@@ -202,18 +294,16 @@ describe("PenPopover, the cow pen (#859)", () => {
 		const user = await renderFarm({ pens: [null, cows], barn: { cowFeed: 1 } });
 		await user.click(getLotTile(/^Cow pen/));
 		const popover = screen.getByRole("dialog", { name: "Cow pen" });
-		expect(within(popover).getByText("2 cows, 2 waiting for feed")).toBeTruthy();
-		expect(within(popover).getByText("No milk is coming.")).toBeTruthy();
+		expect(within(popover).getByText("No milk on the way")).toBeTruthy();
+		expect(within(popover).getByRole("list", { name: "Where cow feed comes from" })).toBeTruthy();
+		const hint = "2 cows are hungry: drag the feed across them on the map.";
+		expect(within(popover).getByText(hint)).toBeTruthy();
+		await closePopover(user, "Cow pen");
 
-		await user.click(within(popover).getByRole("button", { name: "Feed" }));
-		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "feed", pen: 1 });
-		expect(within(popover).getByText("Next milk in 5 min.")).toBeTruthy();
-
+		expect(await feedOnMap(user, /^Feed the cows: 1 cow feed/)).toEqual({ type: "feed", pen: 1 });
 		act(() => {
 			vi.advanceTimersByTime(300_000);
 		});
-		expect(within(popover).getByText("Milk waiting: 1")).toBeTruthy();
-		await closePopover(user, "Cow pen");
 
 		await user.click(screen.getByRole("button", { name: "Collect 1 milk from the cow pen" }));
 		expect(selectStorage(harness.store.getState())?.barn.goods["milk"]).toBe(1);
@@ -234,13 +324,13 @@ function readRisingGoods(): { words: string; pictures: readonly string[] } {
 // Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
 // Level last shown is kept in localStorage (#607).
 describe("PenPopover, below the upgrades' Levels (#862)", () => {
-	it("shows both upgrades with their prices, off with the sim's reasons while locked (#862)", async () => {
+	it("shows both upgrades off while locked, with the Level that unlocks each and the sim's reason (#862)", async () => {
 		const user = await renderFarm({ xp: 10 });
 		const popover = await openPopover(user);
 
-		expect(isOff(popover, "Larger trough, 40 coins")).toBe(true);
-		expect(isOff(popover, "Add a chicken, 50 coins")).toBe(true);
-		expect(within(popover).getByText("Unlocks at Level 3.")).toBeTruthy();
-		expect(within(popover).getByText("Unlocks at Level 4.")).toBeTruthy();
+		expect(isOff(popover, "Larger trough. Unlocks at Level 3.")).toBe(true);
+		expect(isOff(popover, "Add a chicken. Unlocks at Level 4.")).toBe(true);
+		expect(within(popover).getByText("Level 3")).toBeTruthy();
+		expect(within(popover).getByText("Level 4")).toBeTruthy();
 	});
 });

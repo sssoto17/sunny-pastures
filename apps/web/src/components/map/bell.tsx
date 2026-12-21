@@ -40,7 +40,7 @@ export function StallBell({ onOpen }: StallBellProps) {
 	return (
 		<BellPlace place={place}>
 			<BellToken
-				// A bell that comes back rings from the start again (#1231, bell-ring).
+				// A bell that comes back rings from the start again (#1231, the feed-ring loop).
 				key={bell.appearances}
 				label={phraseStallBell(bell.count)}
 				motion={bell.isPopping ? "pop" : "ring"}
