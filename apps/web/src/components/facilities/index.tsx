@@ -12,11 +12,11 @@ import {
 
 import { selectFacility } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { GoodPicture, RingBadge } from "@/components/ui";
+import { LotFloat, useHoverCard } from "@/components/lotFloat";
+import { GoodPicture, RingBadge, useOpenState, type OpenState } from "@/components/ui";
 
 import { LotCue, useLotCue } from "./cue";
 import { FacilityDialog } from "./dialog";
-import { LotFloat } from "./float";
 import { FacilityHover } from "./hover";
 import { findHead } from "./view";
 
@@ -36,14 +36,12 @@ export interface FacilityPopoverProps {
 	readonly label: string;
 	/** The lot's `SpriteButton`, which opens the dialog. */
 	readonly trigger: ReactElement;
+	/** The dialog's open state, when `Game` shares it: a pen's "go to the mill" opens it (#1263). */
+	readonly open?: OpenState;
 }
 
 /** How long a touch holds still before it shows the head (#1144, the lane's call). */
 const longPressMs = 500;
-/** The hover card stays this long after the pointer leaves, so it can cross onto the card. */
-const hoverCloseMs = 300;
-/** Then it shrinks back into the badge for this long before it goes: `HoverCard`'s 160 ms (#1173). */
-const hoverShrinkMs = 160;
 
 /** The props of the map's `SpriteButton` the facility sets. */
 interface FacilityButtonProps {
@@ -52,10 +50,10 @@ interface FacilityButtonProps {
 	readonly motion?: "breathe";
 }
 
-export function FacilityPopover({ index, label, trigger }: FacilityPopoverProps) {
+export function FacilityPopover({ index, label, trigger, open }: FacilityPopoverProps) {
 	const facility = useFarm(selectFacility(index));
-	const [isOpen, setIsOpen] = useState(false);
-	const hover = useHover();
+	const { isOpen, onOpenChange: setIsOpen } = useOpenState(open);
+	const hover = useHoverCard();
 	const press = useLongPress();
 	const cue = useLotCue();
 	const lot = useRef<HTMLSpanElement>(null);
@@ -136,52 +134,6 @@ function WorkingBadge({ index }: Pick<FacilityPopoverProps, "index">) {
 			<RingBadge picture={<GoodPicture id={head.good} size="xs" />} progress={head.progress} />
 		</span>
 	);
-}
-
-/**
- * The hover card's state: shown while a mouse is over the building or the card; 300 ms after it
- * leaves, closing while the card shrinks into the badge, then gone (#1173). Coming back while it
- * shrinks opens it again; opening the panel closes it at once.
- */
-function useHover() {
-	const [phase, setPhase] = useState<"hidden" | "shown" | "closing">("hidden");
-	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const clear = () => {
-		if (timer.current !== null) clearTimeout(timer.current);
-		timer.current = null;
-	};
-	useEffect(() => clear, []);
-
-	const keep = () => {
-		clear();
-		setPhase("shown");
-	};
-	const leave = () => {
-		clear();
-		timer.current = setTimeout(() => {
-			// A card a drag already closed stays closed (#1206).
-			setPhase((phase) => (phase === "hidden" ? phase : "closing"));
-			timer.current = setTimeout(() => {
-				timer.current = null;
-				setPhase("hidden");
-			}, hoverShrinkMs);
-		}, hoverCloseMs);
-	};
-	const close = () => {
-		clear();
-		setPhase("hidden");
-	};
-	return {
-		isShown: phase !== "hidden",
-		isClosing: phase === "closing",
-		keep,
-		leave,
-		close,
-		change: (isHovering: boolean) => {
-			if (isHovering) keep();
-			else leave();
-		},
-	};
 }
 
 /**

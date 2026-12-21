@@ -15,7 +15,7 @@ import { Account, type AccountView } from "../account";
 import { FacilityPopover } from "../facilities";
 import { Hud, type Landed } from "../hud";
 import { LevelUp } from "../levelUp";
-import { FarmMap, type GoodsFlight, type Lot } from "../map";
+import { FarmMap, type GlideTo, type GoodsFlight, type Lot } from "../map";
 import { NamePrompt } from "../namePrompt";
 import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
@@ -129,6 +129,24 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
 	const [isStorageOpen, setIsStorageOpen] = useState(false);
 	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
+	// Lifted, so a pen's "go to the mill" opens the feed mill's panel and the map glides to it,
+	// and glides back as that panel closes; on a phone a pen's panel glides its pen into view (#1263).
+	const [openLot, setOpenLot] = useState<Pick<Lot, "kind" | "index"> | null>(null);
+	const [glideTo, setGlideTo] = useState<GlideTo | null>(null);
+	const handleGoTo = (facility: number) => {
+		const mill = { kind: "facility", index: facility } as const;
+		setOpenLot(mill);
+		setGlideTo(mill);
+	};
+	const shareOpen = (kind: "facility" | "pen", index: number) => ({
+		isOpen: openLot?.kind === kind && openLot.index === index,
+		onOpenChange: (isOpen: boolean) => {
+			const lot = { kind, index, isPhoneOnly: kind === "pen" };
+			setOpenLot(isOpen ? lot : null);
+			if (isOpen && kind === "pen") setGlideTo(lot);
+			if (!isOpen) setGlideTo(null);
+		},
+	});
 	const { storageRef, flights, landed, handleCollect, handleLand } = useGoodsFlights();
 
 	const handleOpenLot = (lot: Lot) => {
@@ -146,17 +164,34 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 						onBuy={act}
 						onOpen={handleOpenLot}
 						onCollect={handleCollect}
-						renderLot={(lot, button) => {
+						glideTo={glideTo}
+						renderLot={(lot, button, stage) => {
 							// The barn and the stall open a dialog through onOpen, not a popover.
 							if (lot.kind === "barn" || lot.kind === "orderStall") return button;
 
 							if (lot.kind === "plot") return renderPlot(lot.index, lot.label, button);
 
 							if (lot.kind === "pen") {
-								return <PenPopover index={lot.index} label={lot.label} trigger={button} />;
+								return (
+									<PenPopover
+										index={lot.index}
+										label={lot.label}
+										trigger={button}
+										stage={stage}
+										onGoTo={handleGoTo}
+										open={shareOpen("pen", lot.index)}
+									/>
+								);
 							}
 
-							return <FacilityPopover index={lot.index} label={lot.label} trigger={button} />;
+							return (
+								<FacilityPopover
+									index={lot.index}
+									label={lot.label}
+									trigger={button}
+									open={shareOpen("facility", lot.index)}
+								/>
+							);
 						}}
 					/>
 				)}
