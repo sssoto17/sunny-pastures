@@ -14,7 +14,7 @@ type Cue =
 	| { readonly key: number; readonly kind: "refused"; readonly words: string };
 
 /**
- * The lot's cue state (#1144, decided in #1055): a press in the panel answers beside the building,
+ * The lot's cue state (#1144, decided in #1055): a press in the panel answers at the building,
  * "+1 [bread] queued" or a refusal's few words ("Full!"), so the panel never moves under the
  * pointer. Each cue takes a new key, so the same words rise again.
  */
@@ -36,7 +36,7 @@ export function useLotCue() {
 }
 
 /**
- * The cue's words over the building's right, and a live region with the sentence (BASE-03): the
+ * The cue's words by the building, clear of its panel (#1359), and a live region with the sentence (BASE-03): the
  * rising words are decoration. Both on the body: the words in a `LotFloat`, so the lots in front
  * never cover them, and the live region with React Aria's top-layer mark, so the open panel doesn't
  * hide it from assistive tech.
@@ -46,13 +46,13 @@ export function LotCue({
 	cue,
 	announcement,
 }: Pick<ReturnType<typeof useLotCue>, "cue" | "announcement"> & {
-	/** The lot's box, which the words rise beside. */
+	/** The lot's box, which the words rise from. */
 	readonly anchor: RefObject<HTMLElement | null>;
 }) {
 	return (
 		<>
 			{cue !== null && (
-				<LotFloat key={cue.key} anchor={anchor} at="beside">
+				<LotFloat key={cue.key} anchor={anchor} at="cue">
 					{cue.kind === "queued" ? (
 						<RisingWords>
 							+1 <GoodPicture id={cue.good} size="xs" /> queued

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { currentContent, type Action, type Refusal } from "@sunny-pastures/sim";
 
@@ -21,6 +21,8 @@ export interface FacilityDialogProps {
 	readonly index: number;
 	/** The dialog's title: the facility's name. */
 	readonly label: string;
+	/** The lot's box, which the panel stands beside on a desktop (#1359). */
+	readonly anchor: RefObject<HTMLElement | null>;
 	readonly isOpen: boolean;
 	readonly onOpenChange: (isOpen: boolean) => void;
 	/** A recipe started: the lot shows "+1 queued" by the building. */
@@ -30,8 +32,8 @@ export interface FacilityDialogProps {
 }
 
 /**
- * The facility's panel, docked beside the map with no tabs (#1144, admin 14 Dec 2026, decided in
- * #1055): the queue, which only reads (the map's token collects, #1054), the recipes as tiles three
+ * The facility's panel, beside its building (#1359), with no tabs (#1144, admin 14 Dec 2026, decided
+ * in #1055): the queue, which only reads (the map's token collects, #1054), the recipes as tiles three
  * across with a press to start, its add-ons (#942), and last its tier with the next one's upgrade
  * (#941). Whether a recipe can start, or the next tier or an add-on be bought is asked of the
  * shared sim by a dry run of the same action, so a tile that can't start shows the sim's own
@@ -39,13 +41,14 @@ export interface FacilityDialogProps {
  * re-deriving the tier, add-on, queue and storage checks here, which would drift from the sim; tabs
  * for recipes, add-ons and upgrade (#1055), which hid two of the three.
  */
-export function FacilityDialog({ isOpen, onOpenChange, ...body }: FacilityDialogProps) {
+export function FacilityDialog({ anchor, isOpen, onOpenChange, ...body }: FacilityDialogProps) {
 	const facility = useFarm(selectFacility(body.index));
 	const id = currentContent.facilities[body.index]?.id ?? "";
 	return (
 		<Dialog
 			title={body.label}
-			placement="dock"
+			placement="beside"
+			anchor={anchor}
 			{...(isSpriteId(id) ? { picture: <Sprite id={id} alt="" /> } : {})}
 			{...(facility === null ? {} : { subtitle: findPanelLine(body.index, facility.tier) })}
 			isOpen={isOpen}
@@ -62,7 +65,7 @@ function FacilityBody({
 	label,
 	onQueued,
 	onRefused,
-}: Omit<FacilityDialogProps, "isOpen" | "onOpenChange">) {
+}: Omit<FacilityDialogProps, "anchor" | "isOpen" | "onOpenChange">) {
 	const facility = useFarm(selectFacility(index));
 	const { farm, isReconnecting, act } = useFarmPlay();
 	const storage = useFarm(selectStorage);

@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Dialog as AriaDialog, Modal, ModalOverlay } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
+import { useBeside } from "./beside";
 import { ModalHeader } from "./modalHeader";
 import { overlay, raised } from "./shared";
 
@@ -35,11 +36,16 @@ export interface DialogProps {
 	 */
 	isDismissable?: boolean;
 	/**
-	 * `dock` keeps the map in view (#1144, decided in #1055): a 400 px card on the right on a desktop,
-	 * below the HUD, and a sheet up from the bottom, at most 64% of the screen, on a phone, on a
-	 * lighter scrim. @default "centre"
+	 * `beside` keeps the map in view (#1144, #1359): on a desktop a 400 px card beside its `anchor`,
+	 * and on a phone a sheet up from the bottom, at most 64% of the screen, on a lighter scrim.
+	 * @default "centre"
 	 */
-	placement?: "centre" | "dock";
+	placement?: "centre" | "beside";
+	/**
+	 * What a `beside` dialog stands by and follows on a desktop: the building's box on the map.
+	 * Without one, it stands in the top right corner.
+	 */
+	anchor?: RefObject<HTMLElement | null> | undefined;
 	/** A picture before the title, as `ModalHeader` takes it. */
 	picture?: ReactNode;
 	/** A muted line under the title, as `ModalHeader` takes it. */
@@ -54,6 +60,7 @@ export function Dialog({
 	onOpenChange,
 	isDismissable = true,
 	placement = "centre",
+	anchor,
 	picture,
 	subtitle,
 }: DialogProps) {
@@ -66,7 +73,7 @@ export function Dialog({
 			isKeyboardDismissDisabled={!isDismissable}
 			className={styles.overlay()}
 		>
-			<Modal className={styles.modal()}>
+			<DialogFrame className={styles.modal()} anchor={anchor}>
 				<AriaDialog className={styles.dialog()}>
 					<ModalHeader
 						title={title}
@@ -76,8 +83,23 @@ export function Dialog({
 					/>
 					{children}
 				</AriaDialog>
-			</Modal>
+			</DialogFrame>
 		</ModalOverlay>
+	);
+}
+
+interface DialogFrameProps extends Pick<DialogProps, "anchor" | "children"> {
+	readonly className: string;
+}
+
+/** The dialog's card; its own component, as it follows its anchor only while it is mounted. */
+function DialogFrame({ className, anchor, children }: DialogFrameProps) {
+	const card = useRef<HTMLDivElement>(null);
+	useBeside(card, anchor);
+	return (
+		<Modal ref={card} className={className}>
+			{children}
+		</Modal>
 	);
 }
 
@@ -94,12 +116,12 @@ const dialog = tv({
 				modal: "max-w-md rounded-xl motion-safe:data-entering:scale-95",
 				dialog: "max-h-[calc(100dvh-2rem)] gap-4 p-6",
 			},
-			dock: {
+			beside: {
 				// A lighter scrim than a centred dialog's, so the building stays in view beside it.
 				overlay:
 					"fixed inset-0 z-50 flex items-end bg-ink/15 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0 sm:items-start sm:justify-end sm:p-4 sm:pt-19",
 				modal:
-					"max-sm:rounded-t-xl motion-safe:max-sm:data-entering:translate-y-8 sm:max-w-100 sm:rounded-xl motion-safe:sm:data-entering:translate-x-8",
+					"max-sm:rounded-t-xl motion-safe:max-sm:data-entering:translate-y-8 sm:absolute sm:top-(--beside-top) sm:left-(--beside-left) sm:max-w-100 sm:rounded-xl motion-safe:sm:data-entering:translate-x-8",
 				// The prototype's spacing (#1055): 16 px at the sides, 14 px between sections.
 				dialog: "max-h-[64dvh] gap-3.5 px-4 pt-3 pb-4 sm:max-h-[calc(100dvh-6rem)]",
 			},

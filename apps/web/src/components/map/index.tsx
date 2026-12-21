@@ -116,7 +116,7 @@ export interface FarmMapProps {
 	/** Called as a tap on a goods token sends its pieces flying to Storage (#1054). */
 	readonly onCollect?: (flight: GoodsFlight) => void;
 	/**
-	 * A lot the map glides to bring clear of the docked panel (#1263): set, it glides there; back
+	 * A lot the map glides to bring into view with its panel beside it (#1263, #1359): set, it glides there; back
 	 * to null, it glides back to where it was. `isPhoneOnly` glides only on a phone, where the
 	 * panel's sheet covers the lower map: a pen's panel brings its pen to the top middle.
 	 */
