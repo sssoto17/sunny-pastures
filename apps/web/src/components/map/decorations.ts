@@ -389,13 +389,23 @@ function placeProp(prop: Prop): Decoration {
 		key: `${path}@${String(prop.col)},${String(prop.row)}`,
 		path,
 		isFlat: false,
-		...findPoint(prop.col, prop.row),
+		...findStandingPlace(prop.col, prop.row),
 		scale: defaultArtScale * prop.size,
-		depth: Math.max(0, Math.floor(prop.col + prop.row)),
 		owner: prop.owner,
 		isPart: prop.isPart ?? false,
 		isFlipped: prop.isFlipped ?? false,
 	};
+}
+
+/**
+ * Where an upright picture standing at (`col`, `row`) is drawn: its bottom centre in px and its
+ * depth, as `placeProp` says. The pens' animals stand by the same rule (#1320).
+ */
+export function findStandingPlace(
+	col: number,
+	row: number,
+): { x: number; y: number; depth: number } {
+	return { ...findPoint(col, row), depth: Math.max(0, Math.floor(col + row)) };
 }
 
 /**
