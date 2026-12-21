@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { Profiler } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FarmState, OwnedPen } from "@sunny-pastures/sim";
+import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { useFarmHarness } from "@/client/store/tests/clock";
 import { newEnvelope } from "@/client/store/tests/fakeApi";
@@ -208,9 +208,14 @@ describe("dragging feed across the pen's animals (#1263)", () => {
 		await renderFarm({ barn: { chickenFeed: 4 } });
 		const pen = document.querySelector("[data-pen='0']")?.firstElementChild ?? null;
 
+		const ringing = () => document.querySelector("[data-feed-bubble] [class*=feed-ring]");
+		expect(ringing()).not.toBeNull();
+
 		const drag = press(screen.getByRole("button", { name: /^Feed the chickens/ }));
 		drag.move(pen);
 		expect(readFeedLeft().hungry).toBe(2);
+		// The bell rests while the feed is in hand (#1056).
+		expect(ringing()).toBeNull();
 		act(() => {
 			vi.advanceTimersByTime(449);
 		});
@@ -244,6 +249,42 @@ describe("dragging feed across the pen's animals (#1263)", () => {
 	});
 });
 
+describe("going to the feed mill from the pen (#1263)", () => {
+	const mill: OwnedFacility = {
+		tier: 1,
+		jobs: [],
+		lastRecipe: null,
+		addOns: { loop: false, collector: false },
+	};
+
+	it("opens the feed mill's panel from a hungry animal's thought, and the map glides there", async () => {
+		const user = await renderFarm({ facilities: [mill] });
+		const content = document.querySelector<HTMLElement>("[style*='--map-zoom']");
+		const from = content?.style.transform;
+
+		await user.click(screen.getByRole("button", { name: /^Chicken 2: hungry, no chicken feed/ }));
+
+		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
+		expect(content?.className).toContain("transition-transform");
+		await user.click(screen.getByRole("button", { name: "Close Feed mill" }));
+		act(() => {
+			vi.advanceTimersByTime(500);
+		});
+		expect(content?.style.transform).toBe(from);
+	});
+
+	it("opens it from the feed bubble too", async () => {
+		const user = await renderFarm({ facilities: [mill] });
+
+		await user.click(
+			screen.getByRole("button", { name: "No chicken feed left: go to the feed mill." }),
+		);
+
+		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
+		expect(readFeedSent()).toBe(0);
+	});
+});
+
 describe("the herd and the clock (#1263)", () => {
 	it("draws the herd again on no tick that leaves its pen as it was; a fed animal's time moves on", () => {
 		const pen: OwnedPen = {
@@ -263,7 +304,7 @@ describe("the herd and the clock (#1263)", () => {
 		};
 		renderWithStore(
 			<Profiler id="herd" onRender={() => (renders += 1)}>
-				<Herd index={0} stage={stage} />
+				<Herd index={0} stage={stage} onGoToMill={vi.fn()} />
 			</Profiler>,
 			store,
 		);

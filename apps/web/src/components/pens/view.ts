@@ -1,4 +1,10 @@
-import { currentContent, type Animal, type FarmState, type OwnedPen } from "@sunny-pastures/sim";
+import {
+	currentContent,
+	type Animal,
+	type FarmState,
+	type OwnedPen,
+	type Recipe,
+} from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import type { SpriteId } from "@/client/sprites";
@@ -132,8 +138,37 @@ export function placeFed(spots: readonly number[], pressed: number, fed: number)
 	return next;
 }
 
+/** The facility that makes pen `index`'s feed, by its index: where "go to the mill" goes. */
+export function findFeedMaker(index: number): number | null {
+	const rule = currentContent.pens[index];
+	return rule === undefined ? null : (findMaker(rule.feed)?.index ?? null);
+}
+
 const noCue: FeedCue = { state: "none" };
 
 function isHungry(animal: Animal): boolean {
 	return animal.status === "idle";
+}
+
+/** The facility and recipe that make `good`, with the recipe's crop and its amounts. */
+interface Maker {
+	readonly index: number;
+	readonly id: string;
+	readonly recipe: string;
+	readonly crop: string;
+	readonly need: number;
+	readonly amount: number;
+}
+
+function findMaker(good: string): Maker | null {
+	for (const [index, facility] of currentContent.facilities.entries()) {
+		for (const [recipe, rule] of Object.entries<Recipe>(facility.recipes)) {
+			const input = rule.inputs[0];
+			if (rule.output.good === good && input !== undefined) {
+				const { good: crop, amount: need } = input;
+				return { index, id: facility.id, recipe, crop, need, amount: rule.output.amount };
+			}
+		}
+	}
+	return null;
 }

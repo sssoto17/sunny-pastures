@@ -35,6 +35,8 @@ export interface HerdStage {
 export interface HerdProps {
 	readonly index: number;
 	readonly stage: HerdStage;
+	/** Short of feed, a tap on the bubble or a thought goes to the feed mill (#1056). */
+	readonly onGoToMill: () => void;
 }
 
 /**
@@ -44,7 +46,7 @@ export interface HerdProps {
  * feed, the thoughts and the bubble show the feed mill. Pattern: a container over the store; the
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage.
  */
-export function Herd({ index, stage }: HerdProps) {
+export function Herd({ index, stage, onGoToMill }: HerdProps) {
 	// Its pen's slice and its cue, memoised, never the clock: a tick that changes neither draws
 	// nothing again, and each fed animal's time left is its own clock leaf. A feed reads the farm
 	// as it is at the press, without a subscription.
@@ -62,7 +64,7 @@ export function Herd({ index, stage }: HerdProps) {
 	);
 	if (pen === null) return null;
 
-	const rule = currentContent.pens[index];
+	const { id, feed } = currentContent.pens[index] ?? { id: "", feed: "" };
 	const feedOne = (from: Element | null, slot: number | null) => {
 		// A drag that ends on what it started from is no tap as well.
 		if (feeding.isDragEnd()) return;
@@ -88,6 +90,7 @@ export function Herd({ index, stage }: HerdProps) {
 					stage={stage}
 					cue={cue}
 					landed={feeding.landed[look.slot] ?? 0}
+					onGoToMill={onGoToMill}
 					onFeed={(element) => {
 						feedOne(element, look.slot);
 					}}
@@ -109,19 +112,23 @@ export function Herd({ index, stage }: HerdProps) {
 				>
 					<ThoughtBubble
 						size="md"
-						picture={<GoodPicture id={rule?.feed ?? ""} />}
+						picture={<GoodPicture id={feed} />}
 						{...(cue.state === "feed"
 							? {
 									count: cue.inBarn,
-									motion: "ring",
+									// The bell rests while the feed is carried: it is in hand (#1056).
+									motion: feeding.isCarrying ? "rest" : "ring",
 									press: {
-										label: phraseFeedCue(rule?.id ?? "", cue.inBarn),
+										label: phraseFeedCue(id, cue.inBarn),
 										onPress: () => {
 											feedOne(box.current?.querySelector("[data-feed-bubble]") ?? null, null);
 										},
 									},
 								}
-							: { source: <Sprite id="feedMill" alt="" /> })}
+							: {
+									source: <Sprite id="feedMill" alt="" />,
+									press: { label: phraseFeedCue(id, null), onPress: onGoToMill },
+								})}
 					/>
 				</Placed>
 			)}
@@ -138,6 +145,7 @@ interface HerdAnimalProps {
 	readonly cue: FeedCue;
 	readonly landed: number;
 	readonly onFeed: (element: Element | null) => void;
+	readonly onGoToMill: () => void;
 	readonly onDragStart: (event: PointerEvent<HTMLElement>, first: DragTarget) => void;
 }
 
@@ -146,7 +154,7 @@ interface HerdAnimalProps {
  * name says its time left.
  */
 function HerdAnimal(props: HerdAnimalProps) {
-	const { index, look, spot, stage, cue, landed, onFeed, onDragStart } = props;
+	const { index, look, spot, stage, cue, landed, onFeed, onGoToMill, onDragStart } = props;
 	const box = useRef<HTMLDivElement>(null);
 	const label = useFarm((s) => labelAnimal(look, index, s.now));
 	const place = stage.animals[spot] ?? stage.animals.at(-1);
@@ -180,6 +188,7 @@ function HerdAnimal(props: HerdAnimalProps) {
 				}
 				motionKey={landed}
 				{...(canFeed ? { onPress: press } : {})}
+				{...(isThinking && cue.state === "short" ? { onPress: onGoToMill } : {})}
 			/>
 		</Placed>
 	);
