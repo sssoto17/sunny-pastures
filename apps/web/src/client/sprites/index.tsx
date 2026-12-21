@@ -127,6 +127,16 @@ export function spriteUrl(id: SpriteId): string {
 }
 
 /**
+ * Every sprite's art URL, from the manifest, once each: what the game can switch to, which the
+ * background preload fetches (#1295). Empty while the art is unset.
+ */
+export function listSpriteUrls(): string[] {
+	if (!isArtSet()) return [];
+
+	return Object.keys(spriteManifest).filter(isSpriteId).map(spriteUrl);
+}
+
+/**
  * Where `path`, a file in the art bucket with its extension (`props/tree_3.webp`), is served from:
  * `NEXT_PUBLIC_ART_BASE_URL/<path>`; null while the art is unset. For pictures with no placeholder,
  * the map's decorations (#1179), which draw nothing without the art.

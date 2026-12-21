@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { decodePicture } from "../index";
+import { decodePicture, preloadSprites } from "../index";
 import { stubDecode, type DecodeStub } from "./decode";
 
 let decode: DecodeStub;
@@ -29,5 +29,42 @@ describe("decodePicture", () => {
 		decode.settle(url, false);
 
 		await expect(decoded).resolves.toBe(false);
+	});
+});
+
+describe("preloadSprites", () => {
+	const drawn = "https://art.example.test/plot-empty.webp";
+	const rest = ["https://art.example.test/wheat-1.webp", "https://art.example.test/egg.webp"];
+
+	it("fetches each sprite the page doesn't draw yet, once, at low priority, in idle time", async () => {
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+			document.body.replaceChildren();
+		});
+		const image = document.createElement("img");
+		image.src = drawn;
+		document.body.append(image);
+
+		preloadSprites([drawn, ...rest, ...rest]);
+		expect(decode.requested).toEqual([]);
+
+		await vi.runAllTimersAsync();
+		expect(decode.requested.map((each) => [each.src, each.fetchPriority])).toEqual(
+			rest.map((url) => [url, "low"]),
+		);
+	});
+
+	it("fetches nothing once cancelled, as the farm leaves the screen", async () => {
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+
+		const cancel = preloadSprites(rest);
+		cancel();
+
+		await vi.runAllTimersAsync();
+		expect(decode.requested).toEqual([]);
 	});
 });

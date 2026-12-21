@@ -26,3 +26,31 @@ export async function decodePicture(
 		return false;
 	}
 }
+
+/**
+ * Fetches and decodes each of `urls` at low priority once the browser is idle, after the first
+ * paint, skipping any the page already draws and any listed twice, so no sprite is requested twice
+ * in a load (#1295, #1256). Returns a cancel for what hasn't started yet.
+ */
+export function preloadSprites(urls: readonly string[]): () => void {
+	return whenIdle(() => {
+		const drawn = new Set(Array.from(document.images, (image) => image.src));
+		const wanted = new Set(urls.map((url) => new URL(url, document.baseURI).href));
+		for (const url of wanted) if (!drawn.has(url)) void decodePicture(url, "low");
+	});
+}
+
+/** Runs `run` in the browser's idle time, or after a turn where it has none (Safari). */
+function whenIdle(run: () => void): () => void {
+	if (typeof window.requestIdleCallback === "function") {
+		const handle = window.requestIdleCallback(run);
+		return () => {
+			window.cancelIdleCallback(handle);
+		};
+	}
+
+	const handle = window.setTimeout(run, 0);
+	return () => {
+		window.clearTimeout(handle);
+	};
+}
