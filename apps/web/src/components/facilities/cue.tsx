@@ -4,10 +4,9 @@ import { createPortal } from "react-dom";
 
 import type { Refusal } from "@sunny-pastures/sim";
 
+import { LotFloat } from "@/components/lotFloat";
 import { GoodPicture, RisingWords } from "@/components/ui";
 import { capitalise, nameGood, phraseRefusal, shortenRefusal } from "@/components/words";
-
-import { LotFloat } from "./float";
 
 /** What the panel's last press did, shown by the building: a recipe queued, or why it wasn't. */
 type Cue =
