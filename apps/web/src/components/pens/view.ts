@@ -27,7 +27,7 @@ import {
 export type FeedCue =
 	/** An animal is hungry and the barn holds feed: a tap or a drag feeds. */
 	| { readonly state: "feed"; readonly inBarn: number }
-	/** An animal is hungry and the barn holds none: the feed mill shows, and a tap goes there. */
+	/** An animal is hungry and the barn holds none: a tap opens the pen's panel (#1371). */
 	| { readonly state: "short" }
 	/** No animal is hungry, or the sim refuses the feed for another reason: no bubble. */
 	| { readonly state: "none" };
@@ -48,7 +48,7 @@ export function findFeedCue(farm: FarmState, index: number): FeedCue {
 export interface AnimalLook {
 	/** Its slot in the pen (MUST-10.6). */
 	readonly slot: number;
-	/** Hungry: pale, with its thought; a tap feeds it, or goes to the mill when short. */
+	/** Hungry: pale, with its thought; a tap feeds it, or opens the panel when short. */
 	readonly isHungry: boolean;
 	/** When a fed animal's product is ready; null while it is hungry. */
 	readonly readyAt: number | null;
@@ -205,7 +205,7 @@ export function countHungry(pen: OwnedPen): number {
 	return pen.animals.filter(isHungry).length;
 }
 
-/** The facility that makes pen `index`'s feed, by its index: where "go to the mill" goes. */
+/** The facility that makes pen `index`'s feed, by its index: where the panel's red and mill stop go. */
 export function findFeedMaker(index: number): number | null {
 	const rule = currentContent.pens[index];
 	return rule === undefined ? null : (findMaker(rule.feed)?.index ?? null);

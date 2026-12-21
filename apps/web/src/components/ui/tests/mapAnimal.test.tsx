@@ -68,9 +68,9 @@ describe("ThoughtBubble", () => {
 		expect(onPress).toHaveBeenCalledTimes(1);
 	});
 
-	it("fades its picture and shows the source on its corner when short", () => {
-		const { container } = render(<ThoughtBubble size="sm" picture="🌾" source="🏭" />);
+	it("fades its picture when short, with nothing on its corner", () => {
+		const { container } = render(<ThoughtBubble size="sm" picture="🌾" isShort />);
 		expect(container.querySelector(".opacity-45")?.textContent).toBe("🌾");
-		expect(container.textContent).toBe("🌾🏭");
+		expect(container.textContent).toBe("🌾");
 	});
 });

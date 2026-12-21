@@ -61,9 +61,10 @@ export interface HerdStage {
 export interface HerdProps {
 	readonly index: number;
 	readonly stage: HerdStage;
-	/** Short of feed, a tap on the bubble or a thought goes to the feed mill (#1056). */
-	readonly onGoToMill: () => void;
-	/** A press on an animal with nothing to feed opens the pen's panel, as a press on the pen does. */
+	/**
+	 * Opens the pen's panel, as a press on the pen does: a press on a fed animal, or, short of feed,
+	 * on a hungry one or the bubble (#1371).
+	 */
 	readonly onOpen: () => void;
 	/** Called as a drag starts carrying the feed, and as it ends. */
 	readonly onDragChange: (isDragging: boolean) => void;
@@ -73,11 +74,12 @@ export interface HerdProps {
  * The pen's animals on the map and the feed bubble over its trough (#1263, decided in #1056). A
  * hungry animal is pale and thinks of its feed; a tap on it or on the bubble feeds one through
  * `useFeeding`, and the feed flies to the animal, which squashes and colours as it lands. Short of
- * feed, the thoughts and the bubble show the feed mill. Pattern: a container over the store; the
+ * feed, their feed fades and a tap opens the pen's panel, which says where it comes from (#1371;
+ * nothing on the map shows the feed mill). Pattern: a container over the store; the
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage. Each animal plays
  * its sheets from the art (`SheetSprite`, #1320), and the herd stacks them by their feet.
  */
-export function Herd({ index, stage, onGoToMill, onOpen, onDragChange }: HerdProps) {
+export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 	// Its pen's slice and its cue, memoised, never the clock: a tick that changes neither draws
 	// nothing again, and each fed animal's time left is its own clock leaf. A feed reads the farm
 	// as it is at the press, without a subscription.
@@ -99,9 +101,9 @@ export function Herd({ index, stage, onGoToMill, onOpen, onDragChange }: HerdPro
 	);
 	if (pen === null) return null;
 
-	// A drag that ends on the animal it started from is no press: it opens and goes nowhere.
-	const unlessDragged = (then: () => void) => () => {
-		if (!feeding.isDragEnd()) then();
+	// A drag that ends on the animal or bubble it started from is no press: it opens nothing.
+	const openPanel = () => {
+		if (!feeding.isDragEnd()) onOpen();
 	};
 	const feedOne = (from: Element | null, slot: number | null) => {
 		// A drag that ends on what it started from is no tap as well.
@@ -130,8 +132,7 @@ export function Herd({ index, stage, onGoToMill, onOpen, onDragChange }: HerdPro
 						stage={stage}
 						cue={cue}
 						landed={feeding.landed[look.slot] ?? 0}
-						onGoToMill={unlessDragged(onGoToMill)}
-						onOpen={unlessDragged(onOpen)}
+						onOpen={openPanel}
 						onFeed={(element) => {
 							feedOne(element, look.slot);
 						}}
@@ -153,7 +154,7 @@ export function Herd({ index, stage, onGoToMill, onOpen, onDragChange }: HerdPro
 				onFeed={() => {
 					feedOne(box.current?.querySelector("[data-feed-bubble]") ?? null, null);
 				}}
-				onGoToMill={onGoToMill}
+				onOpen={openPanel}
 				onDragStart={(event) => {
 					dragFrom(event, null);
 				}}
@@ -169,11 +170,11 @@ interface FeedBubbleProps {
 	readonly trough: StagePoint;
 	readonly isCarrying: boolean;
 	readonly onFeed: () => void;
-	readonly onGoToMill: () => void;
+	readonly onOpen: () => void;
 	readonly onDragStart: (event: PointerEvent<HTMLElement>) => void;
 }
 
-/** The feed bubble over the trough: a tap feeds, a drag carries; short of feed it goes to the mill. */
+/** The feed bubble over the trough: a tap feeds, a drag carries; short of feed a tap opens the panel. */
 function FeedBubble({ index, cue, trough, isCarrying, ...on }: FeedBubbleProps) {
 	if (cue.state === "none") return null;
 
@@ -196,8 +197,8 @@ function FeedBubble({ index, cue, trough, isCarrying, ...on }: FeedBubbleProps) 
 							press: { label: phraseFeedCue(rule?.id ?? "", cue.inBarn), onPress: on.onFeed },
 						}
 					: {
-							source: <Sprite id="feedMill" alt="" />,
-							press: { label: phraseFeedCue(rule?.id ?? "", null), onPress: on.onGoToMill },
+							isShort: true,
+							press: { label: phraseFeedCue(rule?.id ?? "", null), onPress: on.onOpen },
 						})}
 			/>
 		</Placed>
@@ -212,18 +213,17 @@ interface HerdAnimalProps {
 	readonly cue: FeedCue;
 	readonly landed: number;
 	readonly onFeed: (element: Element | null) => void;
-	readonly onGoToMill: () => void;
 	readonly onOpen: () => void;
 	readonly onDragStart: (event: PointerEvent<HTMLElement>, first: DragTarget) => void;
 }
 
 /**
  * One animal on its spot: a tap feeds it while the barn holds feed, and a drag starts from it;
- * short of feed a tap goes to the mill, and on a fed animal it opens the pen's panel. A clock
- * leaf, since a fed one's name says its time left.
+ * short of feed, or on a fed animal, a tap opens the pen's panel. A clock leaf, since a fed one's
+ * name says its time left.
  */
 function HerdAnimal(props: HerdAnimalProps) {
-	const { index, look, spot, stage, cue, landed, onFeed, onGoToMill, onOpen, onDragStart } = props;
+	const { index, look, spot, stage, cue, landed, onFeed, onOpen, onDragStart } = props;
 	const box = useRef<HTMLDivElement>(null);
 	const label = useFarm((s) => labelAnimal(look, index, s.now));
 	const place = stage.animals[spot] ?? stage.animals.at(-1);
@@ -234,8 +234,6 @@ function HerdAnimal(props: HerdAnimalProps) {
 	const feed = () => {
 		onFeed(box.current);
 	};
-	const thought = canFeed ? feed : onGoToMill;
-	const press = isThinking ? thought : onOpen;
 	const drag = (event: PointerEvent<HTMLElement>) => {
 		const at = readMiddle(box.current) ?? origin;
 		onDragStart(event, { slot: look.slot, spot: String(spot), at });
@@ -256,7 +254,7 @@ function HerdAnimal(props: HerdAnimalProps) {
 					isThinking && <Thought index={index} slot={look.slot} isShort={cue.state === "short"} />
 				}
 				motionKey={landed}
-				onPress={press}
+				onPress={canFeed ? feed : onOpen}
 			/>
 		</Placed>
 	);
@@ -268,13 +266,13 @@ interface ThoughtProps {
 	readonly isShort: boolean;
 }
 
-/** A hungry animal's thought: its feed, faded with the feed mill on its corner when short. */
+/** A hungry animal's thought: its feed, faded when short. */
 function Thought({ index, slot, isShort }: ThoughtProps) {
 	return (
 		<ThoughtBubble
 			size="sm"
 			picture={<GoodPicture id={currentContent.pens[index]?.feed ?? ""} size="xs" />}
-			{...(isShort ? { source: <Sprite id="feedMill" alt="" /> } : {})}
+			isShort={isShort}
 			motion="bob"
 			offset={slot}
 		/>

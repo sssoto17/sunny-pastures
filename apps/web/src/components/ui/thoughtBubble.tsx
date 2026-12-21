@@ -9,8 +9,8 @@ export interface ThoughtBubbleProps {
 	readonly size: "sm" | "md";
 	/** What it thinks of: a sprite, 24 px (`sm`) or 36 px (`md`) across. */
 	readonly picture: ReactNode;
-	/** Where the missing good comes from, small on its corner; the picture fades with it. */
-	readonly source?: ReactNode;
+	/** Short of the good: its picture fades (#1371). @default false */
+	readonly isShort?: boolean;
 	/** A count on its top right corner: how many the barn holds. */
 	readonly count?: number;
 	/** `bob` drifts 3 px every 3 s; `ring` swings its picture like a bell every 4 s. @default "rest" */
@@ -24,26 +24,25 @@ export interface ThoughtBubbleProps {
 /**
  * A thought over the map (#1263, decided in #1056): a linen bubble with a small tail, raised,
  * thinking of a picture, the same size on screen at every zoom (it scales by `1 / --map-zoom`).
- * Short of the good, the picture fades and its source shows on the corner. The feed bubble rings
- * like a bell: every 4 s, 1 s after it shows, its picture lifts, tilts and swings from its top.
+ * Short of the good, the picture fades. The feed bubble rings like a bell: every 4 s, 1 s after it
+ * shows, its picture lifts, tilts and swings from its top.
  * Both loops are the map's motion, so they run under reduced motion too (DESIGN.md, The Still Stall
  * Rule; the bell by the admin's decision in #1056). Pattern: a presentational atom.
  */
 export function ThoughtBubble({
 	size,
 	picture,
-	source = null,
+	isShort = false,
 	count,
 	motion = "rest",
 	offset = 0,
 	press,
 }: ThoughtBubbleProps) {
-	const styles = thoughtBubble({ size, motion, isShort: source !== null });
+	const styles = thoughtBubble({ size, motion, isShort });
 	const style: CSSProperties = { animationDelay: `${String(-offset)}s` };
 	const content = (
 		<>
 			<span className={styles.picture()}>{picture}</span>
-			{source !== null && <span className={styles.source()}>{source}</span>}
 			{count !== undefined && <span className={styles.count()}>{count}</span>}
 		</>
 	);
@@ -70,17 +69,15 @@ const thoughtBubble = tv({
 			"after:absolute after:left-[30%] after:rounded-full after:bg-card",
 		].join(" "),
 		picture: "grid place-items-center *:size-full *:object-contain",
-		source: "absolute -right-2 -bottom-1.5 grid place-items-center *:size-full *:object-contain",
 		count:
 			"absolute -top-1 -right-1.5 min-w-5 rounded-full bg-card px-1 text-center text-xs leading-[1.125rem] font-bold text-ink tabular-nums shadow-flat",
 	},
 	variants: {
 		size: {
-			sm: { root: "size-8.5 after:-bottom-1.5 after:size-2", picture: "size-6", source: "size-5" },
+			sm: { root: "size-8.5 after:-bottom-1.5 after:size-2", picture: "size-6" },
 			md: {
 				root: `size-13 cursor-grab touch-none after:-bottom-2 after:size-3 ${focusRing}`,
 				picture: "size-9",
-				source: "size-6.5",
 			},
 		},
 		motion: {

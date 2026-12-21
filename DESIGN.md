@@ -657,9 +657,9 @@ the same size on screen at every zoom. Over a hungry animal's head it is 34 px w
 and drifts up 3 px every 3 s, each animal a second apart. Over a pen's trough it is the 52 px feed
 bubble, a button with the barn's count on its corner: every 4 s, from 1 s after it shows, the feed
 in it rings like a bell (it lifts 11% of its height tilting left, holds, swings from its top and
-settles in about 0.9 s) while the bubble stays still. Short of feed, the picture fades and greys and
-the feed mill shows small on its corner. Both loops run under reduced motion too: the bell is the
-one sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
+settles in about 0.9 s) while the bubble stays still. Short of feed, the picture fades and greys,
+with nothing on its corner (#1371). Both loops run under reduced motion too: the bell is the one
+sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
 
 ### Chain
 
@@ -828,15 +828,15 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   feeds one, which the feed flies to; a drag from either across the animals feeds each one it
   passes, and holding it over the pen feeds one at once and then one every 450 ms until every animal
   has eaten or the sim refuses. Running out mid-drag says the sim's reason once, rising at the
-  pointer. Short of feed, the bubble and the thoughts show the feed mill, and a tap goes there. The
-  pen's badge is its product on the way in a RingBadge, and a desktop hover grows the head of a
-  HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its parts, its
-  badge or a fed animal opens its panel in the facility panel's dock: the pen in small and its
-  product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of
-  feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel
-  as its Chain stop does, while the map glides the mill clear of the dock (400 ms, `ease-in-out`,
-  none under reduced motion). On a phone the pen's own panel glides the pen to the top middle, over
-  the sheet.
+  pointer. Short of feed, the bubble and the thoughts show only the feed, faded, and a tap on either
+  opens the pen's panel; nothing on the map shows the feed mill (#1371). The pen's badge is its
+  product on the way in a RingBadge, and a desktop hover grows the head of a HoverCard out of it,
+  with no queue: the animals are the queue. A press on the pen, its parts, its badge or a fed animal
+  opens its panel in the facility panel's dock: the pen in small and its product line, "Where
+  chicken feed comes from" as a Chain, the hint line and the upgrades; short of feed, "No chicken
+  feed left." and the one red, "Make chicken feed", which opens the mill's panel as its Chain stop
+  does, while the map glides the mill clear of the dock (400 ms, `ease-in-out`, none under reduced
+  motion). On a phone the pen's own panel glides the pen to the top middle, over the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

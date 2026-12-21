@@ -95,7 +95,6 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 					index={index}
 					stage={stage}
 					onOpen={handleOpen}
-					onGoToMill={handleGoTo}
 					// A drag closes the card: it would sit over the animals being fed (admin, 20 Dec).
 					onDragChange={(isDragging) => {
 						isFeeding.current = isDragging;
