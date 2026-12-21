@@ -48,7 +48,7 @@ export function LoopPill({ label, picture, needs, isStopped, onChange }: LoopPil
 					<Repeat size={13} />
 				</span>
 			</span>
-			<ul className="flex gap-3">
+			<ul className={styles.needs()}>
 				{needs.map((need) => (
 					<li key={need.id} aria-label={need.label} className={styles.need()}>
 						{need.picture}
@@ -78,7 +78,9 @@ const loopPill = tv({
 		mark: "absolute -top-1 -right-1 grid size-5.5 place-items-center rounded-full bg-accent text-on-accent shadow-flat",
 		// 32 px to the eye, with a 44 px target on a phone (#1144).
 		change: `relative ml-auto inline-flex h-8 cursor-pointer after:absolute after:-inset-y-1.5 after:inset-x-0 items-center gap-0.5 rounded-full border border-transparent bg-inset px-3 text-sm font-bold shadow-raised transition-[scale] duration-(--duration-fast) ease-out data-pressed:scale-97 forced-colors:border-[ButtonText] ${focusRing}`,
-		need: "inline-flex items-center gap-0.5 text-sm font-bold tabular-nums [&_img]:size-6",
+		// Whole needs wrap to a second row, never a count inside one (#1292, admin 21 Dec 2026).
+		needs: "flex flex-wrap gap-3",
+		need: "inline-flex shrink-0 items-center gap-0.5 text-sm font-bold whitespace-nowrap tabular-nums [&_img]:size-6",
 	},
 	variants: {
 		isRaised: {
