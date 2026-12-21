@@ -59,7 +59,7 @@ async function drag(target: HTMLElement, dx: number, pointerType: string) {
 const pieces = [
 	{ piece: "a building", name: /^Bakery/, opens: "Bakery" },
 	{ piece: "a pen", name: /^Chicken pen/, opens: "Chicken pen" },
-	{ piece: "a lot for sale", name: /^Dairy: for sale/, opens: "Dairy" },
+	{ piece: "a lot for sale", name: /^Dairy, for sale/, opens: "Dairy" },
 	{ piece: "the barn", name: /^Barn/, opens: "Storage" },
 	{ piece: "the order stall", name: /^Order stall/, opens: "Orders" },
 	{ piece: "an empty plot", name: /^Plot 1: empty/, opens: "Plant on plot 1" },

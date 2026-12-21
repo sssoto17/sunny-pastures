@@ -10,6 +10,8 @@ import {
 	nameFacilityOrPen,
 	nameGood,
 	nameLot,
+	nameLotForSale,
+	phraseLotOpens,
 	phraseMissing,
 	phraseMoreUnlocks,
 	phraseOrderWait,
@@ -69,6 +71,20 @@ describe("nameLot", () => {
 
 	it("numbers a facility or pen past the content's", () => {
 		expect(nameLot("pen", 9)).toBe("Pen 10");
+	});
+});
+
+describe("nameLotForSale", () => {
+	it("names a lot you can buy with its price, a locked one with the Level that opens it (#1288)", () => {
+		expect(nameLotForSale("Feed mill", 30, null)).toBe("Feed mill, for sale: 30 coins");
+		expect(nameLotForSale("Bakery", null, 3)).toBe("Bakery, for sale, opens at Level 3");
+		expect(nameLotForSale("Pen 10", null, null)).toBe("Pen 10, for sale");
+	});
+});
+
+describe("phraseLotOpens", () => {
+	it("says which Level opens a locked lot (#1288)", () => {
+		expect(phraseLotOpens("Bakery", 3)).toBe("Bakery opens at Level 3");
 	});
 });
 

@@ -2,7 +2,7 @@ import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
-import { nameGood, nameLot } from "@/components/words";
+import { nameGood, nameLot, nameLotForSale } from "@/components/words";
 
 import { findPlotSprite } from "./crops";
 import { findOffer } from "./sale";
@@ -190,6 +190,38 @@ export function lotDepth(lot: LotFootprint): number {
 	return lot.col + lot.row + 2 * (lot.footprint - 1);
 }
 
+/**
+ * The footprint's diamond, 1 px inside its `width` × `height` box for the stroke, as an SVG path
+ * with its corners rounded (#1240's Resolution): each corner is cut a fifth of the way along both
+ * of its edges, and the cuts are joined by a curve through the corner, at every zoom since it
+ * scales with the map.
+ */
+export function findOutlinePath(width: number, height: number): string {
+	const corners = [
+		[width / 2, 1],
+		[width - 1, height / 2],
+		[width / 2, height - 1],
+		[1, height / 2],
+	] as const;
+	const parts = corners.map((corner, i) => {
+		const before = cutToward(corner, corners[(i + 3) % 4] ?? corner);
+		const after = cutToward(corner, corners[(i + 1) % 4] ?? corner);
+		return `${i === 0 ? "M" : "L"}${before} Q${corner.join(" ")} ${after}`;
+	});
+	return `${parts.join(" ")} Z`;
+}
+
+/** The point a fifth of the way from `corner` to `toward`, as "x y", to a hundredth of a px. */
+function cutToward(corner: readonly [number, number], toward: readonly [number, number]): string {
+	const cut = 0.2;
+	return [0, 1]
+		.map((axis) => {
+			const from = corner[axis] ?? 0;
+			return String(Number((from + ((toward[axis] ?? 0) - from) * cut).toFixed(2)));
+		})
+		.join(" ");
+}
+
 /** The lots every farm starts with: the six plots, the barn and the order stall (#1039). */
 const startingKinds: ReadonlySet<LotKind> = new Set(["plot", "barn", "orderStall"]);
 
@@ -236,8 +268,13 @@ export interface LotLook {
 	readonly sprite: SpriteId | null;
 	/** True while nothing is bought on the lot yet. */
 	readonly isForSale: boolean;
-	/** The lot's price in coins while it is for sale and can be bought; else null. */
+	/**
+	 * The lot's price in coins while it is for sale and its Level is reached, so it shows its ghost
+	 * and its "Buy" tag (#1240's Resolution); else null.
+	 */
 	readonly price: number | null;
+	/** The Level that opens the lot while it is for sale and that Level isn't reached; else null. */
+	readonly opensAt: number | null;
 	/**
 	 * True on a plot whose crop is ready: its crop hops, and its name says a press harvests it. It
 	 * carries no label (#1178). A building's or pen's finished goods show in a token (#1054).
@@ -250,18 +287,18 @@ export interface LotLook {
  * name, the sprite and whether a plot is ripe. A ripe plot's cue is its picture and its hop (ADR-0010,
  * "attention cues"); finished jobs and waiting products are the goods token's (#1054, `goods.ts`).
  */
-function describeLot(lot: Lot, farm: FarmState, now: number): LotLook {
-	if (lot.kind === "plot") return describePlot(lot, farm, now);
+function describeLot(lot: Lot, farm: FarmState, now: number, level: number): LotLook {
+	if (lot.kind === "plot") return describePlot(lot, farm, now, level);
 
-	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9).
-	if (lot.kind === "barn" || lot.kind === "orderStall") {
-		return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, isRipe: false };
-	}
+	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9). A bought
+	// building's finished goods wait in a token over it, not in its name (#1054).
+	const isBuilt = lot.kind === "barn" || lot.kind === "orderStall" || isOwned(lot, farm);
+	return isBuilt ? standing(lot.label, lot.sprite) : forSale(lot, level);
+}
 
-	if (!isOwned(lot, farm)) return forSale(lot);
-
-	// Its finished goods wait in a token over it, not in its name (#1054).
-	return { name: lot.label, sprite: lot.sprite, isForSale: false, price: null, isRipe: false };
+/** A lot with its building on it. */
+function standing(name: string, sprite: SpriteId | null): LotLook {
+	return { name, sprite, isForSale: false, price: null, opensAt: null, isRipe: false };
 }
 
 /** Whether the pen or facility on `lot` is bought in `farm`: its owned list's entry is set. */
@@ -275,26 +312,30 @@ export function isOwned(lot: Lot, farm: FarmState): boolean {
  * shows changes, never for a tick that changes nothing it shows (#1002, decision 3). Before the
  * farm loads, a lot shows its label alone.
  */
-export function selectLotLook(lot: Lot): (store: FarmStore) => LotLook {
+export function selectLotLook(lot: Lot, level: number): (store: FarmStore) => LotLook {
 	return ({ predicted, now }) =>
-		predicted === null
-			? { name: lot.label, sprite: null, isForSale: false, price: null, isRipe: false }
-			: describeLot(lot, predicted, now);
+		predicted === null ? standing(lot.label, null) : describeLot(lot, predicted, now, level);
 }
 
-/** A lot for sale is named with its price, which its badge shows beside a coin (#950, decision 8). */
-function forSale(lot: Lot): LotLook {
-	const price = findOffer(lot)?.price ?? null;
-	const name = `${lot.label}: for sale${price === null ? "" : `, ${String(price)} coins`}`;
-	return { name, sprite: null, isForSale: true, price, isRipe: false };
+/**
+ * A lot for sale at the farm's `level` (#1240's Resolution): one whose Level is reached is named
+ * with its price, which its tag shows; a locked one with the Level that opens it, and no price.
+ */
+function forSale(lot: Lot, level: number): LotLook {
+	const offer = findOffer(lot);
+	const isLocked = offer !== null && level < offer.level;
+	const price = offer === null || isLocked ? null : offer.price;
+	const opensAt = isLocked ? offer.level : null;
+	const name = nameLotForSale(lot.label, price, opensAt);
+	return { name, sprite: null, isForSale: true, price, opensAt, isRipe: false };
 }
 
-function describePlot(lot: Lot, farm: FarmState, now: number): LotLook {
+function describePlot(lot: Lot, farm: FarmState, now: number, level: number): LotLook {
 	const plot = farm.plots[lot.index];
-	if (plot === undefined) return forSale(lot);
+	if (plot === undefined) return forSale(lot, level);
 
 	const sprite = findPlotSprite(plot, now, currentContent);
-	const look = { sprite, isForSale: false, price: null };
+	const look = { sprite, isForSale: false, price: null, opensAt: null };
 	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, isRipe: false };
 
 	const crop = nameGood(plot.crop, 2);

@@ -31,8 +31,9 @@ interface Hittable {
 	readonly isDiamond: boolean;
 }
 
+/** At Level 4, every lot for sale can be bought, so each has its tag and opens its offer (#1288). */
 function renderMap(onOpen = vi.fn()) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
+	renderWithStore(<FarmMap level={4} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	const map = screen.getByRole("group", { name: "Farm map" });
 	return { map, onOpen };
 }

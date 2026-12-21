@@ -53,6 +53,24 @@ export function nameLot(kind: "plot" | "facility" | "pen", index: number): strin
 	return id === undefined ? `${capitalise(kind)} ${String(index + 1)}` : nameFacilityOrPen(id);
 }
 
+/**
+ * A lot for sale's accessible name (#1288): with its price while its Level is reached ("Feed mill,
+ * for sale: 30 coins"), else with the Level that opens it ("Bakery, for sale, opens at Level 3").
+ */
+export function nameLotForSale(lot: string, price: number | null, opensAt: number | null): string {
+	if (price !== null) {
+		return `${lot}, for sale: ${formatCount(price)} ${price === 1 ? "coin" : "coins"}`;
+	}
+	if (opensAt !== null) return `${lot}, for sale, opens at Level ${String(opensAt)}`;
+
+	return `${lot}, for sale`;
+}
+
+/** What a tap on a locked lot says (#1240's Resolution): "Bakery opens at Level 3". */
+export function phraseLotOpens(lot: string, level: number): string {
+	return `${lot} opens at Level ${String(level)}`;
+}
+
 /** What pen `pen` (its content id) calls `count` of its animals; an unknown pen's are "animals". */
 export function nameAnimal(pen: string, count: number): string {
 	const names: Readonly<Record<string, { readonly one: string; readonly other: string }>> =
