@@ -572,11 +572,42 @@ describe("ProfileButton", () => {
 
 	it("shows the initial, the badge, the name and the value, hidden from assistive tech", () => {
 		const button = renderPanel();
+		const panel = button.closest<HTMLElement>("[data-player-panel]");
+		if (panel === null) throw new Error("The panel isn't drawn.");
 
 		for (const text of ["R", "3", "Robin", "18 / 30 XP"]) {
-			expect(within(button).getByText(text).closest("[aria-hidden]")).not.toBeNull();
+			expect(within(panel).getByText(text).closest("[aria-hidden]")).not.toBeNull();
 		}
-		expect(button.textContent).toBe("R3Robin18 / 30 XP");
+		expect(panel.textContent).toBe("R3Robin18 / 30 XP");
+		expect(button.textContent).toBe("Robin18 / 30 XP");
+	});
+
+	it("makes the avatar a second button, named apart, that opens its own thing (#1249)", async () => {
+		const onPress = vi.fn();
+		const onAvatarPress = vi.fn();
+		render(
+			<ProfileButton
+				label="Robin, Level 3, 12 XP to Level 4"
+				initial="R"
+				badge="3"
+				title="Robin"
+				value="18 / 30 XP"
+				progress={0.6}
+				onPress={onPress}
+				avatar={{ label: "Your account", onPress: onAvatarPress }}
+			/>,
+		);
+
+		const avatar = screen.getByRole("button", { name: "Your account" });
+		expect(avatar.textContent).toBe("R3");
+		await userEvent.click(avatar);
+		expect(onAvatarPress).toHaveBeenCalledTimes(1);
+		expect(onPress).not.toHaveBeenCalled();
+
+		await userEvent.click(screen.getByRole("button", { name: "Robin, Level 3, 12 XP to Level 4" }));
+		expect(onPress).toHaveBeenCalledTimes(1);
+		expect(onAvatarPress).toHaveBeenCalledTimes(1);
+		expect(screen.getAllByRole("button")).toHaveLength(2);
 	});
 
 	it("fills its bar to the progress, and never past either end", () => {
@@ -686,6 +717,28 @@ describe("LoopPill", () => {
 		const pill = screen.getByRole("group", { name: "Bread, looped" }).className;
 		expect(pill).toContain("bg-inset");
 		expect(pill).not.toContain("shadow-raised");
+	});
+
+	it("keeps each of three counts on one line and wraps whole needs, evenly spaced (#1292)", () => {
+		const three = ["flour", "egg", "butter"].map((id) => ({
+			id,
+			label: `${id}: 2 of 3`,
+			picture: null,
+			have: 2,
+			amount: 3,
+		}));
+		render(<LoopPill label="Cake, looped" picture={null} needs={three} isStopped={false} />);
+
+		const items = screen.getAllByRole("listitem");
+		expect(items).toHaveLength(3);
+		for (const item of items) {
+			expect(item.className).toContain("whitespace-nowrap");
+			expect(item.className).toContain("shrink-0");
+		}
+		const list = screen.getByRole("list").className.split(" ");
+		expect(list).toContain("flex-wrap");
+		expect(list).toContain("gap-3");
+		expect(list.filter((name) => /^gap-[xy]-/.test(name))).toEqual([]);
 	});
 });
 
