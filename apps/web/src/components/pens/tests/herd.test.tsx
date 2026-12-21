@@ -1,11 +1,15 @@
 import { act, fireEvent, screen } from "@testing-library/react";
+import { Profiler } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedPen } from "@sunny-pastures/sim";
 
 import { useFarmHarness } from "@/client/store/tests/clock";
+import { newEnvelope } from "@/client/store/tests/fakeApi";
+import { createHeldStore, renderWithStore, setFarmFields } from "@/client/store/tests/held";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
+import { Herd } from "../herd";
 
 const start = 1_000_000;
 
@@ -237,5 +241,40 @@ describe("dragging feed across the pen's animals (#1263)", () => {
 
 		expect(readFeedLeft()).toEqual({ inBarn: 0, hungry: 2 });
 		expect(screen.getAllByText("Needs 1 chicken feed from the feed mill.")).toHaveLength(2);
+	});
+});
+
+describe("the herd and the clock (#1263)", () => {
+	it("draws the herd again on no tick that leaves its pen as it was; a fed animal's time moves on", () => {
+		const pen: OwnedPen = {
+			trough: 0,
+			animals: [{ status: "producing", readyAt: start + 90_000 }, { status: "idle" }],
+			products: 0,
+		};
+		const store = createHeldStore({ ...newEnvelope(start).state, pens: [pen] });
+		let renders = 0;
+		const stage = {
+			animals: [
+				{ x: 0, y: 0 },
+				{ x: 40, y: 0 },
+			],
+			animalSize: 32,
+			trough: { x: 0, y: 0 },
+		};
+		renderWithStore(
+			<Profiler id="herd" onRender={() => (renders += 1)}>
+				<Herd index={0} stage={stage} />
+			</Profiler>,
+			store,
+		);
+		const drawn = renders;
+
+		setFarmFields(store, { now: start + 30_000 });
+
+		expect(screen.getByRole("button", { name: "Chicken 1: laying, 1 min left" })).toBeTruthy();
+		// Only the fed animal's name changed: the Profiler hears its leaf, never the herd's own draw.
+		expect(renders - drawn).toBe(1);
+		setFarmFields(store, { now: start + 30_500 });
+		expect(renders - drawn).toBe(1);
 	});
 });
