@@ -1,6 +1,6 @@
 import { useMemo, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 
-import { currentContent } from "@sunny-pastures/sim";
+import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
 import { selectPen } from "@/client/store";
@@ -48,7 +48,7 @@ export function Herd({ index, stage }: HerdProps) {
 	// Its pen's slice and its cue, memoised, never the clock: a tick that changes neither draws
 	// nothing again, and each fed animal's time left is its own clock leaf. A feed reads the farm
 	// as it is at the press, without a subscription.
-	const store = useProvidedFarm();
+	const withFarm = useWithFarm();
 	const pen = useFarm(useMemo(() => selectPen(index), [index]));
 	const findCue = useMemo(() => selectFeedCue(index), [index]);
 	const cue = useFarm((s) => findCue(s.predicted));
@@ -63,18 +63,19 @@ export function Herd({ index, stage }: HerdProps) {
 	if (pen === null) return null;
 
 	const rule = currentContent.pens[index];
-	const readFarm = () => store?.getState().predicted ?? null;
 	const feedOne = (from: Element | null, slot: number | null) => {
-		const farm = readFarm();
 		// A drag that ends on what it started from is no tap as well.
-		if (feeding.isDragEnd() || farm === null) return;
+		if (feeding.isDragEnd()) return;
 
 		const at = readMiddle(from) ?? origin;
-		feeding.feed(farm, at, slot === null ? null : { slot, at });
+		withFarm((farm) => {
+			feeding.feed(farm, at, slot === null ? null : { slot, at });
+		});
 	};
 	const dragFrom = (event: PointerEvent<HTMLElement>, first: DragTarget | null) => {
-		const farm = readFarm();
-		if (farm !== null) feeding.startDrag(event, farm, first);
+		withFarm((farm) => {
+			feeding.startDrag(event, farm, first);
+		});
 	};
 	return (
 		<div ref={box} className="pointer-events-none absolute inset-0">
@@ -239,6 +240,18 @@ function Placed(props: PlacedProps) {
 }
 
 const origin: ScreenPoint = { x: 0, y: 0 };
+
+/**
+ * Runs `then` on the predicted farm as it is now, once it has loaded: for a press, which needs the
+ * farm, without a subscription that draws the herd again on every tick.
+ */
+function useWithFarm(): (then: (farm: FarmState) => void) => void {
+	const store = useProvidedFarm();
+	return (then) => {
+		const farm = store?.getState().predicted ?? null;
+		if (farm !== null) then(farm);
+	};
+}
 
 /** An element's middle on the screen; null without one. */
 function readMiddle(element: Element | null): ScreenPoint | null {
