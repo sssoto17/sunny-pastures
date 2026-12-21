@@ -59,13 +59,19 @@ async function drag(target: HTMLElement, dx: number, pointerType: string) {
 }
 
 const pieces = [
-	{ piece: "a building", name: /^Bakery/, opens: "Bakery" },
-	{ piece: "a pen", name: /^Chicken pen/, opens: "Chicken pen" },
-	{ piece: "a lot for sale", name: /^Dairy, for sale/, opens: "Dairy" },
-	{ piece: "the barn", name: /^Barn/, opens: "Storage" },
-	{ piece: "the order stall", name: /^Order stall/, opens: "Orders" },
-	{ piece: "an empty plot", name: /^Plot 1: empty/, opens: "Plant on plot 1" },
-	{ piece: "a growing plot", name: /^Plot 2: wheat, growing/, opens: "Wheat on plot 2" },
+	{ piece: "a building", name: /^Bakery/, opens: "Bakery", isPanned: false },
+	{ piece: "a pen", name: /^Chicken pen/, opens: "Chicken pen", isPanned: false },
+	// A lot's offer pans the lot up, so the offer has room under it (#1288).
+	{ piece: "a lot for sale", name: /^Dairy, for sale/, opens: "Dairy", isPanned: true },
+	{ piece: "the barn", name: /^Barn/, opens: "Storage", isPanned: false },
+	{ piece: "the order stall", name: /^Order stall/, opens: "Orders", isPanned: false },
+	{ piece: "an empty plot", name: /^Plot 1: empty/, opens: "Plant on plot 1", isPanned: false },
+	{
+		piece: "a growing plot",
+		name: /^Plot 2: wheat, growing/,
+		opens: "Wheat on plot 2",
+		isPanned: false,
+	},
 ];
 
 // Under the map's 4 px a press is the piece's tap; past it, a drag that pans, as from the grass.
@@ -96,16 +102,19 @@ describe("a press on a piece of the map (#1206)", () => {
 			expect(screen.queryByRole("dialog")).toBeNull();
 		});
 
-		it.each(pieces)("opens $opens on a press that moves under 4 px", async ({ name, opens }) => {
-			await renderLoadedFarm(harness, start, changes);
-			const content = findContent();
-			const before = content.style.transform;
+		it.each(pieces)(
+			"opens $opens on a press that moves under 4 px",
+			async ({ name, opens, isPanned }) => {
+				await renderLoadedFarm(harness, start, changes);
+				const content = findContent();
+				const before = content.style.transform;
 
-			await drag(getLotTile(name), 3, pointerType);
+				await drag(getLotTile(name), 3, pointerType);
 
-			expect(content.style.transform).toBe(before);
-			expect(screen.getByRole("dialog", { name: opens })).toBeTruthy();
-		});
+				expect(content.style.transform !== before).toBe(isPanned);
+				expect(screen.getByRole("dialog", { name: opens })).toBeTruthy();
+			},
+		);
 	});
 
 	it("drops the pressed look as the drag starts, and opens nothing on the piece it ends on", async () => {
