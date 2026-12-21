@@ -63,7 +63,7 @@ const pieces = [
 	{ piece: "the barn", name: /^Barn/, opens: "Storage" },
 	{ piece: "the order stall", name: /^Order stall/, opens: "Orders" },
 	{ piece: "an empty plot", name: /^Plot 1: empty/, opens: "Plant on plot 1" },
-	{ piece: "a growing plot", name: /^Plot 2: wheat, growing/, opens: "Plot 2" },
+	{ piece: "a growing plot", name: /^Plot 2: wheat, growing/, opens: "Wheat on plot 2" },
 ];
 
 // Under the map's 4 px a press is the piece's tap; past it, a drag that pans, as from the grass.

@@ -1,10 +1,11 @@
 import { Clock } from "lucide-react";
+import type { ReactElement } from "react";
 
 import { currentContent } from "@sunny-pastures/sim";
 
 import { selectPlot } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { Badge, GoodPicture, Meter } from "@/components/ui";
+import { Badge, GoodPicture, Meter, Popover } from "@/components/ui";
 import { formatTimeLeft } from "@/components/words";
 
 import { nameCrop } from "./view";
@@ -27,11 +28,38 @@ function useTimeLeft(index: number): { crop: string; left: number; total: number
 	return { crop: plot.crop, left: Math.max(0, plot.readyAt - now), total };
 }
 
+interface GrowingPopoverProps extends GrowingProps {
+	/** The lot's label ("Plot 1"). */
+	readonly label: string;
+	/** The lot's `SpriteButton`, which opens it. */
+	readonly trigger: ReactElement;
+}
+
 /**
- * A growing plot's popover (#1091): the crop's picture and name, and a Meter that fills as it
+ * A growing plot's popover: only its status, with no heading and no ×, as the crop strip (#1139),
+ * since the plot just tapped needs no name on screen; it closes on a press outside it or Escape. Its
+ * accessible name says what it shows, "Wheat on plot 1" (#1290, admin 20 Dec 2026).
+ */
+export function GrowingPopover({ index, label, trigger }: GrowingPopoverProps) {
+	const plot = useFarm(selectPlot(index));
+	const crop = plot?.status === "growing" ? `${nameCrop(plot.crop)} on ` : "";
+	return (
+		<Popover
+			trigger={trigger}
+			title={`${crop}${label.toLowerCase()}`}
+			placement="top"
+			isHeadingHidden
+		>
+			<GrowingStatus index={index} />
+		</Popover>
+	);
+}
+
+/**
+ * A growing plot's status (#1091): the crop's picture and name, and a Meter that fills as it
  * grows, "ready in 1 min 10 s". A clock leaf: only it reads `now`.
  */
-export function GrowingStatus({ index }: GrowingProps) {
+function GrowingStatus({ index }: GrowingProps) {
 	const growing = useTimeLeft(index);
 	if (growing === null) return null;
 
