@@ -1,6 +1,6 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
-import { answerNamePrompt } from "./firstVisit";
+import { answerNamePrompt, skipSaveNote } from "./firstVisit";
 
 // Drag to plant (#1091, #1134): a press on a crop bubble in an empty plot's strip, dragged across
 // the field, plants the plot the strip opened on and every empty plot it passes. The unit tests
@@ -100,6 +100,7 @@ test.describe("drag to plant", () => {
 		browserName,
 	}) => {
 		await answerNamePrompt(page);
+		await skipSaveNote(page);
 		await page.goto("/");
 		const plot = page.getByRole("button", { name: "Plot 6: empty" });
 		await expect(plot).toBeVisible();

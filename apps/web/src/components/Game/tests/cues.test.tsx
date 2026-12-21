@@ -57,6 +57,9 @@ function loadAwayFarm() {
 function stubMotion(isReduced: boolean) {
 	vi.stubGlobal("matchMedia", (query: string) => ({
 		matches: isReduced && query === "(prefers-reduced-motion: reduce)",
+		// The HUD follows the phone query as the screen turns (#1230).
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn(),
 	}));
 }
 
