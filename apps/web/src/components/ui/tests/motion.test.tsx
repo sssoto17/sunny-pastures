@@ -117,10 +117,10 @@ describe("BellToken (#1275)", () => {
 		expect(ringing?.parentElement?.className).toContain("-rotate-20");
 		expect(ringing?.querySelector(".fill-scene-gold")).not.toBeNull();
 		expect(ringing?.getAttribute("class")).toContain(
-			"animate-[bell-ring_4s_var(--ease-in-out)_1s_infinite]",
+			"animate-[feed-ring_4s_var(--ease-in-out)_1s_infinite]",
 		);
 		expect(ringing?.getAttribute("class")).not.toContain("motion-safe");
-		expect(css).toMatch(/@keyframes bell-ring \{/);
+		expect(css).toMatch(/@keyframes feed-ring \{/);
 	});
 
 	it("pops its pill as the goods token does, the button staying", () => {

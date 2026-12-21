@@ -195,11 +195,19 @@
 	}
 }
 
-/* A bell rings (#1275): the pen feed's nudge from #1056 (its motion.json, `feed-nudge`), for the
-   feed's bell to share when it lands. It lifts and tilts further left, holds, swings from its knob
-   and settles, all in the first 22% of the cycle. The lift is a ratio of the bell's own height
-   (0.11, then 0.08), and the turns add to its resting tilt. */
-@keyframes bell-ring {
+/* The pens on the map (#1263, decided in #1056; prototype `1056-pen-popover`, motion.json). A
+   hungry animal's thought drifts up 3 px over 3 s; the feed in its bubble rings like a bell over a
+   4 s cycle: it lifts 4 px tilting left, holds, swings from its top and settles in about 0.9 s.
+   The lift is 0.11 of the picture's 36 px. An animal squashes about its feet as its feed lands.
+   The order stall's handbell rings with the same keyframes (#1275, decided in #1231): one ring,
+   two users, its turns added to the bell's resting tilt. */
+@keyframes thought-bob {
+	50% {
+		translate: 0 -3px;
+	}
+}
+
+@keyframes feed-ring {
 	0%,
 	22%,
 	100% {
@@ -230,6 +238,15 @@
 	18% {
 		translate: 0 -8%;
 		rotate: -2deg;
+	}
+}
+
+@keyframes animal-squash {
+	33% {
+		scale: 1.04 0.95;
+	}
+	66% {
+		scale: 0.98 1.03;
 	}
 }
 

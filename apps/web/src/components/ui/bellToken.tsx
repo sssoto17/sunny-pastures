@@ -81,8 +81,8 @@ const bellToken = tv({
 		root: `inline-flex min-h-11 min-w-11 cursor-pointer rounded-full select-none ${focusRing}`,
 		pill: tokenPill,
 		tilt: "block -rotate-20",
-		// A good's picture size in the token (28 px), swung from its knob (globals.css, `bell-ring`).
-		bell: "block size-7 origin-[50%_8%] overflow-visible animate-[bell-ring_4s_var(--ease-in-out)_1s_infinite]",
+		// A good's picture size (28 px), swung from its knob: the pen feed's `feed-ring` (globals.css).
+		bell: "block size-7 origin-[50%_8%] overflow-visible animate-[feed-ring_4s_var(--ease-in-out)_1s_infinite]",
 	},
 	variants: {
 		motion: {

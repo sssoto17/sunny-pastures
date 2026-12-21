@@ -3,6 +3,7 @@
 import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
 import {
 	useCallback,
+	useEffect,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -11,6 +12,7 @@ import {
 	type KeyboardEvent,
 	type ReactElement,
 	type ReactNode,
+	type RefObject,
 	type UIEvent,
 } from "react";
 
@@ -23,7 +25,7 @@ import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/
 
 import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
-import { decorations, findDecorationReach } from "./decorations";
+import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
 import {
 	findFootprintBox,
@@ -39,9 +41,12 @@ import { LotSale } from "./sale";
 import { Scenery } from "./scenery";
 import {
 	bringIntoView,
+	centreOn,
 	clampView,
 	findBleed,
 	findDoubleTapView,
+	findGlideTarget,
+	findOpenBleed,
 	frameRect,
 	fromScreen,
 	panBy,
@@ -68,12 +73,16 @@ export type { Lot } from "./lots";
  * producing the next `View`.
  * Rejected: a canvas, which would need its own hit-testing and accessibility tree.
  */
+/** A lot to glide to, as `FarmMap`'s `glideTo` takes it. */
+export type GlideTo = Pick<Lot, "kind" | "index"> & { readonly isPhoneOnly?: boolean };
+
 export interface FarmMapProps {
 	/**
 	 * Wraps a lot's `Button`, so a screen can open its own UI from it (a plot's popover, #601);
-	 * by default the button stands alone.
+	 * by default the button stands alone. A pen's lot gets its stage: where its animals stand and
+	 * its feed bubble waits, in the lot's own box (#1263); every other lot gets null.
 	 */
-	readonly renderLot?: (lot: Lot, button: ReactElement) => ReactNode;
+	readonly renderLot?: (lot: Lot, button: ReactElement, stage: PenStage | null) => ReactNode;
 	/** The farm's Level, from 1: what decides whether a lot for sale can be bought (#602). */
 	readonly level: number;
 	/** Called with the action a lot's "Buy" sends (`buyPen`, `buyFacility`). */
@@ -87,6 +96,12 @@ export interface FarmMapProps {
 	readonly onOpen?: (lot: Lot) => void;
 	/** Called as a tap on a goods token sends its pieces flying to Storage (#1054). */
 	readonly onCollect?: (flight: GoodsFlight) => void;
+	/**
+	 * A lot the map glides to bring clear of the docked panel (#1263): set, it glides there; back
+	 * to null, it glides back to where it was. `isPhoneOnly` glides only on a phone, where the
+	 * panel's sheet covers the lower map: a pen's panel brings its pen to the top middle.
+	 */
+	readonly glideTo?: GlideTo | null;
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
@@ -136,6 +151,7 @@ export function FarmMap({
 	onOpen,
 	onCollect,
 	renderLot = showButton,
+	glideTo = null,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
 	// The HUD's box, from `Game`'s layout context (#1017): null until the HUD first publishes it.
@@ -146,12 +162,19 @@ export function FarmMap({
 	// Every camera move goes through the clamp (#950, decision 2): the gestures, the keys, the
 	// buttons, recentring, bringing a lot into view, a resize and a change to the HUD's box. The
 	// ground's bleed is set with it, from the same visible part (#1038).
-	const setView = useCallback((update: (view: View) => View) => {
+	// A glide alone goes unclamped (`isFree`): it brings a lot at the world's edge clear of the
+	// panel, as the prototype does, and the ground reaches as far as the screen shows (#1263).
+	const setView = useCallback((update: (view: View) => View, isFree = false) => {
 		setCamera((camera) => {
 			const visible = readVisible(container.current, inset.current);
-			const next = clampView(update(camera.view), visible, world);
 			const size = readSize(container.current);
-			return { view: next, bleed: findBleed(next, visible, world, size) };
+			const wanted = update(camera.view);
+			const next = isFree ? wanted : clampView(wanted, visible, world);
+			const bleed = findBleed(next, visible, world, size);
+			return {
+				view: next,
+				bleed: isFree ? Math.max(bleed, findOpenBleed(next, world, size)) : bleed,
+			};
 		});
 	}, []);
 	// A double tap brings the spot closer, or goes back to the starting view (#1177).
@@ -161,11 +184,12 @@ export function FarmMap({
 		setView((v) => findDoubleTapView(v, at, visible, starting));
 	};
 	const { gestures, isDragging } = useGestures(container, setView, handleDoubleTap);
+	const isGliding = useGlide(glideTo, container, setView);
 
-	const containerCenter = useCallback(() => {
+	const containerCenter = () => {
 		const rect = container.current?.getBoundingClientRect();
 		return { x: (rect?.width ?? 0) / 2, y: (rect?.height ?? 0) / 2 };
-	}, []);
+	};
 	const handleRecentre = useCallback(() => {
 		// The starting lots, framed in the part of the map the HUD leaves visible, not on the whole
 		// screen (#612), at a zoom that follows its size (#1039).
@@ -173,25 +197,7 @@ export function FarmMap({
 			frameRect(startingFrame, readVisible(container.current, inset.current), startingFill),
 		);
 	}, [setView]);
-	// Only keyboard focus pans to a lot: opening a plot never pans the map (#1091).
-	const isKeyboard = useIsKeyboard();
-	// A goods token stands above its lot's art (#1133), so its focus pans to the token's own middle,
-	// read from its box on screen; the lot's own focus pans to its footprint's middle.
-	const handleLotFocus = useCallback(
-		(lot: Lot, token: Element | null) => {
-			if (!isKeyboard.current) return;
-
-			const { x, y, width, height } = findFootprintBox(lot);
-			const tile = { x: x + width / 2, y: y + height / 2 };
-			const visible = readVisible(container.current, inset.current);
-			const middle = token === null ? null : findScreenMiddle(token, container.current);
-			setView((v) => {
-				const point = middle === null ? tile : fromScreen(v, middle);
-				return bringIntoView(v, point, visible, (tileSize.width / 2) * v.scale);
-			});
-		},
-		[setView],
-	);
+	const handleLotFocus = useLotFocus(container, inset, setView);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -255,7 +261,7 @@ export function FarmMap({
 			{...gestures}
 			{...draggingAttribute(isDragging)}
 		>
-			<div style={findContentStyle(view)}>
+			<div style={findContentStyle(view)} {...glidingAttribute(isGliding)}>
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
@@ -299,6 +305,97 @@ export function FarmMap({
 		</div>
 	);
 }
+
+/**
+ * What a lot's keyboard focus does: it pans the lot into view. Only keyboard focus pans to a lot:
+ * opening a plot never pans the map (#1091). A goods token stands above its lot's art (#1133), so
+ * its focus pans to the token's own middle, read from its box on screen; the lot's own focus pans
+ * to its footprint's middle.
+ */
+function useLotFocus(
+	container: RefObject<HTMLDivElement | null>,
+	inset: RefObject<HudInset>,
+	setView: (update: (view: View) => View) => void,
+) {
+	const isKeyboard = useIsKeyboard();
+	return useCallback(
+		(lot: Lot, token: Element | null) => {
+			if (!isKeyboard.current) return;
+
+			const visible = readVisible(container.current, inset.current);
+			const middle = token === null ? null : findScreenMiddle(token, container.current);
+			setView((v) => {
+				const point = middle === null ? findLotMiddle(lot) : fromScreen(v, middle);
+				return bringIntoView(v, point, visible, (tileSize.width / 2) * v.scale);
+			});
+		},
+		[container, inset, isKeyboard, setView],
+	);
+}
+
+/** The content's transition, only while a glide moves it. */
+function glidingAttribute(isGliding: boolean) {
+	return isGliding ? { className: glideClass } : {};
+}
+
+/** A glide's straight 400 ms move, which jumps under reduced motion (motion.json, "map-pan"). */
+const glideClass =
+	"transition-transform duration-(--duration-slow) ease-in-out motion-reduce:transition-none";
+/** The game's phone, as globals.css's `phone` variant has it. */
+const phoneQuery =
+	"(pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 499px)";
+
+/**
+ * The glide to a lot and back (#1263): as `lot` is set, the camera moves so the lot's middle
+ * stands in the free part of the map, remembering where it was; as it goes back to null, the camera
+ * goes back. Returns whether a glide is moving, which the content's transition follows. Pattern: an
+ * effect, since the glide reads the container's size on screen and the device's pointer.
+ */
+function useGlide(
+	lot: GlideTo | null,
+	container: RefObject<HTMLDivElement | null>,
+	setView: (update: (view: View) => View, isFree: boolean) => void,
+): boolean {
+	const [isGliding, setIsGliding] = useState(false);
+	const before = useRef<View | null>(null);
+	const kind = lot?.kind ?? null;
+	const index = lot?.index ?? null;
+	const isPhoneOnly = lot?.isPhoneOnly ?? false;
+	useEffect(() => {
+		const isPhone =
+			typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches;
+		const wanted = isPhoneOnly && !isPhone ? null : { kind, index };
+		const found = lots.find((each) => each.kind === wanted?.kind && each.index === index) ?? null;
+		const back = before.current;
+		if (found === null && back === null) return;
+
+		const target = findGlideTarget(readSize(container.current), isPhone);
+		setIsGliding(true);
+		setView((view) => {
+			if (found === null) return back ?? view;
+
+			before.current ??= view;
+			return centreOn(view, findLotMiddle(found), target);
+		}, true);
+		if (found === null) before.current = null;
+		const timer = setTimeout(() => {
+			setIsGliding(false);
+		}, glideMs);
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [kind, index, isPhoneOnly, container, setView]);
+	return isGliding;
+}
+
+/** The middle of a lot's footprint box, in content px. */
+function findLotMiddle(lot: Lot): Point {
+	const { x, y, width, height } = findFootprintBox(lot);
+	return { x: x + width / 2, y: y + height / 2 };
+}
+
+/** `--duration-slow`, the glide's time, after which the camera moves at once again. */
+const glideMs = 400;
 
 /**
  * Whether the last input was a key, not a pointer. A tap's popover hands focus back to its plot as
@@ -516,7 +613,7 @@ function LotButton({
 			{isForSale ? (
 				<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />
 			) : (
-				renderLot(lot, button)
+				renderLot(lot, button, findPenStage(lot))
 			)}
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}

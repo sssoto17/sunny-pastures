@@ -1,18 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { stubStorage } from "@/client/mark/tests/storage";
+
 import { browserMarks } from "../marks";
 
 // The marks in `localStorage` (#1229), over a stand-in storage: the node test project has none.
-
-function stubStorage() {
-	const items = new Map<string, string>();
-	vi.stubGlobal("localStorage", {
-		getItem: (key: string) => items.get(key) ?? null,
-		setItem: (key: string, value: string) => items.set(key, value),
-		removeItem: (key: string) => items.delete(key),
-	});
-	return items;
-}
 
 afterEach(() => {
 	vi.unstubAllGlobals();

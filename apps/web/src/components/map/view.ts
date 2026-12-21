@@ -237,3 +237,42 @@ function clampOrCentre(value: number, min: number, max: number): number {
 export function toTransform(view: View): string {
 	return `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.scale)})`;
 }
+
+/**
+ * How far past the world's edge a container of `size` shows at any view, clamped or not, in content
+ * px at its scale: what an unclamped glide needs the ground to reach (#1263).
+ */
+export function findOpenBleed(
+	view: View,
+	world: Rect,
+	size: { width: number; height: number },
+): number {
+	const left = view.x + world.x * view.scale;
+	const top = view.y + world.y * view.scale;
+	const right = size.width - (view.x + (world.x + world.width) * view.scale);
+	const bottom = size.height - (view.y + (world.y + world.height) * view.scale);
+	return Math.max(0, left, top, right, bottom) / view.scale;
+}
+
+/** The view at `view`'s zoom that puts content point `point` at container point `target`. */
+export function centreOn(view: View, point: Point, target: Point): View {
+	return {
+		scale: view.scale,
+		x: target.x - point.x * view.scale,
+		y: target.y - point.y * view.scale,
+	};
+}
+
+/** The dock's width on a desktop, with its gutter: the 400 px panel and 16 px beside it. */
+const dockWidth = 416;
+
+/**
+ * Where a glide puts what it brings (#1263; prototype `motion.json`, "map-pan"): on a desktop the
+ * middle of the map left of the docked panel; on a phone the top middle, a third of the way down,
+ * clear of the sheet. `size` is the container's size on screen.
+ */
+export function findGlideTarget(size: { width: number; height: number }, isPhone: boolean): Point {
+	return isPhone
+		? { x: size.width / 2, y: size.height / 3 }
+		: { x: Math.max(0, size.width - dockWidth) / 2, y: size.height / 2 };
+}

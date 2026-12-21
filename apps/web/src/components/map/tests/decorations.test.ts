@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	decorations,
 	findDecorationReach,
+	findPenStage,
 	listLotParts,
 	listShownDecorations,
 	nameRoadPiece,
@@ -396,5 +397,26 @@ describe("decorations", () => {
 
 		// The haystack at -1.75,-1.75 reaches highest: 65.5 px over the lots' top edge.
 		expect(world).toEqual({ ...lotsWorld, y: lotsWorld.y - 65.5, height: lotsWorld.height + 65.5 });
+	});
+});
+
+describe("findPenStage", () => {
+	const lotOf = (sprite: string) => lots.find((lot) => lot.sprite === sprite);
+
+	it("stands the prototype's animals and the feed bubble inside each pen's box (#1263)", () => {
+		const chickens = findPenStage(lotOf("chickenPen") ?? lots[0]);
+		expect(chickens?.animals).toHaveLength(5);
+		expect(chickens?.animalSize).toBe(44);
+		// The first chicken's tile, (5.6, 5.9), from the box at (-64, 370): 128 × 74 px per tile.
+		expect(chickens?.animals[0]?.x).toBeCloseTo(108.8);
+		expect(chickens?.animals[0]?.y).toBeCloseTo(92.5);
+		// The trough at (5.15625, 6.46875), lifted 0.7 of its 79.5 px height.
+		expect(chickens?.trough.x).toBeCloseTo(44);
+		expect(chickens?.trough.y).toBeCloseTo(97.125 - 55.67, 1);
+		expect(findPenStage(lotOf("cowPen") ?? lots[0])?.animals).toHaveLength(3);
+	});
+
+	it("gives every other lot none", () => {
+		expect(findPenStage(lotOf("feedMill") ?? lots[0])).toBeNull();
 	});
 });

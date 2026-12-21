@@ -10,10 +10,19 @@ import {
 	nameFacilityOrPen,
 	nameGood,
 	nameLot,
+	phraseChainLabel,
+	phraseChainName,
+	phraseChainTitle,
+	phraseFeedCue,
+	phraseFeedHint,
+	phraseMillCall,
 	phraseMissing,
 	phraseMoreUnlocks,
+	phraseNoneLeft,
 	phraseOrderWait,
 	phrasePay,
+	phrasePenLine,
+	phrasePenUpgrade,
 	phraseReadyOrders,
 	phraseStallBell,
 	phraseXpToLevel,
@@ -172,5 +181,68 @@ describe("phraseOrderWait", () => {
 		expect(phraseOrderWait("next", 34_000)).toBe("Next order in 34 s");
 		expect(phraseOrderWait("new", 48_000)).toBe("New order in 48 s");
 		expect(phraseOrderWait("discard", 240_000)).toBe("New one in 4 min.");
+	});
+});
+
+describe("the pen's words (#1056)", () => {
+	it("phrasePenLine says the next egg's time, eggs waiting, or none on the way", () => {
+		expect(phrasePenLine("chickenPen", 80_000, 0)).toBe("Laying · next in 1 min 20 s");
+		expect(phrasePenLine("chickenPen", null, 2)).toBe("Eggs ready to collect");
+		expect(phrasePenLine("chickenPen", null, 0)).toBe("No eggs on the way");
+		expect(phrasePenLine("cowPen", null, 0)).toBe("No milk on the way");
+	});
+
+	it("phraseFeedHint counts the hungry animals, one and many", () => {
+		expect(phraseFeedHint("chickenPen", 1)).toBe(
+			"1 chicken is hungry: drag the feed across them on the map.",
+		);
+		expect(phraseFeedHint("cowPen", 2)).toBe(
+			"2 cows are hungry: drag the feed across them on the map.",
+		);
+	});
+
+	it("phraseFeedCue names the barn's feed, or sends to the mill without it", () => {
+		expect(phraseFeedCue("chickenPen", 4)).toBe(
+			"Feed the chickens: 4 chicken feed in the barn. Tap to feed, or drag it across the chickens.",
+		);
+		expect(phraseFeedCue("cowPen", null)).toBe("No cow feed left: go to the feed mill.");
+		expect(phraseNoneLeft("chickenFeed")).toBe("No chicken feed left.");
+	});
+
+	it("phraseChainLabel labels each stop", () => {
+		expect(phraseChainLabel({ stop: "crop", good: "wheat", need: null })).toBe("Wheat");
+		expect(phraseChainLabel({ stop: "crop", good: "corn", need: 2 })).toBe("Need 2");
+		expect(phraseChainLabel({ stop: "mill", state: "idle" })).toBe("Feed mill");
+		expect(phraseChainLabel({ stop: "mill", state: "make" })).toBe("Make feed");
+		expect(phraseChainLabel({ stop: "mill", state: "buy" })).toBe("Buy the mill");
+		expect(phraseChainLabel({ stop: "mill", state: 46_000 })).toBe("Ready in 46 s");
+		expect(phraseChainLabel({ stop: "feed", good: "cowFeed", isCalling: false })).toBe("Cow feed");
+		expect(phraseChainLabel({ stop: "feed", good: "cowFeed", isCalling: true })).toBe("Feed!");
+	});
+
+	it("phraseChainTitle and phrasePenUpgrade name the panel's chain and upgrades", () => {
+		expect(phraseChainTitle("cowFeed")).toBe("Where cow feed comes from");
+		expect(phrasePenUpgrade("cowPen", "trough")).toBe("Larger trough");
+		expect(phrasePenUpgrade("cowPen", "animals")).toBe("Add a cow");
+	});
+
+	it("phraseChainName names each stop for assistive tech", () => {
+		expect(phraseChainName("wheat", 8, "Wheat")).toBe("Wheat: 8.");
+		expect(phraseChainName("wheat", 1, "Need 2")).toBe("Wheat: 1. Need 2.");
+		expect(phraseChainName("chickenFeed", 3, "Feed!")).toBe("Chicken feed: 3. Feed!");
+		expect(phraseChainName("feedMill", null, "Feed mill")).toBe("Feed mill. Go to the feed mill.");
+		expect(phraseChainName("feedMill", null, "Make feed")).toBe(
+			"Feed mill: Make feed. Go to the feed mill.",
+		);
+	});
+
+	it("phraseMillCall names the panel's one red", () => {
+		const mill = { facility: "feedMill", good: "chickenFeed" };
+		expect(phraseMillCall({ kind: "buy", ...mill })).toBe("Buy the feed mill");
+		expect(phraseMillCall({ kind: "make", ...mill })).toBe("Make chicken feed");
+		expect(phraseMillCall({ kind: "coming", amount: 2, ms: 46_000 })).toBe("2 ready in 46 s");
+		expect(phraseMillCall({ kind: "ready", amount: 2, facility: "feedMill" })).toBe(
+			"2 ready at the feed mill",
+		);
 	});
 });

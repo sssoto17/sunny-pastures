@@ -1,8 +1,10 @@
-// Whether the nudge to keep the farm has shown (#1249), kept in `localStorage` as the save note
-// keeps its own (`hud/saveNote.tsx`). A browser that blocks storage reads nothing and keeps
-// nothing, so there the nudge can show again on a later visit: one extra question, never a lost one.
+import { createMark } from "@/client/mark";
 
-const key = "sunny-pastures:keep-farm-nudge-shown";
+// Whether the nudge to keep the farm has shown (#1249), a mark in `localStorage` (#1318). A browser
+// that blocks storage reads nothing and keeps nothing, so there the nudge can show again on a later
+// visit: one extra question, never a lost one.
+
+const nudged = createMark("keep-farm-nudge-shown");
 
 /**
  * The first level-up reaches Level 2, so the second reaches Level 3: a level-up dialog that closes
@@ -16,24 +18,10 @@ const secondLevelUp = 3;
  * once, after the second level-up, never for a linked player or one whose account isn't read yet.
  */
 export function shouldNudge(level: number, kind: "anonymous" | "linked" | null): boolean {
-	return kind === "anonymous" && level >= secondLevelUp && !hasNudged();
+	return kind === "anonymous" && level >= secondLevelUp && nudged.read() === null;
 }
 
 /** Marks the nudge shown, as it opens, so "Not now" or a reload never brings it back. */
 export function markNudged(): void {
-	try {
-		localStorage.setItem(key, "1");
-	} catch (error) {
-		if (!(error instanceof DOMException)) throw error;
-	}
-}
-
-function hasNudged(): boolean {
-	try {
-		return localStorage.getItem(key) !== null;
-	} catch (error) {
-		if (!(error instanceof DOMException)) throw error;
-
-		return false;
-	}
+	nudged.set();
 }
