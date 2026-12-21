@@ -306,16 +306,16 @@ export function centreOn(view: View, point: Point, target: Point): View {
 	};
 }
 
-/** The dock's width on a desktop, with its gutter: the 400 px panel and 16 px beside it. */
-const dockWidth = 416;
+/** What a panel takes beside its lot on a desktop: its 400 px and 16 px to the screen's edge. */
+const panelWidth = 416;
 
 /**
  * Where a glide puts what it brings (#1263; prototype `motion.json`, "map-pan"): on a desktop the
- * middle of the map left of the docked panel; on a phone the top middle, a third of the way down,
+ * middle of what the panel, which opens on the lot's right (#1359), leaves of the map; on a phone the top middle, a third of the way down,
  * clear of the sheet. `size` is the container's size on screen.
  */
 export function findGlideTarget(size: { width: number; height: number }, isPhone: boolean): Point {
 	return isPhone
 		? { x: size.width / 2, y: size.height / 3 }
-		: { x: Math.max(0, size.width - dockWidth) / 2, y: size.height / 2 };
+		: { x: Math.max(0, size.width - panelWidth) / 2, y: size.height / 2 };
 }

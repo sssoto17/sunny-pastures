@@ -166,6 +166,14 @@ describe("PenPopover", () => {
 		expect(camera?.style.transform).toBe(from);
 	});
 
+	it("stands its panel by the pen on a desktop (#1359)", async () => {
+		const user = await renderFarm({});
+
+		const panel = (await openPopover(user)).parentElement;
+
+		expect(panel?.style.getPropertyValue("--beside-left")).toBe("16px");
+	});
+
 	it("leaves the map where it is on a desktop", async () => {
 		const user = await renderFarm({});
 		const from = readCamera()?.style.transform;

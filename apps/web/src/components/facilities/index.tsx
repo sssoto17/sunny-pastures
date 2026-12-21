@@ -110,6 +110,7 @@ export function FacilityPopover({ index, label, trigger, open }: FacilityPopover
 			<FacilityDialog
 				index={index}
 				label={label}
+				anchor={lot}
 				isOpen={isOpen}
 				onOpenChange={setIsOpen}
 				onQueued={cue.queued}

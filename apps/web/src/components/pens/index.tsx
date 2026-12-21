@@ -106,6 +106,7 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 			<PenDialog
 				index={index}
 				label={label}
+				anchor={lot}
 				isOpen={isOpen}
 				onOpenChange={onOpenChange}
 				onGoTo={handleGoTo}

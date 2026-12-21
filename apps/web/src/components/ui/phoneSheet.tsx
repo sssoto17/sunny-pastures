@@ -19,7 +19,7 @@ export interface PhoneSheetProps {
 const swipeClose = 48;
 
 /**
- * A sheet inside a docked panel, on a phone only (#1144, decided in #1055): it slides up over the
+ * A sheet inside a building's panel, on a phone only (#1144, decided in #1055): it slides up over the
  * panel's lower rows, edge to edge over its 16 px padding, to just under the row that opened it,
  * and the × or a swipe down its grab bar,
  * by touch or a mouse, closes it. On a desktop it is a plain section in the panel's flow, always
