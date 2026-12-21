@@ -385,6 +385,15 @@ export function phrasePenUpgrade(pen: string, upgrade: "trough" | "animals"): st
 	return upgrade === "trough" ? "Larger trough" : `Add a ${nameAnimal(pen, 1)}`;
 }
 
+/** The line under a pen upgrade's name (#1056): its price, "Level 3" while locked, or "Maxed". */
+export function phraseUpgradeTag(refusal: Refusal | null, price: number | null): string {
+	if (refusal?.kind === "locked" && refusal.level !== null) return `Level ${String(refusal.level)}`;
+
+	if (refusal?.kind === "maxed" || price === null) return "Maxed";
+
+	return String(price);
+}
+
 /**
  * A chain stop's name for assistive tech (#1263): "Wheat: 8. Need 2.", "Chicken feed: 3. Feed!", or
  * the facility's "Feed mill: Make feed. Go to the feed mill." (`picture` is the stop's good or
