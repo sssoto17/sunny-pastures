@@ -6,6 +6,7 @@ import { currentContent, type Content } from "@sunny-pastures/sim";
 import {
 	findArtUrl,
 	isArtSet,
+	listSpriteUrls,
 	readSpriteScale,
 	spriteManifest,
 	spriteUrl,
@@ -161,5 +162,29 @@ describe("the sprite manifest", () => {
 
 	it("draws the dairy at 615 / 404, 3 × its pack-size factor, so its widest part still sits inside its footprint-2 diamond (#951, #1040, #1274)", () => {
 		expect(readSpriteScale("dairy")).toBe(615 / 404);
+	});
+});
+
+describe("listSpriteUrls", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it("lists every sprite in the manifest once, as its art, for the background preload (#1295)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const urls = listSpriteUrls();
+
+		expect(urls).toEqual(
+			Object.values(spriteManifest).map(
+				({ name }) => `https://art.example.test/sprites/${name}.webp`,
+			),
+		);
+		expect(new Set(urls).size).toBe(urls.length);
+	});
+
+	it("lists nothing with the art unset, so loading stays as it was", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
+
+		expect(listSpriteUrls()).toEqual([]);
 	});
 });

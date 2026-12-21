@@ -15,10 +15,61 @@ export async function decodePicture(
 	url: string,
 	priority: "high" | "low" = "high",
 ): Promise<boolean> {
+	return await decodeImage(requestPicture(url, priority));
+}
+
+/**
+ * Fetches and decodes each of `urls` at low priority once the browser is idle, after the first
+ * paint, skipping any the page already draws and any listed twice, so no sprite is requested twice
+ * in a load (#1295, #1256). Returns a cancel for what hasn't started yet.
+ * The preloaded images are held until the cancel: while one is held, the browser keeps its decoded
+ * picture in memory, so a sprite that mounts afresh draws it at once, even with the HTTP cache off.
+ * A plot's picture mounts afresh when the plot is planted, ripens or is harvested (`plots/`), where
+ * `useSprite`'s hold has no old picture to keep (#1295).
+ */
+export function preloadSprites(urls: readonly string[]): () => void {
+	const held: HTMLImageElement[] = [];
+	const cancel = whenIdle(() => {
+		const drawn = new Set(Array.from(document.images, (image) => image.src));
+		const wanted = new Set(urls.map((url) => new URL(url, document.baseURI).href));
+		for (const url of wanted) if (!drawn.has(url)) held.push(requestPicture(url, "low"));
+		for (const image of held) void decodeImage(image);
+	});
+	return () => {
+		cancel();
+		held.length = 0;
+	};
+}
+
+/** Runs `run` in the browser's idle time, or after a turn where it has none (Safari). */
+function whenIdle(run: () => void): () => void {
+	if (typeof window.requestIdleCallback === "function") {
+		const handle = window.requestIdleCallback(run);
+		return () => {
+			window.cancelIdleCallback(handle);
+		};
+	}
+
+	const handle = window.setTimeout(run, 0);
+	return () => {
+		window.clearTimeout(handle);
+	};
+}
+
+/** Starts fetching `url` in a detached image, with `crossOrigin`, at `priority`. */
+function requestPicture(url: string, priority: "high" | "low"): HTMLImageElement {
 	const image = new Image();
 	image.crossOrigin = "anonymous";
 	image.fetchPriority = priority;
 	image.src = url;
+	return image;
+}
+
+/**
+ * `image` decoded: `decode()` waits for it to load first, and fails if it fails to load, if its
+ * `src` changes on the way (a fallback to the placeholder) or where there is no decoder.
+ */
+async function decodeImage(image: HTMLImageElement): Promise<boolean> {
 	try {
 		await image.decode();
 		return true;
