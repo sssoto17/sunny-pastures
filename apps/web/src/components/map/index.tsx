@@ -27,10 +27,12 @@ import { useHudInset, type HudInset } from "@/components/layout";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
 import { phraseLotOpens } from "@/components/words";
 
+import { StallBell } from "./bell";
 import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
+import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
 	findOutlinePath,
@@ -282,7 +284,6 @@ export function FarmMap({
 					onFocusVisible={handleLotFocus}
 					renderLot={renderLot}
 				/>
-				<Scenery layer="props" />
 			</div>
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
 			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). */}
@@ -452,6 +453,15 @@ function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
 	};
 }
 
+/** The pen the pointer is over or keyboard focus is on, whose parts light with it (#1291). */
+function useLight() {
+	const [light, setLight] = useState<Light>(unlit);
+	const handleLight = useCallback((cause: LightCause, lot: Lot, isOn: boolean) => {
+		setLight((current) => changeLight(current, cause, lot, isOn));
+	}, []);
+	return { light, handleLight };
+}
+
 /** The container's size on screen, or none before it is laid out. */
 function readSize(element: HTMLElement | null): {
 	readonly width: number;
@@ -517,15 +527,17 @@ function Ground({ world, bleed }: GroundProps) {
 	);
 }
 
-type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "labels">;
+type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "labels" | "onLight">;
 
 /**
  * Every lot, stacked back to front, sharing one hit board: each picture's mask, read once, and the
- * shapes the lots' pictures take (#1207).
+ * shapes the lots' pictures take (#1207). The props stand among them, each at its depth (#1179),
+ * and a pen's parts light with its button (#1291).
  */
 function Lots(props: LotsProps) {
 	const board = useHitBoard();
 	const [labels, setLabels] = useState<HTMLDivElement | null>(null);
+	const { light, handleLight } = useLight();
 	return (
 		<>
 			{lots.map((lot, order) => (
@@ -535,9 +547,11 @@ function Lots(props: LotsProps) {
 					order={order}
 					board={board}
 					labels={labels}
+					onLight={handleLight}
 					{...props}
 				/>
 			))}
+			<Scenery layer="props" light={light} />
 			{/* What hangs under a lot for sale, its Buy tag or its locked tip, over every lot and
 			    prop, whose depths are small sums of tiles (#1288). */}
 			<div
@@ -570,6 +584,8 @@ interface LotButtonProps {
 	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
 	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
 	readonly onFocusVisible: (lot: Lot, token: Element | null) => void;
+	/** Lights or puts out a lot's parts, for its hover or its keyboard focus (#1291). */
+	readonly onLight: (cause: LightCause, lot: Lot, isOn: boolean) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
 	/** The layer over every lot that its Buy tag or locked tip hangs in; null until it mounts. */
 	readonly labels: HTMLElement | null;
@@ -593,6 +609,7 @@ function LotButton({
 	onOpen,
 	onCollect,
 	onFocusVisible,
+	onLight,
 	renderLot,
 	labels,
 }: LotButtonProps) {
@@ -606,8 +623,11 @@ function LotButton({
 	};
 	const handlePress = findPress(look, { showTip: tip.show, open: handleOpen });
 	const lotBox = useRef<HTMLDivElement>(null);
+	const isLightable = lot.kind === "pen" && !isForSale;
 	const handleFocus = (event: FocusEvent) => {
-		if (isFocusVisible(event.target)) onFocusVisible(lot, null);
+		const isVisible = isFocusVisible(event.target);
+		if (isVisible) onFocusVisible(lot, null);
+		if (isLightable) onLight("focused", lot, isVisible);
 	};
 	// The token is a sibling of the lot's button, so its focus reaches the lot's box instead.
 	const handleTokenFocus = (event: FocusEvent<HTMLDivElement>) => {
@@ -619,6 +639,7 @@ function LotButton({
 		<SpriteButton
 			{...(handlePress === null ? {} : { onPress: handlePress })}
 			onFocus={handleFocus}
+			{...(isLightable ? findLightHandlers(lot, onLight) : {})}
 			{...findPlotLook(lot, isRipe)}
 		>
 			<LotFace lot={lot} order={order} board={board} look={look} />
@@ -651,8 +672,14 @@ function LotButton({
 				isTipShown={tip.isShown}
 				onPress={() => lotBox.current?.querySelector("button")?.click()}
 			/>
-			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
-			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
+			{!isForSale && (
+				<>
+					{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
+					<LotGoodsToken lot={lot} onCollect={onCollect} />
+					{/* The stall's bell while an order can be delivered (#1275). */}
+					{lot.kind === "orderStall" && <StallBell onOpen={handleOpen} />}
+				</>
+			)}
 		</div>
 	);
 }
@@ -865,6 +892,22 @@ function LockedTip({ lot, level, isShown }: LockedTipProps) {
 			</Badge>
 		</span>
 	);
+}
+
+/**
+ * A bought pen's hover and blur, which light and put out its parts (#1291): a pen with the art set
+ * is only its parts, drawn as scenery, so its button's own brightening shows nothing. A lot for
+ * sale keeps the look of a lot for sale (#1288).
+ */
+function findLightHandlers(lot: Lot, onLight: LotButtonProps["onLight"]) {
+	return {
+		onHoverChange: (isHovering: boolean) => {
+			onLight("hovered", lot, isHovering);
+		},
+		onBlur: () => {
+			onLight("focused", lot, false);
+		},
+	};
 }
 
 /** A plot's own look (#1091): it brightens rather than lifts, and its ripe crop hops. */

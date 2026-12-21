@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { Sprite } from "../index";
+import { stubDecode } from "../pictures/tests/decode";
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -38,14 +39,33 @@ describe("Sprite", () => {
 		expect(sprite.getAttribute("src")).toBe("/sprites/placeholder/chicken-pen.svg");
 	});
 
-	it("tries the art again for another sprite after one fails, as a crop grows into its next stage", () => {
+	it("tries the art again for another sprite after one fails, as a crop grows into its next stage", async () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const { rerender } = render(<Sprite id="wheat1" alt="Wheat" />);
 		fireEvent.error(screen.getByRole("img", { name: "Wheat" }));
 		rerender(<Sprite id="wheat2" alt="Wheat" />);
-		expect(screen.getByRole("img", { name: "Wheat" }).getAttribute("src")).toBe(
-			"https://art.example.test/sprites/wheat-2.webp",
-		);
+		// jsdom can't decode, so the next stage is drawn once its decode gives up (#1295).
+		await waitFor(() => {
+			expect(screen.getByRole("img", { name: "Wheat" }).getAttribute("src")).toBe(
+				"https://art.example.test/sprites/wheat-2.webp",
+			);
+		});
+	});
+
+	it("keeps the old picture drawn until the new one has decoded, so a growing crop never leaves a gap (#1295)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const decode = stubDecode();
+		onTestFinished(decode.restore);
+		const { rerender } = render(<Sprite id="wheat1" alt="Wheat" />);
+		rerender(<Sprite id="wheat2" alt="Wheat" />);
+		const sprite = screen.getByRole("img", { name: "Wheat" });
+		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/wheat-1.webp");
+
+		await act(async () => {
+			decode.settle("https://art.example.test/sprites/wheat-2.webp", true);
+			await Promise.resolve();
+		});
+		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/wheat-2.webp");
 	});
 
 	it("sizes the drawing by what it shows, so a fallen-back sprite is laid out as a placeholder", () => {

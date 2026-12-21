@@ -29,6 +29,7 @@ import {
 	phrasePenUpgrade,
 	phraseReadyOrders,
 	phraseShortOfCoins,
+	phraseStallBell,
 	phraseXpToLevel,
 } from "../index";
 
@@ -205,6 +206,13 @@ describe("phraseReadyOrders", () => {
 	it("counts the orders ready to deliver, or says none are", () => {
 		expect(phraseReadyOrders(2)).toBe("2 ready to deliver");
 		expect(phraseReadyOrders(0)).toBe("None ready yet");
+	});
+});
+
+describe("phraseStallBell (#1275)", () => {
+	it("names the board and how many of its orders are ready, one or many", () => {
+		expect(phraseStallBell(2)).toBe("Orders: 2 orders ready to deliver");
+		expect(phraseStallBell(1)).toBe("Orders: 1 order ready to deliver");
 	});
 });
 
