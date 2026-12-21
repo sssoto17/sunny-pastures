@@ -259,7 +259,7 @@ export function FarmMap({
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
-				<LotOutlines />
+				<LotOutlines level={level} />
 				<Lots
 					level={level}
 					onBuy={onBuy}
@@ -469,7 +469,7 @@ function LotButton({
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
-	const { name, sprite, isForSale, price, isRipe } = useFarmShallow(selectLotLook(lot));
+	const { name, sprite, isForSale, price, isRipe } = useFarmShallow(selectLotLook(lot, level));
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
@@ -569,18 +569,21 @@ function findPlotLook(lot: Lot, isRipe: boolean): { variant?: "plot"; motion?: "
  * lot's depth, over the props behind the lot. It has no z-index, so all that has one stacks over
  * it. Scenery: the lot's button keeps its name, its press and its price tag.
  */
-function LotOutlines() {
-	return lots.map((lot) => <LotOutline key={`${lot.kind}-${String(lot.index)}`} lot={lot} />);
+function LotOutlines({ level }: { readonly level: number }) {
+	return lots.map((lot) => (
+		<LotOutline key={`${lot.kind}-${String(lot.index)}`} lot={lot} level={level} />
+	));
 }
 
 interface LotOutlineProps {
 	readonly lot: Lot;
+	readonly level: number;
 }
 
 /** A lot's outline while nothing stands on it: no sprite, only its footprint's diamond, dashed. */
-function LotOutline({ lot }: LotOutlineProps) {
+function LotOutline({ lot, level }: LotOutlineProps) {
 	const { isOutlined } = useFarmShallow((store) => ({
-		isOutlined: selectLotLook(lot)(store).sprite === null,
+		isOutlined: selectLotLook(lot, level)(store).sprite === null,
 	}));
 	if (!isOutlined) return null;
 

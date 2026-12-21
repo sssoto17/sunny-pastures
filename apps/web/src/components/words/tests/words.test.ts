@@ -7,14 +7,19 @@ import {
 	listGoods,
 	nameAddOn,
 	nameAnimal,
+	nameBuy,
 	nameFacilityOrPen,
 	nameGood,
 	nameLot,
+	nameLotForSale,
+	phraseLotMakes,
+	phraseLotOpens,
 	phraseMissing,
 	phraseMoreUnlocks,
 	phraseOrderWait,
 	phrasePay,
 	phraseReadyOrders,
+	phraseShortOfCoins,
 	phraseXpToLevel,
 } from "../index";
 
@@ -69,6 +74,41 @@ describe("nameLot", () => {
 
 	it("numbers a facility or pen past the content's", () => {
 		expect(nameLot("pen", 9)).toBe("Pen 10");
+	});
+});
+
+describe("nameLotForSale", () => {
+	it("names a lot you can buy with its price, a locked one with the Level that opens it (#1288)", () => {
+		expect(nameLotForSale("Feed mill", 30, null)).toBe("Feed mill, for sale: 30 coins");
+		expect(nameLotForSale("Bakery", null, 3)).toBe("Bakery, for sale, opens at Level 3");
+		expect(nameLotForSale("Pen 10", null, null)).toBe("Pen 10, for sale");
+	});
+});
+
+describe("phraseLotOpens", () => {
+	it("says which Level opens a locked lot (#1288)", () => {
+		expect(phraseLotOpens("Bakery", 3)).toBe("Bakery opens at Level 3");
+	});
+});
+
+describe("phraseLotMakes", () => {
+	it("says what a lot makes from what (#1288)", () => {
+		expect(phraseLotMakes("wheat", "chickenFeed")).toBe("Makes chicken feed from wheat");
+		expect(phraseLotMakes("chickenFeed", "egg")).toBe("Makes eggs from chicken feed");
+	});
+});
+
+describe("nameBuy", () => {
+	it("says the price a lot's Buy pays (#1288)", () => {
+		expect(nameBuy(30)).toBe("Buy for 30 coins");
+		expect(nameBuy(1)).toBe("Buy for 1 coin");
+	});
+});
+
+describe("phraseShortOfCoins", () => {
+	it("says how many coins Buy is short of, and how to earn them (#1288)", () => {
+		expect(phraseShortOfCoins(10)).toBe("You need 10 more coins. Deliver orders to earn them.");
+		expect(phraseShortOfCoins(1)).toBe("You need 1 more coin. Deliver orders to earn them.");
 	});
 });
 

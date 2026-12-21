@@ -32,8 +32,9 @@ vi.mock("../board", async (importOriginal) => ({
 
 const farm = sim.newFarm("farm-pictures");
 
+/** At Level 4, every lot for sale can be bought, so each has its price tag (#1288). */
 function renderMap(onOpen = vi.fn()) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
+	renderWithStore(<FarmMap level={4} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	return { onOpen };
 }
 
@@ -94,7 +95,7 @@ describe("FarmMap picture hit areas", () => {
 
 	it("puts a lot for sale's price tag in its button, so it opens the lot too", async () => {
 		renderMap();
-		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
 
 		const tag = bakery.querySelector<HTMLElement>("[data-price-tag]");
 		if (tag === null) throw new Error("The bakery has no price tag.");

@@ -53,6 +53,40 @@ export function nameLot(kind: "plot" | "facility" | "pen", index: number): strin
 	return id === undefined ? `${capitalise(kind)} ${String(index + 1)}` : nameFacilityOrPen(id);
 }
 
+/**
+ * A lot for sale's accessible name (#1288): with its price while its Level is reached ("Feed mill,
+ * for sale: 30 coins"), else with the Level that opens it ("Bakery, for sale, opens at Level 3").
+ */
+export function nameLotForSale(lot: string, price: number | null, opensAt: number | null): string {
+	if (price !== null) {
+		return `${lot}, for sale: ${formatCount(price)} ${price === 1 ? "coin" : "coins"}`;
+	}
+	if (opensAt !== null) return `${lot}, for sale, opens at Level ${String(opensAt)}`;
+
+	return `${lot}, for sale`;
+}
+
+/** What a tap on a locked lot says (#1240's Resolution): "Bakery opens at Level 3". */
+export function phraseLotOpens(lot: string, level: number): string {
+	return `${lot} opens at Level ${String(level)}`;
+}
+
+/** What a lot makes, for a screen reader (#1288): "Makes chicken feed from wheat". */
+export function phraseLotMakes(from: string, to: string): string {
+	return `Makes ${nameGood(to, 2)} from ${nameGood(from, 2)}`;
+}
+
+/** A lot's Buy, for a screen reader, since its price shows as a coin and a number: "Buy for 30 coins". */
+export function nameBuy(price: number): string {
+	return `Buy for ${formatCount(price)} ${price === 1 ? "coin" : "coins"}`;
+}
+
+/** Why a lot's Buy is off (#1240's Resolution): "You need 10 more coins. Deliver orders to earn them." */
+export function phraseShortOfCoins(missing: number): string {
+	const coins = missing === 1 ? "coin" : "coins";
+	return `You need ${formatCount(missing)} more ${coins}. Deliver orders to earn them.`;
+}
+
 /** What pen `pen` (its content id) calls `count` of its animals; an unknown pen's are "animals". */
 export function nameAnimal(pen: string, count: number): string {
 	const names: Readonly<Record<string, { readonly one: string; readonly other: string }>> =
