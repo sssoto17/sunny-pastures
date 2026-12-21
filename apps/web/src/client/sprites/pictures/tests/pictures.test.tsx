@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { decodePicture, pictureWaitCap, preloadSprites, waitForVisiblePictures } from "../index";
+import { decodePicture, preloadSprites, waitForVisiblePictures } from "../index";
 import { stubDecode, type DecodeStub } from "./decode";
 
 let decode: DecodeStub;
@@ -70,6 +70,7 @@ describe("preloadSprites", () => {
 });
 
 describe("waitForVisiblePictures", () => {
+	const cap = 5_000;
 	const inView = "https://art.example.test/wheat-3.webp";
 	const outOfView = "https://art.example.test/bakery.webp";
 
@@ -117,7 +118,7 @@ describe("waitForVisiblePictures", () => {
 
 	it("ends at the cap when a picture never loads, so the map shows anyway", async () => {
 		const waiting = trackWait();
-		await vi.advanceTimersByTimeAsync(pictureWaitCap - 1);
+		await vi.advanceTimersByTimeAsync(cap - 1);
 		expect(waiting.isDone).toBe(false);
 
 		await vi.advanceTimersByTimeAsync(20);
@@ -128,7 +129,7 @@ describe("waitForVisiblePictures", () => {
 	function trackWait() {
 		const waiting = { isDone: false };
 		void (async () => {
-			await waitForVisiblePictures();
+			await waitForVisiblePictures(cap);
 			waiting.isDone = true;
 		})();
 		return waiting;

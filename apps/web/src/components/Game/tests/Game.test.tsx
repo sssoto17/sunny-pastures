@@ -12,8 +12,7 @@ import {
 	type LoadResult,
 } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
-import { listSpriteUrls } from "@/client/sprites";
-import { pictureWaitCap } from "@/client/sprites/pictures";
+import { listSpriteUrls, pictureWaitCap } from "@/client/sprites";
 import { stubDecode, type DecodeStub } from "@/client/sprites/pictures/tests/decode";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore, setFarmFields } from "@/client/store/tests/held";

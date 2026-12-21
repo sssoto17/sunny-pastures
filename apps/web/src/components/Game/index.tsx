@@ -6,8 +6,7 @@ import type { StoreApi } from "zustand/vanilla";
 
 import { createBrowserApi } from "@/client/api";
 import { getBrowserSession } from "@/client/session";
-import { isArtSet, listSpriteUrls } from "@/client/sprites";
-import { preloadSprites, waitForVisiblePictures } from "@/client/sprites/pictures";
+import { isArtSet, preloadAllSprites, waitForFirstView } from "@/client/sprites";
 import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { LayoutProvider } from "@/components/layout";
@@ -140,11 +139,11 @@ function PictureWait({ children }: { readonly children: (isWaiting: boolean) => 
 
 		const live: { isLive: boolean; cancel: (() => void) | null } = { isLive: true, cancel: null };
 		void (async () => {
-			await waitForVisiblePictures();
+			await waitForFirstView();
 			if (!live.isLive) return;
 
 			setIsWaiting(false);
-			live.cancel = preloadSprites(listSpriteUrls());
+			live.cancel = preloadAllSprites();
 		})();
 		return () => {
 			live.isLive = false;

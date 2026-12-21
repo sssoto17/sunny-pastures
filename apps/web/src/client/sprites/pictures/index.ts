@@ -20,10 +20,10 @@ export async function decodePicture(
 
 /**
  * Waits until every picture the page draws in view has loaded and decoded, or failed, a frame
- * after the call, once the map has laid its first view out (#1295). At most `pictureWaitCap`: a
- * slow or failed picture never keeps the farm behind the loading screen.
+ * after the call, once the map has laid its first view out (#1295). At most `cap` ms: a slow or
+ * failed picture never keeps the farm behind the loading screen.
  */
-export async function waitForVisiblePictures(): Promise<void> {
+export async function waitForVisiblePictures(cap: number): Promise<void> {
 	await new Promise((resolve) => requestAnimationFrame(resolve));
 	const visible = Array.from(document.images).filter(isInView);
 	// Asked for now: a lazy picture in view may never start by itself. Chromium never lazy-loads a
@@ -31,15 +31,12 @@ export async function waitForVisiblePictures(): Promise<void> {
 	// wait would always run to the cap.
 	for (const image of visible) image.loading = "eager";
 	const timer = { handle: 0 };
-	const cap = new Promise((resolve) => {
-		timer.handle = window.setTimeout(resolve, pictureWaitCap);
+	const capped = new Promise((resolve) => {
+		timer.handle = window.setTimeout(resolve, cap);
 	});
-	await Promise.race([Promise.all(visible.map(decodeImage)), cap]);
+	await Promise.race([Promise.all(visible.map(decodeImage)), capped]);
 	window.clearTimeout(timer.handle);
 }
-
-/** The longest the loading screen waits for the first view's pictures, in ms (#1295). */
-export const pictureWaitCap = 5_000;
 
 /**
  * Fetches and decodes each of `urls` at low priority once the browser is idle, after the first
