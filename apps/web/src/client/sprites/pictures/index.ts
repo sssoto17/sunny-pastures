@@ -19,13 +19,27 @@ export async function decodePicture(
 	image.crossOrigin = "anonymous";
 	image.fetchPriority = priority;
 	image.src = url;
-	try {
-		await image.decode();
-		return true;
-	} catch {
-		return false;
-	}
+	return await decodeImage(image);
 }
+
+/**
+ * Waits until every picture the page draws in view has loaded and decoded, or failed, a frame
+ * after the call, once the map has laid its first view out (#1295). At most `pictureWaitCap`: a
+ * slow or failed picture never keeps the farm behind the loading screen.
+ */
+export async function waitForVisiblePictures(): Promise<void> {
+	await new Promise((resolve) => requestAnimationFrame(resolve));
+	const visible = Array.from(document.images).filter(isInView);
+	const timer = { handle: 0 };
+	const cap = new Promise((resolve) => {
+		timer.handle = window.setTimeout(resolve, pictureWaitCap);
+	});
+	await Promise.race([Promise.all(visible.map(decodeImage)), cap]);
+	window.clearTimeout(timer.handle);
+}
+
+/** The longest the loading screen waits for the first view's pictures, in ms (#1295). */
+export const pictureWaitCap = 5_000;
 
 /**
  * Fetches and decodes each of `urls` at low priority once the browser is idle, after the first
@@ -53,4 +67,31 @@ function whenIdle(run: () => void): () => void {
 	return () => {
 		window.clearTimeout(handle);
 	};
+}
+
+/**
+ * `image` decoded: `decode()` waits for it to load first, and fails if it fails to load, if its
+ * `src` changes on the way (a fallback to the placeholder) or where there is no decoder.
+ */
+async function decodeImage(image: HTMLImageElement): Promise<boolean> {
+	try {
+		await image.decode();
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Whether any of `image`'s box is in the window. Art not yet loaded has no size, so its box is
+ * the point it will grow from; a hidden `<img>` (the ground's tile) is a point at the corner.
+ */
+function isInView(image: HTMLImageElement): boolean {
+	const box = image.getBoundingClientRect();
+	return (
+		box.right >= 0 &&
+		box.bottom >= 0 &&
+		box.left <= window.innerWidth &&
+		box.top <= window.innerHeight
+	);
 }

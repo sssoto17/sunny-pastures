@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { decodePicture, preloadSprites } from "../index";
+import { decodePicture, pictureWaitCap, preloadSprites, waitForVisiblePictures } from "../index";
 import { stubDecode, type DecodeStub } from "./decode";
 
 let decode: DecodeStub;
@@ -67,4 +67,57 @@ describe("preloadSprites", () => {
 		await vi.runAllTimersAsync();
 		expect(decode.requested).toEqual([]);
 	});
+});
+
+describe("waitForVisiblePictures", () => {
+	const inView = "https://art.example.test/wheat-3.webp";
+	const outOfView = "https://art.example.test/bakery.webp";
+
+	/** Draws `url` in the page, its box at `left` px. */
+	function drawPicture(url: string, left: number) {
+		const image = document.createElement("img");
+		image.src = url;
+		image.getBoundingClientRect = () => new DOMRect(left, 0, 0, 0);
+		document.body.append(image);
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		drawPicture(inView, 10);
+		drawPicture(outOfView, window.innerWidth + 400);
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		document.body.replaceChildren();
+	});
+
+	it("ends once every picture in view has decoded, leaving the ones out of view to load later", async () => {
+		const waiting = trackWait();
+		await vi.advanceTimersByTimeAsync(20);
+		expect(decode.requested.map((image) => image.src)).toEqual([inView]);
+		expect(waiting.isDone).toBe(false);
+
+		decode.settle(inView, true);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(waiting.isDone).toBe(true);
+	});
+
+	it("ends at the cap when a picture never loads, so the map shows anyway", async () => {
+		const waiting = trackWait();
+		await vi.advanceTimersByTimeAsync(pictureWaitCap - 1);
+		expect(waiting.isDone).toBe(false);
+
+		await vi.advanceTimersByTimeAsync(20);
+		expect(waiting.isDone).toBe(true);
+	});
+
+	/** Starts the wait and says whether it has ended. */
+	function trackWait() {
+		const waiting = { isDone: false };
+		void (async () => {
+			await waitForVisiblePictures();
+			waiting.isDone = true;
+		})();
+		return waiting;
+	}
 });
