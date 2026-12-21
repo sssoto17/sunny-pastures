@@ -1,8 +1,10 @@
 import { useState, type CSSProperties } from "react";
 
-import { defaultArtScale, findArtUrl } from "@/client/sprites";
+import { defaultArtScale, findArtUrl, isArtSet } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
+import { SheetSprite } from "@/components/ui";
 
+import { listPenAnimals, selectHerdSizes, stackByFeet, type PenAnimal } from "./animals";
 import {
 	listShownDecorations,
 	selectOwnersBought,
@@ -17,15 +19,60 @@ export interface SceneryProps {
 
 /**
  * The map's decorations (#1179): the roads, drawn before the lots, so they lie under every one, or
- * the props, drawn after them with each its depth as its z-index. Scenery only: no pointer events,
- * hidden from assistive technology. It reads only which owners are bought, so a clock tick redraws
- * none of it (ADR-0010, section 4, "The clock").
+ * the props, drawn after them with each its depth as its z-index, and the pens' animals among them,
+ * merged by their feet (#1320). Scenery only: no pointer events, so a press on an animal falls to
+ * its pen's tile, and hidden from assistive technology. It reads only which owners are bought and
+ * how many animals each pen holds, so a clock tick redraws none of it (ADR-0010, section 4).
  */
 export function Scenery({ layer }: SceneryProps) {
 	const bought = useFarmShallow(selectOwnersBought);
-	return listShownDecorations(layer, bought).map((each) => (
-		<DecorationArt key={each.key} decoration={each} />
-	));
+	const herds = useFarmShallow(selectHerdSizes);
+	const shown = listShownDecorations(layer, bought);
+	const drawn = layer === "props" && isArtSet() ? stackByFeet(shown, listAnimals(herds)) : shown;
+	return drawn.map((each) =>
+		"idle" in each ? (
+			<AnimalArt key={each.key} animal={each} />
+		) : (
+			<DecorationArt key={each.key} decoration={each} />
+		),
+	);
+}
+
+function listAnimals(herds: ReturnType<typeof selectHerdSizes>): readonly PenAnimal[] {
+	return [
+		...listPenAnimals("chickenPen", herds.chickenPen),
+		...listPenAnimals("cowPen", herds.cowPen),
+	];
+}
+
+interface AnimalArtProps {
+	readonly animal: PenAnimal;
+}
+
+/** One animal, its feet where it stands: the art only, so with the art unset none is drawn. */
+function AnimalArt({ animal }: AnimalArtProps) {
+	const { x, y, depth, side, idle, eat, isFlipped, offset } = animal;
+	return (
+		<span
+			data-animal={animal.key}
+			style={{
+				position: "absolute",
+				left: x,
+				top: y,
+				transform: "translate(-50%, -100%)",
+				pointerEvents: "none",
+				zIndex: depth,
+			}}
+		>
+			<SheetSprite
+				src={findArtUrl(idle) ?? ""}
+				altSrc={findArtUrl(eat) ?? ""}
+				size={side}
+				offset={offset}
+				isFlipped={isFlipped}
+			/>
+		</span>
+	);
 }
 
 interface DecorationArtProps {

@@ -295,3 +295,62 @@ function findEdgeDistance(
 			: [diamond.width / 2, diamond.height / 2];
 	return (a * b) / Math.hypot(a, b);
 }
+
+describe("Scenery's animals (#1320)", () => {
+	const hens: OwnedPen = { ...cowPen, animals: Array(4).fill({ status: "idle" }) };
+
+	function listAnimals(map: HTMLElement): HTMLElement[] {
+		return [...map.querySelectorAll<HTMLElement>("[data-animal]")];
+	}
+
+	it("draws a bought chicken pen's chickens, a rooster and two chicks, and a cow pen's cows", () => {
+		setArt();
+		const map = renderMap({ ...farm, pens: [hens, cowPen] });
+		const keys = listAnimals(map).map((each) => each.dataset["animal"]);
+
+		expect(keys.filter((key) => key?.startsWith("chickenPen/"))).toHaveLength(4 + 3);
+		expect(keys.filter((key) => key?.startsWith("cowPen/"))).toHaveLength(1);
+	});
+
+	it("draws none for an unbought pen", () => {
+		setArt();
+
+		expect(listAnimals(renderMap())).toEqual([]);
+	});
+
+	it("draws none while the art is unset", () => {
+		expect(listAnimals(renderMap({ ...farm, pens: [hens, cowPen] }))).toEqual([]);
+	});
+
+	it("plays its idle and eat sheets from the art bucket, its feet where it stands, at its depth", () => {
+		setArt();
+		const [cow] = listAnimals(renderMap({ ...farm, pens: [null, cowPen] }));
+		const sheets = [...(cow?.querySelectorAll<HTMLElement>("[style*='background-image']") ?? [])];
+
+		expect(sheets.map((each) => each.style.backgroundImage)).toEqual([
+			'url("https://art.example.test/sprites/animals/cow/cow-idle-side.webp")',
+			'url("https://art.example.test/sprites/animals/cow/cow-eat.webp")',
+		]);
+		expect(cow?.style.transform).toBe("translate(-50%, -100%)");
+		expect(Number(cow?.style.zIndex)).toBeGreaterThanOrEqual(0);
+	});
+
+	it("takes no press, so a press falls through to its pen's tile", () => {
+		setArt();
+		const [hen] = listAnimals(renderMap({ ...farm, pens: [hens, null] }));
+
+		expect(hen?.style.pointerEvents).toBe("none");
+		expect(hen?.closest("button")).toBeNull();
+	});
+
+	it("stacks with the props by its feet, among the pen's parts", () => {
+		setArt();
+		const map = renderMap({ ...farm, pens: [hens, null] });
+		const drawn = [
+			...map.querySelectorAll<HTMLElement>("[data-animal], img[data-decoration^='props/']"),
+		];
+		const tops = drawn.map((each) => parseFloat(each.style.top));
+
+		expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+	});
+});
