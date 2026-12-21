@@ -304,7 +304,7 @@ describe("the herd and the clock (#1263)", () => {
 		};
 		renderWithStore(
 			<Profiler id="herd" onRender={() => (renders += 1)}>
-				<Herd index={0} stage={stage} />
+				<Herd index={0} stage={stage} onGoToMill={vi.fn()} onDragChange={vi.fn()} />
 			</Profiler>,
 			store,
 		);
