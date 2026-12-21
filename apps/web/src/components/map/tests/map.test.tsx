@@ -135,7 +135,7 @@ describe("FarmMap lots", () => {
 		expect(outline?.getAttribute("stroke-dasharray")).toBe("4 8");
 	});
 
-	it("gives a lot whose Level is reached a firmer line over a wash, its ghost and its price (#1288)", () => {
+	it("gives a lot whose Level is reached a firmer line over a wash, its ghost and its Buy tag (#1288)", () => {
 		renderMap({ ...farm, pens: [], facilities: [] }, 2);
 
 		const mill = screen.getByRole("button", { name: /^Feed mill, for sale/ });
@@ -148,9 +148,39 @@ describe("FarmMap lots", () => {
 		const ghost = mill.querySelector<HTMLImageElement>("[data-lot-ghost]");
 		expect(ghost?.getAttribute("src")).toBe("/sprites/placeholder/feed-mill.svg");
 		expect(ghost?.className).toContain("opacity-32");
-		const badge = mill.parentElement?.querySelector("[data-tone]");
-		expect(badge?.textContent).toBe(currentContent.facilities[0].price.toLocaleString("en"));
-		expect(badge?.querySelector("svg")).not.toBeNull();
+		const tag = document.querySelector<HTMLElement>('[data-price-tag="facility-0"]');
+		expect(tag?.closest("[data-lot-labels]")).not.toBeNull();
+		expect(tag?.textContent).toBe(`Buy${String(currentContent.facilities[0].price)}`);
+		expect(tag?.querySelector("svg")).not.toBeNull();
+	});
+
+	it("hangs the Buy tag 4 map px under the front corner, never smaller than its real size (#1288)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] }, 2);
+
+		const tag = document.querySelector<HTMLElement>('[data-price-tag="pen-0"]');
+		const { x, y, width, height } = findFootprintBox(findLot("Chicken pen"));
+		expect(tag?.style.top).toBe(`${String(y + height + 4)}px`);
+		expect([tag?.style.left, tag?.style.translate]).toEqual([`${String(x + width / 2)}px`, "-50%"]);
+		expect(tag?.style.scale).toBe("max(1, calc(1 / var(--map-zoom, 1)))");
+	});
+
+	it("says which Level opens a locked lot on a tap, for 2.4 s or until the next tap (#1288)", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		renderMap({ ...farm, pens: [], facilities: [] }, 1);
+		const tip = () => screen.queryByRole("status");
+
+		await userEvent.click(getLotTile(/^Bakery, for sale/));
+		expect(tip()?.textContent).toBe("Bakery opens at Level 3");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		act(() => {
+			vi.advanceTimersByTime(2400);
+		});
+		expect(tip()).toBeNull();
+
+		await userEvent.click(getLotTile(/^Bakery, for sale/));
+		fireEvent.pointerDown(document.body);
+		expect(tip()).toBeNull();
+		vi.useRealTimers();
 	});
 
 	it("draws the outlines under every lot and prop, over the roads (#952)", () => {
@@ -175,15 +205,6 @@ describe("FarmMap lots", () => {
 		renderMap();
 
 		expect(document.querySelector('[data-lot-outline="barn-0"]')).toBeNull();
-	});
-
-	it("puts a lot for sale's price tag inside its footprint, near its top corner (#952)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] }, 4);
-
-		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
-		const tag = bakery.querySelector<HTMLElement>("[data-price-tag]");
-		expect(tag?.style.top).toBe("24%");
-		expect(tag?.className).toContain("left-1/2");
 	});
 
 	it("draws a placeholder in a fixed box as wide as the footprint, centred on it", () => {
