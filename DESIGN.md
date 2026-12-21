@@ -399,10 +399,11 @@ soft warm drop shadow that follows its pill.
   as it opens, sliding in from the right. Without room there it opens on the left, and without room
   on either side on the roomier one, over the building. It always shifts to stay on screen, below
   the HUD's top row and 16 px in from the other edges, and it follows the building as the map moves.
-  On a phone it is a sheet up from the bottom, at most 64% of the screen high, rounded at its top
-  corners. Its header carries the building's picture (40 px) before the name, and one muted line
-  under the name ("Tier 1 of 3 · 2 slots"); its padding is 16 px at the sides and 14 px between
-  sections, as the prototype's (#1055).
+  A drag on the map beside it still pans the map; a plain click or tap there closes it. On a phone
+  it is a sheet up from the bottom, at most 64% of the screen high, rounded at its top corners. Its
+  header carries the building's picture (40 px) before the name, and one muted line under the name
+  ("Tier 1 of 3 · 2 slots"); its padding is 16 px at the sides and 14 px between sections, as the
+  prototype's (#1055).
 - **Toast:** a raised linen card at the bottom centre (the top on a phone), with a quiet close
   button; up to three stack. `showToast(message, { tone })` takes one of three tones, `neutral` by
   default (#847). Each pairs its colour with a leading 20 px icon and the message's words (The Never

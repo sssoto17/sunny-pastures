@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { placeBeside } from "../beside";
@@ -123,5 +123,25 @@ describe("Dialog beside its lot (#1359)", () => {
 
 	it("keeps to its place in the corner with no lot to stand by", () => {
 		expect(renderBeside(null).readPlace()).toEqual(["", ""]);
+	});
+
+	it("closes on a press on its scrim, not on one that began in the card (#1359)", () => {
+		const onOpenChange = vi.fn();
+		render(
+			<Dialog title="Bakery" placement="beside" isOpen onOpenChange={onOpenChange}>
+				<p>Bread</p>
+			</Dialog>,
+		);
+		const scrim = document.querySelector("[data-drag-through]");
+		if (scrim === null) throw new Error("The dialog has no scrim.");
+
+		// The browser clicks what the two ends of a press share: the scrim, for one that left the card.
+		fireEvent.pointerDown(screen.getByText("Bread"), { isPrimary: true });
+		fireEvent.click(scrim);
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		fireEvent.pointerDown(scrim, { isPrimary: true });
+		fireEvent.click(scrim);
+		expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 	});
 });
