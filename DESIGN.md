@@ -614,6 +614,25 @@ on. Its tap area is at least 44 × 44 px at every map zoom: it grows back by
 collect pops it (to 112%, then to nothing, 220 ms); a refused tap shakes it. Its name says what a
 tap does ("Collect 3 bread from the bakery").
 
+### MapAnimal
+
+An animal standing in its pen on the map (#1263, decided in #1056): its sprite, at least 44 px wide,
+over a soft drop shadow. A hungry one is pale (45% saturation) and thinks of its feed in a
+ThoughtBubble over its head; colour is never the only sign. As its feed lands it squashes and
+stretches about its feet (320 ms), for every player (The Still Stall Rule). Its name says what a
+press does.
+
+### ThoughtBubble
+
+A thought over the map (#1263, decided in #1056): a linen bubble with a small round tail, raised,
+the same size on screen at every zoom. Over a hungry animal's head it is 34 px with a 24 px picture
+and drifts up 3 px every 3 s, each animal a second apart. Over a pen's trough it is the 52 px feed
+bubble, a button with the barn's count on its corner: every 4 s, from 1 s after it shows, the feed
+in it rings like a bell (it lifts 11% of its height tilting left, holds, swings from its top and
+settles in about 0.9 s) while the bubble stays still. Short of feed, the picture fades and greys and
+the feed mill shows small on its corner. Both loops run under reduced motion too: the bell is the
+one sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
+
 ### RingBadge
 
 A working building's badge on the map (#1144): a 48 px linen disc with what is being made (a
