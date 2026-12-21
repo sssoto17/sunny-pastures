@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { StoreApi } from "zustand/vanilla";
 
 import { createBrowserApi } from "@/client/api";
 import { getBrowserSession } from "@/client/session";
+import { isArtSet, preloadAllSprites, waitForFirstView } from "@/client/sprites";
 import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { LayoutProvider } from "@/components/layout";
@@ -93,13 +94,7 @@ function GameScreen({ account }: { readonly account: AccountView }) {
 	}
 
 	// The Level is null exactly while the farm has no prediction yet.
-	if (status === "loading" || level === null) {
-		return (
-			<div className={`${waitingClass} font-display text-xl text-muted`}>
-				<p role="status">Loading your farm…</p>
-			</div>
-		);
-	}
+	if (status === "loading" || level === null) return <Loading />;
 
 	// A first visit picks a display name before the farm opens; a return visit has one (MUST-09.1,
 	// MUST-09.2; #872). On the tablecloth, as loading is, so the map isn't laid behind the question.
@@ -111,19 +106,75 @@ function GameScreen({ account }: { readonly account: AccountView }) {
 		);
 	}
 
-	return <FarmScreen level={level} account={account} />;
+	return (
+		<PictureWait>
+			{(isWaiting) => <FarmScreen level={level} account={account} isCovered={isWaiting} />}
+		</PictureWait>
+	);
+}
+
+/** "Loading your farm…" on the tablecloth; over the farm, as `PictureWait` lays it, with `isOver`. */
+function Loading({ isOver = false }: { readonly isOver?: boolean }) {
+	return (
+		<div
+			className={`${waitingClass} font-display text-xl text-muted ${isOver ? "fixed inset-0 z-70" : ""}`}
+		>
+			<p role="status">Loading your farm…</p>
+		</div>
+	);
+}
+
+/**
+ * The farm under the loading screen until every picture its first view draws has loaded and
+ * decoded, so the map appears whole; at most `pictureWaitCap`, then it shows anyway. Then the rest
+ * of the sprites preload in idle time (#1295). With the art unset there is nothing to wait for.
+ * The farm is laid out underneath, inert, since only its own `<img>`s know what is in view.
+ * Pattern: the real map as its own preload list. Rejected: a list of the first view's pictures
+ * worked out from the farm and the camera, which would copy the map's layout.
+ */
+function PictureWait({ children }: { readonly children: (isWaiting: boolean) => ReactNode }) {
+	const [isWaiting, setIsWaiting] = useState(isArtSet);
+	useEffect(() => {
+		if (!isArtSet()) return;
+
+		const live: { isLive: boolean; cancel: (() => void) | null } = { isLive: true, cancel: null };
+		void (async () => {
+			await waitForFirstView();
+			if (!live.isLive) return;
+
+			setIsWaiting(false);
+			live.cancel = preloadAllSprites();
+		})();
+		return () => {
+			live.isLive = false;
+			live.cancel?.();
+		};
+	}, []);
+	return (
+		<>
+			<div className="contents" inert={isWaiting}>
+				{children(isWaiting)}
+			</div>
+			{isWaiting && <Loading isOver />}
+		</>
+	);
 }
 
 interface FarmScreenProps {
 	readonly level: number;
 	readonly account: AccountView;
+	/**
+	 * Whether "Loading your farm…" still covers the farm (#1295). The level-up dialog waits for it:
+	 * it opens in a portal, outside the farm's `inert`, and would take focus behind the cover.
+	 */
+	readonly isCovered: boolean;
 }
 
 /**
  * The farm itself, once it has loaded and has a name: the map, the HUD and what flies between them.
  * Its own component, so the goods' flights (#1054) and the lifted dialogs live only while it shows.
  */
-function FarmScreen({ level, account }: FarmScreenProps) {
+function FarmScreen({ level, account, isCovered }: FarmScreenProps) {
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
@@ -219,7 +270,7 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 				</p>,
 				document.body,
 			)}
-			<LevelUp onClose={account.onLevelUpClose} />
+			{!isCovered && <LevelUp onClose={account.onLevelUpClose} />}
 		</>
 	);
 }
