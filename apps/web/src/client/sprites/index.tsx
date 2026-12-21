@@ -79,13 +79,15 @@ export const spriteManifest = {
 	strawberries: { name: "strawberries" },
 	chickenFeed: { name: "chicken-feed" },
 	cowFeed: { name: "cow-feed" },
-	egg: { name: "egg" },
-	milk: { name: "milk" },
+	// The egg, the milk and the cheese are from the pen animals' pack, in the art export's folder of
+	// icons; it has no cream or butter, so those keep their own pictures (admin, #1239).
+	egg: { name: "icons/egg" },
+	milk: { name: "icons/milk" },
 	bread: { name: "bread" },
 	cookies: { name: "cookies" },
 	cream: { name: "cream" },
 	butter: { name: "butter" },
-	cheese: { name: "cheese" },
+	cheese: { name: "icons/cheese" },
 	strawberryCake: { name: "strawberry-cake" },
 	chickenPen: { name: "chicken-pen" },
 	chicken: { name: "chicken" },

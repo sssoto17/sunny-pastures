@@ -142,6 +142,16 @@ describe("the sprite manifest", () => {
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.webp");
 	});
 
+	it("asks for the Farm Animals HD pictures for egg, milk and cheese, and keeps butter's and cream's (#1239)", () => {
+		const base = "https://art.example.test/v3";
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+		expect(spriteUrl("egg")).toBe(`${base}/icons/egg.webp`);
+		expect(spriteUrl("milk")).toBe(`${base}/icons/milk.webp`);
+		expect(spriteUrl("cheese")).toBe(`${base}/icons/cheese.webp`);
+		expect(spriteUrl("butter")).toBe(`${base}/butter.webp`);
+		expect(spriteUrl("cream")).toBe(`${base}/cream.webp`);
+	});
+
 	it("serves a file with no placeholder from the art base URL, and nothing while it is unset (#1179)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
 		expect(findArtUrl("props/tree_3.webp")).toBeNull();
