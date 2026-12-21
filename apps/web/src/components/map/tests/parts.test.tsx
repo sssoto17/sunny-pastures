@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,9 +6,11 @@ import type { OwnedPen } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
+import { spritePartClass } from "@/components/ui";
 
 import type * as Board from "../board";
 import type { ReadPixels } from "../board";
+import { decorations } from "../decorations";
 import { buildAlphaMask, hitCell, mirrorMask, traceMask } from "../hits";
 import { FarmMap } from "../index";
 import { lots } from "../lots";
@@ -57,6 +59,36 @@ async function findParts(name: string): Promise<HTMLElement[]> {
 
 		return parts;
 	});
+}
+
+/** The drawn pictures of `owner`'s parts, in the scenery layer. */
+function listDrawnParts(owner: string): HTMLImageElement[] {
+	const keys = decorations
+		.filter((each) => each.isPart && each.owner === owner)
+		.map((each) => each.key);
+	return [...document.querySelectorAll<HTMLImageElement>("img[data-decoration]")].filter((img) =>
+		keys.includes(img.dataset["decoration"] ?? ""),
+	);
+}
+
+/** Answers `element`'s `matches(":focus-visible")` with `answer`, and every other selector as jsdom. */
+function answerFocusVisible(element: HTMLElement, isVisible: boolean) {
+	const matchesAsJsdom = Element.prototype.matches.bind(element);
+	vi.spyOn(element, "matches").mockImplementation((selector) =>
+		selector === ":focus-visible" ? isVisible : matchesAsJsdom(selector),
+	);
+}
+
+function isDrawnLit(img: HTMLImageElement): boolean {
+	return img.hasAttribute("data-lit");
+}
+
+/** Every lit picture that is no part of the cow pen: there should be none. */
+function listUnlitScenery(): HTMLImageElement[] {
+	const parts = listDrawnParts("cowPen");
+	return [...document.querySelectorAll<HTMLImageElement>("img[data-lit]")].filter(
+		(img) => !parts.includes(img),
+	);
 }
 
 describe("FarmMap lot parts", () => {
@@ -159,6 +191,65 @@ describe("FarmMap lot parts", () => {
 		expect(stall.getAttribute("src")).toBe("https://art.example.test/sprites/order-stall.webp");
 		expect(stall.getAttribute("fetchpriority")).toBe("high");
 		expect(stall.getAttribute("loading")).toBeNull();
+	});
+
+	it("lights every part of a hovered pen together, and puts them out when it leaves (#1291)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+		const [fence] = await findParts("Cow pen");
+		if (fence === undefined) throw new Error("The cow pen has no part.");
+
+		await userEvent.hover(fence);
+
+		expect(listDrawnParts("cowPen").every(isDrawnLit)).toBe(true);
+		expect(listDrawnParts("cowPen")).toHaveLength(6);
+		expect(listUnlitScenery()).toEqual([]);
+		await userEvent.unhover(fence);
+		expect(listDrawnParts("cowPen").some(isDrawnLit)).toBe(false);
+	});
+
+	it("fades every part as its button fades, and never a decoration that takes no press", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+		await findParts("Cow pen");
+		const drawn = [...document.querySelectorAll<HTMLImageElement>("img[data-decoration]")];
+		const isPartOf = (img: HTMLImageElement) =>
+			decorations.some((each) => each.key === img.dataset["decoration"] && each.isPart);
+
+		expect(drawn.filter(isPartOf).every((img) => img.className === spritePartClass)).toBe(true);
+		expect(drawn.filter((img) => !isPartOf(img)).every((img) => img.className === "")).toBe(true);
+	});
+
+	it("lights a pen's parts while it has keyboard focus, as on hover (#1291)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+		await findParts("Cow pen");
+		const pen = screen.getByRole("button", { name: "Cow pen" });
+		answerFocusVisible(pen, true);
+
+		act(() => {
+			pen.focus();
+		});
+
+		expect(listDrawnParts("cowPen").every(isDrawnLit)).toBe(true);
+		act(() => {
+			pen.blur();
+		});
+		expect(listDrawnParts("cowPen").some(isDrawnLit)).toBe(false);
+	});
+
+	it("lights nothing for a tap's focus, which isn't keyboard focus", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+		await findParts("Cow pen");
+		const pen = screen.getByRole("button", { name: "Cow pen" });
+		answerFocusVisible(pen, false);
+
+		act(() => {
+			pen.focus();
+		});
+
+		expect(listDrawnParts("cowPen").some(isDrawnLit)).toBe(false);
 	});
 
 	it("keeps a pen's placeholder, and draws no parts, while the art is unset", () => {
