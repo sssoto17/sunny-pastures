@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -78,6 +78,20 @@ function press(from: Element) {
 	};
 }
 
+const onePen: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
+/** Each pen on its own, with one hungry animal. */
+const shortPens = [
+	{ animal: "Chicken", feed: "chicken-feed", pens: [onePen, null] },
+	{ animal: "Cow", feed: "cow-feed", pens: [null, onePen] },
+];
+
+/** The placeholder sprites drawn in `element`, by file name. */
+function readSprites(element: Element): string[] {
+	return [...element.querySelectorAll("img")].map(
+		(each) => /([\w-]+)\.svg$/.exec(each.src)?.[1] ?? "",
+	);
+}
+
 describe("the pen's animals on the map (#1263)", () => {
 	it("shows each animal hungry, with a feed bubble counting the barn's feed", async () => {
 		await renderFarm({ barn: { chickenFeed: 4 } });
@@ -90,16 +104,20 @@ describe("the pen's animals on the map (#1263)", () => {
 		expect(bubble?.querySelector("[class*=feed-ring]")).not.toBeNull();
 	});
 
-	it("shows the feed mill in the thoughts and the bubble when the barn holds no feed", async () => {
-		await renderFarm({});
+	it.each(shortPens)(
+		"shows only the feed, no feed mill, in the $animal pen's thoughts and bubble when the barn holds none (#1371)",
+		async ({ animal, feed, pens }) => {
+			await renderFarm({ pens });
 
-		const chicken = screen.getByRole("button", {
-			name: /^Chicken 1: hungry, no chicken feed left/,
-		});
-		expect(chicken.querySelectorAll("img")).toHaveLength(3);
-		// The bubble's feed fades, with the feed mill on its corner.
-		expect(document.querySelectorAll("[data-feed-bubble] img")).toHaveLength(2);
-	});
+			const name = new RegExp(`^${animal} 1: hungry, no ${animal.toLowerCase()} feed left`);
+			const hungry = screen.getByRole("button", { name });
+			// The animal and its thought's feed; the bubble's feed alone, faded.
+			expect(readSprites(hungry)).toEqual([animal.toLowerCase(), feed]);
+			const bubble = document.querySelector("[data-feed-bubble]");
+			expect(bubble && readSprites(bubble)).toEqual([feed]);
+			expect(bubble?.querySelector(".opacity-45")).not.toBeNull();
+		},
+	);
 
 	it("shows no bubble and no thought once every animal is fed", async () => {
 		const pen: OwnedPen = {
@@ -255,39 +273,73 @@ describe("dragging feed across the pen's animals (#1263)", () => {
 	});
 });
 
-describe("going to the feed mill from the pen (#1263)", () => {
+describe("a tap on the pen short of feed (#1371)", () => {
 	const mill: OwnedFacility = {
-		tier: 1,
+		tier: 2,
 		jobs: [],
 		lastRecipe: null,
 		addOns: { loop: false, collector: false },
 	};
+	const stocked = { facilities: [mill], silo: { wheat: 8, corn: 8 } };
 
-	it("opens the feed mill's panel from a hungry animal's thought, and the map glides there", async () => {
-		const user = await renderFarm({ facilities: [mill] });
-		const content = document.querySelector<HTMLElement>("[style*='--map-zoom']");
-		const from = content?.style.transform;
+	/** The one open panel, its held stops, its reds, and the feeds sent. */
+	function readPanel() {
+		const panel = screen.getByRole("dialog");
+		const reds = within(panel).getAllByRole("button", { name: /^Make / });
+		const held = panel.querySelectorAll("[data-held='true']");
+		return {
+			isPen: panel === screen.queryByRole("dialog", { name: / pen$/ }),
+			held: [...held].map((stop) => stop.getAttribute("aria-label")),
+			reds: reds.map((red) => red.textContent),
+			sent: readFeedSent(),
+		};
+	}
 
-		await user.click(screen.getByRole("button", { name: /^Chicken 2: hungry, no chicken feed/ }));
-
-		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
-		expect(content?.className).toContain("transition-transform");
-		await user.click(screen.getByRole("button", { name: "Close Feed mill" }));
-		act(() => {
-			vi.advanceTimersByTime(500);
-		});
-		expect(content?.style.transform).toBe(from);
+	const openPanel = (red: string) => ({
+		isPen: true,
+		held: ["Feed mill: Make feed. Go to the feed mill."],
+		reds: [red],
+		sent: 0,
 	});
 
-	it("opens it from the feed bubble too", async () => {
-		const user = await renderFarm({ facilities: [mill] });
+	it.each(shortPens)(
+		"opens the $animal pen's panel from a hungry animal, with the feed mill stop ringed",
+		async ({ animal, pens }) => {
+			const user = await renderFarm({ ...stocked, pens });
 
-		await user.click(
-			screen.getByRole("button", { name: "No chicken feed left: go to the feed mill." }),
-		);
+			const feed = `${animal.toLowerCase()} feed`;
+			const name = `${animal} 1: hungry, no ${feed} left: open the ${animal.toLowerCase()} pen`;
+			await user.click(screen.getByRole("button", { name }));
 
-		expect(screen.getByRole("dialog", { name: "Feed mill" })).toBeTruthy();
-		expect(readFeedSent()).toBe(0);
+			expect(readPanel()).toEqual(openPanel(`Make ${feed}`));
+		},
+	);
+
+	it.each(shortPens)(
+		"opens the $animal pen's panel from the feed bubble too",
+		async ({ animal, pens }) => {
+			const user = await renderFarm({ ...stocked, pens });
+
+			const low = animal.toLowerCase();
+			const name = `No ${low} feed left: open the ${low} pen.`;
+			await user.click(screen.getByRole("button", { name }));
+
+			expect(readPanel()).toEqual(openPanel(`Make ${low} feed`));
+		},
+	);
+
+	it("opens nothing as a drag that used up the feed ends on the bubble it started from", async () => {
+		await renderFarm({ ...stocked, barn: { chickenFeed: 1 } });
+		const bubble = screen.getByRole("button", { name: /^Feed the chickens/ });
+
+		const drag = press(bubble);
+		drag.move(chickenBox(0));
+		drag.move(bubble);
+		drag.end();
+		fireEvent.click(screen.getByRole("button", { name: /^No chicken feed left/ }));
+
+		expect(readFeedLeft()).toEqual({ inBarn: 0, hungry: 2 });
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
 
@@ -302,13 +354,7 @@ describe("the herd and the clock (#1263)", () => {
 		let renders = 0;
 		renderWithStore(
 			<Profiler id="herd" onRender={() => (renders += 1)}>
-				<Herd
-					index={0}
-					stage={twoSpots}
-					onGoToMill={vi.fn()}
-					onOpen={vi.fn()}
-					onDragChange={vi.fn()}
-				/>
+				<Herd index={0} stage={twoSpots} onOpen={vi.fn()} onDragChange={vi.fn()} />
 			</Profiler>,
 			store,
 		);
@@ -347,13 +393,7 @@ function renderHerd(animals: number) {
 	};
 	const store = createHeldStore({ ...newEnvelope(start).state, pens: [pen] });
 	renderWithStore(
-		<Herd
-			index={0}
-			stage={twoSpots}
-			onGoToMill={vi.fn()}
-			onOpen={vi.fn()}
-			onDragChange={vi.fn()}
-		/>,
+		<Herd index={0} stage={twoSpots} onOpen={vi.fn()} onDragChange={vi.fn()} />,
 		store,
 	);
 	return store;

@@ -78,7 +78,7 @@ describe("listAnimals", () => {
 			"Chicken 1: laying, 1 min 20 s left",
 		);
 		const short = listAnimals(pen, 0, { state: "short" });
-		expect(short[1]?.label).toBe("Chicken 2: hungry, no chicken feed left: go to the feed mill");
+		expect(short[1]?.label).toBe("Chicken 2: hungry, no chicken feed left: open the chicken pen");
 	});
 
 	it("selects the same cue while the farm stays the same, and a new one when it changes", () => {

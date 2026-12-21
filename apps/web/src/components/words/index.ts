@@ -347,8 +347,8 @@ export function phrasePenLine(pen: string, nextMs: number | null, waiting: numbe
 
 /**
  * An animal on the map, for assistive tech (#1056): "Chicken 2: hungry. Tap to feed, or drag across
- * the chickens to feed each", "…: hungry, no chicken feed left: go to the feed mill", or "Chicken 2:
- * laying, 2 min left" (`readyMs`).
+ * the chickens to feed each", "…: hungry, no chicken feed left: open the chicken pen" (#1371), or
+ * "Chicken 2: laying, 2 min left" (`readyMs`).
  */
 export function phraseAnimal(
 	pen: string,
@@ -357,7 +357,7 @@ export function phraseAnimal(
 ): string {
 	const name = `${capitalise(nameAnimal(pen, 1))} ${String(slot + 1)}`;
 	const feed = nameGood(findPenFeed(pen), 2);
-	if (readyMs === "short") return `${name}: hungry, no ${feed} left: go to the feed mill`;
+	if (readyMs === "short") return `${name}: hungry, no ${feed} left: ${phraseOpenPen(pen)}`;
 
 	return readyMs === "feed"
 		? `${name}: hungry. Tap to feed, or drag across the ${nameAnimal(pen, 2)} to feed each`
@@ -367,11 +367,11 @@ export function phraseAnimal(
 /**
  * The feed bubble over the trough, for assistive tech (#1056): "Feed the chickens: 4 chicken feed
  * in the barn. Tap to feed, or drag it across the chickens.", or, with none (`null`), "No chicken
- * feed left: go to the feed mill."
+ * feed left: open the chicken pen." (#1371)
  */
 export function phraseFeedCue(pen: string, inBarn: number | null): string {
 	const feed = nameGood(findPenFeed(pen), 2);
-	if (inBarn === null) return `No ${feed} left: go to the feed mill.`;
+	if (inBarn === null) return `No ${feed} left: ${phraseOpenPen(pen)}.`;
 
 	const animals = nameAnimal(pen, 2);
 	return `Feed the ${animals}: ${formatCount(inBarn)} ${feed} in the barn. Tap to feed, or drag it across the ${animals}.`;
@@ -568,6 +568,11 @@ function findSource(good: string): string | null {
 			Object.values(facility.recipes).some((recipe: Recipe) => recipe.output.good === good),
 		) ?? currentContent.pens.find((pen) => pen.product === good);
 	return maker === undefined ? null : `the ${nameFacilityOrPen(maker.id).toLowerCase()}`;
+}
+
+/** What a tap on the map does short of feed (#1371): "open the chicken pen". */
+function phraseOpenPen(pen: string): string {
+	return `open the ${nameFacilityOrPen(pen).toLowerCase()}`;
 }
 
 function findPenWords(pen: string): { readonly doing: string } {

@@ -241,11 +241,11 @@ describe("the pen's words (#1056)", () => {
 		);
 	});
 
-	it("phraseFeedCue names the barn's feed, or sends to the mill without it", () => {
+	it("phraseFeedCue names the barn's feed, or opens the pen without it", () => {
 		expect(phraseFeedCue("chickenPen", 4)).toBe(
 			"Feed the chickens: 4 chicken feed in the barn. Tap to feed, or drag it across the chickens.",
 		);
-		expect(phraseFeedCue("cowPen", null)).toBe("No cow feed left: go to the feed mill.");
+		expect(phraseFeedCue("cowPen", null)).toBe("No cow feed left: open the cow pen.");
 		expect(phraseNoneLeft("chickenFeed")).toBe("No chicken feed left.");
 	});
 
