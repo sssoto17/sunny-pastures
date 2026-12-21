@@ -1,30 +1,13 @@
 import { Info, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { createMark } from "@/client/mark";
 import { IconButton } from "@/components/ui";
 
-// Whether the save note has opened itself once (#1177), kept in `localStorage` as the level-up
-// dialog keeps its Level (`levelUp/shown.ts`). A browser that blocks storage reads nothing and
-// keeps nothing, so there the note opens itself on each visit, which is the safe side of MUST-09.3.
-const key = "sunny-pastures:save-note-shown";
-
-function hasOpenedItself(): boolean {
-	try {
-		return localStorage.getItem(key) !== null;
-	} catch (error) {
-		if (!(error instanceof DOMException)) throw error;
-
-		return false;
-	}
-}
-
-function markOpenedItself(): void {
-	try {
-		localStorage.setItem(key, "1");
-	} catch (error) {
-		if (!(error instanceof DOMException)) throw error;
-	}
-}
+// Whether the save note has opened itself once (#1177), a mark in `localStorage` (#1318). A browser
+// that blocks storage reads nothing and keeps nothing, so there the note opens itself on each
+// visit, which is the safe side of MUST-09.3.
+const openedItself = createMark("save-note-shown");
 
 const title = "Where your farm is saved";
 
@@ -51,9 +34,9 @@ export function SaveNote({ placement, children }: SaveNoteProps) {
 	const noteRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
-		if (hasOpenedItself()) return;
+		if (openedItself.read() !== null) return;
 
-		markOpenedItself();
+		openedItself.set();
 		setIsOpen(true);
 	}, []);
 

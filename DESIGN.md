@@ -615,6 +615,16 @@ on. Its tap area is at least 44 × 44 px at every map zoom: it grows back by
 collect pops it (to 112%, then to nothing, 220 ms); a refused tap shakes it. Its name says what a
 tap does ("Collect 3 bread from the bakery").
 
+### BellToken
+
+A sign on the map that something waits there (#1275, decided in #1231): the GoodsToken's linen pill,
+raised, 44 × 44 px at least at every map zoom, holding a handbell at a good's picture size (28 px).
+The handbell is a 24 px-grid icon in lucide's style (2 px round strokes in ink), its bell filled
+with `scene-gold`, tilted 20° left at rest. It grows back from its middle, which marks its place.
+Every 4 s, the first 1 s after it shows, the bell alone rings (`feed-ring`, the pen feed's own ring
+from #1056): it lifts 0.11 of its height and swings from its knob for 880 ms, for every player. It
+pops away as the GoodsToken does. Its name says what a tap opens and why.
+
 ### MapAnimal
 
 An animal standing in its pen on the map (#1263, decided in #1056): its sprite, at least 44 px wide,
@@ -790,8 +800,11 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   every 6 s, as waiting goods do; a harvest the silo can't take shakes it.
 - **Cue:** a ready plot carries no badge or label: its ripe picture and its hop say it, and its name
   says a press harvests it (#1178, as the prototype in #1070). A building or pen with finished goods
-  shows a GoodsToken above its art (#1054, #1133). "Barn full!" rises to the right of the building,
-  or to the left where the right has no room.
+  shows a GoodsToken above its art (#1054, #1133). The order stall shows a BellToken while at least
+  one order can be delivered, its middle on the art's upper left corner, 0.1 of its width in and
+  0.25 of its height down, with no count (the Orders tile's badge has it); a tap opens the order
+  board, as the stall does, and the bell pops away when the last ready order goes (#1275). "Barn
+  full!" rises to the right of the building, or to the left where the right has no room.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals; each hungry one is pale and thinks of its feed, and the feed bubble (a
   ThoughtBubble) waits over the trough with the barn's count. A tap on the bubble or a hungry animal

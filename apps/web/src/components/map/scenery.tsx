@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react";
 
 import { defaultArtScale, findArtUrl } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
+import { spritePartClass } from "@/components/ui";
 
 import {
 	listShownDecorations,
@@ -9,10 +10,13 @@ import {
 	type Decoration,
 	type DecorationLayer,
 } from "./decorations";
+import { isLit, unlit, type Light } from "./light";
 import { tileSize } from "./lots";
 
 export interface SceneryProps {
 	readonly layer: DecorationLayer;
+	/** Whose parts brighten with their lot's button (#1291). @default unlit */
+	readonly light?: Light;
 }
 
 /**
@@ -21,15 +25,17 @@ export interface SceneryProps {
  * hidden from assistive technology. It reads only which owners are bought, so a clock tick redraws
  * none of it (ADR-0010, section 4, "The clock").
  */
-export function Scenery({ layer }: SceneryProps) {
+export function Scenery({ layer, light = unlit }: SceneryProps) {
 	const bought = useFarmShallow(selectOwnersBought);
 	return listShownDecorations(layer, bought).map((each) => (
-		<DecorationArt key={each.key} decoration={each} />
+		<DecorationArt key={each.key} decoration={each} isLit={isLit(light, each)} />
 	));
 }
 
 interface DecorationArtProps {
 	readonly decoration: Decoration;
+	/** Brightened with its lot's button, as a part of a hovered or focused pen (#1291). */
+	readonly isLit: boolean;
 }
 
 /**
@@ -41,7 +47,7 @@ interface DecorationArtProps {
  * its trees arrive (#1256, option 2), and with `crossOrigin`, as the hit board reads a lot part's
  * mask: one CORS mode is one cache entry, so a part's file is requested once, not twice (#1256).
  */
-function DecorationArt({ decoration }: DecorationArtProps) {
+function DecorationArt({ decoration, isLit }: DecorationArtProps) {
 	const [failedUrl, setFailedUrl] = useState<string | null>(null);
 	const url = findArtUrl(decoration.path);
 	if (url === null || url === failedUrl) return null;
@@ -55,6 +61,9 @@ function DecorationArt({ decoration }: DecorationArtProps) {
 			aria-hidden
 			draggable={false}
 			data-decoration={decoration.key}
+			// A part fades as its lot's button does (#1291); scenery never brightens.
+			{...(decoration.isPart ? { className: spritePartClass } : {})}
+			{...(isLit ? { "data-lit": "" } : {})}
 			src={url}
 			crossOrigin="anonymous"
 			loading="lazy"

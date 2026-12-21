@@ -1,6 +1,6 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { currentRulesVersion } from "@sunny-pastures/sim";
 
@@ -12,6 +12,8 @@ import {
 	type LoadResult,
 } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
+import { listSpriteUrls, pictureWaitCap } from "@/client/sprites";
+import { stubDecode, type DecodeStub } from "@/client/sprites/pictures/tests/decode";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore, setFarmFields } from "@/client/store/tests/held";
 
@@ -247,5 +249,90 @@ describe("Game", () => {
 		setup(farm);
 
 		expect(await screen.findByRole("button", { name: /^Orders/ })).toBeTruthy();
+	});
+});
+
+describe("Game with the art set (#1295)", () => {
+	const art = "https://art.example.test/sprites";
+	let decode: DecodeStub;
+	beforeEach(() => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", art);
+		decode = stubDecode();
+	});
+	afterEach(() => {
+		decode.restore();
+		vi.unstubAllEnvs();
+		vi.useRealTimers();
+	});
+
+	/** Whether "Loading your farm…" still covers the screen. */
+	function isLoading(): boolean {
+		return screen.queryByText("Loading your farm…") !== null;
+	}
+
+	it("keeps the loading screen over the map until its pictures have decoded, then preloads the rest", async () => {
+		setup(farm);
+		const map = await screen.findByRole("group", { name: "Farm map", hidden: true });
+		await waitFor(() => {
+			expect(decode.requested.length).toBeGreaterThan(0);
+		});
+		expect(isLoading()).toBe(true);
+		// Laid out under the cover, but out of reach of the keyboard and screen readers.
+		expect(map.closest("[inert]")).not.toBeNull();
+
+		const drawn = new Set(decode.requested.map((image) => image.src));
+		await act(async () => {
+			for (const url of drawn) decode.settle(url, true);
+			await Promise.resolve();
+		});
+		await waitFor(() => {
+			expect(isLoading()).toBe(false);
+		});
+
+		// In idle time, every other sprite once, at low priority, none of those already drawn.
+		await waitFor(() => {
+			expect(decode.requested.some((image) => image.fetchPriority === "low")).toBe(true);
+		});
+		const preloaded = decode.requested.filter((image) => image.fetchPriority === "low");
+		expect(new Set(preloaded.map((image) => image.src))).toEqual(
+			new Set(listSpriteUrls().filter((url) => !drawn.has(url))),
+		);
+		expect(new Set(preloaded.map((image) => image.src)).size).toBe(preloaded.length);
+		expect(map.closest("[inert]")).toBeNull();
+	});
+
+	it("shows the map anyway at the cap when a picture never loads", async () => {
+		vi.useFakeTimers();
+		setup(farm);
+		await act(() => vi.advanceTimersByTimeAsync(100));
+		expect(isLoading()).toBe(true);
+
+		await act(() => vi.advanceTimersByTimeAsync(pictureWaitCap));
+		expect(isLoading()).toBe(false);
+		expect(screen.getByRole("group", { name: "Farm map" })).toBeTruthy();
+	});
+
+	it("opens the level-up dialog only once the cover lifts, so it never takes focus behind it", async () => {
+		vi.useFakeTimers();
+		localStorage.setItem("sunny-pastures:level-shown", "1");
+		const levelled: LoadResult = {
+			ok: true,
+			farm: {
+				seq: 0,
+				at: 1_000,
+				state: { ...sim.newFarm("farm-level"), xp: 100_000 },
+				rulesVersion: currentRulesVersion,
+			},
+			name: "Clover",
+		};
+		setup(levelled);
+		await act(() => vi.advanceTimersByTimeAsync(100));
+		expect(isLoading()).toBe(true);
+		expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+
+		await act(() => vi.advanceTimersByTimeAsync(pictureWaitCap));
+		expect(isLoading()).toBe(false);
+		expect(screen.getByRole("dialog", { name: /^You reached Level/ })).toBeTruthy();
+		localStorage.clear();
 	});
 });

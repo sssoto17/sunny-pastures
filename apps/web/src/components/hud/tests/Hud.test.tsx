@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
+import { stubRefusingStorage } from "@/client/mark/tests/storage";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { FarmProvider } from "@/client/store/context";
@@ -110,6 +111,7 @@ function findPanel(meter: HTMLElement): HTMLElement {
 describe("Hud", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	it("shows nothing until the farm loads", () => {
@@ -172,6 +174,17 @@ describe("Hud", () => {
 		await user.click(info);
 		await user.click(screen.getByRole("button", { name: "Close Where your farm is saved" }));
 		expect(screen.queryByRole("group", { name: "Where your farm is saved" })).toBeNull();
+	});
+
+	it("opens the save note by itself on each visit when the browser blocks storage (#1318)", async () => {
+		stubRefusingStorage();
+		const store = await loadStore();
+		const { unmount } = renderWithStore(<Hud />, store);
+		expect(screen.getByRole("group", { name: "Where your farm is saved" })).toBeTruthy();
+
+		unmount();
+		renderWithStore(<Hud />, store);
+		expect(screen.getByRole("group", { name: "Where your farm is saved" })).toBeTruthy();
 	});
 
 	it("shows the farm's coins and updates them when the store changes", async () => {
