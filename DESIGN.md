@@ -388,7 +388,8 @@ soft warm drop shadow that follows its pill.
   px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
   lighter than a popover. Hover (after 400 ms) or keyboard focus opens it; on touch its owner opens
   it on a tap for about 2 s. It only adds words to something that already works, such as a locked
-  crop's "Reach Level 4 to unlock".
+  crop's "Reach Level 4 to unlock". Its label tone, bold at the base size, names a stop of a Chain
+  ("Wheat", "Feed!") rather than explaining it (#1263).
 - **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim,
   under the header. It fades in, and scales up from 95% only when motion is allowed. A question the
   game waits on (the first visit's name, #872) can't be dismissed: the header drops its ×, and
@@ -614,6 +615,33 @@ on. Its tap area is at least 44 × 44 px at every map zoom: it grows back by
 collect pops it (to 112%, then to nothing, 220 ms); a refused tap shakes it. Its name says what a
 tap does ("Collect 3 bread from the bakery").
 
+### MapAnimal
+
+An animal standing in its pen on the map (#1263, decided in #1056): its sprite, at least 44 px wide,
+over a soft drop shadow. A hungry one is pale (45% saturation) and thinks of its feed in a
+ThoughtBubble over its head; colour is never the only sign. As its feed lands it squashes and
+stretches about its feet (320 ms), for every player (The Still Stall Rule). Its name says what a
+press does.
+
+### ThoughtBubble
+
+A thought over the map (#1263, decided in #1056): a linen bubble with a small round tail, raised,
+the same size on screen at every zoom. Over a hungry animal's head it is 34 px with a 24 px picture
+and drifts up 3 px every 3 s, each animal a second apart. Over a pen's trough it is the 52 px feed
+bubble, a button with the barn's count on its corner: every 4 s, from 1 s after it shows, the feed
+in it rings like a bell (it lifts 11% of its height tilting left, holds, swings from its top and
+settles in about 0.9 s) while the bubble stays still. Short of feed, the picture fades and greys and
+the feed mill shows small on its corner. Both loops run under reduced motion too: the bell is the
+one sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
+
+### Chain
+
+Where a good comes from (#1263, decided in #1056): a row of stops on the oatmeal inset joined by
+muted arrows, each a 60 px raised linen bubble with its picture (42 px) and its count on the corner.
+The stop that holds things up wears a 3 px amber ring, and its label says why, so colour is never
+the only sign. Each stop is a button: hover or focus shows its label in the Tooltip's bold label
+tone, and on touch a tap on a stop with nothing to do shows it for 2.2 s.
+
 ### RingBadge
 
 A working building's badge on the map (#1144): a 48 px linen disc with what is being made (a
@@ -764,6 +792,21 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   says a press harvests it (#1178, as the prototype in #1070). A building or pen with finished goods
   shows a GoodsToken above its art (#1054, #1133). "Barn full!" rises to the right of the building,
   or to the left where the right has no room.
+- **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
+  in it as MapAnimals; each hungry one is pale and thinks of its feed, and the feed bubble (a
+  ThoughtBubble) waits over the trough with the barn's count. A tap on the bubble or a hungry animal
+  feeds one, which the feed flies to; a drag from either across the animals feeds each one it
+  passes, and holding it over the pen feeds one at once and then one every 450 ms until every animal
+  has eaten or the sim refuses. Running out mid-drag says the sim's reason once, rising at the
+  pointer. Short of feed, the bubble and the thoughts show the feed mill, and a tap goes there. The
+  pen's badge is its product on the way in a RingBadge, and a desktop hover grows the head of a
+  HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its parts, its
+  badge or a fed animal opens its panel in the facility panel's dock: the pen in small and its
+  product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of
+  feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel
+  as its Chain stop does, while the map glides the mill clear of the dock (400 ms, `ease-in-out`,
+  none under reduced motion). On a phone the pen's own panel glides the pen to the top middle, over
+  the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

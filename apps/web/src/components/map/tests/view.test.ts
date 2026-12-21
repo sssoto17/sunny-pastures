@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import { findStartingFrame } from "../lots";
 import {
 	bringIntoView,
+	centreOn,
 	clampView,
 	findArtTop,
 	findBleed,
 	findDoubleTapView,
+	findGlideTarget,
+	findOpenBleed,
 	frameRect,
 	fromScreen,
 	middleOf,
@@ -328,5 +331,25 @@ describe("placeAt", () => {
 		expect(view.scale).toBe(2);
 		expect(view.x + 50 * 2).toBeCloseTo(200);
 		expect(view.y + 40 * 2).toBeCloseTo(100 + 600 * 0.3);
+	});
+});
+
+describe("the glide to a lot (#1263)", () => {
+	it("puts a content point at a container point, keeping the zoom", () => {
+		const view = centreOn({ x: 10, y: 20, scale: 2 }, { x: 100, y: 50 }, { x: 300, y: 340 });
+		expect(view).toEqual({ x: 100, y: 240, scale: 2 });
+	});
+
+	it("aims left of the docked panel on a desktop, and at the top middle on a phone", () => {
+		expect(findGlideTarget({ width: 1024, height: 680 }, false)).toEqual({ x: 304, y: 340 });
+		expect(findGlideTarget({ width: 360, height: 720 }, true)).toEqual({ x: 180, y: 240 });
+	});
+
+	it("reaches the ground as far past the world's edge as an unclamped glide shows", () => {
+		const world = { x: 0, y: 0, width: 1000, height: 500 };
+		const size = { width: 400, height: 300 };
+		expect(findOpenBleed({ x: -100, y: -100, scale: 1 }, world, size)).toBe(0);
+		// The world's left edge 120 px in from the screen's: 240 content px at half zoom.
+		expect(findOpenBleed({ x: 120, y: -10, scale: 0.5 }, world, size)).toBe(240);
 	});
 });
