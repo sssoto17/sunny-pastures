@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+	BellToken,
 	CarriedGood,
 	CoinFountain,
 	Flight,
@@ -81,6 +82,55 @@ describe("GoodsToken", () => {
 		);
 		expect(screen.getByRole("button")).toBe(token);
 		expect(token.querySelector("[data-pill]")?.className).toContain("token-shake");
+	});
+});
+
+describe("BellToken (#1275)", () => {
+	const css = readFileSync(join(__dirname, "../../../app/globals.css"), "utf8");
+
+	it("is a button named in words that a tap or Enter presses", async () => {
+		const onPress = vi.fn();
+		render(<BellToken label="Orders: 2 orders ready to deliver" onPress={onPress} />);
+
+		const bell = screen.getByRole("button", { name: "Orders: 2 orders ready to deliver" });
+		const user = userEvent.setup();
+		await user.click(bell);
+		bell.focus();
+		await user.keyboard("{Enter}");
+		expect(onPress).toHaveBeenCalledTimes(2);
+	});
+
+	it("is the goods token's pill, keeping 44 px at every zoom, grown from its middle", () => {
+		render(<BellToken label="Orders" />);
+
+		const bell = screen.getByRole("button");
+		expect(bell.className).toContain("min-h-11");
+		expect(bell.className).toContain("min-w-11");
+		expect(bell.querySelector("[data-pill]")?.className).toContain("shadow-raised");
+		expect(bell.parentElement?.style.scale).toBe("max(1, calc(1 / var(--map-zoom, 1)))");
+		expect(bell.parentElement?.style.transformOrigin).toBe("center");
+	});
+
+	it("tilts the gold bell 20° left and rings it every 4 s, first 1 s in, for every player", () => {
+		render(<BellToken label="Orders" />);
+
+		const ringing = screen.getByRole("button").querySelector("svg");
+		expect(ringing?.parentElement?.className).toContain("-rotate-20");
+		expect(ringing?.querySelector(".fill-scene-gold")).not.toBeNull();
+		expect(ringing?.getAttribute("class")).toContain(
+			"animate-[feed-ring_4s_var(--ease-in-out)_1s_infinite]",
+		);
+		expect(ringing?.getAttribute("class")).not.toContain("motion-safe");
+		expect(css).toMatch(/@keyframes feed-ring \{/);
+	});
+
+	it("pops its pill as the goods token does, the button staying", () => {
+		const { rerender } = render(<BellToken label="Orders" />);
+		const bell = screen.getByRole("button");
+
+		rerender(<BellToken label="Orders" motion="pop" />);
+		expect(screen.getByRole("button")).toBe(bell);
+		expect(bell.querySelector("[data-pill]")?.className).toContain("token-pop");
 	});
 });
 

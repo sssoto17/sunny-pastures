@@ -3,6 +3,7 @@
 export { AddOnSymbol } from "./addOnSymbol";
 export { AddOnTile } from "./addOnTile";
 export { Badge } from "./badge";
+export { BellToken } from "./bellToken";
 export { BubbleButton } from "./bubbleButton";
 export { Button, IconButton } from "./button";
 export { CarriedGood } from "./carriedGood";
