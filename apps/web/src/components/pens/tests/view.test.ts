@@ -10,8 +10,10 @@ import {
 	findFeedChain,
 	findFeedCue,
 	findPenHead,
+	labelAnimal,
 	listAnimals,
 	placeFed,
+	selectFeedCue,
 } from "../view";
 
 const start = 1_000_000;
@@ -62,17 +64,31 @@ describe("findFeedCue", () => {
 describe("listAnimals", () => {
 	it("names each animal for what a press does, and the fed ones by their time left", () => {
 		const pen = penOf([laying(start + 80_000), hungry]);
-		const feed = listAnimals(pen, 0, { state: "feed", inBarn: 2 }, start);
+		const feed = listAnimals(pen, 0, { state: "feed", inBarn: 2 });
 		expect(feed).toEqual([
-			{ slot: 0, isHungry: false, label: "Chicken 1: laying, 1 min 20 s left" },
+			{ slot: 0, isHungry: false, readyAt: start + 80_000, label: null },
 			{
 				slot: 1,
 				isHungry: true,
+				readyAt: null,
 				label: "Chicken 2: hungry. Tap to feed, or drag across the chickens to feed each",
 			},
 		]);
-		const short = listAnimals(pen, 0, { state: "short" }, start);
+		expect(feed.map((look) => labelAnimal(look, 0, start))[0]).toBe(
+			"Chicken 1: laying, 1 min 20 s left",
+		);
+		const short = listAnimals(pen, 0, { state: "short" });
 		expect(short[1]?.label).toBe("Chicken 2: hungry, no chicken feed left: go to the feed mill");
+	});
+
+	it("selects the same cue while the farm stays the same, and a new one when it changes", () => {
+		const select = selectFeedCue(0);
+		const farm = farmWith(penOf([hungry]), { barn: { chickenFeed: 2 } });
+		const cue = select(farm);
+		expect(cue).toEqual({ state: "feed", inBarn: 2 });
+		expect(select(farm)).toBe(cue);
+		expect(select({ ...farm, barn: {} })).toEqual({ state: "short" });
+		expect(select(null)).toEqual({ state: "none" });
 	});
 });
 
