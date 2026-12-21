@@ -6,6 +6,7 @@ export { Badge } from "./badge";
 export { BubbleButton } from "./bubbleButton";
 export { Button, IconButton } from "./button";
 export { CarriedGood } from "./carriedGood";
+export { Chain } from "./chain";
 export { Coin } from "./coin";
 export { CoinFountain } from "./coinFountain";
 export { Details } from "./details";

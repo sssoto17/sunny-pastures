@@ -388,7 +388,8 @@ soft warm drop shadow that follows its pill.
   px corners, no border, and the soft layer of the Float shadow without its edge line, so it reads
   lighter than a popover. Hover (after 400 ms) or keyboard focus opens it; on touch its owner opens
   it on a tap for about 2 s. It only adds words to something that already works, such as a locked
-  crop's "Reach Level 4 to unlock".
+  crop's "Reach Level 4 to unlock". Its label tone, bold at the base size, names a stop of a Chain
+  ("Wheat", "Feed!") rather than explaining it (#1263).
 - **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim,
   under the header. It fades in, and scales up from 95% only when motion is allowed. A question the
   game waits on (the first visit's name, #872) can't be dismissed: the header drops its ×, and
@@ -632,6 +633,14 @@ in it rings like a bell (it lifts 11% of its height tilting left, holds, swings 
 settles in about 0.9 s) while the bubble stays still. Short of feed, the picture fades and greys and
 the feed mill shows small on its corner. Both loops run under reduced motion too: the bell is the
 one sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
+
+### Chain
+
+Where a good comes from (#1263, decided in #1056): a row of stops on the oatmeal inset joined by
+muted arrows, each a 60 px raised linen bubble with its picture (42 px) and its count on the corner.
+The stop that holds things up wears a 3 px amber ring, and its label says why, so colour is never
+the only sign. Each stop is a button: hover or focus shows its label in the Tooltip's bold label
+tone, and on touch a tap on a stop with nothing to do shows it for 2.2 s.
 
 ### RingBadge
 
