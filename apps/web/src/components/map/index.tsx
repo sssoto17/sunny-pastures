@@ -31,14 +31,16 @@ import { useGestures } from "./gestures";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
+	findOutlinePath,
 	findStartingFrame,
 	lotDepth,
 	lots,
 	selectLotLook,
 	tileSize,
 	type Lot,
+	type LotLook,
 } from "./lots";
-import { LotPictures, LotTile, useHitBoard } from "./picture";
+import { LotGhost, LotPictures, LotTile, useHitBoard } from "./picture";
 import { LotSale } from "./sale";
 import { Scenery } from "./scenery";
 import {
@@ -587,7 +589,8 @@ function LotButton({
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
-	const { name, sprite, isForSale, price, isRipe } = useFarmShallow(selectLotLook(lot, level));
+	const look = useFarmShallow(selectLotLook(lot, level));
+	const { isForSale, isRipe } = look;
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
@@ -602,7 +605,7 @@ function LotButton({
 		const isToken = event.target.closest("[data-goods-place]") !== null;
 		if (isToken && isFocusVisible(event.target)) onFocusVisible(lot, event.target);
 	};
-	const { x, y, width, height } = findFootprintBox(lot);
+	const { x, y, width } = findFootprintBox(lot);
 	const button = (
 		<SpriteButton
 			{...(isForSale ? {} : { onPress: handleOpen })}
@@ -610,16 +613,7 @@ function LotButton({
 			{...(isLightable ? findLightHandlers(lot, onLight) : {})}
 			{...findPlotLook(lot, isRipe)}
 		>
-			<span style={{ position: "relative", display: "block", width, height }}>
-				{sprite === null ? (
-					// Its outline is drawn in `LotOutlines`, under the lots and props (#952).
-					<span className="sr-only">{name}</span>
-				) : (
-					<LotPictures lot={lot} order={order} sprite={sprite} name={name} board={board} />
-				)}
-				<LotTile lot={lot} order={order} board={board} />
-				{price !== null && <PriceTag price={price} />}
-			</span>
+			<LotFace lot={lot} order={order} board={board} look={look} />
 		</SpriteButton>
 	);
 	return (
@@ -647,6 +641,34 @@ function LotButton({
 				</>
 			)}
 		</div>
+	);
+}
+
+interface LotFaceProps {
+	readonly lot: Lot;
+	readonly order: number;
+	readonly board: HitBoard;
+	readonly look: LotLook;
+}
+
+/**
+ * What a lot's button holds, in its footprint's box: what stands there, or its name alone while it
+ * is for sale (its outline is drawn in `LotOutlines`, under the lots and props, #952); its tile;
+ * and, on a lot you can buy, its ghost and its price tag.
+ */
+function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFaceProps) {
+	const { width, height } = findFootprintBox(lot);
+	return (
+		<span style={{ position: "relative", display: "block", width, height }}>
+			{sprite === null ? (
+				<span className="sr-only">{name}</span>
+			) : (
+				<LotPictures lot={lot} order={order} sprite={sprite} name={name} board={board} />
+			)}
+			{price !== null && <LotGhost lot={lot} />}
+			<LotTile lot={lot} order={order} board={board} />
+			{price !== null && <PriceTag price={price} />}
+		</span>
 	);
 }
 
@@ -722,20 +744,19 @@ interface LotOutlineProps {
 	readonly level: number;
 }
 
-/** A lot's outline while nothing stands on it: no sprite, only its footprint's diamond, dashed. */
+/**
+ * A lot's outline while nothing stands on it: its footprint's diamond, dashed, with its corners
+ * rounded (#1240's Resolution). A locked lot's is faint and sparse, with no fill; one you can buy
+ * at your Level has a firmer line over a linen wash.
+ */
 function LotOutline({ lot, level }: LotOutlineProps) {
-	const { isOutlined } = useFarmShallow((store) => ({
-		isOutlined: selectLotLook(lot, level)(store).sprite === null,
-	}));
+	const { isOutlined, isLocked } = useFarmShallow((store) => {
+		const look = selectLotLook(lot, level)(store);
+		return { isOutlined: look.sprite === null, isLocked: look.price === null };
+	});
 	if (!isOutlined) return null;
 
 	const { x, y, width, height } = findFootprintBox(lot);
-	const points = [
-		[width / 2, 1],
-		[width - 1, height / 2],
-		[width / 2, height - 1],
-		[1, height / 2],
-	].join(" ");
 	return (
 		<svg
 			aria-hidden
@@ -745,11 +766,20 @@ function LotOutline({ lot, level }: LotOutlineProps) {
 			className="absolute overflow-visible"
 			style={{ left: x, top: y, pointerEvents: "none" }}
 		>
-			<polygon
-				points={points}
-				className="fill-none stroke-scene-soil"
-				strokeWidth={2}
-				strokeDasharray="8 6"
+			<path
+				d={findOutlinePath(width, height)}
+				strokeLinejoin="round"
+				{...(isLocked
+					? {
+							className: "fill-none stroke-scene-soil-2/45",
+							strokeWidth: 2,
+							strokeDasharray: "4 8",
+						}
+					: {
+							className: "fill-card/45 stroke-scene-soil-2",
+							strokeWidth: 2.5,
+							strokeDasharray: "8 6",
+						})}
 			/>
 		</svg>
 	);
