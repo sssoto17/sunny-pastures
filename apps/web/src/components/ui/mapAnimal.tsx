@@ -19,9 +19,9 @@ export interface MapAnimalProps {
 }
 
 /**
- * An animal standing in its pen on the map (#1263, decided in #1056): its sprite over a soft
- * shadow, pale while hungry, with its thought over its head. As its feed lands it squashes and
- * stretches about its feet (320 ms), the map's motion, so for every player (DESIGN.md, The Still
+ * An animal standing in its pen on the map (#1263, decided in #1056): its picture, a SheetSprite
+ * on its ground shadow (#1320), pale while hungry, with its thought over its head. As its feed
+ * lands it squashes and stretches about its feet (320 ms), the map's motion, so for every player (DESIGN.md, The Still
  * Stall Rule). Its owner places and sizes it; its hit area is at least 44 px on screen at every
  * zoom, and a tap on its thought presses it too. Pattern: a presentational atom
  * over React Aria's Button; the motion plays on an inner box, so a replay never remounts the
@@ -59,10 +59,8 @@ const mapAnimal = tv({
 			"before:absolute before:top-1/2 before:left-1/2 before:size-[max(100%,calc(44px/var(--map-zoom,1)))] before:-translate-1/2",
 			focusRing,
 		].join(" "),
-		picture: [
-			"block size-full origin-bottom *:size-full *:object-contain",
-			"drop-shadow-[0_2px_1px_rgb(60_40_20/0.25)]",
-		].join(" "),
+		// Its shadow is its picture's own: a SheetSprite stands on its ground shadow (#1320).
+		picture: "block size-full origin-bottom *:size-full *:object-contain",
 		// Inside the button, so a tap on the thought is a press on the animal (#1263).
 		thought: "absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2",
 	},

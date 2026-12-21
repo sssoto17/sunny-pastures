@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { Profiler } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
@@ -14,6 +14,10 @@ import { Herd } from "../herd";
 const start = 1_000_000;
 
 const harness = useFarmHarness(start);
+
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
 
 const hungryPen: OwnedPen = {
 	trough: 0,
@@ -115,6 +119,8 @@ describe("the pen's animals on the map (#1263)", () => {
 
 		const cow = screen.getByRole("button", { name: /^Cow 1: hungry\. Tap to feed/ });
 		expect(cow.querySelector("img")?.getAttribute("src")).toBe("/sprites/placeholder/cow.svg");
+		// The chicken pen isn't bought: it shows none (#1320).
+		expect(screen.queryByRole("button", { name: /^Chicken \d/ })).toBeNull();
 	});
 });
 
@@ -294,18 +300,11 @@ describe("the herd and the clock (#1263)", () => {
 		};
 		const store = createHeldStore({ ...newEnvelope(start).state, pens: [pen] });
 		let renders = 0;
-		const stage = {
-			animals: [
-				{ x: 0, y: 0, size: 32 },
-				{ x: 40, y: 0, size: 32 },
-			],
-			trough: { x: 0, y: 0 },
-		};
 		renderWithStore(
 			<Profiler id="herd" onRender={() => (renders += 1)}>
 				<Herd
 					index={0}
-					stage={stage}
+					stage={twoSpots}
 					onGoToMill={vi.fn()}
 					onOpen={vi.fn()}
 					onDragChange={vi.fn()}
@@ -322,5 +321,118 @@ describe("the herd and the clock (#1263)", () => {
 		expect(renders - drawn).toBe(1);
 		setFarmFields(store, { now: start + 30_500 });
 		expect(renders - drawn).toBe(1);
+	});
+});
+
+const spot = { kind: "chicken", size: 32, isFlipped: false, offset: 0 };
+
+/** A stage of two chicken spots, the front one second, and a rooster and a chick as extras. */
+const twoSpots = {
+	animals: [
+		{ ...spot, x: 0, y: 40 },
+		{ ...spot, x: 40, y: 60, isFlipped: true, offset: 2300 },
+	],
+	extras: [
+		{ ...spot, kind: "rooster", x: 20, y: 50, offset: 4600 },
+		{ ...spot, kind: "chick", x: 60, y: 30, offset: 900 },
+	],
+	trough: { x: 0, y: 0 },
+};
+
+function renderHerd(animals: number) {
+	const pen: OwnedPen = {
+		trough: 0,
+		animals: Array.from({ length: animals }, () => ({ status: "idle" })),
+		products: 0,
+	};
+	const store = createHeldStore({ ...newEnvelope(start).state, pens: [pen] });
+	renderWithStore(
+		<Herd
+			index={0}
+			stage={twoSpots}
+			onGoToMill={vi.fn()}
+			onOpen={vi.fn()}
+			onDragChange={vi.fn()}
+		/>,
+		store,
+	);
+	return store;
+}
+
+/** Each picture's file under the art base, in the order drawn. */
+function readPictures(within: ParentNode): string[] {
+	return [...within.querySelectorAll("img")].map((each) =>
+		(each.getAttribute("src") ?? "").replace("https://art.example.test/sprites/", ""),
+	);
+}
+
+/** The animal sheets drawn in `within`. */
+function readSheets(within: ParentNode): string[] {
+	return readPictures(within).filter((each) => each.startsWith("animals/"));
+}
+
+/** An extra's box on the stage, by its kind. */
+function extraBox(kind: string): HTMLElement {
+	const box = document.querySelector(`img[src*='/${kind}-idle']`)?.closest("div");
+	if (box === null || box === undefined) throw new Error(`No ${kind}.`);
+
+	return box;
+}
+
+describe("the herd's sheets from the art (#1320)", () => {
+	it("plays each chicken's idle and eat sheets, and the rooster's and the chick's beside them", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderHerd(2);
+
+		const [first] = screen.getAllByRole("button", { name: /^Chicken \d: hungry/ });
+		expect(readSheets(first ?? document)).toEqual([
+			"animals/chicken/chicken-idle-side.webp",
+			"animals/chicken/chicken-eat.webp",
+		]);
+		expect(readSheets(document).filter((each) => each.includes("/rooster-"))).toHaveLength(2);
+		expect(readSheets(document).filter((each) => each.includes("/chick-"))).toHaveLength(2);
+	});
+
+	it("draws no more animals than its spots, and the extras take no press", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderHerd(3);
+
+		expect(screen.getAllByRole("button", { name: /^Chicken \d: hungry/ })).toHaveLength(2);
+		expect(extraBox("rooster").style.pointerEvents).toBe("none");
+	});
+
+	it("stacks the animals by their feet, front over back", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderHerd(2);
+
+		const depth = (slot: number) => Number(chickenBox(slot).style.zIndex);
+		expect(depth(1)).toBeGreaterThan(depth(0));
+		// Its feet's y, between the two chickens'.
+		expect(extraBox("rooster").style.zIndex).toBe("50");
+	});
+
+	it("keeps the extras as they are when the pen gets another animal", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const store = renderHerd(1);
+		const chick = document.querySelector("img[src*='chick-idle']");
+
+		const farm = store.getState().predicted;
+		act(() => {
+			store.setState({ predicted: farm && { ...farm, pens: [{ ...hungryPen }] } });
+		});
+		expect(screen.getAllByRole("button", { name: /^Chicken \d: hungry/ })).toHaveLength(2);
+		expect(document.querySelector("img[src*='chick-idle']")).toBe(chick);
+	});
+
+	it("draws its sprite once a sheet fails", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderHerd(1);
+		const chicken = screen.getByRole("button", { name: /^Chicken 1: hungry/ });
+		const sheet = chicken.querySelector("img");
+		if (sheet === null) throw new Error("No sheet.");
+
+		fireEvent.error(sheet);
+		expect(readSheets(chicken)).toEqual([]);
+		expect(readPictures(chicken)).toContain("chicken.webp");
 	});
 });
