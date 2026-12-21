@@ -226,6 +226,18 @@ describe("the account dialog (#1249)", () => {
 		expect(screen.getByRole("dialog", { name: "Your account" })).toBeTruthy();
 	});
 
+	it.each(["anonymous", "linked"] as const)(
+		"links to the privacy policy while the farm is %s (#1362)",
+		async (kind) => {
+			const { user } = await setup(fakeSession("none", false, kind), 4);
+			await user.click(screen.getByRole("button", { name: "Avatar" }));
+
+			const dialog = screen.getByRole("dialog", { name: "Your account" });
+			const link = within(dialog).getByRole("link", { name: "privacy policy" });
+			expect(link.getAttribute("href")).toBe("/privacy");
+		},
+	);
+
 	it("says nothing of an email Auth didn't give", async () => {
 		const session = fakeSession("none", false, "linked");
 		session.readAccount.mockResolvedValueOnce({ kind: "linked", email: null });

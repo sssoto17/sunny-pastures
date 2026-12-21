@@ -1,6 +1,6 @@
 import { selectLevel } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { Button, Dialog } from "@/components/ui";
+import { Button, Dialog, TextLink } from "@/components/ui";
 
 import { GoogleButton } from "./googleButton";
 
@@ -18,7 +18,7 @@ export interface AccountDialogProps {
 /**
  * The account dialog the avatar opens (#1249, decision 5 of #1229): for an anonymous farm, the way
  * to keep it on any device; for a linked one, where it is saved and how to leave this browser.
- * Settings may join it later.
+ * Either way it links the privacy policy, beside the choice (#1362). Settings may join it later.
  */
 export function AccountDialog({ isOpen, onClose, linked, onLink, onSignOut }: AccountDialogProps) {
 	return (
@@ -45,6 +45,10 @@ export function AccountDialog({ isOpen, onClose, linked, onLink, onSignOut }: Ac
 					<Button onPress={onSignOut}>Sign out of this browser</Button>
 				</>
 			)}
+			<p className="text-sm text-muted">
+				What the game stores, and why, is in the <TextLink href="/privacy">privacy policy</TextLink>
+				.
+			</p>
 		</Dialog>
 	);
 }
