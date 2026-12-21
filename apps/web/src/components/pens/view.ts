@@ -42,24 +42,44 @@ export interface AnimalLook {
 	readonly slot: number;
 	/** Hungry: pale, with its thought; a tap feeds it, or goes to the mill when short. */
 	readonly isHungry: boolean;
-	/** Its name for assistive tech, which says what a press does. */
-	readonly label: string;
+	/** When a fed animal's product is ready; null while it is hungry. */
+	readonly readyAt: number | null;
+	/** A hungry animal's name, which says what a press does; a fed one's is `labelAnimal`'s. */
+	readonly label: string | null;
 }
 
-/** Pen `index`'s animals, in slot order, at `now`. */
-export function listAnimals(pen: OwnedPen, index: number, cue: FeedCue, now: number): AnimalLook[] {
+/** Pen `index`'s animals, in slot order: no clock, so a tick changes none of them. */
+export function listAnimals(pen: OwnedPen, index: number, cue: FeedCue): AnimalLook[] {
 	const id = currentContent.pens[index]?.id ?? "";
 	return pen.animals.map((animal, slot) => {
 		if (animal.status === "producing") {
-			return { slot, isHungry: false, label: phraseAnimal(id, slot, animal.readyAt - now) };
+			return { slot, isHungry: false, readyAt: animal.readyAt, label: null };
 		}
 
-		return {
-			slot,
-			isHungry: true,
-			label: phraseAnimal(id, slot, cue.state === "short" ? "short" : "feed"),
-		};
+		const label = phraseAnimal(id, slot, cue.state === "short" ? "short" : "feed");
+		return { slot, isHungry: true, readyAt: null, label };
 	});
+}
+
+/** An animal's name for assistive tech at `now`: a fed one's says its time left. */
+export function labelAnimal(look: AnimalLook, index: number, now: number): string {
+	if (look.readyAt === null) return look.label ?? "";
+
+	return phraseAnimal(currentContent.pens[index]?.id ?? "", look.slot, look.readyAt - now);
+}
+
+/**
+ * A selector of pen `index`'s feed cue, memoised on the predicted farm, so a clock tick that leaves
+ * the farm as it was gives the same cue and re-renders nothing.
+ */
+export function selectFeedCue(index: number): (farm: FarmState | null) => FeedCue {
+	let last: FarmState | null = null;
+	let cue: FeedCue = noCue;
+	return (farm) => {
+		if (farm !== last) cue = farm === null ? noCue : findFeedCue(farm, index);
+		last = farm;
+		return cue;
+	};
 }
 
 /** What the pen makes now, for its badge and its hover card's head (#1056, as a facility's #1055). */

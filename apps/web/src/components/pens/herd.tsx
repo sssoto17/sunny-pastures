@@ -1,15 +1,23 @@
 import { useMemo, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
 
-import { currentContent } from "@sunny-pastures/sim";
+import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
-import { useFarmPlay } from "@/client/store/context";
+import { selectPen } from "@/client/store";
+import { useFarm, useProvidedFarm } from "@/client/store/context";
 import { GoodPicture, MapAnimal, ThoughtBubble, type ScreenPoint } from "@/components/ui";
 import { phraseFeedCue } from "@/components/words";
 
 import type { DragTarget } from "./drag";
 import { useFeeding } from "./feeding";
-import { findAnimalSprite, findFeedCue, listAnimals, type AnimalLook, type FeedCue } from "./view";
+import {
+	findAnimalSprite,
+	labelAnimal,
+	listAnimals,
+	selectFeedCue,
+	type AnimalLook,
+	type FeedCue,
+} from "./view";
 
 /** A point in the pen lot's own box, in px from its footprint box's top left. */
 interface StagePoint {
@@ -39,29 +47,37 @@ export interface HerdProps {
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage.
  */
 export function Herd({ index, stage, onGoToMill }: HerdProps) {
-	const { farm, now } = useFarmPlay();
-	const pen = farm?.pens[index] ?? null;
+	// Its pen's slice and its cue, memoised, never the clock: a tick that changes neither draws
+	// nothing again, and each fed animal's time left is its own clock leaf. A feed reads the farm
+	// as it is at the press, without a subscription.
+	const withFarm = useWithFarm();
+	const pen = useFarm(useMemo(() => selectPen(index), [index]));
+	const findCue = useMemo(() => selectFeedCue(index), [index]);
+	const cue = useFarm((s) => findCue(s.predicted));
 	const box = useRef<HTMLDivElement>(null);
 	const feeding = useFeeding(index, stage.animals.length, (spot) =>
 		readMiddle(box.current?.querySelector(`[data-spot="${String(spot)}"]`) ?? null),
 	);
-	const cue = useMemo<FeedCue>(
-		() => (farm === null ? noCue : findFeedCue(farm, index)),
-		[farm, index],
-	);
 	const animals = useMemo(
-		() => (pen === null ? [] : listAnimals(pen, index, cue, now)),
-		[pen, index, cue, now],
+		() => (pen === null ? [] : listAnimals(pen, index, cue)),
+		[pen, index, cue],
 	);
-	if (farm === null) return null;
+	if (pen === null) return null;
 
-	const rule = currentContent.pens[index];
+	const { id, feed } = currentContent.pens[index] ?? { id: "", feed: "" };
 	const feedOne = (from: Element | null, slot: number | null) => {
 		// A drag that ends on what it started from is no tap as well.
 		if (feeding.isDragEnd()) return;
 
 		const at = readMiddle(from) ?? origin;
-		feeding.feed(farm, at, slot === null ? null : { slot, at });
+		withFarm((farm) => {
+			feeding.feed(farm, at, slot === null ? null : { slot, at });
+		});
+	};
+	const dragFrom = (event: PointerEvent<HTMLElement>, first: DragTarget | null) => {
+		withFarm((farm) => {
+			feeding.startDrag(event, farm, first);
+		});
 	};
 	return (
 		<div ref={box} className="pointer-events-none absolute inset-0">
@@ -78,9 +94,7 @@ export function Herd({ index, stage, onGoToMill }: HerdProps) {
 					onFeed={(element) => {
 						feedOne(element, look.slot);
 					}}
-					onDragStart={(event, first) => {
-						feeding.startDrag(event, farm, first);
-					}}
+					onDragStart={dragFrom}
 				/>
 			))}
 			{cue.state !== "none" && (
@@ -91,21 +105,21 @@ export function Herd({ index, stage, onGoToMill }: HerdProps) {
 					{...(cue.state === "feed"
 						? {
 								onDragStart: (event: PointerEvent<HTMLElement>) => {
-									feeding.startDrag(event, farm, null);
+									dragFrom(event, null);
 								},
 							}
 						: {})}
 				>
 					<ThoughtBubble
 						size="md"
-						picture={<GoodPicture id={rule?.feed ?? ""} />}
+						picture={<GoodPicture id={feed} />}
 						{...(cue.state === "feed"
 							? {
 									count: cue.inBarn,
 									// The bell rests while the feed is carried: it is in hand (#1056).
 									motion: feeding.isCarrying ? "rest" : "ring",
 									press: {
-										label: phraseFeedCue(rule?.id ?? "", cue.inBarn),
+										label: phraseFeedCue(id, cue.inBarn),
 										onPress: () => {
 											feedOne(box.current?.querySelector("[data-feed-bubble]") ?? null, null);
 										},
@@ -113,7 +127,7 @@ export function Herd({ index, stage, onGoToMill }: HerdProps) {
 								}
 							: {
 									source: <Sprite id="feedMill" alt="" />,
-									press: { label: phraseFeedCue(rule?.id ?? "", null), onPress: onGoToMill },
+									press: { label: phraseFeedCue(id, null), onPress: onGoToMill },
 								})}
 					/>
 				</Placed>
@@ -135,10 +149,14 @@ interface HerdAnimalProps {
 	readonly onDragStart: (event: PointerEvent<HTMLElement>, first: DragTarget) => void;
 }
 
-/** One animal on its spot: a tap feeds it while the barn holds feed, and a drag starts from it. */
+/**
+ * One animal on its spot: a tap feeds it while the barn holds feed. A clock leaf, since a fed one's
+ * name says its time left.
+ */
 function HerdAnimal(props: HerdAnimalProps) {
 	const { index, look, spot, stage, cue, landed, onFeed, onGoToMill, onDragStart } = props;
 	const box = useRef<HTMLDivElement>(null);
+	const label = useFarm((s) => labelAnimal(look, index, s.now));
 	const place = stage.animals[spot] ?? stage.animals.at(-1);
 	if (place === undefined) return null;
 
@@ -162,7 +180,7 @@ function HerdAnimal(props: HerdAnimalProps) {
 			{...(canFeed ? { onDragStart: drag } : {})}
 		>
 			<MapAnimal
-				label={look.label}
+				label={label}
 				picture={<Sprite id={findAnimalSprite(index)} alt="" />}
 				isHungry={look.isHungry}
 				thought={
@@ -230,8 +248,19 @@ function Placed(props: PlacedProps) {
 	);
 }
 
-const noCue: FeedCue = { state: "none" };
 const origin: ScreenPoint = { x: 0, y: 0 };
+
+/**
+ * Runs `then` on the predicted farm as it is now, once it has loaded: for a press, which needs the
+ * farm, without a subscription that draws the herd again on every tick.
+ */
+function useWithFarm(): (then: (farm: FarmState) => void) => void {
+	const store = useProvidedFarm();
+	return (then) => {
+		const farm = store?.getState().predicted ?? null;
+		if (farm !== null) then(farm);
+	};
+}
 
 /** An element's middle on the screen; null without one. */
 function readMiddle(element: Element | null): ScreenPoint | null {
