@@ -36,6 +36,7 @@ export { RingBadge } from "./ringBadge";
 export { RisingGoods } from "./risingGoods";
 export { RisingWords } from "./risingWords";
 export { SheetDialog } from "./sheetDialog";
+export { SheetSprite } from "./sheetSprite";
 export { SlotDisc } from "./slotDisc";
 export { SpriteButton, spritePartClass } from "./spriteButton";
 export { StepLine } from "./stepLine";
