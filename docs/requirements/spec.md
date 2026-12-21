@@ -7,8 +7,7 @@ starting point for the report's requirements chapter and for planning M2–M4.
 Status: **ready for review**. The few points still open are marked _Open_ and listed under
 [Open questions](#open-questions). The grill behind it is on issue #2.
 
-Last changed: 2026-12-20 (account linking with Google, #1229 and #1247: MUST-20.1 to MUST-20.8,
-MUST-09.3, threats T11–T16 and MUST-16.1).
+Last changed: 2026-12-21 (SHOULD-02 allows AI-assisted art that `CREDITS.md` discloses, #1311).
 
 ## Objective
 
@@ -446,7 +445,7 @@ These are Musts that apply to every requirement above (settled in #34). They kee
 | ID | Criterion |
 | --- | --- |
 | SHOULD-01 | Moved to COULD-10 (#1218): visits need friends, which are now a Should. |
-| SHOULD-02 | Every Must crop, animal, good and facility has an asset instead of a placeholder. Every asset that ships is listed in `CREDITS.md` with its author, link and licence. No generative-AI art is used. |
+| SHOULD-02 | Every Must crop, animal, good and facility has an asset instead of a placeholder. Every asset that ships is listed in `CREDITS.md` with its author, link and licence. Art made with generative AI is used only where `CREDITS.md` says so, with its source and why (#1238). |
 | SHOULD-03 | Locust runs against the **deployed** stack at 200 players and keeps p95 within BASE-04. The results are analysed in `tools/analysis`. |
 | SHOULD-04 | Moved to MUST-20 (#1218): keeping the farm across browsers is now a Must. |
 | SHOULD-05 | **Farmhands** on crops and animals:<br>• On crop duty, a farmhand harvests and replants (paying the seed price).<br>• On animal duty, a farmhand carries feed from the barn to the troughs and collects products from the pens into the barn.<br>• The player gives each farmhand a duty. It works by a fixed priority with fixed tie-breaks (lowest plot first), inside the simulation and with no randomness.<br>• Speed upgrades shorten a farmhand's working time. The **Foreman** upgrade lets farmhands choose their duty by a fixed priority across the farm.<br>• Farmhands are expensive and unlock late. Each further farmhand unlocks at a higher Level. |
