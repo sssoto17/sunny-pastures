@@ -5,6 +5,11 @@ interface Size {
 	readonly height: number;
 }
 
+interface Card extends Size {
+	/** Its height as it opened: what grows in it later grows downward, not under the pointer. */
+	readonly openHeight: number;
+}
+
 /** Between the card and its lot, in px: the Popover's distance from its trigger. */
 const gap = 12;
 /** The card keeps this far in from the screen's edges, in px: below the HUD's row at the top. */
@@ -13,11 +18,11 @@ const margin = { top: 76, side: 16, bottom: 16 } as const;
 /**
  * Where a card stands beside its lot (#1359), as its left and top on screen in px: right of the
  * lot, else left of it, else on the roomier side, over the lot as far as it must be. Their middles
- * are level, and the card always shifts to stay on the screen.
+ * are level as it opens, and the card always shifts to stay on the screen.
  */
 export function placeBeside(
 	lot: Pick<DOMRect, "left" | "right" | "top" | "bottom">,
-	card: Size,
+	card: Card,
 	screen: Size,
 ): { readonly left: number; readonly top: number } {
 	const onRight = lot.right + gap;
@@ -25,7 +30,7 @@ export function placeBeside(
 	const last = screen.width - margin.side - card.width;
 	const isRightRoomier = screen.width - lot.right >= lot.left;
 	const isOnRight = onRight <= last || (onLeft < margin.side && isRightRoomier);
-	const level = (lot.top + lot.bottom - card.height) / 2;
+	const level = (lot.top + lot.bottom - card.openHeight) / 2;
 	return {
 		left: Math.max(margin.side, Math.min(last, isOnRight ? onRight : onLeft)),
 		top: Math.max(margin.top, Math.min(screen.height - margin.bottom - card.height, level)),
@@ -47,12 +52,15 @@ export function useBeside(
 	useLayoutEffect(() => {
 		let frame = 0;
 		let last = "";
+		let openHeight: number | null = null;
 		const follow = () => {
 			const lot = anchor?.current ?? null;
 			const element = card.current;
 			if (lot === null || element === null) return;
 
-			const size = { width: element.offsetWidth, height: element.offsetHeight };
+			const height = element.offsetHeight;
+			openHeight ??= height;
+			const size = { width: element.offsetWidth, height, openHeight };
 			const screen = { width: window.innerWidth, height: window.innerHeight };
 			const { left, top } = placeBeside(lot.getBoundingClientRect(), size, screen);
 			const next = `${String(left)} ${String(top)}`;

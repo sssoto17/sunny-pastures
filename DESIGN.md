@@ -395,11 +395,11 @@ soft warm drop shadow that follows its pill.
   game waits on (the first visit's name, #872) can't be dismissed: the header drops its ×, and
   neither Escape nor the scrim closes it. Beside its building (`placement="beside"`, a facility's or
   a pen's panel, #1144, #1359), it keeps the map in view on a lighter 15% scrim. On a tablet and a
-  desktop (640 px wide and up) it is a 400 px card 12 px right of the building, their middles level,
-  sliding in from the right. Without room there it opens on the left, and without room on either
-  side on the roomier one, over the building. It always shifts to stay on screen, below the HUD's
-  top row and 16 px in from the other edges, and it follows the building as the map moves. On a
-  phone it is a sheet up from the bottom, at most 64% of the screen high, rounded at its top
+  desktop (640 px wide and up) it is a 400 px card 12 px right of the building, their middles level
+  as it opens, sliding in from the right. Without room there it opens on the left, and without room
+  on either side on the roomier one, over the building. It always shifts to stay on screen, below
+  the HUD's top row and 16 px in from the other edges, and it follows the building as the map moves.
+  On a phone it is a sheet up from the bottom, at most 64% of the screen high, rounded at its top
   corners. Its header carries the building's picture (40 px) before the name, and one muted line
   under the name ("Tier 1 of 3 · 2 slots"); its padding is 16 px at the sides and 14 px between
   sections, as the prototype's (#1055).

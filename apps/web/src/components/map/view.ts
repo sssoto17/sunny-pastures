@@ -311,8 +311,8 @@ const panelWidth = 416;
 
 /**
  * Where a glide puts what it brings (#1263; prototype `motion.json`, "map-pan"): on a desktop the
- * middle of what the panel, which opens on the lot's right (#1359), leaves of the map; on a phone the top middle, a third of the way down,
- * clear of the sheet. `size` is the container's size on screen.
+ * middle of what the panel, which opens on the lot's right (#1359), leaves of the map; on a phone
+ * the top middle, a third of the way down, clear of the sheet. `size` is the container's size on screen.
  */
 export function findGlideTarget(size: { width: number; height: number }, isPhone: boolean): Point {
 	return isPhone
