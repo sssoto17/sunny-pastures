@@ -483,7 +483,7 @@ const exportCell = 128;
 const penStages = {
 	chickenPen: {
 		animals: readSpots("chicken", "5.17,6.48 <6.07,5.63 <5.51,5.41 5.48,6.2 5.85,6.01"),
-		extras: [...readSpots("rooster", "<5.82,5.1"), ...readSpots("chick", "5.78,5.36 <5.82,6.26")],
+		extras: [...readSpots("rooster", "<5.82,5.1"), ...readSpots("chick", "5.78,5.36 <6.12,5.96")],
 		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
 	},
 	cowPen: {
