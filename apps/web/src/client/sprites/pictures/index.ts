@@ -19,6 +19,26 @@ export async function decodePicture(
 }
 
 /**
+ * Waits until every picture the page draws in view has loaded and decoded, or failed, a frame
+ * after the call, once the map has laid its first view out (#1295). At most `cap` ms: a slow or
+ * failed picture never keeps the farm behind the loading screen.
+ */
+export async function waitForVisiblePictures(cap: number): Promise<void> {
+	await new Promise((resolve) => requestAnimationFrame(resolve));
+	const visible = Array.from(document.images).filter(isInView);
+	// Asked for now: a lazy picture in view may never start by itself. Chromium never lazy-loads a
+	// road piece, whose 0×0 box lies outside its `clip-path` until its art has loaded (#1244), so the
+	// wait would always run to the cap.
+	for (const image of visible) image.loading = "eager";
+	const timer = { handle: 0 };
+	const capped = new Promise((resolve) => {
+		timer.handle = window.setTimeout(resolve, cap);
+	});
+	await Promise.race([Promise.all(visible.map(decodeImage)), capped]);
+	window.clearTimeout(timer.handle);
+}
+
+/**
  * Fetches and decodes each of `urls` at low priority once the browser is idle, after the first
  * paint, skipping any the page already draws and any listed twice, so no sprite is requested twice
  * in a load (#1295, #1256). Returns a cancel for what hasn't started yet.
@@ -76,4 +96,18 @@ async function decodeImage(image: HTMLImageElement): Promise<boolean> {
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * Whether any of `image`'s box is in the window. Art not yet loaded has no size, so its box is
+ * the point it will grow from; a hidden `<img>` (the ground's tile) is a point at the corner.
+ */
+function isInView(image: HTMLImageElement): boolean {
+	const box = image.getBoundingClientRect();
+	return (
+		box.right >= 0 &&
+		box.bottom >= 0 &&
+		box.left <= window.innerWidth &&
+		box.top <= window.innerHeight
+	);
 }

@@ -6,7 +6,7 @@
 
 import { useEffect, useState, type ComponentProps } from "react";
 
-import { decodePicture } from "./pictures";
+import { decodePicture, preloadSprites, waitForVisiblePictures } from "./pictures";
 
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
 export type SpriteId =
@@ -134,6 +134,26 @@ export function listSpriteUrls(): string[] {
 	if (!isArtSet()) return [];
 
 	return Object.keys(spriteManifest).filter(isSpriteId).map(spriteUrl);
+}
+
+/** The longest the loading screen waits for the first view's pictures, in ms (#1295). */
+export const pictureWaitCap = 5_000;
+
+/**
+ * Waits until every picture the map's first view draws has loaded and decoded, a frame after the
+ * call, at most `pictureWaitCap` (#1295). Call it once the farm is laid out under the loading
+ * screen.
+ */
+export async function waitForFirstView(): Promise<void> {
+	await waitForVisiblePictures(pictureWaitCap);
+}
+
+/**
+ * Preloads every sprite in `listSpriteUrls` the page doesn't draw yet, once each, at low priority
+ * in idle time, and holds it until the returned cancel (#1295). Nothing while the art is unset.
+ */
+export function preloadAllSprites(): () => void {
+	return preloadSprites(listSpriteUrls());
 }
 
 /**
