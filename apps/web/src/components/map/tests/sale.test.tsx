@@ -104,7 +104,7 @@ describe("FarmMap lots for sale", () => {
 		const pictures = [...popover.querySelectorAll("img")].map((img) => img.getAttribute("src"));
 		expect(pictures).toEqual([
 			"/sprites/placeholder/chicken-feed.svg",
-			"/sprites/placeholder/egg.svg",
+			"/sprites/placeholder/icons/egg.svg",
 		]);
 	});
 
