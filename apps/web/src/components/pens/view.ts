@@ -190,6 +190,11 @@ export function findFeedChain(farm: FarmState, index: number, now: number): Feed
 	};
 }
 
+/** How many of the pen's animals are hungry: what the panel's hint counts. */
+export function countHungry(pen: OwnedPen): number {
+	return pen.animals.filter(isHungry).length;
+}
+
 /** The facility that makes pen `index`'s feed, by its index: where "go to the mill" goes. */
 export function findFeedMaker(index: number): number | null {
 	const rule = currentContent.pens[index];
