@@ -150,7 +150,12 @@ describe("PenPopover", () => {
 	});
 
 	it("glides the pen into view on a phone, and back as the popover closes", async () => {
-		vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query }));
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: true,
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
 		const user = await renderFarm({});
 		const camera = readCamera();
 		const from = camera?.style.transform;
