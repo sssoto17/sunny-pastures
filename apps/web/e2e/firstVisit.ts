@@ -13,3 +13,14 @@ export async function answerNamePrompt(page: Page): Promise<void> {
 		await expect(prompt).toBeHidden();
 	});
 }
+
+/**
+ * Marks the save note as already opened once in this browser (MUST-09.3), so it waits behind its ⓘ
+ * and a spec about the map can press what the note would cover: on a desktop it opens downward over
+ * the farm (#1230).
+ */
+export async function skipSaveNote(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		localStorage.setItem("sunny-pastures:save-note-shown", "1");
+	});
+}
