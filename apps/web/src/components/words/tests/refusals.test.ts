@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { currentContent, type Content, type Refusal } from "@sunny-pastures/sim";
 
-import { phraseRefusal, shortenRefusal } from "../index";
+import { phraseRefusal, phraseUpgradeTag, shortenRefusal } from "../index";
 
 // One short line at 390 px (#1052): a dialog there leaves 390 - 2 * 16 (overlay) - 2 * 24 (padding)
 // = 310 px of text, and Nunito at `text-sm` (14 px) averages under 7 px a character.
@@ -106,5 +106,14 @@ describe("shortenRefusal", () => {
 		expect(shortenRefusal({ kind: "full", what: "queue" })).toBe("Full!");
 		expect(shortenRefusal({ kind: "goods", good: "egg", short: 1 })).toBe("No eggs!");
 		expect(shortenRefusal({ kind: "coins", short: 1 })).toBe("Can't start!");
+	});
+});
+
+describe("phraseUpgradeTag (#1056)", () => {
+	it("names the price, the Level a locked upgrade waits for, or that it's maxed", () => {
+		expect(phraseUpgradeTag(null, 40)).toBe("40");
+		expect(phraseUpgradeTag({ kind: "coins", short: 5 }, 40)).toBe("40");
+		expect(phraseUpgradeTag({ kind: "locked", level: 3 }, 40)).toBe("Level 3");
+		expect(phraseUpgradeTag({ kind: "maxed" }, null)).toBe("Maxed");
 	});
 });

@@ -3,7 +3,7 @@ import type { FarmState } from "@sunny-pastures/sim";
 import { defaultArtScale } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
 
-import { isOwned, lotPosition, lots, tileSize, type Lot } from "./lots";
+import { findFootprintBox, isOwned, lotPosition, lots, tileSize, type Lot } from "./lots";
 import type { Rect } from "./world";
 
 // The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
@@ -417,4 +417,57 @@ function readTiles(list: string): Tile[] {
 function findPoint(col: number, row: number): { x: number; y: number } {
 	const { x, y } = lotPosition({ col, row });
 	return { x: x + tileSize.width / 2, y: y + tileSize.height / 2 };
+}
+
+/** A point in a lot's own box, in px from its footprint box's top left. */
+export interface LotPoint {
+	readonly x: number;
+	readonly y: number;
+}
+
+/** Where a pen's animals stand and where its feed bubble waits, in the lot's own box (#1263). */
+export interface PenStage {
+	/** Each animal's bottom centre, by slot; a slot past the list stands on the last spot. */
+	readonly animals: readonly LotPoint[];
+	/** An animal's drawn width and height, in px. */
+	readonly animalSize: number;
+	/** The feed bubble's tail: over the trough, 0.3 of the trough's height down from its top. */
+	readonly trough: LotPoint;
+}
+
+/**
+ * The prototype's places (#1056, `parts.js` "Version G"): each animal's bottom centre on these
+ * tiles, in the order they were bought, a chicken 44 px and a cow 72 px. #1238 decides the real
+ * count and places. The bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue`
+ * over `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and × 0.9 in the cow pen.
+ */
+const penStages = {
+	chickenPen: {
+		animals: readTiles("5.6,5.9 6.4,5.9 6,6.4 6.7,6.3 5.4,6.2"),
+		animalSize: 44,
+		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
+	},
+	cowPen: {
+		animals: readTiles("7.6,-1.6 8.4,-1.2 7.7,-0.7"),
+		animalSize: 72,
+		trough: { col: 7, row: -1, lift: 0.7 * (482 / 6) * 0.9 },
+	},
+} as const;
+
+/** A pen lot's stage; null for any other lot. */
+export function findPenStage(lot: Lot): PenStage | null {
+	if (lot.sprite !== "chickenPen" && lot.sprite !== "cowPen") return null;
+
+	const { animals, animalSize, trough } = penStages[lot.sprite];
+	const box = findFootprintBox(lot);
+	const local = (col: number, row: number): LotPoint => {
+		const { x, y } = findPoint(col, row);
+		return { x: x - box.x, y: y - box.y };
+	};
+	const { x, y } = local(trough.col, trough.row);
+	return {
+		animals: animals.map(({ col, row }) => local(col, row)),
+		animalSize,
+		trough: { x, y: y - trough.lift },
+	};
 }
