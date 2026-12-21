@@ -43,7 +43,10 @@ function newFarm(coins: number): FarmState {
 }
 
 /** Renders a Level 2 farm with 500 coins and opens the offer on the lot called `name`. */
-async function openOffer(name: string, onBuy?: (action: Action) => void): Promise<HTMLElement> {
+async function openOffer(
+	name: string,
+	onBuy: (action: Action) => void = vi.fn(),
+): Promise<HTMLElement> {
 	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} onBuy={onBuy} />);
 	await userEvent.click(getLotTile(new RegExp(`^${name}, for sale`)));
 	return screen.getByRole("dialog", { name });
