@@ -338,6 +338,11 @@ export function phraseFeedCue(pen: string, inBarn: number | null): string {
 	return `Feed the ${animals}: ${formatCount(inBarn)} ${feed} in the barn. Tap to feed, or drag it across the ${animals}.`;
 }
 
+/** What the live region says as a feed lands: "Chicken 2 is fed." (#1263). */
+export function phraseAnimalFed(pen: string, slot: number): string {
+	return `${capitalise(nameAnimal(pen, 1))} ${String(slot + 1)} is fed.`;
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);
