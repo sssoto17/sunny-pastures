@@ -1,31 +1,36 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { AccountSession, Redirect } from "@/client/session";
+import type { AccountSession, Account as Read, Redirect } from "@/client/session";
 import { clientSim as sim } from "@/client/sim";
 import { selectLevel } from "@/client/store";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 import * as ui from "@/components/ui";
 
-import { Account } from "../index";
+import { Account, type AccountView } from "../index";
 
 // MUST-20.3 and 20.4 (#1248): the conflict Dialog, its "no actions, no warning" rule, and the
 // signed-out card.
 
-function fakeSession(back: "none" | "linked" | "conflict", isSignedOut = false) {
+function fakeSession(
+	back: "none" | "linked" | "conflict",
+	isSignedOut = false,
+	read?: Read["kind"],
+) {
+	const kind = read ?? (isSignedOut ? "signedOut" : "anonymous");
 	return {
 		getAccessToken: vi.fn(() => Promise.resolve("token")),
 		refreshAccessToken: vi.fn(() => Promise.resolve("token")),
 		finishGoogleReturn: vi.fn(() => Promise.resolve({ kind: back })),
-		readAccount: vi.fn(() =>
-			Promise.resolve(
-				isSignedOut ? { kind: "signedOut" as const } : { kind: "anonymous" as const },
-			),
+		readAccount: vi.fn((): Promise<Read> =>
+			Promise.resolve(kind === "linked" ? { kind, email: "robin@example.com" } : { kind }),
 		),
 		linkGoogle: vi.fn(() => Promise.resolve({ kind: "redirecting" as const })),
 		signInWithGoogle: vi.fn(() => Promise.resolve({ kind: "redirecting" as const })),
-		signOut: vi.fn(() => Promise.resolve({ kind: "signedOut" as const })),
+		signOut: vi.fn((): ReturnType<AccountSession["signOut"]> =>
+			Promise.resolve({ kind: "signedOut" }),
+		),
 		startNewFarm: vi.fn(() => Promise.resolve("anon-token")),
 	} satisfies AccountSession;
 }
@@ -36,9 +41,29 @@ async function setup(session: AccountSession, seq: number) {
 	const { confirmed } = store.getState();
 	if (confirmed !== null) store.setState({ confirmed: { ...confirmed, seq } });
 	const user = userEvent.setup();
-	renderWithStore(<Account getSession={() => session} />, store);
+	renderWithStore(
+		<Account getSession={() => session}>{(account) => <Game account={account} />}</Account>,
+		store,
+	);
 	await act(() => Promise.resolve());
 	return { user, store };
+}
+
+/** Stands in for the game: what it gets of the account, laid out where a test can press it. */
+function Game({ account }: { readonly account: AccountView }) {
+	const { hud } = account;
+	return (
+		<>
+			{hud.kind === "none" && <p>No account</p>}
+			{hud.kind === "reading" && <p>Reading the account</p>}
+			{hud.kind === "linked" && <p>Linked</p>}
+			{(hud.kind === "anonymous" || hud.kind === "linked") && (
+				<button type="button" onClick={hud.onOpen}>
+					Avatar
+				</button>
+			)}
+		</>
+	);
 }
 
 describe("the conflict Dialog", () => {
@@ -115,5 +140,111 @@ describe("the signed-out card", () => {
 		expect(session.startNewFarm).toHaveBeenCalledTimes(1);
 		expect(retry).toHaveBeenCalledTimes(1);
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("the account dialog (#1249)", () => {
+	it("offers an anonymous farm Continue with Google, with Google's mark, which links it", async () => {
+		const session = fakeSession("none");
+		const { user } = await setup(session, 4);
+		await user.click(await screen.findByRole("button", { name: "Avatar" }));
+
+		const dialog = screen.getByRole("dialog", { name: "Your account" });
+		expect(dialog.textContent).toContain("Keep your farm on any device.");
+		const google = within(dialog).getByRole("button", { name: "Continue with Google" });
+		expect(google.querySelector("svg[aria-hidden]")).not.toBeNull();
+		await user.click(google);
+		expect(session.linkGoogle).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows the conflict Dialog when the Google account is linked to another farm, and says when Google can't start", async () => {
+		const toast = vi.spyOn(ui, "showToast");
+		const session = fakeSession("none");
+		const failed: Redirect = { kind: "failed" };
+		const conflict: Redirect = { kind: "conflict" };
+		session.linkGoogle.mockResolvedValueOnce(failed as never);
+		session.linkGoogle.mockResolvedValueOnce(conflict as never);
+		const { user } = await setup(session, 4);
+		await user.click(await screen.findByRole("button", { name: "Avatar" }));
+
+		await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+		expect(toast).toHaveBeenCalledWith(
+			"Google sign-in couldn't start. Check your connection, then try again.",
+			{ tone: "danger" },
+		);
+		await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+		expect(
+			await screen.findByRole("dialog", { name: "That Google account already has a farm" }),
+		).toBeTruthy();
+		expect(screen.queryByRole("dialog", { name: "Your account" })).toBeNull();
+	});
+
+	it("tells a linked farm where it is saved, and signs out of this browser only", async () => {
+		const session = fakeSession("none", false, "linked");
+		const { user } = await setup(session, 4);
+		expect(screen.getByText("Linked")).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: "Avatar" }));
+
+		const dialog = screen.getByRole("dialog", { name: "Your account" });
+		expect(dialog.textContent).toContain(
+			"Saved to your Google account (robin@example.com). Sign in with Google in any browser to open it.",
+		);
+		expect(within(dialog).queryByRole("button", { name: "Continue with Google" })).toBeNull();
+		await user.click(within(dialog).getByRole("button", { name: "Sign out of this browser" }));
+		expect(session.signOut).toHaveBeenCalledTimes(1);
+		expect(
+			await screen.findByRole("dialog", { name: "You're signed out of this browser" }),
+		).toBeTruthy();
+		expect(screen.getByText("Reading the account")).toBeTruthy();
+	});
+
+	it("stays open and says so when signing out fails", async () => {
+		const toast = vi.spyOn(ui, "showToast");
+		const session = fakeSession("none", false, "linked");
+		session.signOut.mockResolvedValueOnce({ kind: "failed" });
+		const { user } = await setup(session, 4);
+		await user.click(screen.getByRole("button", { name: "Avatar" }));
+		await user.click(screen.getByRole("button", { name: "Sign out of this browser" }));
+
+		expect(toast).toHaveBeenCalledWith(
+			"Couldn't sign out. Check your connection, then try again.",
+			{ tone: "danger" },
+		);
+		expect(screen.getByRole("dialog", { name: "Your account" })).toBeTruthy();
+	});
+
+	it("says nothing of an email Auth didn't give", async () => {
+		const session = fakeSession("none", false, "linked");
+		session.readAccount.mockResolvedValueOnce({ kind: "linked", email: null });
+		const { user } = await setup(session, 4);
+		await user.click(screen.getByRole("button", { name: "Avatar" }));
+		expect(screen.getByRole("dialog", { name: "Your account" }).textContent).toContain(
+			"Saved to your Google account. Sign in with Google",
+		);
+	});
+});
+
+describe("a game with no account", () => {
+	it("gets none", () => {
+		renderWithStore(
+			<Account getSession={null}>{(account) => <Game account={account} />}</Account>,
+			createHeldStore(sim.newFarm("farm-none")),
+		);
+		expect(screen.getByText("No account")).toBeTruthy();
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("gets none when the game isn't configured", async () => {
+		renderWithStore(
+			<Account
+				getSession={() => {
+					throw new Error("The game isn't configured.");
+				}}
+			>
+				{(account) => <Game account={account} />}
+			</Account>,
+			createHeldStore(sim.newFarm("farm-unconfigured")),
+		);
+		expect(await screen.findByText("No account")).toBeTruthy();
 	});
 });

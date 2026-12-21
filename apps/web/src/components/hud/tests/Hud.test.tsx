@@ -334,6 +334,30 @@ describe("Hud", () => {
 		expect(card?.style.getPropertyValue("--flyout-width")).toBe("298px");
 	});
 
+	it("opens the account from the avatar and the XP card from the XP meter only, each by keyboard too (#1249)", async () => {
+		const user = userEvent.setup();
+		const onOpen = vi.fn();
+		const account = { kind: "anonymous" as const, onOpen };
+		renderWithStore(<Hud account={account} />, await loadStore());
+		localStorage.setItem("sunny-pastures:save-note-shown", "1");
+
+		const avatar = screen.getByRole("button", { name: "Your account" });
+		const meter = screen.getByRole("button", { name: "Clover, Level 1, 10 XP to Level 2" });
+		await user.click(avatar);
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(screen.queryByRole("dialog", { name: "Level and XP" })).toBeNull();
+
+		// The avatar, then the meter, are next in the tab order, and Enter presses each.
+		avatar.focus();
+		await user.keyboard("{Enter}");
+		expect(onOpen).toHaveBeenCalledTimes(2);
+		await user.tab();
+		expect(document.activeElement).toBe(meter);
+		await user.keyboard("{Enter}");
+		expect(screen.getByRole("dialog", { name: "Level and XP" })).toBeTruthy();
+		expect(onOpen).toHaveBeenCalledTimes(2);
+	});
+
 	it("draws the avatar only, with no button, in a game with no account", async () => {
 		renderWithStore(<Hud />, await loadStore());
 		expect(screen.queryByRole("button", { name: "Your account" })).toBeNull();
