@@ -52,7 +52,9 @@ async function drag(target: HTMLElement, dx: number, pointerType: string) {
 	fireEvent.pointerDown(target, { ...at, clientX: 10, buttons: 1 });
 	fireEvent.pointerMove(target, { ...at, clientX: 10 + dx, buttons: 1 });
 	fireEvent.pointerUp(target, { ...at, clientX: 10 + dx });
-	if (pointerType === "mouse") fireEvent.click(target, { detail: 1 });
+	if (pointerType === "mouse") {
+		fireEvent.click(target, { detail: 1, clientX: 10 + dx, clientY: 10 });
+	}
 	await waitPastTouchClick();
 }
 
@@ -75,6 +77,21 @@ const pieces = [
 // Under the map's 4 px a press is the piece's tap; past it, a drag that pans, as from the grass.
 describe("a press on a piece of the map (#1206)", () => {
 	describe.each(["mouse", "touch"])("by %s", (pointerType) => {
+		it("pans and opens nothing on a drag from a Buy tag, and opens the offer on its tap (#1288)", async () => {
+			await renderLoadedFarm(harness, start, changes);
+			const tag = () => document.querySelector<HTMLElement>('[data-price-tag="facility-2"]');
+			const before = findContent().style.transform;
+			const from = tag();
+			if (from === null) throw new Error("The dairy has no Buy tag.");
+
+			await drag(from, 10, pointerType);
+
+			expect(findContent().style.transform).not.toBe(before);
+			expect(screen.queryByRole("dialog")).toBeNull();
+			fireEvent.click(tag() ?? from, { detail: 1, clientX: 10, clientY: 10 });
+			expect(screen.getByRole("dialog", { name: "Dairy" })).toBeTruthy();
+		});
+
 		it.each(pieces)("pans and opens nothing on a drag from $piece", async ({ name }) => {
 			await renderLoadedFarm(harness, start, changes);
 			const before = findContent().style.transform;

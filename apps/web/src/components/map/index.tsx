@@ -10,6 +10,8 @@ import {
 	type CSSProperties,
 	type FocusEvent,
 	type KeyboardEvent,
+	type MouseEvent,
+	type PointerEvent,
 	type ReactElement,
 	type ReactNode,
 	type RefObject,
@@ -47,6 +49,7 @@ import { Scenery } from "./scenery";
 import {
 	bringIntoView,
 	clampView,
+	dragThreshold,
 	findBleed,
 	findDoubleTapView,
 	frameRect,
@@ -774,13 +777,28 @@ interface BuyTagProps {
  * (WCAG 2.5.8).
  */
 function BuyTag({ lot, price, onPress }: BuyTagProps) {
+	// Where the press began: a click that ends a drag of the map, past its 4 px, opens nothing, as
+	// on a piece (#1206). The map cancels a piece's press when the drag starts, but this tag takes
+	// a plain click.
+	const start = useRef<Point | null>(null);
+	const handlePointerDown = (event: PointerEvent<HTMLSpanElement>) => {
+		start.current = { x: event.clientX, y: event.clientY };
+	};
+	const handleClick = (event: MouseEvent<HTMLSpanElement>) => {
+		const from = start.current;
+		start.current = null;
+		const isDrag =
+			from !== null && Math.hypot(event.clientX - from.x, event.clientY - from.y) >= dragThreshold;
+		if (!isDrag) onPress();
+	};
 	return (
 		<span
 			aria-hidden
 			data-price-tag={`${lot.kind}-${String(lot.index)}`}
 			className="flex min-h-11 min-w-11 cursor-pointer flex-col items-center whitespace-nowrap"
 			style={{ ...findUnderLotStyle(lot), pointerEvents: "auto" }}
-			onClick={onPress}
+			onPointerDown={handlePointerDown}
+			onClick={handleClick}
 		>
 			<Badge isLifted>
 				<span className="inline-flex items-center gap-1">

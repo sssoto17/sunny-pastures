@@ -127,7 +127,7 @@ export function LotGhost({ lot }: LotGhostProps) {
 			aria-hidden
 			data-lot-ghost=""
 			draggable={false}
-			className="pointer-events-none opacity-32 grayscale-70 sepia-20 transition-[opacity,filter] duration-(--duration-base) ease-(--ease-in-out) in-data-hovered:opacity-50 in-data-hovered:grayscale-40 in-aria-expanded:opacity-55 in-aria-expanded:grayscale-30 in-aria-expanded:sepia-15"
+			className="pointer-events-none opacity-32 grayscale-70 sepia-20 transition duration-(--duration-base) ease-(--ease-in-out) in-data-hovered:opacity-50 in-data-hovered:grayscale-40 in-aria-expanded:opacity-55 in-aria-expanded:grayscale-30 in-aria-expanded:sepia-15"
 			sizeFor={(isArt) => findPictureSize(lot, lot.sprite, isArt)}
 		/>
 	);
