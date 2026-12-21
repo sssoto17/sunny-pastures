@@ -9,6 +9,7 @@ export interface SpriteButtonProps {
 	children: ReactNode;
 	onPress?: (event: PressEvent) => void;
 	onFocus?: (event: FocusEvent) => void;
+	onBlur?: (event: FocusEvent) => void;
 	/** A mouse or pen moving onto or off it; touch never hovers (#1144). */
 	onHoverChange?: (isHovering: boolean) => void;
 	/**
@@ -45,6 +46,24 @@ export function SpriteButton({
 }
 
 /**
+ * A piece's brightening (#1189): a hovered button's, and a picture's lit with its button, such as a
+ * pen's parts drawn as scenery (`data-lit`, #1291), so the two never drift apart.
+ */
+const glow = [
+	"data-hovered:brightness-110 data-hovered:saturate-105",
+	"data-lit:brightness-110 data-lit:saturate-105",
+].join(" ");
+
+/**
+ * A picture that brightens with its piece's button while it carries `data-lit` (#1291): the
+ * button's filter, fading as the button's does. It takes no press of its own.
+ */
+export const spritePartClass = [
+	"[transition:filter_var(--duration-base)_var(--ease-in-out)]",
+	glow,
+].join(" ");
+
+/**
  * A lot on the map (#612): the sprite is the button, so it has no fill, padding or minimum size;
  * its hit areas, its tile and its picture's visible pixels, are inside it (ADR-0010, "Hit
  * areas"). Every piece brightens on hover (brightness 1.1, saturation 1.05) and stays put,
@@ -60,7 +79,7 @@ const spriteButton = tv({
 		root: [
 			"relative block cursor-pointer rounded-lg select-none",
 			"[transition:filter_var(--duration-base)_var(--ease-in-out),translate_var(--duration-fast)_var(--ease-out)]",
-			"data-hovered:brightness-110 data-hovered:saturate-105",
+			glow,
 			focusRing,
 		].join(" "),
 		motion: "block",

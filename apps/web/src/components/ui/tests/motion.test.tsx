@@ -13,6 +13,7 @@ import {
 	RisingGoods,
 	RisingWords,
 	SpriteButton,
+	spritePartClass,
 	Tally,
 	TileButton,
 	ToolCursor,
@@ -117,6 +118,17 @@ describe("SpriteButton", () => {
 		expect(
 			classes.some((name) => name.startsWith("motion-safe:") && name.includes("transition")),
 		).toBe(false);
+	});
+
+	it("lights a part with its button: the button's filter, faded the same, on data-lit (#1291)", () => {
+		const button = renderPiece("piece");
+		const part = spritePartClass.split(" ");
+
+		expect(part).toEqual(
+			expect.arrayContaining(["data-lit:brightness-110", "data-lit:saturate-105"]),
+		);
+		expect(button).toEqual(expect.arrayContaining(part.filter((name) => name.startsWith("data-"))));
+		expect(part).toContain("[transition:filter_var(--duration-base)_var(--ease-in-out)]");
 	});
 
 	it("lifts an open plot 6 px over a warm shadow that fades in with the brightening", () => {
