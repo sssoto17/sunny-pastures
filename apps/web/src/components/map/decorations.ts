@@ -384,9 +384,9 @@ function placeRoadFills(road: Road): Decoration[] {
 /**
  * A prop stands with its bottom centre on its position. Its depth is its position's `col + row`,
  * rounded down: a lot's depth is its front tile's sum, so a prop on a half tile stacks over the lot
- * it stands in front of, and the map draws props after the lots, so a tie goes to the prop. A prop's own
- * `depth` wins over all that. Never
- * below 0, where the lots start: a negative z-index would draw it under the grass (#952).
+ * it stands in front of, and the map draws props after the lots, so a tie goes to the prop. Never
+ * below 0, where the lots start: a negative z-index would draw it under the grass (#952). A prop's
+ * own `depth` wins over all that.
  */
 function placeProp(prop: Prop): Decoration {
 	const path = `props/${prop.file}`;
@@ -477,8 +477,9 @@ const exportCell = 128;
  * of and those it stands behind: 10.875 to 12.3125 in the chicken pen (the grain bin to the
  * haystack), 6 to 7.25 in the cow pen (the trough and the front fence to the manure pile). In the
  * chicken pen a spot whose animal overlaps the trough stays in front of it, from 11.625; the ones
- * further back stand clear to its right. The bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue` over
- * `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and × 0.9 in the cow pen.
+ * further back stand clear to its right. The bubble's lift is 0.7 of the trough part's drawn
+ * height (`proto.js`, `.cue` over `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and
+ * × 0.9 in the cow pen.
  */
 const penStages = {
 	chickenPen: {

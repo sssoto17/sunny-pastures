@@ -18,8 +18,9 @@ export interface BellTokenProps {
 /**
  * A ringing handbell on the map, saying something waits there (#1275, decided in #1231): the goods
  * token's pill holding the bell's sprite (#1353), mirrored so the picture's own tilt leans the other
- * way (#1364), that rings every 4 s, the first 1 s after it shows, for every player (as the pen's feed, #1056; BASE-03), and a pop that takes it
- * away as the goods token's does. Its middle is its anchor, so it grows back from there at every zoom.
+ * way (#1364), that rings every 4 s, the first 1 s after it shows, for every player (as
+ * the pen's feed, #1056; BASE-03), and a pop that takes it away as the goods token's does. Its
+ * middle is its anchor, so it grows back from there at every zoom.
  * Pattern: a presentational atom over React Aria's Button, sharing the goods token's shell.
  * Rejected: `GoodsToken` with a bell picture, whose pictures wave every 6 s and which grows from
  * its bottom edge, and a count on the bell, which the Orders tile's badge carries.

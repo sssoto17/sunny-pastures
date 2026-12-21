@@ -21,9 +21,10 @@ const cycleTime = 8 * loopTime;
 
 /**
  * A creature from a sprite sheet, standing on a soft ground shadow (#1320, the pens' animals). It
- * plays `src` for 6 loops, then `altSrc` for 2, in a cycle that starts `offset` of the way in. It fills its box, one cell's size: the sheet is drawn 6 boxes wide, so
- * the art's own cell size doesn't matter. Motion always on (BASE-03, #1054). Decoration: hidden
- * from assistive technology, and its owner takes any press.
+ * plays `src` for 6 loops, then `altSrc` for 2, in a cycle that starts `offset` of the way in.
+ * It fills its box, one cell's size: the sheet is drawn 6 boxes wide, so the art's own cell size
+ * doesn't matter. Motion always on (BASE-03, #1054). Decoration: hidden from assistive technology,
+ * and its owner takes any press.
  * Pattern: CSS keyframes with `steps(6)` moving the sheet under a clipped cell, a `transform` the
  * compositor runs (code style, "CSS for motion"). Rejected: a stepped `background-position`, which
  * repaints at every frame and takes no loading hint, and a `requestAnimationFrame` loop, which
