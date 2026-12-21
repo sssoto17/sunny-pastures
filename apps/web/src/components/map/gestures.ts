@@ -165,6 +165,7 @@ export function useGestures(
 function isMapPress(event: PointerEvent<HTMLElement>): event is MapPress {
 	const { target } = event;
 	if (!(target instanceof Element)) return false;
+
 	if (target.matches("[data-drag-through]")) return !isSheetWidth();
 
 	return event.currentTarget.contains(target) && target.closest("[data-keeps-press]") === null;
