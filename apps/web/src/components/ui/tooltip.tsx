@@ -13,6 +13,8 @@ export interface TooltipProps {
 	 */
 	readonly isOpen?: boolean;
 	readonly onOpenChange?: (isOpen: boolean) => void;
+	/** `label`: bold at the base size, a name rather than help (#1056's chain). @default "help" */
+	readonly tone?: "help" | "label";
 }
 
 /** Hover waits this long before the tooltip shows, so a pointer passing over shows nothing. */
@@ -25,7 +27,7 @@ const hoverDelayMs = 400;
  * an Adapter over React Aria's Tooltip, which wires hover, focus and `aria-describedby`. Rejected:
  * the `title` attribute, which touch and keyboards never show.
  */
-export function Tooltip({ trigger, children, isOpen, onOpenChange }: TooltipProps) {
+export function Tooltip({ trigger, children, isOpen, onOpenChange, tone = "help" }: TooltipProps) {
 	return (
 		<TooltipTrigger
 			delay={hoverDelayMs}
@@ -34,7 +36,7 @@ export function Tooltip({ trigger, children, isOpen, onOpenChange }: TooltipProp
 			{...(onOpenChange === undefined ? {} : { onOpenChange })}
 		>
 			{trigger}
-			<AriaTooltip offset={8} className={tooltip()}>
+			<AriaTooltip offset={8} data-tone={tone} className={tooltip({ tone })}>
 				{children}
 			</AriaTooltip>
 		</TooltipTrigger>
@@ -43,9 +45,12 @@ export function Tooltip({ trigger, children, isOpen, onOpenChange }: TooltipProp
 
 const tooltip = tv({
 	base: [
-		"max-w-[min(16rem,calc(100vw-2rem))] rounded-lg border border-transparent bg-card px-3 py-1.5 text-sm text-ink",
+		"max-w-[min(16rem,calc(100vw-2rem))] rounded-lg border border-transparent bg-card px-3 py-1.5 text-ink",
 		// Float's soft layer only: no edge line, so the card reads lighter than a popover.
 		"shadow-[0_10px_24px_rgb(60_40_20/0.18)] forced-colors:border-[CanvasText]",
 		"transition-opacity duration-(--duration-fast) ease-out data-entering:opacity-0 data-exiting:opacity-0",
 	].join(" "),
+	variants: {
+		tone: { help: "text-sm", label: "text-base font-bold" },
+	},
 });
