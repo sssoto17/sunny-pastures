@@ -198,7 +198,9 @@
 /* The pens on the map (#1263, decided in #1056; prototype `1056-pen-popover`, motion.json). A
    hungry animal's thought drifts up 3 px over 3 s; the feed in its bubble rings like a bell over a
    4 s cycle: it lifts 4 px tilting left, holds, swings from its top and settles in about 0.9 s.
-   The lift is 0.11 of the picture's 36 px. An animal squashes about its feet as its feed lands. */
+   The lift is 0.11 of the picture's 36 px. An animal squashes about its feet as its feed lands.
+   The order stall's handbell rings with the same keyframes (#1275, decided in #1231): one ring,
+   two users, its turns added to the bell's resting tilt. */
 @keyframes thought-bob {
 	50% {
 		translate: 0 -3px;

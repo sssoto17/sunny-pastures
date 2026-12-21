@@ -3,6 +3,7 @@
 export { AddOnSymbol } from "./addOnSymbol";
 export { AddOnTile } from "./addOnTile";
 export { Badge } from "./badge";
+export { BellToken } from "./bellToken";
 export { BubbleButton } from "./bubbleButton";
 export { Button, IconButton } from "./button";
 export { CarriedGood } from "./carriedGood";
@@ -37,7 +38,7 @@ export { RisingGoods } from "./risingGoods";
 export { RisingWords } from "./risingWords";
 export { SheetDialog } from "./sheetDialog";
 export { SlotDisc } from "./slotDisc";
-export { SpriteButton } from "./spriteButton";
+export { SpriteButton, spritePartClass } from "./spriteButton";
 export { StepLine } from "./stepLine";
 export { TabbedDialog } from "./tabbedDialog";
 export { Tally } from "./tally";

@@ -61,10 +61,13 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 		onOpenChange(false);
 		onGoTo(maker);
 	};
-	// No card opens while the map is dragged (#1206) or a feed is carried (#1263).
-	const button = cloneElement(trigger as ReactElement<PenButtonProps>, {
+	// No card opens while the map is dragged (#1206) or a feed is carried (#1263). The map's own
+	// hover still runs: it lights the pen's parts (#1291).
+	const lotButton = trigger as ReactElement<PenButtonProps>;
+	const button = cloneElement(lotButton, {
 		onPress: handleOpen,
 		onHoverChange: (isHovering: boolean) => {
+			lotButton.props.onHoverChange?.(isHovering);
 			const isDragging = (lot.current?.closest("[data-dragging]") ?? null) !== null;
 			if (!isHovering || !(isDragging || isFeeding.current)) hover.change(isHovering);
 		},
