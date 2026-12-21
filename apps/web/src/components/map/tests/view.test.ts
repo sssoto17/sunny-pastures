@@ -5,6 +5,7 @@ import {
 	bringIntoView,
 	centreOn,
 	clampView,
+	findArtCorner,
 	findArtTop,
 	findBleed,
 	findDoubleTapView,
@@ -278,6 +279,30 @@ describe("findArtTop", () => {
 		expect(findArtTop(empty, 256, drawn)).toBeNull();
 		expect(findArtTop(drawn, 0, drawn)).toBeNull();
 		expect(findArtTop(drawn, 256, empty)).toBeNull();
+	});
+});
+
+describe("findArtCorner (#1275)", () => {
+	// The same lot, its 200 × 328 px art starting 20 px in from the box's left edge.
+	it.each([0.6, 1, 2, 3])("finds the bell's place on the art at zoom %s", (zoom) => {
+		const lot = { left: 100, top: 500, width: 256 * zoom, height: 148 * zoom };
+		const art = {
+			left: 100 + 20 * zoom,
+			top: 500 - 180 * zoom,
+			width: 200 * zoom,
+			height: 328 * zoom,
+		};
+		const corner = findArtCorner(lot, 256, art);
+
+		// 0.1 of the art's width in, and 0.25 of its height down (#1231).
+		expect(corner?.x).toBeCloseTo(20 + 20);
+		expect(corner?.y).toBeCloseTo(-180 + 82);
+	});
+
+	it("is null until the lot and its art are drawn", () => {
+		const empty = { left: 0, top: 0, width: 0, height: 0 };
+
+		expect(findArtCorner(empty, 256, empty)).toBeNull();
 	});
 });
 
