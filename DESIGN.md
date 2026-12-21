@@ -650,6 +650,14 @@ when a number passes.
 A small linen tray of IconButtons, raised, in the bottom right corner of its parent, clear of the
 home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
 
+### SheetSprite
+
+A creature from a sprite sheet of 6 square cells, standing on a soft oval ground shadow in
+`scene-soil-2`, never baked into the art (#1320). It steps through its main sheet at 125 ms a frame
+(`steps(6)`), switches to its other sheet for 2 of every 8 loops, and starts at its own point in the
+6 s cycle, so a group never moves in step. Mirrored for left. Motion always on (the Still Stall
+Rule). Decoration: hidden from assistive tech and takes no press. The map's pen animals.
+
 ### The map (#612)
 
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
