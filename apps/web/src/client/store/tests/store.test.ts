@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { currentRulesVersion, type Action, type Sim } from "@sunny-pastures/sim";
+import { currentRulesVersion, type Action, type OrderSlot, type Sim } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
 import { clientSim } from "../../sim";
 import {
 	createFarmStore,
+	isOrderReady,
 	listNeeds,
 	selectCoins,
 	selectFacility,
@@ -15,6 +16,7 @@ import {
 	selectOrders,
 	selectPen,
 	selectPlot,
+	selectReadyOrders,
 	selectStorage,
 	type FarmStore,
 } from "../index";
@@ -496,6 +498,7 @@ describe("selectors", () => {
 		expect(selectFacility(0)(loading)).toBeNull();
 		expect(selectPen(0)(loading)).toBeNull();
 		expect(selectOrders(loading)).toEqual([]);
+		expect(selectReadyOrders(loading)).toBe(0);
 	});
 
 	it("read the predicted farm", async () => {
@@ -629,5 +632,51 @@ describe("listNeeds", () => {
 			{ good: "wheat", amount: 2, have: 3 },
 			{ good: "egg", amount: 1, have: 0 },
 		]);
+	});
+});
+
+describe("isOrderReady (#1275)", () => {
+	const storage = {
+		silo: { goods: { wheat: 3 }, used: 3, capacity: 50 },
+		barn: { goods: { egg: 1 }, used: 1, capacity: 50 },
+	};
+
+	it("is true only when the farm holds every good, as the sim's deliver takes them", () => {
+		expect(isOrderReady({ goods: [{ good: "wheat", amount: 3 }] }, storage)).toBe(true);
+		expect(
+			isOrderReady(
+				{
+					goods: [
+						{ good: "wheat", amount: 2 },
+						{ good: "egg", amount: 2 },
+					],
+				},
+				storage,
+			),
+		).toBe(false);
+	});
+});
+
+describe("selectReadyOrders (#1275)", () => {
+	it("counts the open slots whose every good the farm holds", async () => {
+		const envelope = newEnvelope(start);
+		const [first, ...rest] = envelope.state.board;
+		if (first?.status !== "open") throw new Error("The new farm's first slot is open.");
+
+		// Exactly the first order's goods, in the barn and the silo alike, and the rest of the board
+		// emptied, so one slot can go and the others wait.
+		const goods = Object.fromEntries(first.order.goods.map(({ good, amount }) => [good, amount]));
+		const empty: OrderSlot = { status: "empty", refillAt: start + 60_000 };
+		await loadReady({
+			...envelope,
+			state: {
+				...envelope.state,
+				silo: goods,
+				barn: goods,
+				board: [first, ...rest.map(() => empty)],
+			},
+		});
+
+		expect(selectReadyOrders(state())).toBe(1);
 	});
 });

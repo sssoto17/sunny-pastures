@@ -1,10 +1,11 @@
 import { CircleAlert } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { selectIsReconnecting } from "@/client/store";
 import { useFarm, useFarmShallow } from "@/client/store/context";
 import { GoodPicture, GoodsToken, RisingGoods, RisingWords } from "@/components/ui";
 
+import { moveFocusToLot, useLotArt } from "./art";
 import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
 import type { Lot } from "./lots";
 import { findArtTop } from "./view";
@@ -42,7 +43,7 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 	const goods = look.count === 0 ? null : look;
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const place = useRef<HTMLSpanElement>(null);
-	const artTop = useArtTop(place);
+	const artTop = useLotArt(place, findArtTop);
 	const { leaving, refusals, added, full, announcement, handleCollect } = useCollect(
 		lot,
 		goods,
@@ -173,47 +174,6 @@ function useCollect(
 	}, [act, goods, leaving, lot, onCollect, place]);
 
 	return { leaving, refusals, added, full, announcement, handleCollect };
-}
-
-/**
- * The top of the lot's own picture, in the lot's px, from the lot around `place` (`findArtTop`):
- * measured again whenever the picture's size changes, as its art loads or falls back to the
- * placeholder; `null` until it is drawn. The camera's zoom moves the lot and its picture alike, so
- * it needs no measuring again.
- */
-function useArtTop(place: RefObject<HTMLSpanElement | null>): number | null {
-	const [artTop, setArtTop] = useState<number | null>(null);
-	useLayoutEffect(() => {
-		const token = place.current;
-		const lot = token?.parentElement ?? null;
-		const art = token === null || lot === null ? null : findLotArt(lot, token);
-		if (lot === null || art === null) return;
-
-		const measure = () => {
-			setArtTop(
-				findArtTop(lot.getBoundingClientRect(), lot.offsetWidth, art.getBoundingClientRect()),
-			);
-		};
-		measure();
-		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
-		observer?.observe(art);
-		return () => {
-			observer?.disconnect();
-		};
-	}, [place]);
-	return artTop;
-}
-
-/** The lot's own picture: its first image outside the token, whose fanned pictures are images too. */
-function findLotArt(lot: HTMLElement, token: HTMLElement): HTMLImageElement | null {
-	return [...lot.querySelectorAll("img")].find((image) => !token.contains(image)) ?? null;
-}
-
-/** Moves keyboard focus from the token in `place` to its lot's button, if the token had it. */
-function moveFocusToLot(place: HTMLElement | null): void {
-	if (!place?.contains(document.activeElement)) return;
-
-	place.parentElement?.querySelector<HTMLElement>("button")?.focus();
 }
 
 /** The token pops while its goods leave, shakes after a refused tap, and else rests. */
