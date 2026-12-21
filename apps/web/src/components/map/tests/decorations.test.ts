@@ -417,9 +417,9 @@ describe("findPenStage", () => {
 		const { stage } = stageOf("chickenPen");
 		expect(stage.animals.map((each) => each.kind)).toEqual(Array(5).fill("chicken"));
 		expect(stage.extras.map((each) => each.kind)).toEqual(["rooster", "chick", "chick"]);
-		// The first chicken's tile, (5.45, 6.35), from the box at (-64, 370): 128 × 74 px per tile.
-		expect(stage.animals[0]?.x).toBeCloseTo(70.4);
-		expect(stage.animals[0]?.y).toBeCloseTo(103.6);
+		// The first chicken's tile, (5.17, 6.48), from the box at (-64, 370): 128 × 74 px per tile.
+		expect(stage.animals[0]?.x).toBeCloseTo(44.16);
+		expect(stage.animals[0]?.y).toBeCloseTo(98.05);
 		expect(stage.animals.map((each) => each.isFlipped)).toEqual([false, true, true, false, false]);
 		// The trough at (5.15625, 6.46875), lifted 0.7 of its 79.5 px height.
 		expect(stage.trough.x).toBeCloseTo(44);
@@ -456,26 +456,62 @@ describe("findPenStage", () => {
 			expect(new Set(herd.map(({ x, y }) => `${String(x)},${String(y)}`)).size).toBe(herd.length);
 			const offsets = herd.map((each) => each.offset);
 			expect(new Set(offsets).size).toBe(herd.length);
-			expect(Math.max(...offsets)).toBeLessThan(6000);
+			// Shares of the cycle.
+			expect(Math.max(...offsets)).toBeLessThan(1);
 		}
 	});
 
 	it("stands every animal in front of the pen's props drawn under the herd, and behind the rest", () => {
 		// The herd draws at its lot's depth, so a prop of lower depth is under it and one of the same
-		// depth or more over it (the props draw after the lots): each animal's feet must agree.
+		// depth or more over it (the props draw after the lots): each animal's feet must agree with every
+		// prop whose art may reach it sideways.
 		for (const pen of pens) {
 			const { lot, herd } = stageOf(pen);
 			const top = findFootprintBox(lot).y;
 			const props = decorations.filter((each) => each.owner === pen);
 			for (const animal of herd) {
 				const feet = readSum(top + animal.y);
-				for (const prop of props) {
+				const left = findFootprintBox(lot).x + animal.x - animal.size / 2;
+				const near = props.filter((prop) => {
+					const reach = findDecorationReach(prop);
+					return reach.x < left + animal.size && left < reach.x + reach.width;
+				});
+				for (const prop of near) {
 					const isUnder = (prop.depth ?? 0) < lotDepth(lot);
 					const sum = readSum(prop.y);
 					expect(isUnder ? sum <= feet : sum >= feet, `${pen} ${prop.key}`).toBe(true);
 				}
 			}
 		}
+	});
+
+	it("keeps every spot in its pen's depth band (#1364)", () => {
+		const bands = { chickenPen: [10.875, 12.3125], cowPen: [6, 7.25] } as const;
+		for (const pen of pens) {
+			const { lot, herd } = stageOf(pen);
+			for (const { y } of herd) {
+				const feet = readSum(findFootprintBox(lot).y + y);
+				expect(feet).toBeGreaterThanOrEqual(bands[pen][0]);
+				expect(feet).toBeLessThanOrEqual(bands[pen][1]);
+			}
+		}
+	});
+
+	it("spreads the chickens and the cows out, where the closest stood 23 and 41 px apart (#1364)", () => {
+		const findClosest = (pen: string) => {
+			const { animals } = stageOf(pen).stage;
+			const gaps = animals.flatMap((a, i) =>
+				animals.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)),
+			);
+			return Math.min(...gaps);
+		};
+		expect(findClosest("chickenPen")).toBeGreaterThan(35);
+		expect(findClosest("cowPen")).toBeGreaterThan(50);
+	});
+
+	it("draws the rock in the chicken pen's corner under the herd, so it hides none (#1364)", () => {
+		const rock = findDecoration("props/stone_4.webp@6.75,6.75");
+		expect(rock.depth).toBeLessThan(lotDepth(stageOf("chickenPen").lot));
 	});
 
 	it("gives every other lot none", () => {

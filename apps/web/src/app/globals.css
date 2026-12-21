@@ -200,7 +200,7 @@
    4 s cycle: it lifts 4 px tilting left, holds, swings from its top and settles in about 0.9 s.
    The lift is 0.11 of the picture's 36 px. An animal squashes about its feet as its feed lands.
    The order stall's handbell rings with the same keyframes (#1275, decided in #1231): one ring,
-   two users, its turns added to the bell's resting tilt. */
+   two users. */
 @keyframes thought-bob {
 	50% {
 		translate: 0 -3px;
@@ -253,7 +253,7 @@
 /* A sprite sheet's frames and its two sheets' turns (#1320; SheetSprite): one row of 6 cells,
    drawn 6 cells wide under a clipped cell and moved by its own width in steps(6), so each step
    moves one cell and the last, -100%, never shows. The main sheet shows for the first 75% of the
-   6 s cycle (6 loops of 750 ms) and the other sheet for the last 25% (2 loops). */
+   cycle (6 loops) and the other sheet for the last 25% (2 loops). SheetSprite sets the times. */
 @keyframes sheet-frames {
 	to {
 		transform: translateX(-100%);
