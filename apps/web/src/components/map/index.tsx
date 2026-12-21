@@ -38,6 +38,7 @@ import {
 	selectLotLook,
 	tileSize,
 	type Lot,
+	type LotLook,
 } from "./lots";
 import { LotGhost, LotPictures, LotTile, useHitBoard } from "./picture";
 import { LotSale } from "./sale";
@@ -588,7 +589,8 @@ function LotButton({
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
-	const { name, sprite, isForSale, price, isRipe } = useFarmShallow(selectLotLook(lot, level));
+	const look = useFarmShallow(selectLotLook(lot, level));
+	const { isForSale, isRipe } = look;
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
@@ -603,7 +605,7 @@ function LotButton({
 		const isToken = event.target.closest("[data-goods-place]") !== null;
 		if (isToken && isFocusVisible(event.target)) onFocusVisible(lot, event.target);
 	};
-	const { x, y, width, height } = findFootprintBox(lot);
+	const { x, y, width } = findFootprintBox(lot);
 	const button = (
 		<SpriteButton
 			{...(isForSale ? {} : { onPress: handleOpen })}
@@ -611,17 +613,7 @@ function LotButton({
 			{...(isLightable ? findLightHandlers(lot, onLight) : {})}
 			{...findPlotLook(lot, isRipe)}
 		>
-			<span style={{ position: "relative", display: "block", width, height }}>
-				{sprite === null ? (
-					// Its outline is drawn in `LotOutlines`, under the lots and props (#952).
-					<span className="sr-only">{name}</span>
-				) : (
-					<LotPictures lot={lot} order={order} sprite={sprite} name={name} board={board} />
-				)}
-				{price !== null && <LotGhost lot={lot} />}
-				<LotTile lot={lot} order={order} board={board} />
-				{price !== null && <PriceTag price={price} />}
-			</span>
+			<LotFace lot={lot} order={order} board={board} look={look} />
 		</SpriteButton>
 	);
 	return (
@@ -649,6 +641,34 @@ function LotButton({
 				</>
 			)}
 		</div>
+	);
+}
+
+interface LotFaceProps {
+	readonly lot: Lot;
+	readonly order: number;
+	readonly board: HitBoard;
+	readonly look: LotLook;
+}
+
+/**
+ * What a lot's button holds, in its footprint's box: what stands there, or its name alone while it
+ * is for sale (its outline is drawn in `LotOutlines`, under the lots and props, #952); its tile;
+ * and, on a lot you can buy, its ghost and its price tag.
+ */
+function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFaceProps) {
+	const { width, height } = findFootprintBox(lot);
+	return (
+		<span style={{ position: "relative", display: "block", width, height }}>
+			{sprite === null ? (
+				<span className="sr-only">{name}</span>
+			) : (
+				<LotPictures lot={lot} order={order} sprite={sprite} name={name} board={board} />
+			)}
+			{price !== null && <LotGhost lot={lot} />}
+			<LotTile lot={lot} order={order} board={board} />
+			{price !== null && <PriceTag price={price} />}
+		</span>
 	);
 }
 
