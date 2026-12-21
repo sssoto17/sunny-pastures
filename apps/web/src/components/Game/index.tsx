@@ -109,7 +109,7 @@ function GameScreen({ account }: { readonly account: AccountView }) {
 
 	return (
 		<PictureWait>
-			<FarmScreen level={level} account={account} />
+			{(isWaiting) => <FarmScreen level={level} account={account} isCovered={isWaiting} />}
 		</PictureWait>
 	);
 }
@@ -133,7 +133,7 @@ function Loading({ isOver = false }: { readonly isOver?: boolean }) {
  * Pattern: the real map as its own preload list. Rejected: a list of the first view's pictures
  * worked out from the farm and the camera, which would copy the map's layout.
  */
-function PictureWait({ children }: { readonly children: ReactNode }) {
+function PictureWait({ children }: { readonly children: (isWaiting: boolean) => ReactNode }) {
 	const [isWaiting, setIsWaiting] = useState(isArtSet);
 	useEffect(() => {
 		if (!isArtSet()) return;
@@ -154,7 +154,7 @@ function PictureWait({ children }: { readonly children: ReactNode }) {
 	return (
 		<>
 			<div className="contents" inert={isWaiting}>
-				{children}
+				{children(isWaiting)}
 			</div>
 			{isWaiting && <Loading isOver />}
 		</>
@@ -164,13 +164,18 @@ function PictureWait({ children }: { readonly children: ReactNode }) {
 interface FarmScreenProps {
 	readonly level: number;
 	readonly account: AccountView;
+	/**
+	 * Whether "Loading your farm…" still covers the farm (#1295). The level-up dialog waits for it:
+	 * it opens in a portal, outside the farm's `inert`, and would take focus behind the cover.
+	 */
+	readonly isCovered: boolean;
 }
 
 /**
  * The farm itself, once it has loaded and has a name: the map, the HUD and what flies between them.
  * Its own component, so the goods' flights (#1054) and the lifted dialogs live only while it shows.
  */
-function FarmScreen({ level, account }: FarmScreenProps) {
+function FarmScreen({ level, account, isCovered }: FarmScreenProps) {
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
@@ -266,7 +271,7 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 				</p>,
 				document.body,
 			)}
-			<LevelUp onClose={account.onLevelUpClose} />
+			{!isCovered && <LevelUp onClose={account.onLevelUpClose} />}
 		</>
 	);
 }

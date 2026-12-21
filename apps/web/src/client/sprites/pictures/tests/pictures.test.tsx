@@ -102,6 +102,19 @@ describe("waitForVisiblePictures", () => {
 		expect(waiting.isDone).toBe(true);
 	});
 
+	it("asks for a lazy picture in view at once, as a road piece never starts by itself in Chromium", async () => {
+		const road = "https://art.example.test/roads/road_wood_surface_1.webp";
+		drawPicture(road, 20);
+		const image = Array.from(document.images).find((each) => each.src === road);
+		if (image === undefined) throw new Error("The road isn't drawn.");
+		image.loading = "lazy";
+
+		trackWait();
+		await vi.advanceTimersByTimeAsync(20);
+		expect(image.loading).toBe("eager");
+		expect(decode.requested.map((each) => each.src)).toEqual([inView, road]);
+	});
+
 	it("ends at the cap when a picture never loads, so the map shows anyway", async () => {
 		const waiting = trackWait();
 		await vi.advanceTimersByTimeAsync(pictureWaitCap - 1);
