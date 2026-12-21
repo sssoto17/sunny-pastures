@@ -9,6 +9,11 @@ import { Button, Coin, Dialog } from "@/components/ui";
 import { listRewards, type LevelReward } from "./rewards";
 import { readShownLevel, writeShownLevel } from "./shown";
 
+export interface LevelUpProps {
+	/** The dialog closed with `level` its top Level: the account may nudge then (#1249). */
+	readonly onClose?: (level: number) => void;
+}
+
 /**
  * The level-up dialog (#607; ADR-0010: "levelling up is the one dialog that opens by itself"): when
  * the confirmed Level rises above the one last shown, after an action or on load, it names each
@@ -18,8 +23,8 @@ import { readShownLevel, writeShownLevel } from "./shown";
  * browser's, not the farm's: the client knows no farm id, and a player plays one farm in one
  * browser (PRODUCT.md, "Users").
  */
-export function LevelUp() {
-	const { rewards, dismiss } = useLevelUps();
+export function LevelUp({ onClose }: LevelUpProps) {
+	const { rewards, dismiss } = useLevelUps(onClose);
 	const top = rewards.at(-1);
 	if (top === undefined) return null;
 
@@ -82,7 +87,7 @@ function RewardDetails({ reward }: RewardDetailsProps) {
  * acts only when the confirmed Level changes, so the clock tick costs nothing. A first visit, or a
  * stored Level above the farm's (another farm in this browser), starts from the farm's Level.
  */
-function useLevelUps() {
+function useLevelUps(onClose: ((level: number) => void) | undefined) {
 	const [rewards, setRewards] = useState<readonly LevelReward[]>([]);
 	// The Level last shown, in memory too, so a browser that blocks storage shows each once a visit.
 	const shown = useRef<number | null>(null);
@@ -117,6 +122,7 @@ function useLevelUps() {
 			writeShownLevel(top.level);
 		}
 		setRewards([]);
+		if (top !== undefined) onClose?.(top.level);
 	};
 
 	return { rewards, dismiss };

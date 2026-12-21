@@ -106,7 +106,7 @@ function GameScreen({ account }: { readonly account: AccountView }) {
 	if (!hasName) {
 		return (
 			<div className={waitingClass}>
-				<NamePrompt />
+				<NamePrompt signIn={account.signIn} />
 			</div>
 		);
 	}
@@ -184,7 +184,7 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 				</p>,
 				document.body,
 			)}
-			<LevelUp />
+			<LevelUp onClose={account.onLevelUpClose} />
 		</>
 	);
 }
