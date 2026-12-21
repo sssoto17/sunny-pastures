@@ -14,8 +14,10 @@ import {
 	type PointerEvent,
 	type ReactElement,
 	type ReactNode,
+	type RefObject,
 	type UIEvent,
 } from "react";
+import type { PressEvent } from "react-aria-components";
 import { createPortal } from "react-dom";
 
 import type { Action } from "@sunny-pastures/sim";
@@ -508,8 +510,13 @@ function LotButton({
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
-	const handlePress = findPress(look, { showTip: tip.show, open: handleOpen });
-	const lotBox = useRef<HTMLDivElement>(null);
+	const offer = useOfferOpen();
+	const handlePress = findPress(look, {
+		showTip: tip.show,
+		openOffer: offer.open,
+		open: handleOpen,
+	});
+	const lotBox = useBought(isForSale);
 	const handleFocus = (event: FocusEvent) => {
 		if (isFocusVisible(event.target)) onFocusVisible(lot, null);
 	};
@@ -520,11 +527,7 @@ function LotButton({
 	};
 	const { x, y, width } = findFootprintBox(lot);
 	const button = (
-		<SpriteButton
-			{...(handlePress === null ? {} : { onPress: handlePress })}
-			onFocus={handleFocus}
-			{...findPlotLook(lot, isRipe)}
-		>
+		<SpriteButton onPress={handlePress} onFocus={handleFocus} {...findPlotLook(lot, isRipe)}>
 			<LotFace lot={lot} order={order} board={board} look={look} />
 		</SpriteButton>
 	);
@@ -545,7 +548,14 @@ function LotButton({
 			{placeButton(look, button, {
 				renderBought: () => renderLot(lot, button),
 				renderSale: () => (
-					<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />
+					<LotSale
+						lot={lot}
+						trigger={button}
+						onBuy={onBuy}
+						canAct={canAct}
+						isByKey={offer.isByKey}
+						onShownChange={offer.setIsShown}
+					/>
 				),
 			})}
 			<LotLabel
@@ -553,6 +563,7 @@ function LotButton({
 				lot={lot}
 				look={look}
 				isTipShown={tip.isShown}
+				isOfferShown={offer.isShown}
 				onPress={() => lotBox.current?.querySelector("button")?.click()}
 			/>
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
@@ -604,6 +615,7 @@ function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFacePr
 
 interface LotPresses {
 	readonly showTip: () => void;
+	readonly openOffer: (event: PressEvent) => void;
 	readonly open: () => void;
 }
 
@@ -611,10 +623,49 @@ interface LotPresses {
  * What a press on a lot does: a bought lot opens its building; a locked one says which Level opens
  * it (#1240's Resolution); on one you can buy, the popover around it opens its offer.
  */
-function findPress(look: LotLook, presses: LotPresses): (() => void) | null {
+function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => void {
 	if (!look.isForSale) return presses.open;
 
-	return look.opensAt === null ? null : presses.showTip;
+	return look.opensAt === null ? presses.openOffer : presses.showTip;
+}
+
+/**
+ * A lot's offer opening: it remembers whether a key opened it, so Buy takes the focus then, and
+ * whether it shows. Pattern: a hook over the press event's pointer type.
+ */
+function useOfferOpen() {
+	const [isByKey, setIsByKey] = useState(false);
+	// Whether the offer shows, as the offer reports it, so the tag goes while it does.
+	const [isShown, setIsShown] = useState(false);
+	const open = (event: PressEvent) => {
+		setIsByKey(event.pointerType === "keyboard");
+	};
+	return { isByKey, isShown, setIsShown, open };
+}
+
+/**
+ * The lot's box, which settles the lot as it turns from for sale to bought while the map shows it,
+ * and never as the farm loads. Pattern: a hook syncing the DOM with the look in an effect.
+ */
+function useBought(isForSale: boolean): RefObject<HTMLDivElement | null> {
+	const box = useRef<HTMLDivElement>(null);
+	const wasForSale = useRef(isForSale);
+	useEffect(() => {
+		const isBought = wasForSale.current && !isForSale;
+		wasForSale.current = isForSale;
+		if (isBought && box.current !== null) settleBought(box.current);
+	}, [isForSale]);
+	return box;
+}
+
+/**
+ * A bought lot's button takes the focus the offer's Buy had (#1288): it moves out of the offer's
+ * popover as the lot turns bought, so the focus would fall to the page, and a keyboard player would
+ * start again from the top. A pointer's focus shows no ring, so this moves only the focus.
+ */
+function settleBought(box: HTMLElement) {
+	const active = document.activeElement;
+	if (active === null || active === document.body) box.querySelector("button")?.focus();
 }
 
 /**
@@ -643,19 +694,23 @@ interface LotLabelProps {
 	readonly lot: Lot;
 	readonly look: LotLook;
 	readonly isTipShown: boolean;
+	readonly isOfferShown: boolean;
 	/** A press on the Buy tag: it presses the lot's own button. */
 	readonly onPress: () => void;
 }
 
 /**
  * What hangs under a lot for sale, in the layer over every lot, so no lot in front covers it
- * (#1288): its Buy tag while its Level is reached, or its tip while it is locked.
+ * (#1288): its Buy tag while its Level is reached and its offer is closed, or its tip while it is
+ * locked and was tapped.
  */
-function LotLabel({ layer, lot, look, isTipShown, onPress }: LotLabelProps) {
+function LotLabel({ layer, lot, look, isTipShown, isOfferShown, onPress }: LotLabelProps) {
 	if (layer === null) return null;
 
 	const tag =
-		look.price === null ? null : <BuyTag lot={lot} price={look.price} onPress={onPress} />;
+		look.price === null || isOfferShown ? null : (
+			<BuyTag lot={lot} price={look.price} onPress={onPress} />
+		);
 	return createPortal(
 		tag ?? <LockedTip lot={lot} level={look.opensAt} isShown={isTipShown} />,
 		layer,
