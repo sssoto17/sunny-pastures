@@ -687,6 +687,28 @@ describe("LoopPill", () => {
 		expect(pill).toContain("bg-inset");
 		expect(pill).not.toContain("shadow-raised");
 	});
+
+	it("keeps each of three counts on one line and wraps whole needs, evenly spaced (#1292)", () => {
+		const three = ["flour", "egg", "butter"].map((id) => ({
+			id,
+			label: `${id}: 2 of 3`,
+			picture: null,
+			have: 2,
+			amount: 3,
+		}));
+		render(<LoopPill label="Cake, looped" picture={null} needs={three} isStopped={false} />);
+
+		const items = screen.getAllByRole("listitem");
+		expect(items).toHaveLength(3);
+		for (const item of items) {
+			expect(item.className).toContain("whitespace-nowrap");
+			expect(item.className).toContain("shrink-0");
+		}
+		const list = screen.getByRole("list").className.split(" ");
+		expect(list).toContain("flex-wrap");
+		expect(list).toContain("gap-3");
+		expect(list.filter((name) => /^gap-[xy]-/.test(name))).toEqual([]);
+	});
 });
 
 describe("Tray", () => {
