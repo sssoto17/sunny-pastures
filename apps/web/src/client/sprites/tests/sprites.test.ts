@@ -152,6 +152,16 @@ describe("the sprite manifest", () => {
 		expect(spriteUrl("cream")).toBe(`${base}/cream.webp`);
 	});
 
+	it("asks for the pack's egg basket and milk pail for the map's goods token (#1365)", () => {
+		const base = "https://art.example.test/v3";
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+		expect(spriteUrl("eggBasket")).toBe(`${base}/icons/egg-basket.webp`);
+		expect(spriteUrl("milkPail")).toBe(`${base}/icons/milk-pail.webp`);
+		expect(listSpriteUrls()).toEqual(
+			expect.arrayContaining([spriteUrl("eggBasket"), spriteUrl("milkPail")]),
+		);
+	});
+
 	it("serves a file with no placeholder from the art base URL, and nothing while it is unset (#1179)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
 		expect(findArtUrl("props/tree_3.webp")).toBeNull();
