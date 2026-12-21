@@ -49,7 +49,8 @@ export type SpriteId =
 	| "grassTile"
 	| "barnBuilding"
 	| "orderStall"
-	| "pitchfork";
+	| "pitchfork"
+	| "bell";
 
 /**
  * One sprite: its file name without the extension, relative to the art base URL (as `<name>.webp`)
@@ -114,6 +115,8 @@ export const spriteManifest = {
 	orderStall: { name: "order-stall" },
 	// The harvest cursor (#1174, #1186), in the art export's folder of props.
 	pitchfork: { name: "props/pitchfork" },
+	// The order stall's bell (#1353), from the Farm Animals HD pack, in the art export's icons folder.
+	bell: { name: "icons/bell" },
 } as const satisfies Record<SpriteId, SpriteEntry>;
 
 /**

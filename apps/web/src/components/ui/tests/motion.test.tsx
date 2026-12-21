@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	BellToken,
@@ -88,6 +88,10 @@ describe("GoodsToken", () => {
 describe("BellToken (#1275)", () => {
 	const css = readFileSync(join(__dirname, "../../../app/globals.css"), "utf8");
 
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
 	it("is a button named in words that a tap or Enter presses", async () => {
 		const onPress = vi.fn();
 		render(<BellToken label="Orders: 2 orders ready to deliver" onPress={onPress} />);
@@ -111,12 +115,24 @@ describe("BellToken (#1275)", () => {
 		expect(bell.parentElement?.style.transformOrigin).toBe("center");
 	});
 
-	it("tilts the gold bell 20° left and rings it every 4 s, first 1 s in, for every player", () => {
+	it("draws the pack's bell from the manifest, or its placeholder once the art fails (#1353)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/v3");
 		render(<BellToken label="Orders" />);
 
-		const ringing = screen.getByRole("button").querySelector("svg");
+		const picture = screen.getByRole("button").querySelector("img");
+		expect(picture?.getAttribute("src")).toBe("https://art.example.test/v3/icons/bell.webp");
+		// Decoration: the button's name is the bell's only name.
+		expect(picture?.getAttribute("alt")).toBe("");
+		if (picture !== null) fireEvent.error(picture);
+		expect(picture?.getAttribute("src")).toBe("/sprites/placeholder/icons/bell.svg");
+	});
+
+	it("tilts the bell 20° left and rings it every 4 s, first 1 s in, for every player", () => {
+		render(<BellToken label="Orders" />);
+
+		const ringing = screen.getByRole("button").querySelector("img");
 		expect(ringing?.parentElement?.className).toContain("-rotate-20");
-		expect(ringing?.querySelector(".fill-scene-gold")).not.toBeNull();
+		expect(ringing?.getAttribute("class")).toContain("size-7");
 		expect(ringing?.getAttribute("class")).toContain(
 			"animate-[feed-ring_4s_var(--ease-in-out)_1s_infinite]",
 		);

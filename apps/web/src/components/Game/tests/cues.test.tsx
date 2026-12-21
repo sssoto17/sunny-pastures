@@ -193,7 +193,7 @@ describe("attention cues", () => {
 		).not.toBeNull();
 		// The stall's bell rings for every player, as the pen's feed does (#1275, admin in #1231).
 		const bell = screen.getByRole("button", { name: /^Orders: / });
-		expect(bell.querySelector("svg[class*='feed-ring']")).not.toBeNull();
+		expect(bell.querySelector("img[class*='feed-ring']")).not.toBeNull();
 		// The map's motion is on for every player (BASE-03, changed 14 Dec 2026).
 		const pieces = map.querySelectorAll("[data-piece]");
 		expect(pieces.length).toBeGreaterThan(0);
