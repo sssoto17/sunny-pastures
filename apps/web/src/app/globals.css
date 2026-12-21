@@ -195,6 +195,59 @@
 	}
 }
 
+/* The pens on the map (#1263, decided in #1056; prototype `1056-pen-popover`, motion.json). A
+   hungry animal's thought drifts up 3 px over 3 s; the feed in its bubble rings like a bell over a
+   4 s cycle: it lifts 4 px tilting left, holds, swings from its top and settles in about 0.9 s.
+   The lift is 0.11 of the picture's 36 px. An animal squashes about its feet as its feed lands. */
+@keyframes thought-bob {
+	50% {
+		translate: 0 -3px;
+	}
+}
+
+@keyframes feed-ring {
+	0%,
+	22%,
+	100% {
+		translate: 0 0;
+		rotate: 0deg;
+	}
+	3%,
+	5% {
+		translate: 0 -11%;
+		rotate: -8deg;
+	}
+	7% {
+		translate: 0 -11%;
+		rotate: -16deg;
+	}
+	9% {
+		translate: 0 -11%;
+		rotate: 12deg;
+	}
+	12% {
+		translate: 0 -11%;
+		rotate: -8deg;
+	}
+	15% {
+		translate: 0 -11%;
+		rotate: 5deg;
+	}
+	18% {
+		translate: 0 -8%;
+		rotate: -2deg;
+	}
+}
+
+@keyframes animal-squash {
+	33% {
+		scale: 1.04 0.95;
+	}
+	66% {
+		scale: 0.98 1.03;
+	}
+}
+
 /* A working building breathes from its base (#1144): a slow swell, on the ambient beat. */
 @keyframes building-breathe {
 	50% {
