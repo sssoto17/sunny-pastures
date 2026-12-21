@@ -36,8 +36,8 @@ export function useLotCue() {
 }
 
 /**
- * The cue's words by the building, clear of its panel (#1359), and a live region with the sentence (BASE-03): the
- * rising words are decoration. Both on the body: the words in a `LotFloat`, so the lots in front
+ * The cue's words by the building, clear of its panel (#1359), and a live region with the sentence
+ * (BASE-03): the rising words are decoration. Both on the body: the words in a `LotFloat`, so the lots in front
  * never cover them, and the live region with React Aria's top-layer mark, so the open panel doesn't
  * hide it from assistive tech.
  */

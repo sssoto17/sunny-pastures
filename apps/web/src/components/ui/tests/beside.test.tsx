@@ -5,7 +5,7 @@ import { placeBeside } from "../beside";
 import { Dialog } from "../index";
 
 const screenSize = { width: 1024, height: 680 };
-const card = { width: 400, height: 360 };
+const card = { width: 400, height: 360, openHeight: 360 };
 
 /** A lot's box on screen, 200 by 100 px, with its top left corner at `left`, `top`. */
 const lotAt = (left: number, top: number) => new DOMRect(left, top, 200, 100);
@@ -27,6 +27,12 @@ describe("placeBeside", () => {
 	it("shifts down from under the HUD's row, and up from the screen's bottom", () => {
 		expect(placeBeside(lotAt(100, 80), card, screenSize).top).toBe(76);
 		expect(placeBeside(lotAt(100, 600), card, screenSize).top).toBe(304);
+	});
+
+	it("keeps its top as its content grows, until its bottom meets the screen's", () => {
+		const grown = { ...card, height: 460 };
+		expect(placeBeside(lotAt(100, 300), grown, screenSize).top).toBe(170);
+		expect(placeBeside(lotAt(100, 400), grown, screenSize).top).toBe(204);
 	});
 
 	it("stays on screen for a lot that is off it, or larger than it", () => {
@@ -86,6 +92,18 @@ describe("Dialog beside its lot (#1359)", () => {
 			vi.advanceTimersToNextFrame();
 		});
 		expect(readPlace()).toEqual(["372px", "150px"]);
+	});
+
+	it("doesn't move under the pointer as a press makes its content taller", () => {
+		const lot = document.createElement("span");
+		vi.spyOn(lot, "getBoundingClientRect").mockReturnValue(lotAt(100, 300));
+		const { readPlace } = renderBeside(lot);
+
+		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(card.height + 100);
+		act(() => {
+			vi.advanceTimersToNextFrame();
+		});
+		expect(readPlace()).toEqual(["312px", "170px"]);
 	});
 
 	it("stops following once it has closed", () => {
