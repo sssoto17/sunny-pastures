@@ -9,11 +9,11 @@ import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import { decorations, findDecorationReach } from "../decorations";
 import { FarmMap } from "../index";
-import { findFootprintBox, findStartingFrame, lots } from "../lots";
+import { findFootprintBox, findOutlinePath, findStartingFrame, lots } from "../lots";
 import { zoomRange } from "../view";
 import { findWorld } from "../world";
 import { renderMapWithHud } from "./hud";
-import { getLotTile } from "./press";
+import { findLot, getLotTile } from "./press";
 
 const farm = sim.newFarm("farm-map");
 
@@ -122,16 +122,34 @@ describe("FarmMap lots", () => {
 		expect(screen.getByRole("button", { name: "Bakery, for sale, opens at Level 3" })).toBeTruthy();
 	});
 
-	it("draws a lot for sale as its footprint's dashed outline, with a coin and its price (#950)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] }, 4);
+	it("draws a locked lot as a faint, sparse outline with no ghost and no tag (#1288)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] }, 2);
 
 		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		expect(bakery.querySelector("img")).toBeNull();
-		const outline = document.querySelector('[data-lot-outline="facility-1"] polygon');
-		expect(outline?.getAttribute("class")).toContain("stroke-scene-soil");
-		expect(outline?.getAttribute("stroke-dasharray")).toMatch(/\d/);
-		const badge = bakery.parentElement?.querySelector("[data-tone]");
-		expect(badge?.textContent).toBe(currentContent.facilities[1].price.toLocaleString("en"));
+		expect(bakery.querySelector("[data-price-tag]")).toBeNull();
+		const outline = document.querySelector('[data-lot-outline="facility-1"] path');
+		const { width, height } = findFootprintBox(findLot("Bakery"));
+		expect(outline?.getAttribute("d")).toBe(findOutlinePath(width, height));
+		expect(outline?.getAttribute("class")).toBe("fill-none stroke-scene-soil-2/45");
+		expect(outline?.getAttribute("stroke-dasharray")).toBe("4 8");
+	});
+
+	it("gives a lot whose Level is reached a firmer line over a wash, its ghost and its price (#1288)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] }, 2);
+
+		const mill = screen.getByRole("button", { name: /^Feed mill, for sale/ });
+		const outline = document.querySelector('[data-lot-outline="facility-0"] path');
+		expect(outline?.getAttribute("class")).toBe("fill-card/45 stroke-scene-soil-2");
+		expect([
+			outline?.getAttribute("stroke-width"),
+			outline?.getAttribute("stroke-dasharray"),
+		]).toEqual(["2.5", "8 6"]);
+		const ghost = mill.querySelector<HTMLImageElement>("[data-lot-ghost]");
+		expect(ghost?.getAttribute("src")).toBe("/sprites/placeholder/feed-mill.svg");
+		expect(ghost?.className).toContain("opacity-32");
+		const badge = mill.parentElement?.querySelector("[data-tone]");
+		expect(badge?.textContent).toBe(currentContent.facilities[0].price.toLocaleString("en"));
 		expect(badge?.querySelector("svg")).not.toBeNull();
 	});
 
