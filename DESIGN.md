@@ -610,10 +610,12 @@ Its words ("1,234 coins") are for assistive tech.
 Finished goods waiting on the map (#1054): standing above its building's or pen's art, its bottom
 edge 4 px clear of the picture's top at every zoom (#1133), a linen pill, raised, with up to three
 of the pieces' sprites fanned in it, each leaning a little, and "×n" in Fredoka beside them from 2
-on. Its tap area is at least 44 × 44 px at every map zoom: it grows back by
-`max(1, 1 / --map-zoom)`. Every 6 s its sprites hop 7 px in turn (520 ms each, 90 ms apart). A
-collect pops it (to 112%, then to nothing, 220 ms); a refused tap shakes it. Its name says what a
-tap does ("Collect 3 bread from the bakery").
+on. Eggs wait as egg baskets and milk as milk pails (`eggBasket`, `milkPail`), here only: the pieces
+that rise and fly from it, and every count elsewhere, show the single egg and milk (#1365). Its tap
+area is at least 44 × 44 px at every map zoom: it grows back by `max(1, 1 / --map-zoom)`. Every 6 s
+its sprites hop 7 px in turn (520 ms each, 90 ms apart). A collect pops it (to 112%, then to
+nothing, 220 ms); a refused tap shakes it. Its name says what a tap does ("Collect 3 bread from the
+bakery").
 
 ### BellToken
 

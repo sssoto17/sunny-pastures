@@ -1,6 +1,7 @@
 import { currentContent, type Action, type FarmState, type Recipe } from "@sunny-pastures/sim";
 
 import { checkRun } from "@/client/sim";
+import type { SpriteId } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
 import { joinWords, nameGood } from "@/components/words";
 
@@ -13,7 +14,7 @@ import type { Lot } from "./lots";
 
 /** What waits on a lot, as plain values, so a shallow compare holds it across clock ticks. */
 export interface LotGoods {
-	/** The first pieces' good ids, at most 3, joined by commas: the pictures the token fans. */
+	/** The first pieces' picture ids, at most 3, joined by commas: what the token fans. */
 	readonly pictures: string;
 	/** How many pieces wait. */
 	readonly count: number;
@@ -29,6 +30,12 @@ export interface LotGoods {
 	/** The store the goods go to, as the word on a full one ("Barn"). */
 	readonly store: "Barn" | "Silo";
 }
+
+/** The goods that wait in a container's picture; every other good waits in its own (#1365). */
+const waitingPictures: Readonly<Record<string, SpriteId | undefined>> = {
+	egg: "eggBasket",
+	milk: "milkPail",
+};
 
 /**
  * The selector for what waits on `lot`, read through `useFarmShallow`: `count` is 0 for a plot, the
@@ -68,7 +75,10 @@ export function findLotGoods(lot: Lot, farm: FarmState): LotGoods | null {
 	const collected = batches.slice(0, applied).flat();
 	const place = lot.label.toLowerCase();
 	return {
-		pictures: pieces.slice(0, 3).join(","),
+		pictures: pieces
+			.slice(0, 3)
+			.map((good) => waitingPictures[good] ?? good)
+			.join(","),
 		count: pieces.length,
 		label: `Collect ${countInWords(pieces)} from the ${place}`,
 		collects: applied,
