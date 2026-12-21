@@ -62,8 +62,9 @@ export function Herd({ index, stage }: HerdProps) {
 	if (pen === null) return null;
 
 	const rule = currentContent.pens[index];
+	const readFarm = () => store?.getState().predicted ?? null;
 	const feedOne = (from: Element | null, slot: number | null) => {
-		const farm = store?.getState().predicted ?? null;
+		const farm = readFarm();
 		if (farm === null) return;
 
 		const at = readMiddle(from) ?? origin;
