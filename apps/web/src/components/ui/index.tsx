@@ -44,6 +44,7 @@ export { StepLine } from "./stepLine";
 export { TabbedDialog } from "./tabbedDialog";
 export { Tally } from "./tally";
 export { TextField } from "./textField";
+export { TextLink } from "./textLink";
 export { ThoughtBubble } from "./thoughtBubble";
 export { TileButton } from "./tileButton";
 export { showToast, ToastRegion } from "./toast";
