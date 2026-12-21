@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
+import type { FarmState, Job, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { newEnvelope } from "@/client/store/tests/fakeApi";
 
 import {
 	findAnimalSprite,
 	findFedSlot,
+	findFeedChain,
 	findFeedCue,
 	findPenHead,
 	labelAnimal,
@@ -20,9 +21,9 @@ const start = 1_000_000;
 const eggMs = 180_000;
 const hungry = { status: "idle" } as const;
 const laying = (readyAt: number) => ({ status: "producing", readyAt }) as const;
-const mill = (): OwnedFacility => ({
+const mill = (jobs: readonly Job[] = []): OwnedFacility => ({
 	tier: 1,
-	jobs: [],
+	jobs,
 	lastRecipe: null,
 	addOns: { loop: false, collector: false },
 });
@@ -137,5 +138,67 @@ describe("the animals' places (#1263)", () => {
 	it("draws each pen's own animal", () => {
 		expect(findAnimalSprite(0)).toBe("chicken");
 		expect(findAnimalSprite(1)).toBe("cow");
+	});
+});
+
+describe("findFeedChain", () => {
+	const labels = (farm: FarmState) =>
+		findFeedChain(farm, 0, start)?.stops.map((stop) => [stop.label, stop.isHeld, stop.count]);
+
+	it("rings the feed, Feed!, while it waits in the barn for a hungry chicken", () => {
+		const farm = farmWith(penOf([laying(start + 1000), hungry]), { barn: { chickenFeed: 3 } });
+		expect(labels(farm)).toEqual([
+			["Wheat", false, 8],
+			["Feed mill", false, null],
+			["Feed!", true, 3],
+		]);
+		expect(findFeedChain(farm, 0, start)).toMatchObject({ facility: 0, call: null });
+	});
+
+	it("rings nothing while every chicken is fed", () => {
+		const farm = farmWith(penOf([laying(start + 1000)]), { barn: { chickenFeed: 3 } });
+		expect(labels(farm)?.map(([label, isHeld]) => [label, isHeld])).toEqual([
+			["Wheat", false],
+			["Feed mill", false],
+			["Chicken feed", false],
+		]);
+	});
+
+	it("rings the mill and calls for feed when the barn holds none", () => {
+		const farm = farmWith(penOf([hungry]));
+		expect(labels(farm)?.[1]).toEqual(["Make feed", true, null]);
+		expect(findFeedChain(farm, 0, start)?.call).toBe("Make chicken feed");
+	});
+
+	it("rings the wheat when the mill can't start for want of it", () => {
+		const farm = farmWith(penOf([hungry]), { silo: { wheat: 1 } });
+		expect(labels(farm)?.[0]).toEqual(["Need 2", true, 1]);
+		expect(findFeedChain(farm, 0, start)?.call).toBe("Make chicken feed");
+	});
+
+	it("names the feed on its way, and the feed ready at the mill", () => {
+		const coming = farmWith(penOf([hungry]), {
+			facilities: [mill([{ status: "running", recipe: "chickenFeed", readyAt: start + 46_000 }])],
+		});
+		expect(labels(coming)?.map(([label, isHeld]) => [label, isHeld])).toEqual([
+			["Wheat", false],
+			["Ready in 46 s", false],
+			["Chicken feed", false],
+		]);
+		expect(findFeedChain(coming, 0, start)?.call).toBe("2 ready in 46 s");
+		const ready = farmWith(penOf([hungry]), {
+			facilities: [mill([{ status: "done", recipe: "chickenFeed" }])],
+		});
+		expect(findFeedChain(ready, 0, start)?.call).toBe("2 ready at the feed mill");
+	});
+
+	it("asks to buy the mill before it is bought", () => {
+		const farm = farmWith(penOf([hungry]), { facilities: [null, null, null] });
+		expect(labels(farm)?.[1]).toEqual(["Buy the mill", true, null]);
+		expect(findFeedChain(farm, 0, start)?.call).toBe("Buy the feed mill");
+	});
+
+	it("has no chain before the pen is bought", () => {
+		expect(findFeedChain(farmWith(penOf([hungry])), 1, start)).toBeNull();
 	});
 });
