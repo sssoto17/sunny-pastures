@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-import { answerNamePrompt } from "./firstVisit";
+import { answerNamePrompt, skipSaveNote } from "./firstVisit";
 
 // A building takes a press wherever its picture shows, not only on its tile (#1207). The barn's
 // picture is replaced by one made here: a narrow tower that stands above the tile, on a clear
@@ -68,6 +68,7 @@ test.describe("a building's picture", () => {
 			route.fulfill({ contentType: "image/svg+xml", body: tower }),
 		);
 		await answerNamePrompt(page);
+		await skipSaveNote(page);
 		await page.goto("/");
 		const barn = page.getByRole("button", { name: "Barn", exact: true });
 		await expect(barn).toBeVisible();

@@ -16,14 +16,17 @@ export interface PlayerPanelProps {
 	/** The display name; null until the player picks one. */
 	readonly name: string | null;
 	readonly progress: LevelProgress;
+	/** What the avatar opens: the account dialog (#1249); without it, the avatar is drawn only. */
+	readonly onOpenAccount?: (() => void) | undefined;
 }
 
 /**
  * The player panel (#1132's Resolution; #1177), in place of the Level meter: the name's first
  * letter on the avatar with the Level on it, the name, and the XP toward the next Level as a number
- * and a bar; at the top Level, the whole XP and a full bar. It opens the XP card under it.
+ * and a bar; at the top Level, the whole XP and a full bar. The meter opens the XP card under it,
+ * and the avatar the account (#1249).
  */
-export function PlayerPanel({ name, progress }: PlayerPanelProps) {
+export function PlayerPanel({ name, progress, onOpenAccount }: PlayerPanelProps) {
 	const player = viewPlayer(name, progress);
 	const card = useXpCard();
 	return (
@@ -39,6 +42,9 @@ export function PlayerPanel({ name, progress }: PlayerPanelProps) {
 				progress={player.progress}
 				onPress={card.onPress}
 				onHoverChange={card.onHoverChange}
+				{...(onOpenAccount === undefined
+					? {}
+					: { avatar: { label: "Your account", onPress: onOpenAccount } })}
 			/>
 			<XpCard player={player} card={card} />
 		</>

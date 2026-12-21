@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-import { answerNamePrompt } from "./firstVisit";
+import { answerNamePrompt, skipSaveNote } from "./firstVisit";
 
 // A drag from a building pans the map and opens nothing (#1206): a trusted touch at phone width in
 // Chromium (its DevTools protocol), a mouse everywhere else, as plant.test.ts does.
@@ -53,6 +53,7 @@ test.describe("a drag from a building", () => {
 	}) => {
 		const isTouch = hasTouch && browserName === "chromium";
 		await answerNamePrompt(page);
+		await skipSaveNote(page);
 		await page.goto("/");
 		await expect(page.getByRole("button", { name: "Barn", exact: true })).toBeVisible();
 		const before = await findBarn(page);

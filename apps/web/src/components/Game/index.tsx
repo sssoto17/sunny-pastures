@@ -11,7 +11,7 @@ import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { LayoutProvider } from "@/components/layout";
 import { Button, Flight, GoodPicture, Panel, ToastRegion } from "@/components/ui";
 
-import { Account } from "../account";
+import { Account, type AccountView } from "../account";
 import { FacilityPopover } from "../facilities";
 import { Hud, type Landed } from "../hud";
 import { LevelUp } from "../levelUp";
@@ -53,9 +53,10 @@ export default function Game() {
 	return (
 		<FarmProvider value={farmStore}>
 			<LayoutProvider>
-				<GameScreen />
 				{/* The account talks to Auth, so only the real store's game has one (MUST-20). */}
-				{provided === null && <Account getSession={getBrowserSession} />}
+				<Account getSession={provided === null ? getBrowserSession : null}>
+					{(account) => <GameScreen account={account} />}
+				</Account>
 			</LayoutProvider>
 		</FarmProvider>
 	);
@@ -65,7 +66,7 @@ export default function Game() {
  * The screen for the farm's status. It reads neither the predicted farm nor the clock, so the tick
  * redraws only what shows a slice that changed (#1002, decision 3).
  */
-function GameScreen() {
+function GameScreen({ account }: { readonly account: AccountView }) {
 	const status = useFarm((s) => s.status);
 	const error = useFarm((s) => s.error);
 	const level = useFarm(selectLevel);
@@ -105,19 +106,24 @@ function GameScreen() {
 	if (!hasName) {
 		return (
 			<div className={waitingClass}>
-				<NamePrompt />
+				<NamePrompt signIn={account.signIn} />
 			</div>
 		);
 	}
 
-	return <FarmScreen level={level} />;
+	return <FarmScreen level={level} account={account} />;
+}
+
+interface FarmScreenProps {
+	readonly level: number;
+	readonly account: AccountView;
 }
 
 /**
  * The farm itself, once it has loaded and has a name: the map, the HUD and what flies between them.
  * Its own component, so the goods' flights (#1054) and the lifted dialogs live only while it shows.
  */
-function FarmScreen({ level }: { readonly level: number }) {
+function FarmScreen({ level, account }: FarmScreenProps) {
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
@@ -160,6 +166,7 @@ function FarmScreen({ level }: { readonly level: number }) {
 				actions={<OrderBoard open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }} />}
 				storageRef={storageRef}
 				landed={landed}
+				account={account.hud}
 			/>
 			<GoodsFlights flights={flights} onLand={handleLand} />
 			<ToastRegion />
@@ -177,7 +184,7 @@ function FarmScreen({ level }: { readonly level: number }) {
 				</p>,
 				document.body,
 			)}
-			<LevelUp />
+			<LevelUp onClose={account.onLevelUpClose} />
 		</>
 	);
 }
