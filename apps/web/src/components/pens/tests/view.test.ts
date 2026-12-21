@@ -4,7 +4,14 @@ import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { newEnvelope } from "@/client/store/tests/fakeApi";
 
-import { findFeedCue, findPenHead, listAnimals } from "../view";
+import {
+	findAnimalSprite,
+	findFedSlot,
+	findFeedCue,
+	findPenHead,
+	listAnimals,
+	placeFed,
+} from "../view";
 
 const start = 1_000_000;
 /** An egg takes 180 s. */
@@ -92,5 +99,27 @@ describe("findPenHead", () => {
 	it("says what the cows do", () => {
 		const cows = penOf([laying(start + 30_000)]);
 		expect(findPenHead(cows, 1, start).line).toBe("Making milk · next in 30 s");
+	});
+});
+
+describe("the animals' places (#1263)", () => {
+	it("finds the slot a feed fed: idle before, producing after", () => {
+		const before = penOf([laying(start + 1), hungry, hungry]);
+		expect(findFedSlot(before, penOf([laying(start + 1), laying(start + eggMs), hungry]))).toBe(1);
+		// The trough filled and no one ate.
+		expect(findFedSlot(penOf([laying(start + 1)]), penOf([laying(start + 1)], { trough: 1 }))).toBe(
+			null,
+		);
+	});
+
+	it("swaps the pressed animal's spot with the one the sim fed", () => {
+		expect(placeFed([0, 1, 2], 2, 0)).toEqual([2, 1, 0]);
+		expect(placeFed([2, 1, 0], 1, 1)).toEqual([2, 1, 0]);
+		expect(placeFed([0, 1], 5, 0)).toEqual([0, 1]);
+	});
+
+	it("draws each pen's own animal", () => {
+		expect(findAnimalSprite(0)).toBe("chicken");
+		expect(findAnimalSprite(1)).toBe("cow");
 	});
 });

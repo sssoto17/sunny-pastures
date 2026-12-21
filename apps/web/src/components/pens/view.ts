@@ -1,6 +1,7 @@
 import { currentContent, type Animal, type FarmState, type OwnedPen } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
+import type { SpriteId } from "@/client/sprites";
 import { phraseAnimal, phrasePenLine } from "@/components/words";
 
 // The pen's derived values (#1263, decided in #1056): what the map's animals, the feed bubble, the
@@ -79,6 +80,36 @@ export function findPenHead(pen: OwnedPen, index: number, now: number): PenHead 
 	const next = Math.min(...times);
 	const progress = Math.min(1, Math.max(0, 1 - (next - now) / (rule.seconds * 1000)));
 	return { good: rule.product, line: phrasePenLine(id, next - now, pen.products), progress };
+}
+
+/** Pen `index`'s animal's picture; a cow is a placeholder until the art has one (#1263). */
+export function findAnimalSprite(index: number): SpriteId {
+	return currentContent.pens[index]?.id === "cowPen" ? "cow" : "chicken";
+}
+
+/** The slot a `feed` fed: idle before, producing after; null if none ate (the trough filled). */
+export function findFedSlot(before: OwnedPen, after: OwnedPen): number | null {
+	const slot = before.animals.findIndex(
+		(animal, i) => isHungry(animal) && after.animals[i]?.status === "producing",
+	);
+	return slot === -1 ? null : slot;
+}
+
+/**
+ * Where each slot stands, as a spot on the map, once the feed meant for the animal on `pressed`'s
+ * spot went to slot `fed`. The sim feeds the first idle animal; the player fed the one they pressed,
+ * so the two swap spots and the one pressed is the one that eats (#1263). The game remembers the
+ * places only while it runs: a reload stands every animal on its own slot's spot again.
+ */
+export function placeFed(spots: readonly number[], pressed: number, fed: number): number[] {
+	const next = [...spots];
+	const from = next[pressed];
+	const to = next[fed];
+	if (from === undefined || to === undefined) return next;
+
+	next[pressed] = to;
+	next[fed] = from;
+	return next;
 }
 
 const noCue: FeedCue = { state: "none" };
