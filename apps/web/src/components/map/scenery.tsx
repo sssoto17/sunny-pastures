@@ -40,9 +40,9 @@ interface DecorationArtProps {
 
 /**
  * One decoration's real art, at its natural size × its scale, bottom centre where it stands; the
- * browser reads the size as the picture loads, so no size is typed. Unlike a lot's sprite, it has
- * no placeholder: with the art unset or failed it draws nothing, so the map looks as it did
- * without it (#1179). A failed URL is remembered, so it is never retried in a loop.
+ * browser reads the size as the picture loads, so only a flat piece's least size is typed. Unlike a
+ * lot's sprite, it has no placeholder: with the art unset or failed it draws nothing, so the map
+ * looks as it did without it (#1179). A failed URL is remembered, so it is never retried in a loop.
  * It loads after the lots' pictures, lazily and at low priority, so the farm is playable before
  * its trees arrive (#1256, option 2), and with `crossOrigin`, as the hit board reads a lot part's
  * mask: one CORS mode is one cache entry, so a part's file is requested once, not twice (#1256).
@@ -129,8 +129,10 @@ const roadClip = (() => {
  * Scaled about its bottom centre, then moved up its own height and left half its width, so the
  * bottom centre lands on (`x`, `y`). A flat piece is clipped by `roadClip` and grows by
  * `roadGrowth` about its tile's centre: its bottom centre moves down half the growth, so its edges
- * move out and its middle stays put (#1244). `maxWidth` undoes the reset that would shrink it to
- * its zero-width parent.
+ * move out and its middle stays put (#1244). Its least size is its tile's in art px, which its art
+ * fills: without it the box is 0×0 until the art loads, the clip lies off it, and Chromium's lazy
+ * loader never sees the piece in view, so never requests it (#1336). `maxWidth`
+ * undoes the reset that would shrink it to its zero-width parent.
  */
 function findDecorationStyle({ x, y, scale, depth, isFlat, isFlipped }: Decoration): CSSProperties {
 	const growth = isFlat ? roadGrowth : 1;
@@ -144,7 +146,7 @@ function findDecorationStyle({ x, y, scale, depth, isFlat, isFlipped }: Decorati
 		transform: `translate(-50%, -100%) scale(${isFlipped ? `${String(-drawnScale)}, ${String(drawnScale)}` : String(drawnScale)})`,
 		transformOrigin: "bottom center",
 		pointerEvents: "none",
-		...(isFlat ? { clipPath: roadClip } : {}),
+		...(isFlat ? { clipPath: roadClip, minWidth: artTile.width, minHeight: artTile.height } : {}),
 		...(depth === null ? {} : { zIndex: depth }),
 	};
 }

@@ -175,6 +175,27 @@ describe("Scenery", () => {
 		expect(centre).toBeCloseTo((piece?.y ?? Number.NaN) - tileSize.height / 2, 3);
 	});
 
+	it("gives every road piece a box its crop lies in before its art loads, so Chromium's lazy loader sees it in view (#1336)", () => {
+		setArt();
+		const roads = listDrawn(renderMap(buyBuildings(true))).filter((img) =>
+			img.dataset["decoration"]?.startsWith("roads/"),
+		);
+
+		expect(roads.length).toBeGreaterThan(0);
+		for (const road of roads) {
+			// Art not loaded yet has no size of its own, so its box is its minimum size.
+			const width = Number.parseFloat(road.style.minWidth);
+			const height = Number.parseFloat(road.style.minHeight);
+			const { centre, halfWidth, halfHeight } = readClip(road.style.clipPath);
+			expect(centre.x - halfWidth).toBeGreaterThanOrEqual(0);
+			expect(centre.x + halfWidth).toBeLessThanOrEqual(width);
+			expect(centre.fromBottom - halfHeight).toBeGreaterThanOrEqual(0);
+			expect(centre.fromBottom + halfHeight).toBeLessThanOrEqual(height);
+			// No larger than the art (256 × 148 in the v3 export), or it would stretch it.
+			expect({ width, height }).toEqual({ width: 256, height: 148 });
+		}
+	});
+
 	it("crops no prop", () => {
 		setArt();
 		const map = renderMap(buyBuildings(true));

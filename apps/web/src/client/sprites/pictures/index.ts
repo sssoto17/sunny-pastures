@@ -26,9 +26,8 @@ export async function decodePicture(
 export async function waitForVisiblePictures(cap: number): Promise<void> {
 	await new Promise((resolve) => requestAnimationFrame(resolve));
 	const visible = Array.from(document.images).filter(isInView);
-	// Asked for now: a lazy picture in view may never start by itself. Chromium never lazy-loads a
-	// road piece, whose 0×0 box lies outside its `clip-path` until its art has loaded (#1244), so the
-	// wait would always run to the cap.
+	// Asked for now: a lazy picture in view starts only when the browser chooses, or never, if its
+	// `clip-path` lies off its box until its art has loaded (#1336), so the wait could run to the cap.
 	for (const image of visible) image.loading = "eager";
 	const timer = { handle: 0 };
 	const capped = new Promise((resolve) => {
