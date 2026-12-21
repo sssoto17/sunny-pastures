@@ -633,6 +633,15 @@ ThoughtBubble over its head; colour is never the only sign. As its feed lands it
 stretches about its feet (320 ms), for every player (The Still Stall Rule). Its name says what a
 press does.
 
+### SheetSprite
+
+A creature from a sprite sheet of 6 square cells, standing on a soft oval ground shadow in
+`scene-soil-2`, never baked into the art (#1320). It fills its box, one cell's size, and steps
+through its main sheet at 125 ms a cell (`steps(6)`, moving the sheet under the clipped cell),
+switches to its other sheet for 2 of every 8 loops, and starts at its own point in the 6 s cycle, so
+a group never moves in step. Mirrored for left; the shadow stays. Motion always on (The Still Stall
+Rule). Decoration: hidden from assistive tech; its owner takes any press. The pens' animals.
+
 ### ThoughtBubble
 
 A thought over the map (#1263, decided in #1056): a linen bubble with a small round tail, raised,
