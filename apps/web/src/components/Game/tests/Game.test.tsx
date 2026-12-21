@@ -188,7 +188,7 @@ describe("Game", () => {
 
 		await screen.findByRole("group", { name: "Farm map" });
 		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
-		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+		await userEvent.click(screen.getByRole("button", { name: /^Buy for/ }));
 
 		expect(sent.map((request) => request.action)).toEqual([{ type: "buyPen", pen: 0 }]);
 		expect(screen.getByRole("button", { name: "Chicken pen" })).toBeTruthy();
