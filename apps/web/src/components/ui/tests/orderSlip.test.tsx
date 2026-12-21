@@ -66,7 +66,7 @@ describe("GoodCount", () => {
 		expect(ticks).toEqual([true, false]);
 	});
 
-	it("draws the good's sprite from the art, as every place a good shows does (#1239)", () => {
+	it("draws the good's sprite from the art (#1239)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/v3");
 		render(<GoodCount {...egg} label={eggLabel} />);
 
