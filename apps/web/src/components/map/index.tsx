@@ -16,6 +16,7 @@ import {
 	type UIEvent,
 } from "react";
 import type { PressEvent } from "react-aria-components";
+import { createPortal } from "react-dom";
 
 import type { Action } from "@sunny-pastures/sim";
 
@@ -115,11 +116,6 @@ function draggingAttribute(isDragging: boolean) {
 	return isDragging ? { "data-dragging": "" } : {};
 }
 
-/** The content's eased pan, only while it glides to a lot whose offer opens (#1288). */
-function glidingAttribute(isGliding: boolean) {
-	return isGliding ? { "data-gliding": "" } : {};
-}
-
 // The world holds the decorations too, so its edge never cuts the outermost one off (#1179).
 const world = findWorld(lots, decorations.map(findDecorationReach));
 const startingFrame = findStartingFrame();
@@ -201,8 +197,8 @@ export function FarmMap({
 		},
 		[setView],
 	);
-	// A lot's offer pans the lot up, gliding as the camera recentres (#1240's Resolution).
-	const { isGliding, handleOfferOpen } = useOfferPan(container, inset, setView);
+	// A lot's offer pans the lot up, so the offer has room under it (#1240's Resolution).
+	const handleOfferOpen = useOfferPan(container, inset, setCamera);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -266,11 +262,7 @@ export function FarmMap({
 			{...gestures}
 			{...draggingAttribute(isDragging)}
 		>
-			<div
-				style={findContentStyle(view)}
-				className="motion-safe:data-gliding:transition-transform motion-safe:data-gliding:duration-(--duration-slow) motion-safe:data-gliding:ease-in-out"
-				{...glidingAttribute(isGliding)}
-			>
+			<div style={findContentStyle(view)}>
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
@@ -318,36 +310,31 @@ export function FarmMap({
 
 /**
  * Pans a lot whose offer opens so its middle sits centred across and `offerDown` of the way down
- * the visible part, and says while the camera glides there (`glideMs`), so the content's transform
- * eases rather than jumps. Pattern: a hook over a timer synced in an effect.
+ * the visible part, at once, in the same render that opens the offer: the Popover places itself
+ * from the lot's box as it opens and doesn't follow a moving lot, so a glide (the prototype's
+ * 400 ms) would leave it where the lot was, flipped above it (#1288). The pan isn't clamped: a lot
+ * near the world's front edge, the chicken pen on a phone, would stay low, and its offer would
+ * flip above it instead of opening downward. The ground's bleed fills what shows past the world,
+ * and the next move clamps again.
  */
 function useOfferPan(
 	container: RefObject<HTMLDivElement | null>,
 	inset: RefObject<HudInset>,
-	setView: (update: (view: View) => View) => void,
-): { readonly isGliding: boolean; readonly handleOfferOpen: (lot: Lot) => void } {
-	const [isGliding, setIsGliding] = useState(false);
-	const handleOfferOpen = useCallback(
+	setCamera: (update: (camera: Camera) => Camera) => void,
+): (lot: Lot) => void {
+	return useCallback(
 		(lot: Lot) => {
 			const { x, y, width, height } = findFootprintBox(lot);
 			const middle = { x: x + width / 2, y: y + height / 2 };
 			const visible = readVisible(container.current, inset.current);
-			setIsGliding(true);
-			setView((v) => placeAt(v, middle, visible, offerDown));
+			const size = readSize(container.current);
+			setCamera(({ view }) => {
+				const next = placeAt(view, middle, visible, offerDown);
+				return { view: next, bleed: findBleed(next, visible, world, size) };
+			});
 		},
-		[container, inset, setView],
+		[container, inset, setCamera],
 	);
-	useEffect(() => {
-		if (!isGliding) return;
-
-		const timer = setTimeout(() => {
-			setIsGliding(false);
-		}, glideMs);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [isGliding]);
-	return { isGliding, handleOfferOpen };
 }
 
 /**
@@ -469,7 +456,7 @@ function Ground({ world, bleed }: GroundProps) {
 	);
 }
 
-type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board">;
+type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "labels">;
 
 /**
  * Every lot, stacked back to front, sharing one hit board: each picture's mask, read once, and the
@@ -477,16 +464,38 @@ type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board">;
  */
 function Lots(props: LotsProps) {
 	const board = useHitBoard();
-	return lots.map((lot, order) => (
-		<LotButton
-			key={`${lot.kind}-${String(lot.index)}`}
-			lot={lot}
-			order={order}
-			board={board}
-			{...props}
-		/>
-	));
+	const [labels, setLabels] = useState<HTMLDivElement | null>(null);
+	return (
+		<>
+			{lots.map((lot, order) => (
+				<LotButton
+					key={`${lot.kind}-${String(lot.index)}`}
+					lot={lot}
+					order={order}
+					board={board}
+					labels={labels}
+					{...props}
+				/>
+			))}
+			{/* What hangs under a lot for sale, its Buy tag or its locked tip, over every lot and
+			    prop, whose depths are small sums of tiles (#1288). */}
+			<div
+				ref={setLabels}
+				data-lot-labels=""
+				style={{
+					position: "absolute",
+					left: 0,
+					top: 0,
+					zIndex: labelsDepth,
+					pointerEvents: "none",
+				}}
+			/>
+		</>
+	);
 }
+
+/** Over every lot's and prop's depth, `col + row` of a tile on the map. */
+const labelsDepth = 1000;
 
 interface LotButtonProps {
 	readonly lot: Lot;
@@ -503,6 +512,8 @@ interface LotButtonProps {
 	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
 	readonly onOfferOpen: (lot: Lot) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
+	/** The layer over every lot that its Buy tag or locked tip hangs in; null until it mounts. */
+	readonly labels: HTMLElement | null;
 }
 
 function showButton(_lot: Lot, button: ReactElement): ReactNode {
@@ -525,6 +536,7 @@ function LotButton({
 	onFocusVisible,
 	onOfferOpen,
 	renderLot,
+	labels,
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
@@ -578,10 +590,18 @@ function LotButton({
 						onBuy={onBuy}
 						canAct={canAct}
 						isByKey={offer.isByKey}
+						onShownChange={offer.setIsShown}
 					/>
 				),
 			})}
-			<LockedTip lot={lot} level={look.opensAt} isShown={tip.isShown} />
+			<LotLabel
+				layer={labels}
+				lot={lot}
+				look={look}
+				isTipShown={tip.isShown}
+				isOfferShown={offer.isShown}
+				onPress={() => lotBox.current?.querySelector("button")?.click()}
+			/>
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
 		</div>
@@ -625,7 +645,6 @@ function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFacePr
 			)}
 			{price !== null && <LotGhost lot={lot} />}
 			<LotTile lot={lot} order={order} board={board} />
-			{price !== null && <BuyTag lot={lot} price={price} />}
 		</span>
 	);
 }
@@ -646,23 +665,20 @@ function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => v
 	return look.opensAt === null ? presses.openOffer : presses.showTip;
 }
 
-/** How long the camera glides to a lot whose offer opens, in ms: `--duration-slow`. */
-const glideMs = 400;
-
 /**
  * A lot's offer opening: it pans the lot up (`onOpen`), and remembers whether a key opened it, so
- * Buy takes the focus then. Pattern: a hook over the press event's pointer type.
+ * Buy takes the focus then, and whether it shows. Pattern: a hook over the press event's pointer
+ * type.
  */
-function useOfferOpen(
-	lot: Lot,
-	onOpen: (lot: Lot) => void,
-): { readonly isByKey: boolean; readonly open: (event: PressEvent) => void } {
+function useOfferOpen(lot: Lot, onOpen: (lot: Lot) => void) {
 	const [isByKey, setIsByKey] = useState(false);
+	// Whether the offer shows, as the offer reports it, so the tag goes while it does.
+	const [isShown, setIsShown] = useState(false);
 	const open = (event: PressEvent) => {
 		setIsByKey(event.pointerType === "keyboard");
 		onOpen(lot);
 	};
-	return { isByKey, open };
+	return { isByKey, isShown, setIsShown, open };
 }
 
 /** A bought building's pop (#1240's Resolution): 86% to full size and 40% to full, over Base. */
@@ -701,10 +717,11 @@ function usePopIn(isForSale: boolean): RefObject<HTMLDivElement | null> {
  * when the map is zoomed out, as the goods token does (#1054).
  */
 function findUnderLotStyle(lot: Lot): CSSProperties {
+	const { x, y, width, height } = findFootprintBox(lot);
 	return {
 		position: "absolute",
-		left: "50%",
-		top: findFootprintBox(lot).height + underLotGap,
+		left: x + width / 2,
+		top: y + height + underLotGap,
 		translate: "-50% 0",
 		transformOrigin: "50% 0",
 		scale: "max(1, calc(1 / var(--map-zoom, 1)))",
@@ -714,24 +731,56 @@ function findUnderLotStyle(lot: Lot): CSSProperties {
 /** How far under the footprint's front corner the tag's or tip's top stands, in map px. */
 const underLotGap = 4;
 
+interface LotLabelProps {
+	/** The layer over every lot; null until it mounts. */
+	readonly layer: HTMLElement | null;
+	readonly lot: Lot;
+	readonly look: LotLook;
+	readonly isTipShown: boolean;
+	readonly isOfferShown: boolean;
+	/** A press on the Buy tag: it presses the lot's own button. */
+	readonly onPress: () => void;
+}
+
+/**
+ * What hangs under a lot for sale, in the layer over every lot, so no lot in front covers it
+ * (#1288): its Buy tag while its Level is reached and its offer is closed, or its tip while it is
+ * locked and was tapped.
+ */
+function LotLabel({ layer, lot, look, isTipShown, isOfferShown, onPress }: LotLabelProps) {
+	if (layer === null) return null;
+
+	const tag =
+		look.price === null || isOfferShown ? null : (
+			<BuyTag lot={lot} price={look.price} onPress={onPress} />
+		);
+	return createPortal(
+		tag ?? <LockedTip lot={lot} level={look.opensAt} isShown={isTipShown} />,
+		layer,
+	);
+}
+
 interface BuyTagProps {
 	readonly lot: Lot;
 	readonly price: number;
+	readonly onPress: () => void;
 }
 
 /**
  * A lot you can buy at your Level: "Buy", the coin and the price on a lifted Badge, under the
- * footprint's front corner, whether or not you have the coins (#1240's Resolution). It is in the
- * lot's button, so a press on it opens the offer too (#1207, rule 4); its box reaches 44 px down and
- * across (WCAG 2.5.8) and hides while the offer is open, which opens from its place.
+ * footprint's front corner, whether or not you have the coins (#1240's Resolution). A press on it
+ * presses the lot's button, so it opens the offer as the lot does (#1207, rule 4): hidden from
+ * assistive tech, which has the lot's button and its name. Its box reaches 44 px down and across
+ * (WCAG 2.5.8).
  */
-function BuyTag({ lot, price }: BuyTagProps) {
+function BuyTag({ lot, price, onPress }: BuyTagProps) {
 	return (
 		<span
 			aria-hidden
-			data-price-tag=""
-			className="flex min-h-11 min-w-11 flex-col items-center whitespace-nowrap in-aria-expanded:invisible"
+			data-price-tag={`${lot.kind}-${String(lot.index)}`}
+			className="flex min-h-11 min-w-11 cursor-pointer flex-col items-center whitespace-nowrap"
 			style={{ ...findUnderLotStyle(lot), pointerEvents: "auto" }}
+			onClick={onPress}
 		>
 			<Badge isLifted>
 				<span className="inline-flex items-center gap-1">

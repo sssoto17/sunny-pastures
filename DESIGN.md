@@ -732,21 +732,21 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   - **Locked** (its Level not reached): a faint outline (`scene-soil-2` at 45%, 4/8 dashes, no fill)
     with no ghost and no tag. A tap shows a lifted Badge under the front corner, with a lock and
     "Bakery opens at Level 3", for 2.4 s or until the next tap.
-  - **Can be bought at your Level:** a firmer line (`scene-soil-2`, 2.5 px, 8/6 dashes) over a
-    linen wash (`card` at 45%). Inside it stands a ghost of the building: its own picture at 32%,
-    greyed (grayscale 0.7, sepia 0.2), at 50% on hover and 55% while its offer is open, fading over
-    Base as a SpriteButton's brightening does. A lifted Badge reading **Buy**, the coin and the price
-    hangs with its top centre 4 map px under the front corner. It grows back to its real size when
-    the map is zoomed out, and its hit area reaches 44 px. It shows whether or not you have the
-    coins.
-  - **The offer:** a tap on the lot or its tag opens a Popover under the lot, its arrow pointing
-    up at the front corner. It shows the name and ×, what the lot makes as two pictures with an
-    arrow (the first recipe's input and output, or the pen's feed and product, in words for screen
+  - **Can be bought at your Level:** a firmer line (`scene-soil-2`, 2.5 px, 8/6 dashes) over a linen
+    wash (`card` at 45%). Inside it stands a ghost of the building: its own picture at 32%, greyed
+    (grayscale 0.7, sepia 0.2), at 50% on hover and 55% while its offer is open, fading over Base as
+    a SpriteButton's brightening does. A lifted Badge reading **Buy**, the coin and the price hangs
+    with its top centre 4 map px under the front corner. It grows back to its real size when the map
+    is zoomed out, and its hit area reaches 44 px. It shows whether or not you have the coins.
+  - **The offer:** a tap on the lot or its tag opens a Popover under the lot, its arrow pointing up
+    at the front corner. It shows the name and ×, what the lot makes as two pictures with an arrow
+    (the first recipe's input and output, or the pen's feed and product, in words for screen
     readers), and a full-width primary **Buy** with the price. While the coins fall short, Buy is
     off and a Reason under it says "You need 10 more coins. Deliver orders to earn them." On open,
-    the map glides (Slow, `ease-in-out`, at rest under reduced motion) until the lot's middle is 0.3
-    of the way down the map's box. ×, Escape or a tap elsewhere closes the offer, and Buy closes it
-    too. A key that opens the offer gives Buy the focus.
+    the map moves at once, so the Popover places itself from where the lot ends up, until the lot's
+    middle is 0.3 of the way down the map's box. It may move past the clamp, where the grass's bleed
+    shows, and the next move clamps again. ×, Escape or a tap elsewhere closes the offer, and Buy
+    closes it too. A key that opens the offer gives Buy the focus.
   - **Bought:** the building pops in, 86% to full size and 40% to full opacity over Base with
     `ease-out`. This is the map's own motion, so it plays under reduced motion too.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens every piece alike

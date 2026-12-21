@@ -106,7 +106,8 @@ describe("FarmMap hit areas", () => {
 		const { map } = renderMap();
 		const tags = [...map.querySelectorAll<HTMLElement>("[data-price-tag]")];
 		expect(tags.length).toBeGreaterThan(0);
-		for (const tag of tags) expect(tag.closest("button")).not.toBeNull();
+		// Over every lot, in their layer, so no lot in front covers them (#1288).
+		for (const tag of tags) expect(tag.closest("[data-lot-labels]")).not.toBeNull();
 
 		const hittables = findHittables(map);
 		expect(hittables).toHaveLength(lots.length);

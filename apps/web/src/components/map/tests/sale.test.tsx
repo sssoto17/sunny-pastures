@@ -118,6 +118,15 @@ describe("FarmMap lots for sale", () => {
 		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
 	});
 
+	it("takes the lot's tag away while its offer shows, and back once it closes (#1288)", async () => {
+		await openOffer("Chicken pen");
+		const tag = () => document.querySelector('[data-price-tag="pen-0"]');
+
+		expect(tag()).toBeNull();
+		await userEvent.keyboard("{Escape}");
+		expect(tag()).not.toBeNull();
+	});
+
 	it("gives Buy the focus when a key opens the offer, and closes it on Escape (#1288)", async () => {
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
 		const lot = screen.getByRole("button", { name: /^Feed mill, for sale/ });

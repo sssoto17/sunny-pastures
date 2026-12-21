@@ -93,11 +93,10 @@ describe("FarmMap picture hit areas", () => {
 		);
 	});
 
-	it("puts a lot for sale's price tag in its button, so it opens the lot too", async () => {
+	it("opens a lot for sale from a press on its price tag, which hangs over every lot (#1288)", async () => {
 		renderMap();
-		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
 
-		const tag = bakery.querySelector<HTMLElement>("[data-price-tag]");
+		const tag = document.querySelector<HTMLElement>('[data-price-tag="facility-1"]');
 		if (tag === null) throw new Error("The bakery has no price tag.");
 		await userEvent.click(tag);
 

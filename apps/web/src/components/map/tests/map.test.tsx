@@ -148,7 +148,8 @@ describe("FarmMap lots", () => {
 		const ghost = mill.querySelector<HTMLImageElement>("[data-lot-ghost]");
 		expect(ghost?.getAttribute("src")).toBe("/sprites/placeholder/feed-mill.svg");
 		expect(ghost?.className).toContain("opacity-32");
-		const tag = mill.querySelector<HTMLElement>("[data-price-tag]");
+		const tag = document.querySelector<HTMLElement>('[data-price-tag="facility-0"]');
+		expect(tag?.closest("[data-lot-labels]")).not.toBeNull();
 		expect(tag?.textContent).toBe(`Buy${String(currentContent.facilities[0].price)}`);
 		expect(tag?.querySelector("svg")).not.toBeNull();
 	});
@@ -156,11 +157,10 @@ describe("FarmMap lots", () => {
 	it("hangs the Buy tag 4 map px under the front corner, never smaller than its real size (#1288)", () => {
 		renderMap({ ...farm, pens: [], facilities: [] }, 2);
 
-		const pen = screen.getByRole("button", { name: /^Chicken pen, for sale/ });
-		const tag = pen.querySelector<HTMLElement>("[data-price-tag]");
-		const { height } = findFootprintBox(findLot("Chicken pen"));
-		expect(tag?.style.top).toBe(`${String(height + 4)}px`);
-		expect([tag?.style.left, tag?.style.translate]).toEqual(["50%", "-50%"]);
+		const tag = document.querySelector<HTMLElement>('[data-price-tag="pen-0"]');
+		const { x, y, width, height } = findFootprintBox(findLot("Chicken pen"));
+		expect(tag?.style.top).toBe(`${String(y + height + 4)}px`);
+		expect([tag?.style.left, tag?.style.translate]).toEqual([`${String(x + width / 2)}px`, "-50%"]);
 		expect(tag?.style.scale).toBe("max(1, calc(1 / var(--map-zoom, 1)))");
 	});
 
@@ -467,9 +467,10 @@ describe("FarmMap camera", () => {
 		expect(readTransform(map) !== start).toBe(isPanned);
 	});
 
-	it("pans a lot whose offer opens to the middle across and 0.3 down, gliding there (#1288)", async () => {
-		// A small map, so the world leaves room for the pan on every side.
-		layOutMap(100, 100);
+	it("pans a lot whose offer opens to the middle across and 0.3 down, past the clamp (#1288)", async () => {
+		// A phone-sized map, where a clamped pan would leave the pen, near the world's front edge,
+		// low on the screen.
+		layOutMap(400, 600);
 		const map = renderMap({ ...farm, pens: [], facilities: [] }, 2);
 		const pen = findLot("Chicken pen");
 		const { x, y, width, height } = findFootprintBox(pen);
@@ -478,12 +479,8 @@ describe("FarmMap camera", () => {
 
 		const offset = readOffset(map);
 		const scale = readScale(map);
-		expect(offset.x + (x + width / 2) * scale).toBeCloseTo(50);
-		expect(offset.y + (y + height / 2) * scale).toBeCloseTo(100 * 0.3);
-		expect(map.firstElementChild?.hasAttribute("data-gliding")).toBe(true);
-		await vi.waitFor(() => {
-			expect(map.firstElementChild?.hasAttribute("data-gliding")).toBe(false);
-		});
+		expect(offset.x + (x + width / 2) * scale).toBeCloseTo(200);
+		expect(offset.y + (y + height / 2) * scale).toBeCloseTo(600 * 0.3);
 	});
 
 	it("pans to a goods token that takes keyboard focus, which stands above its lot (#1133)", () => {

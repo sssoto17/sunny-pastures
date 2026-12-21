@@ -32,9 +32,18 @@ export interface LotSaleProps {
 	readonly canAct?: boolean;
 	/** True when a key opened it: Buy then takes the focus, so Enter buys. @default false */
 	readonly isByKey?: boolean;
+	/** Told as the offer shows and goes, so the lot's tag goes while it shows. */
+	readonly onShownChange?: (isShown: boolean) => void;
 }
 
-export function LotSale({ lot, trigger, onBuy, canAct = true, isByKey = false }: LotSaleProps) {
+export function LotSale({
+	lot,
+	trigger,
+	onBuy,
+	canAct = true,
+	isByKey = false,
+	onShownChange,
+}: LotSaleProps) {
 	const offer = findOffer(lot);
 	if (offer === null) return trigger;
 
@@ -45,6 +54,7 @@ export function LotSale({ lot, trigger, onBuy, canAct = true, isByKey = false }:
 					offer={offer}
 					canAct={canAct}
 					isByKey={isByKey}
+					onShownChange={onShownChange}
 					onBuy={() => {
 						// Closed with the press, so a second tap of a double tap finds no Buy (#1288).
 						close();
@@ -105,6 +115,7 @@ interface OfferBodyProps {
 	readonly offer: Offer;
 	readonly canAct: boolean;
 	readonly isByKey: boolean;
+	readonly onShownChange: ((isShown: boolean) => void) | undefined;
 	readonly onBuy: () => void;
 }
 
@@ -112,7 +123,7 @@ interface OfferBodyProps {
  * What the offer holds under its header. Opened by keyboard, Buy takes the focus, so Enter buys;
  * with Buy off, the focus stays where the popover puts it.
  */
-function OfferBody({ offer, canAct, isByKey, onBuy }: OfferBodyProps) {
+function OfferBody({ offer, canAct, isByKey, onShownChange, onBuy }: OfferBodyProps) {
 	// The coins alone, so the clock tick doesn't redraw an offer (#1002, decision 3).
 	const coins = useFarm(selectCoins) ?? 0;
 	const missing = offer.price - coins;
@@ -123,6 +134,11 @@ function OfferBody({ offer, canAct, isByKey, onBuy }: OfferBodyProps) {
 	useEffect(() => {
 		if (isFocusedOnOpen.current) buy.current?.querySelector<HTMLElement>("button:enabled")?.focus();
 	}, []);
+	// The popover mounts this body only while it shows, so its life is the offer's.
+	useEffect(() => {
+		onShownChange?.(true);
+		return () => onShownChange?.(false);
+	}, [onShownChange]);
 	return (
 		<>
 			{offer.makes !== null && <Makes from={offer.makes.from} to={offer.makes.to} />}
