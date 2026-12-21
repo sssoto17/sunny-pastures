@@ -4,7 +4,9 @@
 // swapping the art needs no code change. The name carries no extension: the placeholders are SVG
 // and the real art is WebP (#1035; PNG before, #943), so `spriteUrl` adds the one its source serves.
 
-import { useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
+
+import { decodePicture } from "./pictures";
 
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
 export type SpriteId =
@@ -142,7 +144,9 @@ interface SpriteSource {
  * `spriteUrl(id)`, falling back to the placeholder SVG once the art fails to load (a 404 or a
  * network error, #1036): pass `onError` to the `<img>` that loads `src`. The failed URL is
  * remembered, so the swap happens once, a failing placeholder changes nothing (no retry loop), and
- * another sprite (a crop's next stage) tries its own art again.
+ * another sprite (a crop's next stage) tries its own art again. When `id` turns to other art, the
+ * old picture stays drawn until the new one has decoded, then the two swap in one frame, so the
+ * map never shows grass where the picture was (#1295).
  * Pattern: a hook owning the fallback, so every drawing shares one rule. Rejected: an `onerror`
  * that rewrites `img.src` in the DOM, which React would undo on the next render and which can't
  * tell the map to lay the placeholder out as one.
@@ -151,11 +155,12 @@ export function useSprite(id: SpriteId): SpriteSource {
 	const [failedUrl, setFailedUrl] = useState<string | null>(null);
 	const url = spriteUrl(id);
 	const isArt = isArtSet() && url !== failedUrl;
+	const shown = useDecodedSwap({ src: isArt ? url : placeholderUrl(id), isArt });
 	function handleError() {
-		if (isArt) setFailedUrl(url);
+		if (shown.isArt) setFailedUrl(shown.src);
 	}
 
-	return { src: isArt ? url : placeholderUrl(id), isArt, onError: handleError };
+	return { ...shown, onError: handleError };
 }
 
 export interface SpriteProps extends Omit<ComponentProps<"img">, "src" | "onError"> {
@@ -207,6 +212,38 @@ export const defaultArtScale = 1 / 2;
 /** Whether `id` names a sprite: a crop's stage is looked up by a name built from its id. */
 export function isSpriteId(id: string): id is SpriteId {
 	return Object.hasOwn(spriteManifest, id);
+}
+
+/** What an `<img>` draws: its file and whether it is the art. */
+interface Shown {
+	readonly src: string;
+	readonly isArt: boolean;
+}
+
+/**
+ * `next`, except while `next` is art not yet decoded: then the picture drawn before it (#1295). A
+ * placeholder, or the fallback to one, is drawn at once, as before. A failed decode swaps too, so
+ * the `<img>`'s own error falls back.
+ */
+function useDecodedSwap(next: Shown): Shown {
+	const [shown, setShown] = useState(next);
+	const isHeld = next.isArt && shown.src !== next.src;
+	// Set while rendering, React's pattern for state that follows a prop: no extra frame.
+	if (!isHeld && (shown.src !== next.src || shown.isArt !== next.isArt)) setShown(next);
+	const { src } = next;
+	useEffect(() => {
+		if (!isHeld) return;
+
+		const live = { isLive: true };
+		void (async () => {
+			await decodePicture(src);
+			if (live.isLive) setShown({ src, isArt: true });
+		})();
+		return () => {
+			live.isLive = false;
+		};
+	}, [isHeld, src]);
+	return isHeld ? shown : next;
 }
 
 function placeholderUrl(id: SpriteId): string {
