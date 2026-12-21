@@ -34,11 +34,11 @@ async function renderFarm(envelope = newEnvelope(start)) {
 
 /**
  * Opens Plot `n`'s popover by its lot, whatever its state, and returns the dialog: an empty plot's
- * strip is "Plant on plot n" (#1139), a growing plot's popover "Plot n".
+ * strip is "Plant on plot n" (#1139), a growing plot's popover "Wheat on plot n" (#1290).
  */
 async function openPlot(user: ReturnType<typeof userEvent.setup>, n: number) {
 	await user.click(getLotTile(new RegExp(`^Plot ${String(n)}:`)));
-	return screen.getByRole("dialog", { name: new RegExp(`^(Plant on )?plot ${String(n)}$`, "i") });
+	return screen.getByRole("dialog", { name: new RegExp(` on plot ${String(n)}$`) });
 }
 
 /** A farm whose plots at `indexes` hold ripe wheat. */
@@ -201,12 +201,23 @@ describe("PlotField", () => {
 			vi.advanceTimersByTime(30_000);
 		});
 		const growing = await openPlot(user, 1);
-		// A growing plot's popover keeps its header (#1139).
-		expect(within(growing).getByRole("heading", { name: "Plot 1" })).toBeTruthy();
-		expect(within(growing).getByRole("button", { name: "Close Plot 1" })).toBeTruthy();
+		// Only its status: no header, no "Plot 1" and no ×, but named for a screen reader (#1290).
+		expect(growing.getAttribute("aria-label")).toBe("Wheat on plot 1");
+		expect(within(growing).queryByRole("heading")).toBeNull();
+		expect(within(growing).queryByText(/Plot 1/i)).toBeNull();
+		expect(within(growing).queryByRole("button", { name: /^Close/ })).toBeNull();
 		const meter = within(growing).getByRole("meter", { name: "Wheat" });
 		expect(meter.getAttribute("aria-valuetext")).toBe("ready in 1 min 30 s");
+		// It closes on a click outside it, as with Escape, having no × (#1290).
+		await user.click(document.body);
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+		await openPlot(user, 1);
 		await user.keyboard("{Escape}");
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
 		// The hover pill is there for a pointer to show; the popover says it in words (#1091).
 		const plot = screen.getByRole("button", { name: "Plot 1: wheat, growing" });
 		expect(plot.closest(".group")?.textContent).toContain("1 min 30 s");

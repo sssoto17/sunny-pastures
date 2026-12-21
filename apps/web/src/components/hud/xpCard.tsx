@@ -20,14 +20,16 @@ const leaveMs = 200; // and it closes this long after the pointer leaves the pan
 type Mode = "closed" | "hover" | "pinned";
 
 /**
- * The XP card's open state (#1132's Resolution; #1177). With a mouse, a 250 ms rest on the player
- * panel opens it, and it stays while the pointer is on the panel or the card; a press pins it, with
- * a ×, and the ×, Escape or a press outside (the panel too) closes it. A tap pins it too.
+ * The XP card's open state (#1132's Resolution; #1177). It opens from the panel's XP meter only,
+ * never its avatar (#1249). With a mouse, a 250 ms rest on the meter opens it, and it stays while
+ * the pointer is on the panel or the card; a press pins it, with a ×, and the ×, Escape or a press
+ * outside (the panel too) closes it. A tap pins it too.
  * Pattern: a small state machine (closed, hover, pinned) in a hook, its timers synced in effects.
  */
 export function useXpCard() {
 	const [mode, setMode] = useState<Mode>("closed");
-	const triggerRef = useRef<HTMLButtonElement>(null);
+	// The whole player panel, avatar and meter, which the card stands under (#1249).
+	const triggerRef = useRef<HTMLDivElement>(null);
 	// The panel's XP bar, which the card lines up with on a desktop (#1245).
 	const meterRef = useRef<HTMLSpanElement>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

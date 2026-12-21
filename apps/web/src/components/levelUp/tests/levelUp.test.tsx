@@ -41,11 +41,11 @@ afterEach(() => {
 });
 
 /** Renders the dialog over a store that loads `farm`, with the Level last shown already stored. */
-async function setup(farm: FarmEnvelope, shown: string | null) {
+async function setup(farm: FarmEnvelope, shown: string | null, onClose?: (level: number) => void) {
 	if (shown !== null) localStorage.setItem(shownKey, shown);
 	fake = createFakeApi();
 	store = createFarmStore({ api: fake.api });
-	renderWithStore(<LevelUp />, store);
+	renderWithStore(onClose === undefined ? <LevelUp /> : <LevelUp onClose={onClose} />, store);
 	const loading = state().load();
 	await act(() => fake.loads[0]?.answer({ ok: true, farm }));
 	await act(() => loading);
@@ -123,6 +123,16 @@ describe("LevelUp", () => {
 		expect(within(level2).getByText("20 level-up coins")).toBeTruthy();
 		expect(within(level3).getByText("Bakery, unlocked to buy")).toBeTruthy();
 		expect(within(level3).getByText("30 level-up coins")).toBeTruthy();
+	});
+
+	it("tells its owner the top Level it closed at, for the account's nudge (#1249)", async () => {
+		const onClose = vi.fn();
+		await setup(farmAt(35), "1", onClose);
+		expect(onClose).not.toHaveBeenCalled();
+
+		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+		expect(onClose).toHaveBeenCalledWith(3);
+		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
 	it("stays closed on a first visit, and remembers the Level it found", async () => {
