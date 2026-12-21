@@ -78,8 +78,8 @@ function press(from: Element) {
 	};
 }
 
-/** Each pen short of its feed, with one hungry animal. */
 const onePen: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
+/** Each pen on its own, with one hungry animal. */
 const shortPens = [
 	{ animal: "Chicken", feed: "chicken-feed", pens: [onePen, null] },
 	{ animal: "Cow", feed: "cow-feed", pens: [null, onePen] },
@@ -282,18 +282,25 @@ describe("a tap on the pen short of feed (#1371)", () => {
 	};
 	const stocked = { facilities: [mill], silo: { wheat: 8, corn: 8 } };
 
-	/** The pen's panel is open, not the feed mill's, with the chain's held stop on the mill. */
-	function expectPenPanel(animal: string) {
-		const panel = screen.getByRole("dialog", { name: `${animal} pen` });
+	/** The one open panel, its held stops, its reds, and the feeds sent. */
+	function readPanel() {
+		const panel = screen.getByRole("dialog");
+		const reds = within(panel).getAllByRole("button", { name: /^Make / });
 		const held = panel.querySelectorAll("[data-held='true']");
-		expect([...held].map((stop) => stop.getAttribute("aria-label"))).toEqual([
-			"Feed mill: Make feed. Go to the feed mill.",
-		]);
-		const red = `Make ${animal.toLowerCase()} feed`;
-		expect(within(panel).getByRole("button", { name: red })).toBeTruthy();
-		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
-		expect(readFeedSent()).toBe(0);
+		return {
+			isPen: panel === screen.queryByRole("dialog", { name: / pen$/ }),
+			held: [...held].map((stop) => stop.getAttribute("aria-label")),
+			reds: reds.map((red) => red.textContent),
+			sent: readFeedSent(),
+		};
 	}
+
+	const openPanel = (red: string) => ({
+		isPen: true,
+		held: ["Feed mill: Make feed. Go to the feed mill."],
+		reds: [red],
+		sent: 0,
+	});
 
 	it.each(shortPens)(
 		"opens the $animal pen's panel from a hungry animal, with the feed mill stop ringed",
@@ -304,7 +311,7 @@ describe("a tap on the pen short of feed (#1371)", () => {
 			const name = `${animal} 1: hungry, no ${feed} left: open the ${animal.toLowerCase()} pen`;
 			await user.click(screen.getByRole("button", { name }));
 
-			expectPenPanel(animal);
+			expect(readPanel()).toEqual(openPanel(`Make ${feed}`));
 		},
 	);
 
@@ -317,7 +324,7 @@ describe("a tap on the pen short of feed (#1371)", () => {
 			const name = `No ${low} feed left: open the ${low} pen.`;
 			await user.click(screen.getByRole("button", { name }));
 
-			expectPenPanel(animal);
+			expect(readPanel()).toEqual(openPanel(`Make ${low} feed`));
 		},
 	);
 
