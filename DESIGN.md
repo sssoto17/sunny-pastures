@@ -477,6 +477,12 @@ One line of text (#872): a bold 14 px label above an oatmeal field, 44 px tall l
 with 12 px corners and the buttons' focus ring. A 1 px `muted` border outlines it (the oatmeal fill
 alone is under 3:1 on linen, and `edge` is decorative), turning `CanvasText` in forced colours.
 
+### TextLink
+
+A link inside a sentence (#1362): `accent-ink`, always underlined so colour never carries it alone,
+at the size of the words around it, turning `ink` under the pointer. The buttons' focus ring. It
+opens in the same tab.
+
 ### Reason
 
 Why a button is off (#1051; BASE-03): a short line of 14 px text in body colour, not muted, on its
