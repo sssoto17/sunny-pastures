@@ -187,7 +187,7 @@ describe("Game", () => {
 		renderWithStore(<Game />, createFarmStore({ api }));
 
 		await screen.findByRole("group", { name: "Farm map" });
-		await userEvent.click(getLotTile(/^Chicken pen: for sale/));
+		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
 		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
 
 		expect(sent.map((request) => request.action)).toEqual([{ type: "buyPen", pen: 0 }]);

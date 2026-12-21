@@ -40,8 +40,11 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-function renderMap(state = farm) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
+function renderMap(state = farm, level = 1) {
+	renderWithStore(
+		<FarmMap level={level} onBuy={vi.fn()} onOpen={vi.fn()} />,
+		createHeldStore(state),
+	);
 	return screen.getByRole("group", { name: "Farm map" });
 }
 
@@ -105,24 +108,24 @@ describe("FarmMap lots", () => {
 		}
 	});
 
-	it("names a plot by its crop and state, and a lot not yet bought as for sale", () => {
+	it("names a plot by its crop and state, and a lot for sale by its price or its Level (#1288)", () => {
 		const planted = sim.apply(farm, { type: "plant", plot: 2, crop: "wheat" }, 0);
 		if (!planted.ok) throw new Error(planted.reason);
-		renderMap({ ...planted.state, pens: [], facilities: [] });
+		renderMap({ ...planted.state, pens: [], facilities: [] }, 2);
 
 		expect(screen.getByRole("button", { name: "Plot 3: wheat, growing" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Plot 1: empty" })).toBeTruthy();
 		const { price } = currentContent.pens[0];
 		expect(
-			screen.getByRole("button", { name: `Chicken pen: for sale, ${String(price)} coins` }),
+			screen.getByRole("button", { name: `Chicken pen, for sale: ${String(price)} coins` }),
 		).toBeTruthy();
-		expect(screen.getByRole("button", { name: /^Bakery: for sale/ })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Bakery, for sale, opens at Level 3" })).toBeTruthy();
 	});
 
 	it("draws a lot for sale as its footprint's dashed outline, with a coin and its price (#950)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] });
+		renderMap({ ...farm, pens: [], facilities: [] }, 4);
 
-		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		expect(bakery.querySelector("img")).toBeNull();
 		const outline = document.querySelector('[data-lot-outline="facility-1"] polygon');
 		expect(outline?.getAttribute("class")).toContain("stroke-scene-soil");
@@ -139,7 +142,7 @@ describe("FarmMap lots", () => {
 		expect(outlines.map((each) => each.dataset["lotOutline"])).toEqual(
 			expect.arrayContaining(["pen-0", "pen-1", "facility-1"]),
 		);
-		const firstLot = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const firstLot = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		for (const outline of outlines) {
 			// No z-index and before every lot in the page, so each lot and prop stacks over it.
 			expect(outline.style.zIndex).toBe("");
@@ -157,9 +160,9 @@ describe("FarmMap lots", () => {
 	});
 
 	it("puts a lot for sale's price tag inside its footprint, near its top corner (#952)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] });
+		renderMap({ ...farm, pens: [], facilities: [] }, 4);
 
-		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		const tag = bakery.querySelector<HTMLElement>("[data-price-tag]");
 		expect(tag?.style.top).toBe("24%");
 		expect(tag?.className).toContain("left-1/2");
@@ -412,7 +415,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const lot = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		answerFocusVisible(lot, () => true);
 		// The Tab is pressed outside the map, as the first one from the HUD is.
 		fireEvent.keyDown(document.body, { key: "Tab" });
@@ -462,7 +465,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const lot = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		answerFocusVisible(lot, () => {
 			throw new SyntaxError("':focus-visible' is not a valid selector");
 		});
