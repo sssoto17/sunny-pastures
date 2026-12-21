@@ -69,7 +69,12 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   Levelling up is the one dialog that opens by itself. _Changed 16 Dec 2026 (#1178):_ a ripe plot's
   cue is its picture and its hop, with no badge over it; finished goods wait in a token (#1054).
 - **Buying:** pens and facilities are bought on predefined lots, each shown for sale as a dashed
-  outline of its footprint with a price badge (#950); drag-and-drop placement is a stretch goal.
+  outline of its footprint with rounded corners (#950, #1240). A locked lot is only a faint outline,
+  and a tap says which Level opens it. A lot you can buy at your Level shows a ghost of its building
+  and a "Buy · price" tag under its front corner. A tap on the lot or the tag opens an offer
+  downward from the tag: what the lot makes and Buy, which sends `buyPen` or `buyFacility`, and the
+  map pans the lot up to keep it in view above the offer (#1288). Drag-and-drop placement is a
+  stretch goal.
 - **Art:** LeviArt's Isometric Cartoon Farm and Cartoon Farm Items Pack; files kept out of git; a
   person draws every final pixel (AI only for ideas and reference).
 

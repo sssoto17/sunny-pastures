@@ -1,56 +1,57 @@
 "use client";
 
-import type { ReactElement } from "react";
+import { ArrowRight } from "lucide-react";
+import { useEffect, useRef, type ReactElement } from "react";
 
-import { currentContent, type Action } from "@sunny-pastures/sim";
+import { currentContent, type Action, type Recipe } from "@sunny-pastures/sim";
 
 import { selectCoins } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { findUnlockLevel } from "@/client/unlocks";
-import { Button, Coin, Popover, Reason } from "@/components/ui";
+import { Button, GoodPicture, Popover, Price, Reason } from "@/components/ui";
+import { nameBuy, nameGood, phraseLotMakes, phraseShortOfCoins } from "@/components/words";
 
 import type { Lot } from "./lots";
 
 /**
- * A lot for sale (ADR-0010, "Buying": a dashed outline of its footprint with a price badge;
- * MUST-05.6): the popover that opens from its outline (its price badge is in the outline's button, so it opens it too, #1207). It shows the
- * name and the price, and a "Buy" that sends `buyPen` or `buyFacility` with the lot's content
- * index. While the farm's Level or coins fall short, "Buy" is disabled and the reason shows beside
- * it, naming the Level once (#1052); the sim still decides.
+ * The offer on a lot you can buy at your Level (ADR-0010, "Buying"; #1240's Resolution;
+ * MUST-05.6): it opens downward from the lot's Buy tag, which hangs under the lot's front corner,
+ * so the lot stays in view above it. It holds the name and a ×, what the lot makes as two
+ * pictures with an arrow (in words for screen readers), and a full-width Buy with the price that
+ * sends `buyPen` or `buyFacility` with the lot's content index and closes the offer. While the
+ * coins fall short, Buy is off and the reason shows under it; the sim still decides.
+ * Pattern: the Popover atom placed below its trigger, the lot's button, whose bottom middle is the
+ * footprint's front corner. Rejected: the prototype's arrowless card, which would need a new atom.
  */
 export interface LotSaleProps {
 	readonly lot: Lot;
-	/** The farm's Level, from 1. */
-	readonly level: number;
-	/** The lot's outline: the `Button` the popover opens from. */
+	/** The lot's button: the trigger the offer opens from. */
 	readonly trigger: ReactElement;
 	readonly onBuy: (action: Action) => void;
 	/** False while the game reconnects, which disables "Buy" (MUST-12.5); true by default. */
 	readonly canAct?: boolean;
+	/** True when a key opened it: Buy then takes the focus, so Enter buys. @default false */
+	readonly isByKey?: boolean;
 }
 
-export function LotSale({ lot, level, trigger, onBuy, canAct = true }: LotSaleProps) {
-	// The coins alone, so the clock tick doesn't redraw a lot for sale (#1002, decision 3).
-	const coins = useFarm(selectCoins) ?? 0;
+export function LotSale({ lot, trigger, onBuy, canAct = true, isByKey = false }: LotSaleProps) {
 	const offer = findOffer(lot);
 	if (offer === null) return trigger;
 
-	const reason = findReason(offer, coins, level);
-	const handleBuy = () => {
-		onBuy(offer.action);
-	};
 	return (
 		<Popover trigger={trigger} title={lot.label}>
-			<div className="grid gap-0.5">
-				<p className="flex items-center gap-2 font-bold tabular-nums">
-					<Coin />
-					{offer.price.toLocaleString("en")} coins
-				</p>
-			</div>
-			<Button variant="primary" isDisabled={reason !== null || !canAct} onPress={handleBuy}>
-				Buy
-			</Button>
-			{reason !== null && <Reason>{reason}</Reason>}
+			{(close) => (
+				<OfferBody
+					offer={offer}
+					canAct={canAct}
+					isByKey={isByKey}
+					onBuy={() => {
+						// Closed with the press, so a second tap of a double tap finds no Buy (#1288).
+						close();
+						onBuy(offer.action);
+					}}
+				/>
+			)}
 		</Popover>
 	);
 }
@@ -60,9 +61,11 @@ interface Offer {
 	/** The Level that unlocks it, from 1. */
 	readonly level: number;
 	readonly action: Action;
+	/** What it makes from what, as content good ids: the first recipe's, or the pen's feed and product. */
+	readonly makes: { readonly from: string; readonly to: string } | null;
 }
 
-/** The lot's price, unlocking Level and buy action from the content; null for any other lot. */
+/** The lot's price, unlocking Level, buy action and what it makes, from the content; null for any other lot. */
 export function findOffer(lot: Lot): Offer | null {
 	if (lot.kind !== "pen" && lot.kind !== "facility") return null;
 
@@ -73,7 +76,8 @@ export function findOffer(lot: Lot): Offer | null {
 		const level = unlockLevel(pen.id, "pens");
 		if (level === null) return null;
 
-		return { price: pen.price, level, action: { type: "buyPen", pen: lot.index } };
+		const action = { type: "buyPen", pen: lot.index } as const;
+		return { price: pen.price, level, action, makes: { from: pen.feed, to: pen.product } };
 	}
 
 	const facility = currentContent.facilities[lot.index];
@@ -82,7 +86,13 @@ export function findOffer(lot: Lot): Offer | null {
 	const level = unlockLevel(facility.id, "facilities");
 	if (level === null) return null;
 
-	return { price: facility.price, level, action: { type: "buyFacility", facility: lot.index } };
+	const recipes: readonly Recipe[] = Object.values(facility.recipes);
+	const recipe = recipes[0];
+	const from = recipe?.inputs[0]?.good;
+	const makes =
+		recipe === undefined || from === undefined ? null : { from, to: recipe.output.good };
+	const action = { type: "buyFacility", facility: lot.index } as const;
+	return { price: facility.price, level, action, makes };
 }
 
 /** The Level whose row of the Level table first lists `id` under `unlocks` (MUST-05.3, 05.6). */
@@ -91,13 +101,66 @@ function unlockLevel(id: string, unlocks: "pens" | "facilities"): number | null 
 	return findUnlockLevel((row) => row[unlocks].includes(id));
 }
 
-/** Why "Buy" is off, as a sentence a player reads; null when the farm can buy it. */
-function findReason(offer: Offer, coins: number, level: number): string | null {
-	if (level < offer.level) return `Reach Level ${String(offer.level)} to buy this.`;
-	if (coins < offer.price) {
-		const missing = offer.price - coins;
-		return `You need ${String(missing)} more ${missing === 1 ? "coin" : "coins"} to buy this.`;
-	}
+interface OfferBodyProps {
+	readonly offer: Offer;
+	readonly canAct: boolean;
+	readonly isByKey: boolean;
+	readonly onBuy: () => void;
+}
 
-	return null;
+/**
+ * What the offer holds under its header. Opened by keyboard, Buy takes the focus, so Enter buys;
+ * with Buy off, the focus stays where the popover puts it.
+ */
+function OfferBody({ offer, canAct, isByKey, onBuy }: OfferBodyProps) {
+	// The coins alone, so the clock tick doesn't redraw an offer (#1002, decision 3).
+	const coins = useFarm(selectCoins) ?? 0;
+	const missing = offer.price - coins;
+	const isOff = missing > 0 || !canAct;
+	const buy = useRef<HTMLDivElement>(null);
+	// Read as it opens only: a key pressed later moves the focus itself.
+	const isFocusedOnOpen = useRef(isByKey);
+	useEffect(() => {
+		if (isFocusedOnOpen.current) buy.current?.querySelector<HTMLElement>("button:enabled")?.focus();
+	}, []);
+	return (
+		<>
+			{offer.makes !== null && <Makes from={offer.makes.from} to={offer.makes.to} />}
+			<div ref={buy} className="grid">
+				<Button variant="primary" isWide isDisabled={isOff} onPress={onBuy}>
+					<span className="sr-only">{nameBuy(offer.price)}</span>
+					<span aria-hidden>Buy</span>
+					<Price value={offer.price} isDivided />
+				</Button>
+			</div>
+			{missing > 0 && <Reason>{phraseShortOfCoins(missing)}</Reason>}
+		</>
+	);
+}
+
+interface MakesProps {
+	readonly from: string;
+	readonly to: string;
+}
+
+/** What the lot makes, as two picture chips with an arrow; a screen reader hears it in words. */
+function Makes({ from, to }: MakesProps) {
+	return (
+		<p className="flex flex-wrap items-center gap-1.5">
+			<span className="sr-only">{phraseLotMakes(from, to)}</span>
+			<MakesChip good={from} />
+			<ArrowRight aria-hidden className="size-4" />
+			<MakesChip good={to} />
+		</p>
+	);
+}
+
+/** One good in the offer: its picture and its name, hidden from assistive tech. */
+function MakesChip({ good }: { readonly good: string }) {
+	return (
+		<span aria-hidden className="inline-flex items-center gap-1">
+			<GoodPicture id={good} size="xs" />
+			{nameGood(good, 2)}
+		</span>
+	);
 }

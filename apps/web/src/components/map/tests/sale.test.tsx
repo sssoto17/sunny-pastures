@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -17,13 +17,16 @@ function SaleMap({
 	start,
 	level,
 	onOpen,
+	onBuy,
 }: {
 	start: FarmState;
 	level: number;
 	onOpen: () => void;
+	onBuy?: (action: Action) => void;
 }) {
 	const [store] = useState(() => createHeldStore(start));
 	const handleBuy = (action: Action) => {
+		onBuy?.(action);
 		const { predicted } = store.getState();
 		const result = predicted === null ? null : sim.apply(predicted, action, 0);
 		if (result?.ok === true) holdFarm(store, result.state);
@@ -39,16 +42,22 @@ function newFarm(coins: number): FarmState {
 	return { ...sim.newFarm("farm-sale"), coins };
 }
 
+/** Renders a Level 2 farm with 500 coins and opens the offer on the lot called `name`. */
+async function openOffer(name: string, onBuy?: (action: Action) => void): Promise<HTMLElement> {
+	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} onBuy={onBuy} />);
+	await userEvent.click(getLotTile(new RegExp(`^${name}, for sale`)));
+	return screen.getByRole("dialog", { name });
+}
+
 describe("FarmMap lots for sale", () => {
 	it("shows the name and price, no Level line, and buys the feed mill at Level 2 (#1052)", async () => {
-		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
-
-		await userEvent.click(getLotTile(/^Feed mill, for sale/));
-		const popover = screen.getByRole("dialog", { name: "Feed mill" });
-		expect(popover.textContent).toContain(`${String(currentContent.facilities[0].price)} coins`);
+		const popover = await openOffer("Feed mill");
+		const { price } = currentContent.facilities[0];
+		expect(popover.textContent).toContain(`Buy for ${String(price)} coins`);
+		expect(popover.textContent).toContain("Makes chicken feed from wheat");
 		expect(popover.textContent).not.toContain("Level");
 
-		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
 
 		expect(screen.getByRole("button", { name: "Feed mill" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: /^Feed mill, for sale/ })).toBeNull();
@@ -59,7 +68,7 @@ describe("FarmMap lots for sale", () => {
 
 		await userEvent.click(getLotTile(/^Feed mill, for sale/));
 
-		expect(screen.queryByRole("button", { name: "Buy" })).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Buy/ })).toBeNull();
 		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
 		expect(screen.getByRole("status").textContent).toBe("Feed mill opens at Level 2");
 	});
@@ -70,8 +79,8 @@ describe("FarmMap lots for sale", () => {
 
 		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
 
-		expect(screen.getByRole("button", { name: "Buy" }).hasAttribute("disabled")).toBe(true);
-		expect(screen.getByText("You need 1 more coin to buy this.")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Buy/ }).hasAttribute("disabled")).toBe(true);
+		expect(screen.getByText("You need 1 more coin. Deliver orders to earn them.")).toBeTruthy();
 	});
 
 	it("buys the chicken pen, and a bought lot calls onOpen with the lot", async () => {
@@ -79,10 +88,63 @@ describe("FarmMap lots for sale", () => {
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={onOpen} />);
 
 		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
-		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
 		await userEvent.click(getLotTile("Chicken pen"));
 
 		expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: "pen", index: 0 }));
+	});
+
+	it("shows what a pen makes, its feed and its product, as pictures and in words (#1288)", async () => {
+		const popover = await openOffer("Chicken pen");
+
+		expect(popover.textContent).toContain("Makes eggs from chicken feed");
+		const pictures = [...popover.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+		expect(pictures).toEqual([
+			"/sprites/placeholder/chicken-feed.svg",
+			"/sprites/placeholder/egg.svg",
+		]);
+	});
+
+	it("sends the buy once on a double tap, and closes the offer (#1288)", async () => {
+		const onBuy = vi.fn();
+		await openOffer("Chicken pen", onBuy);
+
+		await userEvent.dblClick(screen.getByRole("button", { name: /^Buy/ }));
+
+		expect(onBuy).toHaveBeenCalledExactlyOnceWith({ type: "buyPen", pen: 0 });
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+	});
+
+	it("gives Buy the focus when a key opens the offer, and closes it on Escape (#1288)", async () => {
+		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
+		const lot = screen.getByRole("button", { name: /^Feed mill, for sale/ });
+
+		act(() => {
+			lot.focus();
+		});
+		await userEvent.keyboard("{Enter}");
+
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Buy/ }));
+		await userEvent.keyboard("{Escape}");
+		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
+	});
+
+	it("pops the bought building in, 86% to full size over 240 ms (#1288)", async () => {
+		const animate = vi.fn();
+		Element.prototype.animate = animate;
+
+		await openOffer("Chicken pen");
+		expect(animate).not.toHaveBeenCalled();
+		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
+
+		expect(animate).toHaveBeenCalledExactlyOnceWith(
+			[
+				{ scale: "0.86", opacity: 0.4 },
+				{ scale: "1", opacity: 1 },
+			],
+			expect.objectContaining({ duration: 240 }),
+		);
+		Reflect.deleteProperty(Element.prototype, "animate");
 	});
 
 	it.each([
@@ -94,7 +156,7 @@ describe("FarmMap lots for sale", () => {
 
 		await userEvent.click(getLotTile(new RegExp(`^${name}, for sale`)));
 		expect(screen.getByRole("dialog", { name }).textContent).not.toContain("Level");
-		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
 		await userEvent.click(getLotTile(name));
 
 		expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind, index }));

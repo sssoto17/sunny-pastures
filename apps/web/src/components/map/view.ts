@@ -139,6 +139,24 @@ export function bringIntoView(view: View, point: Point, visible: Visible, margin
 }
 
 /**
+ * How far down the visible part a lot's offer puts the lot's middle (#1240's Resolution): the
+ * offer opens downward under the lot, so the lot stays in view above it.
+ */
+export const offerDown = 0.3;
+
+/**
+ * Pans, at its zoom, so the content point `point` sits centred across `visible` and `down` of the
+ * way down it (0 its top, 1 its bottom). The clamp may stop it short at the world's edge.
+ */
+export function placeAt(view: View, point: Point, visible: Visible, down: number): View {
+	return {
+		scale: view.scale,
+		x: (visible.left + visible.right) / 2 - point.x * view.scale,
+		y: visible.top + (visible.bottom - visible.top) * down - point.y * view.scale,
+	};
+}
+
+/**
  * Keeps the camera on the world (#950, decision 2; #1040): the scale is at least the one at which
  * the whole world fits the visible part, and never under `zoomRange.min`. Along a side where the
  * world is larger than `visible`, the pan keeps the visible part inside it; where it is smaller,

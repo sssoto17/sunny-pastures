@@ -12,8 +12,10 @@ import {
 	type KeyboardEvent,
 	type ReactElement,
 	type ReactNode,
+	type RefObject,
 	type UIEvent,
 } from "react";
+import type { PressEvent } from "react-aria-components";
 
 import type { Action } from "@sunny-pastures/sim";
 
@@ -48,8 +50,10 @@ import {
 	findDoubleTapView,
 	frameRect,
 	fromScreen,
+	offerDown,
 	panBy,
 	panStep,
+	placeAt,
 	startingFill,
 	toTransform,
 	zoomAt,
@@ -111,6 +115,11 @@ function draggingAttribute(isDragging: boolean) {
 	return isDragging ? { "data-dragging": "" } : {};
 }
 
+/** The content's eased pan, only while it glides to a lot whose offer opens (#1288). */
+function glidingAttribute(isGliding: boolean) {
+	return isGliding ? { "data-gliding": "" } : {};
+}
+
 // The world holds the decorations too, so its edge never cuts the outermost one off (#1179).
 const world = findWorld(lots, decorations.map(findDecorationReach));
 const startingFrame = findStartingFrame();
@@ -166,10 +175,6 @@ export function FarmMap({
 	};
 	const { gestures, isDragging } = useGestures(container, setView, handleDoubleTap);
 
-	const containerCenter = useCallback(() => {
-		const rect = container.current?.getBoundingClientRect();
-		return { x: (rect?.width ?? 0) / 2, y: (rect?.height ?? 0) / 2 };
-	}, []);
 	const handleRecentre = useCallback(() => {
 		// The starting lots, framed in the part of the map the HUD leaves visible, not on the whole
 		// screen (#612), at a zoom that follows its size (#1039).
@@ -196,6 +201,8 @@ export function FarmMap({
 		},
 		[setView],
 	);
+	// A lot's offer pans the lot up, gliding as the camera recentres (#1240's Resolution).
+	const { isGliding, handleOfferOpen } = useOfferPan(container, inset, setView);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -203,7 +210,7 @@ export function FarmMap({
 		event.currentTarget.scrollLeft = 0;
 	};
 	const handleZoom = (factor: number) => {
-		setView((v) => zoomAt(v, factor, containerCenter()));
+		setView((v) => zoomAt(v, factor, readCentre(container.current)));
 	};
 
 	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
@@ -259,7 +266,11 @@ export function FarmMap({
 			{...gestures}
 			{...draggingAttribute(isDragging)}
 		>
-			<div style={findContentStyle(view)}>
+			<div
+				style={findContentStyle(view)}
+				className="motion-safe:data-gliding:transition-transform motion-safe:data-gliding:duration-(--duration-slow) motion-safe:data-gliding:ease-in-out"
+				{...glidingAttribute(isGliding)}
+			>
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
@@ -271,6 +282,7 @@ export function FarmMap({
 					onOpen={onOpen}
 					onCollect={onCollect}
 					onFocusVisible={handleLotFocus}
+					onOfferOpen={handleOfferOpen}
 					renderLot={renderLot}
 				/>
 				<Scenery layer="props" />
@@ -302,6 +314,40 @@ export function FarmMap({
 			</div>
 		</div>
 	);
+}
+
+/**
+ * Pans a lot whose offer opens so its middle sits centred across and `offerDown` of the way down
+ * the visible part, and says while the camera glides there (`glideMs`), so the content's transform
+ * eases rather than jumps. Pattern: a hook over a timer synced in an effect.
+ */
+function useOfferPan(
+	container: RefObject<HTMLDivElement | null>,
+	inset: RefObject<HudInset>,
+	setView: (update: (view: View) => View) => void,
+): { readonly isGliding: boolean; readonly handleOfferOpen: (lot: Lot) => void } {
+	const [isGliding, setIsGliding] = useState(false);
+	const handleOfferOpen = useCallback(
+		(lot: Lot) => {
+			const { x, y, width, height } = findFootprintBox(lot);
+			const middle = { x: x + width / 2, y: y + height / 2 };
+			const visible = readVisible(container.current, inset.current);
+			setIsGliding(true);
+			setView((v) => placeAt(v, middle, visible, offerDown));
+		},
+		[container, inset, setView],
+	);
+	useEffect(() => {
+		if (!isGliding) return;
+
+		const timer = setTimeout(() => {
+			setIsGliding(false);
+		}, glideMs);
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [isGliding]);
+	return { isGliding, handleOfferOpen };
 }
 
 /**
@@ -350,6 +396,12 @@ function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
 		right: Math.max(inset.left, width - inset.right),
 		bottom: Math.max(inset.top, height - inset.bottom),
 	};
+}
+
+/** The middle of the container's box, in its own px: where the zoom buttons zoom about. */
+function readCentre(element: HTMLElement | null): Point {
+	const { width, height } = readSize(element);
+	return { x: width / 2, y: height / 2 };
 }
 
 /** The container's size on screen, or none before it is laid out. */
@@ -448,6 +500,8 @@ interface LotButtonProps {
 	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
 	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
 	readonly onFocusVisible: (lot: Lot, token: Element | null) => void;
+	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
+	readonly onOfferOpen: (lot: Lot) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
 }
 
@@ -469,17 +523,24 @@ function LotButton({
 	onOpen,
 	onCollect,
 	onFocusVisible,
+	onOfferOpen,
 	renderLot,
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
 	const look = useFarmShallow(selectLotLook(lot, level));
-	const { isForSale, price, opensAt, isRipe } = look;
+	const { isForSale, isRipe } = look;
 	const tip = useLockedTip();
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
-	const handlePress = findPress(look, tip.show, handleOpen);
+	const offer = useOfferOpen(lot, onOfferOpen);
+	const handlePress = findPress(look, {
+		showTip: tip.show,
+		openOffer: offer.open,
+		open: handleOpen,
+	});
+	const lotBox = usePopIn(isForSale);
 	const handleFocus = (event: FocusEvent) => {
 		if (isFocusVisible(event.target)) onFocusVisible(lot, null);
 	};
@@ -490,16 +551,13 @@ function LotButton({
 	};
 	const { x, y, width } = findFootprintBox(lot);
 	const button = (
-		<SpriteButton
-			{...(handlePress === null ? {} : { onPress: handlePress })}
-			onFocus={handleFocus}
-			{...findPlotLook(lot, isRipe)}
-		>
+		<SpriteButton onPress={handlePress} onFocus={handleFocus} {...findPlotLook(lot, isRipe)}>
 			<LotFace lot={lot} order={order} board={board} look={look} />
 		</SpriteButton>
 	);
 	return (
 		<div
+			ref={lotBox}
 			style={{
 				position: "absolute",
 				left: x,
@@ -511,16 +569,37 @@ function LotButton({
 			}}
 			onFocus={handleTokenFocus}
 		>
-			{price === null ? (
-				((isForSale ? null : renderLot(lot, button)) ?? button)
-			) : (
-				<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />
-			)}
-			{opensAt !== null && tip.isShown && <LockedTip lot={lot} level={opensAt} />}
+			{placeButton(look, button, {
+				renderBought: () => renderLot(lot, button),
+				renderSale: () => (
+					<LotSale
+						lot={lot}
+						trigger={button}
+						onBuy={onBuy}
+						canAct={canAct}
+						isByKey={offer.isByKey}
+					/>
+				),
+			})}
+			<LockedTip lot={lot} level={look.opensAt} isShown={tip.isShown} />
 			{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 			{!isForSale && <LotGoodsToken lot={lot} onCollect={onCollect} />}
 		</div>
 	);
+}
+
+/**
+ * Where a lot's button goes: a lot you can buy opens its offer from it; a locked one stands alone;
+ * a bought one is wrapped by `renderLot`, so a screen can open its own UI from it.
+ */
+function placeButton(
+	look: LotLook,
+	button: ReactElement,
+	render: { readonly renderBought: () => ReactNode; readonly renderSale: () => ReactNode },
+): ReactNode {
+	if (look.price !== null) return render.renderSale();
+
+	return look.isForSale ? button : render.renderBought();
 }
 
 interface LotFaceProps {
@@ -551,14 +630,69 @@ function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFacePr
 	);
 }
 
+interface LotPresses {
+	readonly showTip: () => void;
+	readonly openOffer: (event: PressEvent) => void;
+	readonly open: () => void;
+}
+
 /**
  * What a press on a lot does: a bought lot opens its building; a locked one says which Level opens
- * it (#1240's Resolution); one you can buy has none of its own, as the popover around it opens.
+ * it (#1240's Resolution); one you can buy pans up as the popover around it opens its offer.
  */
-function findPress(look: LotLook, showTip: () => void, open: () => void): (() => void) | null {
-	if (!look.isForSale) return open;
+function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => void {
+	if (!look.isForSale) return presses.open;
 
-	return look.opensAt === null ? null : showTip;
+	return look.opensAt === null ? presses.openOffer : presses.showTip;
+}
+
+/** How long the camera glides to a lot whose offer opens, in ms: `--duration-slow`. */
+const glideMs = 400;
+
+/**
+ * A lot's offer opening: it pans the lot up (`onOpen`), and remembers whether a key opened it, so
+ * Buy takes the focus then. Pattern: a hook over the press event's pointer type.
+ */
+function useOfferOpen(
+	lot: Lot,
+	onOpen: (lot: Lot) => void,
+): { readonly isByKey: boolean; readonly open: (event: PressEvent) => void } {
+	const [isByKey, setIsByKey] = useState(false);
+	const open = (event: PressEvent) => {
+		setIsByKey(event.pointerType === "keyboard");
+		onOpen(lot);
+	};
+	return { isByKey, open };
+}
+
+/** A bought building's pop (#1240's Resolution): 86% to full size and 40% to full, over Base. */
+const popKeyframes: Keyframe[] = [
+	{ scale: "0.86", opacity: 0.4 },
+	{ scale: "1", opacity: 1 },
+];
+/** `--duration-base` and `--ease-out`. */
+const popTiming: KeyframeAnimationOptions = {
+	duration: 240,
+	easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+};
+
+/**
+ * The lot's box, which pops in as the lot turns from for sale to bought while the map shows it, and
+ * never as the farm loads. It plays under reduced motion too: it is the map's own motion (DESIGN.md,
+ * "The Still Stall Rule"). Pattern: a hook syncing the Web Animations API with the look.
+ */
+function usePopIn(isForSale: boolean): RefObject<HTMLDivElement | null> {
+	const box = useRef<HTMLDivElement>(null);
+	const wasForSale = useRef(isForSale);
+	useEffect(() => {
+		const isBought = wasForSale.current && !isForSale;
+		wasForSale.current = isForSale;
+		const element = box.current;
+		if (!isBought || element === null || typeof element.animate !== "function") return;
+
+		element.animate(popKeyframes, popTiming);
+	}, [isForSale]);
+	return box;
 }
 
 /**
@@ -642,15 +776,18 @@ function useLockedTip(): { readonly isShown: boolean; readonly show: () => void 
 
 interface LockedTipProps {
 	readonly lot: Lot;
-	/** The Level that opens the lot. */
-	readonly level: number;
+	/** The Level that opens the lot; null on a lot that isn't locked, which shows no tip. */
+	readonly level: number | null;
+	readonly isShown: boolean;
 }
 
 /**
  * What a tap on a locked lot says, where its tag would hang: a lock and "Bakery opens at Level 3"
  * (#1240's Resolution). The lot's name says it too, so the tip only repeats it for the eye.
  */
-function LockedTip({ lot, level }: LockedTipProps) {
+function LockedTip({ lot, level, isShown }: LockedTipProps) {
+	if (level === null || !isShown) return null;
+
 	return (
 		<span
 			role="status"
