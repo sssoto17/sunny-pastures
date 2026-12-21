@@ -23,6 +23,8 @@ import {
 	phraseRefusal,
 } from "@/components/words";
 
+import { Herd, type HerdStage } from "./herd";
+
 /**
  * A bought pen's popover (ADR-0010, "tap a lot for a status popover"; MUST-02): its animals, the
  * trough as a `Meter`, the next product's time left from the store's `now`, the products waiting,
@@ -42,6 +44,8 @@ export interface PenPopoverProps {
 	readonly label: string;
 	/** The lot's `Button`, which opens the popover. */
 	readonly trigger: ReactElement;
+	/** Where the map stands its animals and its feed bubble (#1263); null draws none. */
+	readonly stage: HerdStage | null;
 }
 
 /** The pen's two upgrades, each a secondary button: feeding and collecting stay the next thing. */
@@ -58,14 +62,17 @@ function findPenWords(id: string, product: string) {
 	};
 }
 
-export function PenPopover({ index, label, trigger }: PenPopoverProps) {
+export function PenPopover({ index, label, trigger, stage }: PenPopoverProps) {
 	const pen = useFarm(selectPen(index));
 	if (pen === null) return trigger;
 
 	return (
-		<Popover trigger={trigger} title={label}>
-			<PenStatus index={index} pen={pen} />
-		</Popover>
+		<>
+			<Popover trigger={trigger} title={label}>
+				<PenStatus index={index} pen={pen} />
+			</Popover>
+			{stage !== null && <Herd index={index} stage={stage} />}
+		</>
 	);
 }
 
