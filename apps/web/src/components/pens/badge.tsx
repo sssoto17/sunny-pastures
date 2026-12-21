@@ -11,19 +11,31 @@ interface PenBadgeProps {
 	readonly index: number;
 }
 
+interface PenBadgeOwnProps extends PenBadgeProps {
+	/** Opens the pen's panel, as a press on the pen does (#1263). */
+	readonly onPress: () => void;
+}
+
 /**
  * The pen's badge over its top right (#1263, decided in #1056, as a facility's #1055): the product
  * on its way, ringed by the soonest animal's progress; no badge while none is on its way. Its own
- * leaf, as the only part of the lot that reads the clock (#1002, decision 3).
+ * leaf, as the only part of the lot that reads the clock (#1002, decision 3). A press on it opens
+ * the panel; it is no button of its own, since the pen's button already opens it by keyboard.
  */
-export function PenBadge({ index }: PenBadgeProps) {
+export function PenBadge({ index, onPress }: PenBadgeOwnProps) {
 	const pen = useFarm(selectPen(index));
 	const now = useFarm((s) => s.now);
 	const head = pen === null ? null : findPenHead(pen, index, now);
 	if (head?.good === null || head === null) return null;
 
 	return (
-		<span className="pointer-events-none absolute right-0 bottom-full z-10 translate-x-1/4">
+		<span
+			data-pen-badge
+			className="absolute right-0 bottom-full z-10 translate-x-1/4 cursor-pointer"
+			// The map's lot box takes no presses (#1207); the badge does.
+			style={{ pointerEvents: "auto" }}
+			onClick={onPress}
+		>
 			<RingBadge picture={<GoodPicture id={head.good} size="xs" />} progress={head.progress} />
 		</span>
 	);

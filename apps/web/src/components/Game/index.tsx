@@ -15,7 +15,7 @@ import { Account, type AccountView } from "../account";
 import { FacilityPopover } from "../facilities";
 import { Hud, type Landed } from "../hud";
 import { LevelUp } from "../levelUp";
-import { FarmMap, type GoodsFlight, type Lot } from "../map";
+import { FarmMap, type GlideTo, type GoodsFlight, type Lot } from "../map";
 import { NamePrompt } from "../namePrompt";
 import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
@@ -130,17 +130,20 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 	const [isStorageOpen, setIsStorageOpen] = useState(false);
 	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
 	// Lifted, so a pen's "go to the mill" opens the feed mill's panel and the map glides to it,
-	// and glides back as that panel closes (#1263).
-	const [openFacility, setOpenFacility] = useState<number | null>(null);
-	const [glideTo, setGlideTo] = useState<number | null>(null);
+	// and glides back as that panel closes; on a phone a pen's panel glides its pen into view (#1263).
+	const [openLot, setOpenLot] = useState<Pick<Lot, "kind" | "index"> | null>(null);
+	const [glideTo, setGlideTo] = useState<GlideTo | null>(null);
 	const handleGoTo = (facility: number) => {
-		setOpenFacility(facility);
-		setGlideTo(facility);
+		const mill = { kind: "facility", index: facility } as const;
+		setOpenLot(mill);
+		setGlideTo(mill);
 	};
-	const shareOpen = (index: number) => ({
-		isOpen: openFacility === index,
+	const shareOpen = (kind: "facility" | "pen", index: number) => ({
+		isOpen: openLot?.kind === kind && openLot.index === index,
 		onOpenChange: (isOpen: boolean) => {
-			setOpenFacility(isOpen ? index : null);
+			const lot = { kind, index, isPhoneOnly: kind === "pen" };
+			setOpenLot(isOpen ? lot : null);
+			if (isOpen && kind === "pen") setGlideTo(lot);
 			if (!isOpen) setGlideTo(null);
 		},
 	});
@@ -161,7 +164,7 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 						onBuy={act}
 						onOpen={handleOpenLot}
 						onCollect={handleCollect}
-						glideTo={glideTo === null ? null : { kind: "facility", index: glideTo }}
+						glideTo={glideTo}
 						renderLot={(lot, button, stage) => {
 							// The barn and the stall open a dialog through onOpen, not a popover.
 							if (lot.kind === "barn" || lot.kind === "orderStall") return button;
@@ -176,6 +179,7 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 										trigger={button}
 										stage={stage}
 										onGoTo={handleGoTo}
+										open={shareOpen("pen", lot.index)}
 									/>
 								);
 							}
@@ -185,7 +189,7 @@ function FarmScreen({ level, account }: FarmScreenProps) {
 									index={lot.index}
 									label={lot.label}
 									trigger={button}
-									open={shareOpen(lot.index)}
+									open={shareOpen("facility", lot.index)}
 								/>
 							);
 						}}

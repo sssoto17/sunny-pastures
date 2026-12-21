@@ -1,6 +1,6 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
@@ -26,6 +26,10 @@ const mill: OwnedFacility = {
 	lastRecipe: null,
 	addOns: { loop: false, collector: false },
 };
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
 /** A farm with the chicken pen bought and no feed in the barn, `changes` over a new farm. */
 function renderFarm(changes: Partial<FarmState>) {
@@ -92,6 +96,83 @@ describe("PenPopover", () => {
 		expect(within(popover).queryByRole("button", { name: /^Collect/ })).toBeNull();
 		const token = { hidden: true, name: "Collect 2 eggs from the chicken pen" } as const;
 		expect(screen.getByRole("button", token)).toBeTruthy();
+	});
+
+	it("opens on a press on a fed animal, while a hungry one is fed instead", async () => {
+		const pen: OwnedPen = {
+			trough: 0,
+			animals: [{ status: "producing", readyAt: start + 90_000 }, { status: "idle" }],
+			products: 0,
+		};
+		const user = await renderFarm({ pens: [pen], barn: { chickenFeed: 2 } });
+
+		await user.click(screen.getByRole("button", { name: /^Chicken 2: hungry/ }));
+		act(() => {
+			vi.advanceTimersByTime(2000);
+		});
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "feed", pen: 0 });
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: /^Chicken 1: laying/ }));
+		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeTruthy();
+		expect(harness.fake.sends).toHaveLength(1);
+	});
+
+	it("opens nothing as a drag from a hungry animal ends on it, now fed", async () => {
+		const pen: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
+		await renderFarm({ pens: [pen], barn: { chickenFeed: 2 } });
+		document.elementFromPoint = () => null;
+		const chicken = screen.getByRole("button", { name: /^Chicken 1: hungry/ });
+		const at = (x: number) => ({ pointerId: 1, pointerType: "mouse", clientX: x, clientY: 0 });
+		fireEvent.pointerDown(chicken, at(0));
+		fireEvent.pointerMove(chicken, { ...at(20), buttons: 1 });
+		fireEvent.pointerUp(chicken, at(20));
+		fireEvent.click(chicken, at(20));
+
+		expect(screen.getByRole("button", { name: /^Chicken 1: laying/ })).toBeTruthy();
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+	});
+
+	it("opens on a press on its badge", async () => {
+		const pen: OwnedPen = {
+			trough: 0,
+			animals: [{ status: "producing", readyAt: start + 90_000 }],
+			products: 0,
+		};
+		await renderFarm({ pens: [pen] });
+		const badge = document.querySelector("[data-pen-badge]");
+		if (badge === null) throw new Error("The pen has no badge.");
+
+		fireEvent.click(badge);
+
+		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeTruthy();
+		expect(harness.fake.sends).toHaveLength(0);
+	});
+
+	it("glides the pen into view on a phone, and back as the popover closes", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: true,
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		const user = await renderFarm({});
+		const camera = readCamera();
+		const from = camera?.style.transform;
+
+		await openPopover(user);
+		expect(camera?.style.transform).not.toBe(from);
+		await closePopover(user, "Chicken pen");
+		expect(camera?.style.transform).toBe(from);
+	});
+
+	it("leaves the map where it is on a desktop", async () => {
+		const user = await renderFarm({});
+		const from = readCamera()?.style.transform;
+
+		await openPopover(user);
+
+		expect(readCamera()?.style.transform).toBe(from);
 	});
 
 	it("short of feed, its one red opens the feed mill's panel and the map glides there", async () => {

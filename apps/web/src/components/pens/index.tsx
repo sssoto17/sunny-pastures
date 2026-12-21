@@ -1,10 +1,11 @@
 "use client";
 
-import { cloneElement, useRef, useState, type ReactElement } from "react";
+import { cloneElement, useRef, type ReactElement } from "react";
 
 import { selectPen } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { LotFloat, useHoverCard } from "@/components/lotFloat";
+import { useOpenState, type OpenState } from "@/components/ui";
 
 import { PenBadge, PenHover } from "./badge";
 import { Herd, type HerdStage } from "./herd";
@@ -16,7 +17,8 @@ import { findFeedMaker } from "./view";
  * bubble over its trough, where feeding happens (`Herd`), the badge with the product on its way and
  * the desktop hover grown out of it, and the panel a press on the pen opens (`PenDialog`). Waiting
  * products wait in a token over the pen, which one tap collects (#1054). Pattern: a container
- * component over the store's selectors. Rejected: the status popover with its Feed
+ * component over the store's selectors; the panel's open state is `Game`'s when it shares it, so
+ * opening it can glide the map, as a facility's (#1144). Rejected: the status popover with its Feed
  * button (#862), which the map's feed bubble and the panel replace.
  */
 export interface PenPopoverProps {
@@ -30,6 +32,8 @@ export interface PenPopoverProps {
 	readonly stage: HerdStage | null;
 	/** Opens the panel of the facility with index `facility`, the one that makes the pen's feed. */
 	readonly onGoTo: (facility: number) => void;
+	/** The panel's open state, when `Game` shares it: opening it glides the pen into view (#1263). */
+	readonly open?: OpenState;
 }
 
 /** The props of the map's `SpriteButton` the pen sets. */
@@ -38,9 +42,9 @@ interface PenButtonProps {
 	readonly onHoverChange?: (isHovering: boolean) => void;
 }
 
-export function PenPopover({ index, label, trigger, stage, onGoTo }: PenPopoverProps) {
+export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPopoverProps) {
 	const pen = useFarm(selectPen(index));
-	const [isOpen, onOpenChange] = useState(false);
+	const { isOpen, onOpenChange } = useOpenState(open);
 	const hover = useHoverCard();
 	const lot = useRef<HTMLSpanElement>(null);
 	const isFeeding = useRef(false);
@@ -69,7 +73,7 @@ export function PenPopover({ index, label, trigger, stage, onGoTo }: PenPopoverP
 		// The pen's parts and animals: a feed held over them feeds the pen (#1263).
 		<div data-pen={index} className="contents">
 			<span ref={lot} className="relative block">
-				{!hover.isShown && <PenBadge index={index} />}
+				{!hover.isShown && <PenBadge index={index} onPress={handleOpen} />}
 				{button}
 				{hover.isShown && !isOpen && (
 					<LotFloat anchor={lot} at="badge">
@@ -87,6 +91,7 @@ export function PenPopover({ index, label, trigger, stage, onGoTo }: PenPopoverP
 				<Herd
 					index={index}
 					stage={stage}
+					onOpen={handleOpen}
 					onGoToMill={handleGoTo}
 					// A drag closes the card: it would sit over the animals being fed (admin, 20 Dec).
 					onDragChange={(isDragging) => {
