@@ -15,6 +15,16 @@ test.describe("the privacy page", () => {
 			await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
 			await expect(page.getByRole("link", { name: "GitHub issues" })).toBeVisible();
 		});
+
+		// Focused by script, since WebKit's Tab skips links by default.
+		test("shows which link has the keyboard's focus", async ({ page }) => {
+			await page.goto("/privacy");
+			const link = page.getByRole("link", { name: "GitHub issues" });
+			await link.focus();
+
+			await expect(link).toHaveCSS("outline-style", "solid");
+			await expect(link).toHaveCSS("outline-width", "3px");
+		});
 	});
 
 	test("never scrolls sideways", async ({ page }) => {
