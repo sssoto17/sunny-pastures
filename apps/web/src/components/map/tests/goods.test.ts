@@ -11,6 +11,7 @@ const start = 1_000_000;
 const [plot] = lots;
 const bakery = findLot("facility", 1);
 const chickenPen = findLot("pen", 0);
+const cowPen = findLot("pen", 1);
 
 function findLot(kind: Lot["kind"], index: number): Lot {
 	const found = lots.find((lot) => lot.kind === kind && lot.index === index);
@@ -31,10 +32,13 @@ function farmWith(changes: Partial<FarmState>): FarmState {
 	return { ...newEnvelope(start).state, ...changes };
 }
 
+function penWith(products: number) {
+	return { animals: [], trough: 0, troughCapacity: 4, products, upgrades: {} };
+}
+
 function withHens(products: number): FarmState {
 	const farm = farmWith({});
-	const pen = { animals: [], trough: 0, troughCapacity: 4, products, upgrades: {} };
-	return { ...farm, pens: [pen, ...farm.pens.slice(1)] };
+	return { ...farm, pens: [penWith(products), ...farm.pens.slice(1)] };
 }
 
 describe("findLotGoods", () => {
@@ -71,12 +75,21 @@ describe("findLotGoods", () => {
 		expect(findLotGoods(bakery, farm)?.collects).toBe(0);
 	});
 
-	it("fans at most three pictures, and names a pen's products", () => {
+	it("fans at most three pictures, egg baskets for eggs, and flies the single eggs (#1365)", () => {
 		expect(findLotGoods(chickenPen, withHens(5))).toMatchObject({
-			pictures: "egg,egg,egg",
+			pictures: "eggBasket,eggBasket,eggBasket",
 			count: 5,
 			label: "Collect 5 eggs from the chicken pen",
 			collects: 1,
+			flying: "egg,egg,egg,egg,egg",
+		});
+	});
+
+	it("shows milk pails for milk, and flies the single milk (#1365)", () => {
+		expect(findLotGoods(cowPen, farmWith({ pens: [null, penWith(2)] }))).toMatchObject({
+			pictures: "milkPail,milkPail",
+			label: "Collect 2 milk from the cow pen",
+			flying: "milk,milk",
 		});
 	});
 

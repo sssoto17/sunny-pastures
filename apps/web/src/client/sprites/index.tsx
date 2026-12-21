@@ -27,6 +27,8 @@ export type SpriteId =
 	| "cowFeed"
 	| "egg"
 	| "milk"
+	| "eggBasket"
+	| "milkPail"
 	| "bread"
 	| "cookies"
 	| "cream"
@@ -83,6 +85,9 @@ export const spriteManifest = {
 	// icons; it has no cream or butter, so those keep their own pictures (admin, #1239).
 	egg: { name: "icons/egg" },
 	milk: { name: "icons/milk" },
+	// A pen's eggs and milk waiting on the map, on its goods token only (#1365).
+	eggBasket: { name: "icons/egg-basket" },
+	milkPail: { name: "icons/milk-pail" },
 	bread: { name: "bread" },
 	cookies: { name: "cookies" },
 	cream: { name: "cream" },

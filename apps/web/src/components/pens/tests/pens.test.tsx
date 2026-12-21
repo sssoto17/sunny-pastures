@@ -221,7 +221,9 @@ describe("PenPopover", () => {
 		await closePopover(user, "Chicken pen");
 
 		// One tap on the map's token collects, with no popover (#1054).
-		await user.click(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
+		const waiting = screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" });
+		expect(readPictures(waiting)).toEqual(["egg-basket"]);
+		await user.click(waiting);
 		expect(selectStorage(harness.store.getState())?.barn.goods["egg"]).toBe(1);
 		// The token pops as the eggs leave it, and the egg's picture and "+1" rise at the pen (#1133).
 		const token = screen.getByRole("button", { name: /^Collect 1 egg/ });
@@ -305,7 +307,9 @@ describe("PenPopover, the cow pen (#859)", () => {
 			vi.advanceTimersByTime(300_000);
 		});
 
-		await user.click(screen.getByRole("button", { name: "Collect 1 milk from the cow pen" }));
+		const waiting = screen.getByRole("button", { name: "Collect 1 milk from the cow pen" });
+		expect(readPictures(waiting)).toEqual(["milk-pail"]);
+		await user.click(waiting);
 		expect(selectStorage(harness.store.getState())?.barn.goods["milk"]).toBe(1);
 		expect(readRisingGoods()).toEqual({ words: "+1", pictures: ["milk"] });
 	});
@@ -314,11 +318,13 @@ describe("PenPopover, the cow pen (#859)", () => {
 /** The words and pictures rising off the board, with each picture's sprite name. */
 function readRisingGoods(): { words: string; pictures: readonly string[] } {
 	const rising = document.querySelector('[data-tone="plain"]');
-	const pictures = [...(rising?.querySelectorAll("img") ?? [])];
-	return {
-		words: rising?.textContent ?? "",
-		pictures: pictures.map((picture) => /([\w-]+)\.svg$/.exec(picture.src)?.[1] ?? ""),
-	};
+	return { words: rising?.textContent ?? "", pictures: readPictures(rising) };
+}
+
+/** The sprite name of each picture in `element`: a goods token on the map, or the rising goods. */
+function readPictures(element: Element | null): readonly string[] {
+	const pictures = [...(element?.querySelectorAll("img") ?? [])];
+	return pictures.map((picture) => /([\w-]+)\.svg$/.exec(picture.src)?.[1] ?? "");
 }
 
 // Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
