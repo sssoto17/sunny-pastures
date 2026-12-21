@@ -10,10 +10,12 @@ import {
 	nameFacilityOrPen,
 	nameGood,
 	nameLot,
+	phraseFeedCue,
 	phraseMissing,
 	phraseMoreUnlocks,
 	phraseOrderWait,
 	phrasePay,
+	phrasePenLine,
 	phraseReadyOrders,
 	phraseXpToLevel,
 } from "../index";
@@ -164,5 +166,21 @@ describe("phraseOrderWait", () => {
 		expect(phraseOrderWait("next", 34_000)).toBe("Next order in 34 s");
 		expect(phraseOrderWait("new", 48_000)).toBe("New order in 48 s");
 		expect(phraseOrderWait("discard", 240_000)).toBe("New one in 4 min.");
+	});
+});
+
+describe("the pen's words (#1056)", () => {
+	it("phrasePenLine says the next egg's time, eggs waiting, or none on the way", () => {
+		expect(phrasePenLine("chickenPen", 80_000, 0)).toBe("Laying · next in 1 min 20 s");
+		expect(phrasePenLine("chickenPen", null, 2)).toBe("Eggs ready to collect");
+		expect(phrasePenLine("chickenPen", null, 0)).toBe("No eggs on the way");
+		expect(phrasePenLine("cowPen", null, 0)).toBe("No milk on the way");
+	});
+
+	it("phraseFeedCue names the barn's feed, or sends to the mill without it", () => {
+		expect(phraseFeedCue("chickenPen", 4)).toBe(
+			"Feed the chickens: 4 chicken feed in the barn. Tap to feed, or drag it across the chickens.",
+		);
+		expect(phraseFeedCue("cowPen", null)).toBe("No cow feed left: go to the feed mill.");
 	});
 });
