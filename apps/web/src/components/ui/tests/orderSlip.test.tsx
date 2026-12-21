@@ -47,6 +47,7 @@ const eggLabel = "Missing 2 eggs. Have 1, need 3.";
 describe("GoodCount", () => {
 	afterEach(() => {
 		vi.useRealTimers();
+		vi.unstubAllEnvs();
 	});
 
 	it("is a button named for its good and counts, ticked only when the good is in store", () => {
@@ -63,6 +64,14 @@ describe("GoodCount", () => {
 			(button) => button.querySelector("svg.lucide-check") !== null,
 		);
 		expect(ticks).toEqual([true, false]);
+	});
+
+	it("draws the good's sprite from the art, as every place a good shows does (#1239)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/v3");
+		render(<GoodCount {...egg} label={eggLabel} />);
+
+		const picture = screen.getByRole("button").querySelector("img");
+		expect(picture?.getAttribute("src")).toBe("https://art.example.test/v3/icons/egg.webp");
 	});
 
 	it("steps a three-digit count down to 12 px on a phone", () => {

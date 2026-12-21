@@ -30,7 +30,8 @@ SHOULD-02 (`docs/requirements/spec.md`) allows art made with generative AI only 
 names it, with its source and why.
 
 - **[Farm Animals HD](https://cyaneastudios.itch.io/farm-animals-hd)** by CyaneaStudios, from
-  itch.io ($2.99). Chosen for the animals in the pens (#1238).
+  itch.io ($2.99). Chosen for the animals in the pens (#1238); used for the egg, milk and cheese
+  pictures (#1239).
   - **Licence**, as the itch.io page states it: use in free and commercial games, edit freely, no
     credit needed; the files may not be redistributed, and may not be used to train AI models. Like
     the other packs, its files stay out of this repository: only the exported sprites are served

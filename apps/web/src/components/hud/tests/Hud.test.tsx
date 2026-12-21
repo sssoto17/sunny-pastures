@@ -486,11 +486,11 @@ describe("GoodPicture", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const { container } = render(<GoodPicture id="egg" />);
 		const picture = container.querySelector("img");
-		expect(picture?.getAttribute("src")).toBe("https://art.example.test/sprites/egg.webp");
+		expect(picture?.getAttribute("src")).toBe("https://art.example.test/sprites/icons/egg.webp");
 
 		if (picture) fireEvent.error(picture);
 
-		expect(picture?.getAttribute("src")).toBe("/sprites/placeholder/egg.svg");
+		expect(picture?.getAttribute("src")).toBe("/sprites/placeholder/icons/egg.svg");
 		expect(picture?.getAttribute("class")).toBe("object-contain size-12");
 	});
 });
