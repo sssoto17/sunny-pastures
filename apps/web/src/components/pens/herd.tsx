@@ -1,16 +1,30 @@
-import { useMemo, useRef, type PointerEvent, type ReactNode, type RefObject } from "react";
+import {
+	useMemo,
+	useRef,
+	useState,
+	type PointerEvent,
+	type ReactNode,
+	type RefObject,
+} from "react";
 
 import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
-import { Sprite } from "@/client/sprites";
+import { findArtUrl, Sprite, type SpriteId } from "@/client/sprites";
 import { selectPen } from "@/client/store";
 import { useFarm, useProvidedFarm } from "@/client/store/context";
-import { GoodPicture, MapAnimal, ThoughtBubble, type ScreenPoint } from "@/components/ui";
+import {
+	GoodPicture,
+	MapAnimal,
+	SheetSprite,
+	ThoughtBubble,
+	type ScreenPoint,
+} from "@/components/ui";
 import { phraseFeedCue } from "@/components/words";
 
 import type { DragTarget } from "./drag";
 import { useFeeding } from "./feeding";
 import {
+	findAnimalSheets,
 	findAnimalSprite,
 	labelAnimal,
 	listAnimals,
@@ -25,14 +39,22 @@ interface StagePoint {
 	readonly y: number;
 }
 
-/** An animal's spot: its bottom centre, and its drawn width and height in px. */
+/** An animal's spot: its bottom centre, its drawn width and height in px, and how it moves. */
 interface HerdSpot extends StagePoint {
+	/** Its sheets' kind: `findAnimalSheets`' key. */
+	readonly kind: string;
 	readonly size: number;
+	readonly isFlipped: boolean;
+	/** How far into its sheets' cycle it starts, in ms. */
+	readonly offset: number;
 }
 
 /** Where the map stands the pen's animals and its feed bubble (the map's `PenStage`, #1263). */
 export interface HerdStage {
+	/** One spot per animal it shows, at most: an animal past them isn't drawn (#1320). */
 	readonly animals: readonly HerdSpot[];
+	/** The animals it shows beside the pen's own, which take no press (#1320). */
+	readonly extras: readonly HerdSpot[];
 	readonly trough: StagePoint;
 }
 
@@ -52,7 +74,8 @@ export interface HerdProps {
  * hungry animal is pale and thinks of its feed; a tap on it or on the bubble feeds one through
  * `useFeeding`, and the feed flies to the animal, which squashes and colours as it lands. Short of
  * feed, the thoughts and the bubble show the feed mill. Pattern: a container over the store; the
- * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage.
+ * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage. Each animal plays
+ * its sheets from the art (`SheetSprite`, #1320), and the herd stacks them by their feet.
  */
 export function Herd({ index, stage, onGoToMill, onOpen, onDragChange }: HerdProps) {
 	// Its pen's slice and its cue, memoised, never the clock: a tick that changes neither draws
@@ -69,9 +92,10 @@ export function Herd({ index, stage, onGoToMill, onOpen, onDragChange }: HerdPro
 		(spot) => readMiddle(box.current?.querySelector(`[data-spot="${String(spot)}"]`) ?? null),
 		onDragChange,
 	);
+	// Up to one per spot, the most the pen shows (#1320).
 	const animals = useMemo(
-		() => (pen === null ? [] : listAnimals(pen, index, cue)),
-		[pen, index, cue],
+		() => (pen === null ? [] : listAnimals(pen, index, cue).slice(0, stage.animals.length)),
+		[pen, index, cue, stage.animals.length],
 	);
 	if (pen === null) return null;
 
@@ -95,23 +119,32 @@ export function Herd({ index, stage, onGoToMill, onOpen, onDragChange }: HerdPro
 	};
 	return (
 		<div ref={box} className="pointer-events-none absolute inset-0">
-			{animals.map((look) => (
-				<HerdAnimal
-					key={look.slot}
-					index={index}
-					look={look}
-					spot={feeding.spots[look.slot] ?? look.slot}
-					stage={stage}
-					cue={cue}
-					landed={feeding.landed[look.slot] ?? 0}
-					onGoToMill={unlessDragged(onGoToMill)}
-					onOpen={unlessDragged(onOpen)}
-					onFeed={(element) => {
-						feedOne(element, look.slot);
-					}}
-					onDragStart={dragFrom}
-				/>
-			))}
+			{/* Its own stack, so the animals sort by their feet under the bubble and the lot's token. */}
+			<div className="absolute inset-0 isolate">
+				{animals.map((look) => (
+					<HerdAnimal
+						key={look.slot}
+						index={index}
+						look={look}
+						spot={feeding.spots[look.slot] ?? look.slot}
+						stage={stage}
+						cue={cue}
+						landed={feeding.landed[look.slot] ?? 0}
+						onGoToMill={unlessDragged(onGoToMill)}
+						onOpen={unlessDragged(onOpen)}
+						onFeed={(element) => {
+							feedOne(element, look.slot);
+						}}
+						onDragStart={dragFrom}
+					/>
+				))}
+				{stage.extras.map((spot, i) => (
+					// By its place in the list, so a bought animal remounts none of them.
+					<Placed key={`extra/${String(i)}`} {...findPlacement(spot)} isInert>
+						<AnimalPicture spot={spot} />
+					</Placed>
+				))}
+			</div>
 			<FeedBubble
 				index={index}
 				cue={cue}
@@ -196,7 +229,6 @@ function HerdAnimal(props: HerdAnimalProps) {
 	const place = stage.animals[spot] ?? stage.animals.at(-1);
 	if (place === undefined) return null;
 
-	const { size } = place;
 	const isThinking = look.isHungry && cue.state !== "none";
 	const canFeed = isThinking && cue.state === "feed";
 	const feed = () => {
@@ -210,8 +242,7 @@ function HerdAnimal(props: HerdAnimalProps) {
 	};
 	return (
 		<Placed
-			at={{ x: place.x - size / 2, y: place.y - size }}
-			size={size}
+			{...findPlacement(place)}
 			slot={look.slot}
 			spot={spot}
 			box={box}
@@ -219,7 +250,7 @@ function HerdAnimal(props: HerdAnimalProps) {
 		>
 			<MapAnimal
 				label={label}
-				picture={<Sprite id={findAnimalSprite(index)} alt="" />}
+				picture={<AnimalPicture spot={place} fallback={findAnimalSprite(index)} />}
 				isHungry={look.isHungry}
 				thought={
 					isThinking && <Thought index={index} slot={look.slot} isShort={cue.state === "short"} />
@@ -253,6 +284,10 @@ function Thought({ index, slot, isShort }: ThoughtProps) {
 interface PlacedProps {
 	readonly at: StagePoint;
 	readonly size?: number;
+	/** Its stacking order among the herd: its feet's y. */
+	readonly depth?: number;
+	/** Decoration: a press falls through it to the pen. */
+	readonly isInert?: boolean;
 	readonly slot?: number;
 	readonly spot?: number;
 	readonly isFeedBubble?: boolean;
@@ -268,7 +303,8 @@ interface PlacedProps {
  * sprite never covers the lots behind it (#1207).
  */
 function Placed(props: PlacedProps) {
-	const { at, size, slot, spot, isFeedBubble, className, box, onDragStart, children } = props;
+	const { at, size, depth, slot, spot, isFeedBubble, isInert, className, box, children } = props;
+	const { onDragStart } = props;
 	return (
 		<div
 			ref={box}
@@ -278,10 +314,51 @@ function Placed(props: PlacedProps) {
 			onPointerDownCapture={onDragStart}
 			data-feed-bubble={isFeedBubble}
 			className={`absolute ${className ?? ""}`}
-			style={{ pointerEvents: "auto", left: at.x, top: at.y, width: size, height: size }}
+			style={{
+				pointerEvents: isInert === true ? "none" : "auto",
+				left: at.x,
+				top: at.y,
+				width: size,
+				height: size,
+				zIndex: depth,
+			}}
 		>
 			{children}
 		</div>
+	);
+}
+
+/** A spot's box: its feet on its point, and its feet's y as its depth among the herd. */
+function findPlacement(spot: HerdSpot): Pick<PlacedProps, "at" | "size" | "depth"> {
+	const { x, y, size } = spot;
+	return { at: { x: x - size / 2, y: y - size }, size, depth: Math.round(y) };
+}
+
+interface AnimalPictureProps {
+	readonly spot: HerdSpot;
+	/** The sprite drawn while the art is unset or its sheets fail; none draws nothing. */
+	readonly fallback?: SpriteId;
+}
+
+/** An animal's sheets from the art (#1320), or its sprite without them. */
+function AnimalPicture({ spot, fallback }: AnimalPictureProps) {
+	const [hasFailed, setHasFailed] = useState(false);
+	const { idle, eat } = findAnimalSheets(spot.kind);
+	const [src, altSrc] = [findArtUrl(idle), findArtUrl(eat)];
+	if (src === null || altSrc === null || hasFailed) {
+		return fallback === undefined ? null : <Sprite id={fallback} alt="" />;
+	}
+
+	return (
+		<SheetSprite
+			src={src}
+			altSrc={altSrc}
+			offset={spot.offset}
+			isFlipped={spot.isFlipped}
+			onError={() => {
+				setHasFailed(true);
+			}}
+		/>
 	);
 }
 

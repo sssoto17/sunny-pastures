@@ -627,11 +627,11 @@ player. It pops away as the GoodsToken does. Its name says what a tap opens and 
 
 ### MapAnimal
 
-An animal standing in its pen on the map (#1263, decided in #1056): its sprite, at least 44 px wide,
-over a soft drop shadow. A hungry one is pale (45% saturation) and thinks of its feed in a
-ThoughtBubble over its head; colour is never the only sign. As its feed lands it squashes and
-stretches about its feet (320 ms), for every player (The Still Stall Rule). Its name says what a
-press does.
+An animal standing in its pen on the map (#1263, decided in #1056): its picture, a SheetSprite on
+its ground shadow (#1320), with a hit area at least 44 px wide. A hungry one is pale (45%
+saturation) and thinks of its feed in a ThoughtBubble over its head; colour is never the only sign.
+As its feed lands it squashes and stretches about its feet (320 ms), for every player (The Still
+Stall Rule). Its name says what a press does.
 
 ### SheetSprite
 
