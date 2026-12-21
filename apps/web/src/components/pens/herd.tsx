@@ -25,10 +25,14 @@ interface StagePoint {
 	readonly y: number;
 }
 
+/** An animal's spot: its bottom centre, and its drawn width and height in px. */
+interface HerdSpot extends StagePoint {
+	readonly size: number;
+}
+
 /** Where the map stands the pen's animals and its feed bubble (the map's `PenStage`, #1263). */
 export interface HerdStage {
-	readonly animals: readonly StagePoint[];
-	readonly animalSize: number;
+	readonly animals: readonly HerdSpot[];
 	readonly trough: StagePoint;
 }
 
@@ -192,7 +196,7 @@ function HerdAnimal(props: HerdAnimalProps) {
 	const place = stage.animals[spot] ?? stage.animals.at(-1);
 	if (place === undefined) return null;
 
-	const size = stage.animalSize;
+	const { size } = place;
 	const isThinking = look.isHungry && cue.state !== "none";
 	const canFeed = isThinking && cue.state === "feed";
 	const feed = () => {

@@ -425,49 +425,114 @@ export interface LotPoint {
 	readonly y: number;
 }
 
+/** An animal the pens show (#1238): its sheets are `animals/<pen's folder>/<kind>-….webp`. */
+export type AnimalKind = "chicken" | "chick" | "rooster" | "cow";
+
+/** One animal on a pen's stage: its bottom centre, in the lot's own box. */
+export interface StagedAnimal extends LotPoint {
+	readonly kind: AnimalKind;
+	/** Its drawn width and height, one cell of its sheet, in px. */
+	readonly size: number;
+	/** Faces left: the sheets face right, so it is drawn mirrored. */
+	readonly isFlipped: boolean;
+	/** How far into its sheets' 6 s cycle it starts, in ms, so a herd never moves in step. */
+	readonly offset: number;
+}
+
 /** Where a pen's animals stand and where its feed bubble waits, in the lot's own box (#1263). */
 export interface PenStage {
-	/** Each animal's bottom centre, by slot; a slot past the list stands on the last spot. */
-	readonly animals: readonly LotPoint[];
-	/** An animal's drawn width and height, in px. */
-	readonly animalSize: number;
+	/** The spots of the pen's own animals, by slot; their number is the most the pen shows. */
+	readonly animals: readonly StagedAnimal[];
+	/** The animals it shows beside its own whenever it is bought, which take no press (#1238). */
+	readonly extras: readonly StagedAnimal[];
 	/** The feed bubble's tail: over the trough, 0.3 of the trough's height down from its top. */
 	readonly trough: LotPoint;
 }
 
 /**
- * The prototype's places (#1056, `parts.js` "Version G"): each animal's bottom centre on these
- * tiles, in the order they were bought, a chicken 44 px and a cow 72 px. #1238 decides the real
- * count and places. The bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue`
- * over `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and × 0.9 in the cow pen.
+ * Each kind's drawn cell, as a factor on the 128 px cell of the 21 Dec export (#1320's proposal for
+ * the admin to tune). The pack draws every animal on one canvas, so a cow's factor is far larger
+ * than a chicken's; `SheetSprite` fits any cell size to it, so a re-export needs no change here.
+ */
+const animalScales = {
+	chicken: 0.3,
+	chick: 0.18,
+	rooster: 0.34,
+	cow: 0.7,
+} as const satisfies Record<AnimalKind, number>;
+
+/** The export's cell side, in px (#1238, "The export"). */
+const exportCell = 128;
+
+/**
+ * Each pen's spots, as `col,row` grid points with `<` for one that faces left, and the bubble's
+ * place. The spots are #1320's proposal for the admin to tune, moved where the depth needs it: the
+ * herd draws at its pen lot's depth, over the pen's props of lower depth and under those of the same
+ * depth or more, so each spot's `col + row` lies between the sums of the props it stands in front
+ * of and those it stands behind: 11.625 to 12.3125 in the chicken pen (the trough to the
+ * haystack), 6 to 7.25 in the cow pen (the trough and the front fence to the manure pile). The
+ * bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue` over
+ * `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and × 0.9 in the cow pen.
  */
 const penStages = {
 	chickenPen: {
-		animals: readTiles("5.6,5.9 6.4,5.9 6,6.4 6.7,6.3 5.4,6.2"),
-		animalSize: 44,
+		animals: readSpots("chicken", "5.45,6.35 <6.25,5.5 <6.25,6.05 5.65,6.05 6,6.3"),
+		extras: [...readSpots("rooster", "<6.4,5.8"), ...readSpots("chick", "5.9,5.85 <6.05,6.05")],
 		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
 	},
 	cowPen: {
-		animals: readTiles("7.6,-1.6 8.4,-1.2 7.7,-0.7"),
-		animalSize: 72,
+		animals: readSpots("cow", "<8,-1.6 7.75,-0.95 8.25,-1.05"),
+		extras: [],
 		trough: { col: 7, row: -1, lift: 0.7 * (482 / 6) * 0.9 },
 	},
-} as const;
+} as const satisfies Record<"chickenPen" | "cowPen", PenLayout>;
+
+/** A pen's stage as the table lists it: grid points, and the bubble's lift over the trough in px. */
+interface PenLayout {
+	readonly animals: readonly Spot[];
+	readonly extras: readonly Spot[];
+	readonly trough: Tile & { readonly lift: number };
+}
 
 /** A pen lot's stage; null for any other lot. */
 export function findPenStage(lot: Lot): PenStage | null {
 	if (lot.sprite !== "chickenPen" && lot.sprite !== "cowPen") return null;
 
-	const { animals, animalSize, trough } = penStages[lot.sprite];
+	const { animals, extras, trough } = penStages[lot.sprite];
 	const box = findFootprintBox(lot);
 	const local = (col: number, row: number): LotPoint => {
 		const { x, y } = findPoint(col, row);
 		return { x: x - box.x, y: y - box.y };
 	};
+	// One count over both lists, so no two of a pen's animals start at the same point of the cycle.
+	const stand = (spot: Spot, index: number): StagedAnimal => ({
+		...local(spot.col, spot.row),
+		kind: spot.kind,
+		size: exportCell * animalScales[spot.kind],
+		isFlipped: spot.isFlipped,
+		// 2.3 s apart keeps neighbours apart in the 6 s cycle, with no randomness.
+		offset: (index * 2300) % 6000,
+	});
 	const { x, y } = local(trough.col, trough.row);
 	return {
-		animals: animals.map(({ col, row }) => local(col, row)),
-		animalSize,
+		animals: animals.map(stand),
+		extras: extras.map((spot, i) => stand(spot, animals.length + i)),
 		trough: { x, y: y - trough.lift },
 	};
+}
+
+/** A spot on a pen's stage: a grid point, the kind standing there and which way it faces. */
+interface Spot extends Tile {
+	readonly kind: AnimalKind;
+	readonly isFlipped: boolean;
+}
+
+/** `kind`'s spots as a stage lists them: `readTiles`' pairs, each with `<` when it faces left. */
+function readSpots(kind: AnimalKind, list: string): Spot[] {
+	const pairs = list.split(" ");
+	return readTiles(pairs.map((pair) => pair.replace(/^</, "")).join(" ")).map((tile, i) => ({
+		...tile,
+		kind,
+		isFlipped: pairs[i]?.startsWith("<") ?? false,
+	}));
 }

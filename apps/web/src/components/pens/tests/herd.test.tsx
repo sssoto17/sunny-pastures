@@ -296,10 +296,9 @@ describe("the herd and the clock (#1263)", () => {
 		let renders = 0;
 		const stage = {
 			animals: [
-				{ x: 0, y: 0 },
-				{ x: 40, y: 0 },
+				{ x: 0, y: 0, size: 32 },
+				{ x: 40, y: 0, size: 32 },
 			],
-			animalSize: 32,
 			trough: { x: 0, y: 0 },
 		};
 		renderWithStore(
