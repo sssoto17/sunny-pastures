@@ -1,6 +1,6 @@
 "use client";
 
-import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
+import { LocateFixed, Lock, ZoomIn, ZoomOut } from "lucide-react";
 import {
 	useCallback,
 	useEffect,
@@ -10,11 +10,15 @@ import {
 	type CSSProperties,
 	type FocusEvent,
 	type KeyboardEvent,
+	type MouseEvent,
+	type PointerEvent,
 	type ReactElement,
 	type ReactNode,
 	type RefObject,
 	type UIEvent,
 } from "react";
+import type { PressEvent } from "react-aria-components";
+import { createPortal } from "react-dom";
 
 import type { Action } from "@sunny-pastures/sim";
 
@@ -22,6 +26,7 @@ import { useSprite } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
 import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
+import { phraseLotOpens } from "@/components/words";
 
 import { StallBell } from "./bell";
 import type { HitBoard } from "./board";
@@ -31,28 +36,33 @@ import { useGestures } from "./gestures";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
+	findOutlinePath,
 	findStartingFrame,
 	lotDepth,
 	lots,
 	selectLotLook,
 	tileSize,
 	type Lot,
+	type LotLook,
 } from "./lots";
-import { LotPictures, LotTile, useHitBoard } from "./picture";
+import { LotGhost, LotPictures, LotTile, useHitBoard } from "./picture";
 import { LotSale } from "./sale";
 import { Scenery } from "./scenery";
 import {
 	bringIntoView,
 	centreOn,
 	clampView,
+	dragThreshold,
 	findBleed,
 	findDoubleTapView,
 	findGlideTarget,
 	findOpenBleed,
 	frameRect,
 	fromScreen,
+	offerDown,
 	panBy,
 	panStep,
+	placeAt,
 	startingFill,
 	toTransform,
 	zoomAt,
@@ -188,10 +198,6 @@ export function FarmMap({
 	const { gestures, isDragging } = useGestures(container, setView, handleDoubleTap);
 	const isGliding = useGlide(glideTo, container, setView);
 
-	const containerCenter = () => {
-		const rect = container.current?.getBoundingClientRect();
-		return { x: (rect?.width ?? 0) / 2, y: (rect?.height ?? 0) / 2 };
-	};
 	const handleRecentre = useCallback(() => {
 		// The starting lots, framed in the part of the map the HUD leaves visible, not on the whole
 		// screen (#612), at a zoom that follows its size (#1039).
@@ -199,7 +205,7 @@ export function FarmMap({
 			frameRect(startingFrame, readVisible(container.current, inset.current), startingFill),
 		);
 	}, [setView]);
-	const handleLotFocus = useLotFocus(container, inset, setView);
+	const lotPans = useLotPans(container, inset, setView);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -207,7 +213,7 @@ export function FarmMap({
 		event.currentTarget.scrollLeft = 0;
 	};
 	const handleZoom = (factor: number) => {
-		setView((v) => zoomAt(v, factor, containerCenter()));
+		setView((v) => zoomAt(v, factor, readCentre(container.current)));
 	};
 
 	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
@@ -267,14 +273,14 @@ export function FarmMap({
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
-				<LotOutlines />
+				<LotOutlines level={level} />
 				<Lots
 					level={level}
 					onBuy={onBuy}
 					canAct={canAct}
 					onOpen={onOpen}
 					onCollect={onCollect}
-					onFocusVisible={handleLotFocus}
+					pans={lotPans}
 					renderLot={renderLot}
 				/>
 			</div>
@@ -307,19 +313,35 @@ export function FarmMap({
 	);
 }
 
+/** What a lot does to the camera, as `useLotPans` returns it. */
+interface LotPans {
+	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
+	readonly focus: (lot: Lot, token: Element | null) => void;
+	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
+	readonly openOffer: (lot: Lot) => void;
+}
+
 /**
- * What a lot's keyboard focus does: it pans the lot into view. Only keyboard focus pans to a lot:
- * opening a plot never pans the map (#1091). A goods token stands above its lot's art (#1133), so
- * its focus pans to the token's own middle, read from its box on screen; the lot's own focus pans
- * to its footprint's middle.
+ * What a lot does to the camera. Its keyboard focus pans it into view: only keyboard focus pans to
+ * a lot, opening a plot never pans the map (#1091). A goods token stands above its lot's art
+ * (#1133), so its focus pans to the token's own middle, read from its box on screen; the lot's own
+ * focus pans to its footprint's middle.
+ *
+ * Its offer pans its middle centred across and `offerDown` of the way down the visible part, at
+ * once, in the same render that opens the offer: the Popover places itself from the lot's box as it
+ * opens and doesn't follow a moving lot, so a glide (the prototype's 400 ms) would leave it where
+ * the lot was, flipped above it (#1288). That pan goes unclamped (`isFree`), as #1263's glide does:
+ * a lot near the world's front edge, the chicken pen on a phone, would stay low, and its offer would
+ * flip above it instead of opening downward. The ground reaches as far as the screen shows, and the
+ * next move clamps again.
  */
-function useLotFocus(
+function useLotPans(
 	container: RefObject<HTMLDivElement | null>,
 	inset: RefObject<HudInset>,
-	setView: (update: (view: View) => View) => void,
-) {
+	setView: (update: (view: View) => View, isFree?: boolean) => void,
+): LotPans {
 	const isKeyboard = useIsKeyboard();
-	return useCallback(
+	const focus = useCallback(
 		(lot: Lot, token: Element | null) => {
 			if (!isKeyboard.current) return;
 
@@ -332,6 +354,14 @@ function useLotFocus(
 		},
 		[container, inset, isKeyboard, setView],
 	);
+	const openOffer = useCallback(
+		(lot: Lot) => {
+			const visible = readVisible(container.current, inset.current);
+			setView((view) => placeAt(view, findLotMiddle(lot), visible, offerDown), true);
+		},
+		[container, inset, setView],
+	);
+	return { focus, openOffer };
 }
 
 /** The content's transition, only while a glide moves it. */
@@ -446,6 +476,12 @@ function readVisible(element: HTMLElement | null, inset: HudInset): Visible {
 	};
 }
 
+/** The middle of the container's box, in its own px: where the zoom buttons zoom about. */
+function readCentre(element: HTMLElement | null): Point {
+	const { width, height } = readSize(element);
+	return { x: width / 2, y: height / 2 };
+}
+
 /** The pen the pointer is over or keyboard focus is on, whose parts light with it (#1291). */
 function useLight() {
 	const [light, setLight] = useState<Light>(unlit);
@@ -520,7 +556,7 @@ function Ground({ world, bleed }: GroundProps) {
 	);
 }
 
-type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "onLight">;
+type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "labels" | "onLight">;
 
 /**
  * Every lot, stacked back to front, sharing one hit board: each picture's mask, read once, and the
@@ -529,6 +565,7 @@ type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "onLight">;
  */
 function Lots(props: LotsProps) {
 	const board = useHitBoard();
+	const [labels, setLabels] = useState<HTMLDivElement | null>(null);
 	const { light, handleLight } = useLight();
 	return (
 		<>
@@ -538,14 +575,31 @@ function Lots(props: LotsProps) {
 					lot={lot}
 					order={order}
 					board={board}
+					labels={labels}
 					onLight={handleLight}
 					{...props}
 				/>
 			))}
 			<Scenery layer="props" light={light} />
+			{/* What hangs under a lot for sale, its Buy tag or its locked tip, over every lot and
+			    prop, whose depths are small sums of tiles (#1288). */}
+			<div
+				ref={setLabels}
+				data-lot-labels=""
+				style={{
+					position: "absolute",
+					left: 0,
+					top: 0,
+					zIndex: labelsDepth,
+					pointerEvents: "none",
+				}}
+			/>
 		</>
 	);
 }
+
+/** Over every lot's and prop's depth, `col + row` of a tile on the map. */
+const labelsDepth = 1000;
 
 interface LotButtonProps {
 	readonly lot: Lot;
@@ -557,11 +611,13 @@ interface LotButtonProps {
 	readonly canAct: boolean;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
 	readonly onCollect: ((flight: GoodsFlight) => void) | undefined;
-	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
-	readonly onFocusVisible: (lot: Lot, token: Element | null) => void;
+	/** What a lot's keyboard focus and its offer's opening do to the camera. */
+	readonly pans: LotPans;
 	/** Lights or puts out a lot's parts, for its hover or its keyboard focus (#1291). */
 	readonly onLight: (cause: LightCause, lot: Lot, isOn: boolean) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
+	/** The layer over every lot that its Buy tag or locked tip hangs in; null until it mounts. */
+	readonly labels: HTMLElement | null;
 }
 
 function showButton(_lot: Lot, button: ReactElement): ReactNode {
@@ -581,49 +637,51 @@ function LotButton({
 	canAct,
 	onOpen,
 	onCollect,
-	onFocusVisible,
+	pans,
 	onLight,
 	renderLot,
+	labels,
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
-	const { name, sprite, isForSale, price, isRipe } = useFarmShallow(selectLotLook(lot));
+	const look = useFarmShallow(selectLotLook(lot, level));
+	const { isForSale, isRipe } = look;
+	const tip = useLockedTip();
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
+	const offer = useOfferOpen(lot, pans.openOffer);
+	const handlePress = findPress(look, {
+		showTip: tip.show,
+		openOffer: offer.open,
+		open: handleOpen,
+	});
+	const lotBox = useBought(isForSale);
 	const isLightable = lot.kind === "pen" && !isForSale;
 	const handleFocus = (event: FocusEvent) => {
 		const isVisible = isFocusVisible(event.target);
-		if (isVisible) onFocusVisible(lot, null);
+		if (isVisible) pans.focus(lot, null);
 		if (isLightable) onLight("focused", lot, isVisible);
 	};
 	// The token is a sibling of the lot's button, so its focus reaches the lot's box instead.
 	const handleTokenFocus = (event: FocusEvent<HTMLDivElement>) => {
 		const isToken = event.target.closest("[data-goods-place]") !== null;
-		if (isToken && isFocusVisible(event.target)) onFocusVisible(lot, event.target);
+		if (isToken && isFocusVisible(event.target)) pans.focus(lot, event.target);
 	};
-	const { x, y, width, height } = findFootprintBox(lot);
+	const { x, y, width } = findFootprintBox(lot);
 	const button = (
 		<SpriteButton
-			{...(isForSale ? {} : { onPress: handleOpen })}
+			onPress={handlePress}
 			onFocus={handleFocus}
 			{...(isLightable ? findLightHandlers(lot, onLight) : {})}
 			{...findPlotLook(lot, isRipe)}
 		>
-			<span style={{ position: "relative", display: "block", width, height }}>
-				{sprite === null ? (
-					// Its outline is drawn in `LotOutlines`, under the lots and props (#952).
-					<span className="sr-only">{name}</span>
-				) : (
-					<LotPictures lot={lot} order={order} sprite={sprite} name={name} board={board} />
-				)}
-				<LotTile lot={lot} order={order} board={board} />
-				{price !== null && <PriceTag price={price} />}
-			</span>
+			<LotFace lot={lot} order={order} board={board} look={look} />
 		</SpriteButton>
 	);
 	return (
 		<div
+			ref={lotBox}
 			style={{
 				position: "absolute",
 				left: x,
@@ -635,11 +693,29 @@ function LotButton({
 			}}
 			onFocus={handleTokenFocus}
 		>
-			{isForSale ? (
-				<LotSale lot={lot} level={level} trigger={button} onBuy={onBuy} canAct={canAct} />
-			) : (
+			{placeButton(look, button, {
+				renderBought: () => renderLot(lot, button, findPenStage(lot)),
+				renderSale: () => (
+					<LotSale
+						lot={lot}
+						trigger={button}
+						onBuy={onBuy}
+						canAct={canAct}
+						isByKey={offer.isByKey}
+						onShownChange={offer.setIsShown}
+					/>
+				),
+			})}
+			<LotLabel
+				layer={labels}
+				lot={lot}
+				look={look}
+				isTipShown={tip.isShown}
+				isOfferShown={offer.isShown}
+				onPress={() => lotBox.current?.querySelector("button")?.click()}
+			/>
+			{!isForSale && (
 				<>
-					{renderLot(lot, button, findPenStage(lot))}
 					{/* A bought building's or pen's finished goods, in a token over it (#1054). */}
 					<LotGoodsToken lot={lot} onCollect={onCollect} />
 					{/* The stall's bell while an order can be delivered (#1275). */}
@@ -651,31 +727,269 @@ function LotButton({
 }
 
 /**
- * A lot for sale's coin and price over the footprint's top corner, like a flag on the piece; its
- * name says the price, and it's neutral, since a price waits on nothing (#950, decision 8). It is
- * in the lot's button, so a press on it opens the lot too (#1207, rule 4). A ripe plot carries no
- * label: its picture and its hop say it (#1178).
+ * Where a lot's button goes: a lot you can buy opens its offer from it; a locked one stands alone;
+ * a bought one is wrapped by `renderLot`, so a screen can open its own UI from it.
  */
-interface PriceTagProps {
-	readonly price: number;
+function placeButton(
+	look: LotLook,
+	button: ReactElement,
+	render: { readonly renderBought: () => ReactNode; readonly renderSale: () => ReactNode },
+): ReactNode {
+	if (look.price !== null) return render.renderSale();
+
+	return look.isForSale ? button : render.renderBought();
+}
+
+interface LotFaceProps {
+	readonly lot: Lot;
+	readonly order: number;
+	readonly board: HitBoard;
+	readonly look: LotLook;
 }
 
 /**
- * Centred 24% down the footprint's box: near its top corner, yet inside the dashed diamond, where
- * the diamond is wide enough for the tag (#952, admin 17 Dec 2026).
+ * What a lot's button holds, in its footprint's box: what stands there, or its name alone while it
+ * is for sale (its outline is drawn in `LotOutlines`, under the lots and props, #952); its tile;
+ * and, on a lot you can buy, its ghost and its Buy tag.
  */
-function PriceTag({ price }: PriceTagProps) {
+function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFaceProps) {
+	const { width, height } = findFootprintBox(lot);
+	return (
+		<span style={{ position: "relative", display: "block", width, height }}>
+			{sprite === null ? (
+				<span className="sr-only">{name}</span>
+			) : (
+				<LotPictures lot={lot} order={order} sprite={sprite} name={name} board={board} />
+			)}
+			{price !== null && <LotGhost lot={lot} />}
+			<LotTile lot={lot} order={order} board={board} />
+		</span>
+	);
+}
+
+interface LotPresses {
+	readonly showTip: () => void;
+	readonly openOffer: (event: PressEvent) => void;
+	readonly open: () => void;
+}
+
+/**
+ * What a press on a lot does: a bought lot opens its building; a locked one says which Level opens
+ * it (#1240's Resolution); one you can buy pans up as the popover around it opens its offer.
+ */
+function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => void {
+	if (!look.isForSale) return presses.open;
+
+	return look.opensAt === null ? presses.openOffer : presses.showTip;
+}
+
+/**
+ * A lot's offer opening: it pans the lot up (`onOpen`), and remembers whether a key opened it, so
+ * Buy takes the focus then, and whether it shows. Pattern: a hook over the press event's pointer
+ * type.
+ */
+function useOfferOpen(lot: Lot, onOpen: (lot: Lot) => void) {
+	const [isByKey, setIsByKey] = useState(false);
+	// Whether the offer shows, as the offer reports it, so the tag goes while it does.
+	const [isShown, setIsShown] = useState(false);
+	const open = (event: PressEvent) => {
+		setIsByKey(event.pointerType === "keyboard");
+		onOpen(lot);
+	};
+	return { isByKey, isShown, setIsShown, open };
+}
+
+/** A bought building's pop (#1240's Resolution): 86% to full size and 40% to full, over Base. */
+const popKeyframes: Keyframe[] = [
+	{ scale: "0.86", opacity: 0.4 },
+	{ scale: "1", opacity: 1 },
+];
+/** `--duration-base` and `--ease-out`. */
+const popTiming: KeyframeAnimationOptions = {
+	duration: 240,
+	easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+};
+
+/**
+ * The lot's box, which settles the lot as it turns from for sale to bought while the map shows it,
+ * and never as the farm loads. Pattern: a hook syncing the DOM with the look in an effect.
+ */
+function useBought(isForSale: boolean): RefObject<HTMLDivElement | null> {
+	const box = useRef<HTMLDivElement>(null);
+	const wasForSale = useRef(isForSale);
+	useEffect(() => {
+		const isBought = wasForSale.current && !isForSale;
+		wasForSale.current = isForSale;
+		if (isBought && box.current !== null) settleBought(box.current);
+	}, [isForSale]);
+	return box;
+}
+
+/**
+ * A bought lot's button takes the focus the offer's Buy had (#1288): it moves out of the offer's
+ * popover as the lot turns bought, so the focus would fall to the page, and a keyboard player would
+ * start again from the top. A pointer's focus shows no ring, so this moves only the focus. Then the
+ * building pops in. That plays under reduced motion too: it is the map's own motion (DESIGN.md, "The
+ * Still Stall Rule").
+ */
+function settleBought(box: HTMLElement) {
+	const active = document.activeElement;
+	if (active === null || active === document.body) box.querySelector("button")?.focus();
+	if (typeof box.animate === "function") box.animate(popKeyframes, popTiming);
+}
+
+/**
+ * Under the footprint's front corner (#1240's Resolution): the top centre of what hangs there, the
+ * Buy tag or the locked tip, stands 4 map px below that corner, and it grows back to its real size
+ * when the map is zoomed out, as the goods token does (#1054).
+ */
+function findUnderLotStyle(lot: Lot): CSSProperties {
+	const { x, y, width, height } = findFootprintBox(lot);
+	return {
+		position: "absolute",
+		left: x + width / 2,
+		top: y + height + underLotGap,
+		translate: "-50% 0",
+		transformOrigin: "50% 0",
+		scale: "max(1, calc(1 / var(--map-zoom, 1)))",
+	};
+}
+
+/** How far under the footprint's front corner the tag's or tip's top stands, in map px. */
+const underLotGap = 4;
+
+interface LotLabelProps {
+	/** The layer over every lot; null until it mounts. */
+	readonly layer: HTMLElement | null;
+	readonly lot: Lot;
+	readonly look: LotLook;
+	readonly isTipShown: boolean;
+	readonly isOfferShown: boolean;
+	/** A press on the Buy tag: it presses the lot's own button. */
+	readonly onPress: () => void;
+}
+
+/**
+ * What hangs under a lot for sale, in the layer over every lot, so no lot in front covers it
+ * (#1288): its Buy tag while its Level is reached and its offer is closed, or its tip while it is
+ * locked and was tapped.
+ */
+function LotLabel({ layer, lot, look, isTipShown, isOfferShown, onPress }: LotLabelProps) {
+	if (layer === null) return null;
+
+	const tag =
+		look.price === null || isOfferShown ? null : (
+			<BuyTag lot={lot} price={look.price} onPress={onPress} />
+		);
+	return createPortal(
+		tag ?? <LockedTip lot={lot} level={look.opensAt} isShown={isTipShown} />,
+		layer,
+	);
+}
+
+interface BuyTagProps {
+	readonly lot: Lot;
+	readonly price: number;
+	readonly onPress: () => void;
+}
+
+/**
+ * A lot you can buy at your Level: "Buy", the coin and the price on a lifted Badge, under the
+ * footprint's front corner, whether or not you have the coins (#1240's Resolution). A press on it
+ * presses the lot's button, so it opens the offer as the lot does (#1207, rule 4): hidden from
+ * assistive tech, which has the lot's button and its name. Its box reaches 44 px down and across
+ * (WCAG 2.5.8).
+ */
+function BuyTag({ lot, price, onPress }: BuyTagProps) {
+	// Where the press began: a click that ends a drag of the map, past its 4 px, opens nothing, as
+	// on a piece (#1206). The map cancels a piece's press when the drag starts, but this tag takes
+	// a plain click.
+	const start = useRef<Point | null>(null);
+	const handlePointerDown = (event: PointerEvent<HTMLSpanElement>) => {
+		start.current = { x: event.clientX, y: event.clientY };
+	};
+	const handleClick = (event: MouseEvent<HTMLSpanElement>) => {
+		const from = start.current;
+		start.current = null;
+		const isDrag =
+			from !== null && Math.hypot(event.clientX - from.x, event.clientY - from.y) >= dragThreshold;
+		if (!isDrag) onPress();
+	};
 	return (
 		<span
 			aria-hidden
-			data-price-tag=""
-			className="absolute left-1/2 -translate-1/2 whitespace-nowrap"
-			style={{ top: "24%", pointerEvents: "auto" }}
+			data-price-tag={`${lot.kind}-${String(lot.index)}`}
+			className="flex min-h-11 min-w-11 cursor-pointer flex-col items-center whitespace-nowrap"
+			style={{ ...findUnderLotStyle(lot), pointerEvents: "auto" }}
+			onPointerDown={handlePointerDown}
+			onClick={handleClick}
 		>
 			<Badge isLifted>
 				<span className="inline-flex items-center gap-1">
+					<b>Buy</b>
 					<Coin size="sm" />
 					{price.toLocaleString("en")}
+				</span>
+			</Badge>
+		</span>
+	);
+}
+
+/** How long a locked lot's tip shows after a tap, in ms (#1240's Resolution). */
+const tipMs = 2400;
+
+/**
+ * Whether a locked lot's tip shows: from a press on the lot until `tipMs` later or the next press
+ * anywhere, whichever comes first; a press on the lot again shows it anew.
+ * Pattern: a hook over a timer and a document listener, both synced in an effect.
+ */
+function useLockedTip(): { readonly isShown: boolean; readonly show: () => void } {
+	// A new number for each press, so the timer starts again; null while hidden.
+	const [shown, setShown] = useState<number | null>(null);
+	useEffect(() => {
+		if (shown === null) return;
+
+		const hide = () => {
+			setShown(null);
+		};
+		const timer = setTimeout(hide, tipMs);
+		document.addEventListener("pointerdown", hide, true);
+		return () => {
+			clearTimeout(timer);
+			document.removeEventListener("pointerdown", hide, true);
+		};
+	}, [shown]);
+	const show = useCallback(() => {
+		setShown((count) => (count ?? 0) + 1);
+	}, []);
+	return { isShown: shown !== null, show };
+}
+
+interface LockedTipProps {
+	readonly lot: Lot;
+	/** The Level that opens the lot; null on a lot that isn't locked, which shows no tip. */
+	readonly level: number | null;
+	readonly isShown: boolean;
+}
+
+/**
+ * What a tap on a locked lot says, where its tag would hang: a lock and "Bakery opens at Level 3"
+ * (#1240's Resolution). The lot's name says it too, so the tip only repeats it for the eye.
+ */
+function LockedTip({ lot, level, isShown }: LockedTipProps) {
+	if (level === null || !isShown) return null;
+
+	return (
+		<span
+			role="status"
+			data-locked-tip=""
+			className="whitespace-nowrap"
+			style={findUnderLotStyle(lot)}
+		>
+			<Badge isLifted>
+				<span className="inline-flex items-center gap-1">
+					<Lock aria-hidden className="size-3.5" />
+					{phraseLotOpens(lot.label, level)}
 				</span>
 			</Badge>
 		</span>
@@ -709,30 +1023,32 @@ function findPlotLook(lot: Lot, isRipe: boolean): { variant?: "plot"; motion?: "
  * The dashed outline of each lot for sale (#950, decision 8), in a layer of its own over the roads
  * and under every lot and prop (#952, admin 17 Dec 2026): in the lot's button it stacked at the
  * lot's depth, over the props behind the lot. It has no z-index, so all that has one stacks over
- * it. Scenery: the lot's button keeps its name, its press and its price tag.
+ * it. Scenery: the lot's button keeps its name, its press and its tag.
  */
-function LotOutlines() {
-	return lots.map((lot) => <LotOutline key={`${lot.kind}-${String(lot.index)}`} lot={lot} />);
+function LotOutlines({ level }: { readonly level: number }) {
+	return lots.map((lot) => (
+		<LotOutline key={`${lot.kind}-${String(lot.index)}`} lot={lot} level={level} />
+	));
 }
 
 interface LotOutlineProps {
 	readonly lot: Lot;
+	readonly level: number;
 }
 
-/** A lot's outline while nothing stands on it: no sprite, only its footprint's diamond, dashed. */
-function LotOutline({ lot }: LotOutlineProps) {
-	const { isOutlined } = useFarmShallow((store) => ({
-		isOutlined: selectLotLook(lot)(store).sprite === null,
-	}));
+/**
+ * A lot's outline while nothing stands on it: its footprint's diamond, dashed, with its corners
+ * rounded (#1240's Resolution). A locked lot's is faint and sparse, with no fill; one you can buy
+ * at your Level has a firmer line over a linen wash.
+ */
+function LotOutline({ lot, level }: LotOutlineProps) {
+	const { isOutlined, isLocked } = useFarmShallow((store) => {
+		const look = selectLotLook(lot, level)(store);
+		return { isOutlined: look.sprite === null, isLocked: look.price === null };
+	});
 	if (!isOutlined) return null;
 
 	const { x, y, width, height } = findFootprintBox(lot);
-	const points = [
-		[width / 2, 1],
-		[width - 1, height / 2],
-		[width / 2, height - 1],
-		[1, height / 2],
-	].join(" ");
 	return (
 		<svg
 			aria-hidden
@@ -742,11 +1058,20 @@ function LotOutline({ lot }: LotOutlineProps) {
 			className="absolute overflow-visible"
 			style={{ left: x, top: y, pointerEvents: "none" }}
 		>
-			<polygon
-				points={points}
-				className="fill-none stroke-scene-soil"
-				strokeWidth={2}
-				strokeDasharray="8 6"
+			<path
+				d={findOutlinePath(width, height)}
+				strokeLinejoin="round"
+				{...(isLocked
+					? {
+							className: "fill-none stroke-scene-soil-2/45",
+							strokeWidth: 2,
+							strokeDasharray: "4 8",
+						}
+					: {
+							className: "fill-card/45 stroke-scene-soil-2",
+							strokeWidth: 2.5,
+							strokeDasharray: "8 6",
+						})}
 			/>
 		</svg>
 	);

@@ -7,7 +7,14 @@ import {
 	type CSSProperties,
 } from "react";
 
-import { findArtUrl, isArtSet, readSpriteScale, useSprite, type SpriteId } from "@/client/sprites";
+import {
+	findArtUrl,
+	isArtSet,
+	readSpriteScale,
+	Sprite,
+	useSprite,
+	type SpriteId,
+} from "@/client/sprites";
 
 import {
 	createHitBoard,
@@ -68,7 +75,7 @@ export function LotPictures(props: LotPictureProps) {
  */
 function LotPicture({ lot, order, sprite, name, board }: LotPictureProps) {
 	const { src, isArt, onError } = useSprite(sprite);
-	const { width, height } = findFootprintBox(lot);
+	const { width } = findFootprintBox(lot);
 	const fit = useMemo(() => findFit(isArt ? sprite : width), [isArt, sprite, width]);
 	const picture = useMask(board, src, fit);
 	const placed = useMemo(
@@ -93,16 +100,36 @@ function LotPicture({ lot, order, sprite, name, board }: LotPictureProps) {
 				fetchPriority="high"
 				draggable={false}
 				onError={onError}
-				// A placeholder keeps a fixed square, as wide as the footprint and centred on it; so does
-				// art that failed to load and fell back to one (#1036).
-				{...(isArt
-					? { style: findArtStyle(sprite) }
-					: { width, height: width, style: { position: "absolute", top: (height - width) / 2 } })}
+				{...findPictureSize(lot, sprite, isArt)}
 			/>
 			{placed !== null && (
 				<span aria-hidden data-lot-picture="" style={findHitStyle(placed.box, placed.path)} />
 			)}
 		</>
+	);
+}
+
+export interface LotGhostProps {
+	readonly lot: Lot;
+}
+
+/**
+ * The building to come on a lot you can buy at your Level (#1240's Resolution): its own picture,
+ * drawn where it will stand, at 32% and greyed (grayscale 0.7, sepia 0.2); 50% and less grey while
+ * the lot is hovered, 55% while its offer is open. The opacity fades over Base with `ease-in-out`,
+ * as a SpriteButton's brightening does (#1189). It takes no press: the lot's tile and its tag do.
+ */
+export function LotGhost({ lot }: LotGhostProps) {
+	return (
+		<Sprite
+			id={lot.sprite}
+			alt=""
+			aria-hidden
+			data-lot-ghost=""
+			draggable={false}
+			className="pointer-events-none opacity-32 grayscale-70 sepia-20 transition duration-(--duration-base) ease-(--ease-in-out) in-data-hovered:opacity-50 in-data-hovered:grayscale-40 in-aria-expanded:opacity-55 in-aria-expanded:grayscale-30 in-aria-expanded:sepia-15"
+			sizeFor={(isArt) => findPictureSize(lot, lot.sprite, isArt)}
+		/>
 	);
 }
 
@@ -185,6 +212,22 @@ function findArtStyle(sprite: SpriteId): CSSProperties {
 		transform: `translateX(-50%) scale(${String(readSpriteScale(sprite))})`,
 		transformOrigin: "bottom center",
 	};
+}
+
+/**
+ * Where a lot's picture is drawn in its box: art at its natural size × its scale, bottom centre on
+ * the footprint's bottom corner; a placeholder in a fixed square, as wide as the footprint and
+ * centred on it, as is art that failed to load and fell back to one (#1036).
+ */
+function findPictureSize(
+	lot: Lot,
+	sprite: SpriteId,
+	isArt: boolean,
+): { width?: number; height?: number; style: CSSProperties } {
+	if (isArt) return { style: findArtStyle(sprite) };
+
+	const { width, height } = findFootprintBox(lot);
+	return { width, height: width, style: { position: "absolute", top: (height - width) / 2 } };
 }
 
 /**

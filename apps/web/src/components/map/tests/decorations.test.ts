@@ -10,7 +10,7 @@ import {
 	type DecorationOwner,
 	type Tile,
 } from "../decorations";
-import { lotDepth, lots } from "../lots";
+import { findFootprintBox, lotDepth, lots, tileSize } from "../lots";
 import { findWorld } from "../world";
 
 /** The tiles of a surface, as the issue writes them ("5,0 · 4,0"). */
@@ -402,18 +402,80 @@ describe("decorations", () => {
 
 describe("findPenStage", () => {
 	const lotOf = (sprite: string) => lots.find((lot) => lot.sprite === sprite);
+	const pens = ["chickenPen", "cowPen"] as const;
+	const stageOf = (sprite: string) => {
+		const lot = lotOf(sprite);
+		const stage = lot === undefined ? null : findPenStage(lot);
+		if (lot === undefined || stage === null) throw new Error(`There is no ${sprite} stage.`);
 
-	it("stands the prototype's animals and the feed bubble inside each pen's box (#1263)", () => {
-		const chickens = findPenStage(lotOf("chickenPen") ?? lots[0]);
-		expect(chickens?.animals).toHaveLength(5);
-		expect(chickens?.animalSize).toBe(44);
-		// The first chicken's tile, (5.6, 5.9), from the box at (-64, 370): 128 × 74 px per tile.
-		expect(chickens?.animals[0]?.x).toBeCloseTo(108.8);
-		expect(chickens?.animals[0]?.y).toBeCloseTo(92.5);
+		return { lot, stage, herd: [...stage.animals, ...stage.extras] };
+	};
+	/** A grid point's `col + row` from its y in the content: `findPoint` puts it (sum + 1) half tiles down. */
+	const readSum = (y: number) => y / (tileSize.height / 2) - 1;
+
+	it("stands the chickens, the rooster and chicks, and the bubble inside the chicken pen (#1320)", () => {
+		const { stage } = stageOf("chickenPen");
+		expect(stage.animals.map((each) => each.kind)).toEqual(Array(5).fill("chicken"));
+		expect(stage.extras.map((each) => each.kind)).toEqual(["rooster", "chick", "chick"]);
+		// The first chicken's tile, (5.45, 6.35), from the box at (-64, 370): 128 × 74 px per tile.
+		expect(stage.animals[0]?.x).toBeCloseTo(70.4);
+		expect(stage.animals[0]?.y).toBeCloseTo(103.6);
+		expect(stage.animals.map((each) => each.isFlipped)).toEqual([false, true, true, false, false]);
 		// The trough at (5.15625, 6.46875), lifted 0.7 of its 79.5 px height.
-		expect(chickens?.trough.x).toBeCloseTo(44);
-		expect(chickens?.trough.y).toBeCloseTo(97.125 - 55.67, 1);
-		expect(findPenStage(lotOf("cowPen") ?? lots[0])?.animals).toHaveLength(3);
+		expect(stage.trough.x).toBeCloseTo(44);
+		expect(stage.trough.y).toBeCloseTo(97.125 - 55.67, 1);
+	});
+
+	it("stands up to 3 cows in the cow pen, with no extras", () => {
+		const { stage } = stageOf("cowPen");
+		expect(stage.animals.map((each) => each.kind)).toEqual(["cow", "cow", "cow"]);
+		expect(stage.extras).toEqual([]);
+	});
+
+	it("draws each kind at its scale on the 128 px cell: a cow far bigger than a chicken", () => {
+		const [chicken, , , , , rooster, chick] = stageOf("chickenPen").herd;
+		const [cow] = stageOf("cowPen").herd;
+		expect([chicken?.size, rooster?.size, chick?.size, cow?.size]).toEqual([
+			128 * 0.3,
+			128 * 0.34,
+			128 * 0.18,
+			128 * 0.7,
+		]);
+	});
+
+	it("stands every animal inside its pen's diamond, each on its own spot and at its own offset", () => {
+		for (const pen of pens) {
+			const { lot, herd } = stageOf(pen);
+			const box = findFootprintBox(lot);
+			for (const { x, y } of herd) {
+				// Inside the diamond: its distances from the box's middle, as fractions, sum to under 1.
+				const across = Math.abs(x - box.width / 2) / (box.width / 2);
+				const down = Math.abs(y - box.height / 2) / (box.height / 2);
+				expect(across + down).toBeLessThan(1);
+			}
+			expect(new Set(herd.map(({ x, y }) => `${String(x)},${String(y)}`)).size).toBe(herd.length);
+			const offsets = herd.map((each) => each.offset);
+			expect(new Set(offsets).size).toBe(herd.length);
+			expect(Math.max(...offsets)).toBeLessThan(6000);
+		}
+	});
+
+	it("stands every animal in front of the pen's props drawn under the herd, and behind the rest", () => {
+		// The herd draws at its lot's depth, so a prop of lower depth is under it and one of the same
+		// depth or more over it (the props draw after the lots): each animal's feet must agree.
+		for (const pen of pens) {
+			const { lot, herd } = stageOf(pen);
+			const top = findFootprintBox(lot).y;
+			const props = decorations.filter((each) => each.owner === pen);
+			for (const animal of herd) {
+				const feet = readSum(top + animal.y);
+				for (const prop of props) {
+					const isUnder = (prop.depth ?? 0) < lotDepth(lot);
+					const sum = readSum(prop.y);
+					expect(isUnder ? sum <= feet : sum >= feet, `${pen} ${prop.key}`).toBe(true);
+				}
+			}
+		}
 	});
 
 	it("gives every other lot none", () => {

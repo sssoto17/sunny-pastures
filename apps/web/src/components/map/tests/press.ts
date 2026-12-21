@@ -1,5 +1,7 @@
 import { screen } from "@testing-library/react";
 
+import { lots } from "../lots";
+
 /**
  * The part of a lot's button that always takes a press: its tile (#699). jsdom reads no picture, so
  * the sprite's own hit area (#1207) never appears there, and a test presses the tile, as a player's
@@ -10,4 +12,12 @@ export function getLotTile(name: string | RegExp): HTMLElement {
 	if (tile === null) throw new Error(`The lot "${String(name)}" has no tile to press.`);
 
 	return tile;
+}
+
+/** The lot called `label` in the map's table. */
+export function findLot(label: string): (typeof lots)[number] {
+	const lot = lots.find((each) => each.label === label);
+	if (lot === undefined) throw new Error(`There is no lot called ${label}.`);
+
+	return lot;
 }

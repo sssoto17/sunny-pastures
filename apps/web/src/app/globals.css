@@ -250,6 +250,36 @@
 	}
 }
 
+/* A sprite sheet's frames and its two sheets' turns (#1320; SheetSprite): one row of 6 cells,
+   drawn 6 cells wide under a clipped cell and moved by its own width in steps(6), so each step
+   moves one cell and the last, -100%, never shows. The main sheet shows for the first 75% of the
+   6 s cycle (6 loops of 750 ms) and the other sheet for the last 25% (2 loops). */
+@keyframes sheet-frames {
+	to {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes sheet-rest {
+	from {
+		visibility: visible;
+	}
+	75%,
+	to {
+		visibility: hidden;
+	}
+}
+
+@keyframes sheet-turn {
+	from {
+		visibility: hidden;
+	}
+	75%,
+	to {
+		visibility: visible;
+	}
+}
+
 /* A working building breathes from its base (#1144): a slow swell, on the ambient beat. */
 @keyframes building-breathe {
 	50% {

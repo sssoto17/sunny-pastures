@@ -31,8 +31,9 @@ interface Hittable {
 	readonly isDiamond: boolean;
 }
 
+/** At Level 4, every lot for sale can be bought, so each has its tag and opens its offer (#1288). */
 function renderMap(onOpen = vi.fn()) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
+	renderWithStore(<FarmMap level={4} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	const map = screen.getByRole("group", { name: "Farm map" });
 	return { map, onOpen };
 }
@@ -105,7 +106,8 @@ describe("FarmMap hit areas", () => {
 		const { map } = renderMap();
 		const tags = [...map.querySelectorAll<HTMLElement>("[data-price-tag]")];
 		expect(tags.length).toBeGreaterThan(0);
-		for (const tag of tags) expect(tag.closest("button")).not.toBeNull();
+		// Over every lot, in their layer, so no lot in front covers them (#1288).
+		for (const tag of tags) expect(tag.closest("[data-lot-labels]")).not.toBeNull();
 
 		const hittables = findHittables(map);
 		expect(hittables).toHaveLength(lots.length);

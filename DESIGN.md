@@ -619,19 +619,28 @@ tap does ("Collect 3 bread from the bakery").
 
 A sign on the map that something waits there (#1275, decided in #1231): the GoodsToken's linen pill,
 raised, 44 × 44 px at least at every map zoom, holding a handbell at a good's picture size (28 px).
-The handbell is a 24 px-grid icon in lucide's style (2 px round strokes in ink), its bell filled
-with `scene-gold`, tilted 20° left at rest. It grows back from its middle, which marks its place.
-Every 4 s, the first 1 s after it shows, the bell alone rings (`feed-ring`, the pen feed's own ring
-from #1056): it lifts 0.11 of its height and swings from its knob for 880 ms, for every player. It
-pops away as the GoodsToken does. Its name says what a tap opens and why.
+The handbell is the `bell` sprite, the Farm Animals HD pack's picture (#1353), tilted 20° left at
+rest; its placeholder is a gold bell in ink outline. It grows back from its middle, which marks its
+place. Every 4 s, the first 1 s after it shows, the bell alone rings (`feed-ring`, the pen feed's
+own ring from #1056): it lifts 0.11 of its height and swings from its top for 880 ms, for every
+player. It pops away as the GoodsToken does. Its name says what a tap opens and why.
 
 ### MapAnimal
 
-An animal standing in its pen on the map (#1263, decided in #1056): its sprite, at least 44 px wide,
-over a soft drop shadow. A hungry one is pale (45% saturation) and thinks of its feed in a
-ThoughtBubble over its head; colour is never the only sign. As its feed lands it squashes and
-stretches about its feet (320 ms), for every player (The Still Stall Rule). Its name says what a
-press does.
+An animal standing in its pen on the map (#1263, decided in #1056): its picture, a SheetSprite on
+its ground shadow (#1320), with a hit area at least 44 px wide. A hungry one is pale (45%
+saturation) and thinks of its feed in a ThoughtBubble over its head; colour is never the only sign.
+As its feed lands it squashes and stretches about its feet (320 ms), for every player (The Still
+Stall Rule). Its name says what a press does.
+
+### SheetSprite
+
+A creature from a sprite sheet of 6 square cells, standing on a soft oval ground shadow in
+`scene-soil-2`, never baked into the art (#1320). It fills its box, one cell's size, and steps
+through its main sheet at 125 ms a cell (`steps(6)`, moving the sheet under the clipped cell),
+switches to its other sheet for 2 of every 8 loops, and starts at its own point in the 6 s cycle, so
+a group never moves in step. Mirrored for left; the shadow stays. Motion always on (The Still Stall
+Rule). Decoration: hidden from assistive tech; its owner takes any press. The pens' animals.
 
 ### ThoughtBubble
 
@@ -765,8 +774,29 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   repeated as a background, on a 128 × 74 grid. The camera keeps to the lots and a margin of a tile
   and a half around them, zooms out until they all fit (a phone stops at 0.6×, before that), and the
   grass fills the rest of the screen, so its edge never shows (#1040).
-- **Lot for sale (#950):** no sprite: its footprint's diamond as a dashed `scene-soil` outline, and
-  a neutral Badge with a coin and the price over its top corner, like a flag on the piece.
+- **Lot for sale (#950, #1240, #1288):** no building, only its footprint's diamond, dashed, with
+  each corner cut a fifth along both edges and joined by a curve through the corner.
+  - **Locked** (its Level not reached): a faint outline (`scene-soil-2` at 45%, 4/8 dashes, no fill)
+    with no ghost and no tag. A tap shows a lifted Badge under the front corner, with a lock and
+    "Bakery opens at Level 3", for 2.4 s or until the next tap.
+  - **Can be bought at your Level:** a firmer line (`scene-soil-2`, 2.5 px, 8/6 dashes) over a linen
+    wash (`card` at 45%). Inside it stands a ghost of the building: its own picture at 32%, greyed
+    (grayscale 0.7, sepia 0.2), at 50% on hover and 55% while its offer is open, fading over Base as
+    a SpriteButton's brightening does. A lifted Badge reading **Buy**, the coin and the price hangs
+    with its top centre 4 map px under the front corner. It grows back to its real size when the map
+    is zoomed out, and its hit area reaches 44 px. It shows whether or not you have the coins.
+  - **The offer:** a tap on the lot or its tag opens a Popover under the lot, its arrow pointing up
+    at the front corner. It shows the name and ×, what the lot makes as two pictures with an arrow
+    (the first recipe's input and output, or the pen's feed and product, in words for screen
+    readers), and a full-width primary **Buy** with the price. While the coins fall short, Buy is
+    off and a Reason under it says "You need 10 more coins. Deliver orders to earn them." On open,
+    the map moves at once, so the Popover places itself from where the lot ends up, until the lot's
+    middle is 0.3 of the way down the map's box. It may move past the clamp, where the grass's bleed
+    shows, and the next move clamps again. ×, Escape or a tap elsewhere closes the offer, and Buy
+    closes it too. A key that opens the offer gives Buy the focus, and after Buy the bought lot's
+    button takes it back.
+  - **Bought:** the building pops in, 86% to full size and 40% to full opacity over Base with
+    `ease-out`. This is the map's own motion, so it plays under reduced motion too.
 - **SpriteButton:** a lot's button is only its picture. Hover brightens every piece alike
   (brightness 1.1, saturation 1.05) and moves none (#1189, as the facility prototype's buildings);
   the brightening fades over Base (240 ms) with `ease-in-out`, on and off, for every player, since

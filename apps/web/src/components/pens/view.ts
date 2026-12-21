@@ -116,9 +116,19 @@ export function findPenHead(pen: OwnedPen, index: number, now: number): PenHead 
 	return { good: rule.product, line: phrasePenLine(id, next - now, pen.products), progress };
 }
 
-/** Pen `index`'s animal's picture; a cow is a placeholder until the art has one (#1263). */
+/** Pen `index`'s animal's sprite, drawn while the art is unset or its sheets fail (#1263). */
 export function findAnimalSprite(index: number): SpriteId {
 	return currentContent.pens[index]?.id === "cowPen" ? "cow" : "chicken";
+}
+
+/**
+ * The art's idle and eat sheets of an animal of `kind` (#1238, "The export"): one folder per pen
+ * under `animals/`, the cow pen's `cow/` and the chicken pen's `chicken/`, for its rooster and
+ * chicks too.
+ */
+export function findAnimalSheets(kind: string): { readonly idle: string; readonly eat: string } {
+	const base = `animals/${kind === "cow" ? "cow" : "chicken"}/${kind}`;
+	return { idle: `${base}-idle-side.webp`, eat: `${base}-eat.webp` };
 }
 
 /** The slot a `feed` fed: idle before, producing after; null if none ate (the trough filled). */

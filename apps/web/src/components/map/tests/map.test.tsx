@@ -9,11 +9,11 @@ import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
 import { decorations, findDecorationReach } from "../decorations";
 import { FarmMap } from "../index";
-import { findFootprintBox, findStartingFrame, lots } from "../lots";
+import { findFootprintBox, findOutlinePath, findStartingFrame, lots } from "../lots";
 import { zoomRange } from "../view";
 import { findWorld } from "../world";
 import { renderMapWithHud } from "./hud";
-import { getLotTile } from "./press";
+import { findLot, getLotTile } from "./press";
 
 const farm = sim.newFarm("farm-map");
 
@@ -40,8 +40,11 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-function renderMap(state = farm) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
+function renderMap(state = farm, level = 1) {
+	renderWithStore(
+		<FarmMap level={level} onBuy={vi.fn()} onOpen={vi.fn()} />,
+		createHeldStore(state),
+	);
 	return screen.getByRole("group", { name: "Farm map" });
 }
 
@@ -105,31 +108,79 @@ describe("FarmMap lots", () => {
 		}
 	});
 
-	it("names a plot by its crop and state, and a lot not yet bought as for sale", () => {
+	it("names a plot by its crop and state, and a lot for sale by its price or its Level (#1288)", () => {
 		const planted = sim.apply(farm, { type: "plant", plot: 2, crop: "wheat" }, 0);
 		if (!planted.ok) throw new Error(planted.reason);
-		renderMap({ ...planted.state, pens: [], facilities: [] });
+		renderMap({ ...planted.state, pens: [], facilities: [] }, 2);
 
 		expect(screen.getByRole("button", { name: "Plot 3: wheat, growing" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Plot 1: empty" })).toBeTruthy();
 		const { price } = currentContent.pens[0];
 		expect(
-			screen.getByRole("button", { name: `Chicken pen: for sale, ${String(price)} coins` }),
+			screen.getByRole("button", { name: `Chicken pen, for sale: ${String(price)} coins` }),
 		).toBeTruthy();
-		expect(screen.getByRole("button", { name: /^Bakery: for sale/ })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Bakery, for sale, opens at Level 3" })).toBeTruthy();
 	});
 
-	it("draws a lot for sale as its footprint's dashed outline, with a coin and its price (#950)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] });
+	it("draws a locked lot as a faint, sparse outline with no ghost and no tag (#1288)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] }, 2);
 
-		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		expect(bakery.querySelector("img")).toBeNull();
-		const outline = document.querySelector('[data-lot-outline="facility-1"] polygon');
-		expect(outline?.getAttribute("class")).toContain("stroke-scene-soil");
-		expect(outline?.getAttribute("stroke-dasharray")).toMatch(/\d/);
-		const badge = bakery.parentElement?.querySelector("[data-tone]");
-		expect(badge?.textContent).toBe(currentContent.facilities[1].price.toLocaleString("en"));
-		expect(badge?.querySelector("svg")).not.toBeNull();
+		expect(bakery.querySelector("[data-price-tag]")).toBeNull();
+		const outline = document.querySelector('[data-lot-outline="facility-1"] path');
+		const { width, height } = findFootprintBox(findLot("Bakery"));
+		expect(outline?.getAttribute("d")).toBe(findOutlinePath(width, height));
+		expect(outline?.getAttribute("class")).toBe("fill-none stroke-scene-soil-2/45");
+		expect(outline?.getAttribute("stroke-dasharray")).toBe("4 8");
+	});
+
+	it("gives a lot whose Level is reached a firmer line over a wash, its ghost and its Buy tag (#1288)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] }, 2);
+
+		const mill = screen.getByRole("button", { name: /^Feed mill, for sale/ });
+		const outline = document.querySelector('[data-lot-outline="facility-0"] path');
+		expect(outline?.getAttribute("class")).toBe("fill-card/45 stroke-scene-soil-2");
+		expect([
+			outline?.getAttribute("stroke-width"),
+			outline?.getAttribute("stroke-dasharray"),
+		]).toEqual(["2.5", "8 6"]);
+		const ghost = mill.querySelector<HTMLImageElement>("[data-lot-ghost]");
+		expect(ghost?.getAttribute("src")).toBe("/sprites/placeholder/feed-mill.svg");
+		expect(ghost?.className).toContain("opacity-32");
+		const tag = document.querySelector<HTMLElement>('[data-price-tag="facility-0"]');
+		expect(tag?.closest("[data-lot-labels]")).not.toBeNull();
+		expect(tag?.textContent).toBe(`Buy${String(currentContent.facilities[0].price)}`);
+		expect(tag?.querySelector("svg")).not.toBeNull();
+	});
+
+	it("hangs the Buy tag 4 map px under the front corner, never smaller than its real size (#1288)", () => {
+		renderMap({ ...farm, pens: [], facilities: [] }, 2);
+
+		const tag = document.querySelector<HTMLElement>('[data-price-tag="pen-0"]');
+		const { x, y, width, height } = findFootprintBox(findLot("Chicken pen"));
+		expect(tag?.style.top).toBe(`${String(y + height + 4)}px`);
+		expect([tag?.style.left, tag?.style.translate]).toEqual([`${String(x + width / 2)}px`, "-50%"]);
+		expect(tag?.style.scale).toBe("max(1, calc(1 / var(--map-zoom, 1)))");
+	});
+
+	it("says which Level opens a locked lot on a tap, for 2.4 s or until the next tap (#1288)", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		renderMap({ ...farm, pens: [], facilities: [] }, 1);
+		const tip = () => screen.queryByRole("status");
+
+		await userEvent.click(getLotTile(/^Bakery, for sale/));
+		expect(tip()?.textContent).toBe("Bakery opens at Level 3");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		act(() => {
+			vi.advanceTimersByTime(2400);
+		});
+		expect(tip()).toBeNull();
+
+		await userEvent.click(getLotTile(/^Bakery, for sale/));
+		fireEvent.pointerDown(document.body);
+		expect(tip()).toBeNull();
+		vi.useRealTimers();
 	});
 
 	it("draws the outlines under every lot and prop, over the roads (#952)", () => {
@@ -139,7 +190,7 @@ describe("FarmMap lots", () => {
 		expect(outlines.map((each) => each.dataset["lotOutline"])).toEqual(
 			expect.arrayContaining(["pen-0", "pen-1", "facility-1"]),
 		);
-		const firstLot = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const firstLot = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		for (const outline of outlines) {
 			// No z-index and before every lot in the page, so each lot and prop stacks over it.
 			expect(outline.style.zIndex).toBe("");
@@ -154,15 +205,6 @@ describe("FarmMap lots", () => {
 		renderMap();
 
 		expect(document.querySelector('[data-lot-outline="barn-0"]')).toBeNull();
-	});
-
-	it("puts a lot for sale's price tag inside its footprint, near its top corner (#952)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] });
-
-		const bakery = screen.getByRole("button", { name: /^Bakery: for sale/ });
-		const tag = bakery.querySelector<HTMLElement>("[data-price-tag]");
-		expect(tag?.style.top).toBe("24%");
-		expect(tag?.className).toContain("left-1/2");
 	});
 
 	it("draws a placeholder in a fixed box as wide as the footprint, centred on it", () => {
@@ -412,7 +454,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const lot = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		answerFocusVisible(lot, () => true);
 		// The Tab is pressed outside the map, as the first one from the HUD is.
 		fireEvent.keyDown(document.body, { key: "Tab" });
@@ -423,6 +465,22 @@ describe("FarmMap camera", () => {
 		});
 
 		expect(readTransform(map) !== start).toBe(isPanned);
+	});
+
+	it("pans a lot whose offer opens to the middle across and 0.3 down, past the clamp (#1288)", async () => {
+		// A phone-sized map, where a clamped pan would leave the pen, near the world's front edge,
+		// low on the screen.
+		layOutMap(400, 600);
+		const map = renderMap({ ...farm, pens: [], facilities: [] }, 2);
+		const pen = findLot("Chicken pen");
+		const { x, y, width, height } = findFootprintBox(pen);
+
+		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
+
+		const offset = readOffset(map);
+		const scale = readScale(map);
+		expect(offset.x + (x + width / 2) * scale).toBeCloseTo(200);
+		expect(offset.y + (y + height / 2) * scale).toBeCloseTo(600 * 0.3);
 	});
 
 	it("pans to a goods token that takes keyboard focus, which stands above its lot (#1133)", () => {
@@ -462,7 +520,7 @@ describe("FarmMap camera", () => {
 		layOutMap();
 		const map = renderMap();
 		const start = readTransform(map);
-		const lot = screen.getByRole("button", { name: /^Bakery: for sale/ });
+		const lot = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		answerFocusVisible(lot, () => {
 			throw new SyntaxError("':focus-visible' is not a valid selector");
 		});

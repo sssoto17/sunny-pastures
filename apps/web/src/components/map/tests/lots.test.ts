@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { clientSim as sim } from "@/client/sim";
 import { readSpriteScale } from "@/client/sprites";
+import { createHeldStore } from "@/client/store/tests/held";
 
-import { findFootprintBox, findStartingFrame, lots } from "../lots";
+import { findFootprintBox, findOutlinePath, findStartingFrame, lots, selectLotLook } from "../lots";
 import { zoomRange } from "../view";
+import { findLot } from "./press";
 
 /** Every tile a lot covers, as "col,row". */
 function listTiles(lot: (typeof lots)[number]): string[] {
@@ -12,13 +15,6 @@ function listTiles(lot: (typeof lots)[number]): string[] {
 		const row = lot.row + Math.floor(i / lot.footprint);
 		return `${String(col)},${String(row)}`;
 	});
-}
-
-function findLot(label: string): (typeof lots)[number] {
-	const lot = lots.find((each) => each.label === label);
-	if (lot === undefined) throw new Error(`There is no lot called ${label}.`);
-
-	return lot;
 }
 
 describe("lots", () => {
@@ -99,5 +95,40 @@ describe("findStartingFrame", () => {
 
 		expect(frame.x + frame.width / 2).toBe((left + right) / 2);
 		expect(frame.y + frame.height / 2).toBe((top + bottom) / 2);
+	});
+});
+
+describe("findOutlinePath", () => {
+	it("rounds each corner of the diamond, cut a fifth along both of its edges (#1240's Resolution)", () => {
+		// The footprint-1 diamond, 1 px inside its 128 × 74 box: top (64, 1), right (127, 37),
+		// bottom (64, 73), left (1, 37).
+		expect(findOutlinePath(128, 74)).toBe(
+			[
+				"M51.4 8.2 Q64 1 76.6 8.2",
+				"L114.4 29.8 Q127 37 114.4 44.2",
+				"L76.6 65.8 Q64 73 51.4 65.8",
+				"L13.6 44.2 Q1 37 13.6 29.8 Z",
+			].join(" "),
+		);
+	});
+});
+
+describe("selectLotLook", () => {
+	const farm = { ...sim.newFarm("farm-look"), pens: [], facilities: [] };
+	const store = createHeldStore(farm).getState();
+
+	it("gives a lot whose Level is reached its price, and no Level (#1288)", () => {
+		const look = selectLotLook(findLot("Feed mill"), 2)(store);
+
+		expect(look).toMatchObject({ isForSale: true, sprite: null, opensAt: null });
+		expect(look.price).toBeGreaterThan(0);
+		expect(look.name).toBe(`Feed mill, for sale: ${String(look.price)} coins`);
+	});
+
+	it("gives a locked lot the Level that opens it, and no price (#1288)", () => {
+		const look = selectLotLook(findLot("Bakery"), 2)(store);
+
+		expect(look).toMatchObject({ isForSale: true, price: null, opensAt: 3 });
+		expect(look.name).toBe("Bakery, for sale, opens at Level 3");
 	});
 });
