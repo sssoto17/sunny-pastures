@@ -482,10 +482,6 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| E38 | test-deleted, assertion-removed | apps/web/src/components/orderBoard/ | #1217: the board's master and detail (the tile grid, the detail panel and its shortfall sentence) give way to slips (#1147), so the board's tests of the tile grid and the panel give way to the slips' tests. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E40 | test-deleted | apps/web/src/components/orderBoard/ | #1217: the board's detail panel and its shortfall sentence are gone with master and detail (#1147), so `detail.tsx`, `goods.ts` (`findShortfall`) and their tests go; the slips' tests cover the board, and `goods.test.ts`'s tests of `formatTimeLeft`, `nameGood` and `listNeeds` move to `words.test.ts` and `store.test.ts`. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E39 | assertion-removed | apps/web/src/components/ui/tests/ui.test.tsx | #1217: the PickTile atom is removed with the board's tile grid (#1147), its one user, and its tests with it. Remove this row once the PR has merged | Soto | 2026-12-20 |
-| E41 | test-deleted | apps/web/src/components/orderBoard/tests/tile.test.tsx | #1217: the board's tile grid gives way to slips (#1147), so `tile.tsx` and its tests go; the slips' tests cover the board. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 
