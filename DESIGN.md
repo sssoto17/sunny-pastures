@@ -619,11 +619,11 @@ tap does ("Collect 3 bread from the bakery").
 
 A sign on the map that something waits there (#1275, decided in #1231): the GoodsToken's linen pill,
 raised, 44 × 44 px at least at every map zoom, holding a handbell at a good's picture size (28 px).
-The handbell is a 24 px-grid icon in lucide's style (2 px round strokes in ink), its bell filled
-with `scene-gold`, tilted 20° left at rest. It grows back from its middle, which marks its place.
-Every 4 s, the first 1 s after it shows, the bell alone rings (`feed-ring`, the pen feed's own ring
-from #1056): it lifts 0.11 of its height and swings from its knob for 880 ms, for every player. It
-pops away as the GoodsToken does. Its name says what a tap opens and why.
+The handbell is the `bell` sprite, the Farm Animals HD pack's picture (#1353), tilted 20° left at
+rest; its placeholder is a gold bell in ink outline. It grows back from its middle, which marks its
+place. Every 4 s, the first 1 s after it shows, the bell alone rings (`feed-ring`, the pen feed's
+own ring from #1056): it lifts 0.11 of its height and swings from its top for 880 ms, for every
+player. It pops away as the GoodsToken does. Its name says what a tap opens and why.
 
 ### MapAnimal
 
