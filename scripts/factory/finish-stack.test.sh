@@ -292,5 +292,17 @@ run conflict 401 "$B-p2"
 refused 'conflict, not on the top part'
 check 'conflict, not on the top part: nothing pushed' kept
 
+# --- revise on a stack that also conflicts: one run does both (D12) ---------------------------------
+reset_open
+main_takes b.txt
+rebase_onto_main b.txt
+fix_p2 'revise 401'
+steps "$B-p1" "$B-p2" "$B"
+run revise 401 "$B" "$work/note.md"
+check 'revise and conflict: ends ready on the top part' test "$last" == "FACTORY ready: $B"
+check 'revise and conflict: every part is pushed' test "$(remote "$B-p1") $(remote "$B-p2") $(remote "$B")" == \
+  "$(g rev-parse "$B-p1" "$B-p2" "$B" | paste -sd' ')"
+check 'revise and conflict: the stack is on main' git -C "$work/remote.git" merge-base --is-ancestor main "$B-p1"
+
 printf '%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 ((fail == 0))

@@ -1469,6 +1469,20 @@ esac
 		}
 	});
 
+	it("carries on without the conflicts when main can't be fetched, and says so", () => {
+		const stack = { number: 40, open: true, base: { ref: "main" } };
+		const parts = [{ number: 41, state: "open", head: { sha: HEAD } }];
+		const g = gather({
+			FACTORY_ENABLED: "true",
+			GITHUB_SERVER_URL: "file:///nowhere",
+			FAKE_STACKS: JSON.stringify([{ ...stack, pull_requests: parts }]),
+		});
+		expect(g.code).toBe(0);
+		expect(g.log).toMatch(/^::warning title=sweep::the stacks weren't checked/m);
+		expect(read("conflicts.json")).toEqual([]);
+		expect(read("items.json")).toEqual([]);
+	});
+
 	// gh --paginate applies --jq to each page: the pages' commits are written as one list (#781).
 	it("writes every page of a PR's commits, and marks one with none as neither", () => {
 		const g = gather({

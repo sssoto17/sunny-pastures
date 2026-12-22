@@ -24,12 +24,13 @@
 #   each with its PR's number;
 # - conflicts.json: the open stacks on main that conflict with it, with the part and the files
 #   (stack-conflicts.mjs `find`; ADR-0012, section 9), whoever opened them: `mergeable` compares a
-#   part with the one below, so it misses a conflict above the lowest part;
+#   part with the one below, so it misses a conflict above the lowest part. The one read that may
+#   fail: without it the list is empty, so no stack gets a conflict run or a comment this sweep;
 # - items.json: the board's issue items with Priority, Week and Size (D9, #710), in the order the
 #   REST Projects API lists them, through scripts/lib/project-rest.sh with BOARD_PROJECT_TOKEN in
 #   PROJECT_GH_TOKEN, used on the Project's calls only. Status, Mode and Track aren't read (#619).
 # The kill switch comes first: with FACTORY_ENABLED anything but `true` it reads nothing. A failed
-# read fails the step: the sweep never decides on part of the data. REST only; no token is printed.
+# read fails the step (but conflicts.json, above): the sweep never decides on part of the data. REST only; no token is printed.
 #
 # Env: FACTORY_ENABLED, GH_TOKEN, PROJECT_GH_TOKEN, GITHUB_REPOSITORY, SWEEP_DIR,
 # SWEEP_MERGEABLE_WAIT (seconds between reads of a null mergeable, default 3; the tests set 0).
@@ -127,7 +128,10 @@ gh api --paginate "$r/stacks?per_page=100" --jq '.[] | select(.open and .base.re
   | {stack: .number, parts: [.pull_requests[] | select(.state == "open") | {number, sha: .head.sha}]}
   | select(.parts != [])' >"$dir/stacks.ndjson"
 jq -s . "$dir/stacks.ndjson" |
-  node "$here/stack-conflicts.mjs" find "${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY" >"$dir/conflicts.json"
+  node "$here/stack-conflicts.mjs" find "${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY" >"$dir/conflicts.json" || {
+  echo "::warning title=sweep::the stacks weren't checked for conflicts with main (the reason is above): the next sweep checks them"
+  echo '[]' >"$dir/conflicts.json"
+}
 rm "$dir/stacks.ndjson"
 gh api --paginate "$r/git/matching-refs/heads/" --jq '.[] | {ref}' | jq -s . >"$dir/refs.json"
 gh api "$r/pulls?state=closed&sort=updated&direction=desc&per_page=100" --jq '[.[]
