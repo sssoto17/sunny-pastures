@@ -409,7 +409,7 @@ describe("findPenStage", () => {
 		const stage = lot === undefined ? null : findPenStage(lot);
 		if (lot === undefined || stage === null) throw new Error(`There is no ${sprite} stage.`);
 
-		return { lot, stage, herd: [...stage.animals, ...stage.extras] };
+		return { lot, stage, herd: stage.animals };
 	};
 	/** A grid point's `col + row` from its y in the content: `findPoint` puts it (sum + 1) half tiles down. */
 	const readSum = (y: number) => y / (tileSize.height / 2) - 1;
@@ -424,33 +424,29 @@ describe("findPenStage", () => {
 			}));
 		});
 
-	it("stands the chickens, the rooster and chicks, and the bubble inside the chicken pen (#1320)", () => {
+	it("stands 5 white chickens, and nothing else, and the bubble inside the chicken pen (#1320)", () => {
 		const { stage } = stageOf("chickenPen");
 		expect(stage.animals.map((each) => each.kind)).toEqual(Array(5).fill("chicken"));
-		expect(stage.extras.map((each) => each.kind)).toEqual(["rooster", "chick", "chick"]);
-		// The first chicken's tile, (5.17, 6.48), from the box at (-64, 370): 128 × 74 px per tile.
-		expect(stage.animals[0]?.route.legs[0]?.x).toBeCloseTo(44.16);
-		expect(stage.animals[0]?.route.legs[0]?.y).toBeCloseTo(98.05);
+		// The first patch's middle, (5.595, 6.355), from the box at (-64, 370): 128 × 74 px per tile.
+		expect(stage.animals[0]?.route.legs[0]?.x).toBeCloseTo(79.36);
+		expect(stage.animals[0]?.route.legs[0]?.y).toBeCloseTo(109.15);
 		// The trough at (5.15625, 6.46875), lifted 0.7 of its 79.5 px height.
 		expect(stage.trough.x).toBeCloseTo(44);
 		expect(stage.trough.y).toBeCloseTo(97.125 - 55.67, 1);
 	});
 
-	it("stands up to 3 cows in the cow pen, with no extras", () => {
+	it("stands up to 3 cows in the cow pen", () => {
 		const { stage } = stageOf("cowPen");
 		expect(stage.animals.map((each) => each.kind)).toEqual(["cow", "cow", "cow"]);
-		expect(stage.extras).toEqual([]);
+		// The first patch's middle, (7.1525, -0.5475), from the box at (512, 185).
+		expect(stage.animals[0]?.route.legs[0]?.x).toBeCloseTo((7.1525 + 0.5475) * 64 + 64 - 512);
+		expect(stage.animals[0]?.route.legs[0]?.y).toBeCloseTo((7.1525 - 0.5475) * 37 + 37 - 185);
 	});
 
 	it("draws each kind at its scale on the 128 px cell: a cow far bigger than a chicken", () => {
-		const [chicken, , , , , rooster, chick] = stageOf("chickenPen").herd;
+		const [chicken] = stageOf("chickenPen").herd;
 		const [cow] = stageOf("cowPen").herd;
-		expect([chicken?.size, rooster?.size, chick?.size, cow?.size]).toEqual([
-			128 * 0.3,
-			128 * 0.34,
-			128 * 0.18,
-			128 * 0.7,
-		]);
+		expect([chicken?.size, cow?.size]).toEqual([128 * 0.3, 128 * 0.6]);
 	});
 
 	it("keeps every animal inside its pen's diamond as it walks, each from its own spot and offset", () => {
@@ -534,16 +530,34 @@ describe("findPenStage", () => {
 		}
 	});
 
-	it("starts the chickens and the cows spread out, where the closest stood 23 and 41 px apart (#1364)", () => {
-		const findClosest = (pen: string) => {
-			const spots = stageOf(pen).stage.animals.flatMap((each) => each.route.legs.slice(0, 1));
-			const gaps = spots.flatMap((a, i) =>
-				spots.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)),
-			);
-			return Math.min(...gaps);
-		};
-		expect(findClosest("chickenPen")).toBeGreaterThan(35);
-		expect(findClosest("cowPen")).toBeGreaterThan(50);
+	it("never lets two animals cover each other, wherever each is on its walk", () => {
+		// The drawn animal's width and height as shares of its cell, measured on the art: narrower than
+		// the cell. Two are clear of each other when a body fits between their feet, across or down.
+		const bodies = { chickenPen: [0.55, 0.69], cowPen: [0.73, 0.71] } as const;
+		for (const pen of pens) {
+			const { herd } = stageOf(pen);
+			const [width, height] = bodies[pen];
+			const walks = herd.map((each) => ({ size: each.size, points: readWalk(each) }));
+			for (const [i, { size, points }] of walks.entries()) {
+				for (const other of walks.slice(i + 1).flatMap((each) => each.points)) {
+					const isClear = points.every(
+						({ x, y }) =>
+							Math.abs(x - other.x) >= size * width || Math.abs(y - other.y) >= size * height,
+					);
+					expect(isClear, pen).toBe(true);
+				}
+			}
+		}
+	});
+
+	it("stands a pen's first two animals farthest apart, so a new pen is never crowded", () => {
+		for (const [pen, gap] of [
+			["chickenPen", 85],
+			["cowPen", 120],
+		] as const) {
+			const [a, b] = stageOf(pen).herd.map((each) => each.route.legs[0]);
+			expect(Math.abs((a?.x ?? 0) - (b?.x ?? 0))).toBeGreaterThan(gap);
+		}
 	});
 
 	it("draws the rock in the chicken pen's corner under the herd, so it hides none (#1364)", () => {
@@ -551,7 +565,7 @@ describe("findPenStage", () => {
 		expect(rock.depth).toBeLessThan(lotDepth(stageOf("chickenPen").lot));
 	});
 
-	it("gives no two animals the same route, and walks a chick quicker than a cow", () => {
+	it("gives no two animals the same route, and walks a cow quicker than a chicken", () => {
 		const herd = pens.flatMap((pen) => stageOf(pen).herd);
 		expect(new Set(herd.map((each) => each.route.duration)).size).toBe(herd.length);
 		const speedOf = (kind: string) => {
@@ -560,7 +574,7 @@ describe("findPenStage", () => {
 
 			return Math.hypot(to.x - from.x, to.y - from.y) / (to.at - from.at);
 		};
-		expect(speedOf("chick")).toBeGreaterThan(speedOf("cow"));
+		expect(speedOf("cow")).toBeGreaterThan(speedOf("chicken"));
 	});
 
 	it("gives every other lot none", () => {

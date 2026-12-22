@@ -25,8 +25,6 @@ export interface WalkerProps extends ComponentProps<"div"> {
 	readonly walk: Walk;
 	/** Its box's width and height, in px. */
 	readonly size: number;
-	/** Decoration: a press falls through it. @default false */
-	readonly isInert?: boolean;
 }
 
 /**
@@ -36,7 +34,7 @@ export interface WalkerProps extends ComponentProps<"div"> {
  * written from it (ADR-0010, section 6c). The sheet and the facing are inherited custom properties
  * on the walk's own timeline, so a picture that remounts still matches the walk.
  */
-export function Walker({ walk, size, isInert = false, children, ...rest }: WalkerProps) {
+export function Walker({ walk, size, children, ...rest }: WalkerProps) {
 	const name = `walk-${useId()}`;
 	const keyframes = useMemo(() => writeKeyframes(name, walk), [name, walk]);
 	const [start] = walk.legs;
@@ -51,7 +49,7 @@ export function Walker({ walk, size, isInert = false, children, ...rest }: Walke
 				{...rest}
 				className="absolute"
 				style={{
-					pointerEvents: isInert ? "none" : "auto",
+					pointerEvents: "auto",
 					left: start.x - size / 2,
 					top: start.y - size,
 					width: size,

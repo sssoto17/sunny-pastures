@@ -642,10 +642,10 @@ opens and why.
 ### MapAnimal
 
 An animal standing in its pen on the map (#1263, decided in #1056): its picture, a SheetSprite on
-its ground shadow (#1320), with a hit area at least 44 px wide. A hungry one is pale (45%
-saturation) and thinks of its feed in a ThoughtBubble over its head; colour is never the only sign.
-As its feed lands it squashes and stretches about its feet (320 ms), for every player (The Still
-Stall Rule). Its name says what a press does.
+its ground shadow (#1320), with a hit area at least 44 px wide. A hungry one thinks of its feed in a
+ThoughtBubble over its head and keeps its full colours: paler, it looked like art that didn't fit
+the map (admin, 22 Dec 2026). As its feed lands it squashes and stretches about its feet (320 ms),
+for every player (The Still Stall Rule). Its name says what a press does.
 
 ### SheetSprite
 
@@ -838,20 +838,21 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   board, as the stall does, and the bell pops away when the last ready order goes (#1275). "Barn
   full!" rises to the right of the building, or to the left where the right has no room.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
-  in it as MapAnimals; each hungry one is pale and thinks of its feed, and the feed bubble (a
-  ThoughtBubble) waits over the trough with the barn's count. A tap on the bubble or a hungry animal
-  feeds one, which the feed flies to; a drag from either across the animals feeds each one it
-  passes, and holding it over the pen feeds one at once and then one every 450 ms until every animal
-  has eaten or the sim refuses. Running out mid-drag says the sim's reason once, rising at the
-  pointer. Short of feed, the bubble and the thoughts show only the feed, faded, and a tap on either
-  opens the pen's panel; nothing on the map shows the feed mill (#1371). The pen's badge is its
-  product on the way in a RingBadge, and a desktop hover grows the head of a HoverCard out of it,
-  with no queue: the animals are the queue. A press on the pen, its parts, its badge or a fed animal
-  opens its panel beside it, as a facility's: the pen in small and its product line, "Where chicken
-  feed comes from" as a Chain, the hint line and the upgrades; short of feed, "No chicken feed
-  left." and the one red, "Make chicken feed", which opens the mill's panel as its Chain stop does,
-  while the map glides the mill and its panel into view (400 ms, `ease-in-out`, none under reduced
-  motion). On a phone the pen's own panel glides the pen to the top middle, over the sheet.
+  in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
+  feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on
+  the bubble or a hungry animal feeds one, which the feed flies to; a drag from either across the
+  animals feeds each one it passes, and holding it over the pen feeds one at once and then one every
+  450 ms until every animal has eaten or the sim refuses. Running out mid-drag says the sim's reason
+  once, rising at the pointer. Short of feed, the bubble and the thoughts show only the feed, faded,
+  and a tap on either opens the pen's panel; nothing on the map shows the feed mill (#1371). The
+  pen's badge is its product on the way in a RingBadge, and a desktop hover grows the head of a
+  HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its parts, its
+  badge or a fed animal opens its panel beside it, as a facility's: the pen in small and its product
+  line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of feed,
+  "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel as its
+  Chain stop does, while the map glides the mill and its panel into view (400 ms, `ease-in-out`,
+  none under reduced motion). On a phone the pen's own panel glides the pen to the top middle, over
+  the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

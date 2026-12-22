@@ -12,8 +12,8 @@ const walk = {
 	],
 } as const;
 
-function renderWalker(isInert = false) {
-	const { container } = render(<Walker walk={walk} size={20} isInert={isInert} data-spot={1} />);
+function renderWalker() {
+	const { container } = render(<Walker walk={walk} size={20} data-spot={1} />);
 	const box = container.querySelector("div");
 	const css = container.querySelector("style")?.textContent ?? "";
 	/** One rule's stops, as `[percent, style]`. */
@@ -30,6 +30,7 @@ describe("Walker (#1321)", () => {
 
 		// Its feet, the box's bottom centre, stand on (50, 40).
 		expect([box?.style.left, box?.style.top, box?.style.zIndex]).toEqual(["40px", "20px", "40"]);
+		expect([box?.style.width, box?.style.height]).toEqual(["20px", "20px"]);
 		expect(readStops("move")).toEqual([
 			[0, "translate:0.00px 0.00px"],
 			[25, "translate:0.00px 0.00px"],
@@ -74,10 +75,9 @@ describe("Walker (#1321)", () => {
 		expect(renderWalker().css).not.toBe(css);
 	});
 
-	it("takes presses unless it is decoration, and keeps its owner's attributes", () => {
-		expect(renderWalker().box?.style.pointerEvents).toBe("auto");
-		const { box } = renderWalker(true);
-		expect(box?.style.pointerEvents).toBe("none");
+	it("takes presses, though the pen's own box takes none, and keeps its owner's attributes", () => {
+		const { box } = renderWalker();
+		expect(box?.style.pointerEvents).toBe("auto");
 		expect(box?.dataset["spot"]).toBe("1");
 	});
 });

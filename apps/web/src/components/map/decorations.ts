@@ -432,8 +432,8 @@ export interface LotPoint {
 	readonly y: number;
 }
 
-/** An animal the pens show (#1238): its sheets are `animals/<pen's folder>/<kind>-….webp`. */
-export type AnimalKind = "chicken" | "chick" | "rooster" | "cow";
+/** An animal the pens show (#1238): its sheets are `animals/<kind>/<kind>-….webp`. */
+export type AnimalKind = "chicken" | "cow";
 
 /** One animal on a pen's stage. */
 export interface StagedAnimal {
@@ -442,7 +442,7 @@ export interface StagedAnimal {
 	readonly size: number;
 	/** How far into its sheets' loop it starts, as a share of it, so a herd never moves in step. */
 	readonly offset: number;
-	/** Its loop of rests and walks, from this spot and back, in the lot's own box (#1321). */
+	/** Its loop of rests and walks, from its spot and back, in the lot's own box (#1321). */
 	readonly route: Walk;
 }
 
@@ -450,8 +450,6 @@ export interface StagedAnimal {
 export interface PenStage {
 	/** The spots of the pen's own animals, by slot; their number is the most the pen shows. */
 	readonly animals: readonly StagedAnimal[];
-	/** The animals it shows beside its own whenever it is bought, which take no press (#1238). */
-	readonly extras: readonly StagedAnimal[];
 	/** The feed bubble's tail: over the trough, 0.3 of the trough's height down from its top. */
 	readonly trough: LotPoint;
 }
@@ -459,70 +457,77 @@ export interface PenStage {
 /**
  * Each kind's drawn cell, as a factor on the 128 px cell of the 21 Dec export (#1320's proposal for
  * the admin to tune). The pack draws every animal on one canvas, so a cow's factor is far larger
- * than a chicken's; `SheetSprite` fits any cell size to it, so a re-export needs no change here.
+ * than a chicken's; `SheetSprite` fits any cell size to it, so a re-export needs no change here. A
+ * cow at 0.6 is about 56 px wide: the largest at which three stand side by side in their pen.
  */
 const animalScales = {
 	chicken: 0.3,
-	chick: 0.18,
-	rooster: 0.34,
-	cow: 0.7,
+	cow: 0.6,
 } as const satisfies Record<AnimalKind, number>;
 
 /**
  * Each kind's stride: the px it walks while its walk sheet plays once (#1321's proposal for the admin
  * to tune). By the sheet's loop, so the feet keep to the ground when `sheetLoopTime` is tuned. At
- * its 1.5 s a chicken walks 8 px a second, a chick, small and quick, 11 and a cow 10.
+ * its 1.5 s a chicken walks 8 px a second and a cow 8.7.
  */
 const strides = {
 	chicken: 12,
-	chick: 16.5,
-	rooster: 13,
-	cow: 15,
+	cow: 13,
 } as const satisfies Record<AnimalKind, number>;
 
 /** The export's cell side, in px (#1238, "The export"). */
 const exportCell = 128;
 
 /**
- * Each pen's spots, where its animals' routes start, as `col,row` grid points, and the bubble's
- * place. The spots are #1320's, spread out along `col - row` in #1364, for the admin to tune: the
- * herd draws at its pen lot's depth, over the pen's props of lower depth and under those of the same
- * depth or more, so each spot's `col + row` lies between the sums of the props it stands in front
- * of and those it stands behind: 10.875 to 12.3125 in the chicken pen (the grain bin to the
- * haystack), 6 to 7.25 in the cow pen (the trough and the front fence to the manure pile). In the
- * chicken pen a spot whose animal overlaps the trough stays in front of it, from 11.625; the ones
- * further back stand clear to its right. The bubble's lift is 0.7 of the trough part's drawn
- * height (`proto.js`, `.cue` over `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and
- * × 0.9 in the cow pen.
- * The areas are where the animals' feet may walk (#1321), each inside the pen, clear of its parts
- * and within the same depths, so an animal keeps its order with them all along its route. An animal
- * keeps to the first area that holds its spot: no one convex area holds the chicken pen's, which
- * stand on both sides of the trough's corner, so it has its back yard and the strip in front.
+ * Each pen's patches, one per animal in slot order, and the bubble's place. A patch is where one
+ * animal's feet may walk, as `col,row` corners, and its route starts in its middle. No two of a pen's
+ * patches come near enough for their animals to cover each other, whatever each one's route does, and
+ * the first slots' patches are far apart, so a pen with two animals spreads them.
+ * Each patch is clear of the pen's parts and keeps its animal's order with the props: the herd draws
+ * at its pen lot's depth, over the props of lower depth and under those of the same depth or more, so
+ * a patch's `col + row` lies between the sums of the props it stands in front of and those it stands
+ * behind: 10.875 to 12.3125 in the chicken pen (the grain bin to the haystack), 6 to 7.25 in the cow
+ * pen (the trough to the manure pile). A chicken that overlaps the trough stays in front of it, from
+ * 11.625; the back row stands clear to its right.
+ * The bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue` over
+ * `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and × 0.9 in the cow pen.
  */
 const penStages = {
 	chickenPen: {
-		animals: readSpots("chicken", "5.17,6.48 6.07,5.63 5.51,5.41 5.48,6.2 5.85,6.01"),
-		extras: [...readSpots("rooster", "5.82,5.1"), ...readSpots("chick", "5.78,5.36 6.12,5.96")],
-		areas: [
-			readTiles("5.475,5.425 5.95,4.95 6.225,4.925 6.4,5.65 6.15,6.1"),
-			readTiles("5.147,6.487 6.27,5.37 6.375,5.675 6.225,6.025 5.65,6.4"),
+		kind: "chicken",
+		patches: [
+			// In front, by the trough.
+			readTiles("5.44,6.36 5.6,6.2 5.75,6.35 5.59,6.51"),
+			// Back right, by the grain bin.
+			readTiles("5.76,5.14 5.925,4.975 6.015,5.065 5.85,5.23"),
+			// In front, in the middle.
+			readTiles("5.8,6 5.95,5.85 6.05,5.95 5.9,6.1"),
+			// Back, in the middle.
+			readTiles("5.45,5.45 5.575,5.325 5.665,5.415 5.54,5.54"),
+			// In front, by the haystack.
+			readTiles("6.15,5.65 6.3,5.5 6.45,5.65 6.3,5.8"),
 		],
 		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
 	},
 	cowPen: {
-		animals: readSpots("cow", "8.11,-1.71 7.46,-0.86 8.13,-0.93"),
-		extras: [],
-		areas: [readTiles("7.175,-1.075 8.2,-2.1 8.35,-1.85 8.36,-1.14 7.91,-0.69 7.46,-0.76")],
+		kind: "cow",
+		patches: [
+			// Left, in front of the trough.
+			readTiles("7.04,-0.52 7.17,-0.65 7.31,-0.51 7.09,-0.51"),
+			// Right, by the manure pile.
+			readTiles("7.965,-1.815 8.085,-1.935 8.285,-1.735 8.165,-1.615"),
+			// The middle, behind the stone wall.
+			readTiles("7.675,-1.025 7.775,-1.125 7.975,-0.925 7.875,-0.825"),
+		],
 		trough: { col: 7, row: -1, lift: 0.7 * (482 / 6) * 0.9 },
 	},
 } as const satisfies Record<"chickenPen" | "cowPen", PenLayout>;
 
 /** A pen's stage as the table lists it: grid points, and the bubble's lift over the trough in px. */
 interface PenLayout {
-	readonly animals: readonly Spot[];
-	readonly extras: readonly Spot[];
-	/** The walkable areas' corners, clockwise on screen: `findRoute`'s areas. */
-	readonly areas: readonly (readonly Tile[])[];
+	readonly kind: AnimalKind;
+	/** Each animal's convex patch: its corners, clockwise on screen, `findRoute`'s area. */
+	readonly patches: readonly (readonly Tile[])[];
 	readonly trough: Tile & { readonly lift: number };
 }
 
@@ -530,41 +535,37 @@ interface PenLayout {
 export function findPenStage(lot: Lot): PenStage | null {
 	if (lot.sprite !== "chickenPen" && lot.sprite !== "cowPen") return null;
 
-	const { animals, extras, areas, trough } = penStages[lot.sprite];
+	const { kind, patches, trough } = penStages[lot.sprite];
 	const box = findFootprintBox(lot);
-	const local = (col: number, row: number): LotPoint => {
+	const local = ({ col, row }: Tile): LotPoint => {
 		const { x, y } = findPoint(col, row);
 		return { x: x - box.x, y: y - box.y };
 	};
-	const walkable = areas.map((area) => area.map(({ col, row }) => local(col, row)));
-	// One count over both lists, so no two of a pen's animals start alike or walk the same route.
-	const stand = (spot: Spot, index: number): StagedAnimal => ({
-		kind: spot.kind,
-		size: exportCell * animalScales[spot.kind],
-		// 0.37 of the loop, about 2 of its 6 cells, keeps neighbours out of step with no randomness.
-		offset: (index * 0.37) % 1,
-		route: findRoute({
-			seed: lot.index * 100 + index,
-			start: local(spot.col, spot.row),
-			areas: walkable,
-			stride: strides[spot.kind],
-			loopTime: sheetLoopTime,
-		}),
-	});
-	const { x, y } = local(trough.col, trough.row);
+	const { x, y } = local(trough);
 	return {
-		animals: animals.map(stand),
-		extras: extras.map((spot, i) => stand(spot, animals.length + i)),
+		animals: patches.map((patch, slot) => {
+			const area = patch.map(local);
+			return {
+				kind,
+				size: exportCell * animalScales[kind],
+				// 0.37 of the loop, about 2 of its 6 cells, keeps neighbours out of step with no randomness.
+				offset: (slot * 0.37) % 1,
+				route: findRoute({
+					seed: lot.index * 100 + slot,
+					start: findMiddle(area),
+					area,
+					stride: strides[kind],
+					loopTime: sheetLoopTime,
+				}),
+			};
+		}),
 		trough: { x, y: y - trough.lift },
 	};
 }
 
-/** A spot on a pen's stage: a grid point and the kind that starts there. */
-interface Spot extends Tile {
-	readonly kind: AnimalKind;
-}
-
-/** `kind`'s spots as a stage lists them: `readTiles`' pairs. */
-function readSpots(kind: AnimalKind, list: string): Spot[] {
-	return readTiles(list).map((tile) => ({ ...tile, kind }));
+/** The mean of `corners`: inside any convex area. */
+function findMiddle(corners: readonly LotPoint[]): LotPoint {
+	const mean = (axis: "x" | "y") =>
+		corners.reduce((sum, corner) => sum + corner[axis], 0) / corners.length;
+	return { x: mean("x"), y: mean("y") };
 }

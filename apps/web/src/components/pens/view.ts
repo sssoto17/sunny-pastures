@@ -48,7 +48,7 @@ export function findFeedCue(farm: FarmState, index: number): FeedCue {
 export interface AnimalLook {
 	/** Its slot in the pen (MUST-10.6). */
 	readonly slot: number;
-	/** Hungry: pale, with its thought; a tap feeds it, or opens the panel when short. */
+	/** Hungry: with its thought; a tap feeds it, or opens the panel when short. */
 	readonly isHungry: boolean;
 	/** When a fed animal's product is ready; null while it is hungry. */
 	readonly readyAt: number | null;
@@ -122,11 +122,11 @@ export function findAnimalSprite(index: number): SpriteId {
 }
 
 /**
- * The art's sheets of an animal of `kind` (#1238, "The export"): one folder per pen under
- * `animals/`, the cow pen's `cow/` and the chicken pen's `chicken/`, for its rooster and chicks too.
+ * The art's sheets of an animal of `kind` (#1238, "The export"), in its own folder under
+ * `animals/`.
  */
 export function findAnimalSheets(kind: string): Record<"idle" | "eat" | "walk", string> {
-	const base = `animals/${kind === "cow" ? "cow" : "chicken"}/${kind}`;
+	const base = `animals/${kind}/${kind}`;
 	return {
 		idle: `${base}-idle-side.webp`,
 		eat: `${base}-eat.webp`,

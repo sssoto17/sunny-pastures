@@ -49,8 +49,6 @@ interface HerdSpot {
 export interface HerdStage {
 	/** One spot per animal it shows, at most: an animal past them isn't drawn (#1320). */
 	readonly animals: readonly HerdSpot[];
-	/** The animals it shows beside the pen's own, which take no press (#1320). */
-	readonly extras: readonly HerdSpot[];
 	readonly trough: StagePoint;
 }
 
@@ -68,8 +66,8 @@ export interface HerdProps {
 
 /**
  * The pen's animals on the map and the feed bubble over its trough (#1263, decided in #1056). A
- * hungry animal is pale and thinks of its feed; a tap on it or on the bubble feeds one through
- * `useFeeding`, and the feed flies to the animal, which squashes and colours as it lands. Short of
+ * hungry animal thinks of its feed; a tap on it or on the bubble feeds one through
+ * `useFeeding`, and the feed flies to the animal, which squashes as it lands. Short of
  * feed, their feed fades and a tap opens the pen's panel, which says where it comes from (#1371;
  * nothing on the map shows the feed mill). Pattern: a container over the store; the
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage. Each animal plays
@@ -139,12 +137,6 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 						}}
 						onDragStart={dragFrom}
 					/>
-				))}
-				{stage.extras.map((spot, i) => (
-					// By its place in the list, so a bought animal remounts none of them.
-					<Walker key={`extra/${String(i)}`} walk={spot.route} size={spot.size} isInert>
-						<AnimalPicture spot={spot} />
-					</Walker>
 				))}
 			</div>
 			<FeedBubble
@@ -288,8 +280,8 @@ function Thought({ index, slot, isShort }: ThoughtProps) {
 
 interface AnimalPictureProps {
 	readonly spot: HerdSpot;
-	/** The sprite drawn while the art is unset or its sheets fail; none draws nothing. */
-	readonly fallback?: SpriteId;
+	/** The sprite drawn while the art is unset or its sheets fail. */
+	readonly fallback: SpriteId;
 }
 
 /** An animal's sheets from the art (#1320), or its sprite without them. */
@@ -298,7 +290,7 @@ function AnimalPicture({ spot, fallback }: AnimalPictureProps) {
 	const files = findAnimalSheets(spot.kind);
 	const [idle, eat, walk] = [files.idle, files.eat, files.walk].map(findArtUrl);
 	if (!idle || !eat || !walk || hasFailed) {
-		return fallback === undefined ? null : <Sprite id={fallback} alt="" />;
+		return <Sprite id={fallback} alt="" />;
 	}
 
 	return (
