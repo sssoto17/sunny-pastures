@@ -5,8 +5,8 @@ import { SheetSprite, Walker } from "../index";
 
 const sheets = { idle: "idle.webp", eat: "eat.webp", walk: "walk.webp" };
 
-function renderSheet() {
-	const { container } = render(<SheetSprite sheets={sheets} offset={0.25} />);
+function renderSheet(offset = 0.25) {
+	const { container } = render(<SheetSprite sheets={sheets} offset={offset} />);
 	const root = container.firstElementChild as HTMLElement;
 	const [shadow, cell] = [...root.children] as HTMLElement[];
 	return { root, shadow, cell, images: [...root.querySelectorAll("img")] };
@@ -57,6 +57,12 @@ describe("SheetSprite", () => {
 		const delays = renderSheet().images.map((each) => each.style.animationDelay);
 
 		expect(delays).toEqual(["-375ms", "-375ms", "-375ms"]);
+		// A share of 0 starts at the loop's top.
+		expect(renderSheet(0).images.map((each) => each.style.animationDelay)).toEqual([
+			"0ms",
+			"0ms",
+			"0ms",
+		]);
 	});
 
 	it("turns its sheets the way its walker faces, not its shadow", () => {
@@ -82,13 +88,17 @@ describe("SheetSprite", () => {
 		for (const name of read) expect(css).toContain(`${String(name)}:`);
 	});
 
-	it("tells its owner when a sheet fails to load", () => {
-		const onError = vi.fn();
-		const { container } = render(<SheetSprite sheets={sheets} offset={0} onError={onError} />);
-		const [, alt] = [...container.querySelectorAll("img")];
-		if (alt === undefined) throw new Error("No second sheet.");
+	it("tells its owner when any one of its sheets fails to load", () => {
+		for (const pose of [0, 1, 2]) {
+			const onError = vi.fn();
+			const { container } = render(<SheetSprite sheets={sheets} offset={0} onError={onError} />);
+			const images = container.querySelectorAll("img");
+			const image = images[pose];
+			if (image === undefined) throw new Error("A sheet is missing.");
 
-		fireEvent.error(alt);
-		expect(onError).toHaveBeenCalledTimes(1);
+			expect(onError).not.toHaveBeenCalled();
+			fireEvent.error(image);
+			expect(onError).toHaveBeenCalledTimes(1);
+		}
 	});
 });
