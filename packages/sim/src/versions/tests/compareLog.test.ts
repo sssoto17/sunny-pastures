@@ -137,12 +137,25 @@ describe("compareLog (MUST-16.3; ADR-0006, section 9)", () => {
 			rows: honest.rows.filter((row) => row.seq !== seq),
 		});
 
-		expect(compare(without(1))).toEqual(["the log doesn't replay past seq 0: seq 2 follows it."]);
-		expect(compare(without(4))).toEqual(["the log doesn't replay past seq 3: seq 5 follows it."]);
+		expect(compare(without(1))).toEqual([
+			"the log doesn't replay past seq 0: seq 2 is where seq 1 belongs.",
+		]);
+		expect(compare(without(4))).toEqual([
+			"the log doesn't replay past seq 3: seq 5 is where seq 4 belongs.",
+			"snapshots of an action the log doesn't have: 1 of 3, the first at seq 4 under rules version 2",
+		]);
 		expect(compare({ ...honest, rows: honest.rows.slice(0, 3) })).toEqual([
 			// The base snapshot belongs to the lost row's version, so it has no writer left either.
 			"snapshots that differ from the log: 1 of 3, the first at seq 3 under rules version 2",
 			"snapshots of an action the log doesn't have: 1 of 3, the first at seq 4 under rules version 2",
+		]);
+	});
+
+	it.each([0, -1, 1.5])("flags a snapshot at seq %s, which a load would start from", (seq) => {
+		const forged = { seq, at: 0, state: { ...stateAt(2), coins: 9 }, rulesVersion: 1 };
+
+		expect(compare({ rows: honest.rows, snapshots: [forged] })).toEqual([
+			`snapshots of an action the log doesn't have: 1 of 1, the first at seq ${String(seq)} under rules version 1`,
 		]);
 	});
 

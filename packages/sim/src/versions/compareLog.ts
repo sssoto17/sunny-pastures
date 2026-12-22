@@ -43,8 +43,9 @@ export function compareLog(
 		const after = farms[snapshot.seq - 1];
 		return after !== undefined && !isSnapshotOf(versions, farmId, snapshot, after);
 	});
-	const lastSeq = rows.at(-1)?.seq ?? 0;
-	const orphans = snapshots.filter(({ seq }) => seq > lastSeq);
+	// By the rows themselves, not a range: `replay` would start a farm from a snapshot at seq 0.
+	const logged = new Set(rows.map(({ seq }) => seq));
+	const orphans = snapshots.filter(({ seq }) => !logged.has(seq));
 	return [
 		...(stop === null ? [] : [stop]),
 		...summarise("answers that differ from the log", answers, rows.length),
@@ -101,7 +102,9 @@ function applyNext(
 	row: AnsweredRow,
 	expected: number,
 ): VersionedFarm {
-	if (row.seq !== expected) throw new Error(`seq ${String(row.seq)} follows it.`);
+	if (row.seq !== expected) {
+		throw new Error(`seq ${String(row.seq)} is where seq ${String(expected)} belongs.`);
+	}
 
 	return versions.applyRow(farm, row);
 }
