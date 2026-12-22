@@ -168,6 +168,26 @@ describe("FacilityPopover", () => {
 		await user.pointer({ keys: "[/TouchA]", target: tile });
 	});
 
+	it("shows no head for a touch held on its panel's scrim, as the press closes the panel (#1359)", async () => {
+		const user = await renderFarm({});
+		await openDialog(user, "Bakery");
+		const scrim = document.querySelector("[data-drag-through]");
+		if (scrim === null) throw new Error("The panel has no scrim.");
+
+		await user.pointer({ keys: "[TouchA>]", target: scrim });
+		// Past the 500 ms hold, on the real timer the hold uses.
+		await new Promise((resolve) => {
+			setTimeout(resolve, 700);
+		});
+		await user.pointer({ keys: "[/TouchA]", target: scrim });
+		act(() => {
+			vi.advanceTimersByTime(500);
+		});
+
+		expect(screen.queryByRole("dialog", { name: "Bakery" })).toBeNull();
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+	});
+
 	it("shows a working building's badge with its ring, and the building breathes (#1144)", async () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 45_000 } as const;
 		await renderFarm({ facilities: [owned(1, [running]), owned(2)] });

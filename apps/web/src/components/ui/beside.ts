@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, useRef, type PointerEvent, type RefObject, type UIEvent } from "react";
 
 interface Size {
 	readonly width: number;
@@ -76,4 +76,30 @@ export function useBeside(
 			cancelAnimationFrame(frame);
 		};
 	}, [card, anchor]);
+}
+
+/**
+ * The scrim of a card beside its lot, which lets a drag through to the page behind it (#1359): a
+ * plain press on it calls `onPress`, and `data-drag-through` tells what is behind that the drag is
+ * its to take. Whoever takes it sends the scrim a `pointercancel`, as to any piece it was pressed
+ * on, so the click that ends a drag closes nothing. Rejected: React Aria's own outside press, which
+ * stops the press before the page hears it and counts a drag as a press.
+ */
+export function useDragThrough(onPress: () => void) {
+	const isPress = useRef(false);
+	return {
+		"data-drag-through": "",
+		shouldCloseOnInteractOutside: () => false,
+		onPointerDown: (event: PointerEvent) => {
+			// A press that began in the card, or a second finger, is none on the scrim.
+			isPress.current = event.isPrimary && event.target === event.currentTarget;
+		},
+		onPointerCancel: () => {
+			isPress.current = false;
+		},
+		onClick: (event: UIEvent) => {
+			if (isPress.current && event.target === event.currentTarget) onPress();
+			isPress.current = false;
+		},
+	};
 }
