@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitForElementToBeRemoved } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, waitForElementToBeRemoved } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FarmState } from "@sunny-pastures/sim";
@@ -40,6 +40,17 @@ function standLot(badge: HTMLElement, at: { readonly right: number; readonly top
 /** The hover card named `label`, or null while none is open. */
 function queryCard(label: string) {
 	return screen.queryByRole("group", { name: label });
+}
+
+/** Moves keyboard focus onto `label`'s button from another element, as Tab does. */
+function tabOnto(label: string) {
+	fireEvent.keyDown(document.body, { key: "Tab" });
+	act(() => {
+		screen.getByRole("group", { name: "Farm map" }).focus();
+		getLotTile(new RegExp(`^${label}`))
+			.closest("button")
+			?.focus();
+	});
 }
 
 describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
@@ -86,6 +97,60 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			expect(Number.parseFloat(float?.top ?? "") + 9).toBeCloseTo(300 - 48 * zoom);
 		});
 
+		it("opens on keyboard focus, and closes on Escape or as the focus leaves", async () => {
+			await renderLoadedFarm(harness, start, working);
+
+			tabOnto(label);
+			expect(queryCard(label)).toBeTruthy();
+			fireEvent.keyDown(document.body, { key: "Escape" });
+			expect(queryCard(label)).toBeNull();
+
+			tabOnto(label);
+			const card = screen.getByRole("group", { name: label });
+			act(() => {
+				screen.getByRole("group", { name: "Farm map" }).focus();
+			});
+			await waitForElementToBeRemoved(card);
+		});
+
+		it("stays closed as a closing panel hands the focus back", async () => {
+			await renderLoadedFarm(harness, start, working);
+			// As BesideCard fades out (#1412): inert, with the focus still on its button.
+			const panel = document.createElement("div");
+			panel.setAttribute("inert", "");
+			const close = panel.appendChild(document.createElement("button"));
+			document.body.append(panel);
+			fireEvent.keyDown(document.body, { key: "Escape" });
+			act(() => {
+				close.focus();
+				getLotTile(name).closest("button")?.focus();
+			});
+			panel.remove();
+
+			expect(document.activeElement).toBe(getLotTile(name).closest("button"));
+			expect(queryCard(label)).toBeNull();
+		});
+
+		it("follows its badge while the keys pan and zoom the map", async () => {
+			await renderLoadedFarm(harness, start, working);
+			const badge = getLotBadge(name);
+			standLot(badge, { right: 500, top: 300 });
+			tabOnto(label);
+			const float = screen.getByRole("group", { name: label }).parentElement?.style;
+			const zoom = Number(float?.getPropertyValue("--map-zoom"));
+
+			standLot(badge, { right: 440, top: 300 });
+			fireEvent.keyDown(getLotTile(name), { key: "ArrowRight" });
+			await waitFor(() => {
+				expect(Number.parseFloat(float?.left ?? "") + 9).toBeCloseTo(440 - 36 * zoom);
+			});
+
+			fireEvent.keyDown(getLotTile(name), { key: "+" });
+			await waitFor(() => {
+				expect(Number(float?.getPropertyValue("--map-zoom"))).toBeGreaterThan(zoom);
+			});
+		});
+
 		it("opens the panel on a press on its disc, which covers the badge", async () => {
 			const user = await renderLoadedFarm(harness, start, working);
 			await user.hover(getLotBadge(name));
@@ -107,13 +172,14 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			expect(queryCard(label)).toBeNull();
 		});
 
-		it("has none while nothing is on its way", async () => {
+		it("has none while nothing is on its way, by mouse or keyboard", async () => {
 			const user = await renderLoadedFarm(harness, start, {
 				pens: [{ trough: 0, animals: [{ status: "idle" }], products: 0 }],
 				facilities: (working.facilities ?? []).map((owned) => owned && { ...owned, jobs: [] }),
 			});
 
 			await user.hover(getLotTile(name));
+			tabOnto(label);
 
 			expect(queryCard(label)).toBeNull();
 		});

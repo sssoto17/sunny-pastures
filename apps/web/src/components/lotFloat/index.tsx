@@ -4,6 +4,7 @@ import {
 	useRef,
 	useState,
 	type CSSProperties,
+	type FocusEvent,
 	type PointerEvent,
 	type ReactNode,
 	type RefObject,
@@ -36,8 +37,9 @@ export interface LotFloatProps {
 
 /**
  * A card over the map by a lot (#1144): on the page's body, so the lots in front of this one, each
- * its own layer (`lotDepth`), never cover it. Pattern: a portal placed from the lot's box when it
- * opens, an effect for the measure (the outside world). Rejected: the card inside the lot, where a
+ * its own layer (`lotDepth`), never cover it. A card on a badge follows it as the camera moves, since
+ * a lot with keyboard focus keeps its card while the keys pan and zoom the map (#1369). Pattern: a
+ * portal placed from the lot's box, an effect for the measure (the outside world). Rejected: the card inside the lot, where a
  * nearer building's badge painted over it (found on the PR's screenshots).
  */
 export function LotFloat({ anchor, at, children }: LotFloatProps) {
@@ -46,7 +48,19 @@ export function LotFloat({ anchor, at, children }: LotFloatProps) {
 		const lot = anchor.current;
 		if (lot === null) return;
 
-		setStyle(placeFloat(lot.getBoundingClientRect(), at, readMapZoom(lot)));
+		const place = () => {
+			setStyle(placeFloat(lot.getBoundingClientRect(), at, readMapZoom(lot)));
+		};
+		place();
+		// The camera moves the map's content through its style, `--map-zoom` with it.
+		const content = at === "badge" ? lot.closest('[style*="--map-zoom"]') : null;
+		if (content === null) return;
+
+		const observer = new MutationObserver(place);
+		observer.observe(content, { attributeFilter: ["style"] });
+		return () => {
+			observer.disconnect();
+		};
 	}, [anchor, at]);
 	if (style === null) return null;
 
@@ -140,10 +154,16 @@ export function LotBadge({ kind, good, progress, hover, onPress }: LotBadgeProps
 
 export type HoverCardState = ReturnType<typeof useHoverCard>;
 
+/** The lot's button's own focus handlers, which the map sets. */
+export interface LotFocusProps {
+	readonly onFocus?: (event: FocusEvent) => void;
+	readonly onBlur?: (event: FocusEvent) => void;
+}
+
 /**
  * The hover card's state: shown while a mouse is over the badge or the card; 300 ms after it
  * leaves, closing while the card shrinks into the badge, then gone (#1173). Coming back while it
- * shrinks opens it again; opening the panel closes it at once.
+ * shrinks opens it again; opening the panel, or Escape (WCAG 1.4.13), closes it at once.
  */
 export function useHoverCard() {
 	const [phase, setPhase] = useState<"hidden" | "shown" | "closing">("hidden");
@@ -173,11 +193,41 @@ export function useHoverCard() {
 		clear();
 		setPhase("hidden");
 	};
+	const isShown = phase !== "hidden";
+	useEffect(() => {
+		if (!isShown) return;
+
+		const handleKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setPhase("hidden");
+		};
+		document.addEventListener("keydown", handleKey, true);
+		return () => {
+			document.removeEventListener("keydown", handleKey, true);
+		};
+	}, [isShown]);
 	return {
-		isShown: phase !== "hidden",
+		isShown,
 		isClosing: phase === "closing",
 		keep,
 		leave,
 		close,
+		/**
+		 * The lot's button's focus handlers (#1369): keyboard focus moving onto a lot with a badge
+		 * shows the card, as a mouse on the badge does. Focus a closing panel hands back comes from
+		 * no element, or from the panel, inert as it fades (#1412), and shows none: the map may still
+		 * be gliding.
+		 */
+		followFocus: (button: LotFocusProps, hasBadge: boolean) => ({
+			onFocus: (event: FocusEvent) => {
+				button.onFocus?.(event);
+				const isFromPage = event.relatedTarget?.closest("[inert]") === null;
+				const isMove = isFromPage && event.target.matches(":focus-visible");
+				if (hasBadge && isMove) keep();
+			},
+			onBlur: (event: FocusEvent) => {
+				button.onBlur?.(event);
+				leave();
+			},
+		}),
 	};
 }

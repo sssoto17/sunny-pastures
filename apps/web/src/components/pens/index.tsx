@@ -4,7 +4,7 @@ import { cloneElement, useRef, type ReactElement } from "react";
 
 import { selectPen } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { LotFloat, useHoverCard } from "@/components/lotFloat";
+import { LotFloat, useHoverCard, type LotFocusProps } from "@/components/lotFloat";
 import { useOpenState, type OpenState } from "@/components/ui";
 
 import { PenBadge, PenHover } from "./badge";
@@ -37,7 +37,7 @@ export interface PenPopoverProps {
 }
 
 /** The props of the map's `SpriteButton` the pen sets. */
-interface PenButtonProps {
+interface PenButtonProps extends LotFocusProps {
 	readonly onPress?: () => void;
 }
 
@@ -59,8 +59,11 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 		onOpenChange(false);
 		onGoTo(maker);
 	};
-	const button = cloneElement(trigger as ReactElement<PenButtonProps>, {
+	const isProducing = pen.animals.some((animal) => animal.status === "producing");
+	const lotButton = trigger as ReactElement<PenButtonProps>;
+	const button = cloneElement(lotButton, {
 		onPress: handleOpen,
+		...hover.followFocus(lotButton.props, isProducing),
 	});
 	return (
 		// The pen's parts and animals: a feed held over them feeds the pen (#1263).

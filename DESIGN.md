@@ -707,9 +707,11 @@ own size (#1369). It grows out of its disc as the prototype's does (#1173): a ro
 of the disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents
 fade in from 30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into
 the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again.
-Both run for every player (a jump is harder to follow, #1055). A building's desktop hover stands it
-with its disc on the badge, its queue under the name: each slot's disc and its word, so the card is
-as tall as the head, the discs and their words (#1203).
+Both run for every player (a jump is harder to follow, #1055). Keyboard focus moving onto a building
+or pen with a badge opens it too; it follows its badge as the keys move the map, and Escape closes
+it (#1369). A building's desktop hover stands it with its disc on the badge, its queue under the
+name: each slot's disc and its word, so the card is as tall as the head, the discs and their words
+(#1203).
 
 ### SlotDisc
 
