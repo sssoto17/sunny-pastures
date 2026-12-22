@@ -17,7 +17,6 @@ import {
 	type RefObject,
 	type UIEvent,
 } from "react";
-import type { PressEvent } from "react-aria-components";
 import { createPortal } from "react-dom";
 
 import type { Action } from "@sunny-pastures/sim";
@@ -658,10 +657,12 @@ function LotButton({
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
-	const offer = useOfferOpen(lot, pans.openOffer);
+	const offer = useOfferOpen(look.price !== null);
 	const handlePress = findPress(look, {
 		showTip: tip.show,
-		openOffer: offer.open,
+		openOffer: () => {
+			pans.openOffer(lot);
+		},
 		open: handleOpen,
 	});
 	const lotBox = useBought(isForSale);
@@ -709,8 +710,8 @@ function LotButton({
 						trigger={button}
 						onBuy={onBuy}
 						canAct={canAct}
-						isByKey={offer.isByKey}
-						onShownChange={offer.setIsShown}
+						isOpen={offer.isOpen}
+						onOpenChange={offer.onOpenChange}
 					/>
 				),
 			})}
@@ -719,7 +720,7 @@ function LotButton({
 				lot={lot}
 				look={look}
 				isTipShown={tip.isShown}
-				isOfferShown={offer.isShown}
+				isOfferShown={offer.isOpen}
 				onPress={() => lotBox.current?.querySelector("button")?.click()}
 			/>
 			{!isForSale && (
@@ -777,7 +778,7 @@ function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFacePr
 
 interface LotPresses {
 	readonly showTip: () => void;
-	readonly openOffer: (event: PressEvent) => void;
+	readonly openOffer: () => void;
 	readonly open: () => void;
 }
 
@@ -785,26 +786,23 @@ interface LotPresses {
  * What a press on a lot does: a bought lot opens its building; a locked one says which Level opens
  * it (#1240's Resolution); one you can buy pans up as the popover around it opens its offer.
  */
-function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => void {
+function findPress(look: LotLook, presses: LotPresses): () => void {
 	if (!look.isForSale) return presses.open;
 
 	return look.opensAt === null ? presses.openOffer : presses.showTip;
 }
 
 /**
- * A lot's offer opening: it pans the lot up (`onOpen`), and remembers whether a key opened it, so
- * Buy takes the focus then, and whether it shows. Pattern: a hook over the press event's pointer
- * type.
+ * Whether a lot's offer shows, held here because the Buy tag goes while it does (#1345). A lot that
+ * can't be bought has no offer, so one bought with its offer open and then for sale again (a buy
+ * the server refused) starts closed. Pattern: a controlled Popover, its state lifted to the lot.
+ * Rejected: the popover's own state, reported up through an effect.
  */
-function useOfferOpen(lot: Lot, onOpen: (lot: Lot) => void) {
-	const [isByKey, setIsByKey] = useState(false);
-	// Whether the offer shows, as the offer reports it, so the tag goes while it does.
-	const [isShown, setIsShown] = useState(false);
-	const open = (event: PressEvent) => {
-		setIsByKey(event.pointerType === "keyboard");
-		onOpen(lot);
-	};
-	return { isByKey, isShown, setIsShown, open };
+function useOfferOpen(canBuy: boolean) {
+	const [isOpen, setIsOpen] = useState(false);
+	// Set during render, as React's docs have it for state that follows a prop, never in an effect.
+	if (isOpen && !canBuy) setIsOpen(false);
+	return { isOpen, onOpenChange: setIsOpen };
 }
 
 /**

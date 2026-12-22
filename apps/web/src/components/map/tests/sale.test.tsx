@@ -141,6 +141,45 @@ describe("FarmMap lots for sale", () => {
 		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
 	});
 
+	it("leaves Buy unfocused when a pointer opens the offer, on a lot a key had focused (#1345)", async () => {
+		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
+		const lot = screen.getByRole("button", { name: /^Buy Feed mill, / });
+		await userEvent.keyboard("{Shift}");
+		act(() => {
+			lot.focus();
+		});
+		expect(lot.hasAttribute("data-focus-visible")).toBe(true);
+
+		await userEvent.click(getLotTile(/^Buy Feed mill, /));
+
+		const offer = screen.getByRole("dialog", { name: "Feed mill" });
+		expect(offer.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement).not.toBe(screen.getByRole("button", { name: /^Buy/ }));
+	});
+
+	it("keeps the offer closed on a lot that was bought while it showed and is for sale again (#1345)", async () => {
+		const start = { ...newFarm(500), xp: 10 };
+		const bought = sim.apply(start, { type: "buyFacility", facility: 0 }, 0);
+		if (!bought.ok) throw new Error(bought.reason);
+		const store = createHeldStore(start);
+		render(
+			<FarmProvider value={store}>
+				<FarmMap level={2} onBuy={vi.fn()} onOpen={vi.fn()} />
+			</FarmProvider>,
+		);
+		await userEvent.click(getLotTile(/^Buy Feed mill, /));
+
+		act(() => {
+			holdFarm(store, bought.state);
+		});
+		act(() => {
+			holdFarm(store, start);
+		});
+
+		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
+		expect(document.querySelector('[data-price-tag="facility-0"]')).not.toBeNull();
+	});
+
 	it("hands the focus to the bought lot after a Buy by keyboard (#1288)", async () => {
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
 		act(() => {
