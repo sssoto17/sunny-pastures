@@ -18,6 +18,7 @@ export { focusFrameClass } from "./focus";
 export { GoodCount } from "./goodCount";
 export { GoodPicture } from "./goodPicture";
 export { GoodsToken } from "./goodsToken";
+export { HintTag } from "./hintTag";
 export { HoverCard } from "./hoverCard";
 export { LoopPill } from "./loopPill";
 export { MapAnimal } from "./mapAnimal";
