@@ -11,6 +11,10 @@ import { listInvariantFaults } from "../invariants/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
 import type { Action, FarmState } from "../state/index.js";
+import { compareLog } from "./compareLog.js";
+import type { FarmLog } from "./compareLog.js";
+
+export type { FarmLog } from "./compareLog.js";
 
 /** One rules version's entry in the registry (ADR-0006, section 2). */
 export interface RulesVersion {
@@ -86,6 +90,13 @@ export interface Versions {
 	 * the ones one farm can show on its own (`invariants/`). Throws for an unknown version.
 	 */
 	listFaults(farm: VersionedFarm): readonly string[];
+	/**
+	 * Where a farm's stored log contradicts itself, a phrase each (MUST-16.3; section 9): replayed
+	 * from the first action, it must give every row's answered hash and every snapshot, each under
+	 * the version it was written with. None for a log only the game wrote. Never throws: a row that
+	 * doesn't replay, or is under a version the registry doesn't hold, is a mismatch.
+	 */
+	listMismatches(farmId: string, log: FarmLog): readonly string[];
 	/**
 	 * Replays a farm's log (section 5, steps 1 to 3): from the newest snapshot, the higher version
 	 * winning at one seq, or else `newFarm(farmId)` under the first row's version (the current one if
@@ -243,11 +254,12 @@ export function createVersions(registry: Registry): Versions {
 		return { state: result.state, rulesVersion };
 	}
 
-	return {
+	const versions: Versions = {
 		current,
 		getSim,
 		upgradeTo,
 		applyRow,
+		listMismatches: (farmId, log) => compareLog(versions, farmId, log),
 		listFaults: ({ state, rulesVersion }) =>
 			listInvariantFaults(state, getEntry(rulesVersion).content),
 		replay(farmId, snapshots, rows) {
@@ -280,6 +292,7 @@ export function createVersions(registry: Registry): Versions {
 			return farm;
 		},
 	};
+	return versions;
 }
 
 /** Every version's entry, version 1 first: entry i is version i + 1. */
