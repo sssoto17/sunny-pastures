@@ -28,6 +28,7 @@ import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
 import { PlotField } from "../plots";
 import { HintStatus } from "./hintStatus";
+import { useIntroduction } from "./introduction";
 
 /** The loading and error states sit in the middle of the tablecloth, before the field is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
@@ -236,7 +237,8 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 		[setLevelUp],
 	);
 	const isOpen = !selfOpening.isAway || isStorageOpen || isOrdersOpen || openLot !== null;
-	const isHintShown = !isCovered && !isOpen;
+	const isIntroduced = useIntroduction();
+	const isHintShown = !isCovered && !isOpen && !isIntroduced;
 
 	const handleOpenLot = (lot: Lot) => {
 		if (lot.kind === "barn") storage.onOpenChange(true);

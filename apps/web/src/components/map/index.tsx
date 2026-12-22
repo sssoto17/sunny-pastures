@@ -43,7 +43,7 @@ import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
-import { findBuildingView, MapHints, type MapHint } from "./hint";
+import { findBuildingView, isAtMill, MapHints, type MapHint } from "./hint";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
@@ -534,9 +534,9 @@ function useGlide(
 }
 
 /**
- * The one glide to the first building (#1439): as its step's tag first shows, the map brings the
- * lot into view, unless it is already comfortably there. Once per visit, so a player who then moves
- * the map or opens the order board is left where they are.
+ * The one glide to the first building (#1439): as its tag first shows, to buy it or, after a reload,
+ * to use it, the map brings the lot into view, unless it is already comfortably there. Once per
+ * visit, so a player who then moves the map or opens the order board is left where they are.
  */
 function useGlideToBuilding(
 	hint: MapHint | null | undefined,
@@ -545,15 +545,15 @@ function useGlideToBuilding(
 	glide: Glide["glide"],
 ): void {
 	const isShown = hint !== null && hint !== undefined;
-	const isBuying = useFarm((store) => selectHintStep(store) === "buy") && isShown;
+	const isPointing = useFarm((store) => isAtMill(selectHintStep(store))) && isShown;
 	const hasShown = useRef(false);
 	useEffect(() => {
-		if (!isBuying || hasShown.current) return;
+		if (!isPointing || hasShown.current) return;
 
 		hasShown.current = true;
 		const visible = readVisible(container.current, inset.current);
 		glide((view) => findBuildingView(view, visible) ?? view);
-	}, [isBuying, container, inset, glide]);
+	}, [isPointing, container, inset, glide]);
 }
 
 /** The middle of a lot's footprint box, in content px. */
