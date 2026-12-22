@@ -801,6 +801,11 @@ keep the sim type-only (#383).
   imports from `apps/` or `packages/`** (a Fallow zone `acceptance` with no allowances), and
   expected values are written out literally, so a refactor can't reshape the contract.
   `pnpm test:acceptance` builds, starts, waits on `/api/health`, runs and stops.
+- **The database, for what has no route** (22 Dec 2026, #877). The audit's tests need an admin, and
+  T10 edits stored rows; neither has a route, by design. For those only, the harness opens
+  `ADMIN_DATABASE_URL`, and refuses a host that isn't this machine. Its client is `postgres` as
+  `apps/web` resolves it, as the load run's seeder does, so there is no new dependency. Rejected:
+  `scripts/grant-admin.sh`, which needs the secret key that `.env` never holds.
 
 ### Attack tests
 
@@ -816,10 +821,12 @@ underneath them but don't count as the evidence.
 | T3 | resend the same `Idempotency-Key` | the identical answer; `seq` advanced once |
 | T4 | 20 concurrent harvests of one ripe plot, each with its own key | exactly one lands; the rest get 422 or 503; `seq` is gap-free |
 | T5 | A's token with `?farm=B` or a body `farmId` | 400; B's farm is byte-identical |
+| T5 | a player calls the audit route for any farm, also after giving themselves the role in `user_metadata`; so does a caller with no session (#877) | 403, with nothing about a farm |
 | T7 | 11 accepted-in-a-row actions on one farm within a second (#871): 5 harvests and 5 replants of ripe wheat, then a 6th harvest | the 11th gets 429 with `Retry-After: 1`; the farm reads as the 10th left it; the same key commits a second later |
 | T8 | bad JSON, extra keys, a 5 KiB body, a wrong content type, a chunked oversize body | 400, 413 or 415, never 500, no write |
+| T10 | a logged action changed to another the rules accept; a snapshot given 500 coins more (#879) | the admin's audit answers `mismatches`, with `faults` empty; before the edit both are empty |
 
-T7 came with #871; T10 comes with M6, and T6 and T9 with gifting (SHOULD-09, #1218).
+T7 came with #871 and T10 with #879; T6 and T9 come with gifting (SHOULD-09, #1218).
 
 ### Load and concurrency
 
