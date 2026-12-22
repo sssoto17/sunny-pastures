@@ -170,21 +170,13 @@ export function useGestures(
 
 /**
  * A press the map follows: on the map's own page, not in a popover portalled from a piece, and not
- * in a box that keeps its presses; or on the scrim beside an open panel, whose press React sends
- * here too, as the panel is a lot's (#1359).
+ * in a box that keeps its presses.
  */
 function isMapPress(event: PointerEvent<HTMLElement>): event is MapPress {
 	const { target } = event;
 	if (!(target instanceof Element)) return false;
 
-	if (target.matches("[data-drag-through]")) return !isSheetWidth();
-
 	return event.currentTarget.contains(target) && target.closest("[data-keeps-press]") === null;
-}
-
-/** Below Tailwind's `sm`, where a panel is a sheet, whose scrim keeps its presses (#1359). */
-function isSheetWidth(): boolean {
-	return typeof window.matchMedia === "function" && window.matchMedia("(width < 40rem)").matches;
 }
 
 /** Whether a tap on `target` is the grass's: a lot's button takes its own, as `data-takes-press` does. */

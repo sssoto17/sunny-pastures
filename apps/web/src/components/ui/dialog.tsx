@@ -1,8 +1,10 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { Dialog as AriaDialog, Modal, ModalOverlay } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
-import { useBeside, useDragThrough } from "./beside";
+import { useScrimPress } from "./beside";
+import { BesideCard } from "./besideCard";
+import { useMediaQuery } from "./mediaQuery";
 import { ModalHeader } from "./modalHeader";
 import { overlay, raised } from "./shared";
 
@@ -37,8 +39,9 @@ export interface DialogProps {
 	isDismissable?: boolean;
 	/**
 	 * `beside` keeps the map in view (#1144, #1359): on a desktop a 400 px card beside its `anchor`,
-	 * and on a phone a sheet up from the bottom, at most 64% of the screen, on a lighter scrim. A
-	 * drag on the scrim is left to the page behind it, which reads its `data-drag-through`.
+	 * with no scrim, which leaves the page around it as usable as before, so its owner closes it for
+	 * what the player does there; on a phone a modal sheet up from the bottom, at most 64% of the
+	 * screen, on a lighter scrim.
 	 * @default "centre"
 	 */
 	placement?: "centre" | "beside";
@@ -53,7 +56,13 @@ export interface DialogProps {
 	subtitle?: string;
 }
 
-/** A modal: focus stays inside while it is open, and Escape closes it unless it can't be dismissed. */
+/** Below Tailwind's `sm`, where a `beside` dialog is a sheet: the classes below change there too. */
+const sheetQuery = "(width < 40rem)";
+
+/**
+ * A modal: focus stays inside while it is open, and Escape closes it unless it can't be dismissed.
+ * Beside its anchor it is no modal, but on a phone.
+ */
 export function Dialog({
 	title,
 	children,
@@ -65,10 +74,33 @@ export function Dialog({
 	picture,
 	subtitle,
 }: DialogProps) {
+	const isSheet = useMediaQuery(sheetQuery);
 	const styles = dialog({ placement });
-	const dragThrough = useDragThrough(() => {
+	const handleClose = () => {
 		if (isDismissable) onOpenChange?.(false);
-	});
+	};
+	const scrim = useScrimPress(handleClose);
+	const isCard = placement === "beside" && !isSheet;
+	const content = (
+		<AriaDialog className={styles.dialog()}>
+			<ModalHeader
+				title={title}
+				canClose={isDismissable}
+				{...(picture === undefined ? {} : { picture })}
+				{...(subtitle === undefined ? {} : { subtitle })}
+				{...(isCard ? { onClose: handleClose } : {})}
+			/>
+			{children}
+		</AriaDialog>
+	);
+	if (isCard) {
+		return (
+			<BesideCard className={besideCard} anchor={anchor} isOpen={isOpen} onClose={handleClose}>
+				{content}
+			</BesideCard>
+		);
+	}
+
 	return (
 		<ModalOverlay
 			isOpen={isOpen}
@@ -76,37 +108,18 @@ export function Dialog({
 			isDismissable={isDismissable}
 			isKeyboardDismissDisabled={!isDismissable}
 			className={styles.overlay()}
-			{...(placement === "beside" ? dragThrough : {})}
+			{...(placement === "beside" ? scrim : {})}
 		>
-			<DialogFrame className={styles.modal()} anchor={anchor}>
-				<AriaDialog className={styles.dialog()}>
-					<ModalHeader
-						title={title}
-						canClose={isDismissable}
-						{...(picture === undefined ? {} : { picture })}
-						{...(subtitle === undefined ? {} : { subtitle })}
-					/>
-					{children}
-				</AriaDialog>
-			</DialogFrame>
+			<Modal className={styles.modal()}>{content}</Modal>
 		</ModalOverlay>
 	);
 }
 
-interface DialogFrameProps extends Pick<DialogProps, "anchor" | "children"> {
-	readonly className: string;
-}
-
-/** The dialog's card; its own component, as it follows its anchor only while it is mounted. */
-function DialogFrame({ className, anchor, children }: DialogFrameProps) {
-	const card = useRef<HTMLDivElement>(null);
-	useBeside(card, anchor);
-	return (
-		<Modal ref={card} className={className}>
-			{children}
-		</Modal>
-	);
-}
+/**
+ * The card beside its lot, on a tablet and a desktop: `useBeside` writes its place, and without a
+ * lot it stands in the top right corner. It slides in and fades as the sheet does.
+ */
+const besideCard = `${raised} fixed top-[var(--beside-top,4.75rem)] right-4 left-(--beside-left) z-50 w-full max-w-100 rounded-xl shadow-float transition-[opacity,translate] duration-(--duration-slow) ease-out starting:opacity-0 motion-safe:starting:translate-x-8 data-exiting:pointer-events-none data-exiting:opacity-0`;
 
 const dialog = tv({
 	slots: {
@@ -122,11 +135,11 @@ const dialog = tv({
 				dialog: "max-h-[calc(100dvh-2rem)] gap-4 p-6",
 			},
 			beside: {
-				// A lighter scrim than a centred dialog's, so the building stays in view beside it.
+				// The phone's sheet, on a lighter scrim than a centred dialog's, so the building stays in
+				// view over it. From `sm` up the frame is `besideCard`'s.
 				overlay:
-					"fixed inset-0 z-50 flex items-end bg-ink/15 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0 sm:touch-none sm:items-start sm:justify-end sm:p-4 sm:pt-19",
-				modal:
-					"max-sm:rounded-t-xl motion-safe:max-sm:data-entering:translate-y-8 sm:absolute sm:top-(--beside-top) sm:left-(--beside-left) sm:max-w-100 sm:rounded-xl motion-safe:sm:data-entering:translate-x-8",
+					"fixed inset-0 z-50 flex items-end bg-ink/15 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0",
+				modal: "rounded-t-xl motion-safe:data-entering:translate-y-8",
 				// The prototype's spacing (#1055): 16 px at the sides, 14 px between sections.
 				dialog: "max-h-[64dvh] gap-3.5 px-4 pt-3 pb-4 sm:max-h-[calc(100dvh-6rem)]",
 			},
