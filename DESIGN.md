@@ -836,12 +836,10 @@ right edge.
     at the front corner. It shows the name and ×, what the lot makes as two pictures with an arrow
     (the first recipe's input and output, or the pen's feed and product, in words for screen
     readers), and a full-width primary **Buy** with the price. While the coins fall short, Buy is
-    off and a Reason under it says "You need 10 more coins. Deliver orders to earn them." On open,
-    the map glides (400 ms, `ease-in-out`) until the lot's middle is 0.3 of the way down the map's
-    box, and the Popover stands where the lot ends up (#1439). It may move past the clamp, where the
-    grass's bleed shows, and the next move clamps again. ×, Escape or a tap elsewhere closes the
-    offer, and Buy closes it too. A key that opens the offer gives Buy the focus, and after Buy the
-    bought lot's button takes it back.
+    off and a Reason under it says "You need 10 more coins. Deliver orders to earn them." The map
+    stays where it is (admin, 22 Dec 2026, #1439), so the Popover opens over a lot with no room
+    under it. ×, Escape or a tap elsewhere closes the offer, and Buy closes it too. A key that opens
+    the offer gives Buy the focus, and after Buy the bought lot's button takes it back.
   - **Bought:** the building pops in, 86% to full size and 40% to full opacity over Base with
     `ease-out` (`popIn` in `components/ui`, #1345). This is the map's own motion, so it plays under
     reduced motion too.
@@ -873,7 +871,8 @@ right edge.
   deliver an order" at the Orders tile, and from Level 2 "Buy your first building" over the feed
   mill's ghost, hidden while a lot's offer is open. As that last one first shows on a visit, the map
   glides at its own zoom to bring the mill's lot to the middle, 0.4 down what the HUD leaves, unless
-  the lot, the tag and its Buy tag already fit in view.
+  the lot, the tag and its Buy tag already fit in view. It is the onboarding's only glide. The first
+  level-up dialog takes the order board's place, so a new player closes one dialog, not two.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on

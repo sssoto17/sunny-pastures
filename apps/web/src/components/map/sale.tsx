@@ -40,8 +40,6 @@ export interface LotSaleProps {
 	/** Whether the offer shows: the lot's to hold, since its tag goes while the offer shows (#1345). */
 	readonly isOpen: boolean;
 	readonly onOpenChange: (isOpen: boolean) => void;
-	/** The lot's box once the map has glided to it, which the offer stands under (#1439). */
-	readonly anchor: Readonly<RefObject<Element | null>>;
 	/** Whether the last press on the lot was a key's: Buy then takes the focus, so Enter buys. */
 	readonly isByKey: Readonly<RefObject<boolean>>;
 }
@@ -53,7 +51,6 @@ export function LotSale({
 	canAct = true,
 	isOpen,
 	onOpenChange,
-	anchor,
 	isByKey,
 }: LotSaleProps) {
 	// Kept while the lot stays the same, so the offer's buy check keeps its last answer.
@@ -61,13 +58,7 @@ export function LotSale({
 	if (offer === null) return trigger;
 
 	return (
-		<Popover
-			trigger={trigger}
-			title={lot.label}
-			open={isOpen}
-			anchor={anchor}
-			onOpenChange={onOpenChange}
-		>
+		<Popover trigger={trigger} title={lot.label} open={isOpen} onOpenChange={onOpenChange}>
 			{(close) => (
 				<OfferBody
 					offer={offer}
