@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -50,6 +50,18 @@ async function openOffer(
 	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} onBuy={onBuy} />);
 	await userEvent.click(getLotTile(new RegExp(`^Buy ${name}, `)));
 	return screen.getByRole("dialog", { name });
+}
+
+/** Renders the same farm with the feed mill's lot focused, its focus visible as after a key. */
+async function renderMillFocusedByKey(): Promise<HTMLElement> {
+	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
+	const lot = screen.getByRole("button", { name: /^Buy Feed mill, / });
+	await userEvent.keyboard("{Tab}");
+	act(() => {
+		lot.focus();
+	});
+	expect(lot.hasAttribute("data-focus-visible")).toBe(true);
+	return lot;
 }
 
 describe("FarmMap lots for sale", () => {
@@ -139,6 +151,54 @@ describe("FarmMap lots for sale", () => {
 		expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Buy/ }));
 		await userEvent.keyboard("{Escape}");
 		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
+	});
+
+	it("leaves Buy unfocused when a pointer opens the offer, on a lot a key had focused (#1345)", async () => {
+		await renderMillFocusedByKey();
+
+		await userEvent.click(getLotTile(/^Buy Feed mill, /));
+
+		const offer = screen.getByRole("dialog", { name: "Feed mill" });
+		expect(offer.contains(document.activeElement)).toBe(true);
+		expect(document.activeElement).not.toBe(screen.getByRole("button", { name: /^Buy/ }));
+	});
+
+	it("leaves Buy unfocused when a screen reader's press opens the offer, on a lot a key had focused (#1345)", async () => {
+		const lot = await renderMillFocusedByKey();
+
+		// A click with no pointer or key before it, as assistive tech sends one.
+		act(() => {
+			lot.click();
+		});
+
+		const offer = screen.getByRole("dialog", { name: "Feed mill" });
+		// React Aria moves the focus once the page has settled after such a press.
+		await waitFor(() => {
+			expect(document.activeElement).toBe(offer);
+		});
+	});
+
+	it("keeps the offer closed on a lot that was bought while it showed and is for sale again (#1345)", async () => {
+		const start = { ...newFarm(500), xp: 10 };
+		const bought = sim.apply(start, { type: "buyFacility", facility: 0 }, 0);
+		if (!bought.ok) throw new Error(bought.reason);
+		const store = createHeldStore(start);
+		render(
+			<FarmProvider value={store}>
+				<FarmMap level={2} onBuy={vi.fn()} onOpen={vi.fn()} />
+			</FarmProvider>,
+		);
+		await userEvent.click(getLotTile(/^Buy Feed mill, /));
+
+		act(() => {
+			holdFarm(store, bought.state);
+		});
+		act(() => {
+			holdFarm(store, start);
+		});
+
+		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
+		expect(document.querySelector('[data-price-tag="facility-0"]')).not.toBeNull();
 	});
 
 	it("hands the focus to the bought lot after a Buy by keyboard (#1288)", async () => {

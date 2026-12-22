@@ -31,6 +31,13 @@ export interface PopoverProps {
 	 * Escape. @default false
 	 */
 	isHeadingHidden?: boolean;
+	/**
+	 * Whether it shows, for an owner that draws something else by it (#1345); the owner then answers
+	 * `onOpenChange`. Without it, the popover keeps its own state.
+	 */
+	open?: boolean;
+	/** Called as its trigger, its ×, Escape or a press outside opens or closes it. */
+	onOpenChange?: (isOpen: boolean) => void;
 }
 
 export function Popover({
@@ -39,10 +46,15 @@ export function Popover({
 	children,
 	placement = "bottom",
 	isHeadingHidden = false,
+	open: isOpen,
+	onOpenChange,
 }: PopoverProps) {
 	const styles = popover();
 	return (
-		<DialogTrigger>
+		<DialogTrigger
+			{...(isOpen === undefined ? {} : { isOpen })}
+			{...(onOpenChange === undefined ? {} : { onOpenChange })}
+		>
 			{trigger}
 			<AriaPopover offset={12} placement={placement} className={styles.root()}>
 				<OverlayArrow className="group">

@@ -64,6 +64,19 @@ export const spritePartClass = [
 ].join(" ");
 
 /**
+ * The picture of a piece to come, inside the button that offers it (#1240's Resolution): at 32% and
+ * greyed (grayscale 0.7, sepia 0.2); 50% and less grey while the button is hovered, 55% while the
+ * popover it opens is open. It fades over Base with `ease-in-out`, as the brightening does (#1189),
+ * and takes no press of its own.
+ */
+export const spriteGhostClass = [
+	"pointer-events-none opacity-32 grayscale-70 sepia-20",
+	"transition duration-(--duration-base) ease-(--ease-in-out)",
+	"in-data-hovered:opacity-50 in-data-hovered:grayscale-40",
+	"in-aria-expanded:opacity-55 in-aria-expanded:grayscale-30 in-aria-expanded:sepia-15",
+].join(" ");
+
+/**
  * A lot on the map (#612): the sprite is the button, so it has no fill, padding or minimum size;
  * its hit areas, its tile and its picture's visible pixels, are inside it (ADR-0010, "Hit
  * areas"). Every piece brightens on hover (brightness 1.1, saturation 1.05) and stays put,

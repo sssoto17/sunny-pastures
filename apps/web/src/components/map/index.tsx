@@ -25,7 +25,15 @@ import type { Action } from "@sunny-pastures/sim";
 import { useSprite } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
-import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
+import {
+	Badge,
+	Coin,
+	focusFrameClass,
+	IconButton,
+	popIn,
+	SpriteButton,
+	Tray,
+} from "@/components/ui";
 import { phraseLotOpens } from "@/components/words";
 
 import { StallBell } from "./bell";
@@ -650,10 +658,13 @@ function LotButton({
 	const handleOpen = () => {
 		onOpen?.(lot);
 	};
-	const offer = useOfferOpen(lot, pans.openOffer);
+	const offer = useOfferOpen(look.price !== null);
 	const handlePress = findPress(look, {
 		showTip: tip.show,
-		openOffer: offer.open,
+		openOffer: (event) => {
+			offer.isByKey.current = event.pointerType === "keyboard";
+			pans.openOffer(lot);
+		},
 		open: handleOpen,
 	});
 	const lotBox = useBought(isForSale);
@@ -701,8 +712,9 @@ function LotButton({
 						trigger={button}
 						onBuy={onBuy}
 						canAct={canAct}
+						isOpen={offer.isOpen}
+						onOpenChange={offer.onOpenChange}
 						isByKey={offer.isByKey}
-						onShownChange={offer.setIsShown}
 					/>
 				),
 			})}
@@ -711,7 +723,7 @@ function LotButton({
 				lot={lot}
 				look={look}
 				isTipShown={tip.isShown}
-				isOfferShown={offer.isShown}
+				isOfferShown={offer.isOpen}
 				onPress={() => lotBox.current?.querySelector("button")?.click()}
 			/>
 			{!isForSale && (
@@ -784,31 +796,21 @@ function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => v
 }
 
 /**
- * A lot's offer opening: it pans the lot up (`onOpen`), and remembers whether a key opened it, so
- * Buy takes the focus then, and whether it shows. Pattern: a hook over the press event's pointer
- * type.
+ * Whether a lot's offer shows, held here because the Buy tag goes while it does (#1345). A lot that
+ * can't be bought has no offer, so one bought with its offer open and then for sale again (a buy
+ * the server refused) starts closed. Pattern: a controlled Popover, its state lifted to the lot.
+ * Rejected: the popover's own state, reported up through an effect.
+ * `isByKey` is how the last press came, in a ref as `useIsKeyboard`'s is, so it never re-renders.
+ * Rejected: reading the lot's visible focus as the offer mounts, which a screen reader's press on a
+ * focused lot has too, though it belongs on the dialog.
  */
-function useOfferOpen(lot: Lot, onOpen: (lot: Lot) => void) {
-	const [isByKey, setIsByKey] = useState(false);
-	// Whether the offer shows, as the offer reports it, so the tag goes while it does.
-	const [isShown, setIsShown] = useState(false);
-	const open = (event: PressEvent) => {
-		setIsByKey(event.pointerType === "keyboard");
-		onOpen(lot);
-	};
-	return { isByKey, isShown, setIsShown, open };
+function useOfferOpen(canBuy: boolean) {
+	const [isOpen, setIsOpen] = useState(false);
+	// Set during render, as React's docs have it for state that follows a prop, never in an effect.
+	if (isOpen && !canBuy) setIsOpen(false);
+	const isByKey = useRef(false);
+	return { isOpen, onOpenChange: setIsOpen, isByKey };
 }
-
-/** A bought building's pop (#1240's Resolution): 86% to full size and 40% to full, over Base. */
-const popKeyframes: Keyframe[] = [
-	{ scale: "0.86", opacity: 0.4 },
-	{ scale: "1", opacity: 1 },
-];
-/** `--duration-base` and `--ease-out`. */
-const popTiming: KeyframeAnimationOptions = {
-	duration: 240,
-	easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-};
 
 /**
  * The lot's box, which settles the lot as it turns from for sale to bought while the map shows it,
@@ -835,7 +837,7 @@ function useBought(isForSale: boolean): RefObject<HTMLDivElement | null> {
 function settleBought(box: HTMLElement) {
 	const active = document.activeElement;
 	if (active === null || active === document.body) box.querySelector("button")?.focus();
-	if (typeof box.animate === "function") box.animate(popKeyframes, popTiming);
+	popIn(box);
 }
 
 /**
