@@ -100,7 +100,7 @@ Wheat, corn and strawberries: plant, grow over time, harvest.
 | # | Criterion | Verified by |
 | --- | --- | --- |
 | MUST-01.1 | Planting an **unlocked** crop on an empty plot costs that crop's seed price in coins. It is refused if the plot isn't empty, the crop isn't unlocked or the farm has too few coins. | `unit`, `accept` |
-| MUST-01.2 | A crop is ready exactly its grow time (per content) after the server time of the planting action. Harvesting before then is refused. | `unit`, `prop` |
+| MUST-01.2 | A crop is ready exactly its grow time (per content) after the server time of the planting action. Harvesting before then is refused. _Amended 22 Dec 2026 (admin, #1439):_ content can give a crop a shorter grow time for planting at Level 1, and wheat has one. | `unit`, `prop` |
 | MUST-01.3 | Harvesting puts the yield in the **silo**, empties the plot and gives XP. It is refused if the silo can't hold the whole yield. | `unit`, `accept` |
 | MUST-01.4 | The yield is the base yield plus a bonus drawn from the farm's seeded randomness. The same farm, actions and times always give the same yield. | `prop` |
 | MUST-01.5 | Wheat is unlocked at Level 1. Corn and strawberries unlock at the Levels set in content. | `content` |

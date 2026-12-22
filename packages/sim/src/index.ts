@@ -27,6 +27,7 @@ export { createSim } from "./sim/index.js";
 export type { Sim } from "./sim/index.js";
 export { findNextUpgrade, troughCapacityOf } from "./pens/index.js";
 export type { Animal, OwnedPen, PenAction } from "./pens/index.js";
+export { growMsOf } from "./plots/index.js";
 export type { Plot, PlotAction } from "./plots/index.js";
 export { capacityOf, findNextStorageUpgrade } from "./storage/index.js";
 export type { StorageAction } from "./storage/index.js";

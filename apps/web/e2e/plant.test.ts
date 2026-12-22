@@ -114,7 +114,7 @@ test.describe("drag to plant", () => {
 		if (hasTouch) await plot.tap();
 		else await plot.click();
 		const strip = page.getByRole("dialog", { name: "Plot 6" });
-		const wheat = strip.getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
+		const wheat = strip.getByRole("button", { name: "Plant wheat, 2 coins, 12 s" });
 		await expect(wheat).toBeVisible();
 		// While the drag holds, the crop's picture follows the pointer (#1158).
 		const carried = page.locator("[data-carried='wheat']");

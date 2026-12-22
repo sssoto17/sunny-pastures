@@ -17,14 +17,16 @@ export function checkNumbers(content: Content): ContentFailure[] {
 
 /**
  * R2 (MUST-10.4): every timer is a whole number of seconds from 10 s to 24 h: each crop's grow
- * time, each recipe's tier-1 time, each pen's laying time and both refill delays at every Level.
+ * times, each recipe's tier-1 time, each pen's laying time and both refill delays at every Level.
  * A 0 s recipe or pen time repeats a step key, which `advance` throws on (#86, #88).
  */
 export function checkTimers(content: Content): ContentFailure[] {
 	const timers: [string, number][] = [
-		...Object.entries(content.crops).map(([id, crop]): [string, number] => [
-			`crops.${id}.growSeconds`,
-			crop.growSeconds,
+		...Object.entries(content.crops).flatMap(([id, crop]): [string, number][] => [
+			[`crops.${id}.growSeconds`, crop.growSeconds],
+			...(crop.firstLevelGrowSeconds === undefined
+				? []
+				: [[`crops.${id}.firstLevelGrowSeconds`, crop.firstLevelGrowSeconds] as [string, number]]),
 		]),
 		...content.facilities.flatMap((facility, i) =>
 			Object.entries(facility.recipes).map(([id, recipe]): [string, number] => [
