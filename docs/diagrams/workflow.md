@@ -57,7 +57,7 @@ flowchart TB
 
   subgraph W["Weekly"]
     direction TB
-    RT["retro: cloud routine, Sunday 08:00<br/>reads the Retro inbox #55<br/>→ draft PR, docs/retros/YYYY-MM-DD.md"]
+    RT["retro: cloud routine, Sunday 07:40<br/>reads the Retro inbox #55<br/>→ draft PR, docs/retros/YYYY-MM-DD.md"]
   end
 
   subgraph GATE["Milestone gate: slice 29 Nov · freeze 20 Dec · hand-in 5 Jan"]
@@ -128,7 +128,7 @@ and "Relay").
 | ↳ module or API shape | Addy `api-and-interface-design` + `codebase-design` | interface sketch | the interface |
 | ↳ something broke | `diagnosing-bugs` | regression test + fix | |
 | ↳ only the admin can do it | `wizard` | setup script; issue gets `blocked:admin` until done | |
-| Weekly | `retro` (see **Weekly retro convention**), a cloud routine on Sundays at 08:00; it handles the comments in the Retro inbox #55 | a draft PR with `docs/retros/YYYY-MM-DD.md`, new checks and standards | which fixes to adopt |
+| Weekly | `retro` (see **Weekly retro convention**), a cloud routine on Sundays at 07:40 Copenhagen time; it handles the comments in the Retro inbox #55 | a draft PR with `docs/retros/YYYY-MM-DD.md`, new checks and standards | which fixes to adopt |
 | Milestone gate | Addy `code-review-and-quality` + `security-and-hardening`, `browser-testing-with-devtools`, `shipping-and-launch` | go/no-go with rollback plan | go or no-go |
 | After playtests | `triage` | feedback turned into ready issues | what's worth doing |
 | End of day | `remember:remember` (plugin) | handoff with the top 3 next | |
