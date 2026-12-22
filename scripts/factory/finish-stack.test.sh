@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for finish.sh's stack endings (#1113; ADR-0012, section 9) through its command line: `stack`,
-# and `revise` on a PR in a stack. Real git against a throwaway bare origin, the real
+# and `revise` and `conflict` on a PR in a stack. Real git against a throwaway bare origin, the real
 # scripts/stack.sh and factory-route.mjs, and the fake gh that stands in for the workflows
 # (scripts/lib/gh-fake.sh), so what is checked is the PRs, the stack and the branches a run leaves.
 # Run: bash scripts/factory/finish-stack.test.sh
@@ -225,9 +225,6 @@ fix_p2 'revise 401'
 steps "$B-p2" "$B"
 run revise 401 "$B-p2" "$work/note.md"
 refused 'revise, not on the top part'
-run conflict 401 "$B"
-refused 'conflict on a stack'
-check 'conflict on a stack: nothing pushed' kept
 
 # Someone pushed to a part meanwhile: stack.sh refuses to push over it.
 reset_open
@@ -240,6 +237,72 @@ was3=$(remote "$B")
 run revise 401 "$B" "$work/note.md"
 refused "revise, a part that moved on origin"
 check 'revise, a part that moved on origin: nothing pushed over it' kept
+
+# --- conflict: the stack rebased onto main, resolved in the part that conflicts --------------------
+main_takes() { # file : main changes it too, so the part that adds it conflicts
+  git clone -q "$work/remote.git" "$work/other" 2>/dev/null
+  echo theirs >"$work/other/$1"
+  git -C "$work/other" add "$1" && git -C "$work/other" commit -qm "main: $1" &&
+    git -C "$work/other" push -q origin main 2>/dev/null
+  rm -rf "$work/other"
+  g fetch -q origin main
+}
+rebase_onto_main() { # file : resolves it where the rebase stops, keeping both sides
+  g rebase -q --update-refs origin/main "$B" >/dev/null 2>&1 && return 1
+  stopped=$(g log -1 --format=%s REBASE_HEAD)
+  printf 'theirs\nours\n' >"$repo/$1"
+  g add "$1" && g -c core.editor=true rebase --continue >/dev/null 2>&1
+}
+
+reset_open
+main_takes b.txt
+check 'conflict: the rebase stops once' rebase_onto_main b.txt
+check 'conflict: it stops in the part that caused it' test "$stopped" == 'feat(x): b.txt (#7)'
+run conflict 401 "$B"
+check 'conflict: exits 0' test "$code" -eq 0
+check 'conflict: ends merged on the top part' test "$last" == "FACTORY merged: $B"
+check 'conflict: every part is pushed' test "$(remote "$B-p1") $(remote "$B-p2") $(remote "$B")" == \
+  "$(g rev-parse "$B-p1" "$B-p2" "$B" | paste -sd' ')"
+check 'conflict: each part is on the one below, and the first on main' test "$(git -C "$work/remote.git" \
+  log --format=%s main.."$B" | paste -sd' ')" == 'feat(x): c.txt (#7) feat(x): b.txt (#7) feat(x): a.txt (#7)'
+check 'conflict: the part holds the resolution' test "$(git -C "$work/remote.git" show "$B-p2:b.txt" | paste -sd' ')" == 'theirs ours'
+check 'conflict: every part is ready again' test "$(prs | grep -c 'draft=false')" -eq 3
+check 'conflict: factory-done sent once' test "$(done_sent)" -eq 1
+
+reset_open
+main_takes b.txt
+run conflict 401 "$B"
+refused 'conflict, not rebased'
+check 'conflict, not rebased: names the way' says 'git rebase --update-refs origin/main'
+g merge -q origin/main >/dev/null 2>&1
+echo both >"$repo/b.txt" && g add b.txt && g commit -qm 'Merge origin/main (#7)' --trailer 'Factory-Run: conflict 401'
+run conflict 401 "$B"
+refused 'conflict, main merged in'
+check 'conflict, main merged in: nothing pushed' kept
+
+reset_open
+run conflict 401 "$B"
+refused 'conflict, nothing moved'
+
+reset_open
+main_takes b.txt
+rebase_onto_main b.txt
+g switch -q "$B-p2"
+run conflict 401 "$B-p2"
+refused 'conflict, not on the top part'
+check 'conflict, not on the top part: nothing pushed' kept
+
+# --- revise on a stack that also conflicts: one run does both (D12) ---------------------------------
+reset_open
+main_takes b.txt
+rebase_onto_main b.txt
+fix_p2 'revise 401'
+steps "$B-p1" "$B-p2" "$B"
+run revise 401 "$B" "$work/note.md"
+check 'revise and conflict: ends ready on the top part' test "$last" == "FACTORY ready: $B"
+check 'revise and conflict: every part is pushed' test "$(remote "$B-p1") $(remote "$B-p2") $(remote "$B")" == \
+  "$(g rev-parse "$B-p1" "$B-p2" "$B" | paste -sd' ')"
+check 'revise and conflict: the stack is on main' git -C "$work/remote.git" merge-base --is-ancestor main "$B-p1"
 
 printf '%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 ((fail == 0))

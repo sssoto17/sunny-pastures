@@ -330,7 +330,9 @@ reviewer resolves its own threads when it reviews the push.
 steps 3 and 4 change:
 
 - Check every part out, bottom first (`git fetch origin main <part>...`, then `git switch <part>`
-  for each), ending on the top one, `<n>-<slug>`. Leave a conflict with `main` alone.
+  for each), ending on the top one, `<n>-<slug>`. If
+  `git merge-tree --write-tree origin/main <n>-<slug>` exits 1, the stack conflicts with `main`:
+  resolve that first, as "conflict <N>", "When PR #N is in a stack" says (D12: one run).
 - Fix each finding in the part its line names, and carry it up, as "A stack" step 2 says. Every
   commit's trailer is `Factory-Run: revise <N>`, whichever part it is in. Never push: the rebase
   stays local until `finish.sh`.
@@ -343,14 +345,20 @@ steps 3 and 4 change:
 
 ## conflict <N>
 
-PR #N's branch merged with `main` (ADR-0012, section 3, D12): no in-run review, and no tests unless
-a resolution below calls for them. The same writes as revise, without the comment (a stop still
-posts its own).
+PR #N's branch merged with `main`, or its stack rebased onto it (ADR-0012, sections 3 and 9, D12):
+no in-run review, and no tests unless a resolution below calls for them. The same writes as revise,
+without the comment (a stop still posts its own).
 
 1. **The PR.** Read it (`gh api repos/sssoto17/sunny-pastures/pulls/<N>`): its branch
-   `<n>-<slug>`, and `mergeable`. Not `false` (merged meanwhile, or not worked out yet): stop with
-   that reason. A PR in a stack: stop with that reason too, since a merge commit breaks a stack
-   (`finish.sh conflict` refuses it, and the sweep fires none). Check issue `<n>` as revise step 2.
+   `<n>-<slug>`, and `mergeable`. Then its stack's open parts, bottom first:
+
+   ```bash
+   gh api --paginate 'repos/sssoto17/sunny-pastures/stacks?per_page=100' --jq '.[] | select(.open and any(.pull_requests[]; .number == <N>)) | .pull_requests[] | select(.state == "open") | "\(.number) \(.head.ref)"'
+   ```
+
+   Two or more: the stack rules below replace steps 2 to 4 where they differ, and `mergeable` says
+   nothing, since it compares a part with the one below. Otherwise `mergeable` is `false`, or stop
+   with that reason (merged meanwhile, or not worked out yet). Check issue `<n>` as revise step 2.
 2. **The merge.** `git fetch origin main <n>-<slug>`, `git switch <n>-<slug>`,
    `git merge --no-ff origin/main`. **Merge, never rebase, and never force-push**: the PR's head
    stays an ancestor of the new one, which `finish.sh conflict` checks. Resolve each file:
@@ -368,3 +376,20 @@ posts its own).
 4. **The end.** The plan comment's `Report` block (mode conflict, the files resolved, whether the
    checks ran), then `scripts/factory/finish.sh conflict <N> <n>-<slug>`, which pushes plainly and
    prints `FACTORY merged: <n>-<slug>`. End with that line.
+
+**When PR #N is in a stack**, the run is the whole stack's, and PR #N is the part where the conflict
+starts. A merge commit breaks a stack, so it is rebased, never merged:
+
+- Check every part out, bottom first, as revise does, ending on the top one, `<n>-<slug>`.
+- `git rebase --update-refs origin/main <n>-<slug>`. It stops at each commit that conflicts, in the
+  part that caused it. Resolve the files there by step 2's rules, in that commit and nowhere above
+  it, then `git add` them and `git -c core.editor=true rebase --continue`, which keeps the commit's
+  message and its trailer. Never `--skip`. A rebase that never stops is fine too. Change nothing else: the admin's sign-off holds on a part
+  the rebase leaves as it was. A part left with no commit of its own (`main` already holds its
+  change) is a stop.
+- Step 3's checks, when called for, run on the part you resolved and then on the top part. A failure
+  is fixed in the part that breaks and carried up ("A stack", step 2), with the trailer
+  `Factory-Run: conflict <N>`.
+- End with step 4's `finish.sh conflict <N> <n>-<slug>`, `<n>-<slug>` the top part, with a 10-minute
+  timeout. It pushes through `scripts/stack.sh update`, each part with a lease. The `Report` block
+  names the part and the files.

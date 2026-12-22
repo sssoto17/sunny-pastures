@@ -25,6 +25,9 @@
 #   finish.sh conflict <PR> <N>-<slug>
 #     a conflict run's end (D12; #711): checks the branch as a PR run's and that origin/main is
 #     merged in, pushes it, sends factory-done and prints `FACTORY merged: <N>-<slug>`.
+#     For a PR in a stack, <N>-<slug> is the top part: every part is rebased onto origin/main and
+#     checked as revise checks one, but for the recorded steps, which a conflict run has none of;
+#     scripts/stack.sh update pushes them.
 #   finish.sh cap <PR> <comment-file>
 #     a revise run past the 2 CI-reviewer fix rounds (D7; #711): adds review:admin, posts the one
 #     comment naming the findings, sends factory-done and prints `FACTORY stopped: …` (the cap).
@@ -32,8 +35,8 @@
 #   clean. Its new commits, past the PR's head on origin, each carry `Factory-Run: revise <PR>` or
 #   `Factory-Run: conflict <PR>`, and that head is an ancestor of the new one: a PR run never
 #   rewrites history, so it never rebases and never force-pushes, and the push is a plain one.
-#   A stack is the exception: its parts above a fix are rebased onto it. A conflict run takes no
-#   stack.
+#   A stack is the exception: its parts above a fix are rebased onto it, and all of them onto main
+#   for a conflict.
 #   finish.sh stop <reason> | finish.sh stop --reason-file <path>   [--push <N>-<slug> | --pr <PR>]
 #     sends factory-done and prints `FACTORY stopped: <reason>`: the triage stop and every other.
 #     --push first checks the branch as open does and pushes it, with no PR, for an attended
@@ -183,10 +186,11 @@ read_stack() { # pr
   done <<<"$rows"
 }
 
-# A revise run's stack: every part checked out from origin, the fixes in the part that breaks and
-# the parts above carried up. stack.sh update itself refuses a part that lost commits of origin's.
-check_stack_revision() { # pr branch
-  local pr=$1 branch=$2 n pull b c below=origin/main moved=0 refs=()
+# A PR run's stack: every part checked out from origin, and either the fixes in the part that breaks
+# with the parts above carried up (revise), or every part carried onto main (conflict). stack.sh
+# update itself refuses a part that lost commits of origin's.
+check_stack_run() { # mode pr branch
+  local mode=$1 pr=$2 branch=$3 n pull b c below=origin/main moved=0 refs=()
   [[ $branch =~ ^([1-9][0-9]*)-[a-z0-9]+(-[a-z0-9]+)*$ ]] || refuse "$branch isn't a <N>-<slug> branch"
   n=${BASH_REMATCH[1]}
   [[ ${part_heads[-1]} == "$branch" ]] ||
@@ -203,8 +207,15 @@ check_stack_revision() { # pr branch
   check_chain "${part_heads[@]}"
   for c in $(git rev-list "origin/main..$branch"); do
     grep -qEx "Factory-Run: (issue $n|(revise|conflict) [1-9][0-9]*)" <<<"$(git log -1 --format=%B "$c")" ||
-      refuse "commit ${c:0:12} lacks a Factory-Run trailer line, such as 'Factory-Run: revise $pr'"
+      refuse "commit ${c:0:12} lacks a Factory-Run trailer line, such as 'Factory-Run: $mode $pr'"
   done
+  if [[ $mode == conflict ]]; then
+    git merge-base --is-ancestor origin/main "${part_heads[0]}" ||
+      refuse "the stack isn't on origin/main: git rebase --update-refs origin/main $branch, resolve each conflict in its part"
+    [[ $(git rev-parse "refs/heads/$branch") != "$(git rev-parse "refs/remotes/origin/$branch")" ]] ||
+      refuse "$branch is what origin has: there is nothing to push"
+    return
+  fi
   # The round revise-findings.sh counts from. A rebase gives old rounds new ids, so count them.
   (($(revise_commits "$pr" "$branch") > $(revise_commits "$pr" "origin/$branch"))) ||
     refuse "no new commit of this round carries 'Factory-Run: revise $pr'"
@@ -350,8 +361,7 @@ if [[ ${1:-} == revise || ${1:-} == conflict ]]; then
   stacked=0
   ((${#part_prs[@]} < 2)) || stacked=1
   if ((stacked)); then
-    [[ $mode == revise ]] || refuse "PR #$pr is in a stack, which a conflict run doesn't take"
-    check_stack_revision "$pr" "$branch"
+    check_stack_run "$mode" "$pr" "$branch"
     if ! run_stack update "$pr"; then
       why="scripts/stack.sh update of PR #$pr's stack failed twice (its stderr says why)" unposted=''
       post_stop "$pr" "$why" "; parts of its stack may be pushed or left as drafts" || why="$why (and $unposted)"

@@ -141,11 +141,11 @@ the runtime and go ahead either way, as the build tickets under #58.
   while the round ran), and reads the D7 count from the plan comment's line
   `CI fix rounds: <k> of 2`, which the run sets; at 2 the run stops through `finish.sh cap`. The
   sweep selects it on the admin's Request changes too (`HANDOFF_REVIEWERS` in `factory-rules.mjs`).
-- **Conflict mode (D12):** merge `origin/main` in (no rebase, no force-push), resolve, push. No
-  in-run review or tests, unless a code hunk's resolution is neither side verbatim: then
-  `check:fast` and the related unit tests. A lockfile is regenerated. A conflict plus changes
-  requested is one revise run. Built (#711): `finish.sh conflict` and `finish.sh revise` refuse a
-  branch that no longer holds the PR's head, or a new commit without
+- **Conflict mode (D12):** merge `origin/main` in (no rebase, no force-push; a stack is rebased
+  instead, section 9), resolve, push. No in-run review or tests, unless a code hunk's resolution is
+  neither side verbatim: then `check:fast` and the related unit tests. A lockfile is regenerated. A
+  conflict plus changes requested is one revise run. Built (#711): `finish.sh conflict` and
+  `finish.sh revise` refuse a branch that no longer holds the PR's head, or a new commit without
   `Factory-Run: revise|conflict <N>`, and push plainly. A conflict run ends
   `FACTORY merged: <N>-<slug>`, which the Stop hook doesn't check (section 7): its route's steps
   would void the "no tests" rule above.
@@ -442,17 +442,34 @@ for each planned part. The run now opens the stack itself (admin, 22 Dec 2026):
   run never rewrites history": a stack stays linear, since GitHub's restack stops on a merge commit
   (#315), and each push carries a lease on the head the run fetched.
 - **Still a stop:** a part over the cap or one that can't pass alone, with the reason on the issue
-  (section 5). A stack in conflict with `main` gets no run: the sweep's log names
-  `scripts/stack.sh refresh`. A stack with a part that a lane or the admin pushed to gets none
-  either.
+  (section 5). A stack with a part that a lane or the admin pushed to gets no run.
+- **A stack in conflict with `main` is found and fixed by itself (22 Dec 2026).** GitHub's
+  `mergeable` compares a part with the one below, so it misses a conflict above the lowest part. The
+  sweep's gather therefore moves each part's own change onto `main` in turn with `git merge-tree`,
+  in a bare repo with no checkout (`stack-conflicts.mjs`), and the first part that doesn't apply is
+  the one that caused it. The sweep reads every open stack on each wake, a push to `main` included.
+  - _A factory stack_ gets one `conflict` run. It rebases the whole stack onto `main`, resolving in
+    the part where the rebase stops, and `finish.sh conflict` pushes through
+    `scripts/stack.sh update`. A part sent back gets the revise run instead, which resolves the
+    conflict first (D12). A run claimed after every part's head holds the next one, so a stack whose
+    run failed isn't tried again until a part moves; the run's stop is on its PR.
+  - _Any other stack_ gets one comment, on the part that caused it, with the files and the commands.
+    The same part, head and files never get a second one. It comes from the factory's App in a job
+    of its own, with `pull-requests: write` alone. With the kill switch off the sweep reads nothing,
+    so it posts nothing either.
 
 Pattern: the **facade** `finish.sh` already is, over `scripts/stack.sh`, with the checks as
 **preconditions** on the push. Alternatives considered: a `/factory stack <N>` mode fired by a later
 sweep (#1113's first idea; another claim, dispatch and fresh checkout for work the run has in front
 of it); reading each PR's stack from GitHub in the sweep's gather (another read a sweep, for what
-the branch names say); one revise run for each part (each moves the parts above, so their reviews
-start over, and four parts would spend the two rounds at once); one PR over the cap under
-`review:admin` (the review the cap exists to prevent); and stopping, as before.
+the branch names say; since the conflict check the gather does read the stacks, for that alone); one
+revise run for each part (each moves the parts above, so their reviews start over, and four parts
+would spend the two rounds at once); one PR over the cap under `review:admin` (the review the cap
+exists to prevent); and stopping, as before. For conflicts: rebasing every stack each time `main`
+moves (each rebase starts CI and the review over, and most stacks merge while behind); `mergeable`
+on each part (blind above the lowest one); a workflow of its own for the comments (a second reader
+of the same stacks, with its own triggers); and a run that fixes lanes' stacks too (it would rewrite
+branches a session may have checked out).
 
 ## Consequences
 

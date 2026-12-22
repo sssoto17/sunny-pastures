@@ -48,7 +48,7 @@
 #   2026): opened by sunny-factory[bot] with a factory commit, one carrying the trailer
 #   `Factory-Run: <mode> <N>` (ADR-0012, section 6). Lane PRs, opened by the App with their own
 #   commits, aren't counted (#657); the SWEEP line and the summary show both. A stack counts
-#   once and gets one revise run for all its parts, and no conflict run (#1113). Issues go by
+#   once and gets one revise or conflict run for all its parts (#1113). Issues go by
 #   Priority, then Week, then Size (D9). An eligible
 #   issue is open, at factory:ready, opened by the owner or a collaborator, with no blocked:* label,
 #   no open native blocker and no PR or branch yet; Status, Mode and Track aren't read (admin, 23
@@ -59,6 +59,10 @@
 #   made before the run starts. Each move happens only while the issue still carries a label
 #   select read (FROM), so an admin's relabel since isn't overwritten. GITHUB_TOKEN only checks out
 #   the scripts. A failed write fails the job, and nothing is fired.
+# - comment: environment `factory` (main only), for the App's token with pull-requests: write alone.
+#   A stack in conflict with main that isn't all the factory's gets one comment naming the part and
+#   the files (stack-conflicts.mjs; ADR-0012, section 9). No other job waits for it, so a comment
+#   that fails holds no run back, and the next sweep posts it.
 # - fire: calls factory-fire.yml, whose job in environment `factory-routine` (main only) POSTs
 #   `issue <N>`, `revise <PR>` or `conflict <PR>` (select's mode) to the routine once, reading
 #   FACTORY_ENABLED again first, and never retries. This job holds no permission and no
@@ -140,6 +144,7 @@ jobs:
       head: ${{ steps.decide.outputs.head }}
       mode: ${{ steps.decide.outputs.mode }}
       labels: ${{ steps.decide.outputs.labels }}
+      comments: ${{ steps.decide.outputs.comments }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -206,6 +211,33 @@ jobs:
             ISSUE=$(jq -r '.issue' <<<"$m") TO=$(jq -r '.to // "none"' <<<"$m") WHY=$(jq -r '.why' <<<"$m") \
               FROM=$(jq -r '.from' <<<"$m") SINCE=$(jq -r '.since // ""' <<<"$m") bash .github/scripts/factory-label.sh
           done
+
+  comment:
+    needs: select
+    if: needs.select.outputs.comments != '' && needs.select.outputs.comments != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    environment: factory
+    permissions:
+      contents: read # main's checkout of the scripts; the comment goes through the App's token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Comment on the stacks in conflict as sunny-factory
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          COMMENTS: ${{ needs.select.outputs.comments }}
+        run: node .github/scripts/stack-conflicts.mjs comment
 
   fire:
     needs: [select, labels]

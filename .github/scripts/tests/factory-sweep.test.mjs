@@ -594,19 +594,59 @@ describe("decideSweep", () => {
 			expect(alone.fix).toBeNull();
 		});
 
-		it("fires no conflict run on a stack, and says what fixes it", () => {
-			const pulls = [
-				...stack(700, [801, 802], { 801: { mergeable: false } }),
-				atHead(810, { mergeable: false }),
-			];
-			const d = decide({ pulls, issues: [claimed(700), claimed(810)] });
-			expect(d.fix).toMatchObject({ pr: 810, mode: "conflict" });
-			expect(d.fixSkipped).toEqual([
-				{
-					pr: 801,
-					why: "its stack is in conflict, and no run rebases a stack: scripts/stack.sh refresh 801",
-				},
-			]);
+		// What stack-conflicts.mjs finds: the stack of `parts` conflicts from part `pr` up.
+		const conflictOf = (parts, pr) => ({ stack: 9, parts, pr, head: HEAD, files: ["a.md"] });
+
+		it("fires one conflict run on the part that conflicts, before any revision", () => {
+			const pulls = [atHead(586), ...stack(700, [801, 802, 803])];
+			const conflicts = [conflictOf([801, 802, 803], 802)];
+			const issues = [claimed(586), claimed(700)];
+			const d = decide({ pulls, conflicts, issues, reviews: [review(586)] });
+			expect(d.fix).toEqual({ pr: 802, head: HEAD, mode: "conflict" });
+			expect(d.moves).toMatchObject([{ issue: 700, to: "working" }]);
+			expect(d.comments).toEqual([]);
+		});
+
+		it("reads a stack's conflict from the check, never from a part's mergeable", () => {
+			const pulls = stack(700, [801, 802], { 801: { mergeable: false } });
+			expect(decide({ pulls, issues: [claimed(700)] })).toMatchObject({
+				fix: null,
+				fixSkipped: [],
+			});
+		});
+
+		it("runs a conflict beside a part sent back as that part's one revise run (D12)", () => {
+			const conflicts = [conflictOf([801, 802], 801)];
+			const pulls = [atHead(586, { mergeable: false }), ...stack(700, [801, 802])];
+			const issues = [claimed(700)];
+			const d = decide({ pulls, conflicts, issues, reviews: [review(802)] });
+			expect(d.fix).toMatchObject({ pr: 802, mode: "revise" });
+		});
+
+		it("holds a conflict run only when one was claimed after every part's head", () => {
+			const conflicts = [conflictOf([801, 802], 801)];
+			const at = (date) => stack(700, [801, 802], { 802: { date } });
+			const issues = [claimed(700, "2026-11-28T10:30:00Z")];
+			const held = decide({ pulls: at("2026-11-28T10:20:00Z"), conflicts, issues });
+			expect(held.fix).toBeNull();
+			expect(held.fixSkipped).toMatchObject([{ pr: 801 }]);
+			// A revise run moved the part above since, and left this one's head alone.
+			const moved = decide({ pulls: at("2026-11-28T10:40:00Z"), conflicts, issues });
+			expect(moved.fix).toMatchObject({ pr: 801, mode: "conflict" });
+		});
+
+		it("comments on a stack that isn't all the factory's, even while a run is live", () => {
+			const lane = conflictOf([901, 902], 901);
+			const mixed = conflictOf([801, 802], 802);
+			const pulls = [...stack(700, [801, 802]), lanePull(901), lanePull(902)];
+			pulls[0] = { ...pulls[0], factory: false };
+			const conflicts = [lane, mixed];
+			const d = decide({ pulls, conflicts, issues: [claimed(700)] });
+			expect(d).toMatchObject({ fix: null, comments: [lane, mixed] });
+			const live = decide({ pulls, conflicts, issues: [working(5, "2026-11-28T11:00:00Z")] });
+			expect(live).toMatchObject({ dispatch: null, comments: [lane, mixed] });
+			// A part that closed since the stack was read: the next sweep judges it.
+			expect(decide({ pulls: pulls.slice(0, 3), conflicts }).comments).toEqual([mixed]);
 		});
 
 		it("leaves a stack with a part a lane or the admin pushed to", () => {
@@ -753,6 +793,17 @@ describe("readWake", () => {
 describe("sweep.yml's labels job (#619)", () => {
 	const sweepYml = readFileSync(new URL("../../workflows/sweep.yml", import.meta.url), "utf8");
 
+	// ADR-0012, section 9: a comment that fails holds no run back.
+	it("comments on stacks in a job no other waits for, with a pull-requests-only App token", () => {
+		const comment = /^ {2}comment:\n[\s\S]*?(?=^ {2}\S)/m.exec(sweepYml)[0];
+		expect(comment).toMatch(/^ {4}environment: factory$/m);
+		expect(comment.match(/permission-.*/g)).toEqual(["permission-pull-requests: write"]);
+		expect(comment).toContain("COMMENTS: ${{ needs.select.outputs.comments }}");
+		expect(comment).toContain("run: node .github/scripts/stack-conflicts.mjs comment");
+		expect(sweepYml).toContain("comments: ${{ steps.decide.outputs.comments }}");
+		expect(sweepYml).not.toMatch(/needs: .*comment/);
+	});
+
 	// #619: the moves are written before the fire, with an App token that can write issues only.
 	it("writes the label moves in their own job, before the fire, with an issues-only App token", () => {
 		const job = (name) =>
@@ -771,7 +822,7 @@ describe("sweep.yml's labels job (#619)", () => {
 		expect(fire).toMatch(/^ {4}needs: \[select, labels\]\n/m);
 		expect(fire).toContain("needs.labels.result == 'success' || needs.labels.result == 'skipped'");
 		expect(fire).not.toMatch(/environment:|FACTORY_APP_PRIVATE_KEY/);
-		expect(sweepYml.match(/FACTORY_APP_PRIVATE_KEY/g)).toHaveLength(1);
+		expect(sweepYml.replace(job("comment"), "").match(/FACTORY_APP_PRIVATE_KEY/g)).toHaveLength(1);
 	});
 });
 
@@ -795,6 +846,7 @@ describe("factory-sweep.mjs", () => {
 			refs: [],
 			reviews: [],
 			done: [],
+			conflicts: [],
 			...files,
 		};
 		for (const [k, v] of Object.entries(data))
@@ -824,7 +876,7 @@ describe("factory-sweep.mjs", () => {
 		const r = cli({ FACTORY_ENABLED: "true" }, { pulls });
 		expect(r.code).toBe(0);
 		expect(r.out).toBe(
-			'issue=60\npr=\nhead=\nmode=issue\nlabels=[{"issue":60,"from":"ready","to":"working","why":"dispatched"}]\n',
+			'issue=60\npr=\nhead=\nmode=issue\nlabels=[{"issue":60,"from":"ready","to":"working","why":"dispatched"}]\ncomments=[]\n',
 		);
 		expect(r.log).toMatch(/^LABELS #60 factory:ready -> factory:working \(dispatched\)$/m);
 		expect(r.log).toMatch(/^SWEEP dispatch #60 \(P2\) factory=1 cap=4 lanes=2 \(not counted\)$/m);
@@ -839,7 +891,7 @@ describe("factory-sweep.mjs", () => {
 	it("says in the SWEEP line and the summary why the cap holds a new issue back", () => {
 		const pulls = [...[1, 2, 3, 4].map((n) => factoryPull(600 + n)), lanePull(645)];
 		const r = cli({ FACTORY_ENABLED: "true" }, { pulls });
-		expect([r.code, r.out]).toEqual([0, "issue=\npr=\nhead=\nmode=\nlabels=[]\n"]);
+		expect([r.code, r.out]).toEqual([0, "issue=\npr=\nhead=\nmode=\nlabels=[]\ncomments=[]\n"]);
 		expect(r.log).toMatch(
 			/^SWEEP none: open-PR cap reached: 4 open factory PRs, cap 4 factory=4 cap=4 lanes=1 \(not counted\)$/m,
 		);
@@ -876,7 +928,7 @@ describe("factory-sweep.mjs", () => {
 	it("writes an empty issue and says why when the switch is off, without reading the files", () => {
 		const r = cli({ FACTORY_ENABLED: "false", SWEEP_DIR: "/nonexistent" });
 		expect(r.code).toBe(0);
-		expect(r.out).toBe("issue=\npr=\nhead=\nmode=\nlabels=[]\n");
+		expect(r.out).toBe("issue=\npr=\nhead=\nmode=\nlabels=[]\ncomments=[]\n");
 		expect(r.log).toMatch(/^SWEEP none: switch off: FACTORY_ENABLED is "false"$/m);
 		expect(r.summary).toContain("- Switch: off");
 	});
@@ -888,7 +940,9 @@ describe("factory-sweep.mjs", () => {
 		const r = cli({ FACTORY_ENABLED: "true" }, { pulls, reviews, issues });
 		expect(r.code).toBe(0);
 		const labels = '[{"issue":587,"from":"review","to":"working","why":"fix round on PR #587"}]';
-		expect(r.out).toBe(`issue=\npr=587\nhead=${HEAD}\nmode=revise\nlabels=${labels}\n`);
+		expect(r.out).toBe(
+			`issue=\npr=587\nhead=${HEAD}\nmode=revise\nlabels=${labels}\ncomments=[]\n`,
+		);
 		const skipped =
 			"a run was claimed on #586 at 2026-11-28T10:30:00Z, after its head f6cd23e; its stop, if it recorded one, is PR #586's newest `FACTORY stopped` comment";
 		expect(r.log.split("\n").find((l) => l.startsWith("SWEEP "))).toBe(
@@ -905,13 +959,22 @@ describe("factory-sweep.mjs", () => {
 		const labels = '[{"issue":590,"from":"review","to":"working","why":"conflict on PR #590"}]';
 		expect([r.code, r.out]).toEqual([
 			0,
-			`issue=\npr=590\nhead=${HEAD}\nmode=conflict\nlabels=${labels}\n`,
+			`issue=\npr=590\nhead=${HEAD}\nmode=conflict\nlabels=${labels}\ncomments=[]\n`,
 		]);
 		const sweepLine = r.log.split("\n").find((l) => l.startsWith("SWEEP "));
 		expect(sweepLine).toBe(
 			"SWEEP conflict on PR #590 at f6cd23e factory=1 cap=4 lanes=0 (not counted); woken by a push to main",
 		);
 		expect(r.summary).toContain("- Woken by: a push to main");
+	});
+
+	it("hands on the stacks to comment on, and names each in the log and the summary", () => {
+		const conflicts = [{ stack: 9, parts: [8, 9], pr: 9, head: HEAD, files: ["a\nb.md"] }];
+		const r = cli({ FACTORY_ENABLED: "true" }, { pulls: [lanePull(8), lanePull(9)], conflicts });
+		const line = r.out.split("\n").find((l) => l.startsWith("comments="));
+		expect(JSON.parse(line.slice("comments=".length))).toEqual(conflicts);
+		expect(r.log).toMatch(/^STACK #9 in conflict from PR #9, not the factory's: a comment$/m);
+		expect(r.summary).toContain("- stack #9: the conflict starts in PR #9");
 	});
 
 	it("names the PR a review hand-off carried", () => {
@@ -1007,6 +1070,7 @@ case "$*" in
   *"labels=factory:review"*) echo "\${FAKE_REVIEW-}" ;;
   *"labels=factory:failed"*) echo "\${FAKE_FAILED-}" ;;
   *"/issues/70/dependencies/blocked_by"*) echo 594 ;;
+  *"/stacks?"*) [[ -z \${FAKE_STACKS-} ]] || jq -c "$q" <<<"$FAKE_STACKS" ;;
   *"pulls?state=closed"*) echo "\${FAKE_CLOSED:-[]}" ;;
   *"pulls?state=open"*) echo "\${FAKE_PULLS-}" ;;
   *"/commits"*) n=\${url#*/pulls/}; v=FAKE_COMMITS_\${n%%/*}; jq -c '.[]' <<<"\${!v:-[[]]}" | while read -r page; do jq -r "$q" <<<"$page"; done ;;
@@ -1052,11 +1116,11 @@ esac
 			"repos/sssoto17/sunny-pastures/actions/workflows/sweep.yml/runs?event=repository_dispatch&per_page=30 token=repo-token",
 		);
 		expect(g.log).toMatch(
-			/^SWEEP gather: issues=0 pulls=0 closed=0 branches=0 reviews=0 done=0 items=0$/m,
+			/^SWEEP gather: issues=0 pulls=0 closed=0 branches=0 reviews=0 done=0 conflicts=0 items=0$/m,
 		);
 		const calls = g.calls.trim().split("\n");
 		// #715: the only workflow runs read are sweep.yml's own factory-done runs.
-		expect(calls).toHaveLength(10);
+		expect(calls).toHaveLength(11);
 		expect(calls.filter((c) => c.includes("/actions/"))).toHaveLength(1);
 		for (const c of calls) {
 			expect(c).toMatch(c.includes("projectsV2") ? /token=board-token$/ : /token=repo-token$/);
@@ -1356,6 +1420,67 @@ esac
 		const missing = gather({ FACTORY_ENABLED: "true", FAKE_FIELDS: "1,2" });
 		expect(missing.code).toBe(1);
 		expect(missing.log).toContain("the board's Priority, Week and Size fields weren't all found");
+	});
+
+	// ADR-0012, section 9: each open stack on main, its open parts only, checked against main itself.
+	it("writes the open stacks that conflict with main", () => {
+		const server = mkdtempSync(join(tmpdir(), "factory-sweep-server-"));
+		const repo = join(server, "sssoto17/sunny-pastures");
+		const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" }).stdout;
+		const change = (text) => {
+			writeFileSync(join(repo, "a.txt"), text);
+			git("add", "-A");
+			git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x");
+			return git("rev-parse", "HEAD").trim();
+		};
+		try {
+			mkdirSync(repo, { recursive: true });
+			git("init", "-q", "-b", "main");
+			git("config", "commit.gpgsign", "false");
+			git("config", "uploadpack.allowAnySHA1InWant", "true");
+			change("base\n");
+			git("switch", "-q", "-c", "part");
+			const sha = change("part\n");
+			git("switch", "-q", "main");
+			change("main\n");
+			const part = (number, state) => ({ number, state, head: { sha } });
+			const stack = (number, over) => ({
+				number,
+				open: true,
+				base: { ref: "main" },
+				pull_requests: [part(number + 1, "closed"), part(number + 2, "open")],
+				...over,
+			});
+			const g = gather({
+				FACTORY_ENABLED: "true",
+				GITHUB_SERVER_URL: `file://${server}`,
+				FAKE_STACKS: JSON.stringify([
+					stack(40),
+					stack(50, { open: false }),
+					stack(60, { base: { ref: "release" } }),
+				]),
+			});
+			expect(g.code).toBe(0);
+			expect(read("conflicts.json")).toEqual([
+				{ stack: 40, parts: [42], pr: 42, head: sha, files: ["a.txt"] },
+			]);
+		} finally {
+			rmSync(server, { recursive: true, force: true });
+		}
+	});
+
+	it("carries on without the conflicts when main can't be fetched, and says so", () => {
+		const stack = { number: 40, open: true, base: { ref: "main" } };
+		const parts = [{ number: 41, state: "open", head: { sha: HEAD } }];
+		const g = gather({
+			FACTORY_ENABLED: "true",
+			GITHUB_SERVER_URL: "file:///nowhere",
+			FAKE_STACKS: JSON.stringify([{ ...stack, pull_requests: parts }]),
+		});
+		expect(g.code).toBe(0);
+		expect(g.log).toMatch(/^::warning title=sweep::the stacks weren't checked/m);
+		expect(read("conflicts.json")).toEqual([]);
+		expect(read("items.json")).toEqual([]);
 	});
 
 	// gh --paginate applies --jq to each page: the pages' commits are written as one list (#781).
