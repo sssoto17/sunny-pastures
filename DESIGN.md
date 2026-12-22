@@ -692,7 +692,9 @@ A working building's badge on the map (#1144): a 48 px linen disc with what is b
 GoodPicture at `xs`), ringed 4 px by the job's progress in hedge green over a pale linen track, on
 the float shadow. It stands over the building's top right while a job runs, and the building
 breathes meanwhile (SpriteButton's `breathe`: a slow swell from its base on the ambient beat,
-resting under reduced motion). Decoration: the building's name and its hover say it in words.
+resting under reduced motion). On a desktop, a pointer on the badge opens the HoverCard, and one
+elsewhere on the building or pen opens nothing; a press on it opens the panel (#1369). Decoration:
+the building's name and its hover say it in words.
 
 ### HoverCard
 
@@ -851,14 +853,14 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   450 ms until every animal has eaten or the sim refuses. Running out mid-drag says the sim's reason
   once, rising at the pointer. Short of feed, the bubble and the thoughts show only the feed, faded,
   and a tap on either opens the pen's panel; nothing on the map shows the feed mill (#1371). The
-  pen's badge is its product on the way in a RingBadge, and a desktop hover grows the head of a
-  HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its parts, its
-  badge or a fed animal opens its panel beside it, as a facility's: its animal in small and its
-  product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of
-  feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel
-  as its Chain stop does, while the map glides the mill and its panel into view (400 ms,
-  `ease-in-out`, none under reduced motion). On a phone the pen's own panel glides the pen to the
-  top middle, over the sheet.
+  pen's badge is its product on the way in a RingBadge, and a desktop hover on the badge grows the
+  head of a HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its
+  parts, its badge or a fed animal opens its panel beside it, as a facility's: its animal in small
+  and its product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades;
+  short of feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the
+  mill's panel as its Chain stop does, while the map glides the mill and its panel into view (400
+  ms, `ease-in-out`, none under reduced motion). On a phone the pen's own panel glides the pen to
+  the top middle, over the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

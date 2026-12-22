@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitForElementToBeRemoved } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FarmState } from "@sunny-pastures/sim";
@@ -37,10 +37,31 @@ function standLot(badge: HTMLElement, at: { readonly right: number; readonly top
 	vi.spyOn(lot, "getBoundingClientRect").mockReturnValue(box as DOMRect);
 }
 
+/** The hover card named `label`, or null while none is open. */
+function queryCard(label: string) {
+	return screen.queryByRole("group", { name: label });
+}
+
 describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 	"the hover card of the $label (#1369)",
 	({ label }) => {
 		const name = new RegExp(`^${label}`);
+
+		it("opens from the badge alone, and closes once the pointer leaves both", async () => {
+			const user = await renderLoadedFarm(harness, start, working);
+
+			await user.hover(getLotTile(name));
+			expect(queryCard(label)).toBeNull();
+
+			await user.hover(getLotBadge(name));
+			const card = screen.getByRole("group", { name: label });
+			await user.hover(card);
+			await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+			expect(queryCard(label)).toBe(card);
+
+			await user.hover(getLotTile(name));
+			await waitForElementToBeRemoved(card);
+		});
 
 		it("stands its disc on the badge, drawn at the map's zoom as the badge is", async () => {
 			const user = await renderLoadedFarm(harness, start, working);
@@ -51,7 +72,7 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			standLot(badge, { right: 500, top: 300 });
 			const picture = badge.querySelector("img")?.className;
 
-			await user.hover(getLotTile(name));
+			await user.hover(badge);
 
 			const card = screen.getByRole("group", { name: label });
 			expect(card.querySelector("[data-progress] img")?.className).toBe(picture);
@@ -64,5 +85,47 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			expect(Number.parseFloat(float?.left ?? "") + 9).toBeCloseTo(500 - 36 * zoom);
 			expect(Number.parseFloat(float?.top ?? "") + 9).toBeCloseTo(300 - 48 * zoom);
 		});
+
+		it("opens the panel on a press on its disc, which covers the badge", async () => {
+			const user = await renderLoadedFarm(harness, start, working);
+			await user.hover(getLotBadge(name));
+			const disc = queryCard(label)?.querySelector("[data-progress]");
+
+			fireEvent.click(disc ?? document.body);
+
+			expect(screen.getByRole("dialog", { name: label })).toBeTruthy();
+			expect(queryCard(label)).toBeNull();
+		});
+
+		it("opens for no touch and no held button", async () => {
+			await renderLoadedFarm(harness, start, working);
+			const badge = getLotBadge(name);
+
+			fireEvent.pointerEnter(badge, { pointerType: "touch" });
+			fireEvent.pointerEnter(badge, { pointerType: "mouse", buttons: 1 });
+
+			expect(queryCard(label)).toBeNull();
+		});
+
+		it("has none while nothing is on its way", async () => {
+			const user = await renderLoadedFarm(harness, start, {
+				pens: [{ trough: 0, animals: [{ status: "idle" }], products: 0 }],
+				facilities: (working.facilities ?? []).map((owned) => owned && { ...owned, jobs: [] }),
+			});
+
+			await user.hover(getLotTile(name));
+
+			expect(queryCard(label)).toBeNull();
+		});
 	},
 );
+
+describe("the bakery's badge (#1369)", () => {
+	it("opens the panel on a press, as the pen's does", async () => {
+		await renderLoadedFarm(harness, start, working);
+
+		fireEvent.click(getLotBadge(/^Bakery/));
+
+		expect(screen.getByRole("dialog", { name: "Bakery" })).toBeTruthy();
+	});
+});
