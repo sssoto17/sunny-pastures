@@ -958,6 +958,53 @@ describe("Popover", () => {
 	});
 });
 
+describe("Popover controlled by its owner (#1345)", () => {
+	it("shows only while its owner says so, and asks to open and close", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		const renderAt = (isOpen: boolean) => (
+			<Popover
+				trigger={<Button>Info</Button>}
+				title="Details"
+				open={isOpen}
+				onOpenChange={onOpenChange}
+			>
+				<p>Ripens in two minutes.</p>
+			</Popover>
+		);
+		const { rerender } = render(renderAt(false));
+
+		await user.click(screen.getByRole("button", { name: "Info" }));
+		expect(onOpenChange).toHaveBeenLastCalledWith(true);
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		rerender(renderAt(true));
+		await user.click(screen.getByRole("button", { name: "Close Details" }));
+		expect(onOpenChange).toHaveBeenLastCalledWith(false);
+		expect(screen.getByRole("dialog", { name: "Details" })).toBeTruthy();
+
+		rerender(renderAt(false));
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("tells its owner as it opens and closes when it keeps its own state", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<Popover trigger={<Button>Info</Button>} title="Details" onOpenChange={onOpenChange}>
+				<p>Ripens in two minutes.</p>
+			</Popover>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Info" }));
+		expect(screen.getByRole("dialog", { name: "Details" })).toBeTruthy();
+		await user.keyboard("{Escape}");
+
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+	});
+});
+
 describe("Popover's close", () => {
 	it("closes the popover from its × (#1051)", async () => {
 		const user = userEvent.setup();
