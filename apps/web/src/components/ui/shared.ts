@@ -25,6 +25,9 @@ export const focusRing =
 export const raised =
 	"border border-transparent bg-card text-ink forced-colors:border-[CanvasText]";
 
+/** Float's soft layer only, with no edge line: a small card that reads lighter than a popover. */
+export const softShadow = "shadow-[0_10px_24px_rgb(60_40_20/0.18)]";
+
 /** The scrim every modal sits on: 40% walnut, fading in and out. */
 export const overlay =
 	"fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0";

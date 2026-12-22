@@ -31,6 +31,8 @@ export interface HudProps {
 	readonly notice?: ReactNode;
 	/** The storage dialog's open state, shared with the map's barn (#950). */
 	readonly storageOpen?: OpenState;
+	/** The save note's open state, which the onboarding tag waits for (#1439). */
+	readonly noteOpen?: OpenState;
 	/** The Storage tile's element, where the map's collected goods fly to (#1054). */
 	readonly storageRef?: Ref<HTMLButtonElement>;
 	/** Goods landed on Storage: each landing bumps the tile and shows what landed (#1054, #1133). */
@@ -53,7 +55,7 @@ export type HudAccount =
 
 const noAccount: HudAccount = { kind: "none" };
 
-export function Hud({ notice, account = noAccount, ...corner }: HudProps) {
+export function Hud({ notice, account = noAccount, noteOpen, ...corner }: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const name = useFarm((s) => s.name);
@@ -67,7 +69,7 @@ export function Hud({ notice, account = noAccount, ...corner }: HudProps) {
 
 	if (coins === null || progress === null) return null;
 
-	const note = drawNote(account, isPhone);
+	const note = drawNote(account, isPhone, noteOpen);
 
 	return (
 		<section aria-label="Farm status" className="pointer-events-none fixed inset-0 z-40">
@@ -98,7 +100,7 @@ export function Hud({ notice, account = noAccount, ...corner }: HudProps) {
 	);
 }
 
-interface CornerProps extends Omit<HudProps, "notice" | "account"> {
+interface CornerProps extends Omit<HudProps, "notice" | "account" | "noteOpen"> {
 	/** The ⓘ, on top of the rail on a phone. */
 	readonly note: ReactNode;
 }
@@ -122,11 +124,15 @@ function Corner({ note, actions, storageOpen, storageRef, landed }: CornerProps)
  * The ⓘ and its note, beside the rail on a phone and below the top row elsewhere. It is the
  * anonymous farm's: hidden once linked, and until the account is read (#1249).
  */
-function drawNote(account: HudAccount, isPhone: boolean): ReactNode {
+function drawNote(account: HudAccount, isPhone: boolean, open?: OpenState): ReactNode {
 	if (account.kind === "reading" || account.kind === "linked") return null;
 
 	const keepFarm = account.kind === "anonymous" ? account.keepFarm : null;
-	return <SaveNote placement={isPhone ? "beside" : "below"}>{keepFarm}</SaveNote>;
+	return (
+		<SaveNote placement={isPhone ? "beside" : "below"} open={open}>
+			{keepFarm}
+		</SaveNote>
+	);
 }
 
 /*

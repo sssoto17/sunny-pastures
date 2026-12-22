@@ -10,7 +10,7 @@ import { accept, createFakeApi, failure, type FakeApi } from "@/client/store/tes
 import { renderWithStore } from "@/client/store/tests/held";
 import type { FarmEnvelope } from "@/contract";
 
-import { LevelUp } from "../index";
+import { LevelUp, type LevelUpProps } from "../index";
 
 const start = 1_000_000;
 const shownKey = "sunny-pastures:level-shown";
@@ -41,11 +41,11 @@ afterEach(() => {
 });
 
 /** Renders the dialog over a store that loads `farm`, with the Level last shown already stored. */
-async function setup(farm: FarmEnvelope, shown: string | null, onClose?: (level: number) => void) {
+async function setup(farm: FarmEnvelope, shown: string | null, props: LevelUpProps = {}) {
 	if (shown !== null) localStorage.setItem(shownKey, shown);
 	fake = createFakeApi();
 	store = createFarmStore({ api: fake.api });
-	renderWithStore(onClose === undefined ? <LevelUp /> : <LevelUp onClose={onClose} />, store);
+	renderWithStore(<LevelUp {...props} />, store);
 	const loading = state().load();
 	await act(() => fake.loads[0]?.answer({ ok: true, farm }));
 	await act(() => loading);
@@ -127,12 +127,23 @@ describe("LevelUp", () => {
 
 	it("tells its owner the top Level it closed at, for the account's nudge (#1249)", async () => {
 		const onClose = vi.fn();
-		await setup(farmAt(35), "1", onClose);
+		await setup(farmAt(35), "1", { onClose });
 		expect(onClose).not.toHaveBeenCalled();
 
 		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 		expect(onClose).toHaveBeenCalledWith(3);
 		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("says it is closed once it has checked the Level, and as it opens and closes (#1439)", async () => {
+		const onOpenChange = vi.fn();
+		const farm = farmAt(9);
+		await setup(farm, "1", { onOpenChange });
+		expect(onOpenChange.mock.calls).toEqual([[false]]);
+
+		await harvestConfirmed(farm);
+		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+		expect(onOpenChange.mock.calls).toEqual([[false], [true], [false]]);
 	});
 
 	it("stays closed on a first visit, and remembers the Level it found", async () => {

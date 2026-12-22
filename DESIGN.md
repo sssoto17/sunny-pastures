@@ -797,6 +797,21 @@ when a number passes.
 A small linen tray of IconButtons, raised, in the bottom right corner of its parent, clear of the
 home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
 
+### HintTag
+
+The onboarding tag (#1439, decided in #1294): a few words on what to press next, hanging at that
+piece. A linen card with 12 px corners, 8 px by 12 px of padding and the Tooltip's soft shadow, at
+most 210 px wide, its words centred in bold at `text-sm`, with an optional quiet line under them in
+`muted` at `text-xs`, and a 14 × 7 px arrow to its piece. Near the screen's edge the card moves in
+to stay 8 px inside it, and the arrow stays on the piece. It fades in and rises 4 px over Base with
+`ease-out`, and goes at once; under reduced motion it only fades. It takes no press, so what is
+under it does. It is hidden from assistive tech: a polite live region says each step once, in words,
+without the countdown.
+
+It hangs under its piece by default. `side="over"` stands it above, its arrow pointing down, and
+`side="tile"` is for the Orders tile: over it, and left of it on a phone, where the tiles are at the
+right edge.
+
 ### The map (#612)
 
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
@@ -847,6 +862,18 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   0.25 of its height down, with no count (the Orders tile's badge has it); a tap opens the order
   board, as the stall does, and the bell pops away when the last ready order goes (#1275). "Barn
   full!" rises to the right of the building, or to the left where the right has no room.
+- **Onboarding hints (#1439, decided in #1294):** until the farm owns a building, one HintTag says
+  the step that waits. On the field it hangs under a plot, its arrow on the front corner, the plot
+  that fits nearest the middle of the first view: "Tap a plot to plant wheat", "Plant the other
+  plots too", "Ripe! Tap it, or swipe across the field", or the plot's time left. While the crop
+  bubbles are open it hangs under their plot. It lies over every lot and Buy tag, moves with the
+  map, and is never drawn under its real size. It hides while the save note, a dialog, a panel or a
+  growing plot's time left is open, and during a drag that plants or harvests. The farm alone says
+  which step waits, so a reload keeps it and nothing is stored. Off the field it says "You can
+  deliver an order" at the Orders tile, and from Level 2 "Buy your first building" over the feed
+  mill's ghost, hidden while a lot's offer is open. As that last one first shows on a visit, the map
+  glides at its own zoom to bring the mill's lot to the middle, 0.4 down what the HUD leaves, unless
+  the lot, the tag and its Buy tag already fit in view.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on

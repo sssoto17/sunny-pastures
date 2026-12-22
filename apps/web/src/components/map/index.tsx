@@ -24,7 +24,8 @@ import { createPortal } from "react-dom";
 import type { Action } from "@sunny-pastures/sim";
 
 import { useSprite } from "@/client/sprites";
-import { useFarmShallow } from "@/client/store/context";
+import { selectHintStep } from "@/client/store";
+import { useFarm, useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
 import {
 	Badge,
@@ -42,6 +43,7 @@ import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
+import { findBuildingView, MapHints, type MapHint } from "./hint";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
@@ -80,7 +82,7 @@ import {
 	type View,
 	type Visible,
 } from "./view";
-import { findGroundStyle, findWorld, type Rect } from "./world";
+import { findGroundStyle, findWorld, overLotsStyle, type Rect } from "./world";
 
 export type { GoodsFlight } from "./collect";
 export type { Lot } from "./lots";
@@ -127,6 +129,11 @@ export interface FarmMapProps {
 	 * offer, so an open panel closes. A drag, or a press on anything else, isn't one.
 	 */
 	readonly onTurnTo?: () => void;
+	/**
+	 * Shows the onboarding tag at the piece to press next, or under `openPlot` while its crop
+	 * bubbles are open (#1439); null hides it, as while a dialog is open.
+	 */
+	readonly hint?: MapHint | null;
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
@@ -177,10 +184,9 @@ export function FarmMap({
 	renderLot = showButton,
 	glideTo = null,
 	onTurnTo,
+	hint,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
-	// The HUD's box, from `Game`'s layout context (#1017): null until the HUD first publishes it.
-	const hudInset = useHudInset();
 	// The inset the camera last framed or clamped in, read by the camera's callbacks.
 	const inset = useRef(noInset);
 	const [{ view, bleed }, setCamera] = useState<Camera>(initialCamera);
@@ -202,7 +208,7 @@ export function FarmMap({
 			};
 		});
 	}, []);
-	const { isGliding, stay, hold, moveView } = useGlide(glideTo, container, setView);
+	const { isGliding, stay, hold, moveView, glide } = useGlide(glideTo, container, setView);
 	// A double tap brings the spot closer, or goes back to the starting view (#1177).
 	const handleDoubleTap = (at: Point) => {
 		const visible = readVisible(container.current, inset.current);
@@ -224,6 +230,9 @@ export function FarmMap({
 		);
 	}, [setView]);
 	const lotPans = useLotPans(container, inset, moveView, onTurnTo);
+	// A lot's open offer hides the onboarding tag; the map alone knows of it (#1439).
+	const shownHint = lotPans.offerLot === null ? hint : null;
+	useGlideToBuilding(shownHint, container, inset, glide);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -238,33 +247,7 @@ export function FarmMap({
 		moveView((v) => zoomAt(v, factor, readCentre(container.current)));
 	};
 
-	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
-	// HUD's box can grow and shrink, as its rows wrap (#950). First of the effects, so the recentre
-	// below frames in the new box too.
-	useLayoutEffect(() => {
-		inset.current = hudInset ?? noInset;
-		setView((v) => v);
-	}, [hudInset, setView]);
-
-	// Once, before the first paint, so the farm opens on the starting lots; and once more when the
-	// HUD, mounted after the map, first publishes the box it covers (#612).
-	const hasHudInset = hudInset !== null;
-	useLayoutEffect(() => {
-		handleRecentre();
-	}, [handleRecentre, hasHudInset]);
-
-	// A resize changes the part of the map that is visible too, so the view is clamped again.
-	useLayoutEffect(() => {
-		const handleResize = () => {
-			setView((v) => v);
-		};
-		const element = container.current;
-		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleResize) : null;
-		if (element !== null) observer?.observe(element);
-		return () => {
-			observer?.disconnect();
-		};
-	}, [setView]);
+	useFraming(container, inset, setView, handleRecentre);
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
 		// Leave browser shortcuts (Ctrl/Cmd +, -, 0 zoom; Alt+arrows history) alone.
@@ -304,6 +287,8 @@ export function FarmMap({
 					pans={lotPans}
 					renderLot={renderLot}
 				/>
+				{/* After the lots' labels and as deep, so it lies over a Buy tag. */}
+				<MapHints view={view} hint={shownHint} />
 			</div>
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
 			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). */}
@@ -349,6 +334,10 @@ interface LotPans {
 	readonly focus: (lot: Lot, token: Element | null) => void;
 	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
 	readonly openOffer: (lot: Lot) => void;
+	/** Called as a lot's offer opens or closes, however it does. */
+	readonly changeOffer: (lot: Lot, isOpen: boolean) => void;
+	/** The lot whose offer is open, or null. */
+	readonly offerLot: Lot | null;
 }
 
 /**
@@ -393,7 +382,13 @@ function useLotPans(
 		},
 		[container, inset, setView, onTurnTo],
 	);
-	return { focus, openOffer };
+	const [offerLot, setOfferLot] = useState<Lot | null>(null);
+	const changeOffer = useCallback((lot: Lot, isOpen: boolean) => {
+		// One offer may close after the next one's opened.
+		if (isOpen) setOfferLot(lot);
+		else setOfferLot((current) => (current === lot ? null : current));
+	}, []);
+	return { focus, openOffer, changeOffer, offerLot };
 }
 
 /** The content's transition, only while a glide moves it. */
@@ -408,6 +403,48 @@ const glideClass =
 const phoneQuery =
 	"(pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 499px)";
 
+/**
+ * Keeps the camera to the part of the map that is visible: framed on the starting lots as the farm
+ * opens, and clamped again whenever that part changes, by the HUD's box or a resize. Pattern: a
+ * hook of layout effects, so every one of them runs before the paint.
+ */
+function useFraming(
+	container: RefObject<HTMLDivElement | null>,
+	inset: RefObject<HudInset>,
+	setView: (update: (view: View) => View) => void,
+	handleRecentre: () => void,
+): void {
+	// The HUD's box, from `Game`'s layout context (#1017): null until the HUD first publishes it.
+	const hudInset = useHudInset();
+	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
+	// HUD's box can grow and shrink, as its rows wrap (#950). First of the effects, so the recentre
+	// below frames in the new box too.
+	useLayoutEffect(() => {
+		inset.current = hudInset ?? noInset;
+		setView((v) => v);
+	}, [inset, hudInset, setView]);
+
+	// Once, before the first paint, so the farm opens on the starting lots; and once more when the
+	// HUD, mounted after the map, first publishes the box it covers (#612).
+	const hasHudInset = hudInset !== null;
+	useLayoutEffect(() => {
+		handleRecentre();
+	}, [handleRecentre, hasHudInset]);
+
+	// A resize changes the part of the map that is visible too, so the view is clamped again.
+	useLayoutEffect(() => {
+		const handleResize = () => {
+			setView((v) => v);
+		};
+		const element = container.current;
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleResize) : null;
+		if (element !== null) observer?.observe(element);
+		return () => {
+			observer?.disconnect();
+		};
+	}, [container, setView]);
+}
+
 /** What `useGlide` returns. */
 interface Glide {
 	/** Whether a glide is moving the map, which the content's transition follows. */
@@ -421,6 +458,8 @@ interface Glide {
 	readonly hold: () => void;
 	/** The player's own move of the camera: it stays. */
 	readonly moveView: (update: (view: View) => View, isFree?: boolean) => void;
+	/** Glides once to the view `update` gives, which stays: nothing takes the map back. */
+	readonly glide: (update: (view: View) => View) => void;
 }
 
 /**
@@ -479,7 +518,52 @@ function useGlide(
 		},
 		[setView, stay],
 	);
-	return { isGliding, stay, hold, moveView };
+	const [once, setOnce] = useState(0);
+	const glide = useCallback(
+		(update: (view: View) => View) => {
+			before.current = null;
+			setIsGliding(true);
+			// Clamped, unlike the glide beside a panel: the map stays here, so a later drag mustn't jump.
+			setView(update, false);
+			setOnce((count) => count + 1);
+		},
+		[setView],
+	);
+	// The one glide ends after its time, as the glide to a lot above does.
+	useEffect(() => {
+		if (once === 0) return;
+
+		const timer = setTimeout(() => {
+			setIsGliding(false);
+		}, glideMs);
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [once]);
+	return { isGliding, stay, hold, moveView, glide };
+}
+
+/**
+ * The one glide to the first building (#1439): as its step's tag first shows, the map brings the
+ * lot into view, unless it is already comfortably there. Once per visit, so a player who then moves
+ * the map or opens the order board is left where they are.
+ */
+function useGlideToBuilding(
+	hint: MapHint | null | undefined,
+	container: RefObject<HTMLDivElement | null>,
+	inset: RefObject<HudInset>,
+	glide: Glide["glide"],
+): void {
+	const isShown = hint !== null && hint !== undefined;
+	const isBuying = useFarm((store) => selectHintStep(store) === "buy") && isShown;
+	const hasShown = useRef(false);
+	useEffect(() => {
+		if (!isBuying || hasShown.current) return;
+
+		hasShown.current = true;
+		const visible = readVisible(container.current, inset.current);
+		glide((view) => findBuildingView(view, visible) ?? view);
+	}, [isBuying, container, inset, glide]);
 }
 
 /** The middle of a lot's footprint box, in content px. */
@@ -646,23 +730,10 @@ function Lots(props: LotsProps) {
 			<Scenery layer="props" light={light} />
 			{/* What hangs under a lot for sale, its Buy tag or its locked tip, over every lot and
 			    prop, whose depths are small sums of tiles (#1288). */}
-			<div
-				ref={setLabels}
-				data-lot-labels=""
-				style={{
-					position: "absolute",
-					left: 0,
-					top: 0,
-					zIndex: labelsDepth,
-					pointerEvents: "none",
-				}}
-			/>
+			<div ref={setLabels} data-lot-labels="" style={overLotsStyle} />
 		</>
 	);
 }
-
-/** Over every lot's and prop's depth, `col + row` of a tile on the map. */
-const labelsDepth = 1000;
 
 interface LotButtonProps {
 	readonly lot: Lot;
@@ -766,7 +837,10 @@ function LotButton({
 						onBuy={onBuy}
 						canAct={canAct}
 						isOpen={offer.isOpen}
-						onOpenChange={offer.onOpenChange}
+						onOpenChange={(isOpen) => {
+							offer.onOpenChange(isOpen);
+							pans.changeOffer(lot, isOpen);
+						}}
 						isByKey={offer.isByKey}
 					/>
 				),

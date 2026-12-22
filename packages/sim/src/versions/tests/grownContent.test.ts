@@ -123,16 +123,20 @@ describe("version 3's rows from before its storage steps (#1127, #1191)", () => 
 	const earlierSim = createSim(earlier);
 	const versions = createVersions(registry);
 
-	/** The rows the store logged for `transitions`, replayed one by one: each farm's hash. */
-	const replayRows = (id: string, transitions: readonly Transition[]): string[] => {
+	/**
+	 * The rows the store logged for `transitions`, replayed one by one: the farm after each. The farms
+	 * are compared whole, not by `stateHash`: it holds as much, and hashing every row of 1,000 runs is
+	 * too slow under coverage in `ci / test`.
+	 */
+	const replayRows = (id: string, transitions: readonly Transition[]): FarmState[] => {
 		let farm: VersionedFarm = { state: versions.getSim(3).newFarm(id), rulesVersion: 3 };
 		return transitions.map(({ action, at }, i) => {
 			farm = versions.applyRow(farm, { seq: i + 1, at, action, rulesVersion: 3 });
-			return stateHash(farm.state);
+			return farm.state;
 		});
 	};
-	const listHashes = (transitions: readonly Transition[]): string[] =>
-		transitions.map(({ after }) => stateHash(after));
+	const listFarms = (transitions: readonly Transition[]): FarmState[] =>
+		transitions.map(({ after }) => after);
 
 	it("were played under the content main held before #1127, by its hash", () => {
 		// `stateHash(v3Content)` at 703e14d, the commit before #1127.
@@ -146,7 +150,7 @@ describe("version 3's rows from before its storage steps (#1127, #1191)", () => 
 			fc.property(farmId, timedActions, (id, played) => {
 				const { transitions } = play(earlierSim, id, played);
 
-				expect(replayRows(id, transitions)).toEqual(listHashes(transitions));
+				expect(replayRows(id, transitions)).toStrictEqual(listFarms(transitions));
 			}),
 			params,
 		);
@@ -156,7 +160,7 @@ describe("version 3's rows from before its storage steps (#1127, #1191)", () => 
 		const { transitions } = steerFarm(earlierSim, earlier, "steered");
 
 		expect(transitions.length).toBeGreaterThan(0);
-		expect(replayRows("steered", transitions)).toEqual(listHashes(transitions));
+		expect(replayRows("steered", transitions)).toStrictEqual(listFarms(transitions));
 	});
 });
 

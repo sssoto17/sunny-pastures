@@ -164,6 +164,15 @@
    ease's own ends, and the nearly straight middle runs linear. `fly-across` and `fly-path` also
    centre the piece on its point (the -50%s), since a `translate` utility beside them would be
    overridden from the first frame by the keyframes' `both` fill (#1097 review). */
+/* The onboarding tag comes in (#1439): it fades in and rises 4 px, its own px, which HintTag sets to
+   0 under reduced motion. */
+@keyframes hint-in {
+	from {
+		opacity: 0;
+		translate: 0 var(--hint-rise, 4px);
+	}
+}
+
 @keyframes goods-wave {
 	0%,
 	8.667%,

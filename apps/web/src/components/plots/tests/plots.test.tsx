@@ -53,7 +53,7 @@ function withRipe(...indexes: number[]) {
 
 /** What the field's polite live region says now. */
 function readLiveRegion(): string | null | undefined {
-	return document.querySelector("[aria-live='polite']")?.textContent;
+	return document.querySelector("[aria-live='polite']:not([data-hint-status])")?.textContent;
 }
 
 /**

@@ -1,8 +1,8 @@
 import { Info, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
 
 import { createMark } from "@/client/mark";
-import { IconButton } from "@/components/ui";
+import { IconButton, useOpenState, type OpenState } from "@/components/ui";
 
 // Whether the save note has opened itself once (#1177), a mark in `localStorage` (#1318). A browser
 // that blocks storage reads nothing and keeps nothing, so there the note opens itself on each
@@ -15,6 +15,8 @@ export interface SaveNoteProps {
 	readonly placement: "below" | "beside";
 	/** After the note's words, while the farm is anonymous: the way to keep it on any device (#1249). */
 	readonly children?: ReactNode;
+	/** Shared with `Game`, whose onboarding tag waits while the note is open (#1439); its own if left out. */
+	readonly open?: OpenState | undefined;
 }
 
 /**
@@ -27,23 +29,28 @@ export interface SaveNoteProps {
  * first visit's focus and block the farm, and which places itself by script where CSS places this
  * by the layout.
  */
-export function SaveNote({ placement, children }: SaveNoteProps) {
-	const [isOpen, setIsOpen] = useState(false);
+export function SaveNote({ placement, children, open }: SaveNoteProps) {
+	const { isOpen, onOpenChange: setIsOpen } = useOpenState(open);
 	const noteId = useId();
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const noteRef = useRef<HTMLDivElement>(null);
+	// Once per mount: React's strict mode runs the effect twice, and the second would close the note.
+	const hasTried = useRef(false);
 
 	useEffect(() => {
-		if (openedItself.read() !== null) return;
+		if (hasTried.current) return;
 
-		openedItself.set();
-		setIsOpen(true);
-	}, []);
+		// Set either way, so an owner knows the note has had its chance to open (#1439).
+		hasTried.current = true;
+		const isFirstVisit = openedItself.read() === null;
+		if (isFirstVisit) openedItself.set();
+		setIsOpen(isFirstVisit);
+	}, [setIsOpen]);
 
-	const handleClose = () => {
+	const handleClose = useCallback(() => {
 		setIsOpen(false);
 		buttonRef.current?.focus();
-	};
+	}, [setIsOpen]);
 
 	// Escape closes the note wherever focus is, as the note that opened itself holds none; focus
 	// goes back to ⓘ only from inside the note.
@@ -59,7 +66,7 @@ export function SaveNote({ placement, children }: SaveNoteProps) {
 		return () => {
 			document.removeEventListener("keydown", handleKey);
 		};
-	}, [isOpen]);
+	}, [isOpen, setIsOpen, handleClose]);
 	return (
 		<>
 			<IconButton
