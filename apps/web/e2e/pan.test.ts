@@ -24,9 +24,11 @@ async function findBarn(page: Page) {
 async function ownPen(page: Page) {
 	await page.route("**/api/farm", async (route) => {
 		const response = await route.fetch();
-		const body = (await response.json()) as { farm: { state: object } };
+		const body = (await response.json()) as { farm: { state: { xp: number; pens: unknown[] } } };
 		const pen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
-		body.farm.state = { ...body.farm.state, xp: 100, pens: [pen] };
+		// The other pens keep their entries: the sim throws on a farm without one per content pen.
+		const pens = body.farm.state.pens.map((owned, index) => (index === 0 ? pen : owned));
+		body.farm.state = { ...body.farm.state, xp: 100, pens };
 		await route.fulfill({ response, json: body });
 	});
 }
