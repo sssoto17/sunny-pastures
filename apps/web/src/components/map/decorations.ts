@@ -2,10 +2,10 @@ import type { FarmState } from "@sunny-pastures/sim";
 
 import { defaultArtScale } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
-import { sheetLoopTime } from "@/components/ui";
+import { sheetLoopTime, type Walk } from "@/components/ui";
 
 import { findFootprintBox, isOwned, lotPosition, lots, tileSize, type Lot } from "./lots";
-import { findRoute, type Route } from "./route";
+import { findRoute } from "./route";
 import type { Rect } from "./world";
 
 // The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
@@ -445,7 +445,7 @@ export interface StagedAnimal extends LotPoint {
 	/** How far into its sheets' cycle it starts, as a share of it, so a herd never moves in step. */
 	readonly offset: number;
 	/** Its loop of rests and walks, from this spot and back, in the lot's own box (#1321). */
-	readonly route: Route;
+	readonly route: Walk;
 }
 
 /** Where a pen's animals stand and where its feed bubble waits, in the lot's own box (#1263). */

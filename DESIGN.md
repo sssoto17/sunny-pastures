@@ -651,6 +651,13 @@ switches to its other sheet for 2 of every 8 loops, and starts at its own point 
 so a group never moves in step. Mirrored for left; the shadow stays. Motion always on (The Still
 Stall Rule). Decoration: hidden from assistive tech; its owner takes any press. The pens' animals.
 
+### Walker
+
+A box that walks a fixed loop of rests and walks for ever, over every other motion of what it holds
+(#1321; ADR-0010, section 6c). It moves in a straight line at one speed, stacks by its feet, and
+tells the SheetSprite inside which sheet to show and which way to face. Motion always on (The Still
+Stall Rule). A press works while it walks. The pens' animals.
+
 ### ThoughtBubble
 
 A thought over the map (#1263, decided in #1056): a linen bubble with a small round tail, raised,

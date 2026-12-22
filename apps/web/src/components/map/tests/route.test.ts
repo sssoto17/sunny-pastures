@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findRoute, type RouteLeg } from "../route";
+import { findRoute } from "../route";
 
 const area = [
 	{ x: 0, y: 0 },
@@ -26,7 +26,7 @@ const routeOf = (seed: number) => findRoute({ seed, ...plan });
 function readLegs(seed: number) {
 	const { legs, duration } = routeOf(seed);
 	return legs.map((leg, i) => {
-		const next: RouteLeg | undefined = legs[i + 1] ?? legs[0];
+		const next = legs[i + 1] ?? legs[0];
 		if (next === undefined) throw new Error("The route is empty.");
 
 		return { ...leg, to: next, ms: (legs[i + 1]?.at ?? duration) - leg.at };
