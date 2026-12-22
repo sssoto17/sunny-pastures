@@ -14,10 +14,10 @@ export interface SheetSpriteProps {
 }
 
 /** One loop of a sheet's 6 cells, in ms: 250 ms a cell. The one place to tune the speed (#1364). */
-const loopTime = 1500;
+export const sheetLoopTime = 1500;
 
 /** The whole cycle, in ms: 8 loops, 6 of the main sheet and 2 of the other (globals.css, 75%). */
-const cycleTime = 8 * loopTime;
+const cycleTime = 8 * sheetLoopTime;
 
 /**
  * A creature from a sprite sheet, standing on a soft ground shadow (#1320, the pens' animals). It
@@ -33,7 +33,7 @@ const cycleTime = 8 * loopTime;
 export function SheetSprite({ src, altSrc, offset, isFlipped = false, onError }: SheetSpriteProps) {
 	const { root, shadow, cell, sheet } = sheetSprite({ isFlipped });
 	const timing = {
-		animationDuration: `${String(loopTime)}ms, ${String(cycleTime)}ms`,
+		animationDuration: `${String(sheetLoopTime)}ms, ${String(cycleTime)}ms`,
 		animationDelay: `${String(Math.round(-offset * cycleTime))}ms`,
 	};
 	return (
@@ -81,7 +81,7 @@ const sheetSprite = tv({
 	},
 	variants: {
 		// Both step the cells all the time; `sheet-rest` and `sheet-turn` show one of them at a time.
-		// The times are inline, from `loopTime`.
+		// The times are inline, from `sheetLoopTime`.
 		turn: {
 			rest: {
 				sheet: "animate-[sheet-frames_steps(6)_infinite,sheet-rest_step-end_infinite]",

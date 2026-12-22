@@ -8,6 +8,7 @@ import {
 	listShownDecorations,
 	nameRoadPiece,
 	type DecorationOwner,
+	type StagedAnimal,
 	type Tile,
 } from "../decorations";
 import { findFootprintBox, lotDepth, lots, tileSize } from "../lots";
@@ -413,6 +414,16 @@ describe("findPenStage", () => {
 	/** A grid point's `col + row` from its y in the content: `findPoint` puts it (sum + 1) half tiles down. */
 	const readSum = (y: number) => y / (tileSize.height / 2) - 1;
 
+	/** Points all along an animal's route, 11 to a leg: a rest's are one point. */
+	const readWalk = ({ route: { legs } }: StagedAnimal) =>
+		legs.flatMap((from, i) => {
+			const to = legs[i + 1] ?? legs[0] ?? from;
+			return Array.from({ length: 11 }, (_, step) => ({
+				x: from.x + ((to.x - from.x) * step) / 10,
+				y: from.y + ((to.y - from.y) * step) / 10,
+			}));
+		});
+
 	it("stands the chickens, the rooster and chicks, and the bubble inside the chicken pen (#1320)", () => {
 		const { stage } = stageOf("chickenPen");
 		expect(stage.animals.map((each) => each.kind)).toEqual(Array(5).fill("chicken"));
@@ -443,11 +454,11 @@ describe("findPenStage", () => {
 		]);
 	});
 
-	it("stands every animal inside its pen's diamond, each on its own spot and at its own offset", () => {
+	it("keeps every animal inside its pen's diamond as it walks, each from its own spot and offset", () => {
 		for (const pen of pens) {
 			const { lot, herd } = stageOf(pen);
 			const box = findFootprintBox(lot);
-			for (const { x, y } of herd) {
+			for (const { x, y } of herd.flatMap(readWalk)) {
 				// Inside the diamond: its distances from the box's middle, as fractions, sum to under 1.
 				const across = Math.abs(x - box.width / 2) / (box.width / 2);
 				const down = Math.abs(y - box.height / 2) / (box.height / 2);
@@ -461,38 +472,62 @@ describe("findPenStage", () => {
 		}
 	});
 
-	it("stands every animal in front of the pen's props drawn under the herd, and behind the rest", () => {
+	it("keeps every animal, as it walks, in front of the props drawn under the herd and behind the rest", () => {
 		// The herd draws at its lot's depth, so a prop of lower depth is under it and one of the same
 		// depth or more over it (the props draw after the lots): each animal's feet must agree with every
 		// prop whose art may reach it sideways.
 		for (const pen of pens) {
 			const { lot, herd } = stageOf(pen);
 			const top = findFootprintBox(lot).y;
-			const props = decorations.filter((each) => each.owner === pen);
-			for (const animal of herd) {
-				const feet = readSum(top + animal.y);
-				const left = findFootprintBox(lot).x + animal.x - animal.size / 2;
-				const near = props.filter((prop) => {
-					const reach = findDecorationReach(prop);
-					return reach.x < left + animal.size && left < reach.x + reach.width;
-				});
-				for (const prop of near) {
-					const isUnder = (prop.depth ?? 0) < lotDepth(lot);
-					const sum = readSum(prop.y);
-					expect(isUnder ? sum <= feet : sum >= feet, `${pen} ${prop.key}`).toBe(true);
+			// Every prop, the pen's or not, but the rock #1364 puts out of order.
+			const props = decorations.filter(
+				(each) => !each.isFlat && each.path !== "props/stone_4.webp",
+			);
+			for (const { size, points } of herd.map((each) => ({ ...each, points: readWalk(each) }))) {
+				for (const { x, y } of points) {
+					const feet = readSum(top + y);
+					const left = findFootprintBox(lot).x + x - size / 2;
+					const near = props.filter((prop) => {
+						const reach = findDecorationReach(prop);
+						return reach.x < left + size && left < reach.x + reach.width;
+					});
+					for (const prop of near) {
+						const isUnder = (prop.depth ?? 0) < lotDepth(lot);
+						const sum = readSum(prop.y);
+						expect(isUnder ? sum <= feet : sum >= feet, `${pen} ${prop.key}`).toBe(true);
+					}
 				}
 			}
 		}
 	});
 
-	it("keeps every spot in its pen's depth band (#1364)", () => {
+	it("keeps every animal in its pen's depth band as it walks (#1364, #1321)", () => {
 		const bands = { chickenPen: [10.875, 12.3125], cowPen: [6, 7.25] } as const;
 		for (const pen of pens) {
 			const { lot, herd } = stageOf(pen);
-			for (const { y } of herd) {
+			for (const { y } of herd.flatMap(readWalk)) {
 				const feet = readSum(findFootprintBox(lot).y + y);
 				expect(feet).toBeGreaterThanOrEqual(bands[pen][0]);
 				expect(feet).toBeLessThanOrEqual(bands[pen][1]);
+			}
+		}
+	});
+
+	it("walks no animal over the pen's props, each a diamond half its art's bound wide (#1321)", () => {
+		for (const pen of pens) {
+			const { lot, herd } = stageOf(pen);
+			const box = findFootprintBox(lot);
+			// Its base, seen from above: the diamond whose front corner is where the prop stands.
+			const bases = decorations
+				.filter((each) => each.owner === pen)
+				.map((each) => ({ ...each, half: findDecorationReach(each).width / 4 }));
+			for (const { x, y } of herd.flatMap(readWalk)) {
+				for (const { key, half, ...base } of bases) {
+					const tall = (half * tileSize.height) / tileSize.width;
+					const across = Math.abs(box.x + x - base.x) / half;
+					const down = Math.abs(box.y + y - (base.y - tall)) / tall;
+					expect(across + down, `${pen} ${key}`).toBeGreaterThanOrEqual(1);
+				}
 			}
 		}
 	});
@@ -512,6 +547,19 @@ describe("findPenStage", () => {
 	it("draws the rock in the chicken pen's corner under the herd, so it hides none (#1364)", () => {
 		const rock = findDecoration("props/stone_4.webp@6.75,6.75");
 		expect(rock.depth).toBeLessThan(lotDepth(stageOf("chickenPen").lot));
+	});
+
+	it("starts each animal's route on its spot, no two alike, a chick quicker than a cow", () => {
+		const herd = pens.flatMap((pen) => stageOf(pen).herd);
+		for (const { x, y, route } of herd) expect(route.legs[0]).toMatchObject({ x, y });
+		expect(new Set(herd.map((each) => each.route.duration)).size).toBe(herd.length);
+		const speedOf = (kind: string) => {
+			const [, from, to] = herd.find((each) => each.kind === kind)?.route.legs ?? [];
+			if (from === undefined || to === undefined) throw new Error(`No ${kind} walks.`);
+
+			return Math.hypot(to.x - from.x, to.y - from.y) / (to.at - from.at);
+		};
+		expect(speedOf("chick")).toBeGreaterThan(speedOf("cow"));
 	});
 
 	it("gives every other lot none", () => {

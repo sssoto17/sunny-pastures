@@ -2,8 +2,10 @@ import type { FarmState } from "@sunny-pastures/sim";
 
 import { defaultArtScale } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
+import { sheetLoopTime } from "@/components/ui";
 
 import { findFootprintBox, isOwned, lotPosition, lots, tileSize, type Lot } from "./lots";
+import { findRoute, type Route } from "./route";
 import type { Rect } from "./world";
 
 // The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
@@ -442,6 +444,8 @@ export interface StagedAnimal extends LotPoint {
 	readonly isFlipped: boolean;
 	/** How far into its sheets' cycle it starts, as a share of it, so a herd never moves in step. */
 	readonly offset: number;
+	/** Its loop of rests and walks, from this spot and back, in the lot's own box (#1321). */
+	readonly route: Route;
 }
 
 /** Where a pen's animals stand and where its feed bubble waits, in the lot's own box (#1263). */
@@ -466,6 +470,18 @@ const animalScales = {
 	cow: 0.7,
 } as const satisfies Record<AnimalKind, number>;
 
+/**
+ * Each kind's stride: the px it walks while its walk sheet plays once (#1321's proposal for the admin
+ * to tune). By the sheet's loop, so the feet keep to the ground when `sheetLoopTime` is tuned. At
+ * its 1.5 s a chicken walks 8 px a second, a chick, small and quick, 11 and a cow 10.
+ */
+const strides = {
+	chicken: 12,
+	chick: 16.5,
+	rooster: 13,
+	cow: 15,
+} as const satisfies Record<AnimalKind, number>;
+
 /** The export's cell side, in px (#1238, "The export"). */
 const exportCell = 128;
 
@@ -480,16 +496,25 @@ const exportCell = 128;
  * further back stand clear to its right. The bubble's lift is 0.7 of the trough part's drawn
  * height (`proto.js`, `.cue` over `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and
  * × 0.9 in the cow pen.
+ * The areas are where the animals' feet may walk (#1321), each inside the pen, clear of its parts
+ * and within the same depths, so an animal keeps its order with them all along its route. An animal
+ * keeps to the first area that holds its spot: no one convex area holds the chicken pen's, which
+ * stand on both sides of the trough's corner, so it has its back yard and the strip in front.
  */
 const penStages = {
 	chickenPen: {
 		animals: readSpots("chicken", "5.17,6.48 <6.07,5.63 <5.51,5.41 5.48,6.2 5.85,6.01"),
 		extras: [...readSpots("rooster", "<5.82,5.1"), ...readSpots("chick", "5.78,5.36 <6.12,5.96")],
+		areas: [
+			readTiles("5.475,5.425 5.95,4.95 6.225,4.925 6.4,5.65 6.15,6.1"),
+			readTiles("5.147,6.487 6.27,5.37 6.375,5.675 6.225,6.025 5.65,6.4"),
+		],
 		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
 	},
 	cowPen: {
 		animals: readSpots("cow", "<8.11,-1.71 7.46,-0.86 8.13,-0.93"),
 		extras: [],
+		areas: [readTiles("7.175,-1.075 8.2,-2.1 8.35,-1.85 8.36,-1.14 7.91,-0.69 7.46,-0.76")],
 		trough: { col: 7, row: -1, lift: 0.7 * (482 / 6) * 0.9 },
 	},
 } as const satisfies Record<"chickenPen" | "cowPen", PenLayout>;
@@ -498,6 +523,8 @@ const penStages = {
 interface PenLayout {
 	readonly animals: readonly Spot[];
 	readonly extras: readonly Spot[];
+	/** The walkable areas' corners, clockwise on screen: `findRoute`'s areas. */
+	readonly areas: readonly (readonly Tile[])[];
 	readonly trough: Tile & { readonly lift: number };
 }
 
@@ -505,12 +532,13 @@ interface PenLayout {
 export function findPenStage(lot: Lot): PenStage | null {
 	if (lot.sprite !== "chickenPen" && lot.sprite !== "cowPen") return null;
 
-	const { animals, extras, trough } = penStages[lot.sprite];
+	const { animals, extras, areas, trough } = penStages[lot.sprite];
 	const box = findFootprintBox(lot);
 	const local = (col: number, row: number): LotPoint => {
 		const { x, y } = findPoint(col, row);
 		return { x: x - box.x, y: y - box.y };
 	};
+	const walkable = areas.map((area) => area.map(({ col, row }) => local(col, row)));
 	// One count over both lists, so no two of a pen's animals start at the same point of the cycle.
 	const stand = (spot: Spot, index: number): StagedAnimal => ({
 		...local(spot.col, spot.row),
@@ -520,6 +548,13 @@ export function findPenStage(lot: Lot): PenStage | null {
 		// 0.19 of the cycle keeps neighbours apart in it and out of step in their loops (0.19 × 8 is
 		// about 1.5 of them), with no randomness.
 		offset: (index * 0.19) % 1,
+		route: findRoute({
+			seed: lot.index * 100 + index,
+			start: local(spot.col, spot.row),
+			areas: walkable,
+			stride: strides[spot.kind],
+			loopTime: sheetLoopTime,
+		}),
 	});
 	const { x, y } = local(trough.col, trough.row);
 	return {
