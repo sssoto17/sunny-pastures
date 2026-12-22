@@ -459,3 +459,26 @@ function applied(
 
 	return result.state;
 }
+
+describe("listFaults (MUST-16.2, #878)", () => {
+	const versions = createVersions(registry);
+	/** Version 3 added the barn's upgrades (#866), so only its content knows this capacity. */
+	const [step] = v3Content.barn.upgrades;
+	const upgraded: FarmState = {
+		...createSim(v3Content).newFarm(farmId),
+		barnCapacity: step.capacity,
+	};
+
+	it("checks a farm under its own version's content", () => {
+		expect(versions.listFaults({ state: upgraded, rulesVersion: 3 })).toEqual([]);
+		expect(versions.listFaults({ state: upgraded, rulesVersion: 2 })).toEqual([
+			"the barn has a capacity no upgrade gives",
+		]);
+	});
+
+	it("throws for a version the registry doesn't hold (ADR-0006, section 8)", () => {
+		expect(() => versions.listFaults({ state: upgraded, rulesVersion: 99 })).toThrow(
+			"rules version 99 is unknown here",
+		);
+	});
+});

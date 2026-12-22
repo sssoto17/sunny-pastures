@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createSim, currentContent, stateHash } from "@sunny-pastures/sim";
-import type { Content, FarmState } from "@sunny-pastures/sim";
+import { createSim, currentContent, sliceContent, stateHash } from "@sunny-pastures/sim";
+import type { Content, FarmState, Sim } from "@sunny-pastures/sim";
 import { fillFromContent, registry } from "@sunny-pastures/sim/versions";
 import type { LoggedRow, Registry } from "@sunny-pastures/sim/versions";
 
@@ -215,13 +215,71 @@ describe("replay across rules versions", () => {
 	});
 });
 
+describe("rebuildAt (MUST-16.2; ADR-0006, section 9)", () => {
+	const { rebuildAt } = createRules(twoVersions);
+	const history = { snapshot: null, rows: log, nextVersion: 1 };
+	const slice = createSim(sliceContent);
+	const live = playLive(log, slice);
+
+	it("replays the rows, then advances the farm to t under the next row's version", () => {
+		// Seq 4 planted plot 0 at 130 s, so it ripens at 250 s in version 1, unwatched.
+		expect(rebuildAt(farmId, history, 260_000)).toEqual({
+			state: slice.advance(live, 260_000),
+			rulesVersion: 1,
+		});
+		expect(rebuildAt(farmId, history, 260_000).state.plots[0]).toEqual({
+			status: "ready",
+			crop: "wheat",
+		});
+	});
+
+	it("gives the farm its version upgrade when no row follows, as its next load would", () => {
+		const { state, rulesVersion } = rebuildAt(farmId, { ...history, nextVersion: null }, 200_000);
+
+		expect(rulesVersion).toBe(2);
+		expect(state.coins).toBe(live.coins + upgradeCoins);
+	});
+
+	it("starts from a snapshot as from the first action", () => {
+		const snapshot = { seq: 2, state: playLive(log.slice(0, 2), slice), rulesVersion: 1 };
+
+		expect(rebuildAt(farmId, { ...history, snapshot, rows: log.slice(2) }, 260_000)).toEqual(
+			rebuildAt(farmId, history, 260_000),
+		);
+	});
+
+	it("is a new farm under the first row's version before the farm's first action", () => {
+		const before = { snapshot: null, rows: [], nextVersion: 1 };
+
+		expect(rebuildAt(farmId, before, 500)).toEqual({
+			state: slice.advance(slice.newFarm(farmId), 500),
+			rulesVersion: 1,
+		});
+	});
+
+	it("throws when the rules refuse a logged action", () => {
+		const forged = { ...history, rows: [...log, { ...harvest(6, 210_000, 2), rulesVersion: 1 }] };
+
+		expect(() => rebuildAt(farmId, forged, 260_000)).toThrow("refused the logged action at seq 6");
+	});
+
+	it("lists the faults of a farm it rebuilt, and none for an honest one", () => {
+		const { listFaults } = createRules(twoVersions);
+		const farm = rebuildAt(farmId, history, 260_000);
+
+		expect(listFaults(farm)).toEqual([]);
+		expect(listFaults({ ...farm, state: { ...farm.state, coins: -1 } })).toEqual([
+			"coins or XP below 0",
+		]);
+	});
+});
+
 function harvest(seq: number, at: number, plot: number) {
 	return { seq, at, action: { type: "harvest", plot } } as const;
 }
 
-/** Applies `rows` to a new farm one by one through the slice's sim, as the live loop does. */
-function playLive(rows: readonly LoggedRow[]): FarmState {
-	const sim = createSim(currentContent);
+/** Applies `rows` to a new farm one by one through `sim`, as the live loop does. */
+function playLive(rows: readonly LoggedRow[], sim: Sim = createSim(currentContent)): FarmState {
 	return rows.reduce((farm, { action, at }) => {
 		const result = sim.apply(farm, action, at);
 		if (!result.ok) throw new Error(`The test log was refused: ${result.reason}`);
