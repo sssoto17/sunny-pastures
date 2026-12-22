@@ -316,6 +316,69 @@ expect_code 1
 expect_err "could not add https://github.com/sssoto17/sunny-pastures/issues/47 to the Project; nothing was set"
 expect_no_call "-X PATCH"
 
+# The Project's auto-add workflow adds a new issue between the lookup and the add, so GitHub answers
+# 422 "Content already exists" (#1290, #1318). That counts as added: the fields are set on its item.
+# The race: the n-th read of the items (1 is the lookup) is the first to show the item.
+auto_added() { # n Field=Value... -> the add is refused, and read n shows an item with those values
+  local n=$1
+  shift
+  reset "$@"
+  mv "$st/get/$PA/items" "$st/items-added"
+  items_json null >"$st/items-before"
+  echo "$n" >"$st/items-shown-at"
+  echo "gh: Content already exists in this project (HTTP 422)" >"$st/fail_POST_users_sssoto17_projectsV2_3_items"
+  # No get/ file for the items until then, so the fake's hook answers those reads.
+  { cat <<'HOOK'; cat "$work/hook"; } >"$st/hook"
+if [[ "$method $path" == "GET users/sssoto17/projectsV2/3/items" ]]; then
+  if ((n < $(cat "$st/items-shown-at"))); then
+    out=$(cat "$st/items-before")
+  else
+    mv "$st/items-added" "$st/get/$path"
+    out=$(cat "$st/get/$path")
+  fi
+  return 0
+fi
+HOOK
+}
+export ISSUE_FIELDS_POLL=0
+
+auto_added 2
+case_ 47 --size S --priority P1
+expect_code 0
+expect_call "api -X PATCH $PA/items/4701"
+expect_item Status=97a20eba Size=7a7f9f73 Priority=ad39d061
+assert "expected no error shown for an issue already added" test -z "$err"
+
+# The items list lags behind the add: it's read again.
+auto_added 3
+case_ 47 --size S
+expect_code 0
+expect_item Status=97a20eba Size=7a7f9f73
+
+# The item already has a Status: the Backlog default doesn't replace it, but --status does.
+auto_added 2 "Status=In progress"
+case_ 47 --size S
+expect_code 0
+expect_item Status=03b81b61 Size=7a7f9f73
+auto_added 2 "Status=In progress"
+case_ 47 --size S --status "In review"
+expect_code 0
+expect_item Status=e763de54 Size=7a7f9f73
+
+# With the Backlog default dropped and only the type asked for, no Project field is left to write.
+auto_added 2 "Status=In progress"
+case_ 47 --type Chore
+expect_code 0
+expect_item Status=03b81b61
+expect_no_call "PATCH $PA/items"
+
+# An item that never shows up (an archived one, say) stops the run before any update.
+auto_added 99
+case_ 47 --size S
+expect_code 1
+expect_err "is already on the Project, but its item couldn't be read; nothing was set"
+expect_no_call "-X PATCH"
+
 # --- the result is read back and printed ------------------------------------------------------
 reset null
 case_ 47 --size S --priority P1 --week "Wk 2"

@@ -286,7 +286,9 @@ fi
 
 # Status defaults to Backlog when the item is new or has none. A Status already set is left
 # alone, so fixing a field on an issue never undoes the admin's move to Ready.
+defaulted_status=""
 if ((project_ok)) && [[ " ${req_fields[*]} " != *" Status "* && -z $(current Status) ]]; then
+  defaulted_status=1 # it goes first, so it is plan[0] and field_plan[0]
   req_fields=(Status "${req_fields[@]}")
   req_names=(Backlog "${req_names[@]}")
 fi
@@ -328,9 +330,43 @@ for j in "${plan[@]}"; do
 done
 names_of() { local j; for j in "$@"; do printf '%s\n' "${opt_fields[j]}"; done; }
 
+# The Project's auto-add workflow can add a new issue between the lookup and this add. GitHub then
+# answers HTTP 422 "Content already exists in this project", without the item's id. That's the
+# state wanted here, so find that item and go on (Retro inbox #55, 21 Dec). The items list may lag
+# behind the add, so it's read a few times. Sets item_id, and item_status when the item has one.
+find_added_item() {
+  local try kind a b
+  for try in 1 2 3; do
+    ((try == 1)) || sleep "${ISSUE_FIELDS_POLL:-2}"
+    project_read "" "${ITEM_FILTER//\$id/$issue_id}" "${PROJECT_FIELDS[@]}" || return 1
+    while IFS=$'\t' read -r kind a b; do
+      case $kind in
+        item) item_id=$a ;;
+        value) [[ $a != Status ]] || item_status=$b ;;
+      esac
+    done <<<"$project_rows"
+    [[ -z $item_id ]] || return 0
+  done
+  return 1
+}
+
 if ((${#field_plan[@]})) && [[ -z $item_id ]]; then
-  item_id=$(project_gh api -X POST "$PROJECT_API/items" -f type=Issue -F id="$issue_id" --jq .id) ||
-    die 1 "could not add $issue_url to the Project; nothing was set"
+  add_err=$(mktemp "${TMPDIR:-/tmp}/issue-fields.XXXXXX") || die 1 "could not make a temporary file; nothing was set"
+  trap 'rm -f "$add_err"' EXIT
+  if ! item_id=$(project_gh api -X POST "$PROJECT_API/items" -f type=Issue -F id="$issue_id" --jq .id 2>"$add_err"); then
+    item_id="" item_status="" # gh prints the error's body on stdout
+    if ! grep -qi 'already exists in this project.*HTTP 422' "$add_err"; then
+      cat "$add_err" >&2
+      die 1 "could not add $issue_url to the Project; nothing was set"
+    fi
+    find_added_item ||
+      die 1 "GitHub says $issue_url is already on the Project, but its item couldn't be read; nothing was set. Re-run the same command; if it repeats, the item may be archived."
+    # The Backlog default is only for an item with no Status: one it got meanwhile is left alone.
+    if [[ -n $defaulted_status && -n $item_status ]]; then
+      field_plan=("${field_plan[@]:1}")
+      plan=("${plan[@]:1}")
+    fi
+  fi
 fi
 
 done_fields=()
