@@ -467,7 +467,7 @@ describe("findPenStage", () => {
 			expect(new Set(herd.map(({ x, y }) => `${String(x)},${String(y)}`)).size).toBe(herd.length);
 			const offsets = herd.map((each) => each.offset);
 			expect(new Set(offsets).size).toBe(herd.length);
-			// Shares of the cycle.
+			// Shares of the loop.
 			expect(Math.max(...offsets)).toBeLessThan(1);
 		}
 	});

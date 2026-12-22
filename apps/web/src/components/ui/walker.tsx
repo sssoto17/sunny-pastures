@@ -13,7 +13,7 @@ interface WalkLeg {
 }
 
 /** The sheets a SheetSprite plays, one at a time. */
-type SheetPose = "idle" | "eat" | "walk";
+export type SheetPose = "idle" | "eat" | "walk";
 
 export interface Walk {
 	/** The loop's length, in ms. */

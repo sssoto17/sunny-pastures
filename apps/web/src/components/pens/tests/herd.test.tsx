@@ -420,7 +420,7 @@ function extraBox(kind: string): HTMLElement {
 }
 
 describe("the herd's sheets from the art (#1320)", () => {
-	it("plays each chicken's idle and eat sheets, and the rooster's and the chick's beside them", () => {
+	it("plays each chicken's idle, eat and walk sheets, and the rooster's and the chick's beside them", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		renderHerd(2);
 
@@ -428,9 +428,10 @@ describe("the herd's sheets from the art (#1320)", () => {
 		expect(readSheets(first ?? document)).toEqual([
 			"animals/chicken/chicken-idle-side.webp",
 			"animals/chicken/chicken-eat.webp",
+			"animals/chicken/chicken-walk-side.webp",
 		]);
-		expect(readSheets(document).filter((each) => each.includes("/rooster-"))).toHaveLength(2);
-		expect(readSheets(document).filter((each) => each.includes("/chick-"))).toHaveLength(2);
+		expect(readSheets(document).filter((each) => each.includes("/rooster-"))).toHaveLength(3);
+		expect(readSheets(document).filter((each) => each.includes("/chick-"))).toHaveLength(3);
 	});
 
 	it("draws no more animals than its spots, and the extras take no press", () => {
