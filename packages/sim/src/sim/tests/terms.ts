@@ -48,6 +48,8 @@ export interface Terms {
 	/** Each facility's tiers, tier 1 (the facility itself) first. */
 	readonly tiers: readonly (readonly (Offer & { readonly slots: number })[])[];
 	readonly addOns: Readonly<Record<AddOn, Offer>>;
+	/** Whether add-ons switch on and off, and the Loop's recipe is picked (#1144). */
+	readonly isSwitched: boolean;
 	readonly recipes: ReadonlyMap<string, RecipeTerms>;
 	readonly pens: readonly PenTerms[];
 	readonly stores: Readonly<
@@ -113,6 +115,7 @@ export function readTerms(content: Content): Terms {
 			loop: readAddOn("loop"),
 			collector: readAddOn("collector"),
 		},
+		isSwitched: content.addOnSwitches ?? false,
 		recipes,
 		pens: content.pens.map(({ id, seconds, upgrades, ...pen }) => {
 			const stepLevel = (upgrade: "trough" | "animals", i: number): number =>

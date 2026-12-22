@@ -5,8 +5,26 @@
 import fc from "fast-check";
 import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
 
-import { capacityOf, createSim, currentContent, sliceContent, stateHash } from "../../index.js";
-import type { Action, Content, Crop, FarmState, Order, OwnedPen, Sim } from "../../index.js";
+import {
+	capacityOf,
+	createSim,
+	currentContent,
+	isOn,
+	sliceContent,
+	stateHash,
+} from "../../index.js";
+import type {
+	Action,
+	Content,
+	Crop,
+	FarmState,
+	GoodCount,
+	Job,
+	Order,
+	OwnedFacility,
+	OwnedPen,
+	Sim,
+} from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
 import { buildTimedActions, listActionTypes } from "../../state/tests/contentFarms.js";
 import {
@@ -24,6 +42,7 @@ import { listDrawFaults } from "./orderTerms.js";
 import { ownedFacility } from "./ownedFacility.js";
 import { richContent, richFeedSeconds, richJobXp } from "./richContent.js";
 import { readTerms } from "./terms.js";
+import type { Terms } from "./terms.js";
 
 const params = requireProvided("fastCheck", inject("fastCheck"));
 // #200: the timeout scales with the run count; Vitest resets it after this file.
@@ -185,136 +204,167 @@ const eggContent: Content = {
 
 const wheatIn = (farm: FarmState): number => farm.silo["wheat"] ?? 0;
 
-/** The facility that makes each of the slice's recipes: the feed mill, then the bakery (#84, #85). */
-const recipeFacilities = new Map([
-	["chickenFeed", 0],
-	["bread", 1],
-	["cookies", 1],
-]);
+/**
+ * MUST-14.5 with no action between `from` and `to`: goods, XP, coins and queues change only by the
+ * Collector's moves and the Loop's restarts, each in a facility that has it on (MUST-06.5, 06.6).
+ * Walked one job finish at a time: only then are the jobs moved and restarted plain from the queues,
+ * since a good can be both made and taken in between (cream, #1429). MUST-14.1 makes the walk the
+ * same as one advance.
+ */
+function expectAutomated(sim: Sim, from: FarmState, to: FarmState, terms: Terms): void {
+	let farm = from;
+	let isChanged = from.facilities.some((owned) => owned?.jobs[0]?.status === "done");
+	for (;;) {
+		// Goods that waited for barn room move a ms after a change that made it (ADR-0003 §16).
+		const next = Math.min(...listJobEnds(farm), isChanged ? farm.time + 1 : Infinity);
+		if (next >= to.time) break;
+
+		const stepped = sim.advance(farm, next);
+		expectSteps(farm, stepped, terms);
+		isChanged = stepped.facilities !== farm.facilities;
+		farm = stepped;
+	}
+	expectSteps(farm, to, terms);
+}
+
+const listJobEnds = (farm: FarmState): number[] =>
+	farm.facilities.flatMap((owned) =>
+		(owned?.jobs ?? []).flatMap((job) => (job.status === "running" ? [job.readyAt] : [])),
+	);
 
 /**
- * MUST-14.5 with no action between `from` and `to`: goods, XP and coins change only by the
- * Collector's moves and the Loop's restarts, each in a facility that has it (MUST-06.5, 06.6). A
- * recipe's moves are the goods it added to the barn; a facility's restarts are its queue's growth
- * plus its moves, each its last recipe, taking that recipe's wheat and eggs.
+ * Whether no job finished and nothing the add-ons change did, by identity: true for most steps, and
+ * one check in place of ten, since the count of `expect` calls sets this property's time (#678).
  */
-function expectAutomated(
-	from: FarmState,
-	to: FarmState,
-	recipes: ReadonlyMap<string, TestRecipe>,
-): void {
-	let xp = 0;
-	const moves = [0, 0];
-	for (const [id, made] of recipes) {
-		const facility = recipeFacilities.get(id) ?? NaN;
-		const moved = ((to.barn[made.good] ?? 0) - (from.barn[made.good] ?? 0)) / made.amount;
-		expect(Number.isSafeInteger(moved) && moved >= 0).toBe(true);
-		if (moved > 0) expect(from.facilities[facility]?.addOns.collector).toBe(true);
-		moves[facility] = (moves[facility] ?? 0) + moved;
-		xp += moved * made.xp;
-	}
-	let wheat = 0;
-	let eggs = 0;
-	moves.forEach((moved, i) => {
-		const owned = from.facilities[i] ?? null;
-		const restarts = (to.facilities[i]?.jobs.length ?? 0) - (owned?.jobs.length ?? 0) + moved;
-		expect(restarts).toBeGreaterThanOrEqual(0);
-		if (restarts === 0) return;
+const isUntouched = (from: FarmState, to: FarmState): boolean =>
+	to.facilities.length === from.facilities.length &&
+	to.facilities.every((owned, i) => owned === from.facilities[i]) &&
+	listJobEnds(to).every((end) => end > to.time) &&
+	(["silo", "barn", "xp", "coins"] as const).every((key) => to[key] === from[key]) &&
+	to.streams.yields === from.streams.yields;
 
-		expect(owned?.addOns.loop).toBe(true);
-		const last = recipes.get(owned?.lastRecipe ?? "");
-		wheat += restarts * (last?.wheat ?? NaN);
-		eggs += restarts * (last?.eggs ?? NaN);
+/** `expectAutomated` up to the first job finish after `from`: jobs move or restart once at most. */
+function expectSteps(from: FarmState, to: FarmState, terms: Terms): void {
+	if (isUntouched(from, to)) return;
+
+	const made: GoodCount[] = [];
+	const taken: GoodCount[] = [];
+	let xp = 0;
+	expect(to.facilities).toHaveLength(from.facilities.length);
+	to.facilities.forEach((owned, i) => {
+		const had = from.facilities[i] ?? null;
+		if (had === null || owned === null) {
+			expect(owned).toBe(had);
+			return;
+		}
+
+		// A job kept is done, or still running to the finish it had; the Collector takes the oldest
+		// done jobs, and the Loop adds running ones behind.
+		const isLeft = (job: Job): boolean => job.status === "running" && job.readyAt > to.time;
+		const isDone = (job: Job): boolean => job.status === "done";
+		const kept = had.jobs.filter(isLeft).length + owned.jobs.filter(isDone).length;
+		const moved = had.jobs.length - kept;
+		const restarts = owned.jobs.length - kept;
+		expect(moved).toBeGreaterThanOrEqual(0);
+		if (moved > 0) expect(isOn(had, "collector")).toBe(true);
+		if (restarts > 0) expect(isOn(had, "loop")).toBe(true);
+		const looped = had.loopRecipe ?? had.lastRecipe ?? "";
+		const recipe = terms.recipes.get(looped);
+		for (const job of had.jobs.slice(0, moved)) {
+			const collected = terms.recipes.get(job.recipe);
+			if (collected !== undefined) made.push(collected.output);
+			xp += collected?.xp ?? NaN;
+		}
+		const jobs = had.jobs
+			.slice(moved)
+			.map((job): Job => (isLeft(job) ? job : { status: "done", recipe: job.recipe }));
+		for (let k = 0; k < restarts; k += 1) {
+			taken.push(...(recipe?.inputs ?? []));
+			jobs.push(queueBehind(jobs, looped, to.time, recipe?.ms[had.tier - 1]));
+		}
+		// Each restart ends the recipe's time at the facility's tier after the later of now and the
+		// job before it (ADR-0006 §7; #85), and nothing else of the facility changes.
+		expect(owned).toEqual({ ...had, jobs, lastRecipe: restarts > 0 ? looped : had.lastRecipe });
 	});
-	// No other good changes between actions: chickens lay into their pen, not the barn (#86).
-	const made = new Set([...recipes.values()].map(({ good }) => good));
-	const others = (barn: FarmState["barn"]): [string, number][] =>
-		Object.entries(barn).filter(([good]) => !made.has(good) && good !== "egg");
-	expect(Object.fromEntries(others(to.barn))).toEqual(Object.fromEntries(others(from.barn)));
-	expect(to.barn["egg"] ?? 0).toBe((from.barn["egg"] ?? 0) - eggs);
-	expect(wheatIn(to)).toBe(wheatIn(from) - wheat);
+	expect(storesOf(to)).toEqual(moveGoods(moveGoods(from, made, 1, terms), taken, -1, terms));
+	expect(to.streams.yields).toBe(from.streams.yields);
 	expect(to.xp).toBe(from.xp + xp);
-	expect(to.coins).toBe(from.coins + paidAt(to.xp) - paidAt(from.xp));
+	expect(to.coins).toBe(from.coins + terms.paidAt(to.xp) - terms.paidAt(from.xp));
+}
+
+/** A job of `recipe` started at `at` behind `jobs`, taking `ms` (MUST-03.3). */
+const queueBehind = (jobs: readonly Job[], recipe: string, at: number, ms = NaN): Job => {
+	const last = jobs[jobs.length - 1];
+	const from = last?.status === "running" ? Math.max(at, last.readyAt) : at;
+	return { status: "running", recipe, readyAt: from + ms };
+};
+
+/** What `action`, on a facility, did to it alone: the parts of the farm the add-ons would run on. */
+function writeAddOnAction(farm: FarmState, action: Action, terms: Terms): FarmState | null {
+	if (!("facility" in action)) return null;
+	const owned = farm.facilities[action.facility] ?? null;
+	if (owned === null) return null;
+
+	const replace = (facility: OwnedFacility): FarmState["facilities"] =>
+		farm.facilities.map((current, i) => (i === action.facility ? facility : current));
+	const { addOns, enabled = addOns, lastRecipe } = owned;
+	if (action.type === "setAddOn") {
+		const set = { ...enabled, [action.addOn]: action.on };
+		return { ...farm, facilities: replace({ ...owned, enabled: set }) };
+	}
+	if (action.type === "buyAddOn") {
+		const bought = { ...owned, addOns: { ...addOns, [action.addOn]: true } };
+		const loops = action.addOn === "loop" && lastRecipe !== null ? { loopRecipe: lastRecipe } : {};
+		const switched = { ...bought, enabled: { ...enabled, [action.addOn]: true }, ...loops };
+		return {
+			...farm,
+			coins: farm.coins - terms.addOns[action.addOn].price,
+			facilities: replace(terms.isSwitched ? switched : bought),
+		};
+	}
+	const isPick =
+		action.type === "setLoop" ||
+		(action.type === "startJob" && terms.isSwitched && isOn(owned, "loop"));
+	if (!isPick) return null;
+
+	const jobs = listStarted(owned.jobs);
+	const refunds = owned.jobs
+		.slice(jobs.length)
+		.flatMap(({ recipe }) => terms.recipes.get(recipe)?.inputs ?? []);
+	return {
+		...farm,
+		...moveGoods(farm, refunds, 1, terms),
+		facilities: replace({ ...owned, jobs, loopRecipe: action.recipe }),
+	};
+}
+
+/** The jobs that stay when a Loop's recipe is picked: the done ones and the one that runs (#1144). */
+function listStarted(jobs: readonly Job[]): readonly Job[] {
+	const running = jobs.findIndex(({ status }) => status === "running");
+	return running === -1 ? jobs : jobs.slice(0, running + 1);
 }
 
 /**
  * `action` alone on `farm`, already at `at`, without the automated steps apply runs after it:
  * applied with every add-on off, so nothing moves or restarts after it, then with the add-ons
- * back. The action itself doesn't read them. buyAddOn would switch its add-on on and run it, so
- * its farm is the purchase written out: the price paid and the flag set, which its branch and the
- * real farm after it check.
+ * back. An action that reads or sets the add-ons is written out instead (`writeAddOnAction`), and
+ * `expectAutomated` from it to the real farm checks what was written.
  */
-function actAlone(sim: Sim, farm: FarmState, action: Action, at: number): FarmState {
-	if (action.type === "buyAddOn") {
-		return {
-			...farm,
-			coins: farm.coins - addOnPrices[action.addOn],
-			facilities: farm.facilities.map((owned, i) =>
-				owned && i === action.facility
-					? { ...owned, addOns: { ...owned.addOns, [action.addOn]: true } }
-					: owned,
-			),
-		};
-	}
+function actAlone(sim: Sim, farm: FarmState, action: Action, at: number, terms: Terms): FarmState {
+	const written = writeAddOnAction(farm, action, terms);
+	if (written !== null) return written;
 
 	const off = { loop: false, collector: false };
-	const result = sim.apply(
-		{ ...farm, facilities: farm.facilities.map((owned) => owned && { ...owned, addOns: off }) },
-		action,
-		at,
-	);
+	const without = farm.facilities.map((owned) => owned && { ...owned, addOns: off });
+	const result = sim.apply({ ...farm, facilities: without }, action, at);
 	if (!result.ok) throw new Error(`the action alone was refused: ${result.reason}`);
 
-	return {
-		...result.state,
-		facilities: result.state.facilities.map((owned, i) => {
-			const had = farm.facilities[i]?.addOns ?? off;
-			return (
-				owned && {
-					...owned,
-					addOns: {
-						loop: owned.addOns.loop || had.loop,
-						collector: owned.addOns.collector || had.collector,
-					},
-				}
-			);
-		}),
-	};
-}
-
-/**
- * The Loop's restarts that apply ran after an action, at its time: in each facility with a Loop,
- * the jobs added behind those the Collector moved are running jobs of the last recipe, each ending
- * the recipe's time at the facility's tier after the later of now and the job before it
- * (MUST-06.5, ADR-0006 §7; #85).
- */
-function expectRestarts(
-	acted: FarmState,
-	after: FarmState,
-	recipes: ReadonlyMap<string, TestRecipe>,
-): void {
-	after.facilities.forEach((owned, i) => {
-		const moves = [...recipes].reduce(
-			(total, [id, made]) =>
-				recipeFacilities.get(id) === i
-					? total + ((after.barn[made.good] ?? 0) - (acted.barn[made.good] ?? 0)) / made.amount
-					: total,
-			0,
-		);
-		const queue = owned?.jobs ?? [];
-		const first = (acted.facilities[i]?.jobs.length ?? 0) - moves;
-		const made = recipes.get(owned?.lastRecipe ?? "");
-		queue.slice(first).forEach((job, k) => {
-			const previous = queue[first + k - 1];
-			const from =
-				previous?.status === "running" ? Math.max(after.time, previous.readyAt) : after.time;
-			expect(job).toEqual({
-				status: "running",
-				recipe: owned?.lastRecipe,
-				readyAt: from + (made?.ms[(owned?.tier ?? NaN) - 1] ?? NaN),
-			});
-		});
+	const facilities = result.state.facilities.map((owned, i) => {
+		const had = farm.facilities[i] ?? null;
+		// One the action left alone is the farm's own object again, so checks can tell.
+		return owned === without[i] ? had : owned && { ...owned, addOns: had?.addOns ?? off };
 	});
+	return { ...result.state, facilities };
 }
 
 /** The test content's cookies XP: from Level 4 (60 to 99 XP), one collect crosses Level 5. */
@@ -361,20 +411,13 @@ const growMsAt = (crop: Crop | undefined, isFirstLevel: boolean): number =>
 /** A time at or after the farm's, from the generated delays (never before: see 14.7). */
 const addDelay = (farm: FarmState, wait: number): number => farm.time + Math.abs(wait);
 
-/** Chicken feed and eggs wherever they are: in the barn, a trough, eaten or waiting in a pen. */
-const countFeedAndEggs = (farm: FarmState): number =>
-	(farm.barn["chickenFeed"] ?? 0) +
-	(farm.barn["egg"] ?? 0) +
-	farm.pens.reduce(
-		(total, pen) =>
-			total +
-			(pen === null
-				? 0
-				: pen.trough +
-					pen.products +
-					pen.animals.filter((animal) => animal.status === "producing").length),
-		0,
-	);
+/** The portions in a pen: in its trough, eaten or waiting as products. */
+const countPortions = (pen: OwnedPen | null | undefined): number =>
+	pen === null || pen === undefined
+		? 0
+		: pen.trough +
+			pen.products +
+			pen.animals.filter((animal) => animal.status === "producing").length;
 
 /** `goods` with `change` more of `good`, keyed as the stores are: no key at 0 (state/). */
 const changeGood = (goods: FarmState["barn"], good: string, change: number): FarmState["barn"] => {
@@ -383,29 +426,27 @@ const changeGood = (goods: FarmState["barn"], good: string, change: number): Far
 	return Object.fromEntries(count > 0 ? [...others, [good, count]] : others);
 };
 
+type Stores = Pick<FarmState, "silo" | "barn">;
+
+const storesOf = ({ silo, barn }: FarmState): Stores => ({ silo, barn });
+
 /**
- * The silo and the barn of `farm` with each of `goods` moved in (`sign` 1) or out (-1): wheat is
- * the one crop, so every other good is the barn's (MUST-06.4).
+ * The silo and the barn of `farm` with each of `goods` moved in (`sign` 1) or out (-1): crops are
+ * the silo's, and every other good is the barn's (MUST-06.4).
  */
 const moveGoods = (
-	farm: FarmState,
-	goods: readonly { readonly good: string; readonly amount: number }[],
+	farm: Stores,
+	goods: readonly GoodCount[],
 	sign: 1 | -1,
-): [FarmState["silo"], FarmState["barn"]] => {
-	let [silo, barn] = [farm.silo, farm.barn];
+	terms: Terms,
+): Stores => {
+	let { silo, barn } = farm;
 	for (const { good, amount } of goods) {
-		if (good === "wheat") silo = changeGood(silo, good, sign * amount);
+		if (Object.hasOwn(terms.crops, good)) silo = changeGood(silo, good, sign * amount);
 		else barn = changeGood(barn, good, sign * amount);
 	}
-	return [silo, barn];
+	return { silo, barn };
 };
-
-/** 1 for a claim, which moves a gift's goods in; -1 for a send, which moves them out. */
-function findGiftSign(action: Action): 1 | -1 | null {
-	if (action.type === "claimGift") return 1;
-
-	return action.type === "sendGift" ? -1 : null;
-}
 
 /** Each content, with its recipes and the XP an egg gives, written out (#84, #86). */
 const contents = [
@@ -1008,10 +1049,9 @@ describe.each([
 					// The automated steps up to the action's time, then the action alone (checked
 					// below), then the steps it made due at its time, which apply runs after it.
 					const before = levelSim.advance(transition.before, at);
-					expectAutomated(transition.before, before, recipes);
-					const after = actAlone(levelSim, before, action, at);
-					expectAutomated(after, transition.after, recipes);
-					expectRestarts(after, transition.after, recipes);
+					expectAutomated(levelSim, transition.before, before, terms);
+					const after = actAlone(levelSim, before, action, at, terms);
+					expectAutomated(levelSim, after, transition.after, terms);
 					const gained = wheatIn(after) - wheatIn(before);
 					// Feeding, collecting eggs, starting a job that takes eggs, delivering and gifts change
 					// the barn too; their branches below check it exactly.
@@ -1036,7 +1076,7 @@ describe.each([
 						// Level reached (MUST-04.4, 04.5, 05.4).
 						const order = findOrder(advanced, action.slot);
 						expect(order).not.toBeNull();
-						expect([after.silo, after.barn]).toEqual(moveGoods(advanced, order?.goods ?? [], -1));
+						expect(storesOf(after)).toEqual(moveGoods(advanced, order?.goods ?? [], -1, terms));
 						expect(after.xp).toBe(before.xp + (order?.xp ?? NaN));
 						expect(after.coins).toBe(
 							before.coins + (order?.coins ?? NaN) + paidAt(after.xp) - paidAt(before.xp),
@@ -1059,12 +1099,8 @@ describe.each([
 					} else if (action.type === "sendGift" || action.type === "claimGift") {
 						// A gift moves exactly its goods, out as it is sent and in as it is claimed, and
 						// nothing else: no coins, no XP (SHOULD-09.2, 09.3, #865).
-						const [silo, barn] = moveGoods(
-							before,
-							action.goods,
-							action.type === "claimGift" ? 1 : -1,
-						);
-						expect(after).toEqual({ ...before, silo, barn });
+						const sign = action.type === "claimGift" ? 1 : -1;
+						expect(after).toEqual({ ...before, ...moveGoods(before, action.goods, sign, terms) });
 					} else if (action.type === "feed") {
 						// A feeding fills the trough as far as the barn's feed goes: one portion into a
 						// one-portion trough (MUST-02.2, 02.5), more into an upgraded one (MUST-06.3).
@@ -1216,44 +1252,27 @@ describe.each([
 		);
 	});
 
-	it("MUST-14.5: an egg is the portion its chicken ate, so feed and eggs total what the feed mill made, less the eggs baked and what orders took", () => {
-		const feedJob = recipes.get("chickenFeed")?.amount ?? NaN;
+	it("MUST-14.5: a product is the portion its animal ate, so a pen's feed and products change only as the barn gains or loses them", () => {
 		fc.assert(
 			fc.property(farmId, sliceActions, delay, (id, played, wait) => {
 				const { transitions, final } = play(levelSim, id, played);
-				// Apart from the actions, only the add-ons change the barn's feed and eggs: the Collector
-				// moves what the mill made in, and a Loop baking cookies takes eggs out (#88), before an
-				// action or right after it; expectAutomated pins both to them.
-				const inBarn = (farm: FarmState): number =>
-					(farm.barn["chickenFeed"] ?? 0) + (farm.barn["egg"] ?? 0);
-				let made = 0;
-				for (const { action, at, before, after } of transitions) {
-					const advanced = levelSim.advance(before, at);
-					const acted = actAlone(levelSim, advanced, action, at);
-					made += inBarn(advanced) - inBarn(before) + inBarn(after) - inBarn(acted);
-					if (action.type === "collect") {
-						const [job] = advanced.facilities[action.facility]?.jobs ?? [];
-						if (job?.recipe === "chickenFeed") made += feedJob;
-					}
-					// A gift's feed and eggs leave as it is sent and arrive as it is claimed (#865).
-					const sign = findGiftSign(action);
-					if (sign !== null && "goods" in action) {
-						for (const { good, amount } of action.goods) {
-							if (good === "chickenFeed" || good === "egg") made += sign * amount;
-						}
-					}
-					// Cookies take their eggs from the barn as the job starts (#85).
-					if (action.type === "startJob") made -= recipes.get(action.recipe)?.eggs ?? NaN;
-					if (action.type === "deliver") {
-						for (const { good, amount } of findOrder(levelSim.advance(before, at), action.slot)
-							?.goods ?? []) {
-							if (good === "chickenFeed" || good === "egg") made -= amount;
-						}
-					}
-					expect(countFeedAndEggs(after)).toBe(made);
-				}
 				const last = levelSim.advance(final, addDelay(final, wait));
-				expect(countFeedAndEggs(last)).toBe(made + inBarn(last) - inBarn(final));
+				terms.pens.forEach(({ feed, product }, i) => {
+					const inBarn = ({ barn }: FarmState): number => (barn[feed] ?? 0) + (barn[product] ?? 0);
+					// Feeding and collecting only move portions between the barn and the pen. Every other
+					// change of the barn's feed and products, by an action or an add-on, is pinned above.
+					let made = 0;
+					for (const { action, at, before, after } of transitions) {
+						const advanced = levelSim.advance(before, at);
+						const acted = actAlone(levelSim, advanced, action, at, terms);
+						made += inBarn(advanced) - inBarn(before) + inBarn(after) - inBarn(acted);
+						const isMove = action.type === "feed" || action.type === "collectProducts";
+						if (!isMove || action.pen !== i) made += inBarn(acted) - inBarn(advanced);
+						expect(inBarn(after) + countPortions(after.pens[i])).toBe(made);
+					}
+					const portions = inBarn(last) + countPortions(last.pens[i]);
+					expect(portions).toBe(made + inBarn(last) - inBarn(final));
+				});
 			}),
 			params,
 		);
@@ -1263,13 +1282,16 @@ describe.each([
 		checkTransitions(levelSim, ({ action, at, before }) => {
 			// The action alone: the Collector's moves after it take whole jobs, checked in MUST-14.5.
 			const advanced = levelSim.advance(before, at);
-			const after = actAlone(levelSim, advanced, action, at);
+			const after = actAlone(levelSim, advanced, action, at, terms);
 			advanced.facilities.forEach((owned, facility) => {
 				// Collecting takes the oldest job; every other job keeps its slot's order.
 				const isCollected = action.type === "collect" && action.facility === facility;
 				const kept = (owned?.jobs ?? []).slice(isCollected ? 1 : 0);
 				const jobs = after.facilities[facility]?.jobs ?? [];
-				expect(jobs.slice(0, kept.length)).toEqual(kept);
+				// Picking the Loop's recipe gives back the jobs not started (#1144).
+				const isPicked = "recipe" in action && after.facilities[facility]?.loopRecipe !== undefined;
+				const stays = isPicked && jobs.length < kept.length ? listStarted(kept) : kept;
+				expect(jobs.slice(0, stays.length)).toEqual(stays);
 			});
 		});
 	});
