@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
 
 import { capacityOf, createSim, currentContent, sliceContent, stateHash } from "../../index.js";
-import type { Action, Content, FarmState, Order, OwnedPen, Sim } from "../../index.js";
+import type { Action, Content, Crop, FarmState, Order, OwnedPen, Sim } from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
 import { buildTimedActions, listActionTypes } from "../../state/tests/contentFarms.js";
 import {
@@ -374,6 +374,10 @@ const findOrder = (advanced: FarmState, slot: number): Order | null => {
 	return found?.status === "open" ? found.order : null;
 };
 
+/** A planted crop's time, quicker at Level 1 (#1439), apart from the rules' own `growMsOf`. */
+const growMsAt = (crop: Crop | undefined, isFirstLevel: boolean): number =>
+	((isFirstLevel ? crop?.firstLevelGrowSeconds : null) ?? crop?.growSeconds ?? NaN) * 1000;
+
 /** A time at or after the farm's, from the generated delays (never before: see 14.7). */
 const addDelay = (farm: FarmState, wait: number): number => farm.time + Math.abs(wait);
 
@@ -442,12 +446,13 @@ describe.each([
 	it("MUST-01.2: a crop is ready exactly its grow time after planting, not a ms before", () => {
 		fc.assert(
 			fc.property(farmId, timedActions, delay, fc.nat(5), crops, (id, played, wait, plot, crop) => {
-				const growMs = (content.crops[crop]?.growSeconds ?? NaN) * 1000;
 				const { final } = play(sim, id, played);
 				const at = addDelay(final, wait);
 				const result = sim.apply(final, { type: "plant", plot, crop }, at);
 				fc.pre(result.ok);
 
+				const isFirstLevel = result.state.xp < (content.levels[1]?.xp ?? NaN);
+				const growMs = growMsAt(content.crops[crop], isFirstLevel);
 				const harvest = { type: "harvest", plot } as const;
 				expect(sim.apply(result.state, harvest, at + growMs - 1)).toEqual({
 					ok: false,
