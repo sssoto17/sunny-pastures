@@ -18,17 +18,27 @@ export function useLotArt<T>(
 		const art = token === null || lot === null ? null : findLotArt(lot, token);
 		if (lot === null || art === null) return;
 
-		const measureArt = () => {
-			setFound(measure(lot.getBoundingClientRect(), lot.offsetWidth, art.getBoundingClientRect()));
-		};
-		measureArt();
-		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measureArt) : null;
-		observer?.observe(art);
-		return () => {
-			observer?.disconnect();
-		};
+		return followArt(lot, art, measure, setFound);
 	}, [place, measure]);
 	return found;
+}
+
+/** Measures `art` in the box of its `lot` now and whenever its size changes, until it is stopped. */
+export function followArt<T>(
+	lot: HTMLElement,
+	art: HTMLElement,
+	measure: (lot: DOMRect, lotWidth: number, art: DOMRect) => T | null,
+	onFound: (found: T | null) => void,
+): () => void {
+	const measureArt = () => {
+		onFound(measure(lot.getBoundingClientRect(), lot.offsetWidth, art.getBoundingClientRect()));
+	};
+	measureArt();
+	const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measureArt) : null;
+	observer?.observe(art);
+	return () => {
+		observer?.disconnect();
+	};
 }
 
 /** The lot's own picture: its first image outside the token, whose fanned pictures are images too. */

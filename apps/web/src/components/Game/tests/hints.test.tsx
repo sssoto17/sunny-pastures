@@ -1,7 +1,8 @@
-import { fireEvent, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useFarmHarness } from "@/client/store/tests/clock";
+import { accept, newEnvelope } from "@/client/store/tests/fakeApi";
 import { getLotTile } from "@/components/map/tests/press";
 
 import { renderLoadedFarm } from "./loaded";
@@ -14,11 +15,20 @@ const readTag = () => document.querySelector("[data-hint-tag]")?.textContent ?? 
 const readStatus = () => document.querySelector("[data-hint-status]")?.textContent;
 const load = (changes = {}) => renderLoadedFarm(harness, start, { xp: 0, ...changes });
 
+/** Gives every element a size, which the tag over the feed mill's picture waits for. */
+function drawPictures() {
+	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+		new DOMRect(0, 0, 360, 720),
+	);
+	vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(360);
+}
+
 beforeEach(() => {
 	localStorage.setItem(noteMark, "1");
 });
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	localStorage.clear();
 });
 
@@ -85,13 +95,30 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).not.toBeNull();
 	});
 
-	it("points at the Orders tile while an order can go, and hides behind the board", async () => {
-		const user = await load({ silo: { wheat: 40 } });
+	it("leads from Orders to the feed mill once the level-up dialog and the board are closed", async () => {
+		drawPictures();
+		// The Level last shown (`levelUp/shown.ts`), so reaching Level 2 opens the dialog.
+		localStorage.setItem("sunny-pastures:level-shown", "1");
+		const farm = { xp: 9, silo: { wheat: 40 } };
+		const user = await load(farm);
 		expect(readTag()).toBe("You can deliver an order");
 		expect(readStatus()).toBe("Deliver an order. Open Orders and pick a ready one.");
 
 		await user.click(screen.getByRole("button", { name: "Orders 3 to deliver" }));
 		expect(readTag()).toBeNull();
+		const [deliver] = screen.getAllByRole("button", { name: /^Deliver/ });
+		if (deliver !== undefined) await user.click(deliver);
+		const [send] = harness.fake.sends;
+		if (send === undefined) throw new Error("The delivery wasn't sent.");
+		const envelope = newEnvelope(start);
+		const before = { ...envelope, state: { ...envelope.state, ...farm } };
+		await act(() => send.answer(accept(before, send.request.action, start)));
+		await user.click(screen.getByRole("button", { name: "Continue" }));
+		expect(readTag()).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Close Orders" }));
+		expect(readTag()).toBe("Buy your first building");
+		expect(readStatus()).toBe("Buy your first building.");
 	});
 
 	it("shows one tag while an order can go and the crop bubbles are open", async () => {
@@ -99,6 +126,17 @@ describe("the onboarding hints in the game (#1439)", () => {
 		await user.click(getLotTile("Plot 1: empty"));
 		expect(document.querySelectorAll("[data-hint-tag]")).toHaveLength(1);
 		expect(readTag()).toBe("Tap the wheat to plant it, or drag it across the field");
+	});
+
+	it("hides at the feed mill while its offer is open", async () => {
+		drawPictures();
+		const user = await load({ xp: 10 });
+		expect(readTag()).toBe("Buy your first building");
+
+		await user.click(getLotTile(/^Buy Feed mill/));
+		expect(readTag()).toBeNull();
+		await user.keyboard("{Escape}");
+		expect(readTag()).toBe("Buy your first building");
 	});
 
 	it("never shows once a building is bought", async () => {
