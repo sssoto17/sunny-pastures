@@ -3,13 +3,13 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { stateHash, type Action, type FarmState } from "@sunny-pastures/sim";
+import { mulberry32, stateHash, type Action, type FarmState } from "@sunny-pastures/sim";
 import { registry } from "@sunny-pastures/sim/versions";
 
 import { createRules } from "@/server/rules";
 
 import { createPlayer, readStack } from "../../db/tests/stack";
-import { createStore } from "../index";
+import { createAuditStore, createStore } from "../index";
 
 // The store half of ADR-0001's determinism gate (ADR-0007 section 6, "The store gate"; #383): the
 // recorded script plays through B100 on the local stack with the real rules, and the farm B100
@@ -80,6 +80,8 @@ describe("the store gate (B100 with the slice's rules)", () => {
 			let isGapChecked = false;
 			let refused = 0;
 			const checked: string[] = [];
+			/** The farm after each accepted step, the new one first, for the `stateAt` checks. */
+			const played = [{ farm, seq, at }];
 
 			async function expectLoaded(when: string): Promise<FarmState> {
 				checked.push(when);
@@ -110,6 +112,7 @@ describe("the store gate (B100 with the slice's rules)", () => {
 					seq: seq + 1,
 				});
 				[farm, seq, at] = [next, seq + 1, step.at];
+				played.push({ farm, seq, at });
 
 				// Before the first snapshot, a load is the new farm plus a replay of every row.
 				if (seq === 1 || seq === snapshotEvery - 1) await expectLoaded(`at seq ${String(seq)}`);
@@ -138,6 +141,23 @@ describe("the store gate (B100 with the slice's rules)", () => {
 				expect.stringMatching(/^at the end/u),
 			]);
 			expect(stateHash(end), "the loaded farm's hash").toBe(recordedHash);
+
+			// ADR-0001's audit half of the gate (MUST-16.2, #878): `stateAt` rebuilds the farm the sim
+			// has at 10 random times and in the middle of the 8-hour gap.
+			const audits = createAuditStore({
+				db,
+				rebuildAt: (_playerId, history, t) => rules.rebuildAt(script.farmId, history, t),
+			});
+			for (const t of [findStepTime(afterGap) - gapMs / 2, ...drawTimes(10)]) {
+				const last = played.findLast((entry) => entry.at <= t) ?? played[0];
+				const rebuilt = await audits.stateAt(playerId, t);
+				expect(rebuilt, `stateAt(${String(t)})`).toStrictEqual({
+					state: last && rules.sim.advance(last.farm, t),
+					seq: last?.seq,
+					rulesVersion: rules.rulesVersion,
+				});
+				expect(rules.listFaults(rebuilt), `the faults at ${String(t)}`).toEqual([]);
+			}
 		},
 		gateTimeout,
 	);
@@ -146,4 +166,24 @@ describe("the store gate (B100 with the slice's rules)", () => {
 /** The index of the first step sent 8 hours or more after the one before it, or -1. */
 function findGap(steps: Script["steps"]): number {
 	return steps.findIndex((step, i) => i > 0 && step.at - (steps[i - 1]?.at ?? step.at) >= gapMs);
+}
+
+/** The time of the script's step `index`. */
+function findStepTime(index: number): number {
+	return script.steps[index]?.at ?? NaN;
+}
+
+/**
+ * `count` random times from a fixed seed, each up to a minute after a random step: drawn over the
+ * whole script, most would land in its gap.
+ */
+function drawTimes(count: number): number[] {
+	const times: number[] = [];
+	let stream = 878;
+	while (times.length < count) {
+		const { next, value } = mulberry32(stream);
+		stream = next;
+		times.push(findStepTime(value % script.steps.length) + (value % 60_000));
+	}
+	return times;
 }

@@ -65,6 +65,10 @@ interface AuditableStore extends GameStore {
 ```
 
 The audit route refuses a `t` later than server time (400): `stateAt` reads history, not a forecast.
+(Amended 22 Dec 2026, #878: `stateAt` is on an `AuditStore` of its own, beside `GameStore` rather
+than extending it, so the game loop's store and its fakes don't carry the audit. It also returns the
+rules version it advanced the farm under.)
+
 B's `load` doesn't compare the replayed hash with the last log row's answer hash. The gate covers
 determinism, and a per-load hash would add work to B's measured `load` that A doesn't do. (Amended 6
 Nov after #9.)

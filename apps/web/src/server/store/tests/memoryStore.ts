@@ -3,7 +3,14 @@ import type { Action, FarmState } from "@sunny-pastures/sim";
 import type { Answer } from "@/contract";
 
 import { checkForward, rateWindowMs } from "../index";
-import type { CommitResult, FarmRecord, GameStore, StoreDeps } from "../index";
+import type {
+	AuditStore,
+	AuditStoreDeps,
+	CommitResult,
+	FarmRecord,
+	GameStore,
+	StoreDeps,
+} from "../index";
 
 /**
  * What the in-memory store is built from: the rules' `newFarm`, `replay` and `rulesVersion`, as
@@ -148,6 +155,31 @@ export function createMemoryStore({
 			}
 
 			return { kind: "committed", seq };
+		},
+	};
+}
+
+/**
+ * An `AuditStore` over the same `farms` as a memory store, held to B100's by the audit contract
+ * (`./auditContract.ts`).
+ */
+export function createMemoryAuditStore({
+	farms,
+	rebuildAt,
+}: Omit<AuditStoreDeps, "db"> & { readonly farms: MemoryFarms }): AuditStore {
+	return {
+		async stateAt(farmId, t) {
+			await Promise.resolve();
+			checkUuid(farmId, "farmId");
+			const { rows, snapshots } = farms.get(farmId) ?? { rows: [], snapshots: [] };
+			const seq = rows.findLast((row) => row.at <= t)?.seq ?? 0;
+			const snapshot = findNewest(snapshots.filter((candidate) => candidate.seq <= seq));
+			const history = {
+				snapshot: copy(snapshot),
+				rows: copy(rows.slice(snapshot?.seq ?? 0, seq)),
+				nextVersion: rows[seq]?.rulesVersion ?? null,
+			};
+			return { ...rebuildAt(farmId, history, t), seq };
 		},
 	};
 }
