@@ -1,18 +1,21 @@
 # Playtest protocol
 
 One unattended playtest (MUST-18; admin, 22 Dec 2026): 3 participants who aren't on the project play
-on the staging URL, in their own time, by a deadline. Nobody watches. Each plays twice, at least 8 h
-apart: a first visit with a short list of goals, and the return, where they answer what the farm
-tells them about the time away and whether it felt fair (MUST-07.3), then the questionnaire, then
-open the same farm in another browser with a Google account (MUST-20). The game shows no away
-summary (#1053): the farm shows it, with ripe crops and goods waiting beside the building or pen
-that made them.
+on production, <https://sunny-pastures.vercel.app>, in their own time, by a deadline. Nobody
+watches. Each plays twice, at least 8 h apart: a first visit with a short list of goals, and the
+return, where they answer what the farm tells them about the time away and whether it felt fair
+(MUST-07.3), then the questionnaire, then open the same farm in another browser with a Google
+account (MUST-20). The game shows no away summary (#1053): the farm shows it, with ripe crops and
+goods waiting beside the building or pen that made them.
 
 - **When:** the link goes out as soon as the build is signed off, by Wed 30 Dec 2026 if possible;
   the deadline is Sun 3 Jan 2027 at 20:00 (admin, 22 Dec 2026). The results are written on Mon 4
   Jan.
-- **Build:** staging, once the onboarding hints (#1294) are live and the admin has walked through
-  it.
+- **Build:** the first production release (v0.5.0), built from `release` on the production Supabase
+  project (#1354), with the onboarding hints (#1294) and the frozen rules versions (#1191). A merge
+  to `main` reaches staging only, so it can't change the testers' game. If production isn't ready by
+  the evening of Tue 29 Dec, the test runs on today's staging setup, and every step below that names
+  production means staging.
 - **Files:** [consent](consent.md) (form 1), [questionnaire](questionnaire.md) (form 2),
   [notes template](notes-template.md) (one per participant) and
   [results template](results-template.md).
@@ -37,18 +40,20 @@ visit where they opened the farm but did nothing. Form 2 asks where they got stu
 
 ## Before the link goes out
 
-1. Walk through the whole flow on staging, and check that after a few minutes away the farm shows
-   what finished. Note the staging commit. While the link is out, note the commit and time of every
-   deploy that changes the game, and don't move the testers' URL to another database (#1354): their
-   farms would be gone. Do that switch before the link goes out, or after the deadline.
-2. Check that staging writes the metrics (`METRICS_ENABLED=true`, ADR-0007, "The playtest metrics"):
-   after the walk-through, `game.latency_samples` has new rows.
-3. Check that the Google sign-in app is published ("In production"), not in Testing, where only the
-   accounts on its test list can link, and that the end-to-end checks in #1251 pass on staging.
-4. Make the two forms from [consent](consent.md) and [questionnaire](questionnaire.md). Turn off
+1. Walk through the whole flow on staging before the release, and check that after a few minutes
+   away the farm shows what finished. Then release, wait for the release checks (#1354) to pass, and
+   note the production commit.
+2. While the link is out, release nothing and don't move the URL to another database: the farms
+   would be gone. The hand-in release waits until after the deadline and the exports.
+3. Check that production writes the metrics (`METRICS_ENABLED=true`, ADR-0007, "The playtest
+   metrics"): after the trial run, production's `game.latency_samples` has new rows.
+4. Check that the Google sign-in app is published ("In production"), not in Testing, where only the
+   accounts on its test list can link, and that the end-to-end checks in #1251 pass on production.
+5. Make the two forms from [consent](consent.md) and [questionnaire](questionnaire.md). Turn off
    collecting email addresses and requiring a sign-in, and make the code a required question.
-5. Do a trial run with the code `TEST`: fill in both forms, play, and run the export for `TEST`.
-6. Give each participant a code and send them the instructions, with their code filled in.
+6. Do a trial run on production with the code `TEST`: fill in both forms, play, and run the export
+   for `TEST`.
+7. Give each participant a code and send them the instructions, with their code filled in.
 
 ## Instructions to the participant
 
@@ -87,8 +92,8 @@ visit where they opened the farm but did nothing. Form 2 asks where they got stu
 
 ## After the deadline
 
-- Run both exports, for the window from the first link sent to the deadline. Note anything else that
-  played on staging in it.
+- Run both exports on the production database, before the hand-in release, for the window from the
+  first link sent to the deadline. Note anything else that played on production in it.
 - Export the forms, then fill in one notes copy per participant: first what the log shows, then
   their answers. A code with two farms means they started over: use the one they returned to, and
   note it.

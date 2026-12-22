@@ -414,7 +414,7 @@ it.
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-18.1 | **Unattended playtest**: 3 participants, two visits each on the staging URL, by a deadline. The first visit, 20–30 min, follows a list of goals and ends with starting production that finishes while they are away. The second, at least 8 h later, measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and custom questions in an online form. The game's log gives what they did and both visits' times, so the metrics export (MUST-19) covers them. | `playtest` |
+| MUST-18.1 | **Unattended playtest**: 3 participants, two visits each on the production URL, by a deadline. The first visit, 20–30 min, follows a list of goals and ends with starting production that finishes while they are away. The second, at least 8 h later, measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and custom questions in an online form. The game's log gives what they did and both visits' times, so the metrics export (MUST-19) covers them. | `playtest` |
 | MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. Its measure is the second visit of MUST-18.1: whether participants can tell from the farm what happened while they were away, and whether it felt fair (#1053). | — |
 | MUST-18.3 | Participants are not on the project, and consent is recorded. Notes and answers are kept under a code, not a name. | `review` |
 

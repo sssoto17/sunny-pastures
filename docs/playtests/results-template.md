@@ -14,8 +14,8 @@ participants' codes only.
 
 - **Metrics window:** `from` = **\_\_\_\_** to `to` = **\_\_\_\_** (the rule is in the protocol,
   "After the deadline"), exported with `supabase/snippets/metrics-export.sql` on **\_\_\_\_**.
-- **Other traffic on staging in the window:** (the admin's own play, deploys, anything else)
-- **Staging commits under test:**
+- **Other traffic on production in the window:** (the admin's own play, deploys, anything else)
+- **Production commits under test:**
 
 ## Per participant
 

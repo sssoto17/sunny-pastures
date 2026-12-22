@@ -7,7 +7,7 @@ identifies them.
 - **Code:** P\_
 - **Consent given (form 1):** yes / no (without it, nothing of theirs is used)
 - **Farms under this code:** (more than one means they started over)
-- **Staging commit at the first / second visit:**
+- **Production commit at the first / second visit:**
 
 ## Visits, from the log
 
