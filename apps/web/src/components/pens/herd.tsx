@@ -45,7 +45,7 @@ interface HerdSpot extends StagePoint {
 	readonly kind: string;
 	readonly size: number;
 	readonly isFlipped: boolean;
-	/** How far into its sheets' cycle it starts, in ms. */
+	/** How far into its sheets' cycle it starts, as a share of it. */
 	readonly offset: number;
 }
 

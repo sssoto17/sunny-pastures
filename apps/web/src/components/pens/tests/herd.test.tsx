@@ -376,11 +376,11 @@ const spot = { kind: "chicken", size: 32, isFlipped: false, offset: 0 };
 const twoSpots = {
 	animals: [
 		{ ...spot, x: 0, y: 40 },
-		{ ...spot, x: 40, y: 60, isFlipped: true, offset: 2300 },
+		{ ...spot, x: 40, y: 60, isFlipped: true, offset: 0.2 },
 	],
 	extras: [
-		{ ...spot, kind: "rooster", x: 20, y: 50, offset: 4600 },
-		{ ...spot, kind: "chick", x: 60, y: 30, offset: 900 },
+		{ ...spot, kind: "rooster", x: 20, y: 50, offset: 0.4 },
+		{ ...spot, kind: "chick", x: 60, y: 30, offset: 0.1 },
 	],
 	trough: { x: 0, y: 0 },
 };

@@ -50,6 +50,8 @@ interface Prop {
 	readonly isPart?: true;
 	/** Drawn mirrored left to right. */
 	readonly isFlipped?: true;
+	/** Drawn at this depth, not at its position's: only where a decision puts it out of order. */
+	readonly depth?: number;
 }
 
 const roadSides = [
@@ -117,7 +119,9 @@ const props = [
 	{ file: "haystack_1.webp", col: 7.03125, row: -1.96875, size: 0.81, owner: null },
 	{ file: "handcart_1.webp", col: 8.5, row: 4.5, size: 1, owner: null },
 	{ file: "handcart_1.webp", col: -0.78125, row: -2.03125, size: 1, owner: null },
-	{ file: "stone_4.webp", col: 6.75, row: 6.75, size: 0.81, owner: null },
+	// The rock in the chicken pen's bottom corner: under the pen (depth 12) and its herd, though it
+	// stands in front of them, so it never hides an animal (#1364).
+	{ file: "stone_4.webp", col: 6.75, row: 6.75, size: 0.81, owner: null, depth: 11 },
 	{ file: "haystack_1.webp", col: -1.75, row: -1.75, size: 1, owner: null },
 	{ file: "water_well_1.webp", col: 3.453125, row: 4.640625, size: 1, owner: null },
 	{ file: "tree_1.webp", col: 6.5, row: 0, size: 1, owner: null },
@@ -381,7 +385,8 @@ function placeRoadFills(road: Road): Decoration[] {
  * A prop stands with its bottom centre on its position. Its depth is its position's `col + row`,
  * rounded down: a lot's depth is its front tile's sum, so a prop on a half tile stacks over the lot
  * it stands in front of, and the map draws props after the lots, so a tie goes to the prop. Never
- * below 0, where the lots start: a negative z-index would draw it under the grass (#952).
+ * below 0, where the lots start: a negative z-index would draw it under the grass (#952). A prop's
+ * own `depth` wins over all that.
  */
 function placeProp(prop: Prop): Decoration {
 	const path = `props/${prop.file}`;
@@ -391,7 +396,7 @@ function placeProp(prop: Prop): Decoration {
 		isFlat: false,
 		...findPoint(prop.col, prop.row),
 		scale: defaultArtScale * prop.size,
-		depth: Math.max(0, Math.floor(prop.col + prop.row)),
+		depth: prop.depth ?? Math.max(0, Math.floor(prop.col + prop.row)),
 		owner: prop.owner,
 		isPart: prop.isPart ?? false,
 		isFlipped: prop.isFlipped ?? false,
@@ -435,7 +440,7 @@ export interface StagedAnimal extends LotPoint {
 	readonly size: number;
 	/** Faces left: the sheets face right, so it is drawn mirrored. */
 	readonly isFlipped: boolean;
-	/** How far into its sheets' 6 s cycle it starts, in ms, so a herd never moves in step. */
+	/** How far into its sheets' cycle it starts, as a share of it, so a herd never moves in step. */
 	readonly offset: number;
 }
 
@@ -466,22 +471,24 @@ const exportCell = 128;
 
 /**
  * Each pen's spots, as `col,row` grid points with `<` for one that faces left, and the bubble's
- * place. The spots are #1320's proposal for the admin to tune, moved where the depth needs it: the
+ * place. The spots are #1320's, spread out along `col - row` in #1364, for the admin to tune: the
  * herd draws at its pen lot's depth, over the pen's props of lower depth and under those of the same
  * depth or more, so each spot's `col + row` lies between the sums of the props it stands in front
- * of and those it stands behind: 11.625 to 12.3125 in the chicken pen (the trough to the
- * haystack), 6 to 7.25 in the cow pen (the trough and the front fence to the manure pile). The
- * bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue` over
- * `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and × 0.9 in the cow pen.
+ * of and those it stands behind: 10.875 to 12.3125 in the chicken pen (the grain bin to the
+ * haystack), 6 to 7.25 in the cow pen (the trough and the front fence to the manure pile). In the
+ * chicken pen a spot whose animal overlaps the trough stays in front of it, from 11.625; the ones
+ * further back stand clear to its right. The bubble's lift is 0.7 of the trough part's drawn
+ * height (`proto.js`, `.cue` over `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and
+ * × 0.9 in the cow pen.
  */
 const penStages = {
 	chickenPen: {
-		animals: readSpots("chicken", "5.45,6.35 <6.25,5.5 <6.25,6.05 5.65,6.05 6,6.3"),
-		extras: [...readSpots("rooster", "<6.4,5.8"), ...readSpots("chick", "5.9,5.85 <6.05,6.05")],
+		animals: readSpots("chicken", "5.17,6.48 <6.07,5.63 <5.51,5.41 5.48,6.2 5.85,6.01"),
+		extras: [...readSpots("rooster", "<5.82,5.1"), ...readSpots("chick", "5.78,5.36 <6.12,5.96")],
 		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
 	},
 	cowPen: {
-		animals: readSpots("cow", "<8,-1.6 7.75,-0.95 8.25,-1.05"),
+		animals: readSpots("cow", "<8.11,-1.71 7.46,-0.86 8.13,-0.93"),
 		extras: [],
 		trough: { col: 7, row: -1, lift: 0.7 * (482 / 6) * 0.9 },
 	},
@@ -510,8 +517,9 @@ export function findPenStage(lot: Lot): PenStage | null {
 		kind: spot.kind,
 		size: exportCell * animalScales[spot.kind],
 		isFlipped: spot.isFlipped,
-		// 2.3 s apart keeps neighbours apart in the 6 s cycle, with no randomness.
-		offset: (index * 2300) % 6000,
+		// 0.19 of the cycle keeps neighbours apart in it and out of step in their loops (0.19 × 8 is
+		// about 1.5 of them), with no randomness.
+		offset: (index * 0.19) % 1,
 	});
 	const { x, y } = local(trough.col, trough.row);
 	return {

@@ -8,7 +8,7 @@ function renderSheet(isFlipped?: boolean) {
 		<SheetSprite
 			src="idle.webp"
 			altSrc="eat.webp"
-			offset={2300}
+			offset={0.25}
 			{...(isFlipped === undefined ? {} : { isFlipped })}
 		/>,
 	);
@@ -35,9 +35,18 @@ describe("SheetSprite", () => {
 		expect(main?.getAttribute("src")).toBe("idle.webp");
 		expect(alt?.getAttribute("src")).toBe("eat.webp");
 		expect(main?.className).toContain("w-[600%]");
-		expect(main?.className).toContain("sheet-frames_750ms_steps(6)_infinite,sheet-rest_6s");
-		expect(alt?.className).toContain("sheet-frames_750ms_steps(6)_infinite,sheet-turn_6s");
+		expect(main?.className).toContain(
+			"sheet-frames_steps(6)_infinite,sheet-rest_step-end_infinite",
+		);
+		expect(alt?.className).toContain("sheet-frames_steps(6)_infinite,sheet-turn_step-end_infinite");
 		expect(alt?.className).toContain("invisible");
+	});
+
+	it("plays a loop in 1.5 s and the whole cycle in 12 s, both sheets alike (#1364)", () => {
+		const { main, alt } = renderSheet();
+
+		expect(main?.style.animationDuration).toBe("1500ms, 12000ms");
+		expect(alt?.style.animationDuration).toBe("1500ms, 12000ms");
 	});
 
 	it("loads after the farm's own pictures, as the props do", () => {
@@ -50,8 +59,8 @@ describe("SheetSprite", () => {
 	it("starts its offset into the cycle, both sheets together", () => {
 		const { main, alt } = renderSheet();
 
-		expect(main?.style.animationDelay).toBe("-2300ms");
-		expect(alt?.style.animationDelay).toBe("-2300ms");
+		expect(main?.style.animationDelay).toBe("-3000ms");
+		expect(alt?.style.animationDelay).toBe("-3000ms");
 	});
 
 	it("mirrors its sheets, not its shadow, when flipped", () => {

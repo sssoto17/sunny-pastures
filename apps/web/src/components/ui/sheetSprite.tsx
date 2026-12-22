@@ -5,7 +5,7 @@ export interface SheetSpriteProps {
 	readonly src: string;
 	/** The sheet it turns to now and then, the same shape. */
 	readonly altSrc: string;
-	/** How far into its 6 s cycle it starts, in ms, so a group never moves in step. */
+	/** How far into its cycle it starts, as a share of it (0 to 1), so a group never moves in step. */
 	readonly offset: number;
 	/** Drawn mirrored left to right: the sheets face right. @default false */
 	readonly isFlipped?: boolean;
@@ -13,12 +13,18 @@ export interface SheetSpriteProps {
 	readonly onError?: () => void;
 }
 
+/** One loop of a sheet's 6 cells, in ms: 250 ms a cell. The one place to tune the speed (#1364). */
+const loopTime = 1500;
+
+/** The whole cycle, in ms: 8 loops, 6 of the main sheet and 2 of the other (globals.css, 75%). */
+const cycleTime = 8 * loopTime;
+
 /**
  * A creature from a sprite sheet, standing on a soft ground shadow (#1320, the pens' animals). It
- * plays `src` for 6 loops of 750 ms (6 cells at 125 ms), then `altSrc` for 2, in a 6 s cycle that
- * starts `offset` ms in. It fills its box, one cell's size: the sheet is drawn 6 boxes wide, so
- * the art's own cell size doesn't matter. Motion always on (BASE-03, #1054). Decoration: hidden
- * from assistive technology, and its owner takes any press.
+ * plays `src` for 6 loops, then `altSrc` for 2, in a cycle that starts `offset` of the way in.
+ * It fills its box, one cell's size: the sheet is drawn 6 boxes wide, so the art's own cell size
+ * doesn't matter. Motion always on (BASE-03, #1054). Decoration: hidden from assistive technology,
+ * and its owner takes any press.
  * Pattern: CSS keyframes with `steps(6)` moving the sheet under a clipped cell, a `transform` the
  * compositor runs (code style, "CSS for motion"). Rejected: a stepped `background-position`, which
  * repaints at every frame and takes no loading hint, and a `requestAnimationFrame` loop, which
@@ -26,13 +32,16 @@ export interface SheetSpriteProps {
  */
 export function SheetSprite({ src, altSrc, offset, isFlipped = false, onError }: SheetSpriteProps) {
 	const { root, shadow, cell, sheet } = sheetSprite({ isFlipped });
-	const delay = { animationDelay: `${String(-offset)}ms` };
+	const timing = {
+		animationDuration: `${String(loopTime)}ms, ${String(cycleTime)}ms`,
+		animationDelay: `${String(Math.round(-offset * cycleTime))}ms`,
+	};
 	return (
 		<span aria-hidden className={root()}>
 			<span className={shadow()} />
 			<span className={cell()}>
-				<Sheet src={src} className={sheet({ turn: "rest" })} style={delay} onError={onError} />
-				<Sheet src={altSrc} className={sheet({ turn: "turn" })} style={delay} onError={onError} />
+				<Sheet src={src} className={sheet({ turn: "rest" })} style={timing} onError={onError} />
+				<Sheet src={altSrc} className={sheet({ turn: "turn" })} style={timing} onError={onError} />
 			</span>
 		</span>
 	);
@@ -41,7 +50,7 @@ export function SheetSprite({ src, altSrc, offset, isFlipped = false, onError }:
 interface SheetProps {
 	readonly src: string;
 	readonly className: string;
-	readonly style: { readonly animationDelay: string };
+	readonly style: { readonly animationDuration: string; readonly animationDelay: string };
 	readonly onError: (() => void) | undefined;
 }
 
@@ -72,13 +81,13 @@ const sheetSprite = tv({
 	},
 	variants: {
 		// Both step the cells all the time; `sheet-rest` and `sheet-turn` show one of them at a time.
+		// The times are inline, from `loopTime`.
 		turn: {
 			rest: {
-				sheet: "animate-[sheet-frames_750ms_steps(6)_infinite,sheet-rest_6s_step-end_infinite]",
+				sheet: "animate-[sheet-frames_steps(6)_infinite,sheet-rest_step-end_infinite]",
 			},
 			turn: {
-				sheet:
-					"invisible animate-[sheet-frames_750ms_steps(6)_infinite,sheet-turn_6s_step-end_infinite]",
+				sheet: "invisible animate-[sheet-frames_steps(6)_infinite,sheet-turn_step-end_infinite]",
 			},
 		},
 		isFlipped: { true: { cell: "-scale-x-100" }, false: {} },

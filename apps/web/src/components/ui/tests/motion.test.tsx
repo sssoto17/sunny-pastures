@@ -127,11 +127,14 @@ describe("BellToken (#1275)", () => {
 		expect(picture?.getAttribute("src")).toBe("/sprites/placeholder/icons/bell.svg");
 	});
 
-	it("tilts the bell 20° left and rings it every 4 s, first 1 s in, for every player", () => {
+	it("mirrors the bell, with no tilt of its own, and rings it every 4 s, first 1 s in, for every player", () => {
 		render(<BellToken label="Orders" />);
 
 		const ringing = screen.getByRole("button").querySelector("img");
-		expect(ringing?.parentElement?.className).toContain("-rotate-20");
+		// The picture's own tilt, leaning the other way (#1364): the mirror sits on the picture itself,
+		// inside the ring's swing, so the ring keeps its direction.
+		expect(ringing?.getAttribute("class")).toContain("-scale-x-100");
+		expect(ringing?.closest("[data-pill]")?.innerHTML).not.toContain("rotate-");
 		expect(ringing?.getAttribute("class")).toContain("size-7");
 		expect(ringing?.getAttribute("class")).toContain(
 			"animate-[feed-ring_4s_var(--ease-in-out)_1s_infinite]",

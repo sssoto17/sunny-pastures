@@ -627,11 +627,12 @@ bakery").
 
 A sign on the map that something waits there (#1275, decided in #1231): the GoodsToken's linen pill,
 raised, 44 × 44 px at least at every map zoom, holding a handbell at a good's picture size (28 px).
-The handbell is the `bell` sprite, the Farm Animals HD pack's picture (#1353), tilted 20° left at
-rest; its placeholder is a gold bell in ink outline. It grows back from its middle, which marks its
-place. Every 4 s, the first 1 s after it shows, the bell alone rings (`feed-ring`, the pen feed's
-own ring from #1056): it lifts 0.11 of its height and swings from its top for 880 ms, for every
-player. It pops away as the GoodsToken does. Its name says what a tap opens and why.
+The handbell is the `bell` sprite, the Farm Animals HD pack's picture (#1353), mirrored so its own
+tilt leans the other way (#1364); its placeholder is a gold bell in ink outline. It grows back from
+its middle, which marks its place. Every 4 s, the first 1 s after it shows, the bell alone rings
+(`feed-ring`, the pen feed's own ring from #1056): it lifts 0.11 of its height and swings from its
+top for 880 ms, for every player. It pops away as the GoodsToken does. Its name says what a tap
+opens and why.
 
 ### MapAnimal
 
@@ -645,10 +646,10 @@ Stall Rule). Its name says what a press does.
 
 A creature from a sprite sheet of 6 square cells, standing on a soft oval ground shadow in
 `scene-soil-2`, never baked into the art (#1320). It fills its box, one cell's size, and steps
-through its main sheet at 125 ms a cell (`steps(6)`, moving the sheet under the clipped cell),
-switches to its other sheet for 2 of every 8 loops, and starts at its own point in the 6 s cycle, so
-a group never moves in step. Mirrored for left; the shadow stays. Motion always on (The Still Stall
-Rule). Decoration: hidden from assistive tech; its owner takes any press. The pens' animals.
+through its main sheet at 250 ms a cell (`steps(6)`, moving the sheet under the clipped cell),
+switches to its other sheet for 2 of every 8 loops, and starts at its own point in the 12 s cycle,
+so a group never moves in step. Mirrored for left; the shadow stays. Motion always on (The Still
+Stall Rule). Decoration: hidden from assistive tech; its owner takes any press. The pens' animals.
 
 ### ThoughtBubble
 
