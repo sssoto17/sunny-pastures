@@ -113,6 +113,24 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			await waitForElementToBeRemoved(card);
 		});
 
+		it("stays closed as a closing panel hands the focus back", async () => {
+			await renderLoadedFarm(harness, start, working);
+			// As BesideCard fades out (#1412): inert, with the focus still on its button.
+			const panel = document.createElement("div");
+			panel.setAttribute("inert", "");
+			const close = panel.appendChild(document.createElement("button"));
+			document.body.append(panel);
+			fireEvent.keyDown(document.body, { key: "Escape" });
+			act(() => {
+				close.focus();
+				getLotTile(name).closest("button")?.focus();
+			});
+			panel.remove();
+
+			expect(document.activeElement).toBe(getLotTile(name).closest("button"));
+			expect(queryCard(label)).toBeNull();
+		});
+
 		it("follows its badge while the keys pan and zoom the map", async () => {
 			await renderLoadedFarm(harness, start, working);
 			const badge = getLotBadge(name);

@@ -214,12 +214,14 @@ export function useHoverCard() {
 		/**
 		 * The lot's button's focus handlers (#1369): keyboard focus moving onto a lot with a badge
 		 * shows the card, as a mouse on the badge does. Focus a closing panel hands back comes from
-		 * no element and shows none: the map may still be gliding.
+		 * no element, or from the panel, inert as it fades (#1412), and shows none: the map may still
+		 * be gliding.
 		 */
 		followFocus: (button: LotFocusProps, hasBadge: boolean) => ({
 			onFocus: (event: FocusEvent) => {
 				button.onFocus?.(event);
-				const isMove = event.relatedTarget !== null && event.target.matches(":focus-visible");
+				const isFromPage = event.relatedTarget?.closest("[inert]") === null;
+				const isMove = isFromPage && event.target.matches(":focus-visible");
 				if (hasBadge && isMove) keep();
 			},
 			onBlur: (event: FocusEvent) => {
