@@ -320,7 +320,7 @@ export function createProfileStore(db: Db): ProfileStore {
 	};
 }
 
-// AUDITS (MUST-16.2; #878)
+// AUDITS (MUST-16.2, 16.3; #878, #879)
 
 /**
  * The audit's read of the log (ADR-0001's `AuditableStore`): a Repository beside `GameStore`, as
@@ -334,6 +334,19 @@ export interface AuditStore {
 	 * `t` after server time: this reads history, not a forecast.
 	 */
 	readonly stateAt: (farmId: string, t: number) => Promise<FarmAt>;
+	/**
+	 * Everything stored for the farm, for the audit to compare (MUST-16.3): both lists empty for a
+	 * farm with no action, and for an id no player has. As stored, with none of `load`'s checks, so
+	 * a missing row is the audit's to find, not a store error.
+	 */
+	readonly readLog: (farmId: string) => Promise<FarmLog>;
+}
+
+/** Every row of a farm in seq order, each with the hash its player was answered, and every snapshot. */
+export interface FarmLog {
+	/** `answerHash` is null when the stored answer holds none, which only an edit can do. */
+	readonly rows: readonly (StoredRow & { readonly answerHash: string | null })[];
+	readonly snapshots: readonly (StoredSnapshot & { readonly at: number })[];
 }
 
 /** A farm rebuilt at a time, in the shape of `rulesVersion`. */
@@ -375,8 +388,43 @@ export function createAuditStore({ db, rebuildAt }: AuditStoreDeps): AuditStore 
 			}, oneMoment);
 			return { ...rebuildAt(farmId, history, t), seq };
 		},
+
+		readLog: async (farmId) =>
+			await db.transaction(async (tx) => {
+				const [rows, held] = await Promise.all([
+					tx
+						.select({ ...rowColumns, answerHash: sql<string | null>`${actions.answer} ->> 'hash'` })
+						.from(actions)
+						.where(eq(actions.farmId, farmId))
+						.orderBy(asc(actions.seq)),
+					tx
+						.select(snapshotColumns)
+						.from(snapshots)
+						.where(eq(snapshots.farmId, farmId))
+						.orderBy(asc(snapshots.seq), asc(snapshots.rulesVersion)),
+				]);
+				return {
+					rows: rows.map((row) => ({ ...row, action: readAction(row.action) })),
+					snapshots: held.map((snapshot) => ({ ...snapshot, state: readState(snapshot.state) })),
+				};
+			}, oneMoment),
 	};
 }
+
+/** A log row's columns as `replay` takes them. */
+const rowColumns = {
+	seq: actions.seq,
+	at: actions.at,
+	action: actions.action,
+	rulesVersion: actions.rulesVersion,
+};
+
+const snapshotColumns = {
+	seq: snapshots.seq,
+	at: snapshots.at,
+	state: snapshots.state,
+	rulesVersion: snapshots.rulesVersion,
+};
 
 /** Every read of one audit sees the log at one moment, whatever the player does meanwhile. */
 const oneMoment = { isolationLevel: "repeatable read", accessMode: "read only" } as const;
@@ -421,12 +469,7 @@ async function readRows(
 	{ after, through = Number.MAX_SAFE_INTEGER }: { after: number; through?: number },
 ): Promise<readonly StoredRow[]> {
 	const rows = await handle
-		.select({
-			seq: actions.seq,
-			at: actions.at,
-			action: actions.action,
-			rulesVersion: actions.rulesVersion,
-		})
+		.select(rowColumns)
 		.from(actions)
 		.where(and(eq(actions.farmId, playerId), gt(actions.seq, after), lte(actions.seq, through)))
 		.orderBy(asc(actions.seq));
@@ -452,12 +495,7 @@ async function findSnapshot(
 	through: number = Number.MAX_SAFE_INTEGER,
 ): Promise<{ seq: number; at: number; state: FarmState; rulesVersion: number } | null> {
 	const [snapshot] = await handle
-		.select({
-			seq: snapshots.seq,
-			at: snapshots.at,
-			state: snapshots.state,
-			rulesVersion: snapshots.rulesVersion,
-		})
+		.select(snapshotColumns)
 		.from(snapshots)
 		.where(and(eq(snapshots.farmId, playerId), lte(snapshots.seq, through)))
 		.orderBy(desc(snapshots.seq), desc(snapshots.rulesVersion))

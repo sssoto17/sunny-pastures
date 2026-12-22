@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { AuditStore, AuditStoreDeps } from "../index";
 import { playActions, type MakePlayer, type MakeStore } from "./contract";
-import { listRows, newFarm, replay } from "./farms";
+import { listRows, makeEntry, newFarm, replay } from "./farms";
 
 // The audit store's contract (MUST-16.2, #878), as ./contract.ts is the game store's: B100's runs it
 // as a `db` test and the in-memory one as a `unit` test. A stand-in `rebuildAt` records the history
@@ -100,4 +100,43 @@ export function describeAuditStore(
 			handed: [{ snapshot: null, rows: [], nextVersion: null }],
 		});
 	});
+
+	it("reads the whole log as stored, across a rules-version upgrade (MUST-16.3, #879)", async () => {
+		const farmId = await makePlayer();
+		const farms = await playActions(makeStore(), farmId, 100);
+		const version2 = makeStore({ rulesVersion: 2 });
+		const { state } = await version2.load(farmId);
+		const entry = makeEntry(state, 100, 101_000);
+		await version2.commit(farmId, entry);
+
+		const { rows, snapshots } = await makeAudits(rebuildNothing).readLog(farmId);
+
+		expect(rows.map(({ seq, rulesVersion }) => ({ seq, rulesVersion }))).toEqual([
+			...listRows(1, 100, 1),
+			...listRows(101, 101, 2),
+		]);
+		expect(rows.at(-1)).toStrictEqual({
+			seq: 101,
+			at: 101_000,
+			action: entry.action,
+			rulesVersion: 2,
+			answerHash: "hash-101",
+		});
+		// The 100th action's snapshot, and the base snapshot version 2 wrote at the same seq.
+		expect(snapshots).toStrictEqual([
+			{ seq: 100, at: 100_000, state: farms[100], rulesVersion: 1 },
+			{ seq: 100, at: 100_000, state: farms[100], rulesVersion: 2 },
+		]);
+	});
+
+	it("reads an empty log for a farm with no action", async () => {
+		const farmId = await makePlayer();
+
+		expect(await makeAudits(rebuildNothing).readLog(farmId)).toEqual({ rows: [], snapshots: [] });
+	});
 }
+
+/** For the reads that rebuild no farm. */
+const rebuildNothing: AuditStoreDeps["rebuildAt"] = () => {
+	throw new Error("readLog doesn't rebuild the farm.");
+};

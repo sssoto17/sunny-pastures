@@ -3,6 +3,7 @@ import "server-only";
 import type { Content, FarmState, Sim } from "@sunny-pastures/sim";
 import {
 	createVersions,
+	type FarmLog,
 	type LoggedRow,
 	type Registry,
 	type VersionedFarm,
@@ -52,6 +53,11 @@ export interface Rules {
 	readonly rebuildAt: (farmId: string, history: FarmHistory, t: number) => VersionedFarm;
 	/** The invariants a farm breaks, a phrase each (MUST-16.2): the registry's `listFaults`. */
 	readonly listFaults: (farm: VersionedFarm) => readonly string[];
+	/**
+	 * Where a farm's stored log contradicts itself, a phrase each (MUST-16.3): the registry's
+	 * `listMismatches`. Never throws, unlike `replay`: a log that doesn't replay is a mismatch.
+	 */
+	readonly listMismatches: (farmId: string, log: FarmLog) => readonly string[];
 }
 
 /** A farm's log up to a time: what `rebuildAt` needs of it. */
@@ -94,5 +100,6 @@ export function createRules(registry: Registry): Rules {
 			return { state: target.advance(farm.state, t), rulesVersion };
 		},
 		listFaults: (farm) => versions.listFaults(farm),
+		listMismatches: (farmId, log) => versions.listMismatches(farmId, log),
 	};
 }
