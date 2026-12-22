@@ -487,10 +487,12 @@ export type HintPlace = HintStep | "bubbles";
 
 /**
  * The onboarding tag's words (#1294's Resolution). `msLeft` is how long the crop it hangs under has
- * left, which only `wait` shows: "Ready in 1 min 53 s".
+ * left, or the mill's feed, which only `wait` and `cook` show: "Ready in 1 min 53 s".
  */
 export function phraseHint(place: HintPlace, msLeft = 0): string {
-	return place === "wait" ? `Ready in ${formatTimeLeft(msLeft)}` : hintTags[place];
+	if (place === "wait") return `Ready in ${formatTimeLeft(msLeft)}`;
+
+	return place === "cook" ? `Feed ready in ${formatTimeLeft(msLeft)}` : hintTags[place];
 }
 
 /** The small line under the tag's countdown (#1294's Resolution). */
@@ -630,7 +632,15 @@ const hintTags = {
 	harvest: "Ripe! Tap it, or swipe across the field",
 	deliver: "You can deliver an order",
 	buy: "Buy your first building",
-} as const satisfies Record<Exclude<HintPlace, "wait">, string>;
+	make: "Make chicken feed here",
+	buyPen: "Now buy the chicken pen",
+	collect: "The feed is ready. Collect it",
+	feed: "Tap a chicken to feed it, or drag the feed across them",
+} as const satisfies Record<Exclude<HintPlace, "wait" | "cook">, string>;
+
+/** The toast that ends the onboarding hints (admin, 22 Dec 2026, #1439). */
+export const introductionDone =
+	"You've finished the introduction. Keep playing to take care of your farm.";
 
 const hintStatuses = {
 	plant: "Plant some wheat. Tap an empty plot.",
@@ -640,6 +650,11 @@ const hintStatuses = {
 	harvest: "Harvest your wheat. Tap a ripe plot, or swipe across them.",
 	deliver: "Deliver an order. Open Orders and pick a ready one.",
 	buy: "Buy your first building.",
+	make: "Make chicken feed. Open the feed mill.",
+	buyPen: "Buy the chicken pen.",
+	cook: "The mill is making your chicken feed.",
+	collect: "Your chicken feed is ready. Collect it from the feed mill.",
+	feed: "Feed your chickens. Tap a hungry one, or drag the feed across them.",
 } as const satisfies Record<HintPlace, string>;
 
 const millLabels = {

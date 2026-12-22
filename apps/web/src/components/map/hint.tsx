@@ -1,11 +1,19 @@
 import { useLayoutEffect, useState, type CSSProperties } from "react";
 
-import { selectHintStep, selectPlot, type HintStep } from "@/client/store";
+import {
+	firstMill,
+	firstPen,
+	selectHintStep,
+	selectMillTimeLeft,
+	selectPlot,
+	type HintStep,
+} from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { HintTag } from "@/components/ui";
 import { hintWaitNote, phraseHint } from "@/components/words";
 
 import { followArt } from "./art";
+import { findPenStage } from "./decorations";
 import { findFootprintBox, findStartingFrame, lots, tileSize, type Lot } from "./lots";
 import { findArtTop, placeAt, type View, type Visible } from "./view";
 import { overLotsStyle } from "./world";
@@ -70,35 +78,76 @@ function FieldHint({ view, openPlot }: FieldHintProps) {
 }
 
 /**
- * The onboarding tag at the first building to buy (#1439): over the feed mill's ghost, 6 map px
- * clear of its picture, whether or not the farm has the coins. Its own Buy tag stays under the lot.
+ * The onboarding tag at the feed mill or the chicken pen (#1439). One to buy has it over its ghost,
+ * 6 map px clear of the picture, whether or not the farm has the coins, since its Buy tag hangs
+ * under the lot. The bought mill has it under the lot, as a plot does, clear of the goods over its
+ * art. The bought pen has it over its feed bubble, since a phone's HUD would cover it under the lot.
  */
 function BuildingHint({ view }: { readonly view: View }) {
 	const step = useFarm(selectHintStep);
-	return step === "buy" ? <BuyHint view={view} /> : null;
-}
+	const lot = step === null ? null : hintLots[step];
+	if (step === null || lot === null) return null;
 
-function BuyHint({ view }: { readonly view: View }) {
-	const artTop = useGhostTop();
-	if (artTop === null) return null;
+	if (step === "buy" || step === "buyPen") return <BuyHint key={step} {...{ view, lot, step }} />;
 
-	const { x, y, width } = findFootprintBox(firstBuilding);
-	const middle = x + width / 2;
+	if (step === "feed") return <FeedHint view={view} />;
+
+	const point = findHintPoint(lot);
 	return (
-		<span style={findHintStyle({ x: middle, y: y + artTop - tileSize.height * overCorner })}>
-			<HintTag side="over" edges={findEdges(view, middle)}>
-				{phraseHint("buy")}
+		<span key={step} style={findHintStyle(point)}>
+			<HintTag edges={findEdges(view, point.x)}>
+				{step === "cook" ? <CookLeft /> : phraseHint(step)}
 			</HintTag>
 		</span>
 	);
 }
 
-/** The top of the first building's ghost, in its lot's px; null until it is drawn. */
-function useGhostTop(): number | null {
+/** Over the middle of the pen, clear of the bubble, whose size is its own at every zoom. */
+function FeedHint({ view }: { readonly view: View }) {
+	const { x, y, width } = findFootprintBox(pen);
+	const middle = x + width / 2;
+	return (
+		<span style={findHintStyle({ x: middle, y: y + (findPenStage(pen)?.trough.y ?? 0) })}>
+			<span className="relative -top-14 block">
+				<HintTag side="over" edges={findEdges(view, middle)}>
+					{phraseHint("feed")}
+				</HintTag>
+			</span>
+		</span>
+	);
+}
+
+/** "Feed ready in 45 s". A clock leaf, as `TimeLeft` is. */
+function CookLeft() {
+	return phraseHint("cook", useFarm(selectMillTimeLeft));
+}
+
+interface BuyHintProps {
+	readonly view: View;
+	readonly lot: Lot;
+	readonly step: "buy" | "buyPen";
+}
+
+function BuyHint({ view, lot, step }: BuyHintProps) {
+	const artTop = useGhostTop(lot);
+	if (artTop === null) return null;
+
+	const { x, y, width } = findFootprintBox(lot);
+	const middle = x + width / 2;
+	return (
+		<span style={findHintStyle({ x: middle, y: y + artTop - tileSize.height * overCorner })}>
+			<HintTag side="over" edges={findEdges(view, middle)}>
+				{phraseHint(step)}
+			</HintTag>
+		</span>
+	);
+}
+
+/** The top of `lot`'s ghost, in the lot's px; null until it is drawn. */
+function useGhostTop({ kind, index }: Lot): number | null {
 	const [top, setTop] = useState<number | null>(null);
 	// Read from the page, as the field finds its plots: the ghost is the lot's, in its own button.
 	useLayoutEffect(() => {
-		const { kind, index } = firstBuilding;
 		const tile = document.querySelector(
 			`[data-lot-tile="${kind}"][data-lot-index="${String(index)}"]`,
 		);
@@ -107,18 +156,38 @@ function useGhostTop(): number | null {
 		if (box === null || ghost === null) return;
 
 		return followArt(box, ghost, findArtTop, setTop);
-	}, []);
+	}, [kind, index]);
 	return top;
 }
 
-/** The feed mill, the first building the hints lead to (#1294's Resolution). */
-const firstBuilding: Lot = findFirstBuilding();
+const mill = findLot("facility", firstMill);
+const pen = findLot("pen", firstPen);
 
-function findFirstBuilding(): Lot {
-	const mill = lots.find((lot) => lot.sprite === "feedMill");
-	if (mill === undefined) throw new Error("The map has no feed mill for the hints to lead to.");
+/** The building each step points at; null for a step on the field or at Orders. */
+export const hintLots = {
+	plant: null,
+	more: null,
+	wait: null,
+	harvest: null,
+	deliver: null,
+	buy: mill,
+	make: mill,
+	buyPen: pen,
+	cook: mill,
+	collect: mill,
+	feed: pen,
+} as const satisfies Record<HintStep, Lot | null>;
 
-	return mill;
+/** Whether `step` points at the feed mill, the first building the hints lead to. */
+export function isAtMill(step: HintStep | null): boolean {
+	return step !== null && hintLots[step] === mill;
+}
+
+function findLot(kind: Lot["kind"], index: number): Lot {
+	const found = lots.find((lot) => lot.kind === kind && lot.index === index);
+	if (found === undefined) throw new Error(`The map has no ${kind} ${String(index)} to hint at.`);
+
+	return found;
 }
 
 /** How far down the visible map the glide puts the first building's lot (#1294's Resolution). */
@@ -132,7 +201,7 @@ const tagRoom = { side: 113, above: 45, below: 48 } as const;
  * the tag above it, and its Buy tag below (#1294's motion sheet, "to-first-building").
  */
 export function findBuildingView(view: View, visible: Visible): View | null {
-	const { x, y, width, height } = findFootprintBox(firstBuilding);
+	const { x, y, width, height } = findFootprintBox(mill);
 	const middle = { x: x + width / 2, y: y + height / 2 };
 	const at = { x: view.x + middle.x * view.scale, y: view.y + middle.y * view.scale };
 	// The mill's art stands about as tall over its lot's middle as the lot is wide.
@@ -161,6 +230,11 @@ const plotStatuses = {
 	wait: "growing",
 	deliver: null,
 	buy: null,
+	make: null,
+	buyPen: null,
+	cook: null,
+	collect: null,
+	feed: null,
 } as const satisfies Record<HintStep, "empty" | "ready" | "growing" | null>;
 
 /** The plots, those nearest the middle of the first view first (#1294's Resolution). */

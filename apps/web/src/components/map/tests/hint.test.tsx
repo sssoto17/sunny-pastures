@@ -1,16 +1,16 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FarmState } from "@sunny-pastures/sim";
+import type { FarmState, OwnedFacility } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
 import { FarmProvider } from "@/client/store/context";
 import { createHeldStore, renderWithStore, setFarmFields } from "@/client/store/tests/held";
 
-import { findBuildingView, findEdges, plotsFromMiddle } from "../hint";
+import { findBuildingView, findEdges, hintLots, plotsFromMiddle } from "../hint";
 import { FarmMap } from "../index";
-import { findFootprintBox, lots } from "../lots";
+import { findFootprintBox } from "../lots";
 import { getLotTile } from "./press";
 
 const farm = sim.newFarm("farm-hint");
@@ -100,6 +100,47 @@ describe("the onboarding tag on the field (#1439)", () => {
 	});
 });
 
+const idleMill = { tier: 1, lastRecipe: null, addOns: { loop: false, collector: false } } as const;
+/** A Level 2 farm with the feed mill holding `jobs`. */
+const withMill = (jobs: OwnedFacility["jobs"], more: Partial<FarmState> = {}): FarmState => ({
+	...farm,
+	xp: 10,
+	silo: { wheat: 4 },
+	facilities: farm.facilities.map((_, i) => (i === 0 ? { ...idleMill, jobs } : null)),
+	...more,
+});
+const idlePen: FarmState["pens"] = farm.pens.map((_, i) =>
+	i === 0 ? { trough: 0, animals: [{ status: "idle" }], products: 0 } : null,
+);
+
+describe("the onboarding tag at a building (#1439)", () => {
+	const recipe = "chickenFeed";
+
+	it("hangs under a bought mill, counts its feed down and moves to the pen", () => {
+		renderHint(withMill([]), { openPlot: null });
+		expect(readTag()).toBe("Make chicken feed here");
+		const box = findFootprintBox(hintLots.make);
+		expect(findTags()[0]?.parentElement?.style.left).toBe(`${String(box.x + box.width / 2)}px`);
+
+		const running = { status: "running", recipe, readyAt: farm.time + 45_000 } as const;
+		cleanup();
+		const store = renderHint(withMill([running], { pens: idlePen }), { openPlot: null });
+		expect(readTag()).toBe("Feed ready in 45 s");
+		setFarmFields(store, { now: farm.time + 5_000 });
+		expect(readTag()).toBe("Feed ready in 40 s");
+
+		cleanup();
+		const fed = withMill([], { pens: idlePen, barn: { chickenFeed: 2 } });
+		renderHint(fed, { openPlot: null });
+		expect(readTag()).toBe("Tap a chicken to feed it, or drag the feed across them");
+		const pen = findFootprintBox(hintLots.feed);
+		expect(findTags()[0]?.getAttribute("data-side")).toBe("over");
+		expect(findTags()[0]?.parentElement?.parentElement?.style.left).toBe(
+			`${String(pen.x + pen.width / 2)}px`,
+		);
+	});
+});
+
 describe("the glide to the first building (#1439)", () => {
 	const level2 = { ...farm, xp: 10, coins: 100 };
 	const readMove = () =>
@@ -169,8 +210,19 @@ describe("the glide to the first building (#1439)", () => {
 		expect(readMove()).toBe(before);
 	});
 
-	it("leaves the map alone at any other step", () => {
-		const map = renderHidden(farm);
+	it("brings the bought mill into view after a reload at one of its steps", () => {
+		const map = renderHidden(withMill([]));
+		const before = readMove();
+		map.show();
+		expect(readTag()).toBe("Make chicken feed here");
+		expect(readMove()).not.toBe(before);
+	});
+
+	it.each([
+		["the field", farm],
+		["the chicken pen", withMill([], { barn: { chickenFeed: 2 } })],
+	])("leaves the map alone at %s", (_, state) => {
+		const map = renderHidden(state);
 		const before = readMove();
 		map.show();
 		expect(readMove()).toBe(before);
@@ -179,10 +231,9 @@ describe("the glide to the first building (#1439)", () => {
 
 describe("findBuildingView", () => {
 	const visible = { left: 0, top: 80, right: 360, bottom: 640 };
-	const mill = lots.find((lot) => lot.sprite === "feedMill");
-	const box = mill === undefined ? null : findFootprintBox(mill);
-	const middle = { x: 0, y: 0 };
-	if (box !== null) Object.assign(middle, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+	const mill = hintLots.buy;
+	const box = findFootprintBox(mill);
+	const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
 	/** The view at `scale` with the feed mill's middle at `x`, `y` on the screen. */
 	const viewWith = (x: number, y: number, scale: number) => ({

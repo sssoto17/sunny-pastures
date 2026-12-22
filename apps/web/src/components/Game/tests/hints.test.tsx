@@ -164,15 +164,49 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).toBe("Buy your first building");
 	});
 
-	it("never shows once a building is bought", async () => {
-		const mill = {
-			tier: 1,
-			jobs: [],
-			lastRecipe: null,
-			addOns: { loop: false, collector: false },
-		} as const;
-		await load({ facilities: [mill] });
-		expect(readTag()).toBeNull();
-		expect(readStatus()).toBe("");
+	describe("from the mill to the end", () => {
+		const addOns = { loop: false, collector: false } as const;
+		const mill = { tier: 1, jobs: [], lastRecipe: null, addOns } as const;
+		const pen = { trough: 0, animals: [{ status: "idle" }], products: 0 } as const;
+		const doneMark = "sunny-pastures:introduction-finished";
+		const doneToast = "You've finished the introduction. Keep playing to take care of your farm.";
+		const hungry = { xp: 10, facilities: [mill], pens: [pen], silo: { wheat: 4 } };
+
+		it("ends with one toast as the first animal is fed, and stays over once the egg is sold", async () => {
+			drawPictures();
+			await load({ ...hungry, barn: { chickenFeed: 2 } });
+			expect(readTag()).toBe("Tap a chicken to feed it, or drag the feed across them");
+			expect(readStatus()).toMatch(/^Feed your chickens/);
+
+			act(() => {
+				harness.store.getState().act({ type: "feed", pen: 0 });
+			});
+			expect(readTag()).toBeNull();
+			expect(await screen.findAllByText(doneToast)).toHaveLength(1);
+			expect(localStorage.getItem(doneMark)).toBe("1");
+		});
+
+		it("shows nothing on a farm whose introduction is finished, until a new farm starts", async () => {
+			localStorage.setItem(doneMark, "1");
+			await load(hungry);
+			expect(readTag()).toBeNull();
+			expect(readStatus()).toBe("");
+		});
+
+		it("starts over on a new farm in the same browser", async () => {
+			localStorage.setItem(doneMark, "1");
+			await load();
+			expect(readTag()).toBe("Tap a plot to plant wheat");
+			expect(localStorage.getItem(doneMark)).toBeNull();
+		});
+
+		it("says nothing to a player past Level 2, who feeds their animals as usual", async () => {
+			await load({ ...hungry, xp: 100, barn: { chickenFeed: 2 } });
+			expect(readTag()).toBeNull();
+			act(() => {
+				harness.store.getState().act({ type: "feed", pen: 0 });
+			});
+			expect(localStorage.getItem(doneMark)).toBeNull();
+		});
 	});
 });
