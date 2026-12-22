@@ -226,6 +226,47 @@ function listCooking(content: Content): ((wait: number) => TimedAction[])[] {
 	);
 }
 
+/**
+ * Runs that end with jobs of two facilities finishing on the same ms, their Collectors on and room in
+ * the barn for one good (MUST-14.8): the shorter job starts later by the difference of their times,
+ * and claims of halving amounts fill the barn whatever it held, before one good leaves it. Before
+ * them the farm only trades, for the Levels and coins: a tier or a job bought on the way would move
+ * the finishes apart.
+ */
+export function buildTyingActions(content: Content): fc.Arbitrary<TimedAction[]> {
+	const jobs = content.facilities.flatMap(({ recipes }, facility) =>
+		Object.entries(recipes)
+			.filter(([, { tier }]) => tier === 1)
+			.map(([recipe, { inputs, seconds }]) => ({ facility, recipe, inputs, seconds })),
+	);
+	const pairs = jobs.flatMap((long) =>
+		jobs
+			.filter((short) => short.facility !== long.facility && short.seconds <= long.seconds)
+			.map((short) => [long, short] as const),
+	);
+	const filler = content.pens[0]?.product ?? "";
+	const rounds = fc.integer({ min: mostRounds / 2, max: mostRounds });
+	return fc
+		.tuple(rounds, fc.constantFrom(...pairs))
+		.map(([count, [long, short]]) => [
+			...Array.from({ length: count }, () => trade(content)).flat(),
+			...[long, short].flatMap(({ facility, inputs }) => [
+				act({ type: "buyFacility", facility }),
+				act({ type: "buyAddOn", facility, addOn: "collector" }),
+				act({ type: "claimGift", goods: inputs }),
+			]),
+			act({ type: "startJob", facility: long.facility, recipe: long.recipe }),
+			act(
+				{ type: "startJob", facility: short.facility, recipe: short.recipe },
+				(long.seconds - short.seconds) * 1000,
+			),
+			...[64, 32, 16, 8, 4, 2, 1].map((amount) =>
+				act({ type: "claimGift", goods: [{ good: filler, amount }] }),
+			),
+			act({ type: "sendGift", goods: [{ good: filler, amount: 1 }] }),
+		]);
+}
+
 /** Runs of actions at times over `content`, played from a new farm as `timedActions` are. */
 export function buildTimedActions(content: Content): fc.Arbitrary<TimedAction[]> {
 	const actions = buildActions(content);
