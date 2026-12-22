@@ -4,13 +4,17 @@ import {
 	useRef,
 	useState,
 	type CSSProperties,
+	type PointerEvent,
 	type ReactNode,
 	type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 
+import { GoodPicture, RingBadge } from "@/components/ui";
+
 // A card over the map by a lot (#1144; #1263): where it stands, and a hover card's state. The
-// facilities' and the pens' badges grow the same card, so it moved here at its second use.
+// facilities' and the pens' badges grow the same card, so it moved here at its second use, and the
+// badge it grows from followed (#1369).
 
 /** The hover card stays this long after the pointer leaves, so it can cross onto the card. */
 const hoverCloseMs = 300;
@@ -21,7 +25,7 @@ export interface LotFloatProps {
 	/** The lot's box, which the card stands by. */
 	readonly anchor: RefObject<HTMLElement | null>;
 	/**
-	 * `badge`: the card's disc (9 px in from its corner, its border and padding) on the lot's badge,
+	 * `badge`: the card's disc (9 px in from its corner, its border and padding) on the lot's `LotBadge`,
 	 * as large as the map's zoom draws it (#1369); `below`: centred 8 px under the building (the
 	 * phone's head); `cue`: words rising a quarter down the building, over an open panel: off its
 	 * right on a phone, and over its middle on a desktop, where the panel stands beside it (#1359).
@@ -92,8 +96,52 @@ function placeFloat(
 	}
 }
 
+export interface LotBadgeProps {
+	readonly kind: "facility" | "pen";
+	/** The good on its way. */
+	readonly good: string;
+	/** How far it is, from 0 to 1. */
+	readonly progress: number;
+	readonly hover: HoverCardState;
+	/** Opens the lot's panel, as a press on the lot does. */
+	readonly onPress: () => void;
+}
+
 /**
- * The hover card's state: shown while a mouse is over the building or the card; 300 ms after it
+ * A lot's badge, over its top right (#1055, #1263): the good on its way, ringed by its progress. A
+ * mouse on it, and nowhere else on the lot, opens the hover card (#1369); a touch or a held button
+ * (the map dragged, #1206; a feed carried, #1263) opens none. Its box stays under the open card, so
+ * the pointer's leave always closes it. A press opens the panel; it is no button of its own, since
+ * the lot's button already opens it by keyboard. Pattern: a presentational component over
+ * `useHoverCard`'s state. Rejected: the card opening from the whole lot, which opened and closed it
+ * as the pointer crossed a pen.
+ */
+export function LotBadge({ kind, good, progress, hover, onPress }: LotBadgeProps) {
+	const handleEnter = (event: PointerEvent) => {
+		if (event.pointerType !== "touch" && event.buttons === 0) hover.keep();
+	};
+	return (
+		<span
+			{...{ [`data-${kind}-badge`]: "" }}
+			data-takes-press=""
+			className="absolute right-0 bottom-full z-10 size-12 translate-x-1/4 cursor-pointer rounded-full"
+			// The map's lot box takes no presses (#1207); the badge does.
+			style={{ pointerEvents: "auto" }}
+			onClick={onPress}
+			onPointerEnter={handleEnter}
+			onPointerLeave={hover.leave}
+		>
+			{!hover.isShown && (
+				<RingBadge picture={<GoodPicture id={good} size="xs" />} progress={progress} />
+			)}
+		</span>
+	);
+}
+
+export type HoverCardState = ReturnType<typeof useHoverCard>;
+
+/**
+ * The hover card's state: shown while a mouse is over the badge or the card; 300 ms after it
  * leaves, closing while the card shrinks into the badge, then gone (#1173). Coming back while it
  * shrinks opens it again; opening the panel closes it at once.
  */
@@ -131,9 +179,5 @@ export function useHoverCard() {
 		keep,
 		leave,
 		close,
-		change: (isHovering: boolean) => {
-			if (isHovering) keep();
-			else leave();
-		},
 	};
 }

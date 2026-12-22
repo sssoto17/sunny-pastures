@@ -16,6 +16,8 @@ export interface HoverCardProps {
 	readonly children?: ReactNode;
 	/** Shrinking back into its disc before its owner takes it away (#1173). @default false */
 	readonly isClosing?: boolean;
+	/** A press on the disc, which covers the badge it grew from (#1369). */
+	readonly onDiscPress?: () => void;
 	readonly onPointerEnter?: PointerEventHandler;
 	readonly onPointerLeave?: PointerEventHandler;
 }
@@ -39,16 +41,20 @@ export function HoverCard({
 	line,
 	children,
 	isClosing = false,
+	onDiscPress,
 	...handlers
 }: HoverCardProps) {
 	const styles = hoverCard({
 		hasBody: children !== undefined,
 		isClosing,
+		isPressable: onDiscPress !== undefined,
 	});
 	return (
 		<div role="group" aria-label={label} className={styles.root()} {...handlers}>
 			<div className={styles.head()}>
-				<span className={styles.disc()}>{disc}</span>
+				<span className={styles.disc()} onClick={onDiscPress}>
+					{disc}
+				</span>
 				<div className="min-w-0">
 					<p className={styles.title()}>{title}</p>
 					<p className={styles.line()}>{line}</p>
@@ -77,6 +83,7 @@ const hoverCard = tv({
 		body: "ml-[calc(var(--card-disc)+0.625rem)]",
 	},
 	variants: {
+		isPressable: { true: { disc: "cursor-pointer" }, false: {} },
 		hasBody: { true: { root: "min-w-68 pb-2.5" }, false: { root: "rounded-full" } },
 		// The prototype's `grow` and `shrink` (proto.js, #1173): the keyframes in globals.css.
 		isClosing: {

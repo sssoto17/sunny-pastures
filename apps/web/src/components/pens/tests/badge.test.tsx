@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedPen } from "@sunny-pastures/sim";
@@ -6,7 +6,7 @@ import type { FarmState, OwnedPen } from "@sunny-pastures/sim";
 import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
-import { getLotTile } from "../../map/tests/press";
+import { getLotBadge, getLotTile } from "../../map/tests/press";
 
 const start = 1_000_000;
 
@@ -54,7 +54,7 @@ describe("the pen's badge and hover card (#1263)", () => {
 	it("grows the hover card from the badge, with the egg's time left", async () => {
 		const user = await renderFarm({});
 
-		await user.hover(getLotTile(/^Chicken pen/));
+		await user.hover(getLotBadge(/^Chicken pen/));
 		const card = screen.getByRole("group", { name: "Chicken pen" });
 
 		expect(within(card).getByText("Laying · next in 2 min 15 s")).toBeTruthy();
@@ -63,33 +63,36 @@ describe("the pen's badge and hover card (#1263)", () => {
 		expect(readPenLot()?.contains(card)).toBe(false);
 	});
 
-	it("lights the pen's drawn parts along with its hover card, and puts them out on leave (#1291)", async () => {
+	it("lights the pen's drawn parts on hover, and puts them out on leave (#1291)", async () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const user = await renderFarm({});
 		const sack = document.querySelector('img[data-decoration="props/empty_sack_1.webp@6,6.75"]');
 
 		await user.hover(getLotTile(/^Chicken pen/));
 
-		expect(screen.getByRole("group", { name: "Chicken pen" })).toBeTruthy();
+		// Off the badge, so the parts light with no card (#1369).
+		expect(screen.queryByRole("group", { name: "Chicken pen" })).toBeNull();
 		expect(sack?.hasAttribute("data-lit")).toBe(true);
 		await user.unhover(getLotTile(/^Chicken pen/));
 		expect(sack?.hasAttribute("data-lit")).toBe(false);
 	});
 
-	it("shows the pen in small and no queue when no egg is on its way", async () => {
-		const hungry: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
-		const user = await renderFarm({ pens: [hungry] });
-
-		await user.hover(getLotTile(/^Chicken pen/));
+	it("shows the pen in small and no queue once the last egg is laid under the card", async () => {
+		const user = await renderFarm({});
+		await user.hover(getLotBadge(/^Chicken pen/));
 		const card = screen.getByRole("group", { name: "Chicken pen" });
 
-		expect(within(card).getByText("No eggs on the way")).toBeTruthy();
+		act(() => {
+			vi.advanceTimersByTime(136_000);
+		});
+
+		expect(within(card).getByText("Eggs ready to collect")).toBeTruthy();
 		expect(within(card).queryByRole("list")).toBeNull();
 	});
 
 	it("closes the card as a drag starts carrying the feed", async () => {
 		const user = await renderFarm({ barn: { chickenFeed: 2 } });
-		await user.hover(getLotTile(/^Chicken pen/));
+		await user.hover(getLotBadge(/^Chicken pen/));
 		const card = screen.getByRole("group", { name: "Chicken pen" });
 
 		document.elementFromPoint = () => null;

@@ -6,7 +6,7 @@ import type { FarmState, OwnedFacility } from "@sunny-pastures/sim";
 import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
-import { getLotTile } from "./press";
+import { getLotBadge, getLotTile } from "./press";
 
 const start = 1_000_000;
 
@@ -203,11 +203,18 @@ describe("a press on a piece of the map (#1206)", () => {
 	});
 
 	it("closes a building's hover card as a drag starts, and opens none while it goes on", async () => {
-		const user = await renderLoadedFarm(harness, start, changes);
+		const running = { status: "running", recipe: "bread", readyAt: start + 60_000 } as const;
+		const [mill, bakery] = changes.facilities ?? [];
+		if (!mill || !bakery) throw new Error("The farm has no mill and bakery.");
+		const milling = { ...running, recipe: "chickenFeed" };
+		const facilities = [
+			{ ...mill, jobs: [milling] },
+			{ ...bakery, jobs: [running] },
+		];
+		const user = await renderLoadedFarm(harness, start, { ...changes, facilities });
 		const tile = getLotTile(/^Bakery/);
-		// React Aria ignores a mouse's hover for 500 ms after a touch, as the earlier tests' were.
-		await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
-		await user.hover(tile);
+		const badge = getLotBadge(/^Bakery/);
+		await user.hover(badge);
 		expect(screen.getByRole("group", { name: "Bakery" })).toBeTruthy();
 
 		const mouse = { pointerId: 1, pointerType: "mouse", clientY: 10 };
@@ -215,8 +222,8 @@ describe("a press on a piece of the map (#1206)", () => {
 		fireEvent.pointerMove(tile, { ...mouse, clientX: 30 });
 		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
 
-		await user.unhover(tile);
-		await user.hover(getLotTile(/^Feed mill/));
+		fireEvent.pointerLeave(badge, { ...mouse, buttons: 1 });
+		fireEvent.pointerEnter(getLotBadge(/^Feed mill/), { ...mouse, buttons: 1 });
 		await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
 		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
 		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();

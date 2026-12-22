@@ -8,7 +8,7 @@ import { selectStorage } from "@/client/store";
 import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
-import { getLotTile } from "../../map/tests/press";
+import { getLotBadge, getLotTile } from "../../map/tests/press";
 import { getScrim, stubSheetWidth } from "../../ui/tests/sheet";
 
 const start = 1_000_000;
@@ -50,18 +50,19 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>, name: string
 	return screen.getByRole("dialog", { name });
 }
 
-/** Hovers the bakery and leaves it: its card waits 300 ms, then shrinks. */
+/** Hovers the working bakery's badge and leaves it: its card waits 300 ms, then shrinks. */
 async function hoverBakeryAndLeave() {
-	const user = await renderFarm({});
-	const tile = getLotTile(/^Bakery/);
-	await user.hover(tile);
+	const running = { status: "running", recipe: "bread", readyAt: start + 60_000 } as const;
+	const user = await renderFarm({ facilities: [owned(1), owned(2, [running])] });
+	const badge = getLotBadge(/^Bakery/);
+	await user.hover(badge);
 	const card = screen.getByRole("group", { name: "Bakery" });
-	await user.unhover(tile);
+	await user.unhover(badge);
 	expect(card.className).not.toContain("card-shrink");
 	await waitFor(() => {
 		expect(card.className).toContain("card-shrink");
 	});
-	return { user, tile, card };
+	return { user, badge, card };
 }
 
 afterEach(() => {
@@ -73,7 +74,7 @@ describe("FacilityPopover", () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
 		const user = await renderFarm({ facilities: [owned(1, [running]), owned(2)] });
 
-		await user.hover(getLotTile(/^Feed mill/));
+		await user.hover(getLotBadge(/^Feed mill/));
 		const card = screen.getByRole("group", { name: "Feed mill" });
 		expect(within(card).getByText("Making chicken feed · 1 min")).toBeTruthy();
 		// On the body, not in the lot, so the lots in front never cover it.
@@ -106,9 +107,9 @@ describe("FacilityPopover", () => {
 	});
 
 	it("opens the hover card again when the pointer comes back while it shrinks (#1173)", async () => {
-		const { user, tile, card } = await hoverBakeryAndLeave();
+		const { user, badge, card } = await hoverBakeryAndLeave();
 
-		await user.hover(tile);
+		await user.hover(badge);
 		expect(card.className).toContain("card-grow");
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		expect(screen.getByRole("group", { name: "Bakery" })).toBe(card);
@@ -116,12 +117,18 @@ describe("FacilityPopover", () => {
 
 	it("shows the Loop's card with its counts in the hover while the Loop is on (#1144)", async () => {
 		const looping = { loop: true, collector: false } as const;
-		const mill = { ...owned(1), addOns: looping, enabled: looping, loopRecipe: "chickenFeed" };
+		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
+		const mill = {
+			...owned(1, [running]),
+			addOns: looping,
+			enabled: looping,
+			loopRecipe: "chickenFeed",
+		};
 		const user = await renderFarm({ silo: { wheat: 1 }, facilities: [mill, owned(2)] });
 
-		await user.hover(getLotTile(/^Feed mill/));
+		await user.hover(getLotBadge(/^Feed mill/));
 		const card = screen.getByRole("group", { name: "Feed mill" });
-		expect(within(card).getByRole("group", { name: "Chicken feed, looped, stopped" })).toBeTruthy();
+		expect(within(card).getByRole("group", { name: "Chicken feed, looped" })).toBeTruthy();
 		expect(within(card).getByRole("listitem", { name: "Wheat: 1 of 2" })).toBeTruthy();
 		expect(within(card).queryByRole("list", { name: "Queue" })).toBeNull();
 	});

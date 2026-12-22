@@ -12,8 +12,8 @@ import {
 
 import { selectFacility } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { LotFloat, useHoverCard } from "@/components/lotFloat";
-import { GoodPicture, RingBadge, useOpenState, type OpenState } from "@/components/ui";
+import { LotBadge, LotFloat, useHoverCard, type LotBadgeProps } from "@/components/lotFloat";
+import { useOpenState, type OpenState } from "@/components/ui";
 
 import { LotCue, useLotCue } from "./cue";
 import { FacilityDialog } from "./dialog";
@@ -22,12 +22,13 @@ import { findHead } from "./view";
 
 /**
  * A bought facility on the map (#1144, admin 14 Dec 2026, decided in #1055; ADR-0010, "a button for
- * a dialog"; MUST-03). A press opens its dialog. A desktop hover grows its card out of the working
- * badge, with the queue; on a phone, where nothing hovers, a long press shows the card's head
- * alone, below the building, clear of the goods token above it. While a job runs, the building
- * breathes and its badge shows what it makes, ringed by its progress. Pattern: a container component
- * over the store's selectors; the dialog's state lives here, so the hover closing doesn't close it. Rejected: the popover with an "Open" button before the dialog (#1054), one tap
- * more for every job; a tap for the head on a phone, which would cost the press its dialog.
+ * a dialog"; MUST-03). A press opens its dialog. A desktop hover on the working badge grows its card
+ * out of it, with the queue (#1369); on a phone, where nothing hovers, a long press shows the
+ * card's head alone, below the building, clear of the goods token above it. While a job runs, the
+ * building breathes and its badge shows what it makes, ringed by its progress. Pattern: a container
+ * component over the store's selectors; the dialog's state lives here, so the hover closing doesn't
+ * close it. Rejected: the popover with an "Open" button before the dialog (#1054), one tap more for
+ * every job; a tap for the head on a phone, which would cost the press its dialog.
  */
 export interface FacilityPopoverProps {
 	/** The facility's index, in content order. */
@@ -46,7 +47,6 @@ const longPressMs = 500;
 /** The props of the map's `SpriteButton` the facility sets. */
 interface FacilityButtonProps {
 	readonly onPress?: () => void;
-	readonly onHoverChange?: (isHovering: boolean) => void;
 	readonly motion?: "breathe";
 }
 
@@ -64,15 +64,11 @@ export function FacilityPopover({ index, label, trigger, open }: FacilityPopover
 		hover.close();
 		setIsOpen(true);
 	};
+	const handlePress = () => {
+		if (!press.wasLong()) handleOpen();
+	};
 	const button = cloneElement(trigger as ReactElement<FacilityButtonProps>, {
-		onPress: () => {
-			if (!press.wasLong()) handleOpen();
-		},
-		// No card opens while the map is being dragged (#1206).
-		onHoverChange: (isHovering: boolean) => {
-			const isDragging = (lot.current?.closest("[data-dragging]") ?? null) !== null;
-			if (!isHovering || !isDragging) hover.change(isHovering);
-		},
+		onPress: handlePress,
 		...(isWorking ? { motion: "breathe" as const } : {}),
 	});
 	return (
@@ -86,7 +82,7 @@ export function FacilityPopover({ index, label, trigger, open }: FacilityPopover
 				hover.close();
 			}}
 		>
-			{isWorking && !hover.isShown && <WorkingBadge index={index} />}
+			{isWorking && <WorkingBadge index={index} hover={hover} onPress={handlePress} />}
 			{button}
 			{hover.isShown && !isOpen && (
 				<LotFloat anchor={lot} at="badge">
@@ -95,6 +91,7 @@ export function FacilityPopover({ index, label, trigger, open }: FacilityPopover
 						label={label}
 						body="queue"
 						onAdd={handleOpen}
+						onDiscPress={handleOpen}
 						isClosing={hover.isClosing}
 						onPointerEnter={hover.keep}
 						onPointerLeave={hover.leave}
@@ -121,20 +118,19 @@ export function FacilityPopover({ index, label, trigger, open }: FacilityPopover
 }
 
 /**
- * The working building's badge, over its top right (#1055): what the running job makes, ringed by
- * its progress. Its own leaf, as the only part of the lot that reads the clock (#1002, decision 3).
+ * The working building's badge (#1055): what the running job makes, ringed by its progress. Its own
+ * leaf, as the only part of the lot that reads the clock (#1002, decision 3).
  */
-function WorkingBadge({ index }: Pick<FacilityPopoverProps, "index">) {
+function WorkingBadge({
+	index,
+	...badge
+}: Pick<FacilityPopoverProps, "index"> & Pick<LotBadgeProps, "hover" | "onPress">) {
 	const facility = useFarm(selectFacility(index));
 	const now = useFarm((s) => s.now);
 	const head = facility === null ? null : findHead(facility, index, now);
 	if (head?.good === null || head === null) return null;
 
-	return (
-		<span className="pointer-events-none absolute right-0 bottom-full z-10 translate-x-1/4">
-			<RingBadge picture={<GoodPicture id={head.good} size="xs" />} progress={head.progress} />
-		</span>
-	);
+	return <LotBadge kind="facility" good={head.good} progress={head.progress} {...badge} />;
 }
 
 /**
