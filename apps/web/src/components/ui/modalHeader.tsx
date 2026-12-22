@@ -14,6 +14,8 @@ export interface ModalHeaderProps {
 	readonly picture?: ReactNode;
 	/** One muted line under the title: "Tier 1 of 3 · 2 slots" (#1144). */
 	readonly subtitle?: ReactNode;
+	/** The × of a frame that is no React Aria overlay, which has none of its own to close (`BesideCard`). */
+	readonly onClose?: () => void;
 }
 
 /**
@@ -24,7 +26,13 @@ export interface ModalHeaderProps {
  * dialog and the button closes it. Pattern: a private part the frames compose, not exported from the
  * facade; rejected: a `header` prop on each frame, which would let the four drift apart again.
  */
-export function ModalHeader({ title, canClose = true, picture, subtitle }: ModalHeaderProps) {
+export function ModalHeader({
+	title,
+	canClose = true,
+	picture,
+	subtitle,
+	onClose,
+}: ModalHeaderProps) {
 	const styles = modalHeader({ hasPicture: picture !== undefined });
 	const heading = (
 		<Heading slot="title" level={3} className={styles.heading()}>
@@ -52,6 +60,7 @@ export function ModalHeader({ title, canClose = true, picture, subtitle }: Modal
 				<AriaButton
 					slot="close"
 					aria-label={`Close ${title}`}
+					{...(onClose === undefined ? {} : { onPress: onClose })}
 					className={iconButton({ variant: "quiet", size: "md" })}
 				>
 					<X size={20} aria-hidden="true" />

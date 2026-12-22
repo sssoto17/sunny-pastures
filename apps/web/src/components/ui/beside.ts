@@ -79,19 +79,16 @@ export function useBeside(
 }
 
 /**
- * The scrim of a card beside its lot, which lets a drag through to the page behind it (#1359): a
- * plain press on it calls `onPress`, and `data-drag-through` tells what is behind that the drag is
- * its to take. Whoever takes it sends the scrim a `pointercancel`, as to any piece it was pressed
- * on, so the click that ends a drag closes nothing. Rejected: React Aria's own outside press, which
- * stops the press before the page hears it and counts a drag as a press.
+ * The scrim behind a phone's sheet: a plain press on it calls `onPress`, and a drag that began on it
+ * or in the sheet closes nothing (#1359). Rejected: React Aria's own outside press, which counts a
+ * drag as a press.
  */
-export function useDragThrough(onPress: () => void) {
+export function useScrimPress(onPress: () => void) {
 	const isPress = useRef(false);
 	return {
-		"data-drag-through": "",
 		shouldCloseOnInteractOutside: () => false,
 		onPointerDown: (event: PointerEvent) => {
-			// A press that began in the card, or a second finger, is none on the scrim.
+			// A press that began in the sheet, or a second finger, is none on the scrim.
 			isPress.current = event.isPrimary && event.target === event.currentTarget;
 		},
 		onPointerCancel: () => {

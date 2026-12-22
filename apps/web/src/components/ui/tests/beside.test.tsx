@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { placeBeside } from "../beside";
 import { Dialog } from "../index";
+import { getScrim, stubSheetWidth } from "./sheet";
 
 const screenSize = { width: 1024, height: 680 };
 const card = { width: 400, height: 360, openHeight: 360 };
@@ -125,18 +126,23 @@ describe("Dialog beside its lot (#1359)", () => {
 		expect(renderBeside(null).readPlace()).toEqual(["", ""]);
 	});
 
-	it("closes on a press on its scrim, not on one that began in the card (#1359)", () => {
+	it("closes a phone's sheet on a press on its scrim, not on one that began in the sheet (#1359)", () => {
+		stubSheetWidth();
 		const onOpenChange = vi.fn();
 		render(
 			<Dialog title="Bakery" placement="beside" isOpen onOpenChange={onOpenChange}>
 				<p>Bread</p>
 			</Dialog>,
 		);
-		const scrim = document.querySelector("[data-drag-through]");
-		if (scrim === null) throw new Error("The dialog has no scrim.");
+		const scrim = getScrim();
 
-		// The browser clicks what the two ends of a press share: the scrim, for one that left the card.
+		// The browser clicks what the two ends of a press share: the scrim, for one that left the sheet.
 		fireEvent.pointerDown(screen.getByText("Bread"), { isPrimary: true });
+		fireEvent.click(scrim);
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		fireEvent.pointerDown(scrim, { isPrimary: true });
+		fireEvent.pointerCancel(scrim);
 		fireEvent.click(scrim);
 		expect(onOpenChange).not.toHaveBeenCalled();
 
