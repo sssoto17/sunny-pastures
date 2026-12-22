@@ -98,6 +98,7 @@ function connectMemory(options: MemoryOptions = {}): { connect: Connector; build
 		return {
 			store,
 			readPlayer: () => Promise.resolve({ ok: true, playerId }),
+			isAdmin: () => Promise.resolve(false),
 			metrics: null,
 			profiles: createMemoryProfiles(),
 		};

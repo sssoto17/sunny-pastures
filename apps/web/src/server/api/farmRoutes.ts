@@ -34,6 +34,7 @@ export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store" | "metr
 /** What `connect` builds from the environment: one auth client and one store per process. */
 export interface Connection {
 	readonly readPlayer: Auth["readPlayer"];
+	readonly isAdmin: Auth["isAdmin"];
 	readonly store: GameStore;
 	/** The metrics' writes (MUST-19), or null while `METRICS_ENABLED` is off (#966). */
 	readonly metrics: MetricsStore | null;
@@ -52,6 +53,11 @@ export interface FarmRoutes {
 	postAction(request: Request): Promise<Response>;
 	/** `PUT /api/player`: sets the player's display name; 200 `{ player }` (MUST-09.5; #872). */
 	putPlayer(request: Request): Promise<Response>;
+	/**
+	 * `GET /api/audit`: 403 for every caller but the admin (MUST-16.5; #877), one without a valid
+	 * session included. The admin gets 200 `{ audit: null }`, no audit run, until #878 builds it.
+	 */
+	getAudit(request: Request): Promise<Response>;
 }
 
 /**
@@ -120,6 +126,12 @@ export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 				await profiles.writeName(player.playerId, checked.value.name);
 				return { ok: true, body: { player: { name: checked.value.name } } };
 			}),
+
+		// No latency sample: MUST-19.1 measures the players' routes, not the admin's.
+		getAudit: async (request) =>
+			await respond(deps, null, async ({ isAdmin }) =>
+				(await isAdmin(request)) ? { ok: true, body: { audit: null } } : forbidden,
+			),
 	};
 }
 
@@ -128,16 +140,17 @@ type Outcome =
 	{ readonly ok: true; readonly body: object } | { readonly ok: false; readonly problem: Problem };
 
 const unauthorized: Outcome = { ok: false, problem: { error: "unauthorized" } };
+const forbidden: Outcome = { ok: false, problem: { error: "forbidden" } };
 
 /**
  * Connects, runs one request's handler inside `total`, then builds its response, so the header
  * holds `total` (#394). A throw, a config error from `connect` included (#470), is logged and
  * answered with 500's fixed message, so no stack trace, SQL or variable name reaches the body
- * (ADR-0007, section 3, "Errors").
+ * (ADR-0007, section 3, "Errors"). A null `route` writes no latency sample.
  */
 async function respond(
 	deps: FarmRouteDeps,
-	route: LatencySample["route"],
+	route: LatencySample["route"] | null,
 	handle: (connection: Connection, game: GameDeps) => Promise<Outcome>,
 ): Promise<Response> {
 	// One recorder per request (#394): it accumulates this request's phases only.
@@ -174,7 +187,7 @@ async function respond(
 		? buildJsonResponse(outcome.body, meta)
 		: buildErrorResponse(outcome.problem, meta);
 	const { metrics } = connected;
-	if (metrics !== null) {
+	if (metrics !== null && route !== null) {
 		const sample = readSample(route, response.status, timing);
 		deferWrite(deps, () => metrics.recordLatency(sample));
 	}

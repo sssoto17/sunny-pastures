@@ -124,6 +124,7 @@ describe("sendAction", () => {
 	const codes = {
 		bad_request: 400,
 		unauthorized: 403,
+		forbidden: 403,
 		too_large: 413,
 		unsupported_media_type: 415,
 		refused: 422,

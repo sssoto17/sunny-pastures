@@ -94,7 +94,7 @@ threat-model document (the spec's table already is one).
 | `db/` | `createDb(config)`: the Drizzle client over postgres.js (section 5) |
 | `rules/` | `createRules(registry)` → `{ sim, newFarm, replay, rulesVersion }` over ADR-0006's registry, read from the sim's server-only subpath `@sunny-pastures/sim/versions`. `rulesVersion` is the registry's current version, and `sim` and `newFarm` are its. `replay(farmId, snapshot, rows)` reads the snapshot's and each row's version, delegates to the registry's versioned replay (which throws on a refusal, ADR-0001, and on an unknown or decreasing version) and ends with the version upgrade to the current version, unadvanced. M3 had one version and folded `apply` itself; the M4 registry replaced the implementation behind the same interface the routes see (#535) |
 | `store/` | the `GameStore` type and `createStore({ db, newFarm, replay, rulesVersion })`: B100. The layout grill wrote `sql`; section 5, Q9 hands the store the Drizzle client instead. `rulesVersion` is `Rules.rulesVersion`, wired in `api/`, so the version stamped on each row is the rules' own (#443) |
-| `auth/` | `createAuth(config)` → `{ readPlayer(request) }` (section 4) |
+| `auth/` | `createAuth(config)` → `{ readPlayer(request), isAdmin(request) }` (section 4) |
 | `timing/` | `createTiming(clock?)` → `{ withTiming(phase, fn), renderServerTiming() }`: one recorder per request; phases `load`, `sim`, `commit`, `total`, summed across retries; the header value, or `null` when no phase ran (#394) |
 | `http/` | the HTTP contract (section 3), added by #395: `readActionRequest` and `readFarmRequest` (the 415 → 413 → 400 checks and the action guards), `buildErrorResponse` and `buildJsonResponse` (the one error builder and the headers on every response). Builds `Response`s, so it isn't `game/` |
 | `game/` | `submitAction(deps, playerId, body)` and `loadFarm(deps, playerId)`: ADR-0001's loop and the 422 re-check. Returns results, never `Response`s |
@@ -191,6 +191,7 @@ tests assume on every 500).
 | --- | --- |
 | `GET /api/farm` | Reads the caller's own farm. Never writes (MUST-11.5). |
 | `POST /api/farm/actions` | Runs one action on the caller's own farm (ADR-0001's loop). |
+| `GET /api/audit` | The admin's only (MUST-16.5; #877): 403 for every other caller (section 4, "The admin role"). Until #878 builds the audit, the admin gets 200 `{ audit: null }`. |
 | `PUT /api/player` | Sets the caller's own display name, `{ name }` → 200 `{ player: { name } }` (MUST-09.5; #872). The 415 → 413 → 400 checks, then exactly `{ name }`: 1 to 24 characters once trimmed, no control or bidi override character, else 400. No `Idempotency-Key`: setting a name twice is the same as once. |
 
 No farm id travels in the path, the query or the body: the farm is the verified token's `sub`. A
@@ -266,6 +267,7 @@ M4 client to switch on exhaustively. One builder makes every error, so no stack 
 | --- | --- | --- | --- |
 | 400 | `bad_request` | bad JSON, bad shape, extra keys, a bad or missing key, a query on GET, another farm named | don't retry |
 | 401 | `unauthorized` | a missing, expired or invalid token | refresh the session, then retry |
+| 403 | `forbidden` | anyone but the admin on `GET /api/audit`, a missing or invalid token included (#877) | don't retry |
 | 413 | `too_large` | a body over 4 KiB | don't retry |
 | 415 | `unsupported_media_type` | not `application/json` | don't retry |
 | 422 | `refused` | the sim (or, from M6, the inbox) refused; `message` is the sim's reason word for word, a sentence a player reads (ADR-0003 section 4, MUST-12.3) | undo the prediction, show `message` |
@@ -274,7 +276,7 @@ M4 client to switch on exhaustively. One builder makes every error, so no stack 
 | 500 | `internal` | a bug, or a config error on a deploy with a missing variable (#470); a generic message | retry with the same key |
 
 There are no 403 or 404 responses in M3: with no ids in the path, there is nothing to forbid and
-nothing to not find.
+nothing to not find. M6's audit route adds the one 403 (#877).
 
 ### Headers on every game API response, errors included
 
@@ -417,6 +419,37 @@ it, so identity stays a key, never a mapping.
   strands players who really do own both farms.
 - **Global sign-out:** it ends every browser's session for a "this browser" intent. **No sign-out
   yet:** the playtest is remote, so a tester on a shared device couldn't sign out.
+
+### The admin role (MUST-16.5; #339, #877)
+
+Amendment, from #339's decision (admin, 4 Dec 2026). M3 had no admin role; the audit route needs
+one, and since every player has an Auth user, only the admin may be able to set it.
+
+- **Where it lives:** the user's `app_metadata`, as `{ "role": "admin" }`. Auth copies it into every
+  access token it issues. Players can write their own `user_metadata` through Auth's API, so that is
+  never read for it.
+- **Who sets it:** the admin, with `scripts/grant-admin.sh <user-id>`, which calls the Supabase Auth
+  admin API with the project's secret key from `SUPABASE_SECRET_KEY`. It never prints the key. No
+  other path sets the role, and the app itself never holds that key.
+- **Who checks it:** `auth/` exports `isAdmin(request)` beside `readPlayer`. It makes every check
+  `readPlayer` makes (Q2), on the same verified claims, then requires `app_metadata.role` to be
+  exactly `"admin"`. The route handler asks it before anything else.
+- **403 for every other caller,** one with no valid session included, as MUST-16.5 says. The player
+  routes keep their 401: there it tells the client to refresh its session, and no game client calls
+  the audit route.
+- **No latency sample.** MUST-19.1 measures the players' routes, and `latency_samples` lists its
+  routes in a check, so this adds no migration.
+- **Accepted trade-off:** a grant or a revocation shows when the token refreshes, up to 1 h.
+
+**Pattern:** claims-based authorisation (role-based, with one role): the role travels in the
+verified token, so the check makes no database call.
+
+**Rejected (#339):**
+
+- **An `admins` table:** a migration and a store read per call. It would revoke at once, which a
+  project with one admin doesn't need.
+- **A custom access-token hook:** a Postgres function plus dashboard and `config.toml` setup, the
+  most moving parts.
 
 ## 5. Schema and migrations
 
@@ -851,6 +884,7 @@ Actions minutes are tight.
 | Account linking: one user, several identities (#1229) | `linkIdentity` with Google; the farm keyed on `sub` | Linking keeps the player's id, so the farm stays without a mapping table, and farms are never merged | a mapping table, merging farms, email code, magic link, password, GitHub |
 | Authorization Code flow with PKCE (RFC 7636) (#1229) | the browser client's `flowType: 'pkce'` | The code verifier never leaves the browser that started the flow, so a stolen callback code is useless elsewhere (T11) | the implicit flow |
 | Bearer token (RFC 6750) | `Authorization` header | Stateless, no CSRF, the same for the browser, tests and Locust | the `@supabase/ssr` cookie |
+| Claims-based authorisation (#877) | `isAdmin` reads `app_metadata.role` from the verified token | No database call, and only the secret key can set the claim | an `admins` table, a custom access-token hook (#339) |
 | Result type instead of exceptions | `readPlayer` | A bad token is an expected outcome; the route maps it to 401 | — |
 | Cache-aside (inside supabase-js) | the JWKS behind `getClaims` | Local verification at near-zero cost per request | `getUser` per request |
 | Event Sourcing with Snapshots (ADR-0001, ADR-0006) | `game.actions`, `game.snapshots` | The log is the truth; snapshots are a cache keyed by version | — (ADR-0001) |

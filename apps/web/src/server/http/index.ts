@@ -197,6 +197,7 @@ const requestProblems = {
 const statuses = {
 	bad_request: 400,
 	unauthorized: 401,
+	forbidden: 403,
 	too_large: 413,
 	unsupported_media_type: 415,
 	refused: 422,
@@ -207,6 +208,7 @@ const statuses = {
 
 const fixedMessages = {
 	unauthorized: "The request has no valid session. Sign in again.",
+	forbidden: "Only the admin can use this route.",
 	rate_limited: "Too many requests. Wait a moment, then try again.",
 	busy: "The farm is busy. Try again in a moment.",
 	internal: "Something went wrong on the server. Try again.",

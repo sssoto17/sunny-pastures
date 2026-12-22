@@ -64,12 +64,12 @@ export function connectFromEnv(env: Env): Connector {
 			actionsPerSecond: config.actionsPerSecond,
 		});
 		// One Supabase client and one JWKS cache per process (#332 decision 4).
-		const { readPlayer } = createAuth(config);
+		const { readPlayer, isAdmin } = createAuth(config);
 		// The same client: a metrics write is a single insert, never in a farm's transaction (#966).
 		const metrics = config.metricsEnabled ? createMetricsStore(db) : null;
 		// Names sit beside the farm, on the same client (#872).
 		const profiles = createProfileStore(db);
-		return { readPlayer, store, metrics, profiles };
+		return { readPlayer, isAdmin, store, metrics, profiles };
 	};
 }
 
