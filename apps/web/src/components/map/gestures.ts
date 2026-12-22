@@ -38,15 +38,22 @@ interface Tap {
 	readonly time: number;
 }
 
+/** What the player does on the map by pointer, besides moving it. */
+interface TapHandlers {
+	/** A tap by any pointer, on the grass or on what stands on it, as it lifts. */
+	readonly onTap: (isOnGrass: boolean) => void;
+	/** Two taps of a finger on the grass, at a spot in the container. */
+	readonly onDoubleTap: (at: Point) => void;
+}
+
 /**
  * Wires the wheel (a native, non-passive listener, so the page doesn't scroll) and the pointers.
  * `isDragging` is true only while a drag moves the map, for the closed hand (#1132's Resolution).
- * `onDoubleTap` gets the spot in the container that two taps of a finger on the grass hit.
  */
 export function useGestures(
 	container: RefObject<HTMLElement | null>,
 	setView: SetView,
-	onDoubleTap: (at: Point) => void,
+	{ onTap, onDoubleTap }: TapHandlers,
 ): { readonly gestures: Gestures; readonly isDragging: boolean } {
 	const pointers = useRef(new Map<number, Down>());
 	// Set once a press has moved, by a drag or by a second finger: it is no tap then.
@@ -103,9 +110,13 @@ export function useGestures(
 		if (pointers.current.size > 0) return;
 
 		setIsDragging(false);
-		const tap = isGrassTap(event, hasMoved.current)
-			? { at: relativeTo(event.currentTarget, event), time: event.timeStamp }
-			: null;
+		const isTap = !hasMoved.current && event.type === "pointerup" && event.button === 0;
+		const isOnGrass = isTap && isGrass(event.target);
+		if (isTap) onTap(isOnGrass);
+		const tap =
+			isOnGrass && event.pointerType === "touch"
+				? { at: relativeTo(event.currentTarget, event), time: event.timeStamp }
+				: null;
 		if (isDoubleTap(lastTap.current, tap)) {
 			lastTap.current = null;
 			onDoubleTap(tap.at);
@@ -176,14 +187,9 @@ function isSheetWidth(): boolean {
 	return typeof window.matchMedia === "function" && window.matchMedia("(width < 40rem)").matches;
 }
 
-/** A finger's tap, not a drag or a pinch, on the grass: a tap on a lot is the lot's. */
-function isGrassTap(event: PointerEvent<HTMLElement>, hasMoved: boolean): boolean {
-	if (hasMoved || event.type !== "pointerup" || event.pointerType !== "touch") return false;
-
-	const { target } = event;
-	// A tap on a panel's scrim closes the panel, so it never starts a double tap.
-	const isOnMap = target instanceof Element && event.currentTarget.contains(target);
-	return isOnMap && target.closest("button") === null;
+/** Whether a tap on `target` is the grass's: a lot's button takes its own, as `data-takes-press` does. */
+function isGrass(target: EventTarget): boolean {
+	return target instanceof Element && target.closest("button, [data-takes-press]") === null;
 }
 
 /** Whether `tap` comes soon enough and near enough after `last` to make a double tap. */

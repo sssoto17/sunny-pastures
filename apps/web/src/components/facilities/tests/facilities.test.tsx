@@ -9,6 +9,7 @@ import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
 import { getLotTile } from "../../map/tests/press";
+import { getScrim, stubSheetWidth } from "../../ui/tests/sheet";
 
 const start = 1_000_000;
 
@@ -62,6 +63,10 @@ async function hoverBakeryAndLeave() {
 	});
 	return { user, tile, card };
 }
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
 describe("FacilityPopover", () => {
 	it("grows the hover card with the head and the queue, whose + opens the dialog (#1144)", async () => {
@@ -168,11 +173,11 @@ describe("FacilityPopover", () => {
 		await user.pointer({ keys: "[/TouchA]", target: tile });
 	});
 
-	it("shows no head for a touch held on its panel's scrim, as the press closes the panel (#1359)", async () => {
+	it("shows no head for a touch held on its sheet's scrim, as the press closes the sheet (#1359)", async () => {
+		stubSheetWidth();
 		const user = await renderFarm({});
 		await openDialog(user, "Bakery");
-		const scrim = document.querySelector("[data-drag-through]");
-		if (scrim === null) throw new Error("The panel has no scrim.");
+		const scrim = getScrim();
 
 		await user.pointer({ keys: "[TouchA>]", target: scrim });
 		// Past the 500 ms hold, on the real timer the hold uses.

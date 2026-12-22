@@ -31,6 +31,7 @@ export function PenBadge({ index, onPress }: PenBadgeOwnProps) {
 	return (
 		<span
 			data-pen-badge
+			data-takes-press=""
 			className="absolute right-0 bottom-full z-10 translate-x-1/4 cursor-pointer"
 			// The map's lot box takes no presses (#1207); the badge does.
 			style={{ pointerEvents: "auto" }}

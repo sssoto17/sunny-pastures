@@ -9,6 +9,7 @@ import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
 import { getLotTile } from "../../map/tests/press";
+import { getScrim, stubSheetWidth } from "../../ui/tests/sheet";
 
 const start = 1_000_000;
 
@@ -63,30 +64,26 @@ function readCamera(): HTMLElement | null {
 	return document.querySelector<HTMLElement>("[style*='--map-zoom']");
 }
 
-/** A finger's or a mouse's press at `x` on the scrim. */
+/** A finger's or a mouse's press at `x`. */
 const pressAt = (x: number) => ({ pointerId: 1, isPrimary: true, clientX: x, clientY: 100 });
 
-function getScrim(): HTMLElement {
-	const scrim = document.querySelector<HTMLElement>("[data-drag-through]");
-	if (scrim === null) throw new Error("No panel's scrim is on screen.");
-
-	return scrim;
+/** Presses `target` and lets go in place. */
+function press(target: Element) {
+	fireEvent.pointerDown(target, pressAt(100));
+	fireEvent.pointerUp(target, pressAt(100));
+	fireEvent.click(target);
 }
 
-/** Presses the scrim and lets go in place. */
-function pressScrim() {
-	fireEvent.pointerDown(getScrim(), pressAt(100));
-	fireEvent.pointerUp(getScrim(), pressAt(100));
-	fireEvent.click(getScrim());
+/** Drags 40 px over `target`; a mouse's click follows the release, as a browser sends it. */
+function drag(target: Element) {
+	fireEvent.pointerDown(target, pressAt(100));
+	fireEvent.pointerMove(target, pressAt(140));
+	fireEvent.pointerUp(target, pressAt(140));
+	fireEvent.click(target);
 }
 
-/** Drags 40 px over the scrim; a mouse's click follows the release, as a browser sends it. */
-function dragScrim() {
-	fireEvent.pointerDown(getScrim(), pressAt(100));
-	fireEvent.pointerMove(getScrim(), pressAt(140));
-	fireEvent.pointerUp(getScrim(), pressAt(140));
-	fireEvent.click(getScrim());
-}
+/** The map itself, where no lot stands: its grass takes no pointer. */
+const getGrass = () => screen.getByRole("group", { name: "Farm map", hidden: true });
 
 /** Taps the feed bubble named `bubble` on the map, lands its feed, and returns the action sent. */
 async function feedOnMap(user: ReturnType<typeof userEvent.setup>, bubble: RegExp) {
@@ -204,15 +201,15 @@ describe("PenPopover", () => {
 		expect(panel?.style.getPropertyValue("--beside-left")).toBe("16px");
 	});
 
-	it("lets a drag beside its panel pan the map on a desktop, and a plain press close it (#1359)", async () => {
+	it("lets a drag beside its panel pan the map on a desktop, and a tap on the grass close it (#1359)", async () => {
 		await openPopover(await renderFarm({}));
 		const from = readCamera()?.style.transform;
 
-		dragScrim();
+		drag(getGrass());
 		expect(readCamera()?.style.transform).not.toBe(from);
 		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeTruthy();
 
-		pressScrim();
+		press(getGrass());
 		act(() => {
 			vi.advanceTimersByTime(500);
 		});
@@ -220,16 +217,11 @@ describe("PenPopover", () => {
 	});
 
 	it("keeps the map still under a drag beside a phone's sheet, which closes it (#1359)", async () => {
-		vi.stubGlobal("matchMedia", (query: string) => ({
-			matches: query === "(width < 40rem)",
-			media: query,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-		}));
+		stubSheetWidth();
 		await openPopover(await renderFarm({}));
 		const from = readCamera()?.style.transform;
 
-		dragScrim();
+		drag(getScrim());
 		act(() => {
 			vi.advanceTimersByTime(500);
 		});
@@ -264,6 +256,56 @@ describe("PenPopover", () => {
 		expect(camera?.style.transform).not.toBe(from);
 		await closePopover(user, "Feed mill");
 		expect(camera?.style.transform).toBe(from);
+	});
+
+	it("glides nowhere as the mill's panel closes, once the player has moved the map", async () => {
+		const user = await renderFarm({ facilities: [mill] });
+		await openPopover(user);
+		await user.click(screen.getByRole("button", { name: "Make chicken feed" }));
+		drag(getGrass());
+		const moved = readCamera()?.style.transform;
+
+		press(getGrass());
+
+		expect(screen.queryByRole("dialog", { name: "Feed mill" })).toBeNull();
+		expect(readCamera()?.style.transform).toBe(moved);
+	});
+
+	it("glides back to where the player started, past a second pen on a phone on its side", async () => {
+		// Wide enough for a card beside its pen, and still a phone, so each pen glides into view.
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query.includes("coarse"),
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		const user = await renderFarm({ pens: [emptyPen, emptyPen] });
+		const from = readCamera()?.style.transform;
+		await openPopover(user);
+		const cows = document.querySelector('[data-pen="1"] [data-lot-tile]');
+		if (cows === null) throw new Error("The cow pen isn't drawn.");
+		press(cows);
+		expect(screen.getByRole("dialog", { name: "Cow pen" })).toBeTruthy();
+		expect(readCamera()?.style.transform).not.toBe(from);
+
+		await closePopover(user, "Cow pen");
+
+		expect(readCamera()?.style.transform).toBe(from);
+	});
+
+	it("stays put as a press opens another building's panel from the mill's", async () => {
+		const user = await renderFarm({ facilities: [mill, mill] });
+		await openPopover(user);
+		await user.click(screen.getByRole("button", { name: "Make chicken feed" }));
+		const glided = readCamera()?.style.transform;
+		const bakery = screen
+			.getByRole("button", { name: /^Bakery/, hidden: true })
+			.querySelector("[data-lot-tile]");
+		if (bakery === null) throw new Error("The bakery isn't drawn.");
+
+		press(bakery);
+
+		expect(readCamera()?.style.transform).toBe(glided);
 	});
 
 	it("opens the feed mill's panel from the chain's mill stop too", async () => {
