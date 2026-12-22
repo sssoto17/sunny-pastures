@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { placeBeside } from "../beside";
@@ -149,5 +151,109 @@ describe("Dialog beside its lot (#1359)", () => {
 		fireEvent.pointerDown(scrim, { isPrimary: true });
 		fireEvent.click(scrim);
 		expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+	});
+});
+
+/** A page with a button and a plot beside the card, which stands by a lot of its own. */
+function Page() {
+	const [isOpen, setIsOpen] = useState(false);
+	const lot = useRef<HTMLSpanElement>(null);
+	return (
+		<>
+			<button type="button">Plot</button>
+			<span ref={lot}>
+				<button
+					type="button"
+					onClick={() => {
+						setIsOpen(true);
+					}}
+				>
+					Open
+				</button>
+			</span>
+			<Dialog
+				title="Bakery"
+				placement="beside"
+				anchor={lot}
+				isOpen={isOpen}
+				onOpenChange={setIsOpen}
+			>
+				<p>Bread</p>
+			</Dialog>
+		</>
+	);
+}
+
+describe("Dialog beside its lot, no modal", () => {
+	const findCard = () => screen.queryByRole("dialog", { name: "Bakery" });
+	const open = async () => {
+		const user = userEvent.setup();
+		render(<Page />);
+		await user.click(screen.getByRole("button", { name: "Open" }));
+		expect(findCard()).toBe(document.activeElement);
+		return user;
+	};
+	const focused = () => document.activeElement?.textContent;
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+	});
+
+	it("leaves the page around it to the pointer, the focus and assistive tech", async () => {
+		const user = await open();
+
+		// By role, so not hidden: a modal hides the page around it.
+		await user.click(screen.getByRole("button", { name: "Plot" }));
+
+		expect(focused()).toBe("Plot");
+		expect(findCard()).toBeTruthy();
+	});
+
+	it("closes by its × and by Escape, and gives the focus back to what opened it", async () => {
+		const user = await open();
+		await user.click(screen.getByRole("button", { name: "Close Bakery" }));
+		expect(findCard()).toBeNull();
+		await waitFor(() => {
+			expect(focused()).toBe("Open");
+		});
+
+		await user.keyboard("{Enter}");
+		expect(findCard()).toBeTruthy();
+		await user.keyboard("{Escape}");
+		expect(findCard()).toBeNull();
+		await waitFor(() => {
+			expect(focused()).toBe("Open");
+		});
+	});
+
+	it("closes on Escape from the page too, and leaves the focus there", async () => {
+		const user = await open();
+		await user.click(screen.getByRole("button", { name: "Plot" }));
+
+		await user.keyboard("{Escape}");
+
+		expect(findCard()).toBeNull();
+		await new Promise(requestAnimationFrame);
+		expect(focused()).toBe("Plot");
+	});
+
+	it("fades out before it goes, out of reach", async () => {
+		const fade = Promise.withResolvers<undefined>();
+		HTMLElement.prototype.getAnimations = () => [
+			{ finished: fade.promise } as unknown as Animation,
+		];
+		const user = await open();
+		await user.keyboard("{Escape}");
+
+		const frame = screen.getByText("Bread").closest("[data-exiting]");
+		expect(frame?.hasAttribute("inert")).toBe(true);
+		await act(async () => {
+			fade.resolve(undefined);
+			await fade.promise;
+		});
+		await waitFor(() => {
+			expect(screen.queryByText("Bread")).toBeNull();
+		});
 	});
 });
