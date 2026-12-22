@@ -23,7 +23,7 @@ export interface LotFloatProps {
 	/**
 	 * `badge`: the card's disc (8 px plus 24 px in from its corner) on the working badge, over the
 	 * lot's top right; `below`: centred 8 px under the building (the phone's head); `cue`: words
-	 * rising a quarter down the building, over the open panel's scrim: off its right on a phone, and
+	 * rising a quarter down the building, over an open panel: off its right on a phone, and
 	 * over its middle on a desktop, where the panel stands beside it (#1359).
 	 */
 	readonly at: "badge" | "below" | "cue";

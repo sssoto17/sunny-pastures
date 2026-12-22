@@ -10,7 +10,7 @@ import { isArtSet, preloadAllSprites, waitForFirstView } from "@/client/sprites"
 import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { LayoutProvider } from "@/components/layout";
-import { Button, Flight, GoodPicture, Panel, ToastRegion } from "@/components/ui";
+import { Button, Flight, GoodPicture, Panel, ToastRegion, type OpenState } from "@/components/ui";
 
 import { Account, type AccountView } from "../account";
 import { FacilityPopover } from "../facilities";
@@ -193,20 +193,34 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 		onOpenChange: (isOpen: boolean) => {
 			const lot = { kind, index, isPhoneOnly: kind === "pen" };
 			setOpenLot(isOpen ? lot : null);
-			if (isOpen && kind === "pen") setGlideTo(lot);
-			if (!isOpen) setGlideTo(null);
+			setGlideTo(isOpen && kind === "pen" ? lot : null);
 		},
 	});
+	// On a desktop the map stays in use beside an open panel, so whatever opens next closes it: one
+	// panel at a time, as when it was modal.
+	const closePanel = () => {
+		setOpenLot(null);
+		setGlideTo(null);
+	};
+	const openAlone = (isOpen: boolean, setIsOpen: (isOpen: boolean) => void): OpenState => ({
+		isOpen,
+		onOpenChange: (isNowOpen) => {
+			if (isNowOpen) closePanel();
+			setIsOpen(isNowOpen);
+		},
+	});
+	const storage = openAlone(isStorageOpen, setIsStorageOpen);
+	const orders = openAlone(isOrdersOpen, setIsOrdersOpen);
 	const { storageRef, flights, landed, handleCollect, handleLand } = useGoodsFlights();
 
 	const handleOpenLot = (lot: Lot) => {
-		if (lot.kind === "barn") setIsStorageOpen(true);
-		if (lot.kind === "orderStall") setIsOrdersOpen(true);
+		if (lot.kind === "barn") storage.onOpenChange(true);
+		if (lot.kind === "orderStall") orders.onOpenChange(true);
 	};
 
 	return (
 		<>
-			<PlotField onHarvest={handleCollect}>
+			<PlotField onHarvest={handleCollect} onOpen={closePanel}>
 				{(renderPlot) => (
 					<FarmMap
 						canAct={!isReconnecting}
@@ -214,6 +228,7 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 						onOpen={handleOpenLot}
 						onCollect={handleCollect}
 						glideTo={glideTo}
+						onTurnTo={closePanel}
 						renderLot={(lot, button, stage) => {
 							// The barn and the stall open a dialog through onOpen, not a popover.
 							if (lot.kind === "barn" || lot.kind === "orderStall") return button;
@@ -246,8 +261,8 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 				)}
 			</PlotField>
 			<Hud
-				storageOpen={{ isOpen: isStorageOpen, onOpenChange: setIsStorageOpen }}
-				actions={<OrderBoard open={{ isOpen: isOrdersOpen, onOpenChange: setIsOrdersOpen }} />}
+				storageOpen={storage}
+				actions={<OrderBoard open={orders} />}
 				storageRef={storageRef}
 				landed={landed}
 				account={account.hud}

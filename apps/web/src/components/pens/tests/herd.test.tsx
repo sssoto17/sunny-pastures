@@ -413,19 +413,18 @@ describe("the herd and the clock (#1263)", () => {
 });
 
 /** An animal that rests a second at `x`, `y`, walks 20 px left and back, on a 32 px box. */
-function walkFrom(x: number, y: number, kind = "chicken") {
+function walkFrom(x: number, y: number) {
 	const legs = [
 		{ at: 0, x, y, pose: "idle", isFlipped: false },
 		{ at: 1000, x, y, pose: "walk", isFlipped: true },
 		{ at: 2000, x: x - 20, y, pose: "walk", isFlipped: false },
 	] as const;
-	return { kind, size: 32, offset: 0, route: { duration: 3000, legs } };
+	return { kind: "chicken", size: 32, offset: 0, route: { duration: 3000, legs } };
 }
 
-/** A stage of two chicken spots, the front one second, and a rooster and a chick as extras. */
+/** A stage of two chicken spots, the front one second. */
 const twoSpots = {
 	animals: [walkFrom(0, 40), walkFrom(40, 60)],
-	extras: [walkFrom(20, 50, "rooster"), walkFrom(60, 30, "chick")],
 	trough: { x: 0, y: 0 },
 };
 
@@ -455,16 +454,8 @@ function readSheets(within: ParentNode): string[] {
 	return readPictures(within).filter((each) => each.startsWith("animals/"));
 }
 
-/** An extra's box on the stage, by its kind. */
-function extraBox(kind: string): HTMLElement {
-	const box = document.querySelector(`img[src*='/${kind}-idle']`)?.closest("div");
-	if (box === null || box === undefined) throw new Error(`No ${kind}.`);
-
-	return box;
-}
-
 describe("the herd's sheets from the art (#1320)", () => {
-	it("plays each chicken's idle, eat and walk sheets, and the rooster's and the chick's beside them", () => {
+	it("plays each chicken's idle, eat and walk sheets", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		renderHerd(2);
 
@@ -474,16 +465,18 @@ describe("the herd's sheets from the art (#1320)", () => {
 			"animals/chicken/chicken-eat.webp",
 			"animals/chicken/chicken-walk-side.webp",
 		]);
-		expect(readSheets(document).filter((each) => each.includes("/rooster-"))).toHaveLength(3);
-		expect(readSheets(document).filter((each) => each.includes("/chick-"))).toHaveLength(3);
+		// The pen's own two and nothing beside them: no rooster, no chicks (admin, 22 Dec 2026).
+		expect(readSheets(document)).toHaveLength(6);
+		expect(readSheets(document).every((each) => each.startsWith("animals/chicken/chicken-"))).toBe(
+			true,
+		);
 	});
 
-	it("draws no more animals than its spots, and the extras take no press", () => {
+	it("draws no more animals than its spots", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		renderHerd(3);
 
 		expect(screen.getAllByRole("button", { name: /^Chicken \d: hungry/ })).toHaveLength(2);
-		expect(extraBox("rooster").style.pointerEvents).toBe("none");
 	});
 
 	it("stacks the animals by their feet, front over back", () => {
@@ -492,21 +485,23 @@ describe("the herd's sheets from the art (#1320)", () => {
 
 		const depth = (slot: number) => Number(chickenBox(slot).style.zIndex);
 		expect(depth(1)).toBeGreaterThan(depth(0));
-		// Its feet's y, between the two chickens'.
-		expect(extraBox("rooster").style.zIndex).toBe("50");
+		// Each one's feet's y on the stage.
+		expect(depth(0)).toBe(40);
+		expect(depth(1)).toBe(60);
 	});
 
-	it("keeps the extras as they are when the pen gets another animal", () => {
+	it("keeps an animal as it is when the pen gets another", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const store = renderHerd(1);
-		const chick = document.querySelector("img[src*='chick-idle']");
+		const sheet = document.querySelector("img[src*='chicken-idle']");
 
 		const farm = store.getState().predicted;
 		act(() => {
 			store.setState({ predicted: farm && { ...farm, pens: [{ ...hungryPen }] } });
 		});
 		expect(screen.getAllByRole("button", { name: /^Chicken \d: hungry/ })).toHaveLength(2);
-		expect(document.querySelector("img[src*='chick-idle']")).toBe(chick);
+		// The same node, so its walk doesn't start again.
+		expect(document.querySelector("img[src*='chicken-idle']")).toBe(sheet);
 	});
 
 	it("draws its sprite once a sheet fails", () => {

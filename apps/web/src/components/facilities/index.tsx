@@ -177,7 +177,7 @@ function useLongPress() {
 		},
 		handlers: {
 			onPointerDownCapture: (event: PointerEvent) => {
-				// The panel's scrim is a child here for React alone: a touch held on it is none on the building.
+				// A phone's sheet is a child here for React alone: a touch on its scrim is none on the building.
 				const isInside = event.currentTarget.contains(event.target as Node);
 				if (event.pointerType !== "touch" || !isInside) return;
 

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MapAnimal, ThoughtBubble } from "../index";
 
 describe("MapAnimal", () => {
-	it("is a button named by its label, pale with its thought while hungry", async () => {
+	it("is a button named by its label, with its thought and its full colours while hungry", async () => {
 		const user = userEvent.setup();
 		const onPress = vi.fn();
 		render(
@@ -20,7 +20,8 @@ describe("MapAnimal", () => {
 
 		const animal = screen.getByRole("button", { name: "Chicken 1: hungry" });
 		expect(animal.getAttribute("data-hungry")).toBe("true");
-		expect(animal.querySelector(".saturate-45")?.textContent).toBe("🐔");
+		// Paler, it looked like art that didn't fit the map.
+		expect(animal.querySelector("[class*=saturate], [class*=brightness]")).toBeNull();
 		expect(animal.textContent).toBe("🐔🌾");
 		await user.click(animal);
 		expect(onPress).toHaveBeenCalledTimes(1);
@@ -34,8 +35,8 @@ describe("MapAnimal", () => {
 	it("squashes only once a feed lands, and keeps its focus as it does", () => {
 		const { rerender } = render(<MapAnimal label="Chicken" picture="🐔" isHungry={false} />);
 		const animal = screen.getByRole("button", { name: "Chicken" });
+		expect(animal.getAttribute("data-hungry")).toBe("false");
 		expect(animal.querySelector("[class*=animal-squash]")).toBeNull();
-		expect(animal.querySelector(".saturate-45")).toBeNull();
 		animal.focus();
 
 		rerender(<MapAnimal label="Chicken" picture="🐔" isHungry={false} motionKey={1} />);

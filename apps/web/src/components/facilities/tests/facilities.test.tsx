@@ -9,6 +9,7 @@ import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
 import { getLotTile } from "../../map/tests/press";
+import { getScrim, stubSheetWidth } from "../../ui/tests/sheet";
 
 const start = 1_000_000;
 
@@ -62,6 +63,10 @@ async function hoverBakeryAndLeave() {
 	});
 	return { user, tile, card };
 }
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
 describe("FacilityPopover", () => {
 	it("grows the hover card with the head and the queue, whose + opens the dialog (#1144)", async () => {
@@ -168,11 +173,11 @@ describe("FacilityPopover", () => {
 		await user.pointer({ keys: "[/TouchA]", target: tile });
 	});
 
-	it("shows no head for a touch held on its panel's scrim, as the press closes the panel (#1359)", async () => {
+	it("shows no head for a touch held on its sheet's scrim, as the press closes the sheet (#1359)", async () => {
+		stubSheetWidth();
 		const user = await renderFarm({});
 		await openDialog(user, "Bakery");
-		const scrim = document.querySelector("[data-drag-through]");
-		if (scrim === null) throw new Error("The panel has no scrim.");
+		const scrim = getScrim();
 
 		await user.pointer({ keys: "[TouchA>]", target: scrim });
 		// Past the 500 ms hold, on the real timer the hold uses.
@@ -439,18 +444,25 @@ describe("FacilityPopover", () => {
 });
 
 describe("FacilityPopover, its panel's place (#1359)", () => {
-	it("stands the panel by its building on a desktop, and keeps the sheet on a phone", async () => {
+	it("stands the panel by its building on a desktop, with nothing over the map", async () => {
 		const user = await renderFarm({});
 		const panel = (await openDialog(user, "Bakery")).parentElement;
 
 		// jsdom lays nothing out, so the place is the screen's least: what matters is that it has one.
 		expect(panel?.style.getPropertyValue("--beside-left")).toBe("16px");
 		expect(panel?.style.getPropertyValue("--beside-top")).toBe("76px");
-		// Only from `sm` up: below it the sheet's own classes hold.
-		expect(panel?.className).toContain("sm:left-(--beside-left)");
-		expect(panel?.className).toContain("sm:top-(--beside-top)");
-		expect(panel?.className).not.toMatch(/(^| )(left|top|absolute)/);
-		expect(panel?.className).toContain("max-sm:rounded-t-xl");
+		expect(panel?.parentElement).toBe(document.body);
+		expect(panel?.className).toContain(" left-(--beside-left)");
+		expect(panel?.className).toContain("top-[var(--beside-top,4.75rem)]");
+	});
+
+	it("keeps the sheet on a phone, on its scrim", async () => {
+		stubSheetWidth();
+		const panel = (await openDialog(await renderFarm({}), "Bakery")).parentElement;
+
+		expect(panel?.className).toContain("rounded-t-xl");
+		expect(panel?.className).not.toContain("beside");
+		expect(getScrim().className).toContain("bg-ink/15");
 	});
 
 	it("rises a press's words over the building on a desktop, clear of the panel beside it", async () => {

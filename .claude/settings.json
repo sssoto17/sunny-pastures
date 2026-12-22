@@ -165,6 +165,7 @@
 			"Bash(*/scripts/approve-stack.sh*)",
 			"Bash(bash *approve-stack.sh*)",
 			"Bash(env *approve-stack.sh*)",
+			"Bash(pnpm *stack:approve*)",
 			"mcp__github__resolve_review_thread",
 			"mcp__plugin_github_github__resolve_review_thread",
 			"Bash(gh pr review)",

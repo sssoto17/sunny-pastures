@@ -117,7 +117,7 @@ test.describe("a drag beside an open panel (#1359)", () => {
 		const lotBefore = await findCorner(tile);
 		const panelBefore = await findCorner(panel);
 
-		// The screen's left edge, below the HUD: the scrim, beside the panel and above the sheet.
+		// The screen's left edge, below the HUD: the grass beside the panel, the scrim over the sheet.
 		const spot = { x: 20, y: 200 };
 		await drag(page, spot, isTouch);
 		await page.waitForTimeout(300);
@@ -133,6 +133,16 @@ test.describe("a drag beside an open panel (#1359)", () => {
 		expect(lotAfter.x - lotBefore.x).toBeGreaterThan(20);
 		expect(panelAfter.x - panelBefore.x).toBeCloseTo(lotAfter.x - lotBefore.x, 0);
 
+		// The map around the panel is in use as before: one click opens the barn, and the panel goes.
+		const barn = await findBarn(page);
+		await page.mouse.click(barn.x, barn.y);
+		await expect(page.getByRole("dialog", { name: "Storage" })).toBeVisible();
+		await expect(panel).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+
+		await page.getByRole("button", { name: /^Chicken pen/ }).press("Enter");
+		await expect(panel).toBeVisible();
 		await page.mouse.click(spot.x, spot.y);
 		await expect(panel).toHaveCount(0);
 	});

@@ -9,7 +9,7 @@ export interface MapAnimalProps {
 	readonly label: string;
 	/** Its sprite, filling the button. */
 	readonly picture: ReactNode;
-	/** Pale (45% saturation), with its thought over its head. */
+	/** With its thought over its head, the one sign of its hunger: its picture keeps its colours. */
 	readonly isHungry: boolean;
 	/** A ThoughtBubble over its head while it is hungry. */
 	readonly thought?: ReactNode;
@@ -20,9 +20,9 @@ export interface MapAnimalProps {
 
 /**
  * An animal standing in its pen on the map (#1263, decided in #1056): its picture, a SheetSprite
- * on its ground shadow (#1320), pale while hungry, with its thought over its head. As its feed
- * lands it squashes and stretches about its feet (320 ms), the map's motion, so for every player (DESIGN.md, The Still
- * Stall Rule). Its owner places and sizes it; its hit area is at least 44 px on screen at every
+ * on its ground shadow (#1320), with its thought over its head while hungry. As its feed lands it
+ * squashes and stretches about its feet (320 ms), the map's motion, so for every player (DESIGN.md,
+ * The Still Stall Rule). Its owner places and sizes it; its hit area is at least 44 px on screen at every
  * zoom, and a tap on its thought presses it too. Pattern: a presentational atom
  * over React Aria's Button; the motion plays on an inner box, so a replay never remounts the
  * focused button.
@@ -66,7 +66,7 @@ const mapAnimal = tv({
 	},
 	variants: {
 		isHungry: {
-			true: { root: "cursor-grab", picture: "saturate-45 brightness-103" },
+			true: { root: "cursor-grab" },
 			false: {},
 		},
 		// Not on its first draw: only a feed that lands squashes it.
