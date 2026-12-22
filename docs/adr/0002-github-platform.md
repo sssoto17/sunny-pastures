@@ -480,9 +480,10 @@ PR_ means either kind.
     the thread. #68's test (e) was rewritten to match. The bot also adds `review:admin` when it
     escalates, and the label held its approval until #566 ("The label stays"), so the approval shows
     only once the label is gone. Code-owner review is separate and stays on (Q15). On a factory PR
-    the bot also requests the admin's review, so `review-requested:@me` is the admin's queue. The
-    admin's own open PRs show under `author:@me`. **#495 (22 Nov 2026), once #565 and #566 land:**
-    the thread stops being the gate. It stays as the bot's explanation, the bot approves a clean
+    the bot also requests the admin's review, so `review-requested:@me` is the admin's queue (until
+    22 Dec 2026: the queue is `label:review:admin`; "Solo-admin approvals", decision 2). The admin's
+    own open PRs show under `author:@me`. **#495 (22 Nov 2026), once #565 and #566 land:** the
+    thread stops being the gate. It stays as the bot's explanation, the bot approves a clean
     escalated PR whoever opened it, and the label, removed by the admin on the head, is the gate
     ("Solo-admin approvals", below). **Amended 26 Nov 2026 (admin; built in #566): the label
     replaces the thread.** When a row applies and `review:admin` isn't on the PR, `post-review.sh`
@@ -688,8 +689,8 @@ which secret", below).
   it approves unless a Required finding or an earlier finding of its own is open; neither
   `review:admin` nor an escalation withholds it, whoever opened the PR, and it no longer reopens
   escalation threads or reads them. It adds the label, before any review, and one plain
-  `escalated: <rows>` comment, no thread (amended 26 Nov 2026), and still requests the admin's
-  review on factory PRs it escalates ("Solo-admin approvals", below).
+  `escalated: <rows>` comment, no thread (amended 26 Nov 2026), and requests no review of the admin
+  (amended 22 Dec 2026; "Solo-admin approvals", decision 2, below).
 - **Rows from paths (12 Nov, #240's review).** The script also works out the rows that depend only
   on paths, and merges them with the verdict's, so a prompt-injected verdict can't drop them:
   Code-owned path (`.github/CODEOWNERS`, gitignore rules, a rename's old path too) and Content
@@ -871,6 +872,11 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    What it costs: a bug in the guard would let a code-owned PR through. The guard runs `main`'s
    script, CODEOWNERS and (decision 7) workflow, and all three are code-owned. CODEOWNERS still
    requests the admin's review. Rejected: keeping it on, which makes #494's bypass merges permanent.
+   **Amended 22 Dec 2026 (admin):** the bot withdraws that request when it approves, and no longer
+   makes one of its own on a PR it escalates. A pending request read as a second step, though the
+   ruleset asks for one approval, the bot's. The admin's queue is `label:review:admin`. Rejected:
+   moving CODEOWNERS where GitHub doesn't read it, since `release` still requires a code owner's
+   review.
 3. **The admin's sign-off is removing `review:admin`**, read from the PR's events. Removing a label
    fires `pull_request_target` `unlabeled`, so the guard runs on the admin's act, and the timeline
    shows it unambiguously. The run that removal fires checks that the event's head is still the PR's

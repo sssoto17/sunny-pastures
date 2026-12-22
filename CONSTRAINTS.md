@@ -566,8 +566,8 @@ merged PRs needed the admin:
   ruleset requires `guard / floor`, and the Exceptions row it needs is code-owned.
 - **Kept as they are:** Code-owned path, Feature slice, Interface change (every 12 Nov hit was a
   persisted-format change), Security-sensitive code, the three process rows and the split size.
-- **Same rows for every author:** a factory PR meets the same rows. The only difference stays #37's:
-  on a factory PR, the bot also requests the admin's review when it escalates.
+- **Same rows for every author:** a factory PR meets the same rows. #37's one difference, a review
+  request to the admin on an escalated factory PR, went on 22 Dec 2026: the label is the queue.
 - **The signal:** as #37 planned, the review workflow adds `review:admin` and posts the escalation
   thread. (**Amended 26 Nov 2026, #566:** the label stays for good as the admin's gate, as ADR-0002
   records #495's decision ("Solo-admin approvals"), and the bot posts a plain `escalated: <rows>`

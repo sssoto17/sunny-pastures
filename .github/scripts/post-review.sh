@@ -32,7 +32,7 @@
 # token, and the full run checks them again.
 #
 # Env: GH_TOKEN (the App's token), GITHUB_REPOSITORY, PR, HEAD (the reviewed head SHA), BOT (the
-# App's slug), ADMIN, FACTORY_APP (the factory App's slug), CTX (holds files.json), VERDICT,
+# App's slug), ADMIN, CTX (holds files.json), VERDICT,
 # THREADS_QUERY, RUNNER_TEMP, DEFAULT_BRANCH, BASE and BASE_SHA (the base gather judged), RESTORED
 # (the commit origin/<base> pointed at after claude-code-action's fetch, or "none"); CODEOWNERS
 # (default .github/CODEOWNERS, main's copy); GUARD_STATUS (`guard / code-owned` on HEAD, optional).
@@ -139,8 +139,8 @@ fi
 r="repos/$GITHUB_REPOSITORY" t="$RUNNER_TEMP/threads.json"
 # The live read, as review-gate.sh's (gather's). The stack isn't on it: GitHub stopped serving
 # `stack` on GET pulls/<n> (#1167), so part_above reads it from the stacks API, on an approval only.
-now=$(gh api "$r/pulls/$PR" --jq '[.head.sha, .user.login, .node_id, (.auto_merge != null), .base.ref] | @tsv')
-IFS=$'\t' read -r head_now author node auto_on base_ref <<<"$now"
+now=$(gh api "$r/pulls/$PR" --jq '[.head.sha, .node_id, (.auto_merge != null), .base.ref] | @tsv')
+IFS=$'\t' read -r head_now node auto_on base_ref <<<"$now"
 stack=unread
 # Retargeted to release after its review: still the admin's, whichever head (#987).
 [[ $base_ref != "$RELEASE_BRANCH" ]] || release_pr "$node" "$auto_on"
@@ -260,10 +260,6 @@ if [[ -n $rows && $labelled != true ]]; then
   gh api -X POST "$r/issues/$PR/comments" --silent -f body="$body" ||
     echo "::warning::review:admin added, but the escalation comment wasn't posted: $rows"
 fi
-# The admin's queue on a factory PR (#37): GitHub requests no review of a PR's own author.
-if [[ -n $rows && $author == "${FACTORY_APP}[bot]" ]]; then
-  gh api -X POST "$r/pulls/$PR/requested_reviewers" --silent -f "reviewers[]=$ADMIN"
-fi
 escalated=false
 [[ -z $rows && $labelled != true ]] || escalated=true
 # The release checklist (#987): one plain comment whose first line is `release-review: <rows>`,
@@ -335,9 +331,21 @@ body=$(jq -r .summary "$v")
 [[ -z $body_notes ]] || body+=$'\n\nOptional, PR body only (fix the body; no new review needed):\n'"$body_notes"
 ((still_open == 0)) || body+=$'\n\n'"$still_open earlier finding thread(s) still open."
 [[ -z $rows ]] || body+=$'\n\n'"Escalation rows (CONSTRAINTS.md): $rows. \`review:admin\` holds the PR."
+[[ $escalated != true || $event != APPROVE ]] ||
+  body+=$'\n\n'"For the admin: removing \`review:admin\` is the whole sign-off. No approval from you is needed."
 [[ -z $release_rows ]] || body+=$'\n\n'"Release checklist (CONSTRAINTS.md): $release_rows. Named in \`release-review:\` for the release; it holds nothing here."
 ((redacted == 0)) || body+=$'\n\n'"$redacted credential-shaped string(s) redacted from this review: each reads $MARK (#655)."
 gh api -X POST "$r/pulls/$PR/reviews" --silent -f commit_id="$HEAD" -f event="$event" -f body="$body"
+# The sign-off is removing review:admin, and this approval meets main's count, so nothing may still
+# ask the admin to approve: GitHub requests a code owner by itself, and a session may too. A failed
+# read or withdrawal only warns, since a request holds nothing.
+if [[ $event == APPROVE ]]; then
+  asked=$(gh api "$r/pulls/$PR/requested_reviewers" --jq "any(.users[]; .login == \"$ADMIN\")") || asked=unread
+  if [[ $asked == unread ]] || { [[ $asked == true ]] &&
+    ! gh api -X DELETE "$r/pulls/$PR/requested_reviewers" --silent -f "reviewers[]=$ADMIN"; }; then
+    echo "::warning::the review request to $ADMIN may still show: no approval of theirs is needed"
+  fi
+fi
 auto=off
 held=false # a part of a native stack below its top open part, on main or not (#695)
 if [[ $event == APPROVE && $base_ref != "$DEFAULT_BRANCH" ]]; then

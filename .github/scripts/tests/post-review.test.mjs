@@ -31,6 +31,8 @@ a="$*"; printf '%s\\n' "\${a//$'\\n'/\\\\n}" >>"$d/calls"
 case "$*" in
   "api repos/o/r/pulls/7 --jq"*) jq -n --arg h "\${FAKE_HEAD:-$FAKE_HEAD_DEFAULT}" --arg a "\${FAKE_AUTHOR:-sssoto17}" --arg on "\${FAKE_AUTO:-false}" --arg b "\${FAKE_BASE:-main}" --slurpfile x "$d/pull.json" '{head: {sha: $h}, user: {login: $a}, node_id: "PR_node", auto_merge: (if $on == "true" then {merge_method: "squash"} else null end), base: {ref: $b}} + $x[0]' | jq -r "$4" ;;
   "api repos/o/r/stacks?per_page=100&page=1") [ -z "$FAIL_STACK" ] && cat "$d/stacks.json" ;;
+  "api repos/o/r/pulls/7/requested_reviewers --jq"*) [ -z "$FAIL_REQUESTED" ] && jq -n --arg u "$REQUESTED" '{users: [{login: $u}]}' | jq -r "$4" ;;
+  "api -X DELETE repos/o/r/pulls/7/requested_reviewers"*) [ -z "$FAIL_WITHDRAW" ] ;;
   "api -X POST repos/o/r/issues/7/labels"*) [ -z "$FAIL_LABEL" ] ;;
   "api -X POST repos/o/r/issues/7/comments"*) [ -z "$FAIL_COMMENT" ] ;;
   *"enablePullRequestAutoMerge"*) [ -z "$FAIL_AUTO" ] ;;
@@ -226,9 +228,25 @@ describe("post-review.sh", () => {
 			expect(r.calls).toMatch(
 				/event=APPROVE -f body=merge\\n\\nEscalation rows \(CONSTRAINTS.md\): Not converging\./,
 			);
-			// The admin's queue on a factory PR (#37) stays; no request on anyone else's PR.
-			expect(r.calls).toContain("reviewers[]=o");
-			expect(run(verdict(escRows)).calls).not.toContain("requested_reviewers");
+			// It says what the admin does, and never asks for their review.
+			expect(r.calls).toContain("removing `review:admin` is the whole sign-off");
+			expect(r.calls).not.toContain("POST repos/o/r/pulls/7/requested_reviewers");
+		});
+
+		// GitHub requests a code owner's review by itself, which reads as a second step to sign off.
+		it("withdraws a review request to the admin once it approves, and nobody else's", () => {
+			const withdrawn = "DELETE repos/o/r/pulls/7/requested_reviewers --silent -f reviewers[]=o";
+			const asked = (v, env) => run(v, { labels: ["true"], env: { REQUESTED: "o", ...env } });
+			expect(asked(verdict()).calls).toContain(withdrawn);
+			expect(asked(verdict(), { REQUESTED: "someone" }).calls).not.toContain("DELETE");
+			const findings = [{ path: "a.ts", line: 3, body: "bug" }];
+			expect(asked(verdict({ findings })).calls).not.toContain("requested_reviewers");
+			for (const env of [{ FAIL_WITHDRAW: "1" }, { FAIL_REQUESTED: "1" }]) {
+				const r = asked(verdict(), env);
+				expect(r.code).toBe(0);
+				expect(r.out).toContain("::warning::the review request to o may still show");
+				expect(r.out).toContain("auto_merge=on");
+			}
 		});
 
 		it("never requests changes, nor withholds, for a missed row alone", () => {
@@ -351,7 +369,7 @@ describe("post-review.sh", () => {
 			expect(r.calls.match(/issues\/7\/comments --silent/g)).toHaveLength(1);
 			expect(r.calls).not.toContain("labels[]=review:admin");
 			expect(r.calls).not.toContain("escalated:");
-			expect(r.calls).not.toContain("requested_reviewers");
+			expect(r.calls).not.toContain("requested_reviewers --silent");
 			expect(r.calls).toMatch(
 				/release-review: [\s\S]*-f event=APPROVE[\s\S]*enablePullRequestAutoMerge/,
 			);
