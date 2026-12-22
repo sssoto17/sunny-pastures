@@ -6,6 +6,8 @@ import {
 	type StoreId,
 } from "@sunny-pastures/sim";
 
+import type { HintStep } from "@/client/store";
+
 // The one owner of player-facing phrasing (#1002, Q4; ADR-0005): names of goods, crops, lots,
 // facilities, pens, animals and add-ons, their plurals, list joining and time left. Content holds
 // ids only, so the names are copy and live here, not in the rules package (GLOSSARY.md, "Goods",
@@ -480,6 +482,25 @@ export function phraseAnimalFed(pen: string, slot: number): string {
 	return `${capitalise(nameAnimal(pen, 1))} ${String(slot + 1)} is fed.`;
 }
 
+/** What the onboarding tag points at: a step, or the open crop bubbles while one plants (#1439). */
+export type HintPlace = HintStep | "bubbles";
+
+/**
+ * The onboarding tag's words (#1294's Resolution). `msLeft` is how long the crop it hangs under has
+ * left, which only `wait` shows: "Ready in 1 min 53 s".
+ */
+export function phraseHint(place: HintPlace, msLeft = 0): string {
+	return place === "wait" ? `Ready in ${formatTimeLeft(msLeft)}` : hintTags[place];
+}
+
+/** The small line under the tag's countdown (#1294's Resolution). */
+export const hintWaitNote = "It grows while you're away too";
+
+/** What a screen reader hears once as a hint starts, with no countdown (#1294's Resolution). */
+export function phraseHintStatus(place: HintPlace): string {
+	return hintStatuses[place];
+}
+
 /** Words joined as a sentence lists them: "a, b and c" (British English, no serial comma). */
 export function joinWords(words: readonly string[]): string {
 	return listFormat.format(words);
@@ -601,6 +622,25 @@ function rankGood(id: string): number {
 	const index = goodOrder.indexOf(id);
 	return index === -1 ? goodOrder.length : index;
 }
+
+const hintTags = {
+	plant: "Tap a plot to plant wheat",
+	bubbles: "Tap the wheat to plant it, or drag it across the field",
+	more: "Plant the other plots too",
+	harvest: "Ripe! Tap it, or swipe across the field",
+	deliver: "You can deliver an order",
+	buy: "Buy your first building",
+} as const satisfies Record<Exclude<HintPlace, "wait">, string>;
+
+const hintStatuses = {
+	plant: "Plant some wheat. Tap an empty plot.",
+	bubbles: "Plant some wheat. Tap the wheat, or drag it across the plots.",
+	more: "Plant the other plots. Orders ask for several wheat.",
+	wait: "Your wheat is growing. It grows while you're away too.",
+	harvest: "Harvest your wheat. Tap a ripe plot, or swipe across them.",
+	deliver: "Deliver an order. Open Orders and pick a ready one.",
+	buy: "Buy your first building.",
+} as const satisfies Record<HintPlace, string>;
 
 const millLabels = {
 	idle: "Feed mill",
