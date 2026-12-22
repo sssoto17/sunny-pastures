@@ -2,6 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactElement, type RefObject } from "react";
+import { shallow } from "zustand/shallow";
 
 import {
 	currentContent,
@@ -52,7 +53,8 @@ export function LotSale({
 	onOpenChange,
 	isByKey,
 }: LotSaleProps) {
-	const offer = findOffer(lot);
+	// Kept while the lot stays the same, so the offer's buy check keeps its last answer.
+	const offer = useMemo(() => findOffer(lot), [lot]);
 	if (offer === null) return trigger;
 
 	return (
@@ -107,16 +109,19 @@ export function findOffer(lot: Lot): Offer | null {
 /**
  * Why the sim refuses the buy `action` on a farm, or null when it accepts it (#1346): the one check
  * a lot's locked look and its Buy both read, a dry run of the very action a press sends (MUST-12).
- * It keeps its last answer, so a clock tick that leaves the farm as it was runs the sim no more.
+ * It keeps its last answer while every slice but the farm's `time` stays the same, as the store
+ * keeps them across a clock tick that changes nothing (`shareEqual`). It names no slice, since what
+ * the buy reads is the sim's to know.
  */
 export function createBuyCheck(action: Action): (farm: FarmState) => Refusal | null {
 	let last: FarmState | null = null;
 	let refusal: Refusal | null = null;
 	return (farm) => {
-		if (farm !== last) {
+		const slices = { ...farm, time: 0 };
+		if (last === null || !shallow(slices, last)) {
 			const tried = checkAction(farm, action);
 			refusal = tried.ok ? null : tried.refusal;
-			last = farm;
+			last = slices;
 		}
 		return refusal;
 	};

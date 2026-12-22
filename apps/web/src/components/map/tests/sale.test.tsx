@@ -72,6 +72,20 @@ describe("createBuyCheck", () => {
 		expect(findRefusal({ ...newFarm(price - 1), xp: 10 })).toEqual({ kind: "coins", short: 1 });
 		expect(findRefusal({ ...newFarm(price), xp: 10 })).toBeNull();
 	});
+
+	it("asks the sim again when a slice of the farm changes, never for its time alone (#1346)", () => {
+		const attempt = vi.spyOn(sim, "attempt");
+		const findOnce = createBuyCheck({ type: "buyPen", pen: 0 });
+		const farm = newFarm(0);
+
+		findOnce(farm);
+		expect(findOnce({ ...farm, time: farm.time + 1000 })).toEqual({ kind: "locked", level: 2 });
+		expect(attempt).toHaveBeenCalledTimes(1);
+
+		expect(findOnce({ ...farm, xp: 10 })).toEqual({ kind: "coins", short: price });
+		expect(attempt).toHaveBeenCalledTimes(2);
+		attempt.mockRestore();
+	});
 });
 
 describe("FarmMap lots for sale", () => {
