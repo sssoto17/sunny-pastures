@@ -54,12 +54,13 @@ export function nameLot(kind: "plot" | "facility" | "pen", index: number): strin
 }
 
 /**
- * A lot for sale's accessible name (#1288): with its price while its Level is reached ("Feed mill,
- * for sale: 30 coins"), else with the Level that opens it ("Bakery, for sale, opens at Level 3").
+ * A lot for sale's accessible name (#1288). While its Level is reached it starts with "Buy", the
+ * word its tag shows, so voice control's "click Buy" finds it (WCAG 2.5.3, #1344): "Buy Feed mill,
+ * 30 coins". Else it holds the Level that opens it: "Bakery, for sale, opens at Level 3".
  */
 export function nameLotForSale(lot: string, price: number | null, opensAt: number | null): string {
 	if (price !== null) {
-		return `${lot}, for sale: ${formatCount(price)} ${price === 1 ? "coin" : "coins"}`;
+		return `Buy ${lot}, ${formatCount(price)} ${price === 1 ? "coin" : "coins"}`;
 	}
 	if (opensAt !== null) return `${lot}, for sale, opens at Level ${String(opensAt)}`;
 

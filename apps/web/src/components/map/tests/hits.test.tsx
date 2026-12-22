@@ -124,7 +124,7 @@ describe("FarmMap hit areas", () => {
 		const { map } = renderMap();
 		const bakery = lots.find((lot) => lot.label === "Bakery");
 		if (bakery?.footprint !== 2) throw new Error("The bakery's footprint is 2 (#950).");
-		const button = screen.getByRole("button", { name: /^Bakery/ });
+		const button = screen.getByRole("button", { name: /^Buy Bakery, / });
 		const zIndex = (name: RegExp) =>
 			Number(screen.getByRole("button", { name }).parentElement?.style.zIndex);
 
@@ -132,7 +132,7 @@ describe("FarmMap hit areas", () => {
 		for (const tile of [bakery, { col: col + 1, row }, { col, row: row + 1 }]) {
 			expect(hitTest(map, findTileCentre(tile)).closest("button")).toBe(button);
 		}
-		expect(zIndex(/^Bakery/)).toBe(col + 1 + (row + 1));
+		expect(zIndex(/^Buy Bakery, /)).toBe(col + 1 + (row + 1));
 		// Plot 4 stands in front of the barn's front tile, so it stacks over it (#1040).
 		expect(zIndex(/^Barn/)).toBeLessThan(zIndex(/^Plot 4/));
 		await userEvent.click(hitTest(map, findTileCentre({ col: col + 1, row: row + 1 })));

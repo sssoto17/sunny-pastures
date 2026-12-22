@@ -117,7 +117,7 @@ describe("FarmMap lots", () => {
 		expect(screen.getByRole("button", { name: "Plot 1: empty" })).toBeTruthy();
 		const { price } = currentContent.pens[0];
 		expect(
-			screen.getByRole("button", { name: `Chicken pen, for sale: ${String(price)} coins` }),
+			screen.getByRole("button", { name: `Buy Chicken pen, ${String(price)} coins` }),
 		).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Bakery, for sale, opens at Level 3" })).toBeTruthy();
 	});
@@ -138,7 +138,7 @@ describe("FarmMap lots", () => {
 	it("gives a lot whose Level is reached a firmer line over a wash, its ghost and its Buy tag (#1288)", () => {
 		renderMap({ ...farm, pens: [], facilities: [] }, 2);
 
-		const mill = screen.getByRole("button", { name: /^Feed mill, for sale/ });
+		const mill = screen.getByRole("button", { name: /^Buy Feed mill, / });
 		const outline = document.querySelector('[data-lot-outline="facility-0"] path');
 		expect(outline?.getAttribute("class")).toBe("fill-card/45 stroke-scene-soil-2");
 		expect([
@@ -475,7 +475,7 @@ describe("FarmMap camera", () => {
 		const pen = findLot("Chicken pen");
 		const { x, y, width, height } = findFootprintBox(pen);
 
-		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
+		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
 
 		const offset = readOffset(map);
 		const scale = readScale(map);

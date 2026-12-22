@@ -48,7 +48,7 @@ async function openOffer(
 	onBuy: (action: Action) => void = vi.fn(),
 ): Promise<HTMLElement> {
 	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} onBuy={onBuy} />);
-	await userEvent.click(getLotTile(new RegExp(`^${name}, for sale`)));
+	await userEvent.click(getLotTile(new RegExp(`^Buy ${name}, `)));
 	return screen.getByRole("dialog", { name });
 }
 
@@ -63,7 +63,7 @@ describe("FarmMap lots for sale", () => {
 		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
 
 		expect(screen.getByRole("button", { name: "Feed mill" })).toBeTruthy();
-		expect(screen.queryByRole("button", { name: /^Feed mill, for sale/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Buy Feed mill, / })).toBeNull();
 	});
 
 	it("opens no offer on a lot whose Level isn't reached, and says which Level opens it (#1288)", async () => {
@@ -80,7 +80,7 @@ describe("FarmMap lots for sale", () => {
 		const { price } = currentContent.pens[0];
 		render(<SaleMap start={{ ...newFarm(price - 1), xp: 10 }} level={2} onOpen={vi.fn()} />);
 
-		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
+		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
 
 		expect(screen.getByRole("button", { name: /^Buy/ }).hasAttribute("disabled")).toBe(true);
 		expect(screen.getByText("You need 1 more coin. Deliver orders to earn them.")).toBeTruthy();
@@ -90,7 +90,7 @@ describe("FarmMap lots for sale", () => {
 		const onOpen = vi.fn();
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={onOpen} />);
 
-		await userEvent.click(getLotTile(/^Chicken pen, for sale/));
+		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
 		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
 		await userEvent.click(getLotTile("Chicken pen"));
 
@@ -129,7 +129,7 @@ describe("FarmMap lots for sale", () => {
 
 	it("gives Buy the focus when a key opens the offer, and closes it on Escape (#1288)", async () => {
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
-		const lot = screen.getByRole("button", { name: /^Feed mill, for sale/ });
+		const lot = screen.getByRole("button", { name: /^Buy Feed mill, / });
 
 		act(() => {
 			lot.focus();
@@ -144,7 +144,7 @@ describe("FarmMap lots for sale", () => {
 	it("hands the focus to the bought lot after a Buy by keyboard (#1288)", async () => {
 		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
 		act(() => {
-			screen.getByRole("button", { name: /^Feed mill, for sale/ }).focus();
+			screen.getByRole("button", { name: /^Buy Feed mill, / }).focus();
 		});
 		await userEvent.keyboard("{Enter}");
 
@@ -178,7 +178,7 @@ describe("FarmMap lots for sale", () => {
 		const onOpen = vi.fn();
 		render(<SaleMap start={{ ...newFarm(500), xp: 60 }} level={4} onOpen={onOpen} />);
 
-		await userEvent.click(getLotTile(new RegExp(`^${name}, for sale`)));
+		await userEvent.click(getLotTile(new RegExp(`^Buy ${name}, `)));
 		expect(screen.getByRole("dialog", { name }).textContent).not.toContain("Level");
 		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
 		await userEvent.click(getLotTile(name));
