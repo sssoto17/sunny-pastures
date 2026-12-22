@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	capitalise,
 	formatTimeLeft,
+	hintWaitNote,
 	joinWords,
 	listGoods,
 	nameAddOn,
@@ -17,6 +18,8 @@ import {
 	phraseChainTitle,
 	phraseFeedCue,
 	phraseFeedHint,
+	phraseHint,
+	phraseHintStatus,
 	phraseLotMakes,
 	phraseLotOpens,
 	phraseMillCall,
@@ -285,5 +288,28 @@ describe("the pen's words (#1056)", () => {
 		expect(phraseMillCall({ kind: "ready", amount: 2, facility: "feedMill" })).toBe(
 			"2 ready at the feed mill",
 		);
+	});
+});
+
+describe("the onboarding hints' words (#1294)", () => {
+	it("says what to do next on the tag", () => {
+		expect(phraseHint("plant")).toBe("Tap a plot to plant wheat");
+		expect(phraseHint("bubbles")).toBe("Tap the wheat to plant it, or drag it across the field");
+		expect(phraseHint("more")).toBe("Plant the other plots too");
+		expect(phraseHint("harvest")).toBe("Ripe! Tap it, or swipe across the field");
+		expect(phraseHint("deliver")).toBe("You can deliver an order");
+		expect(phraseHint("buy")).toBe("Buy your first building");
+	});
+
+	it("counts down while every plot grows, with a note that it grows while away", () => {
+		expect(phraseHint("wait", 113_000)).toBe("Ready in 1 min 53 s");
+		expect(hintWaitNote).toBe("It grows while you're away too");
+	});
+
+	it("tells a screen reader each step in sentences, the wait without its countdown", () => {
+		expect(phraseHintStatus("harvest")).toBe(
+			"Harvest your wheat. Tap a ripe plot, or swipe across them.",
+		);
+		expect(phraseHintStatus("wait")).toBe("Your wheat is growing. It grows while you're away too.");
 	});
 });
