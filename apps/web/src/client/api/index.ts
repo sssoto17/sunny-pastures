@@ -53,6 +53,7 @@ export interface Api {
 const knownErrors = {
 	bad_request: true,
 	unauthorized: true,
+	forbidden: true,
 	too_large: true,
 	unsupported_media_type: true,
 	refused: true,

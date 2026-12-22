@@ -22,6 +22,7 @@ describe("buildErrorResponse", () => {
 
 	it.each([
 		["unauthorized", 401, "The request has no valid session. Sign in again."],
+		["forbidden", 403, "Only the admin can use this route."],
 		["rate_limited", 429, "Too many requests. Wait a moment, then try again."],
 		["busy", 503, "The farm is busy. Try again in a moment."],
 		["internal", 500, "Something went wrong on the server. Try again."],

@@ -532,8 +532,9 @@ The grill checked three more and kept them independent of the log:
    cites it.
 4. ~~**Baseline IDs**~~ Settled 7 Nov (#34): BASE-01–05 are Musts in `moscow.md`, keep their BASE
    IDs and are never cut. `CONSTRAINTS.md` holds their thresholds and checks.
-5. **The admin role** (MUST-16.5): how an account gets it. Anonymous sign-in gives every player a
-   user, so the admin needs a role that only the admin can set.
+5. ~~**The admin role**~~ (MUST-16.5) Settled 4 Dec 2026 (#339), built in #877: the account's
+   `app_metadata.role`, which only the admin can set, with `scripts/grant-admin.sh`
+   ([ADR-0007](../adr/0007-apps-web-and-game-api.md), section 4, "The admin role").
 6. ~~**Replaying old logs after a rules change**~~ Settled 11 Nov (#31): every log row and snapshot
    records its rules version, a replay never crosses a version, and a base snapshot holds the farm
    after its version upgrade ([ADR-0006](../adr/0006-rules-versions-and-replay.md), MUST-13.6,

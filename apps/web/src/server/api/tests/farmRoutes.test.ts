@@ -107,6 +107,7 @@ describe("GET /api/farm (getFarm)", () => {
 			player: { ok: true, playerId },
 			connect: () => ({
 				readPlayer: () => Promise.resolve({ ok: true, playerId }),
+				isAdmin: () => Promise.resolve(false),
 				store,
 				metrics,
 				profiles: createMemoryProfiles(),
@@ -358,6 +359,7 @@ describe("POST /api/farm/actions (postAction)", () => {
 interface SetUpOptions {
 	readonly player?: PlayerResult;
 	readonly readPlayer?: Connection["readPlayer"];
+	readonly isAdmin?: boolean;
 	/** The in-memory store's script: entry i makes the i-th commit that would write a conflict. */
 	readonly conflicts?: readonly boolean[];
 	readonly actionsPerSecond?: number;
@@ -388,13 +390,14 @@ function setUp(options: SetUpOptions = {}): {
 	});
 	for (const method of ["load", "processed", "commit"] as const) vi.spyOn(store, method);
 	const readPlayer = options.readPlayer ?? (() => Promise.resolve(player));
+	const isAdmin = () => Promise.resolve(options.isAdmin ?? false);
 	const logged: unknown[] = [];
 	const deferred: (() => Promise<void>)[] = [];
 	const metrics = options.metrics ?? null;
 	const profiles = createMemoryProfiles();
 	vi.spyOn(profiles, "writeName");
 	const routes = createFarmRoutes({
-		connect: options.connect ?? (() => ({ readPlayer, store, metrics, profiles })),
+		connect: options.connect ?? (() => ({ readPlayer, isAdmin, store, metrics, profiles })),
 		defer: (task) => {
 			deferred.push(task);
 		},
@@ -406,6 +409,42 @@ function setUp(options: SetUpOptions = {}): {
 	});
 	return { routes, store, playerId, logged, deferred, profiles };
 }
+
+describe("GET /api/audit (getAudit)", () => {
+	const buildAuditRequest = () => new Request("http://app.test/api/audit");
+
+	it("answers 403 to a signed-in player who isn't the admin (MUST-16.5)", async () => {
+		const { routes, store } = setUp();
+
+		const response = await routes.getAudit(buildAuditRequest());
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({
+			error: "forbidden",
+			message: "Only the admin can use this route.",
+		});
+		expectContractHeaders(response, ["total"]);
+		expectNoStoreCall(store);
+	});
+
+	it("lets the admin through, with no audit to answer yet (#878)", async () => {
+		const { routes } = setUp({ isAdmin: true });
+
+		const response = await routes.getAudit(buildAuditRequest());
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ audit: null });
+		expectContractHeaders(response, ["total"]);
+	});
+
+	it("writes no latency sample: MUST-19.1 measures the players' routes", async () => {
+		const { routes, deferred } = setUp({ metrics: createMemoryMetrics() });
+
+		await routes.getAudit(buildAuditRequest());
+
+		expect(deferred).toEqual([]);
+	});
+});
 
 describe("PUT /api/player (putPlayer)", () => {
 	it("sets the player's display name, trimmed, and answers it back (MUST-09.5)", async () => {

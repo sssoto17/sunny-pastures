@@ -11,6 +11,7 @@ import type { FarmState } from "@sunny-pastures/sim";
 export type ErrorCode =
 	| "bad_request"
 	| "unauthorized"
+	| "forbidden"
 	| "too_large"
 	| "unsupported_media_type"
 	| "refused"
