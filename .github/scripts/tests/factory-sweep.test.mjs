@@ -580,6 +580,7 @@ describe("decideSweep", () => {
 					from: ["working"],
 					to: "failed",
 					why: "stale: factory:working since 2026-11-28T09:00:00Z, over 3 h",
+					since: "2026-11-28T09:00:00Z",
 				},
 				{
 					issue: 74,
@@ -698,6 +699,7 @@ describe("sweep.yml's labels job (#619)", () => {
 		expect(labels).toContain("LABELS: ${{ needs.select.outputs.labels }}");
 		expect(labels).toContain("bash .github/scripts/factory-label.sh");
 		expect(labels).toContain(`FROM=$(jq -r '.from' <<<"$m")`);
+		expect(labels).toContain(`SINCE=$(jq -r '.since // ""' <<<"$m")`);
 		expect(job("select")).toContain("labels: ${{ steps.decide.outputs.labels }}");
 		const fire = job("fire");
 		expect(fire).toMatch(/^ {4}needs: \[select, labels\]\n/m);
@@ -778,6 +780,22 @@ describe("factory-sweep.mjs", () => {
 		expect(r.summary).toContain("- Open factory PRs: 4 of 4");
 		expect(r.summary).toContain("- Open lane PRs, not counted against the cap: 1");
 		expect(r.summary).toContain("Fired: none (open-PR cap reached: 4 open factory PRs, cap 4)");
+	});
+
+	it("hands on when the run that failed was claimed, so its stop reason can be quoted", () => {
+		const issues = [working(61, "2026-11-28T09:00:00Z")];
+		const done = [{ created_at: "2026-11-28T09:30:00Z" }];
+		const r = cli({ FACTORY_ENABLED: "true" }, { items: [], issues, done });
+		const labels = JSON.parse(/^labels=(.*)$/m.exec(r.out)[1]);
+		expect(labels).toEqual([
+			{
+				issue: 61,
+				from: "working",
+				to: "failed",
+				why: "the routine run ended (factory-done at 2026-11-28T09:30:00Z)",
+				since: "2026-11-28T09:00:00Z",
+			},
+		]);
 	});
 
 	it("writes a reconcile move to none as a null, and logs it", () => {

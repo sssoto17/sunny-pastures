@@ -201,6 +201,15 @@ the runtime and go ahead either way, as the build tickets under #58.
   PR's newest stop comment for the line (one more read per PR on every sweep, and an author check on
   a public repo's comments, for text the admin reaches from the PR anyway); a label per stop (a
   label carries no reason).
+- **An issue run's stop is said on the issue (#1383).** When the reconcile ends a run at
+  `factory:failed`, the App's comment quotes the run's stop reason, since the plan comment is only
+  edited, which notifies nobody. `factory-label.sh` reads the issue's comments as it writes that
+  one, and `factory-stop-reason.mjs` takes the `Report` block's stop line, or triage's question. It
+  reads only a trusted author's comment, written since the run's claim, and says so when it finds
+  none. Pattern: a tolerant reader over the comments the run already writes. Alternatives
+  considered: `finish.sh stop` posting a comment of its own (a second comment for each stop, beside
+  the App's); the gather reading the comments (a read on every sweep, for text only a failed move
+  needs).
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
 - The factory never edits its own command, rules, routes, hooks or personas during a run. A

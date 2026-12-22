@@ -125,8 +125,9 @@ attended split.
 
 The first call creates the issue's `**Factory plan**` comment; each later call edits the same
 comment by its id. Run it again whenever the todo moves (tick the item), and once more before the
-end with a `Report` block: mode, steps, rounds, denials with their reasons, the stop reason
-(ADR-0012, section 5). The plan lives only there, never in git.
+end with a `Report` block: mode, steps, rounds, denials with their reasons, and the stop
+reason on a line of its own, `- Stop reason: <reason>` or `none`, which the issue's `factory:failed`
+comment quotes (ADR-0012, section 5). The plan lives only there, never in git.
 
 ### 4. The cycle
 

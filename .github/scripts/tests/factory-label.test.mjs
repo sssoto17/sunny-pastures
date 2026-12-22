@@ -13,7 +13,7 @@ afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 // A fake gh on PATH that logs each call (method, path and token) and answers as gh would after its
 // --jq: the issue carries the factory:* states in HAVE ("ready", "ready failed", or "" for none),
 // in that order, beside another label, and its --jq runs on them. A comment's body file is copied
-// to `comment`.
+// to `comment`. The issue's comments are COMMENTS, JSON; unset, that read fails.
 function run(script, env) {
 	dir = mkdtempSync(join(tmpdir(), "factory-label-"));
 	mkdirSync(join(dir, "bin"));
@@ -26,6 +26,8 @@ echo "$m $path token=$GH_TOKEN" >>"${dir}/calls"
 case "$m $path" in
   "GET repos/o/r/issues/42")
     jq -r "$q" <<<"$(jq -n --arg h "$HAVE" '{labels: ([$h | splits(" ") | select(. != "") | {name: "factory:\\(.)"}] + [{name: "area:tools"}])}')" ;;
+  "GET repos/o/r/issues/42/comments?per_page=100")
+    [[ -n \${COMMENTS-} ]] || exit 1; jq -c "$q" <<<"$COMMENTS" ;;
 esac
 `,
 	);
@@ -81,13 +83,48 @@ describe("factory-label.sh", () => {
 		expect(r.comment).toBeNull(); // it was failed already
 	});
 
-	it("moves to factory:failed with one comment: the reason, the detail and how to retry", () => {
-		const r = label({ HAVE: "working", TO: "failed", WHY: "run vanished", DETAIL: "" });
+	it("moves to factory:failed with one comment: the reason and how to retry", () => {
+		const r = label({ HAVE: "working", TO: "failed", WHY: "run vanished" });
 		expect(r.calls.at(-1)).toBe("POST repos/o/r/issues/42/comments token=app-token");
 		expect(r.comment).toMatch(/^`factory:failed`: run vanished\n\n/);
 		expect(r.comment).toContain(
 			"To retry, add `factory:ready`: the next sweep removes `factory:failed`.",
 		);
+	});
+
+	it("quotes the stop reason of the run claimed at SINCE, before how to retry", () => {
+		const COMMENTS = JSON.stringify([
+			{
+				body: "**Factory plan**\n\n## Report\n- **Stop:** over the split size: 575 lines",
+				author_association: "OWNER",
+				updated_at: "2026-12-05T22:57:12Z",
+				html_url: "https://github.com/o/r/issues/42#issuecomment-1",
+			},
+		]);
+		const SINCE = "2026-12-05T22:25:00Z";
+		const r = label({ HAVE: "working", TO: "failed", WHY: "the run ended", SINCE, COMMENTS });
+		expect(r.code).toBe(0);
+		expect(r.comment).toBe(`\`factory:failed\`: the run ended
+
+Stop reason, from the run's [plan comment](https://github.com/o/r/issues/42#issuecomment-1):
+
+\`\`\`text
+over the split size: 575 lines
+\`\`\`
+
+To retry, add \`factory:ready\`: the next sweep removes \`factory:failed\`.
+`);
+	});
+
+	it("still moves the label and comments when the reason can't be read", () => {
+		const SINCE = "2026-12-05T22:25:00Z";
+		const r = label({ HAVE: "working", TO: "failed", WHY: "the run ended", SINCE });
+		expect(r.code).toBe(0);
+		expect(r.calls).toContain("POST repos/o/r/issues/42/labels token=app-token");
+		expect(r.comment).toContain(
+			"The run's stop reason couldn't be read from this issue's comments.",
+		);
+		expect(r.comment).toContain("To retry, add `factory:ready`");
 	});
 
 	it("strips every factory:* label for none, and does nothing when there is nothing to do", () => {

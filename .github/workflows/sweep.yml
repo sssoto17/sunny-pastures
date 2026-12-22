@@ -201,8 +201,9 @@ jobs:
           mapfile -t moves < <(jq -c '.[]' <<<"$LABELS")
           for m in "${moves[@]}"; do
             # FROM: the labels select read, so a label the admin changed since is left alone.
+            # SINCE: the claim of a run that ended, whose stop reason the failed comment quotes.
             ISSUE=$(jq -r '.issue' <<<"$m") TO=$(jq -r '.to // "none"' <<<"$m") WHY=$(jq -r '.why' <<<"$m") \
-              FROM=$(jq -r '.from' <<<"$m") bash .github/scripts/factory-label.sh
+              FROM=$(jq -r '.from' <<<"$m") SINCE=$(jq -r '.since // ""' <<<"$m") bash .github/scripts/factory-label.sh
           done
 
   fire:

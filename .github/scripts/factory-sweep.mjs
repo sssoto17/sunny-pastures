@@ -72,7 +72,8 @@
 // commits/<n>.json for each PR sunny-factory[bot] opened (#781), GITHUB_OUTPUT (gets `issue=<n>`,
 // `pr=<n>` and `head=<sha>`, each empty unless it is the one fired, `mode=` issue, revise or
 // conflict (empty with neither), and `labels=<JSON>`, the label moves as `[{issue, to, why}]`, `to`
-// null for none), GITHUB_STEP_SUMMARY (optional).
+// null for none, with `since`, the run's claim, on a move that ends a run at factory:failed: the
+// comments since then hold the stop reason factory-label.sh quotes), GITHUB_STEP_SUMMARY (optional).
 // Exit codes: 0 decided (fire or not), 2 could not run (a file missing or not an array): the
 // step fails rather than guess, and nothing is written to GITHUB_OUTPUT.
 // Tests: .github/scripts/tests/factory-sweep.test.mjs
@@ -108,9 +109,9 @@ const [READY, WORKING, REVIEW, FAILED] = STATES;
  * `dispatch` is an issue number or null; `fix` a PR run `{ pr, head, mode }` or null (at most one
  * of the two is set); `open` the factory's open PRs, counted against the cap; `lanes` the other
  * open PRs opened as sunny-factory[bot], not counted (#657); `moves` the label moves to write,
- * `{ issue, from, to, why }` with `to` a state or null (no factory:* label). `enabled` and
- * `maxOpenPrs` are the raw variables, `wake` readWake's answer, `now` the time in ms; the arrays
- * are the gathered files (only read once the switch is on).
+ * `{ issue, from, to, why }` with `to` a state or null (no factory:* label), plus `since` when it
+ * ends a run at factory:failed. `enabled` and `maxOpenPrs` are the raw variables, `wake` readWake's
+ * answer, `now` the time in ms; the arrays are the gathered files (only read once the switch is on).
  */
 export const decideSweep = ({ enabled, maxOpenPrs, now = Date.now(), ...data }) => {
 	const none = {
@@ -226,10 +227,11 @@ export function reconcile({ issues, pulls, closed, done = [] }, { now = Date.now
 		if (from.length === 0) continue;
 		const kept = keptState(from);
 		const several = from.length > 1 ? [severalWhy(kept)] : [];
-		const { to, why } = settle(issue, kept, observed);
+		const { to, why, since } = settle(issue, kept, observed);
 		states.set(issue.number, { from, to });
 		if (from.length !== 1 || from[0] !== to) {
-			moves.push({ issue: issue.number, from, to, why: [...several, ...why].join("; ") });
+			const move = { issue: issue.number, from, to, why: [...several, ...why].join("; ") };
+			moves.push(since ? { ...move, since } : move);
 		}
 	}
 	return { moves, states };
@@ -252,7 +254,8 @@ function severalWhy(kept) {
 	return `several factory:* labels: kept ${label(kept)}`;
 }
 
-// Where one issue's kept factory:* state should be, and why it moves: `{ to, why: [] }`.
+// Where one issue's kept factory:* state should be, and why it moves: `{ to, why: [] }`, with
+// `since`, the claim's time, when a run ended without a PR.
 function settle(issue, kept, observed) {
 	const { pulls, closed } = observed;
 	const n = issue.number;
@@ -261,7 +264,7 @@ function settle(issue, kept, observed) {
 	if (ended) {
 		const pr = openPull(pulls, n);
 		if (pr) return { to: REVIEW, why: [`${ended}; PR #${pr.number} is open`] };
-		return { to: FAILED, why: [ended] };
+		return { to: FAILED, why: [ended], since: issue.working_since };
 	}
 	if (kept !== REVIEW || openPull(pulls, n)) return { to: kept, why: [] };
 	// Only a closed PR it can see moves it: one past the newest 100 closed isn't read, so a merged
@@ -527,7 +530,13 @@ const main = () => {
 // one line of JSON.
 function outputs({ dispatch, fix, moves }) {
 	const labels = JSON.stringify(
-		moves.map(({ issue, from, to, why }) => ({ issue, from: from.join(" "), to, why })),
+		moves.map(({ issue, from, to, why, since }) => ({
+			issue,
+			from: from.join(" "),
+			to,
+			why,
+			since,
+		})),
 	);
 	const mode = fix?.mode ?? (dispatch ? "issue" : "");
 	const pr = fix?.pr ?? "";
