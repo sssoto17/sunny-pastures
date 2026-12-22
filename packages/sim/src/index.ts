@@ -30,5 +30,6 @@ export type { Animal, OwnedPen, PenAction } from "./pens/index.js";
 export type { Plot, PlotAction } from "./plots/index.js";
 export { capacityOf, findNextStorageUpgrade } from "./storage/index.js";
 export type { StorageAction } from "./storage/index.js";
+export { mulberry32 } from "./random/index.js";
 export { levelOf } from "./progress/index.js";
 export type { Action, ApplyResult, Attempt, FarmState, Refusal } from "./state/index.js";

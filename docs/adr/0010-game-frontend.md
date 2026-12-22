@@ -332,6 +332,31 @@ arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 styl
   component build migrates its own feature. _Pattern:_ strangler. _Rejected:_ a big-bang refactor;
   the new structure for new code only.
 
+## 6c. The pen animals' walk: a route as data, played by CSS
+
+**Decision (#1321, 22 Dec 2026).** Each animal on a pen's stage has a **route**: a closed loop, a
+minute or more long, of rests and walks between points in its pen's walkable area. A pure, seeded
+function makes it (`map/route.ts`), and the `Walker` atom plays it as CSS keyframes: `translate` for
+the place, `z-index` for the feet's depth, and custom properties that tell the SheetSprite inside
+which sheet shows and which way it faces.
+
+- **Pattern:** precomputed (baked) animation: a pure generator makes the path as data, and a
+  declarative player, CSS, runs it. The browser owns the clock, so no tick reaches React or the
+  store, and the tests check every point of a route without a layout.
+- **One timeline.** Place, depth, sheet and facing play on one element, and the picture inherits the
+  last two. It can remount (the squash as feed lands does that) and still match the walk.
+- **Depth.** The herd draws at its lot's depth, so the walkable area stays in the band of
+  `col + row` between the props under the herd and those over it (#1320); `z-index` orders the
+  animals among themselves. An area is convex, so a straight walk never leaves it. A pen whose spots
+  no one convex area holds lists more, and an animal keeps to the first that holds its spot.
+- **Speed.** A walk is timed by its stride, the px walked while the walk sheet plays once, so the
+  feet keep to the ground when the sheets' one speed is tuned (#1364).
+- **Rejected:** a `requestAnimationFrame` loop that moves each animal every frame (needs an
+  exception to "CSS for motion", and runs script on every frame); a Web Animations API timeline (the
+  same keyframes behind an effect and a ref, for a seek or pause nothing needs); fixed hand-drawn
+  paths (each new spot, animal or pen needs drawing again, and nothing proves they stay clear of the
+  parts).
+
 ## 7. Assets: placeholders in git, sprites from a bucket
 
 **Decision (admin, 22 Nov).** The art packs may be used in a game but their files may not be shared,
