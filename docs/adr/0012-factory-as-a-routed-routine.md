@@ -218,22 +218,23 @@ the runtime and go ahead either way, as the build tickets under #58.
   paths, in the repo and in any worktree of it: `.claude/commands/factory.md`,
   `.claude/commands/factory/**`, `scripts/factory/**`, any `factory-route.mjs`, what the run's code
   loads from `.github/scripts/` (`diff.mjs`, the route CLI's import, and `factory-review.mjs`,
-  `review-merge.sh`'s parser; a test walks the import graph and fails on a module the list misses;
-  #771), the vendored `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`,
-  `.claude/agents/**`, `.claude/settings.json`, `.claude/settings.local.json`, the rules a run reads
-  (#829: `.github/factory-prompt.md`, which `/factory` reads as rules, and what `/factory` and it
-  name as rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; the skills
-  the run invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those they
-  name in turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`, and the checklists they
-  share in `.agents/references/`; a test walks the names and fails on a file or skill that is
-  neither protected nor listed as left writable), and a folder that holds any of them (`.github` and
+  `review-merge.sh`'s parser, and `stack-base-guard.mjs`, the stack reader of `finish.sh` and
+  `revise-findings.sh`; a test walks the import graph and fails on a module the list misses; #771),
+  the vendored `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`, `.claude/agents/**`,
+  `.claude/settings.json`, `.claude/settings.local.json`, the rules a run reads (#829:
+  `.github/factory-prompt.md`, which `/factory` reads as rules, and what `/factory` and it name as
+  rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; the skills the run
+  invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those they name in
+  turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`, and the checklists they share
+  in `.agents/references/`; a test walks the names and fails on a file or skill that is neither
+  protected nor listed as left writable), and a folder that holds any of them (`.github` and
   `.github/scripts` too, which hold `factory-route.mjs`; #748; `docs`, `docs/adr`, `.claude/skills`,
   `.agents` and `.agents/skills`; #829). Left writable: `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md`
   and `docs/agents/code-style.md`, the lane rules a run's issue may change (a retro's new standard),
   which code-owner review holds for the admin; the files a run's work changes (`package.json`,
-  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.fallowrc.jsonc`); `scripts/open-pr.sh`, code
-  `finish.sh` runs, not rules; and the skills no run names (Impeccable's scripts write next to it).
-  It refuses exactly (the hook's header is the full list):
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.fallowrc.jsonc`); `scripts/open-pr.sh` and
+  `scripts/stack.sh`, code `finish.sh` runs, not rules; and the skills no run names (Impeccable's
+  scripts write next to it). It refuses exactly (the hook's header is the full list):
   1. the file tools on a protected path, after symlinks and `..`;
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` (but not in `.github/scripts/factory-sweep.mjs`
@@ -417,6 +418,41 @@ Alternatives rejected:
 - **Q5, classifying in the gather (jq), page by page.** That is the copy that already drifted, and
   it judges each page alone; the gather becomes a plain reader of every page and the sweep
   classifies them in one list, so a lane commit on page 2 makes a PR `mixed`, not `own`.
+
+## 9. Stacks (#1113)
+
+A run over the split size used to stop and leave its branch for an attended split (#783). That
+happened on at least 14 issues by 22 Dec 2026, though most of those runs had already made one commit
+for each planned part. The run now opens the stack itself (admin, 22 Dec 2026):
+
+- **The same run cuts, checks and opens it.** The top part is the run's branch, `<N>-<slug>`, so the
+  `FACTORY ready` line, the Stop hook and the sweep's `<N>-` reading hold unchanged; the parts below
+  are `<N>-<slug>-p1`, `-p2` and so on. `finish.sh stack` refuses before anything is pushed unless
+  each part is built on the one below, is under the cap and has its own route's steps recorded at
+  its own tip (`factory-route.mjs missing`), and then `scripts/stack.sh open` does the rest.
+- **`finish.sh` holds the lower parts' steps, not the Stop hook.** CI runs typecheck, lint and test
+  on the top part only (ADR-0002, area 2, "Stacks"), so this is where a part that can't pass alone
+  is caught, and it has to be before the push. The hook still checks the whole diff at the top.
+- **A stack is one PR to the sweep:** once against the open-PR cap, by the issue number in its
+  branches, and one revise run for the findings of all its parts, counted as one round (D7). A run
+  that changes one part leaves the heads below it alone, so on a stack a verdict given after the
+  last claim starts a run even when the head is older; a lone PR keeps "never twice on one head".
+- **A revision goes into the part that breaks** and is carried up with a rebase, then
+  `finish.sh revise` pushes through `scripts/stack.sh update`. This is the one exception to "a PR
+  run never rewrites history": a stack stays linear, since GitHub's restack stops on a merge commit
+  (#315), and each push carries a lease on the head the run fetched.
+- **Still a stop:** a part over the cap or one that can't pass alone, with the reason on the issue
+  (section 5). A stack in conflict with `main` gets no run: the sweep's log names
+  `scripts/stack.sh refresh`. A stack with a part that a lane or the admin pushed to gets none
+  either.
+
+Pattern: the **facade** `finish.sh` already is, over `scripts/stack.sh`, with the checks as
+**preconditions** on the push. Alternatives considered: a `/factory stack <N>` mode fired by a later
+sweep (#1113's first idea; another claim, dispatch and fresh checkout for work the run has in front
+of it); reading each PR's stack from GitHub in the sweep's gather (another read a sweep, for what
+the branch names say); one revise run for each part (each moves the parts above, so their reviews
+start over, and four parts would spend the two rounds at once); one PR over the cap under
+`review:admin` (the review the cap exists to prevent); and stopping, as before.
 
 ## Consequences
 

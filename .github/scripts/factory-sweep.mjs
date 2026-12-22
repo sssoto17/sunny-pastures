@@ -28,10 +28,14 @@
 //    own claim is the record: a PR whose issue was last claimed (factory:working) after its head
 //    commit, or with no open labelled issue to claim, or no head date, is skipped, and the SWEEP
 //    line says why (for a claimed run, where its recorded stop is: the PR's comment, #820); the
-//    rounds limit is the routine's (D7);
+//    rounds limit is the routine's (D7). A stack (#1113; ADR-0012, section 9), an issue's several
+//    open PRs, gets one revise run for all its parts, on its lowest part sent back: a verdict given
+//    after the claim is one that run may not have read, so it counts as well as the head's push. A
+//    stack with a part that isn't all the factory's is skipped, and so is one only in conflict: no
+//    run rebases a stack onto main;
 // 5. backpressure on the review queue: as many open factory PRs (drafts included) as the cap, or
 //    more, fires no new issue. A PR that merges or closes lowers the count, and the next sweep
-//    goes on. A factory PR, the same marker as 4 widened to mixed commits (#657): opened by
+//    goes on. An issue's PRs count once, so a stack is one PR (#1113). A factory PR, the same marker as 4 widened to mixed commits (#657): opened by
 //    sunny-factory[bot] with any factory commit (`factory_authored`, set by markPulls), so a
 //    factory PR a lane or the admin pushed a fix to still counts, since a factory run made it.
 //    Lane PRs, opened as sunny-factory[bot] with none of its commits, aren't counted: the SWEEP
@@ -107,7 +111,7 @@ const [READY, WORKING, REVIEW, FAILED] = STATES;
  * The sweep's decision:
  * `{ dispatch, fix, reason, open, lanes, cap, eligible, skipped, fixSkipped, moves }`.
  * `dispatch` is an issue number or null; `fix` a PR run `{ pr, head, mode }` or null (at most one
- * of the two is set); `open` the factory's open PRs, counted against the cap; `lanes` the other
+ * of the two is set); `open` the factory's open PRs, counted against the cap, a stack once; `lanes` the other
  * open PRs opened as sunny-factory[bot], not counted (#657); `moves` the label moves to write,
  * `{ issue, from, to, why }` with `to` a state or null (no factory:* label), plus `since` when it
  * ends a run at factory:failed. `enabled` and `maxOpenPrs` are the raw variables, `wake` readWake's
@@ -193,11 +197,13 @@ export function markPulls(pulls, commits) {
 
 // The App's open PRs: the factory PRs (`open`, counted against the cap), any factory commit (the
 // Factory-Run trailer, or the retired workflow's bot user's; #710), a mixed one included (#657),
-// and the lanes' (`lanes`), none.
+// and the lanes' (`lanes`), none. An issue has one PR or one stack, so its parts count once, by
+// their branches' `<n>` (#1113).
 function countOpen(pulls) {
 	const app = pulls.filter((p) => p.user?.login === BOT);
-	const open = app.filter((p) => p.factory_authored === true).length;
-	return { open, lanes: app.length - open };
+	const made = app.filter((p) => p.factory_authored === true);
+	const open = new Set(made.map((p) => branchIssue(p.head?.ref) ?? `PR #${p.number}`)).size;
+	return { open, lanes: app.length - made.length };
 }
 
 // The moves with the dispatched issue set to factory:working, replacing any reconcile move of its.
@@ -309,32 +315,52 @@ function selectPrRun(data, states) {
 	const conflict = (p) => (p.mergeable === false ? 0 : 1);
 	own.sort((a, b) => conflict(a) - conflict(b) || a.number - b.number);
 	for (const pr of own) {
-		const mode = prMode(pr, data.reviews);
-		if (!mode) continue;
-		const run = routineRun(pr, mode, data.issues, states);
+		const asked = prMode(pr, data.reviews);
+		if (!asked) continue;
+		const why = stackHold(pr, asked.mode, stackOf(pr, data.pulls));
+		const run = why ? { why } : routineRun(pr, asked, data, states);
 		if (run.why) fixSkipped.push({ pr: pr.number, why: run.why });
 		else return { fix: run.fix, fixSkipped };
 	}
 	return { fix: null, fixSkipped };
 }
 
-// revise when the newest verdict on the head asks for fixes, conflict when GitHub reads the PR as
-// unmergeable, or null. The admin's verdict counts beside the reviewer's (#711: the admin's Request
+// The open PRs of a PR's issue, itself included: more than one is a stack (#1113).
+function stackOf(pr, pulls) {
+	const n = branchIssue(pr.head.ref);
+	return pulls.filter((p) => p.user?.login === BOT && n && branchIssue(p.head?.ref) === n);
+}
+
+// Why no run may take this part of a stack, or null (a lone PR is never held here).
+function stackHold(pr, mode, parts) {
+	if (parts.length < 2) return null;
+	const other = parts.find((p) => p.factory !== true);
+	if (other) return `its stack's part PR #${other.number} has commits that aren't the factory's`;
+	if (mode === "revise") return null;
+	return `its stack is in conflict, and no run rebases a stack: scripts/stack.sh refresh ${pr.number}`;
+}
+
+// The run a PR asks for, `{ mode, at }`, or null: revise when the newest verdict on the head asks
+// for fixes (`at`, when it was given), conflict when GitHub reads the PR as unmergeable. The admin's verdict counts beside the reviewer's (#711: the admin's Request
 // changes wakes the sweep through review-handoff.yml).
 function prMode(pr, reviews) {
 	const review = newestVerdict(
 		reviews.filter((r) => r.pr === pr.number),
 		HANDOFF_REVIEWERS,
 	);
-	if (review?.commit_id === pr.head.sha && wantsFixes(review)) return "revise";
-	return pr.mergeable === false ? "conflict" : null;
+	if (review?.commit_id === pr.head.sha && wantsFixes(review)) {
+		return { mode: "revise", at: review.submitted_at };
+	}
+	return pr.mergeable === false ? { mode: "conflict" } : null;
 }
 
 // A PR run under the routine, which leaves no GitHub run to count (#710): the sweep's own claim
 // (factory:working on the PR's issue) is the record, so a run it can't claim never fires, and a
 // claim made since the head was pushed means a run already had this head: never twice on one head.
 // The rounds limit is the routine's, counted in its plan comment (D7, #711).
-function routineRun(pr, mode, issues, states) {
+// A stack's run on one part leaves the parts below at their heads, so there a verdict given after
+// the claim is new too (#1113).
+function routineRun(pr, { mode, at }, { issues, pulls }, states) {
 	const head = pr.head.sha;
 	const n = branchIssue(pr.head.ref);
 	// factory:review only: a working one is held above, and the gather reads no claim time for
@@ -344,13 +370,15 @@ function routineRun(pr, mode, issues, states) {
 	}
 	const pushed = Date.parse(pr.head_date ?? "");
 	if (Number.isNaN(pushed)) return { why: "its head's date wasn't read" };
+	const stacked = stackOf(pr, pulls).length > 1;
+	const asked = stacked ? Math.max(pushed, Date.parse(at ?? "") || 0) : pushed;
 	const since = issues.find((i) => i.number === n && !i.pull_request)?.working_since;
 	// The sweep reads no comments, so the line names where a stopped run's reason is rather than
 	// quoting it: `finish.sh stop --pr` posts it on the PR (#820; ADR-0012, section 5).
-	if (since && Date.parse(since) >= pushed) {
+	if (since && Date.parse(since) >= asked) {
 		const stop = `its stop, if it recorded one, is PR #${pr.number}'s newest \`FACTORY stopped\` comment`;
 		return {
-			why: `a run was claimed on #${n} at ${since}, after its head ${short(head)}; ${stop}`,
+			why: `a run was claimed on #${n} at ${since}, after its head ${short(head)}${stacked ? " and its verdict" : ""}; ${stop}`,
 		};
 	}
 	return { fix: { pr: pr.number, head, mode } };

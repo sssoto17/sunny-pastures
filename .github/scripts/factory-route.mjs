@@ -39,7 +39,10 @@
 //   factory-route.mjs done <step>
 //     records <step> as done at HEAD, on a clean tree only, so it holds for what is committed.
 //     Any step name may be recorded: an added step is reported, never refused.
-// Exit codes: 0 done, 2 refused (bad arguments, not a git work tree, a dirty tree on `done`).
+//   factory-route.mjs missing <branch> <base>
+//     for scripts/factory/finish.sh: one line per required step <branch>'s tip has no record of,
+//     its diff read from <base>, the part below in a stack (#1113). Exit 1 when it prints any.
+// Exit codes: 0 done, 1 steps missing (`missing` only), 2 refused (bad arguments, not a git work tree, a dirty tree on `done`).
 // Tests: .github/scripts/tests/factory-route.test.mjs; the hook's in factory-stop-check.test.sh.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -233,7 +236,21 @@ function main(argv) {
 	const run = { cwd, file, head, record: readRecord(file) };
 	if (command === "done") return markDone(run, rest);
 	if (command === "route") return printRoute(run, rest);
-	return refuse("usage: factory-route.mjs route|done ...");
+	if (command === "missing") return printMissing(cwd, rest);
+	return refuse("usage: factory-route.mjs route|done|missing ...");
+}
+
+function printMissing(cwd, args) {
+	const [branch, base] = args;
+	if (args.length !== 2) return refuse("usage: factory-route.mjs missing <branch> <base>");
+	// skippedSteps reads a branch it can't find as nothing to check; here it is an error.
+	if (git(["rev-parse", "-q", "--verify", `refs/heads/${branch}^{commit}`], cwd) === null) {
+		return refuse(`no branch ${branch}`);
+	}
+
+	const lines = skippedSteps(branch, cwd, base);
+	for (const line of lines) console.log(line);
+	return lines.length === 0 ? 0 : 1;
 }
 
 function markDone({ cwd, file, head, record }, args) {

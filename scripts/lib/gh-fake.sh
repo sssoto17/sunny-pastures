@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A test helper, never run outside a suite: a fake `gh` for scripts/stack.test.sh,
-# scripts/open-pr.test.sh and scripts/release-pr.test.sh. A suite copies it to $work/bin/gh and
+# scripts/open-pr.test.sh, scripts/release-pr.test.sh and scripts/factory/finish-stack.test.sh. A suite copies it to $work/bin/gh and
 # puts that first on PATH. It answers `gh api` over REST the way GitHub returns it, from JSON files, and never reaches GitHub.
 #
 # State under $work/gh (this file's folder/../gh): pulls/<n>.json, stacks/<n>.json, runs/<id>.json,
@@ -9,7 +9,7 @@
 # fail_<METHOD>_<endpoint with / as _> fails that call with its text; fail_app_<…> fails it only
 # for the App's token, inside a simulated workflow run. --jq runs through jq. reviews_<n>.json and
 # checks_<sha>.json are canned reviews and check runs, comments_<n>.json a PR's comments (one
-# page), rules_main.json main's branch rules (none by default). The remote is $work/remote.git.
+# page; posted_<n> holds what was posted there), rules_main.json main's branch rules (none by default). The remote is $work/remote.git.
 # A PR's head.sha and base.sha are its branches' heads on the remote, as GitHub shows them once it
 # has seen a push; stale_heads keeps the shas from when the PR opened (GitHub lagging behind).
 # POST graphql runs the two draft mutations on the PR whose node_id (PR_<n>) it names. A session's
@@ -33,15 +33,16 @@ for a in "$@"; do printf '%s\n' "$a"; done >>"$st/calls"
 printf -- '--\n' >>"$st/calls"
 [[ $1 == api ]] || { echo "fake: unexpected gh call: $*" >&2; exit 99; }
 shift
-method=GET endpoint="" filter="" input='{}' silent=0
+method="" endpoint="" filter="" input='{}' silent=0
 while (($#)); do
   case $1 in
     -X | --method) method=$2; shift 2 ;;
     --jq | -q) filter=$2; shift 2 ;;
     --silent) silent=1; shift ;;
     --paginate) shift ;; # every answer here is one page
-    --input) [[ $2 == - ]] || { echo "fake: --input takes - only" >&2; exit 98; }; input=$(cat); shift 2 ;;
+    --input) [[ $2 == - ]] || { echo "fake: --input takes - only" >&2; exit 98; }; input=$(cat); : "${method:=POST}"; shift 2 ;;
     -f | -F) # key=value into the JSON body; -F types a number; key[] appends to an array
+      : "${method:=POST}" # as gh does, unless -X says otherwise
       k=${2%%=*} v=${2#*=}
       if [[ $1 == -F && $v =~ ^[0-9]+$ ]]; then jv=$v; else jv=$(jq -n --arg v "$v" '$v'); fi
       if [[ $k == *'[]' ]]; then
@@ -54,6 +55,7 @@ while (($#)); do
     *) endpoint=$1; shift ;;
   esac
 done
+: "${method:=GET}"
 path=${endpoint%%\?*} query=""
 [[ $endpoint == *\?* ]] && query=${endpoint#*\?}
 key=${method}_${path//\//_}
@@ -175,6 +177,10 @@ case "$method $path" in
   "GET $P/issues/"*/comments)
     n=${path#"$P"/issues/}; n=${n%/comments}
     out=$(cat "$st/comments_$n.json" 2>/dev/null || echo '[]') ;;
+  "POST $P/issues/"*/comments)
+    n=${path#"$P"/issues/}; n=${n%/comments}
+    jq -r .body <<<"$input" >>"$st/posted_$n"
+    out='{}' ;;
   "POST $P/issues/"*/labels)
     out='[]' ;;
   "POST $P/stacks")

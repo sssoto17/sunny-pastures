@@ -1820,10 +1820,11 @@ dispatches (it would hold the Project token and `actions: write` together).
   considered: counting by branch name (`<n>-` versus `claude/…`; a local lane pushes a `<n>-`
   branch, and the commits are what the factory alone writes as its bot user); "every commit" as for
   fix rounds (a lane's or the admin's fix commit would drop a factory PR out of the queue it still
-  waits in). Then the eligible issues (admin, 23 Nov 2026, #619: `factory:ready` is the only gate):
-  open, at `factory:ready` after the reconcile (below), opened by the owner or a collaborator, with
-  no `blocked:*` label, no open native blocker (`GET …/issues/{n}/dependencies/blocked_by`), no open
-  PR from a `<n>-` branch and no `<n>-` branch (the gate's rules, so the sweep doesn't dispatch what
+  waits in). Since #1113 an issue's PRs count once, so a factory stack is one PR (ADR-0012, section
+  9). Then the eligible issues (admin, 23 Nov 2026, #619: `factory:ready` is the only gate): open,
+  at `factory:ready` after the reconcile (below), opened by the owner or a collaborator, with no
+  `blocked:*` label, no open native blocker (`GET …/issues/{n}/dependencies/blocked_by`), no open PR
+  from a `<n>-` branch and no `<n>-` branch (the gate's rules, so the sweep doesn't dispatch what
   the gate would refuse). Status, Mode and Track aren't read: Backlog, Ready, In progress or In
   review all qualify, so the admin can label a whole chain at once and the factory walks it in
   blocker order.
