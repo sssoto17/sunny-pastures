@@ -64,8 +64,9 @@ usage: scripts/stack.sh <command> ...
   refresh <pr>
       After the base moved, or a lower part merged (GitHub retargets but doesn't rebase): rebase
       the open parts onto the base, dropping a merged part's commits, then push as update does.
-      Every part it moves gets a new head, so its CI, review and sign-off start over: when no part
-      has merged, run it for a conflict with the base, not each time the base moves.
+      Every part it moves gets a new head, so its CI and review start over, and its sign-off too
+      unless the part's own diff is identical after the rebase: when no part has merged, run it for
+      a conflict with the base, not each time the base moves.
   status <pr>
       Each part of the stack: its PR, state, base, approvals, checks, and whether the local
       branch matches GitHub's.

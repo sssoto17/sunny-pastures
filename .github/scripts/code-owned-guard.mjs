@@ -25,8 +25,14 @@
 // branch's workflow can only get a token naming its own workflow and ref. The token's expiry isn't
 // checked: the audience binds it to one head, so a copy proves nothing new.
 //
+// Carried over a rebase: the token also names the merge base the signed diff starts from. When a push
+// replaces a signed head and unchanged-rebase.mjs finds the new head is that change moved onto the new
+// base with nothing else changed, this run writes a record on the new head too, so the next rebase
+// can carry it on. Only a record written since the admin's last removal of the label carries, by the
+// time GitHub signed in its token. Whatever can't be read or compared carries nothing.
+//
 // The verdict: a held PR passes only when the label is off and a counted record exists for the
-// current head. A held PR with the label off and no counted record (a push after the sign-off, a
+// current head. A held PR with the label off and no counted record (a push that changed the diff, a
 // removal by anyone else, a removal on an older head) gets the label back and fails. #494's
 // Comment-review rule is gone: reviews play no part.
 //
@@ -53,6 +59,7 @@ import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { CannotRun, isAdmin, isMain, readEvent } from "./diff.mjs";
+import { whyChanged } from "./unchanged-rebase.mjs";
 
 export const LABEL = "review:admin";
 export const CHECK = "guard / code-owned";
@@ -95,8 +102,12 @@ export const parseCodeOwners = (text) =>
 export const isOwned = (rules, path) =>
 	(rules.findLast((r) => r.rx.test(path))?.owners.length ?? 0) > 0;
 
-/** The OIDC audience a sign-off record's token carries: one repo, one PR, one head. */
-export const audienceOf = (repo, number, head) => `code-owned-sign-off:${repo}#${number}@${head}`;
+/**
+ * The OIDC audience a sign-off record's token carries: one repo, one PR, one head, and the merge
+ * base its diff starts from. Without a base the record counts on its head but never carries over.
+ */
+export const audienceOf = (repo, number, head, base) =>
+	`code-owned-sign-off:${repo}#${number}@${head}${base ? `+base:${base}` : ""}`;
 
 /**
  * Whether a `code-owned / sign-off` check run counts for PR `number` of `repo` at `head`: written by
@@ -104,20 +115,25 @@ export const audienceOf = (repo, number, head) => `code-owned-sign-off:${repo}#$
  * GitHub's `keys` (JWKS), for `audienceOf(repo, number, head)`, from `main`'s code-owned.yml on
  * `pull_request_target` in `repo`.
  */
-export const fromMain = (record, { repo, number, head, keys }) => {
-	if (record?.app?.id !== ACTIONS_APP || record.head_sha !== head) return false;
+export const fromMain = (record, at) => provenBy(record, at) !== null;
+
+// What a counted record's token proves, `{ base, signedAt }` (base undefined when it names none,
+// signedAt in ms), or null when the record doesn't count.
+function provenBy(record, { repo, number, head, keys }) {
+	if (record?.app?.id !== ACTIONS_APP || record.head_sha !== head) return null;
 
 	const claims = verifyJwt(record.output?.summary?.match(/^token: (\S+)$/m)?.[1], keys);
 	const aud = [claims?.aud].flat();
-	return (
+	const base = /\+base:([0-9a-f]{40})$/.exec(aud[0])?.[1];
+	const counts =
 		claims?.iss === ISSUER &&
 		aud.length === 1 &&
-		aud[0] === audienceOf(repo, number, head) &&
+		aud[0] === audienceOf(repo, number, head, base) &&
 		claims.repository === repo &&
 		claims.workflow_ref === `${repo}/${WORKFLOW}@refs/heads/main` &&
-		claims.event_name === "pull_request_target"
-	);
-};
+		claims.event_name === "pull_request_target";
+	return counts ? { base, signedAt: claims.iat * 1000 } : null;
+}
 
 /** Whether an issue event is the admin's sign-off: `sssoto17`, a User, removing the label itself. */
 export const isAdminRemoval = (e) =>
@@ -130,7 +146,9 @@ export const isAdminRemoval = (e) =>
  * The verdict on the PR an event names: `{ ok, owned, head, message }`. On the way it adds the label
  * to a code-owned PR that never carried it (`escalate`), writes the sign-off record on the run an
  * admin removal fired (`writeRecord(sha, output, audience)`, answering the check run it wrote), and
- * puts the label back on a held PR with neither the label nor a counted record (`rearm`). `getPull`,
+ * puts the label back on a held PR with neither the label nor a counted record (`rearm`). A push that
+ * only rebased a signed head gets a record of its own: `mergeBase(ref, sha)` answers the commit a
+ * diff starts from, and `whyChanged(then, now)` is unchanged-rebase.mjs's. `getPull`,
  * `listFiles` and `listEvents` (every page) answer as REST does; `listRecords(sha)` lists the
  * `code-owned / sign-off` check runs on a commit, and `getKeys(fresh)` GitHub's OIDC signing keys,
  * asked for again when `fresh`. Throws CannotRun when it can't judge.
@@ -158,7 +176,7 @@ export const checkCodeOwned = async (event, deps) => {
 			`held: review:admin is on; the admin signs off by removing it on ${short}`,
 		);
 
-	const signed = await signOff(event, pull, events, audienceOf(repo, number, head), deps);
+	const signed = await signOff(event, pull, events, { repo, number }, deps);
 	// The label's last removal must be the admin's own, so a record from an earlier sign-off on
 	// this head can't carry a later removal by anyone else (the label came back, then went again).
 	const removal = signed ? signed.removal : latestLabelEvent(events);
@@ -173,7 +191,15 @@ export const checkCodeOwned = async (event, deps) => {
 			`signed off: ${SIGN_OFF} ${read.record.id} from main's code-owned.yml on ${short}`,
 		);
 
-	const why = rearmReason(event, signed, removal, short, read);
+	const carry =
+		read && !signed ? await carryOver(event, pull, removal, { repo, number }, deps) : null;
+	if (carry?.record)
+		return verdict(
+			true,
+			`signed off: ${SIGN_OFF} ${carry.record.id}, carried over from ${event.before.slice(0, 7)}: ${short} is the same change on a newer base`,
+		);
+
+	const why = carry?.why ?? rearmReason(event, signed, removal, short, read);
 	await deps.rearm(why);
 	return verdict(false, `held: ${why}; review:admin is back`);
 };
@@ -222,7 +248,8 @@ export const writeVerdict = async (verdict, deps) => {
 // admin's on the event's head, which is still the PR's head and has the label off. Returns
 // `{ removal, listed }` (listed: the events show the removal this run reports), or null when the
 // run isn't one.
-async function signOff(event, pull, events, audience, { listEvents, writeRecord, sleep = delay }) {
+async function signOff(event, pull, events, { repo, number }, deps) {
+	const { listEvents, sleep = delay } = deps;
 	if (event.action !== "unlabeled" || event.label?.name !== LABEL) return null;
 
 	const sender = event.sender?.login?.toLowerCase();
@@ -242,21 +269,69 @@ async function signOff(event, pull, events, audience, { listEvents, writeRecord,
 			`Sign-off: \`${removal.actor.login}\` (${removal.actor.type}) removed \`review:admin\` on ` +
 			`${pull.head.sha}, the PR's head, in event ${removal.id} (${removal.created_at}).`,
 	};
-	// A failed token request or write stops the run (exit 2, a failing verdict naming it), so it
-	// never reads as a missing record (#638).
+	// Without a base the sign-off still counts on this head; it just can't carry over a rebase.
+	const base = await deps.mergeBase(pull.base.ref, pull.head.sha).catch((e) => {
+		console.error(`code-owned: this sign-off won't carry over a rebase: ${e?.message ?? e}`);
+	});
+	const audience = audienceOf(repo, number, pull.head.sha, base);
+	const written = await write(pull.head.sha, output, audience, deps);
+	return { removal, listed, written };
+}
+
+// Writes a record on `head`. A failed token request or write stops the run (exit 2, a failing
+// verdict naming it), so it never reads as a missing record (#638).
+async function write(head, output, audience, { writeRecord }) {
+	const failed = `couldn't write the ${SIGN_OFF} record on ${head.slice(0, 7)}`;
 	let written;
 	try {
-		written = await writeRecord(pull.head.sha, output, audience);
+		written = await writeRecord(head, output, audience);
 	} catch (e) {
-		throw new CannotRun(
-			`couldn't write the ${SIGN_OFF} record on ${at}: ${e?.message ?? e}${RETRY}`,
-		);
+		throw new CannotRun(`${failed}: ${e?.message ?? e}${RETRY}`);
 	}
-	if (!written?.id)
-		throw new CannotRun(
-			`couldn't write the ${SIGN_OFF} record on ${at}: GitHub's answer has no id${RETRY}`,
-		);
-	return { removal, listed, written };
+	if (!written?.id) throw new CannotRun(`${failed}: GitHub's answer has no id${RETRY}`);
+	return written;
+}
+
+// On a push (`synchronize`) over a head the admin signed off with `removal`: when the live head is
+// that change rebased and nothing else, writes a record on it and answers `{ record }`. `{ why }`
+// says why the sign-off didn't carry; null means the replaced head had none that could.
+async function carryOver(event, pull, removal, { repo, number }, deps) {
+	const from = event.before;
+	if (event.action !== "synchronize" || !from) return null;
+
+	const head = pull.head.sha;
+	const short = head.slice(0, 7);
+	const at = { repo, number, head: from, keys: await deps.getKeys() };
+	// `created_at` has whole seconds, as the token's `iat` has.
+	const signed = (await deps.listRecords(from))
+		.map((r) => ({ id: r.id, ...provenBy(r, at) }))
+		.filter((r) => r.base && r.signedAt >= Date.parse(removal.created_at))
+		.sort((a, b) => a.id - b.id)
+		.at(-1);
+	if (!signed) return null;
+
+	const lost = (why) => ({
+		why: `the sign-off on ${from.slice(0, 7)} didn't carry over to ${short}: ${why}; the admin removes the label again`,
+	});
+	let base;
+	try {
+		base = await deps.mergeBase(pull.base.ref, head);
+		const changed = await deps.whyChanged({ base: signed.base, head: from }, { base, head });
+		if (changed) return lost(changed);
+	} catch (e) {
+		return lost(`the two heads couldn't be compared (${e?.message ?? e})`);
+	}
+
+	const output = {
+		title: `Sign-off carried over from ${from.slice(0, 7)} to ${short}`,
+		summary:
+			`Carried over: ${head} is ${from} moved from ${signed.base} onto ${base}, with nothing ` +
+			`else changed. \`${removal.actor.login}\` signed that change off in event ${removal.id} ` +
+			`(${removal.created_at}); the record on ${from} is ${signed.id}.`,
+	};
+	const written = await write(head, output, audienceOf(repo, number, head, base), deps);
+	const { record } = await readBack(repo, number, head, deps);
+	return record ? { record } : lost(`record ${written.id} never showed or never verified`);
 }
 
 function hasLabel(pull) {
@@ -371,8 +446,8 @@ function summaryOf({ message, owned }) {
 	return [
 		message,
 		"",
-		"The admin signs off by removing `review:admin` on the PR's head; a push re-arms it " +
-			'(ADR-0002, area 2, "Solo-admin approvals").',
+		"The admin signs off by removing `review:admin` on the PR's head; a push re-arms it, unless it " +
+			'only rebases the same change (ADR-0002, area 2, "Solo-admin approvals").',
 		...paths,
 	].join("\n");
 }
@@ -465,6 +540,19 @@ const main = async () => {
 	let keys;
 	const deps = {
 		getPull: () => call("GET", `pulls/${number}`),
+		// By the base's name: the event's base SHA can lag behind the branch.
+		mergeBase: async (ref, sha) => {
+			const range = `${encodeURIComponent(ref)}...${sha}`;
+			const { merge_base_commit: base } = await call("GET", `compare/${range}?per_page=1`);
+			if (!/^[0-9a-f]{40}$/.test(base?.sha)) throw new CannotRun("GitHub named no merge base");
+			return base.sha;
+		},
+		whyChanged: (then, now) =>
+			whyChanged(
+				`${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${event.repository.full_name}`,
+				then,
+				now,
+			),
 		listFiles: () => all(`pulls/${number}/files`),
 		listEvents: () => all(`issues/${number}/events`),
 		listRecords: checksNamed(SIGN_OFF),

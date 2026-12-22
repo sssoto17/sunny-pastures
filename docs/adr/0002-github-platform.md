@@ -882,11 +882,11 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    came from `main`'s `code-owned.yml` on `pull_request_target` (read through the record's check
    suite and workflow run), which #565 proves on a throwaway PR. The record is not a required check.
    Every guard run passes a held PR only when the label is off and such a record exists for the
-   current head. A push re-arms it: the guard runs on `synchronize`, puts the label back on any PR
-   that has ever carried it, and fails; even without that run, the new head has no record, so it
-   can't pass. A held PR is a code-owned one (the guard adds the label from the diff, as today) or
-   one the bot escalated (the bot adds it); from then on the guard reads the label, not the reason.
-   #494's Comment-review rule goes, and
+   current head. A push re-arms it (but see the unchanged rebase, below): the guard runs on
+   `synchronize`, puts the label back on any PR that has ever carried it, and fails; even without
+   that run, the new head has no record, so it can't pass. A held PR is a code-owned one (the guard
+   adds the label from the diff, as today) or one the bot escalated (the bot adds it); from then on
+   the guard reads the label, not the reason. #494's Comment-review rule goes, and
    [#104](https://github.com/sssoto17/sunny-pastures/issues/104), "Retire review:admin", is
    superseded: the label is the gate, and the escalation thread is the bot's explanation (**amended
    26 Nov 2026, #566:** a plain `escalated: <rows>` comment is, not a thread). Rejected: a Comment
@@ -900,7 +900,23 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    failed token request or record write stops the run with a failing verdict that names it, and a
    record that never shows or never verifies re-arms with a message that says which. Rejected:
    counting the write's answer (a second path to a pass, not read from the live state), and one
-   longer fixed wait (slower on every sign-off, and still a guess).
+   longer fixed wait (slower on every sign-off, and still a guess). **Carried over an unchanged
+   rebase (#1395, 22 Dec 2026; admin to approve in #1395's PR):** the record's token also names the
+   merge base the signed diff starts from. When a push replaces a signed head, the guard's
+   `synchronize` run fetches both heads and both merge bases into a bare repo, without a checkout,
+   and carries the sign-off over when (a) git makes exactly the new head's tree by moving the signed
+   change onto the new base with no conflict, and (b) the diff adds and removes the same lines
+   (`.github/scripts/unchanged-rebase.mjs`). It then writes a record on the new head, so the next
+   rebase can carry it on. Any other push, a resolved conflict, or anything it can't read or compare
+   puts the label back as before. Only a record signed since the admin's last removal of the label
+   carries, so a withdrawn sign-off stays withdrawn. The bot no longer adds the label for a
+   Code-owned path alone when `guard / code-owned` passes on the head it reviewed, or its review of
+   the rebased head would undo the carry. What it costs: code the admin signed lands on a `main`
+   they haven't seen it against, which already happens when a PR merges while behind; CI and the
+   bot's review still run on the new head. Rejected: comparing GitHub's patches (cut short for large
+   and binary files, and the same lines moved to a twin block look unchanged), `git patch-id` (the
+   same twin block), and `git range-diff` (compares commit by commit, so a squashed part never
+   matches).
 4. **One writer per head.** The job gets a name of its own (`code-owned (run)`), neither of the two
    check-run names, and the script creates or updates one `guard / code-owned` check run on the head
    through the Checks API, re-reading the live state (label, the `code-owned / sign-off` record,
