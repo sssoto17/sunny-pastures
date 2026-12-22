@@ -41,6 +41,9 @@ For each task: done / done with help / skipped / not done, the time it took, and
 - **A2:**
 - **What they did in the 5 minutes of play:**
 - **Questionnaire:** U1–U2, F1–F2, SUS 1–10 and C1–C4 answers, and C5 (or attach the form)
+- **Another browser (MUST-20):** linked in session 1 / linked in session 2 / skipped, and why; did
+  the same farm open; where they looked and got stuck. No email address.
+- **D1–D4:**
 
 ## Issues seen
 

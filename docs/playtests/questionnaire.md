@@ -1,7 +1,8 @@
 # Playtest questionnaire
 
 Asked in session 2 ([protocol](playtest.md)), in this order: the away questions, the understanding
-and fairness scale, SUS, then the custom questions. Participant ID: **\_\_\_\_** Date: **\_\_\_\_**
+and fairness scale, SUS, the custom questions, then part D after the last task. Participant ID:
+**\_\_\_\_** Date: **\_\_\_\_**
 
 Every scale item has 5 points: 1 = strongly disagree, 5 = strongly agree. Tick one box per item. If
 you can't answer an item, tick 3.
@@ -55,6 +56,16 @@ Brooke's standard wording (1996). "This system" means the game you just played.
 
 - **C5.** What would make you come back to this farm tomorrow, or keep you away?
 
+## Part D: your farm in another browser (MUST-20)
+
+Asked after the last task of session 2. If the participant skipped the task, ask D3 only.
+
+- **D1.** Did it work? yes / no / where you got stuck:
+- **D2.** Where did you find the option? (the ⓘ, the avatar, the question after a level-up, the
+  first screen in the other browser)
+- **D3.** Where do you think your farm is saved?
+- **D4.** Did anything about signing in worry you?
+
 ## Scoring (facilitator)
 
 - **SUS** (Brooke, 1996): for items 1, 3, 5, 7 and 9, score = answer − 1; for items 2, 4, 6, 8 and
@@ -63,6 +74,7 @@ Brooke's standard wording (1996). "This system" means the game you just played.
   many studies is a reference point, not a pass mark.
 - **U1–U2, F1–F2 and C1–C4:** report each participant's answers as given, with the median per item.
   They are single items, not a validated scale, so they aren't summed.
+- **D1–D4:** count who opened the same farm, and quote the rest. Part D isn't part of the SUS score.
 - **A1** and **C5:** quote the answers in the results, next to the facilitator's rating of A1.
 
 Sources: J. Brooke, "SUS: a 'quick and dirty' usability scale", in _Usability Evaluation in

@@ -21,7 +21,7 @@ marked as not one of the 3.
 ## Per participant
 
 For each of P1–P3: the tasks done and where they got stuck, the A1 answer and its rating, the C5
-answer, and the quotes that matter. Link the typed-up notes.
+answer, the D1–D4 answers, and the quotes that matter. Link the typed-up notes.
 
 ## Scores
 
@@ -48,6 +48,8 @@ down), **1** cosmetic. Count how many of the 3 met each issue.
 
 - **MUST-07.3:** could they tell from the farm itself what happened while away, and did it feel
   fair?
+- **MUST-20:** how many opened the same farm in another browser, where they found the option, and
+  where they thought the farm was saved?
 - **The farm loop and responsiveness:** from the tasks and C1–C4.
 - **Limits:** 3 participants find the frequent problems, not the rare ones (MUST-18 in `spec.md`),
   and the scores describe these 3 people, not players in general. The client sends its
