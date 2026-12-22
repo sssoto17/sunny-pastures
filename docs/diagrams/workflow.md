@@ -248,7 +248,10 @@ session's worktree tool creates one on a new branch from `origin/main`).
 today: `Part of #N` on every part but the last, `Closes #N` on the last, and what a lane does after
 a lower part merges. Read the rule there; this is only a pointer. Every lane, cloud or local, opens
 and keeps its stack with `scripts/stack.sh` (#264), never with hand-chained bases. Once every part
-is approved, green and without `review:admin`, `stack-merge.yml` merges the whole stack (#1381).
+is approved, green and without `review:admin`, `stack-merge.yml` merges the whole stack (#1381). To
+see why a stack is still waiting, open the latest `stack-merge` run's `Judge every open stack` step:
+it prints one line per stack with the part and the reason. A part in conflict with `main` needs
+`scripts/stack.sh refresh`.
 
 Evening, about 10 minutes. This routine stays manual, with no schedule: it needs local state (the
 worktrees, the handoff), which a cloud routine can't see.
