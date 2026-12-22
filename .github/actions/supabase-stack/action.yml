@@ -21,15 +21,12 @@ runs:
     - name: Check the Supabase CLI's version
       shell: bash
       run: pnpm supabase:check
-    # db:start lists the stack's URLs (password hidden) on stdout; #382 asks for no URL in the log,
-    # so stdout is dropped. A failure still shows the CLI's output, redacted, on stderr.
+    # Reserves the stack's ports, then db:start, tried twice at most; start.sh says why.
     - name: Start the stack
       shell: bash
       env:
         EXCLUDE: ${{ inputs.exclude }}
-      run: |
-        pnpm db:start --exclude "$EXCLUDE" > /dev/null
-        echo "The Supabase stack is up (excluded: $EXCLUDE)."
+      run: bash "$GITHUB_ACTION_PATH/start.sh"
     - name: Reset the database
       shell: bash
       run: pnpm db:reset
