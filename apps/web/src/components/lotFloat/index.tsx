@@ -4,6 +4,7 @@ import {
 	useRef,
 	useState,
 	type CSSProperties,
+	type FocusEvent,
 	type PointerEvent,
 	type ReactNode,
 	type RefObject,
@@ -140,10 +141,16 @@ export function LotBadge({ kind, good, progress, hover, onPress }: LotBadgeProps
 
 export type HoverCardState = ReturnType<typeof useHoverCard>;
 
+/** The lot's button's own focus handlers, which the map sets. */
+export interface LotFocusProps {
+	readonly onFocus?: (event: FocusEvent) => void;
+	readonly onBlur?: (event: FocusEvent) => void;
+}
+
 /**
  * The hover card's state: shown while a mouse is over the badge or the card; 300 ms after it
  * leaves, closing while the card shrinks into the badge, then gone (#1173). Coming back while it
- * shrinks opens it again; opening the panel closes it at once.
+ * shrinks opens it again; opening the panel, or Escape (WCAG 1.4.13), closes it at once.
  */
 export function useHoverCard() {
 	const [phase, setPhase] = useState<"hidden" | "shown" | "closing">("hidden");
@@ -173,11 +180,39 @@ export function useHoverCard() {
 		clear();
 		setPhase("hidden");
 	};
+	const isShown = phase !== "hidden";
+	useEffect(() => {
+		if (!isShown) return;
+
+		const handleKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setPhase("hidden");
+		};
+		document.addEventListener("keydown", handleKey, true);
+		return () => {
+			document.removeEventListener("keydown", handleKey, true);
+		};
+	}, [isShown]);
 	return {
-		isShown: phase !== "hidden",
+		isShown,
 		isClosing: phase === "closing",
 		keep,
 		leave,
 		close,
+		/**
+		 * The lot's button's focus handlers (#1369): keyboard focus moving onto a lot with a badge
+		 * shows the card, as a mouse on the badge does. Focus a closing panel hands back comes from
+		 * no element and shows none: the map may still be gliding.
+		 */
+		followFocus: (button: LotFocusProps, hasBadge: boolean) => ({
+			onFocus: (event: FocusEvent) => {
+				button.onFocus?.(event);
+				const isMove = event.relatedTarget !== null && event.target.matches(":focus-visible");
+				if (hasBadge && isMove) keep();
+			},
+			onBlur: (event: FocusEvent) => {
+				button.onBlur?.(event);
+				leave();
+			},
+		}),
 	};
 }

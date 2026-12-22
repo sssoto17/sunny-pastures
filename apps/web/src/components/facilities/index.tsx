@@ -12,7 +12,13 @@ import {
 
 import { selectFacility } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { LotBadge, LotFloat, useHoverCard, type LotBadgeProps } from "@/components/lotFloat";
+import {
+	LotBadge,
+	LotFloat,
+	useHoverCard,
+	type LotBadgeProps,
+	type LotFocusProps,
+} from "@/components/lotFloat";
 import { useOpenState, type OpenState } from "@/components/ui";
 
 import { LotCue, useLotCue } from "./cue";
@@ -45,7 +51,7 @@ export interface FacilityPopoverProps {
 const longPressMs = 500;
 
 /** The props of the map's `SpriteButton` the facility sets. */
-interface FacilityButtonProps {
+interface FacilityButtonProps extends LotFocusProps {
 	readonly onPress?: () => void;
 	readonly motion?: "breathe";
 }
@@ -67,8 +73,10 @@ export function FacilityPopover({ index, label, trigger, open }: FacilityPopover
 	const handlePress = () => {
 		if (!press.wasLong()) handleOpen();
 	};
-	const button = cloneElement(trigger as ReactElement<FacilityButtonProps>, {
+	const lotButton = trigger as ReactElement<FacilityButtonProps>;
+	const button = cloneElement(lotButton, {
 		onPress: handlePress,
+		...hover.followFocus(lotButton.props, isWorking),
 		...(isWorking ? { motion: "breathe" as const } : {}),
 	});
 	return (
