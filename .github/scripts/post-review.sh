@@ -6,7 +6,7 @@
 # gate is `guard / code-owned` plus review:admin, never a withheld approval ("Solo-admin approvals",
 # #495). A finding about the PR body alone (path `PR body`) is never Required (#825). Escalation
 # is a label for the held rows only (#987; ADR-0002, "Release gate", D6): Code-owned path, Not
-# converging and any reason of its own. When one applies and the PR doesn't carry review:admin, it
+# converging, UI build from a prototype (#1451) and any reason of its own. When one applies and the PR doesn't carry review:admin, it
 # adds the label, then one plain PR comment `escalated: <rows>`, before it posts any review. The
 # six release-checklist rows get one plain comment `release-review: <rows>` instead, once per
 # distinct set of rows, which the release PR collects: no label and no hold. No review thread, no

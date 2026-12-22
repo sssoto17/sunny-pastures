@@ -52,7 +52,7 @@ flowchart TB
     F --> PR
     B --> I --> PR --> RB --> PM
     RB -. "request changes" .-> I
-    RB -- "review:admin (control path, not converging) or a release PR" --> MR --> PM
+    RB -- "review:admin (control path, not converging, UI build) or a release PR" --> MR --> PM
   end
 
   subgraph W["Weekly"]
@@ -85,12 +85,12 @@ Gold diamonds are your decisions.
 reviewer bot reviews every PR but Dependabot's (`REVIEW.md`, "Dependabot PRs"). It either approves,
 and the PR auto-merges once the required checks are green, or requests changes, and the author fixes
 them and pushes. You approve control-path PRs and releases (ADR-0002, area 2, "Release gate"): a PR
-that touches a code-owned path (the control paths in `.github/CODEOWNERS`) or is Not converging
-carries `review:admin` and waits for you; every other PR merges on the bot, and you review it in the
-next release, the PR from `main` into `release` (`CONSTRAINTS.md`, "Admin review"). The playtest URL
-changes only when you merge a release and tag it `v0.N.0`. What every reviewer checks, how it rates
-findings and how it reports is `REVIEW.md`, at the repo root, for the bot, the coordinator's
-reviewer and a lane's own review alike.
+that touches a code-owned path (the control paths in `.github/CODEOWNERS`), is Not converging or
+builds a UI from a prototype carries `review:admin` and waits for you; every other PR merges on the
+bot, and you review it in the next release, the PR from `main` into `release` (`CONSTRAINTS.md`,
+"Admin review"). The playtest URL changes only when you merge a release and tag it `v0.N.0`. What
+every reviewer checks, how it rates findings and how it reports is `REVIEW.md`, at the repo root,
+for the bot, the coordinator's reviewer and a lane's own review alike.
 
 **Escalation comments.** Lanes don't write a one-line escalation comment when they add
 `review:admin`; the reviewer bot's escalation is the record (retro 2026-11-15, Outcomes 5;
