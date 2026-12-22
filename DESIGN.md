@@ -808,6 +808,10 @@ to stay 8 px inside it, and the arrow stays on the piece. It fades in and rises 
 under it does. It is hidden from assistive tech: a polite live region says each step once, in words,
 without the countdown.
 
+It hangs under its piece by default. `side="over"` stands it above, its arrow pointing down, and
+`side="tile"` is for the Orders tile: over it, and left of it on a phone, where the tiles are at the
+right edge.
+
 ### The map (#612)
 
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
@@ -865,7 +869,8 @@ without the countdown.
   bubbles are open it hangs under their plot. It lies over every lot and Buy tag, moves with the
   map, and is never drawn under its real size. It hides while the save note, a dialog, a panel or a
   growing plot's time left is open, and during a drag that plants or harvests. The farm alone says
-  which step waits, so a reload keeps it and nothing is stored.
+  which step waits, so a reload keeps it and nothing is stored. Off the field it says "You can
+  deliver an order" at the Orders tile.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on

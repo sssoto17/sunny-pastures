@@ -85,6 +85,22 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).not.toBeNull();
 	});
 
+	it("points at the Orders tile while an order can go, and hides behind the board", async () => {
+		const user = await load({ silo: { wheat: 40 } });
+		expect(readTag()).toBe("You can deliver an order");
+		expect(readStatus()).toBe("Deliver an order. Open Orders and pick a ready one.");
+
+		await user.click(screen.getByRole("button", { name: "Orders 3 to deliver" }));
+		expect(readTag()).toBeNull();
+	});
+
+	it("shows one tag while an order can go and the crop bubbles are open", async () => {
+		const user = await load({ silo: { wheat: 40 } });
+		await user.click(getLotTile("Plot 1: empty"));
+		expect(document.querySelectorAll("[data-hint-tag]")).toHaveLength(1);
+		expect(readTag()).toBe("Tap the wheat to plant it, or drag it across the field");
+	});
+
 	it("never shows once a building is bought", async () => {
 		const mill = {
 			tier: 1,

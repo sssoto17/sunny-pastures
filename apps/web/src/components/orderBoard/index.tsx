@@ -4,17 +4,24 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "reac
 import { flushSync } from "react-dom";
 
 import { Sprite } from "@/client/sprites";
-import { selectIsReconnecting, selectLevel, selectOrders, selectStorage } from "@/client/store";
+import {
+	selectHintStep,
+	selectIsReconnecting,
+	selectLevel,
+	selectOrders,
+	selectStorage,
+} from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import {
 	CoinFountain,
+	HintTag,
 	SheetDialog,
 	TileButton,
 	useOpenState,
 	type OpenState,
 	type ScreenPoint,
 } from "@/components/ui";
-import { phraseOrderWait, phraseReadyOrders } from "@/components/words";
+import { phraseHint, phraseOrderWait, phraseReadyOrders } from "@/components/words";
 
 import { BoardSlip } from "./slip";
 import { findDiscardWait, findSummary, listSlips, type BoardSummary } from "./view";
@@ -33,9 +40,11 @@ import { findDiscardWait, findSummary, listSlips, type BoardSummary } from "./vi
 export interface OrderBoardProps {
 	/** Shared with the map's order stall, which opens the same board (#950); its own if left out. */
 	readonly open?: OpenState;
+	/** Whether the onboarding tag may show at the tile, while an order can go (#1439). @default false */
+	readonly isHinted?: boolean;
 }
 
-export function OrderBoard({ open }: OrderBoardProps) {
+export function OrderBoard({ open, isHinted = false }: OrderBoardProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
 	// The slip whose discard waits for the player's answer.
 	const [asking, setAsking] = useState<number | null>(null);
@@ -101,12 +110,15 @@ export function OrderBoard({ open }: OrderBoardProps) {
 
 	return (
 		<>
-			<TileButton
-				label="Orders"
-				icon={<Sprite id="veggieCrate" alt="" className="size-11 object-contain" />}
-				attention={findAttention(summary)}
-				onPress={handleOpen}
-			/>
+			<div className="relative">
+				<TileButton
+					label="Orders"
+					icon={<Sprite id="veggieCrate" alt="" className="size-11 object-contain" />}
+					attention={findAttention(summary)}
+					onPress={handleOpen}
+				/>
+				{isHinted && <DeliverHint />}
+			</div>
 			{fountains.map(({ id, at }) => (
 				<CoinFountain
 					key={id}
@@ -153,6 +165,26 @@ export function OrderBoard({ open }: OrderBoardProps) {
 		</>
 	);
 }
+
+/**
+ * The onboarding tag at the Orders tile while its step is to deliver (#1439): over the tile on a
+ * desktop, starting level with its left edge, and left of it on a phone.
+ */
+function DeliverHint() {
+	const step = useFarm(selectHintStep);
+	if (step !== "deliver") return null;
+
+	return (
+		<span className="pointer-events-none absolute -top-3.5 left-1/2 phone:top-1/2 phone:-left-3">
+			<HintTag side="tile" edges={tileEdges}>
+				{phraseHint("deliver")}
+			</HintTag>
+		</span>
+	);
+}
+
+/** Half the 56 px tile and the 8 px the tag keeps from an edge, so its card starts at the tile's. */
+const tileEdges = { left: "36px", right: "100vw" };
 
 /** Focuses slot `index`'s slip in `list`: the slip is the first element of the slot's item. */
 function focusSlip(list: HTMLUListElement | null, index: number) {
