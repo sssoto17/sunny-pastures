@@ -67,9 +67,13 @@ export function CropStrip({ index, onClose }: CropStripProps) {
 			onStart: (at) => {
 				onClose();
 				carry.start(bubble.crop, at);
+				field.onDragChange(true);
 			},
 			onMove: carry.move,
-			onEnd: carry.end,
+			onEnd: () => {
+				carry.end();
+				field.onDragChange(false);
+			},
 		});
 	};
 

@@ -858,6 +858,14 @@ without the countdown.
   0.25 of its height down, with no count (the Orders tile's badge has it); a tap opens the order
   board, as the stall does, and the bell pops away when the last ready order goes (#1275). "Barn
   full!" rises to the right of the building, or to the left where the right has no room.
+- **Onboarding hints (#1439, decided in #1294):** until the farm owns a building, one HintTag says
+  the step that waits. On the field it hangs under a plot, its arrow on the front corner, the plot
+  that fits nearest the middle of the first view: "Tap a plot to plant wheat", "Plant the other
+  plots too", "Ripe! Tap it, or swipe across the field", or the plot's time left. While the crop
+  bubbles are open it hangs under their plot. It lies over every lot and Buy tag, moves with the
+  map, and is never drawn under its real size. It hides while the save note, a dialog, a panel or a
+  growing plot's time left is open, and during a drag that plants or harvests. The farm alone says
+  which step waits, so a reload keeps it and nothing is stored.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on

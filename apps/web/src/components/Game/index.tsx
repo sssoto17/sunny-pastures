@@ -21,6 +21,7 @@ import { NamePrompt } from "../namePrompt";
 import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
 import { PlotField } from "../plots";
+import { HintStatus } from "./hintStatus";
 
 /** The loading and error states sit in the middle of the tablecloth, before the field is laid. */
 const waitingClass = "grid min-h-dvh place-items-center bg-tablecloth p-6";
@@ -179,6 +180,8 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
 	const [isStorageOpen, setIsStorageOpen] = useState(false);
 	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
+	// Null until the save note, which opens itself on a first visit, has had its chance to (#1439).
+	const [isNoteOpen, setIsNoteOpen] = useState<boolean | null>(null);
 	// Lifted, so a pen's "go to the mill" opens the feed mill's panel and the map glides to it,
 	// and glides back as that panel closes; on a phone a pen's panel glides its pen into view (#1263).
 	const [openLot, setOpenLot] = useState<Pick<Lot, "kind" | "index"> | null>(null);
@@ -213,6 +216,12 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 	const orders = openAlone(isOrdersOpen, setIsOrdersOpen);
 	const { storageRef, flights, landed, handleCollect, handleLand } = useGoodsFlights();
 
+	// The onboarding tag shows one thing at a time, so it waits while anything else is open (#1439).
+	// A linked farm has no save note.
+	const isNoteAway = isNoteOpen === false || account.hud.kind === "linked";
+	const isOpen = !isNoteAway || isStorageOpen || isOrdersOpen || openLot !== null;
+	const isHintShown = !isCovered && !isOpen;
+
 	const handleOpenLot = (lot: Lot) => {
 		if (lot.kind === "barn") storage.onOpenChange(true);
 		if (lot.kind === "orderStall") orders.onOpenChange(true);
@@ -221,47 +230,52 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 	return (
 		<>
 			<PlotField onHarvest={handleCollect} onOpen={closePanel}>
-				{(renderPlot) => (
-					<FarmMap
-						canAct={!isReconnecting}
-						onBuy={act}
-						onOpen={handleOpenLot}
-						onCollect={handleCollect}
-						glideTo={glideTo}
-						onTurnTo={closePanel}
-						renderLot={(lot, button, stage) => {
-							// The barn and the stall open a dialog through onOpen, not a popover.
-							if (lot.kind === "barn" || lot.kind === "orderStall") return button;
+				{(renderPlot, { plantingPlot, isBusy }) => (
+					<>
+						<HintStatus isShown={isHintShown && !isBusy} isPlanting={plantingPlot !== null} />
+						<FarmMap
+							hint={isHintShown && !isBusy ? { openPlot: plantingPlot } : null}
+							canAct={!isReconnecting}
+							onBuy={act}
+							onOpen={handleOpenLot}
+							onCollect={handleCollect}
+							glideTo={glideTo}
+							onTurnTo={closePanel}
+							renderLot={(lot, button, stage) => {
+								// The barn and the stall open a dialog through onOpen, not a popover.
+								if (lot.kind === "barn" || lot.kind === "orderStall") return button;
 
-							if (lot.kind === "plot") return renderPlot(lot.index, lot.label, button);
+								if (lot.kind === "plot") return renderPlot(lot.index, lot.label, button);
 
-							if (lot.kind === "pen") {
+								if (lot.kind === "pen") {
+									return (
+										<PenPopover
+											index={lot.index}
+											label={lot.label}
+											trigger={button}
+											stage={stage}
+											onGoTo={handleGoTo}
+											open={shareOpen("pen", lot.index)}
+										/>
+									);
+								}
+
 								return (
-									<PenPopover
+									<FacilityPopover
 										index={lot.index}
 										label={lot.label}
 										trigger={button}
-										stage={stage}
-										onGoTo={handleGoTo}
-										open={shareOpen("pen", lot.index)}
+										open={shareOpen("facility", lot.index)}
 									/>
 								);
-							}
-
-							return (
-								<FacilityPopover
-									index={lot.index}
-									label={lot.label}
-									trigger={button}
-									open={shareOpen("facility", lot.index)}
-								/>
-							);
-						}}
-					/>
+							}}
+						/>
+					</>
 				)}
 			</PlotField>
 			<Hud
 				storageOpen={storage}
+				noteOpen={{ isOpen: isNoteOpen === true, onOpenChange: setIsNoteOpen }}
 				actions={<OrderBoard open={orders} />}
 				storageRef={storageRef}
 				landed={landed}

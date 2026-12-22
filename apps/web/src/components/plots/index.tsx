@@ -1,6 +1,13 @@
 "use client";
 
-import { cloneElement, useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
+import {
+	cloneElement,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ReactElement,
+	type ReactNode,
+} from "react";
 
 import { selectIsReconnecting, selectPlot } from "@/client/store";
 import { useFarm } from "@/client/store/context";
@@ -19,9 +26,25 @@ export interface PlotFieldProps {
 	readonly onHarvest: (flight: HarvestFlight) => void;
 	/** Called as a plot opens its strip or its time left. */
 	readonly onOpen?: () => void;
-	/** The map, given the function that wraps each plot's button. */
-	readonly children: (renderPlot: RenderPlot) => ReactNode;
+	/** The map, given the function that wraps each plot's button, and what goes on in the field. */
+	readonly children: (renderPlot: RenderPlot, use: FieldUse) => ReactNode;
 }
+
+/** What the player does in the field, which the onboarding tag follows (#1439). */
+export interface FieldUse {
+	/** The plot whose crop bubbles are open; null while none is. */
+	readonly plantingPlot: number | null;
+	/** True during a drag across the field, and while a growing plot's time left is open. */
+	readonly isBusy: boolean;
+}
+
+/** The plot whose popover is open, and the status it opened for. */
+interface OpenPlot {
+	readonly index: number;
+	readonly status: PlotStatus;
+}
+
+type PlotStatus = "empty" | "growing";
 
 /**
  * The field of plots (#1091, admin 14 Dec 2026; ADR-0010, "Interaction"; MUST-01). An empty plot's
@@ -35,18 +58,43 @@ export interface PlotFieldProps {
  * with Plant all and Harvest all (variant B), in #1070.
  */
 export function PlotField({ onHarvest, onOpen, children }: PlotFieldProps) {
+	const [isDragging, setIsDragging] = useState(false);
+	const [open, setOpen] = useState<OpenPlot | null>(null);
+	const isStillOpen = useFarm(
+		(s) => open !== null && selectPlot(open.index)(s)?.status === open.status,
+	);
+	// A crop planted or ripened takes its plot's popover away without closing it. Set during render,
+	// as React's docs have it for state that follows a value.
+	if (open !== null && !isStillOpen) setOpen(null);
+
+	const handleOpenChange = (plot: OpenPlot, isOpen: boolean) => {
+		if (isOpen) onOpen?.();
+		setOpen((current) => {
+			if (isOpen) return plot;
+
+			// One plot's popover may close after the next one's opened.
+			return current?.index === plot.index ? null : current;
+		});
+	};
+	const use: FieldUse = {
+		plantingPlot: open?.status === "empty" ? open.index : null,
+		isBusy: isDragging || open?.status === "growing",
+	};
 	return (
-		<FieldProvider onHarvest={onHarvest}>
-			{children((index, label, trigger) => (
-				<PlotLot
-					index={index}
-					label={label}
-					trigger={trigger}
-					onOpenChange={(isOpen) => {
-						if (isOpen) onOpen?.();
-					}}
-				/>
-			))}
+		<FieldProvider onHarvest={onHarvest} onDragChange={setIsDragging}>
+			{children(
+				(index, label, trigger) => (
+					<PlotLot
+						index={index}
+						label={label}
+						trigger={trigger}
+						onOpenChange={(status, isOpen) => {
+							handleOpenChange({ index, status }, isOpen);
+						}}
+					/>
+				),
+				use,
+			)}
 		</FieldProvider>
 	);
 }
@@ -61,7 +109,7 @@ interface PlotLotProps {
 	/** The lot's `SpriteButton`. */
 	readonly trigger: ReactElement;
 	/** Called as the plot's popover opens or closes. */
-	readonly onOpenChange: (isOpen: boolean) => void;
+	readonly onOpenChange: (status: PlotStatus, isOpen: boolean) => void;
 }
 
 /** The props of the map's `SpriteButton` a ripe plot sets: its tap harvests, and it can shake. */
@@ -75,7 +123,7 @@ interface PlotButtonProps {
 function PlotLot({ index, label, trigger, onOpenChange }: PlotLotProps) {
 	const status = useFarm((s) => selectPlot(index)(s)?.status ?? null);
 	const isReconnecting = useFarm(selectIsReconnecting);
-	const { readFarm, harvest, added, shake } = useField();
+	const { readFarm, harvest, added, shake, onDragChange } = useField();
 	const place = useRef<HTMLSpanElement>(null);
 	const refocus = useRef(false);
 	// A plant or harvest swaps the plot's button for its next status's, so keyboard focus moves to
@@ -104,7 +152,18 @@ function PlotLot({ index, label, trigger, onOpenChange }: PlotLotProps) {
 				const farm = readFarm();
 				if (farm === null || status !== "ready" || isReconnecting) return;
 
-				startSweep(event, { farm, isTarget: isRipe, step: harvest, first: index });
+				startSweep(event, {
+					farm,
+					isTarget: isRipe,
+					step: harvest,
+					first: index,
+					onStart: () => {
+						onDragChange(true);
+					},
+					onEnd: () => {
+						onDragChange(false);
+					},
+				});
 			}}
 		>
 			{status === "ready" &&
@@ -123,7 +182,9 @@ function PlotLot({ index, label, trigger, onOpenChange }: PlotLotProps) {
 					title={`Plant on ${label.toLowerCase()}`}
 					placement="top"
 					isHeadingHidden
-					onOpenChange={onOpenChange}
+					onOpenChange={(isOpen) => {
+						onOpenChange("empty", isOpen);
+					}}
 				>
 					{(close) => (
 						<CropStrip
@@ -142,7 +203,9 @@ function PlotLot({ index, label, trigger, onOpenChange }: PlotLotProps) {
 						index={index}
 						label={label}
 						trigger={trigger}
-						onOpenChange={onOpenChange}
+						onOpenChange={(isOpen) => {
+							onOpenChange("growing", isOpen);
+						}}
 					/>
 					<TimePill index={index} />
 				</>
