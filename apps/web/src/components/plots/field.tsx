@@ -66,6 +66,8 @@ export interface Field {
 	readonly added: HarvestCue | null;
 	/** The last plot the silo couldn't take, which shakes. */
 	readonly shake: PlotCue | null;
+	/** Called as a drag across the field starts and ends (#1439). */
+	readonly onDragChange: (isDragging: boolean) => void;
 	/** What the pointer carries: a drag's crop (#1158) or the harvest tool (#1174). */
 	readonly carry: Carry;
 }
@@ -85,6 +87,7 @@ const shakeMs = 600;
 
 interface FieldProviderProps {
 	readonly onHarvest: (flight: HarvestFlight) => void;
+	readonly onDragChange: (isDragging: boolean) => void;
 	readonly children: ReactNode;
 }
 
@@ -93,7 +96,7 @@ interface FieldProviderProps {
  * over the store's `act`, so each plot's tap and a swipe that crosses plots share one place to act
  * and to speak; rejected: each plot saying its own, which a swipe across six would say six times.
  */
-export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
+export function FieldProvider({ onHarvest, onDragChange, children }: FieldProviderProps) {
 	const act = useFarm((s) => s.act);
 	const isReconnecting = useFarm((s) => s.isReconnecting);
 	const [added, setAdded] = useState<HarvestCue | null>(null);
@@ -170,8 +173,9 @@ export function FieldProvider({ onHarvest, children }: FieldProviderProps) {
 			added,
 			shake,
 			carry,
+			onDragChange,
 		}),
-		[act, added, carry, isReconnecting, onHarvest, refuse, shake],
+		[act, added, carry, isReconnecting, onDragChange, onHarvest, refuse, shake],
 	);
 
 	return (
