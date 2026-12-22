@@ -432,14 +432,12 @@ jobs:
       # Only the three engines BASE-02 names. Their system libraries come from apt, not the cache, so
       # they install on a cache hit too: apart from the browsers, through apt-retry.sh, which says why.
       # They take 30 to 50 s on a good day; both limits together still fit the job's 20 minutes.
-      - name: Install the browsers' system libraries
+      - name: Install the browsers
         if: steps.paths.outputs.run == 'true'
         run: |
           sudo env "PATH=$PATH" bash .github/scripts/apt-retry.sh 180 420 \
             apps/web/node_modules/.bin/playwright install-deps chromium firefox webkit
-      - name: Install the browsers
-        if: steps.paths.outputs.run == 'true'
-        run: pnpm --filter @sunny-pastures/web exec playwright install chromium firefox webkit
+          pnpm --filter @sunny-pastures/web exec playwright install chromium firefox webkit
       - name: Run the browser tests
         if: steps.paths.outputs.run == 'true'
         run: pnpm --filter @sunny-pastures/web exec playwright test
