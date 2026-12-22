@@ -114,21 +114,36 @@ describe("findOutlinePath", () => {
 });
 
 describe("selectLotLook", () => {
-	const farm = { ...sim.newFarm("farm-look"), pens: [], facilities: [] };
-	const store = createHeldStore(farm).getState();
+	const farm = sim.newFarm("farm-look");
+
+	/** What the lot called `name` shows on a new farm with `xp` and `coins`. */
+	function readLook(name: string, xp: number, coins: number) {
+		return selectLotLook(findLot(name))(createHeldStore({ ...farm, xp, coins }).getState());
+	}
 
 	it("gives a lot whose Level is reached its price, and no Level (#1288)", () => {
-		const look = selectLotLook(findLot("Feed mill"), 2)(store);
+		const look = readLook("Feed mill", 10, 500);
 
 		expect(look).toMatchObject({ isForSale: true, sprite: null, opensAt: null });
 		expect(look.price).toBeGreaterThan(0);
 		expect(look.name).toBe(`Buy Feed mill, ${String(look.price)} coins`);
 	});
 
+	it("gives a lot the farm only lacks the coins for the same look (#1346)", () => {
+		expect(readLook("Feed mill", 10, 0)).toEqual(readLook("Feed mill", 10, 500));
+	});
+
 	it("gives a locked lot the Level that opens it, and no price (#1288)", () => {
-		const look = selectLotLook(findLot("Bakery"), 2)(store);
+		const look = readLook("Bakery", 10, 500);
 
 		expect(look).toMatchObject({ isForSale: true, price: null, opensAt: 3 });
 		expect(look.name).toBe("Bakery, for sale, opens at Level 3");
+	});
+
+	it("opens a lot once the farm it reads reaches the Level (#1346)", () => {
+		const select = selectLotLook(findLot("Feed mill"));
+
+		expect(select(createHeldStore({ ...farm, xp: 0 }).getState()).opensAt).toBe(2);
+		expect(select(createHeldStore({ ...farm, xp: 10 }).getState()).opensAt).toBeNull();
 	});
 });

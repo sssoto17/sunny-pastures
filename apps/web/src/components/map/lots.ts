@@ -1,11 +1,11 @@
-import { currentContent, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, type FarmState, type Refusal } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
 import { nameGood, nameLot, nameLotForSale } from "@/components/words";
 
 import { findPlotSprite } from "./crops";
-import { findOffer } from "./sale";
+import { createBuyCheck, findOffer } from "./sale";
 import type { Rect } from "./world";
 
 // The lots (GLOSSARY.md, "Lot"): the fixed places on the farm map, in isometric coordinates. A lot
@@ -287,13 +287,13 @@ export interface LotLook {
  * name, the sprite and whether a plot is ripe. A ripe plot's cue is its picture and its hop (ADR-0010,
  * "attention cues"); finished jobs and waiting products are the goods token's (#1054, `goods.ts`).
  */
-function describeLot(lot: Lot, farm: FarmState, now: number, level: number): LotLook {
-	if (lot.kind === "plot") return describePlot(lot, farm, now, level);
+function describeLot(lot: Lot, farm: FarmState, now: number, findSale: FindSale): LotLook {
+	if (lot.kind === "plot") return describePlot(lot, farm, now, findSale);
 
 	// Always there: the farm's state holds no barn or stall to buy (#950, decision 9). A bought
 	// building's finished goods wait in a token over it, not in its name (#1054).
 	const isBuilt = lot.kind === "barn" || lot.kind === "orderStall" || isOwned(lot, farm);
-	return isBuilt ? standing(lot.label, lot.sprite) : forSale(lot, level);
+	return isBuilt ? standing(lot.label, lot.sprite) : findSale(farm);
 }
 
 /** A lot with its building on it. */
@@ -310,29 +310,37 @@ export function isOwned(lot: Lot, farm: FarmState): boolean {
 /**
  * The selector for `lot`'s look, read through `useFarmShallow`: a lot re-renders only when what it
  * shows changes, never for a tick that changes nothing it shows (#1002, decision 3). Before the
- * farm loads, a lot shows its label alone.
+ * farm loads, a lot shows its label alone. Keep the selector while the lot stays the same: it holds
+ * the sim's last answer about the lot's buy.
  */
-export function selectLotLook(lot: Lot, level: number): (store: FarmStore) => LotLook {
+export function selectLotLook(lot: Lot): (store: FarmStore) => LotLook {
+	const offer = findOffer(lot);
+	const findRefusal = offer === null ? null : createBuyCheck(offer.action);
+	const findSale: FindSale = (farm) =>
+		forSale(lot, offer?.price ?? null, findRefusal?.(farm) ?? null);
 	return ({ predicted, now }) =>
-		predicted === null ? standing(lot.label, null) : describeLot(lot, predicted, now, level);
+		predicted === null ? standing(lot.label, null) : describeLot(lot, predicted, now, findSale);
 }
 
+/** What a lot shows on a farm that hasn't bought it. */
+type FindSale = (farm: FarmState) => LotLook;
+
 /**
- * A lot for sale at the farm's `level` (#1240's Resolution): one whose Level is reached is named
- * with its price, which its tag shows; a locked one with the Level that opens it, and no price.
+ * A lot for sale (#1240's Resolution), locked when that is why the sim refuses its buy (#1346): a
+ * locked one is named with the Level that opens it, and has no price; any other with its price,
+ * which its tag shows, whether or not the farm has the coins.
  */
-function forSale(lot: Lot, level: number): LotLook {
-	const offer = findOffer(lot);
-	const isLocked = offer !== null && level < offer.level;
-	const price = offer === null || isLocked ? null : offer.price;
-	const opensAt = isLocked ? offer.level : null;
+function forSale(lot: Lot, offered: number | null, refusal: Refusal | null): LotLook {
+	const isLocked = refusal?.kind === "locked";
+	const price = isLocked ? null : offered;
+	const opensAt = isLocked ? refusal.level : null;
 	const name = nameLotForSale(lot.label, price, opensAt);
 	return { name, sprite: null, isForSale: true, price, opensAt, isRipe: false };
 }
 
-function describePlot(lot: Lot, farm: FarmState, now: number, level: number): LotLook {
+function describePlot(lot: Lot, farm: FarmState, now: number, findSale: FindSale): LotLook {
 	const plot = farm.plots[lot.index];
-	if (plot === undefined) return forSale(lot, level);
+	if (plot === undefined) return findSale(farm);
 
 	const sprite = findPlotSprite(plot, now, currentContent);
 	const look = { sprite, isForSale: false, price: null, opensAt: null };

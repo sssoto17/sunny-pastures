@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 function renderMap(onOpen = vi.fn()) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
+	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	return { onOpen };
 }
 

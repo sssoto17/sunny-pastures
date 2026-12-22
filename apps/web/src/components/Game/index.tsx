@@ -108,7 +108,7 @@ function GameScreen({ account }: { readonly account: AccountView }) {
 
 	return (
 		<PictureWait>
-			{(isWaiting) => <FarmScreen level={level} account={account} isCovered={isWaiting} />}
+			{(isWaiting) => <FarmScreen account={account} isCovered={isWaiting} />}
 		</PictureWait>
 	);
 }
@@ -161,7 +161,6 @@ function PictureWait({ children }: { readonly children: (isWaiting: boolean) => 
 }
 
 interface FarmScreenProps {
-	readonly level: number;
 	readonly account: AccountView;
 	/**
 	 * Whether "Loading your farm…" still covers the farm (#1295). The level-up dialog waits for it:
@@ -174,7 +173,7 @@ interface FarmScreenProps {
  * The farm itself, once it has loaded and has a name: the map, the HUD and what flies between them.
  * Its own component, so the goods' flights (#1054) and the lifted dialogs live only while it shows.
  */
-function FarmScreen({ level, account, isCovered }: FarmScreenProps) {
+function FarmScreen({ account, isCovered }: FarmScreenProps) {
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
@@ -210,7 +209,6 @@ function FarmScreen({ level, account, isCovered }: FarmScreenProps) {
 			<PlotField onHarvest={handleCollect}>
 				{(renderPlot) => (
 					<FarmMap
-						level={level}
 						canAct={!isReconnecting}
 						onBuy={act}
 						onOpen={handleOpenLot}

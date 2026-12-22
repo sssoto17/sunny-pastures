@@ -21,10 +21,11 @@ function buildBusyFarm(at: number): FarmState {
 		...sim.newFarm("farm-cues"),
 		silo: { wheat: 10 },
 		barn: { chickenFeed: 1 },
-		pens: [{ trough: 0, animals: [{ status: "idle" }], products: 0 }],
+		pens: [{ trough: 0, animals: [{ status: "idle" }], products: 0 }, null],
 		facilities: [
 			{ tier: 1, jobs: [], lastRecipe: null, addOns: { loop: false, collector: false } },
 			{ tier: 2, jobs: [], lastRecipe: null, addOns: { loop: false, collector: false } },
+			null,
 		],
 	};
 	const actions: Action[] = [

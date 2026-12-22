@@ -5,6 +5,7 @@ import {
 	useCallback,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	type CSSProperties,
@@ -103,8 +104,6 @@ export interface FarmMapProps {
 	 * its feed bubble waits, in the lot's own box (#1263); every other lot gets null.
 	 */
 	readonly renderLot?: (lot: Lot, button: ReactElement, stage: PenStage | null) => ReactNode;
-	/** The farm's Level, from 1: what decides whether a lot for sale can be bought (#602). */
-	readonly level: number;
 	/** Called with the action a lot's "Buy" sends (`buyPen`, `buyFacility`). */
 	readonly onBuy: (action: Action) => void;
 	/** False while the game reconnects, which disables "Buy" (MUST-12.5); true by default. */
@@ -165,7 +164,6 @@ const initialCamera: Camera = { view: { x: 0, y: 0, scale: 1 }, bleed: 0 };
 const noInset: HudInset = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export function FarmMap({
-	level,
 	onBuy,
 	canAct = true,
 	onOpen,
@@ -281,9 +279,8 @@ export function FarmMap({
 				<Ground world={world} bleed={bleed} />
 				{/* The roads lie on the grass under every lot; the props stack with the lots (#1179). */}
 				<Scenery layer="roads" />
-				<LotOutlines level={level} />
+				<LotOutlines />
 				<Lots
-					level={level}
 					onBuy={onBuy}
 					canAct={canAct}
 					onOpen={onOpen}
@@ -614,7 +611,6 @@ interface LotButtonProps {
 	/** The lot's index in `lots`. */
 	readonly order: number;
 	readonly board: HitBoard;
-	readonly level: number;
 	readonly onBuy: (action: Action) => void;
 	readonly canAct: boolean;
 	readonly onOpen: ((lot: Lot) => void) | undefined;
@@ -640,7 +636,6 @@ function LotButton({
 	lot,
 	order,
 	board,
-	level,
 	onBuy,
 	canAct,
 	onOpen,
@@ -652,7 +647,7 @@ function LotButton({
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
-	const look = useFarmShallow(selectLotLook(lot, level));
+	const look = useFarmShallow(useMemo(() => selectLotLook(lot), [lot]));
 	const { isForSale, isRipe } = look;
 	const tip = useLockedTip();
 	const handleOpen = () => {
@@ -1027,15 +1022,8 @@ function findPlotLook(lot: Lot, isRipe: boolean): { variant?: "plot"; motion?: "
  * lot's depth, over the props behind the lot. It has no z-index, so all that has one stacks over
  * it. Scenery: the lot's button keeps its name, its press and its tag.
  */
-function LotOutlines({ level }: { readonly level: number }) {
-	return lots.map((lot) => (
-		<LotOutline key={`${lot.kind}-${String(lot.index)}`} lot={lot} level={level} />
-	));
-}
-
-interface LotOutlineProps {
-	readonly lot: Lot;
-	readonly level: number;
+function LotOutlines() {
+	return lots.map((lot) => <LotOutline key={`${lot.kind}-${String(lot.index)}`} lot={lot} />);
 }
 
 /**
@@ -1043,9 +1031,10 @@ interface LotOutlineProps {
  * rounded (#1240's Resolution). A locked lot's is faint and sparse, with no fill; one you can buy
  * at your Level has a firmer line over a linen wash.
  */
-function LotOutline({ lot, level }: LotOutlineProps) {
+function LotOutline({ lot }: { readonly lot: Lot }) {
+	const selectLook = useMemo(() => selectLotLook(lot), [lot]);
 	const { isOutlined, isLocked } = useFarmShallow((store) => {
-		const look = selectLotLook(lot, level)(store);
+		const look = selectLook(store);
 		return { isOutlined: look.sprite === null, isLocked: look.price === null };
 	});
 	if (!isOutlined) return null;
