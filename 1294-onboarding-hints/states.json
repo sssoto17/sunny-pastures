@@ -1,0 +1,45 @@
+{
+	"variant": "a",
+	"states": {
+		"first-visit": {
+			"shows": "A new farm with the save note open: no tag while the note is open.",
+			"steps": [{"control": "[data-state=first]"}, {"away": true}]
+		},
+		"plant": {
+			"shows": "Nothing planted: 'Tap a plot to plant wheat' under a plot near the middle of the first view, its arrow on the plot's front corner.",
+			"steps": [{"control": "[data-state=plant]"}, {"away": true}]
+		},
+		"crop-strip": {
+			"shows": "The plot's crop bubbles open above it, unchanged, and the tag under it: 'Tap the wheat to plant it, or drag it across the field'.",
+			"steps": [{"control": "[data-state=plant]"}, {"click": "[data-plot='5']"}, {"away": true}]
+		},
+		"more": {
+			"shows": "One plot growing, the rest empty: 'Plant the other plots too' under the next empty plot.",
+			"steps": [{"control": "[data-state=plant]"}, {"click": "[data-plot='5']"}, {"click": "[data-act=crop]"}, {"away": true}]
+		},
+		"growing": {
+			"shows": "Every plot growing: the time left, and 'It grows while you're away too' in small muted type.",
+			"steps": [{"control": "[data-state=growing]"}, {"away": true}]
+		},
+		"ripe": {
+			"shows": "Every plot ripe and hopping: 'Ripe! Tap it, or swipe across the field'.",
+			"steps": [{"control": "[data-state=ripe]"}, {"away": true}]
+		},
+		"deliver": {
+			"shows": "Orders can be delivered: 'You can deliver an order' at the Orders tile, left of it on the phone, above it on desktop. The stall's bell and the tile's badge show as today.",
+			"steps": [{"control": "[data-state=order]"}, {"away": true}]
+		},
+		"board-open": {
+			"shows": "The order board open: no tag.",
+			"steps": [{"control": "[data-state=order]"}, {"click": ".tile-btn.orders"}, {"away": true}]
+		},
+		"buy": {
+			"shows": "Level 2: 'Buy your first building' above the feed mill's ghost, its Buy tag under it, the map moved so the mill is in view.",
+			"steps": [{"control": "[data-state=l2]"}, {"wait": 500}, {"away": true}]
+		},
+		"done": {
+			"shows": "A building is owned: no tag, for good.",
+			"steps": [{"control": "[data-state=done]"}, {"away": true}]
+		}
+	}
+}

@@ -1,0 +1,157 @@
+/* PROTOTYPE, throwaway (#1294): onboarding hints. The map, HUD, crop strip, order board, lots for sale
+   and level-up dialog are stand-ins of #1070, #1132, #1147, #1240 and today's game; only the hints
+   (the last part of this file) are this ticket. */
+:root, :root[data-theme] { color-scheme: light; }
+.try { display: grid; gap: 10px; }
+main > .try { padding-bottom: 0; }
+.bar > div > span { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#state { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; margin: 0; min-height: 2.9em; max-width: 90ch; }
+#state b { color: var(--color-ink); }
+.notes { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.notes h3 { font: 600 var(--text-lg)/1.2 var(--font-display); margin: 0 0 6px; }
+.notes ul { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); max-width: 65ch; }
+.notes li + li { margin-top: 4px; }
+.notes p { font-size: var(--text-sm); max-width: 65ch; margin: 0 0 6px; }
+.scroll { overflow-x: auto; }
+.scroll table { border-collapse: collapse; font-size: var(--text-sm); }
+.scroll :is(td, th) { text-align: left; vertical-align: top; padding: 8px 18px 8px 0; border-bottom: 1px solid var(--color-edge); min-width: 9rem; }
+.scroll a { display: inline-block; padding: 4px 0; color: var(--color-accent-ink); }
+
+#stage { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; }
+.frame { flex: none; display: grid; gap: 6px; }
+.frame > span { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.frame-body { container: frame / inline-size; position: relative; overflow: hidden; border-radius: 24px; outline: 1px solid var(--color-edge); }
+.phone .frame-body { width: 360px; height: 720px; }
+.desktop .frame-body { width: 1024px; height: 680px; }
+#stage[data-show="phone"] .desktop, #stage[data-show="desktop"] .phone { display: none; }
+body[data-solo] > header, body[data-solo] main > section:not(.stage-sec), body[data-solo] .frame > span { display: none; }
+body[data-solo] .stage-sec { padding: 0; }
+body[data-solo] #stage { padding: 0; }
+body[data-solo] .frame-body { border-radius: 0; outline: 0; }
+
+/* ---------- the map ---------- */
+.scene { position: absolute; inset: 0; --pad: 12px; user-select: none; -webkit-user-select: none; background: var(--color-scene-grass); touch-action: none; cursor: grab; }
+@container frame (min-width: 700px) { .scene { --pad: 16px; } }
+.scene.dragging { cursor: grabbing; }
+.scene :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.ground { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.ground.glide { transition: transform var(--duration-slow) var(--ease-in-out); }
+.grass { position: absolute; pointer-events: none; }
+.prop { position: absolute; pointer-events: none; max-width: none; }
+.lot { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; }
+.lot > img { position: absolute; left: 50%; bottom: 0; translate: -50% 0; max-width: none; pointer-events: none; transition: filter var(--duration-fast) var(--ease-out); }
+@media (hover: hover) { .lot:hover > img { filter: brightness(1.08) saturate(1.05); } }
+.lot.ripe > img { animation: hop 2.4s var(--ease-in-out) infinite; }
+@keyframes hop { 0%, 24%, 100% { translate: -50% 0; } 12% { translate: -50% -6px; } }
+.lot.picked { z-index: 30 !important; }
+.lot.pop > img { animation: build-pop var(--duration-base) var(--ease-out); }
+@keyframes build-pop { from { scale: .86; opacity: .4; } }
+.outline { position: absolute; overflow: visible; pointer-events: none; }
+.outline path { fill: none; stroke: color-mix(in srgb, var(--color-scene-soil-2) 45%, transparent); stroke-width: 2; stroke-dasharray: 4 8; }
+.outline.open path { stroke: var(--color-scene-soil-2); fill: color-mix(in srgb, var(--color-card) 45%, transparent); stroke-width: 2.5; stroke-dasharray: 8 6; }
+.lot.sale > img { opacity: 0; }
+.lot.sale.open > img { opacity: .32; filter: grayscale(.7) sepia(.2); }
+
+/* Things hung on the map: their top centre on a point, never under their real size. */
+.pin { position: absolute; z-index: 60; width: max-content; translate: -50% 0; transform-origin: 50% 0; scale: max(1, calc(1 / var(--s, 1))); }
+.pin.up { translate: -50% -100%; transform-origin: 50% 100%; }
+.buy { border: 0; padding: 0; background: none; cursor: pointer; font: inherit; display: inline-flex; }
+.buy .badge { gap: 4px; padding: 3px 11px 3px 9px; min-height: 30px; font-size: var(--text-sm); background: var(--color-card); }
+.coin { width: 18px; height: 18px; display: block; }
+.locked-tip { padding: 6px 10px; border-radius: var(--radius-md); background: var(--color-card); box-shadow: 0 6px 18px rgb(60 40 20 / .16); font-size: var(--text-sm); font-weight: 700; }
+.offer { z-index: 61; }
+.offer .card { width: 264px; display: grid; gap: 10px; padding: 12px; border-radius: var(--radius-xl); background: var(--color-card); box-shadow: var(--shadow-float); }
+.offer .head { display: flex; justify-content: space-between; align-items: center; }
+.offer h3 { font-size: var(--text-lg); }
+.offer p { font-size: var(--text-sm); color: var(--color-muted); }
+.gain { display: inline-flex; align-items: center; gap: 3px; z-index: 64; pointer-events: none; color: #fff; font: 700 var(--text-lg)/1 var(--font-body); text-shadow: 0 1px 4px rgb(60 40 20 / .85), 0 1px 2px rgb(60 40 20 / .6); animation: gain 1.2s var(--ease-out) forwards; }
+.gain img { width: 26px; height: 26px; object-fit: contain; }
+@keyframes gain { 70% { opacity: 1; } to { opacity: 0; margin-top: -26px; } }
+
+/* The crop strip (#1070): bubbles over the plot, no help text. */
+.strip-pop { z-index: 62; margin-left: var(--shift, 0px); display: flex; gap: 4px; padding: 10px; border-radius: var(--radius-xl); background: var(--color-card); box-shadow: var(--shadow-float); }
+.strip-pop::after { content: ""; position: absolute; left: calc(50% - 8px - var(--arrow, 0px)); bottom: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--color-card); }
+.crop { display: grid; justify-items: center; gap: 2px; width: 64px; padding: 4px; border: 0; border-radius: var(--radius-xl); background: none; color: var(--color-ink); font: 600 var(--text-xs)/1.25 var(--font-body); cursor: pointer; touch-action: none; }
+.crop > i { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-raised); }
+.crop > i img { width: 36px; height: 36px; object-fit: contain; }
+.crop span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.crop .coin { width: 14px; height: 14px; }
+.crop.locked { cursor: not-allowed; }
+.crop.locked > i img { opacity: .45; filter: grayscale(1); }
+.crop.locked svg { position: absolute; right: -2px; top: -2px; width: 20px; height: 20px; padding: 4px; border-radius: 999px; background: var(--color-ink); color: var(--color-card); }
+.carried { position: absolute; z-index: 65; width: 40px; height: 40px; object-fit: contain; translate: -50% -110%; pointer-events: none; filter: drop-shadow(0 3px 3px rgb(60 40 20 / .3)); }
+
+/* The stall's bell (#1231). */
+.bell { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--color-card); box-shadow: var(--shadow-raised); cursor: pointer; padding: 0; }
+.pin.at-mid { translate: -50% -50%; transform-origin: 50% 50%; }
+.bell svg { width: 26px; height: 26px; color: var(--color-ink); fill: var(--color-scene-gold); transform-origin: 50% 8%; animation: ring 4s var(--ease-in-out) 1s infinite; }
+@keyframes ring { 0%, 22%, 100% { rotate: 0deg; } 4% { rotate: 18deg; } 9% { rotate: -15deg; } 14% { rotate: 9deg; } 18% { rotate: -4deg; } }
+
+/* ---------- the HUD (#1132, #1230) ---------- */
+.hud { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.hud > *, .slot > * { position: absolute; }
+.hud button, .hud .save { pointer-events: auto; }
+.top { top: var(--pad); left: var(--pad); right: var(--pad); display: flex; align-items: center; gap: 8px; }
+.me { flex: 0 1 204px; display: flex; align-items: center; height: 60px; }
+@container frame (min-width: 700px) { .me { flex-basis: 380px; } }
+.face { position: relative; z-index: 1; display: grid; place-items: center; width: 60px; height: 60px; flex: none; border: 3px solid var(--color-card); border-radius: 999px; background: var(--color-scene-wheat); box-shadow: var(--shadow-raised); font: 600 var(--text-xl)/1 var(--font-display); }
+.lvl { position: absolute; right: -5px; bottom: -3px; display: grid; place-items: center; min-width: 26px; height: 26px; border: 2px solid var(--color-card); border-radius: 999px; background: var(--color-success); color: var(--color-on-accent); font: 600 var(--text-sm)/1 var(--font-display); }
+.plate { flex: 1; display: grid; align-content: center; gap: 5px; height: 52px; margin-left: -34px; padding: 0 10px 0 46px; border-radius: var(--radius-lg); background: var(--color-card); box-shadow: var(--shadow-raised); }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; font-size: var(--text-xs); line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums; }
+.line b { font: 600 var(--text-base)/1.2 var(--font-display); }
+.plate .track { display: block; height: 10px; }
+.plate .fill { display: block; transition: width var(--duration-slow) var(--ease-out); }
+.top .tally { margin-left: auto; }
+.top .tally .hud-pill { height: 36px; min-width: 0; padding: 0 12px 0 28px; font-size: var(--text-lg); }
+.tiles { display: flex; gap: 8px; align-items: center; bottom: var(--pad); right: var(--pad); flex-direction: column; }
+@container frame (min-width: 700px) { .tiles { right: auto; left: var(--pad); flex-direction: row; } }
+.info-btn { background: var(--color-card); box-shadow: var(--shadow-raised); border-radius: 999px; }
+.tile-btn img { object-fit: contain; }
+.scene > .tray { position: absolute; right: 16px; bottom: 16px; z-index: 40; }
+.save { display: grid; gap: 6px; padding: 16px; border-radius: var(--radius-xl); background: var(--color-card); box-shadow: var(--shadow-float); width: 260px; right: 76px; bottom: 12px; }
+.save .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin: -8px -8px 0 0; }
+.save h3 { font-size: 1.125rem; line-height: 1.3; padding-top: 8px; }
+.save p { font-size: var(--text-sm); color: var(--color-muted); }
+@container frame (min-width: 700px) { .save { width: 288px; right: auto; bottom: auto; top: 84px; left: 404px; } }
+
+/* ---------- order board (#1147) and today's level-up dialog ---------- */
+.over > .scrim { position: absolute; inset: 0; z-index: 70; cursor: default; }
+.over > .scrim.level { z-index: 80; }
+.scene .dialog { max-height: 100%; }
+.dialog ul:not(.slips) { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.dialog .coins-line { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.board { width: 100%; max-width: 640px; border-radius: var(--radius-xl); background: var(--color-card); box-shadow: var(--shadow-float); overflow: hidden; }
+.board .head { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px 10px 16px; }
+.board .head h3 { font-size: var(--text-lg); line-height: 1.2; }
+.board .head p { font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); }
+.slips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 12px; list-style: none; background: var(--color-inset); }
+@container frame (min-width: 700px) { .slips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.slip { display: grid; justify-items: center; align-content: space-between; gap: 6px; height: 170px; padding: 12px 8px 8px; border-radius: var(--radius-lg); border: 1px solid var(--color-edge); background: color-mix(in srgb, var(--color-card) 40%, var(--color-inset)); font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.slip.ready { background: var(--color-card); border-color: transparent; box-shadow: var(--shadow-raised); }
+.slip.wait { align-content: center; color: var(--color-muted); border: 2px dashed var(--color-scene-wall-2); background: none; }
+.slip .pic { width: 42px; height: 42px; object-fit: contain; }
+.slip:not(.ready) .pic { opacity: .55; filter: grayscale(.55); }
+.slip.ready .have { color: var(--color-success); }
+.slip:not(.ready) .have b { color: var(--color-danger); }
+.slip .pay { display: flex; gap: 12px; align-items: center; justify-content: center; width: 100%; padding-top: 6px; border-top: 1px dashed var(--color-scene-wall-2); }
+.slip .pay span { display: inline-flex; align-items: center; gap: 4px; }
+.slip .pay img { width: 16px; height: 16px; object-fit: contain; }
+.slip .btn { width: 100%; }
+.slip .btn:disabled { background: transparent; color: var(--color-ink); box-shadow: none; }
+
+/* ================= THE HINTS (#1294) ================= */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A tag on the piece. The light Tooltip's card (#1091) with the Popover's arrow. */
+.tag { position: relative; left: var(--shift, 0px); padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-card); color: var(--color-ink); box-shadow: 0 10px 24px rgb(60 40 20 / .18); font: 700 var(--text-sm)/1.35 var(--font-body); text-align: center; max-width: 210px; width: max-content; pointer-events: none; font-variant-numeric: tabular-nums; animation: tag-in var(--duration-base) var(--ease-out); }
+.tag::after { content: ""; position: absolute; border: 7px solid transparent; }
+.tag.below::after { left: calc(50% - 7px - var(--shift, 0px)); top: -7px; border-top: 0; border-bottom-color: var(--color-card); }
+.tag.above::after { left: calc(50% - 7px - var(--shift, 0px)); bottom: -7px; border-bottom: 0; border-top-color: var(--color-card); }
+.tag.left::after { right: -7px; top: calc(50% - 7px); border-right: 0; border-left-color: var(--color-card); }
+.tag small { display: block; font-size: var(--text-xs); font-weight: 600; color: var(--color-muted); }
+@keyframes tag-in { from { opacity: 0; translate: 0 4px; } }
+.pin.hint { z-index: 63; pointer-events: none; }
+.slot > .tag { position: absolute; left: auto; bottom: calc(var(--pad) + 74px); right: calc(var(--pad) + 68px); }
+@container frame (min-width: 700px) { .slot > .tag { right: auto; left: 16px; bottom: 86px; } .slot > .tag.above::after { left: 21px; } }
+
+.meta a, #addresses a { color: var(--color-accent-ink); }

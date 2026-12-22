@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding hints</title>
+<meta name="claude:search" content="A clickable Sunny Pastures UI prototype of the approved onboarding hints: a tag on the piece says what to do next, from planting wheat to buying the first building, at phone and desktop sizes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@200..1000&display=swap">
+<link rel="stylesheet" id="tokens" href="../kit/tokens.css">
+<link rel="stylesheet" href="../kit/atoms.css">
+<link rel="stylesheet" id="proposal" href="proposal.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<header>
+	<div>
+		<h1>Onboarding hints</h1>
+		<p class="meta">Approved by the admin on 22 Dec 2026 (round 1, A), for <a href="https://github.com/sssoto17/sunny-pastures/issues/1294">Onboarding hints: what a new player is shown first, and how</a>. Play it from planting to the first building. Wheat grows ten times faster here than in the game.</p>
+	</div>
+	<div class="bar">
+		<div><label>Variant</label><span id="variants"></span></div>
+		<div id="widths"><label>Width</label>
+			<button class="chip" data-w="phone">Phone 360</button><button class="chip" data-w="desktop">Desktop 1024</button><button class="chip" data-w="both">Both</button></div>
+	</div>
+</header>
+<main>
+	<section class="try">
+		<div class="bar"><div><label>Start at</label><span id="states"></span></div></div>
+		<p id="state" aria-live="off"></p>
+	</section>
+	<section class="stage-sec">
+		<div id="stage" class="proposed" data-show="both">
+			<div class="frame phone"><span>Phone, 360 × 720</span><div class="frame-body game"></div></div>
+			<div class="frame desktop"><span>Desktop, 1024 × 680</span><div class="frame-body game"></div></div>
+		</div>
+	</section>
+	<section>
+		<h2>What to look at</h2>
+		<div class="notes">
+			<article><h3>A tag on the piece</h3><ul>
+				<li>A few words hang on the thing to press: a plot, the open crop bubbles, the Orders tile, the feed mill's lot.</li>
+				<li>It shows at once, has no ×, and moves on when the step is done. It never takes a press.</li>
+				<li>At Level 2 the map glides to the feed mill once, if it isn't in view.</li></ul></article>
+			<article><h3>When it shows</h3><ul>
+				<li>Plant, fill the other plots, wait, harvest, deliver an order, buy the first building.</li>
+				<li>The step comes from the farm itself. Buying any building ends the hints for good.</li>
+				<li>One at a time: it waits while the save note, a dialog or an offer is open.</li></ul></article>
+			<article><h3>Around it</h3><ul>
+				<li>The ripe plot's hop, the stall's bell, the Orders badge and the Buy tags stay as they are.</li>
+				<li>No new token; one new atom, the tag. On this branch every sprite is a placeholder (README.md).</li></ul></article>
+		</div>
+	</section>
+	<section>
+		<details><summary>One frame alone</summary><div id="addresses"></div></details>
+		<details><summary>Changes from base, and the atoms</summary>
+			<p class="meta"><span id="diff-count"></span></p><div id="diff"></div>
+			<div class="strips">
+				<div class="base-col"><h3>Base</h3><div class="strip base game"></div></div>
+				<div><h3>This variant</h3><div class="strip proposed game"></div></div>
+			</div></details>
+	</section>
+</main>
+<template data-variant="a" data-label="Tag on the piece"><div class="scene"></div></template>
+<script src="../kit/sprites.js"></script>
+<script src="route.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{
+	"prototype": "1294-onboarding-hints",
+	"issue": 1294,
+	"variant": "a",
+	"header": "Motion sheet: every motion a player sees in this prototype, opening and closing. Read it before writing any animation. Sizes and distances are ratios of something the game has, or speeds; the px are the prototype's, measured at 360x720 (phone) and 1024x680 (desktop), and are never to be copied. `strip` is how shoot.mjs --motion films it (README.md, Motion).",
+	"motions": [
+		{
+			"name": "tag-in",
+			"trigger": "A step starts to wait, or what hid its tag (the save note, the order board, a dialog, an offer, a drag) closes.",
+			"moves": "The step's tag fades in and rises to its place at its piece.",
+			"start": "Opacity 0, 4 px below its place.",
+			"end": "Opacity 1, at its place.",
+			"path": "Straight up 4 px. The px are the tag's own and fixed: a tag never shows under its real size, so they don't scale with the map.",
+			"easing": "var(--ease-out), cubic-bezier(0.22, 1, 0.36, 1).",
+			"timing": "At once, no delay. The tag's box, words and arrow move as one.",
+			"time": {
+				"kind": "fixed",
+				"ms": 240,
+				"token": "--duration-base"
+			},
+			"reducedMotion": "Not decided: the prototype plays both. DESIGN.md: a primitive's movement rests under reduce, so the tag then only fades.",
+			"decision": "Admin, 22 Dec 2026 (direction A).",
+			"source": [
+				"1294-onboarding-hints/proto.css:146",
+				"1294-onboarding-hints/proto.css:152",
+				"1294-onboarding-hints/proto.js:204"
+			],
+			"strip": {
+				"state": "first-visit",
+				"trigger": [
+					{
+						"click": "[data-act=info]"
+					}
+				],
+				"until": 320,
+				"only": ".tag"
+			}
+		},
+		{
+			"name": "tag-out",
+			"trigger": "The step is done, or something opens that hides the tag.",
+			"moves": "Nothing: the tag goes at once. When another step waits, its tag plays tag-in at its own piece; a tag never travels from one piece to the next.",
+			"start": "-",
+			"end": "-",
+			"path": "-",
+			"easing": "-",
+			"timing": "-",
+			"time": {
+				"kind": "none"
+			},
+			"reducedMotion": "Same.",
+			"decision": "Admin, 22 Dec 2026 (direction A).",
+			"source": [
+				"1294-onboarding-hints/proto.js:222"
+			]
+		},
+		{
+			"name": "to-first-building",
+			"trigger": "The step becomes 'buy' and nothing is open: the level-up dialog and the order board are closed. Once per time the step starts, and only if the feed mill isn't comfortably in view: its lot's middle nearer than 110 px to the map box's sides or top, or 90 px to its bottom.",
+			"moves": "The map pans, at its zoom, until the feed mill's lot is centred across and 0.4 of the way down the map's box (the screen less the HUD). The tag plays tag-in at the same moment and travels with the map.",
+			"start": "The map where the player left it.",
+			"end": "The lot's middle at (0.5, 0.4) of the map's box.",
+			"path": "A straight pan, no zoom.",
+			"easing": "var(--ease-in-out), cubic-bezier(0.65, 0, 0.35, 1).",
+			"timing": "As the last dialog closes.",
+			"time": {
+				"kind": "fixed",
+				"ms": 400,
+				"token": "--duration-slow",
+				"note": "The time the map already uses to recentre."
+			},
+			"reducedMotion": "Not decided: the prototype plays it. It is the map's own camera, so it does what the game's other glides do.",
+			"decision": "Admin, 22 Dec 2026 (direction A).",
+			"source": [
+				"1294-onboarding-hints/proto.css:38",
+				"1294-onboarding-hints/proto.js:121",
+				"1294-onboarding-hints/proto.js:404"
+			],
+			"strip": {
+				"state": "board-open",
+				"setup": [
+					{
+						"click": ".slip [data-act=deliver]"
+					},
+					{
+						"click": ".btn[data-act=continue]"
+					}
+				],
+				"trigger": [
+					{
+						"click": ".icon-btn[data-act=shut]"
+					}
+				],
+				"until": 480
+			}
+		}
+	]
+}
