@@ -7,13 +7,15 @@
 import fc from "fast-check";
 import { describe, expect, inject, it, vi } from "vitest";
 
+import { v2Content, v3Content } from "../../content/index.js";
 import { createSim, stateHash } from "../../index.js";
 import type { Content, FarmState } from "../../index.js";
-import { farmId, pickFarm, timedActions } from "../../state/tests/farms.js";
-import type { TimedAction } from "../../state/tests/farms.js";
+import { farmId, pickFarm, play, timedActions } from "../../state/tests/farms.js";
+import type { TimedAction, Transition } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { createVersions, listVersions, registry } from "../index.js";
-import type { LoggedRow, Registry, Versions } from "../index.js";
+import type { LoggedRow, Registry, VersionedFarm, Versions } from "../index.js";
+import { steerFarm } from "./steer.js";
 import { twoVersions } from "./twoVersions.js";
 
 const params = requireProvided("fastCheck", inject("fastCheck"));
@@ -104,6 +106,57 @@ describe.each(cases)("replay under changed content, over %s (#938)", (_name, che
 			}),
 			params,
 		);
+	});
+});
+
+// Staging has version 3 rows from before #1127 added the storage steps to that version's content, so
+// they were played under the content without them (#1191).
+describe("version 3's rows from before its storage steps (#1127, #1191)", () => {
+	const earlier: Content = {
+		...v3Content,
+		silo: v2Content.silo,
+		barn: v2Content.barn,
+		levels: v3Content.levels.map((row) =>
+			Object.fromEntries(Object.entries(row).filter(([key]) => key !== "storageUpgrades")),
+		) as unknown as Content["levels"],
+	};
+	const earlierSim = createSim(earlier);
+	const versions = createVersions(registry);
+
+	/** The rows the store logged for `transitions`, replayed one by one: each farm's hash. */
+	const replayRows = (id: string, transitions: readonly Transition[]): string[] => {
+		let farm: VersionedFarm = { state: versions.getSim(3).newFarm(id), rulesVersion: 3 };
+		return transitions.map(({ action, at }, i) => {
+			farm = versions.applyRow(farm, { seq: i + 1, at, action, rulesVersion: 3 });
+			return stateHash(farm.state);
+		});
+	};
+	const listHashes = (transitions: readonly Transition[]): string[] =>
+		transitions.map(({ after }) => stateHash(after));
+
+	it("were played under the content main held before #1127, by its hash", () => {
+		// `stateHash(v3Content)` at 703e14d, the commit before #1127.
+		expect(stateHash(earlier)).toBe(
+			"bc5fa535a04324f1f487bc69c1b8e191f1c8c96e35f7ca22bcb7e94ba20674a3",
+		);
+	});
+
+	it("replay under version 3's frozen content to the farm they were played on, row by row", () => {
+		fc.assert(
+			fc.property(farmId, timedActions, (id, played) => {
+				const { transitions } = play(earlierSim, id, played);
+
+				expect(replayRows(id, transitions)).toEqual(listHashes(transitions));
+			}),
+			params,
+		);
+	});
+
+	it("replay so for a farm played through everything that content makes", () => {
+		const { transitions } = steerFarm(earlierSim, earlier, "steered");
+
+		expect(transitions.length).toBeGreaterThan(0);
+		expect(replayRows("steered", transitions)).toEqual(listHashes(transitions));
 	});
 });
 
