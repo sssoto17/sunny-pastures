@@ -131,7 +131,7 @@ new one.
 | `factory:ready` | Take this | The admin, or the coordinator with the admin's go-ahead. Nobody else |
 | `factory:working` | A factory run is working on it. The run's triage accepts it as the sweep's claim (#775) | The sweep, just before it fires the routine's run (a PR run's issue too) |
 | `factory:review` | The factory's PR is open and waiting for review | The sweep's reconcile, once the run's claim ended with the PR open |
-| `factory:failed` | The last run ended without a PR, or its PR closed unmerged. A comment on the issue says why | The sweep's reconcile |
+| `factory:failed` | The last run ended without a PR, or its PR closed unmerged. A comment on the issue says why, quoting the run's own stop reason | The sweep's reconcile |
 
 - **Which label is right is checked every sweep.** Before it chooses, the sweep repairs drift: a
   closed issue loses every `factory:*` label; `factory:ready` beside `factory:failed` (those two
