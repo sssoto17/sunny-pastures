@@ -6,9 +6,17 @@ import type { Recording } from "./record.js";
 import { rulesVersion1 } from "./rulesVersion1.js";
 import { rulesVersion2 } from "./rulesVersion2.js";
 import { rulesVersion2Steered } from "./rulesVersion2Steered.js";
+import { rulesVersion3 } from "./rulesVersion3.js";
+import { rulesVersion3Steered } from "./rulesVersion3Steered.js";
+import { rulesVersion4 } from "./rulesVersion4.js";
+import { rulesVersion4Steered } from "./rulesVersion4Steered.js";
 
 export const recordings: readonly Recording[] = [
 	rulesVersion1,
 	rulesVersion2,
 	rulesVersion2Steered,
+	rulesVersion3,
+	rulesVersion3Steered,
+	rulesVersion4,
+	rulesVersion4Steered,
 ];

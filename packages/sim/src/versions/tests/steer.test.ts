@@ -1,8 +1,9 @@
-// The steered farm (steer.ts) and the steered recording it makes for version 2 (#948): it reaches
-// version 2's features, so the rules-version check replays them.
+// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 4 (#948, #1191):
+// they reach those versions' crops, recipes and pens, so the rules-version check replays them.
+// The policy buys no storage upgrade and no add-on, so no recording reaches those yet.
 import { describe, expect, it } from "vitest";
 
-import { v2Content } from "../../content/index.js";
+import { v2Content, v3Content, v4Content } from "../../content/index.js";
 import { createSim, stateHash } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
 import { registry } from "../index.js";
@@ -83,7 +84,7 @@ describe("steerFarm", () => {
 });
 
 describe("recordSteered", () => {
-	it.each([1, 2])(
+	it.each([1, 2, 3, 4])(
 		"records one steered log of version %i that replays to its hashes",
 		(rulesVersion) => {
 			const recording = recordSteered(registry, rulesVersion);
@@ -96,13 +97,43 @@ describe("recordSteered", () => {
 	);
 });
 
-describe("version 2's steered recording", () => {
-	const steered = recordings.filter(({ logs }) =>
-		logs.some((log) => log.farmId.endsWith("-steered")),
-	);
-	// Its rows applied under version 2's content, so a test can read the farm each one met.
-	const sim = createSim(v2Content);
-	const steps = steered.flatMap(({ logs }) =>
+/** The features version 3 added that its steered farm reaches (#861), on top of version 2's. */
+const v3Features: typeof features = [
+	...features,
+	["plant strawberries", (a) => a.type === "plant" && a.crop === "strawberries"],
+	[
+		"harvest strawberries",
+		(a, before) => {
+			const plot = a.type === "harvest" ? before.plots[a.plot] : undefined;
+			return plot !== undefined && plot.status !== "empty" && plot.crop === "strawberries";
+		},
+	],
+	["buy bakery tier 3", (a) => a.type === "buyTier" && a.facility === 1 && a.tier === 3],
+	["start strawberry cake", (a) => a.type === "startJob" && a.recipe === "strawberryCake"],
+	[
+		"collect strawberry cake",
+		(a, before) =>
+			a.type === "collect" && before.facilities[a.facility]?.jobs[0]?.recipe === "strawberryCake",
+	],
+];
+
+const steeredRecordings = recordings.filter(({ logs }) =>
+	logs.some((log) => log.farmId.endsWith("-steered")),
+);
+
+it("has one steered recording for each version from 2 to 4 (#948, #1191)", () => {
+	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([2, 3, 4]);
+});
+
+describe.each([
+	{ version: 2, content: v2Content, reached: features },
+	{ version: 3, content: v3Content, reached: v3Features },
+	{ version: 4, content: v4Content, reached: v3Features },
+])("version $version's steered recording", ({ version, content, reached }) => {
+	// Its rows applied under its version's content, so a test can read the farm each one met.
+	const sim = createSim(content);
+	const recorded = steeredRecordings.filter(({ rulesVersion }) => rulesVersion === version);
+	const steps = recorded.flatMap(({ logs }) =>
 		logs.flatMap(({ farmId, rows }) => {
 			let farm = sim.newFarm(farmId);
 			return rows.map(({ action, at }): Step => {
@@ -114,11 +145,7 @@ describe("version 2's steered recording", () => {
 		}),
 	);
 
-	it("is recorded under version 2", () => {
-		expect(steered.map(({ rulesVersion }) => rulesVersion)).toEqual([2]);
-	});
-
-	it.each(features)("reaches %s", (_name, isFeature) => {
+	it.each(reached)("reaches %s", (_name, isFeature) => {
 		expect(steps.some(({ action, before }) => isFeature(action, before))).toBe(true);
 	});
 
