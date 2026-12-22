@@ -57,11 +57,13 @@ export type SpriteId =
 /**
  * One sprite: its file name without the extension, relative to the art base URL (as `<name>.webp`)
  * or to `/sprites/placeholder/` (as `<name>.svg`), and the factor the map draws its real art at.
- * `scale` is set only where a pack's pixel scale doesn't fit the default (#951).
+ * `scale` is set only where a pack's pixel scale doesn't fit the default (#951). `isSheet` marks art
+ * that is a row of 6 square cells: `Sprite` draws the first one.
  */
 interface SpriteEntry {
 	readonly name: string;
 	readonly scale?: number;
+	readonly isSheet?: true;
 }
 
 /** Every sprite's entry. */
@@ -95,10 +97,9 @@ export const spriteManifest = {
 	cheese: { name: "icons/cheese" },
 	strawberryCake: { name: "strawberry-cake" },
 	chickenPen: { name: "chicken-pen" },
-	chicken: { name: "chicken" },
-	// A placeholder only until the art has a cow (#1263): the art bucket has no `cow.webp`, so the
-	// map falls back to this SVG.
-	cow: { name: "cow" },
+	// The pens' own animals (#1238): the pack has no stills, so the first idle frame stands in.
+	chicken: { name: "animals/chicken/chicken-idle-side", isSheet: true },
+	cow: { name: "animals/cow/cow-idle-side", isSheet: true },
 	cowPen: { name: "cow-pen" },
 	feedMill: { name: "feed-mill" },
 	bakery: { name: "bakery" },
@@ -222,8 +223,41 @@ export interface SpriteProps extends Omit<ComponentProps<"img">, "src" | "onErro
  */
 export function Sprite({ id, sizeFor, ...props }: SpriteProps) {
 	const { src, isArt, onError } = useSprite(id);
+	const entry: SpriteEntry = spriteManifest[id];
+	if (isArt && entry.isSheet) {
+		return <FirstCell src={src} alt={props.alt} className={props.className} onError={onError} />;
+	}
+
 	return (
 		<img {...props} {...sizeFor?.(isArt)} src={src} crossOrigin="anonymous" onError={onError} />
+	);
+}
+
+interface FirstCellProps {
+	readonly src: string;
+	readonly alt: string;
+	readonly className: string | undefined;
+	readonly onError: () => void;
+}
+
+/**
+ * A sheet's first cell as a still picture, whatever the cell's size. Pattern: an SVG that clips the
+ * sheet to one cell, since it keeps its shape in any box as a contained `<img>` does. Rejected:
+ * `object-fit: cover` on the `<img>`, which shows part of the next cell in a box that isn't square.
+ */
+function FirstCell({ src, alt, className, onError }: FirstCellProps) {
+	const name = alt === "" ? { "aria-hidden": true } : { role: "img", "aria-label": alt };
+	return (
+		<svg viewBox="0 0 1 1" className={className} {...name}>
+			<image
+				href={src}
+				width={6}
+				height={1}
+				preserveAspectRatio="none"
+				crossOrigin="anonymous"
+				onError={onError}
+			/>
+		</svg>
 	);
 }
 
@@ -252,6 +286,16 @@ export function readSpriteScale(id: SpriteId): number {
  * fits the grid at 1/2 (#1274), so the map draws the same px from a ninth of the pixels.
  */
 export const defaultArtScale = 1 / 2;
+
+const penAnimals: Readonly<Record<string, SpriteId>> = { chickenPen: "chicken", cowPen: "cow" };
+
+/**
+ * The animal that stands for pen `id` in the HUD and the panels, since the art has no picture of a
+ * whole pen (its parts are drawn apart on the map, #952); null for any other id.
+ */
+export function findPenAnimal(id: string): SpriteId | null {
+	return penAnimals[id] ?? null;
+}
 
 /** Whether `id` names a sprite: a crop's stage is looked up by a name built from its id. */
 export function isSpriteId(id: string): id is SpriteId {

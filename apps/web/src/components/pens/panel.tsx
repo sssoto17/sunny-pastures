@@ -55,13 +55,12 @@ export interface PenDialogProps {
 export function PenDialog({ index, label, anchor, isOpen, onOpenChange, onGoTo }: PenDialogProps) {
 	const pen = useFarm(selectPen(index));
 	const now = useFarm((s) => s.now);
-	const id = currentContent.pens[index]?.id ?? "";
 	return (
 		<Dialog
 			title={label}
 			placement="beside"
 			anchor={anchor}
-			picture={<GoodPicture id={id} size="sm" />}
+			picture={<GoodPicture id={findAnimalSprite(index)} size="sm" />}
 			{...(pen === null ? {} : { subtitle: findPenHead(pen, index, now).line })}
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}

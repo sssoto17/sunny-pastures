@@ -1,6 +1,6 @@
 import { currentContent, type AddOn, type LevelRow } from "@sunny-pastures/sim";
 
-import { isSpriteId, type SpriteId } from "@/client/sprites";
+import { findPenAnimal, isSpriteId, type SpriteId } from "@/client/sprites";
 import type { LevelProgress } from "@/client/store";
 import {
 	capitalise,
@@ -64,7 +64,7 @@ export function viewPlayer(name: string | null, progress: LevelProgress): Player
 	};
 }
 
-/** One unlock the XP card pictures: a crop's, facility's or pen's sprite, or an add-on's icon. */
+/** One unlock the XP card pictures: a crop's, facility's or pen animal's sprite, or an add-on's icon. */
 export type UnlockPicture =
 	| { readonly kind: "sprite"; readonly id: SpriteId; readonly name: string }
 	| { readonly kind: "addOn"; readonly id: AddOn; readonly name: string };
@@ -107,9 +107,10 @@ export function viewNextLevel(
 	};
 }
 
-/** A sprite's picture, or none for an id with no sprite (content ahead of the art). */
+/** A sprite's picture, a pen's being its animal, or none for an id with no sprite (content ahead of the art). */
 function pictureSprite(id: string, name: string): readonly UnlockPicture[] {
-	return isSpriteId(id) ? [{ kind: "sprite", id, name }] : [];
+	const sprite = findPenAnimal(id) ?? id;
+	return isSpriteId(sprite) ? [{ kind: "sprite", id: sprite, name }] : [];
 }
 
 /** Whether the row unlocks an upgrade the line calls "upgrades": what the pictures and tiers leave. */

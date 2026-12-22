@@ -76,7 +76,8 @@ const modalHeader = tv({
 		root: "-mt-2 -mr-2 flex justify-between gap-3",
 		heading: "text-lg",
 		lead: "flex min-w-0 items-center gap-2.5",
-		picture: "grid size-10 shrink-0 place-items-center *:max-h-full *:max-w-full *:object-contain",
+		picture:
+			"grid size-10 shrink-0 grid-rows-1 place-items-center *:max-h-full *:max-w-full *:object-contain",
 		subtitle: "text-xs font-bold text-muted tabular-nums",
 	},
 	variants: {

@@ -609,7 +609,8 @@ card under the player panel's XP bar (#1245).
 ### PictureList
 
 A row of pictures, 44 × 40 px, each with its name under it in 12 px semibold, sharing the row
-evenly: the XP card's unlocks and ways to earn XP (#1177).
+evenly: the XP card's unlocks and ways to earn XP (#1177). A tall picture shrinks to fit its box, so
+it never covers its name. A pen's picture is its animal, here and in the pen's own panel.
 
 ### Tally
 
@@ -850,12 +851,12 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   and a tap on either opens the pen's panel; nothing on the map shows the feed mill (#1371). The
   pen's badge is its product on the way in a RingBadge, and a desktop hover grows the head of a
   HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its parts, its
-  badge or a fed animal opens its panel beside it, as a facility's: the pen in small and its product
-  line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of feed,
-  "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel as its
-  Chain stop does, while the map glides the mill and its panel into view (400 ms, `ease-in-out`,
-  none under reduced motion). On a phone the pen's own panel glides the pen to the top middle, over
-  the sheet.
+  badge or a fed animal opens its panel beside it, as a facility's: its animal in small and its
+  product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of
+  feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel
+  as its Chain stop does, while the map glides the mill and its panel into view (400 ms,
+  `ease-in-out`, none under reduced motion). On a phone the pen's own panel glides the pen to the
+  top middle, over the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

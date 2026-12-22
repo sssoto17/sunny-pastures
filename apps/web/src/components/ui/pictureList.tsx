@@ -38,6 +38,7 @@ const pictureList = tv({
 		root: "grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-1",
 		item: "grid content-start justify-items-center gap-0.5 text-center text-[12px] leading-tight font-semibold",
 		picture:
-			"grid h-10 w-11 place-items-center [&>*]:max-h-full [&>*]:max-w-full [&>img]:object-contain",
+			// One row of the box's height: an auto row grows to a tall picture, over the name under it.
+			"grid h-10 w-11 grid-rows-1 place-items-center [&>*]:max-h-full [&>*]:max-w-full [&>img]:object-contain",
 	},
 });

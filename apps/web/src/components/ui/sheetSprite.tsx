@@ -42,6 +42,8 @@ export function SheetSprite({ sheets, offset, onError }: SheetSpriteProps) {
 						alt=""
 						draggable={false}
 						src={sheets[pose]}
+						// As every sprite loads (#1207): the HUD draws the idle sheet as a still, from one cache.
+						crossOrigin="anonymous"
 						loading="lazy"
 						fetchPriority="low"
 						decoding="async"
