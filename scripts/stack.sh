@@ -40,7 +40,7 @@ usage() {
   cat >&2 <<'EOF'
 usage: scripts/stack.sh <command> ...
 
-  open [--as-admin] [--base <branch>] [--label <name>]... <branch>=<body-file>...
+  open [--as-admin] [--base <branch>] [--label [<branch>=]<name>]... <branch>=<body-file>...
       Push the parts, open each PR on the part below (part 1 on --base, default main), and link
       them as one native stack. Each part must be built on the one below and add commits of its
       own. A body file's first line is the PR title, with a conventional type such as
@@ -49,6 +49,9 @@ usage: scripts/stack.sh <command> ...
       ready, so each head gets one run per workflow (#809). Run it again after a failure:
       it reuses the PRs and the stack it finds. It refuses a reused PR below the top part that has
       auto-merge on, as add refuses any open part with it on (#720).
+      --label <name> labels every part; --label <branch>=<name> only that part. Put review:admin
+      only on the parts that meet a held row (CONSTRAINTS.md, "Escalation criteria"):
+      --label area:tools --label 7-guard=review:admin
   add <pr> [--as-admin] [--label <name>]... <branch>=<body-file>
       Append a part on top of the stack that holds <pr>.
   --as-admin is passed to scripts/open-pr.sh for each part: only for admin-owned paths, on a run
@@ -60,8 +63,10 @@ usage: scripts/stack.sh <command> ...
       parts it moves are drafts during the push, and are marked ready once GitHub shows their
       new heads; if the wait times out they stay drafts, and running it again marks them ready.
   refresh <pr>
-      After a lower part merged (GitHub retargets but doesn't rebase): rebase the open parts onto
-      the base, dropping the merged part's commits, then push as update does.
+      After the base moved, or a lower part merged (GitHub retargets but doesn't rebase): rebase
+      the open parts onto the base, dropping a merged part's commits, then push as update does.
+      Every part it moves gets a new head, so its CI, review and sign-off start over: when no part
+      has merged, run it for a conflict with the base, not each time the base moves.
   status <pr>
       Each part of the stack: its PR, state, base, approvals, checks, and whether the local
       branch matches GitHub's.
@@ -89,6 +94,22 @@ parse_parts() { # <branch>=<body-file>... -> branches, bodies; checks each befor
     problem=$(pr_title_problem "$(head -n1 "$f")")
     [[ -z $problem ]] || die 2 "$b: $problem"
     branches+=("$b") bodies+=("$f")
+  done
+}
+
+check_labels() { # each --label <branch>=<name> names a part of this run; a label name holds no "="
+  local l
+  for l in ${labels[@]+"${labels[@]}"}; do
+    [[ $l == *=* ]] || continue
+    [[ -n ${l#*=} && " ${branches[*]} " == *" ${l%%=*} "* ]] ||
+      die 2 "--label $l: give <branch>=<name>, with a branch that is one of the parts here"
+  done
+}
+
+labels_for() { # branch -> its labels, one per line: those for every part, and its own
+  local l
+  for l in ${labels[@]+"${labels[@]}"}; do
+    if [[ $l != *=* ]]; then echo "$l"; elif [[ ${l%%=*} == "$1" ]]; then echo "${l#*=}"; fi
   done
 }
 
@@ -126,15 +147,16 @@ ensure_pr() { # head base body-file [--draft] -> "<number> new|reused"; reuses a
     echo "${found%% *} reused"
     return
   fi
-  for l in ${labels[@]+"${labels[@]}"}; do args+=(--label "$l"); done # open-pr.sh adds them as it opens the PR
+  while IFS= read -r l; do args+=(--label "$l"); done < <(labels_for "$head") # open-pr.sh adds them as it opens the PR
   # its own line, so a failure stops here
   n=$("$OPEN_PR" ${open_pr_flags[@]+"${open_pr_flags[@]}"} --base "$base" ${args[@]+"${args[@]}"} "$head" "$f")
   echo "$n new"
 }
 
-add_labels() { # pr : on a PR this run reused
-  local l
-  for l in "${labels[@]}"; do
+add_labels() { # pr head : on a PR this run reused; it never takes a label off
+  local l own
+  mapfile -t own < <(labels_for "$2")
+  for l in ${own[@]+"${own[@]}"}; do
     gh api -X POST "$P/issues/$1/labels" -f "labels[]=$l" --jq 'length' >/dev/null
   done
 }
@@ -253,7 +275,7 @@ held_once() { # branch : its reflog holds origin's head, so this clone wrote tha
 }
 
 restack() { # stack-base onto upstream branch...
-  local base=$1 onto=$2 upstream=$3 here start b i wt below_new below_old
+  local base=$1 onto=$2 upstream=$3 here start b i wt below_new below_old below_name
   shift 3
   local heads=("$@")
   declare -A was_local was_remote
@@ -276,9 +298,14 @@ restack() { # stack-base onto upstream branch...
     b=${heads[i]}
     if ((i == 0)); then
       [[ -n $onto ]] || continue
-      below_new=$onto below_old=$upstream
+      below_new=$onto below_old=$upstream below_name=$base
     else
-      below_new=$(git rev-parse "refs/heads/${heads[i - 1]}") below_old=${was_remote[${heads[i - 1]}]}
+      below_name=${heads[i - 1]}
+      below_new=$(git rev-parse "refs/heads/$below_name")
+      # The part's own commits start above the local head below, or above GitHub's when only the
+      # part below was edited since.
+      below_old=${was_local[$below_name]}
+      git merge-base --is-ancestor "$below_old" "$b" || below_old=${was_remote[$below_name]}
     fi
     if git merge-base --is-ancestor "$below_new" "$b"; then
       # On top already. A merge commit in its range (the old merge-upward update) would stop
@@ -307,7 +334,7 @@ restack() { # stack-base onto upstream branch...
       git rebase --abort 2>/dev/null || true
       for b in "${heads[@]}"; do git update-ref "refs/heads/$b" "${was_local[$b]}"; done
       git switch -q "$start" 2>/dev/null || git switch -q --detach "$start"
-      die 2 "rebasing ${heads[i]} onto ${heads[i - 1]:-the base} conflicts: rebase it by hand, then run this again (nothing pushed)"
+      die 2 "rebasing ${heads[i]} onto $below_name conflicts: rebase it by hand, then run this again (nothing pushed)"
     fi
     echo "rebased $b"
   done
@@ -347,6 +374,7 @@ cmd_open() {
     esac
   done
   parse_parts "$@"
+  check_labels
   ((${#branches[@]} >= 2)) || die 2 "a stack needs at least 2 parts; one part is a plain PR"
   git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" 2>/dev/null ||
     die 2 "no branch $base on origin"
@@ -374,7 +402,7 @@ cmd_open() {
     # Every part waits as a draft: for the stack, and for its `opened` runs to finish (#809).
     got=$(ensure_pr "${branches[i]}" "${bases[i]}" "${bodies[i]}" --draft)
     nums+=("${got%% *}")
-    [[ $got == *reused ]] && add_labels "${nums[i]}"
+    [[ $got == *reused ]] && add_labels "${nums[i]}" "${branches[i]}"
   done
   ((whole)) || link_stack "${nums[@]}"
   wait_opened_runs "${nums[@]}"
@@ -417,6 +445,7 @@ cmd_add() {
     esac
   done
   parse_parts "$@"
+  check_labels
   ((${#branches[@]} == 1)) || die 2 "add takes one part"
   local s top
   s=$(require_stack "$pr")
@@ -436,7 +465,7 @@ cmd_add() {
   ((${#open_pr_flags[@]})) && draft=--draft # no run links it, so it waits as a draft for the link
   got=$(ensure_pr "${branches[0]}" "$top" "${bodies[0]}" $draft)
   n=${got%% *}
-  [[ $got == *reused ]] && add_labels "$n"
+  [[ $got == *reused ]] && add_labels "$n" "${branches[0]}"
   if [[ $(stack_of "$n") != "$s" ]]; then
     gh api -X POST "$P/stacks/$s/add" -F "pull_requests[]=$n" --jq .number >/dev/null ||
       die 1 "#$n is open on $top but not in stack #$s; run the same command again"
@@ -477,11 +506,13 @@ cmd_refresh() {
   git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base"
   fetch "${heads[@]}"
   # A merged part below: GitHub retargets the lowest open part to the base but leaves it on the
-  # merged part's commits, which a squash already holds, so it moves onto the base.
-  if [[ -n $upstream ]] && git cat-file -e "$upstream^{commit}" 2>/dev/null; then
+  # merged part's commits, which a squash already holds, so it moves onto the base. With none below,
+  # the lowest part moves from where it left the base: restack falls back to their merge base.
+  [[ -n $upstream ]] || upstream=origin/$base
+  if git cat-file -e "$upstream^{commit}" 2>/dev/null; then
     restack "$base" "origin/$base" "$upstream" "${heads[@]}"
   else
-    [[ -z $upstream ]] || echo "stack: the merged part's head ${upstream:0:7} isn't in this clone, so the lowest open part stays where it is; rebase it onto origin/$base by hand" >&2
+    echo "stack: the merged part's head ${upstream:0:7} isn't in this clone, so the lowest open part stays where it is; rebase it onto origin/$base by hand" >&2
     restack "$base" "" "" "${heads[@]}"
   fi
   ready_parts "${heads[@]}"
