@@ -571,6 +571,16 @@ describe("GET /api/audit (getAudit)", () => {
 		},
 	);
 
+	it("answers 500 when the check of an unflagged farm throws: a bug, not a busy store", async () => {
+		const { routes, audits, playerId, logged } = setUp({ isAdmin: true });
+		vi.mocked(audits.stateAt).mockResolvedValue(noFarm as unknown as FarmAt);
+
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=5`));
+
+		expect(response.status).toBe(500);
+		expect(logged).toHaveLength(1);
+	});
+
 	it("writes no latency sample: MUST-19.1 measures the players' routes", async () => {
 		const { routes, deferred } = setUp({ metrics: createMemoryMetrics() });
 

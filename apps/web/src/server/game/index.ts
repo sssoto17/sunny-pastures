@@ -5,7 +5,7 @@ import { stateHash, type Action, type FarmState } from "@sunny-pastures/sim";
 import type { Answer, AuditReport, BatchReport, FarmEnvelope } from "@/contract";
 import type { PlayerId } from "@/server/auth";
 import type { Rules } from "@/server/rules";
-import type { AuditStore, FarmRecord, GameStore, MetricsStore } from "@/server/store";
+import type { AuditStore, FarmAt, FarmRecord, GameStore, MetricsStore } from "@/server/store";
 import type { Timing } from "@/server/timing";
 
 import { findUnlocks } from "./unlocks";
@@ -178,10 +178,11 @@ export async function auditFarm(deps: AuditDeps, farmId: string, t: number): Pro
 	if (!log.ok) return log.busy;
 
 	const mismatches = timing.withTiming("sim", () => rules.listMismatches(farmId, log.value));
-	const rebuilt = await rebuildFarm(deps, farmId, t);
-	if (!rebuilt.ok && mismatches.length === 0) return rebuilt.busy;
+	const isFlagged = mismatches.length > 0;
+	const rebuilt = await callStore(deps, "load", () => audits.stateAt(farmId, t));
+	if (!rebuilt.ok && !isFlagged) return rebuilt.busy;
 
-	const farm = rebuilt.ok ? rebuilt.value : unbuilt;
+	const farm = rebuilt.ok ? checkFarm(deps, rebuilt.value, isFlagged) : unbuilt;
 	return { kind: "audited", audit: { farm: farmId, t, ...farm, mismatches } };
 }
 
@@ -191,26 +192,26 @@ type RebuiltFarm = Pick<AuditReport, "seq" | "rulesVersion" | "hash" | "faults">
 /** A flagged farm that can't be rebuilt at `t`. */
 const unbuilt: RebuiltFarm = { seq: null, rulesVersion: null, hash: null, faults: [] };
 
-/** The farm at `t`, checked. An edited snapshot may hold no farm at all, so the check can throw too. */
-async function rebuildFarm(
-	{ audits, rules, timing }: AuditDeps,
-	farmId: string,
-	t: number,
-): Promise<Stored<RebuiltFarm>> {
-	const rebuilt = await callStore({ timing }, "load", () => audits.stateAt(farmId, t));
-	if (!rebuilt.ok) return rebuilt;
-
-	const { state, seq, rulesVersion } = rebuilt.value;
+/**
+ * The rebuilt farm, checked. A flagged farm's snapshot may hold no farm at all, so there a throw
+ * means it can't be rebuilt; for any other farm it is a bug, and reaches the route as a 500.
+ */
+function checkFarm(
+	{ rules, timing }: AuditDeps,
+	{ state, seq, rulesVersion }: FarmAt,
+	isFlagged: boolean,
+): RebuiltFarm {
 	try {
-		const value = timing.withTiming("sim", () => ({
+		return timing.withTiming("sim", () => ({
 			seq,
 			rulesVersion,
 			hash: stateHash(state),
 			faults: rules.listFaults({ state, rulesVersion }),
 		}));
-		return { ok: true, value };
 	} catch (error) {
-		return { ok: false, busy: { kind: "busy", cause: "store", error } };
+		if (!isFlagged) throw error;
+
+		return unbuilt;
 	}
 }
 
