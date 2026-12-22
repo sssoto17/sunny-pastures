@@ -101,11 +101,10 @@ export interface Versions {
  * The game's registry. Version 1 is the slice content, released for playtest 1, whose staging farms
  * persist (#856). Version 2 adds corn, cows, the dairy and the pen upgrades, released before a
  * staging farm acted under it (#926). Version 3 adds strawberries and strawberry cake (#861).
- * Version 4 turns on the add-on switches (#1144), and is open: tunings land in its content until
- * it is released; version 3's hash and logs are the admin's step (ADR-0006, section 2). Each
- * released version's hash is recorded here, and its logs by the recording script
- * (`.github/scripts/record-rules-version.mjs`).
- * A tuning adds a new version and never edits a released one's content (ADR-0006, section 2).
+ * Version 4 turns on the add-on switches (#1144). Staging farms have played both, so both are
+ * released (#1191). Each released version's hash is recorded here, and its logs by the recording
+ * script (`.github/scripts/record-rules-version.mjs`).
+ * The next tuning adds version 5: a released version's content is never edited (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -119,10 +118,15 @@ export const registry: Registry = {
 			upgrade: fillFromContent(v2Content),
 			changes: [],
 		},
-		{ content: v3Content, contentHash: null, upgrade: fillFromContent(v3Content), changes: [] },
+		{
+			content: v3Content,
+			contentHash: "2ce9520e5b49a67ecd296c638d7942c8bc8b783696f1624cf59d1abdd9495a36",
+			upgrade: fillFromContent(v3Content),
+			changes: [],
+		},
 		{
 			content: v4Content,
-			contentHash: null,
+			contentHash: "bc1856a6b985068a8b3d402bb4459c8be163ff7b82d485c801cf1c0a872fd518",
 			upgrade: switchAddOnsOn(v4Content),
 			changes: ["facilities"],
 		},

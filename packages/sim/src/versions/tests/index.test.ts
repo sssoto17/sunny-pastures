@@ -48,17 +48,17 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("holds version 3 after version 2, with no change to version 2's facts (#861)", () => {
+	it("holds version 3 released, at its recorded hash, with no change to version 2's facts (#861, #1191)", () => {
 		expect(v3?.content).toBe(v3Content);
-		expect(v3?.contentHash).toBeNull();
+		expect(v3?.contentHash).toBe(stateHash(v3Content));
 		expect(v3?.changes).toEqual([]);
 	});
 
-	it("holds version 4 open and current: version 3's content with the add-on switches on (#1144)", () => {
+	it("holds version 4 released and current, at its recorded hash: version 3's content with the add-on switches on (#1144, #1191)", () => {
 		expect(registry.later).toHaveLength(3);
 		expect(v4?.content).toEqual({ ...v3Content, addOnSwitches: true });
 		expect(v4?.content).toBe(v4Content);
-		expect(v4?.contentHash).toBeNull();
+		expect(v4?.contentHash).toBe(stateHash(v4Content));
 		expect(v4?.changes).toEqual(["facilities"]);
 		expect(currentRulesVersion).toBe(4);
 		expect(currentContent).toBe(v4Content);

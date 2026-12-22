@@ -624,8 +624,8 @@ const [v2FeedMill, v2Bakery, v2Dairy] = v2Content.facilities;
 
 /**
  * Rules version 3's content (ADR-0006, section 2): version 2's (`v2Content`, frozen since #926) with
- * strawberries, strawberry cake and the order slots added. It is open: tunings land here until it
- * is released, and never in a released version's. Strawberries and strawberry cake (#861, the
+ * strawberries, strawberry cake and the order slots added. Staging farms have played it, so it is
+ * frozen too (#1191): a tuning adds a new version. Strawberries and strawberry cake (#861, the
  * factory's proposal for the admin): strawberries unlock at Level 4, so they grow before bakery
  * tier 3 makes the cake at Level 5 (R14), and the cake takes a crop, an animal good and a dairy
  * good (MUST-03.6). Levels 4 and 5 give two order slots each, so the board reaches MUST-04.1's 9.
@@ -685,8 +685,8 @@ export const v3Content = {
 /**
  * Rules version 4's content (#1144): version 3's with the add-on switches on, so each bought add-on
  * switches on and off and the Loop loops the recipe the player picks (ADR-0006, section 8: a
- * behaviour change ships as a new version whose content switches it on). Open: tunings land here
- * until it is released.
+ * behaviour change ships as a new version whose content switches it on). Staging farms have played
+ * it, so it is frozen too (#1191): the next tuning adds version 5.
  */
 export const v4Content = { ...v3Content, addOnSwitches: true } as const satisfies Content;
 
