@@ -31,8 +31,11 @@
 //    rounds limit is the routine's (D7). A stack (#1113; ADR-0012, section 9), an issue's several
 //    open PRs, gets one revise run for all its parts, on its lowest part sent back: a verdict given
 //    after the claim is one that run may not have read, so it counts as well as the head's push. A
-//    stack with a part that isn't all the factory's is skipped, and so is one only in conflict: no
-//    run rebases a stack onto main;
+//    stack in conflict with main (conflicts.json, never `mergeable`, which compares a part with the
+//    one below) gets one run too: a revise run when a part is sent back, else a conflict run on the
+//    part that conflicts, unless a run was claimed after every part's head. A stack with a part that
+//    isn't all the factory's gets no run; in conflict, it gets a comment instead (`comments`),
+//    whatever else the sweep does;
 // 5. backpressure on the review queue: as many open factory PRs (drafts included) as the cap, or
 //    more, fires no new issue. A PR that merges or closes lowers the count, and the next sweep
 //    goes on. An issue's PRs count once, so a stack is one PR (#1113). A factory PR, the same
@@ -73,12 +76,13 @@
 // signals (the only repository_dispatch type it takes).
 // Env: FACTORY_ENABLED, FACTORY_MAX_OPEN_PRS (vars, through env:), SWEEP_EVENT, SWEEP_ACTION,
 // SWEEP_LABEL, SWEEP_ISSUE, SWEEP_RUN_WORKFLOW, SWEEP_RUN_TITLE (the event, through env:),
-// SWEEP_DIR holding items, issues, pulls, closed, refs, reviews and done .json (each an array) and
-// commits/<n>.json for each PR sunny-factory[bot] opened (#781), GITHUB_OUTPUT (gets `issue=<n>`,
-// `pr=<n>` and `head=<sha>`, each empty unless it is the one fired, `mode=` issue, revise or
+// SWEEP_DIR holding items, issues, pulls, closed, refs, reviews, done and conflicts .json (each an
+// array) and commits/<n>.json for each PR sunny-factory[bot] opened (#781), GITHUB_OUTPUT (gets
+// `issue=<n>`, `pr=<n>` and `head=<sha>`, each empty unless it is the one fired, `mode=` issue, revise or
 // conflict (empty with neither), and `labels=<JSON>`, the label moves as `[{issue, to, why}]`, `to`
 // null for none, with `since`, the run's claim, on a move that ends a run at factory:failed: the
-// comments since then hold the stop reason factory-label.sh quotes), GITHUB_STEP_SUMMARY (optional).
+// comments since then hold the stop reason factory-label.sh quotes), and `comments=<JSON>`, the
+// entries of conflicts.json to comment on), GITHUB_STEP_SUMMARY (optional).
 // Exit codes: 0 decided (fire or not), 2 could not run (a file missing or not an array): the
 // step fails rather than guess, and nothing is written to GITHUB_OUTPUT.
 // Tests: .github/scripts/tests/factory-sweep.test.mjs
@@ -103,21 +107,21 @@ const REPO_URL = "https://api.github.com/repos/sssoto17/sunny-pastures";
 // A routine run's claim goes stale after 3 hours (D7; admin, 28 Nov 2026, #710).
 const STALE_MS = 3 * 60 * 60 * 1000;
 // The gathered files, SWEEP_DIR/<name>.json.
-const FILES = ["items", "issues", "pulls", "closed", "refs", "reviews", "done"];
+const FILES = ["items", "issues", "pulls", "closed", "refs", "reviews", "done", "conflicts"];
 // The factory:* states, least advanced first (#619): each label's name after `factory:`.
 const STATES = FACTORY_LABELS.map((name) => name.slice(name.indexOf(":") + 1));
 const [READY, WORKING, REVIEW, FAILED] = STATES;
 
 /**
  * The sweep's decision:
- * `{ dispatch, fix, reason, open, lanes, cap, eligible, skipped, fixSkipped, moves }`.
+ * `{ dispatch, fix, reason, open, lanes, cap, eligible, skipped, fixSkipped, moves, comments }`.
  * `dispatch` is an issue number or null; `fix` a PR run `{ pr, head, mode }` or null (at most one
  * of the two is set); `open` the factory's open PRs, counted against the cap, a stack once;
  * `lanes` the other
  * open PRs opened as sunny-factory[bot], not counted (#657); `moves` the label moves to write,
  * `{ issue, from, to, why }` with `to` a state or null (no factory:* label), plus `since` when it
- * ends a run at factory:failed. `enabled` and `maxOpenPrs` are the raw variables, `wake` readWake's
- * answer, `now` the time in ms; the arrays are the gathered files (only read once the switch is on).
+ * ends a run at factory:failed; `comments` the stacks in conflict to comment on. `enabled` and
+ * `maxOpenPrs` are the raw variables, `wake` readWake's answer, `now` the time in ms; the arrays are the gathered files (only read once the switch is on).
  */
 export const decideSweep = ({ enabled, maxOpenPrs, now = Date.now(), ...data }) => {
 	const none = {
@@ -130,12 +134,13 @@ export const decideSweep = ({ enabled, maxOpenPrs, now = Date.now(), ...data }) 
 		skipped: [],
 		fixSkipped: [],
 		moves: [],
+		comments: [],
 	};
 	if (enabled !== "true") {
 		return { ...none, reason: `switch off: FACTORY_ENABLED is ${JSON.stringify(enabled ?? "")}` };
 	}
 	const { moves, states } = reconcile(data, { now });
-	const base = { ...none, moves };
+	const base = { ...none, moves, comments: stacksToComment(data) };
 	const cap = readCap(maxOpenPrs);
 	if (cap === null) {
 		const shown = JSON.stringify(maxOpenPrs);
@@ -307,19 +312,42 @@ function newestClosed(closed, n) {
 	return mine.reduce((a, b) => (a && a.number > b.number ? a : b), null);
 }
 
+// The stacks in conflict no factory run fixes: a part of theirs isn't the factory's. A stack with a
+// part the pulls list no longer holds has changed since it was read, so the next sweep judges it.
+function stacksToComment({ conflicts = [], pulls }) {
+	return conflicts.filter((c) => {
+		const parts = c.parts.map((n) => pulls.find((p) => p.number === n));
+		return parts.every(Boolean) && !parts.every((p) => p.factory === true);
+	});
+}
+
 // The first PR run, conflicts before revisions (D11), each by number: `fix` is
 // `{ pr, head, mode }`, with the PRs skipped on the way and why. A conflict with changes
-// requested is one revise run (D12).
+// requested is one revise run (D12), so in a stack the part sent back goes before the one in
+// conflict.
 function selectPrRun(data, states) {
 	const fixSkipped = [];
 	// `factory`: every commit is the factory's (the gather). Lanes open PRs as the App too.
 	const own = data.pulls.filter((p) => p.user?.login === BOT && p.factory === true && p.head?.sha);
-	const conflict = (p) => (p.mergeable === false ? 0 : 1);
-	own.sort((a, b) => conflict(a) - conflict(b) || a.number - b.number);
-	for (const pr of own) {
-		const asked = prMode(pr, data.reviews);
-		if (!asked) continue;
-		const why = stackHold(pr, asked.mode, stackOf(pr, data.pulls));
+	const runs = own.flatMap((pr) => {
+		const parts = stackOf(pr, data.pulls);
+		const inStack = parts.length > 1;
+		const conflict = inStack
+			? (data.conflicts ?? []).find((c) => c.parts.includes(pr.number))?.pr
+			: pr.mergeable === false && pr.number;
+		const asked = prMode(pr, data.reviews, conflict === pr.number);
+		const first = inStack ? Math.min(...parts.map((p) => p.number)) : pr.number;
+		return asked ? [{ pr, parts, asked, first, conflicted: Boolean(conflict) }] : [];
+	});
+	runs.sort(
+		(a, b) =>
+			Number(b.conflicted) - Number(a.conflicted) ||
+			a.first - b.first ||
+			Number(a.asked.mode === "conflict") - Number(b.asked.mode === "conflict") ||
+			a.pr.number - b.pr.number,
+	);
+	for (const { pr, parts, asked } of runs) {
+		const why = stackHold(parts);
 		const run = why ? { why } : routineRun(pr, asked, data, states);
 		if (run.why) fixSkipped.push({ pr: pr.number, why: run.why });
 		else return { fix: run.fix, fixSkipped };
@@ -334,19 +362,19 @@ function stackOf(pr, pulls) {
 }
 
 // Why no run may take this part of a stack, or null (a lone PR is never held here).
-function stackHold(pr, mode, parts) {
+function stackHold(parts) {
 	if (parts.length < 2) return null;
 	const other = parts.find((p) => p.factory !== true);
-	if (other) return `its stack's part PR #${other.number} has commits that aren't the factory's`;
-	if (mode === "revise") return null;
-	return `its stack is in conflict, and no run rebases a stack: scripts/stack.sh refresh ${pr.number}`;
+	return other
+		? `its stack's part PR #${other.number} has commits that aren't the factory's`
+		: null;
 }
 
 // The run a PR asks for, `{ mode, at }`, or null: revise when the newest verdict on the head asks
-// for fixes (`at`, when it was given), conflict when GitHub reads the PR as unmergeable. The
+// for fixes (`at`, when it was given), conflict when the PR is `inConflict`. The
 // admin's verdict counts beside the reviewer's (#711: the admin's Request
 // changes wakes the sweep through review-handoff.yml).
-function prMode(pr, reviews) {
+function prMode(pr, reviews, inConflict) {
 	const review = newestVerdict(
 		reviews.filter((r) => r.pr === pr.number),
 		HANDOFF_REVIEWERS,
@@ -354,7 +382,7 @@ function prMode(pr, reviews) {
 	if (review?.commit_id === pr.head.sha && wantsFixes(review)) {
 		return { mode: "revise", at: review.submitted_at };
 	}
-	return pr.mergeable === false ? { mode: "conflict" } : null;
+	return inConflict ? { mode: "conflict" } : null;
 }
 
 // A PR run under the routine, which leaves no GitHub run to count (#710): the sweep's own claim
@@ -362,7 +390,8 @@ function prMode(pr, reviews) {
 // claim made since the head was pushed means a run already had this head: never twice on one head.
 // The rounds limit is the routine's, counted in its plan comment (D7, #711).
 // A stack's run on one part leaves the parts below at their heads, so there a verdict given after
-// the claim is new too (#1113).
+// the claim is new too (#1113). A conflict run is the whole stack's, so there the newest head of any
+// part counts.
 function routineRun(pr, { mode, at }, { issues, pulls }, states) {
 	const head = pr.head.sha;
 	const n = branchIssue(pr.head.ref);
@@ -371,9 +400,11 @@ function routineRun(pr, { mode, at }, { issues, pulls }, states) {
 	if (!n || states.get(n)?.to !== REVIEW) {
 		return { why: `its branch names no open issue at ${label(REVIEW)} to claim` };
 	}
-	const pushed = Date.parse(pr.head_date ?? "");
+	const parts = stackOf(pr, pulls);
+	const stacked = parts.length > 1;
+	const moved = mode === "conflict" ? parts : [pr];
+	const pushed = Math.max(...moved.map((p) => Date.parse(p.head_date ?? "")));
 	if (Number.isNaN(pushed)) return { why: "its head's date wasn't read" };
-	const stacked = stackOf(pr, pulls).length > 1;
 	const asked = stacked ? Math.max(pushed, Date.parse(at ?? "") || 0) : pushed;
 	const since = issues.find((i) => i.number === n && !i.pull_request)?.working_since;
 	// The sweep reads no comments, so the line names where a stopped run's reason is rather than
@@ -463,6 +494,10 @@ function summarise(d, enabled) {
 	if (d.fixSkipped.length) {
 		lines.push("", "PR runs skipped:", "", ...d.fixSkipped.map((s) => `- PR #${s.pr}: ${s.why}`));
 	}
+	if (d.comments.length) {
+		const stacks = d.comments.map((c) => `- stack #${c.stack}: the conflict starts in PR #${c.pr}`);
+		lines.push("", "Stacks in conflict that no factory run fixes:", "", ...stacks);
+	}
 	if (d.moves.length) lines.push("", "Labels:", "", ...d.moves.map((m) => `- ${labelLine(m)}`));
 	const chosen = d.fix ? `a ${d.reason}` : d.dispatch ? `#${d.dispatch}` : null;
 	lines.push(
@@ -551,15 +586,18 @@ const main = () => {
 		wake,
 	};
 	for (const m of d.moves) console.log(`LABELS ${labelLine(m)}`);
+	for (const c of d.comments) {
+		console.log(`STACK #${c.stack} in conflict from PR #${c.pr}, not the factory's: a comment`);
+	}
 	console.log(sweepLine(d));
 	if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summarise(d, enabled));
 	appendFileSync(env.GITHUB_OUTPUT ?? "/dev/stdout", outputs(d));
 };
 
 // What the labels and fire jobs read: at most one of the issue and the PR run is set,
-// the mode the fire sends (issue, revise or conflict; empty with neither), and the label moves as
-// one line of JSON.
-function outputs({ dispatch, fix, moves }) {
+// the mode the fire sends (issue, revise or conflict; empty with neither), and the label moves and
+// the stacks to comment on, each as one line of JSON.
+function outputs({ dispatch, fix, moves, comments }) {
 	const labels = JSON.stringify(
 		moves.map(({ issue, from, to, why, since }) => ({
 			issue,
@@ -571,7 +609,7 @@ function outputs({ dispatch, fix, moves }) {
 	);
 	const mode = fix?.mode ?? (dispatch ? "issue" : "");
 	const pr = fix?.pr ?? "";
-	return `issue=${dispatch ?? ""}\npr=${pr}\nhead=${fix?.head ?? ""}\nmode=${mode}\nlabels=${labels}\n`;
+	return `issue=${dispatch ?? ""}\npr=${pr}\nhead=${fix?.head ?? ""}\nmode=${mode}\nlabels=${labels}\ncomments=${JSON.stringify(comments)}\n`;
 }
 
 if (isMain(import.meta.url)) {

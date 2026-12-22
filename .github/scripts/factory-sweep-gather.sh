@@ -22,6 +22,9 @@
 #   gets `mergeable` (`GET …/pulls/{n}`, a null read again), and reviews.json holds their reviews
 #   by sunny-reviewer[bot] and the admin (`reviewers`, factory-rules.mjs HANDOFF_REVIEWERS; #711),
 #   each with its PR's number;
+# - conflicts.json: the open stacks on main that conflict with it, with the part and the files
+#   (stack-conflicts.mjs `find`; ADR-0012, section 9), whoever opened them: `mergeable` compares a
+#   part with the one below, so it misses a conflict above the lowest part;
 # - items.json: the board's issue items with Priority, Week and Size (D9, #710), in the order the
 #   REST Projects API lists them, through scripts/lib/project-rest.sh with BOARD_PROJECT_TOKEN in
 #   PROJECT_GH_TOKEN, used on the Project's calls only. Status, Mode and Track aren't read (#619).
@@ -120,6 +123,12 @@ for n in $(jq -r '.[]' <<<"$app"); do
 done
 jq --argjson m "$mergeable" 'map(.mergeable = $m[.number | tostring])' "$dir/pulls.json" >"$dir/pulls.tmp"
 mv "$dir/pulls.tmp" "$dir/pulls.json"
+gh api --paginate "$r/stacks?per_page=100" --jq '.[] | select(.open and .base.ref == "main")
+  | {stack: .number, parts: [.pull_requests[] | select(.state == "open") | {number, sha: .head.sha}]}
+  | select(.parts != [])' >"$dir/stacks.ndjson"
+jq -s . "$dir/stacks.ndjson" |
+  node "$here/stack-conflicts.mjs" find "${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY" >"$dir/conflicts.json"
+rm "$dir/stacks.ndjson"
 gh api --paginate "$r/git/matching-refs/heads/" --jq '.[] | {ref}' | jq -s . >"$dir/refs.json"
 gh api "$r/pulls?state=closed&sort=updated&direction=desc&per_page=100" --jq '[.[]
   | select(.user.login == "sunny-factory[bot]") | {number, head: {ref: .head.ref}, merged_at}]' >"$dir/closed.json"
@@ -136,5 +145,5 @@ project_gh api --paginate "$PROJECT_API/items?per_page=100&fields=$ids" --jq "$P
 echo "SWEEP gather: issues=$(jq length "$dir/issues.json")" \
   "pulls=$(jq length "$dir/pulls.json") closed=$(jq length "$dir/closed.json")" \
   "branches=$(jq length "$dir/refs.json") reviews=$(jq length "$dir/reviews.json")" \
-  "done=$(jq length "$dir/done.json")" \
+  "done=$(jq length "$dir/done.json") conflicts=$(jq length "$dir/conflicts.json")" \
   "items=$(jq length "$dir/items.json")"

@@ -1248,7 +1248,8 @@ review.
     ([REST reference](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request-asynchronously)).
     `bypass_rules` is never sent. It doesn't need the stack rebased first: `main` doesn't require
     up-to-date branches, and `ci` on `push` to `main` still tests what landed. A stack in conflict
-    with `main` waits for `scripts/stack.sh refresh`.
+    with `main` waits until it is rebased: a factory run does it for a factory stack, and the sweep
+    comments on any other (ADR-0012, section 9).
   - **Stricter than the rulesets in one place.** A skipped required check passes a ruleset, so the
     script asks for a real success of each one, and for no failed or cancelled run beside it. Only
     `ci / typecheck`, `ci / lint` and `ci / test` may be skipped on a lower part, and then the top

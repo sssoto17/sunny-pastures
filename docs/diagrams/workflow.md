@@ -250,8 +250,9 @@ a lower part merges. Read the rule there; this is only a pointer. Every lane, cl
 and keeps its stack with `scripts/stack.sh` (#264), never with hand-chained bases. Once every part
 is approved, green and without `review:admin`, `stack-merge.yml` merges the whole stack (#1381). To
 see why a stack is still waiting, open the latest `stack-merge` run's `Judge every open stack` step:
-it prints one line per stack with the part and the reason. A part in conflict with `main` needs
-`scripts/stack.sh refresh`.
+it prints one line per stack with the part and the reason. When a stack conflicts with `main`, the
+sweep sends a factory run to fix a factory stack, and comments on any other with the part, the files
+and the commands (ADR-0012, section 9).
 
 Evening, about 10 minutes. This routine stays manual, with no schedule: it needs local state (the
 worktrees, the handoff), which a cloud routine can't see.
