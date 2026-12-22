@@ -2,10 +2,10 @@ import "server-only";
 
 import { stateHash, type Action, type FarmState } from "@sunny-pastures/sim";
 
-import type { Answer, BatchReport, FarmEnvelope } from "@/contract";
+import type { Answer, AuditReport, BatchReport, FarmEnvelope } from "@/contract";
 import type { PlayerId } from "@/server/auth";
 import type { Rules } from "@/server/rules";
-import type { FarmRecord, GameStore, MetricsStore } from "@/server/store";
+import type { AuditStore, FarmRecord, GameStore, MetricsStore } from "@/server/store";
 import type { Timing } from "@/server/timing";
 
 import { findUnlocks } from "./unlocks";
@@ -155,6 +155,41 @@ export async function loadFarm(deps: GameDeps, playerId: PlayerId): Promise<Load
 	return { kind: "loaded", farm: buildEnvelope(deps, loaded.value) };
 }
 
+/** What an audit runs on: its own store and the rules' check, and none of the loop's deps. */
+export interface AuditDeps {
+	readonly audits: AuditStore;
+	readonly rules: Pick<Rules, "listFaults">;
+	readonly timing: Timing;
+}
+
+/** What `auditFarm` found. */
+export type AuditResult = { readonly kind: "audited"; readonly audit: AuditReport } | Busy;
+
+/**
+ * Rebuilds a farm at server time `t` from its log and checks it against MUST-14's invariants
+ * (`GET /api/audit`, MUST-16.2; #878). Never writes. A log that doesn't replay is the store's
+ * error, as on a load, so it is `busy` with the reason for the server's log.
+ */
+export async function auditFarm(
+	{ audits, rules, timing }: AuditDeps,
+	farmId: string,
+	t: number,
+): Promise<AuditResult> {
+	const rebuilt = await callStore({ timing }, "load", () => audits.stateAt(farmId, t));
+	if (!rebuilt.ok) return rebuilt.busy;
+
+	const { state, seq, rulesVersion } = rebuilt.value;
+	const audit = timing.withTiming("sim", () => ({
+		farm: farmId,
+		t,
+		seq,
+		rulesVersion,
+		hash: stateHash(state),
+		faults: rules.listFaults({ state, rulesVersion }),
+	}));
+	return { kind: "audited", audit };
+}
+
 /** One attempt's sim work: the farm after the action, and the answer to commit with it. */
 type Step =
 	| { readonly ok: true; readonly next: FarmState; readonly answer: Answer }
@@ -248,7 +283,7 @@ type Stored<T> =
  * a 500.
  */
 async function callStore<T>(
-	{ timing }: GameDeps,
+	{ timing }: Pick<GameDeps, "timing">,
 	phase: "load" | "commit",
 	call: () => Promise<T>,
 ): Promise<Stored<T>> {
