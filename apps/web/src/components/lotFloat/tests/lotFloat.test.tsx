@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FarmState } from "@sunny-pastures/sim";
 
@@ -28,24 +28,41 @@ const working: Partial<FarmState> = {
 	],
 };
 
+/** Gives the lot `badge` stands on a box on the screen, which jsdom has none of. */
+function standLot(badge: HTMLElement, at: { readonly right: number; readonly top: number }) {
+	const lot = badge.parentElement;
+	if (lot === null) throw new Error("The badge has no lot.");
+
+	const box = { ...at, left: at.right - 100, bottom: at.top + 100, width: 100, height: 100 };
+	vi.spyOn(lot, "getBoundingClientRect").mockReturnValue(box as DOMRect);
+}
+
 describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 	"the hover card of the $label (#1369)",
 	({ label }) => {
 		const name = new RegExp(`^${label}`);
 
-		it("draws its disc at the map's zoom, as the badge is drawn", async () => {
+		it("stands its disc on the badge, drawn at the map's zoom as the badge is", async () => {
 			const user = await renderLoadedFarm(harness, start, working);
 			await user.click(screen.getByRole("button", { name: "Zoom in" }));
 			const badge = getLotBadge(name);
-			const zoom = getComputedStyle(badge).getPropertyValue("--map-zoom");
-			expect(Number(zoom)).not.toBe(1);
+			const zoom = Number(getComputedStyle(badge).getPropertyValue("--map-zoom"));
+			expect(zoom).not.toBe(1);
+			standLot(badge, { right: 500, top: 300 });
 			const picture = badge.querySelector("img")?.className;
 
 			await user.hover(getLotTile(name));
 
 			const card = screen.getByRole("group", { name: label });
-			expect(getComputedStyle(card).getPropertyValue("--map-zoom")).toBe(zoom);
 			expect(card.querySelector("[data-progress] img")?.className).toBe(picture);
+			const disc = card.querySelector("[data-progress]")?.parentElement;
+			expect(disc?.className).toContain("*:origin-top-left *:[scale:var(--map-zoom,1)]");
+			// The badge: 48 map px wide, a quarter of it past the lot's right, standing on its top. The
+			// card's border and padding put its disc 9 px in.
+			const float = card.parentElement?.style;
+			expect(float?.getPropertyValue("--map-zoom")).toBe(String(zoom));
+			expect(Number.parseFloat(float?.left ?? "") + 9).toBeCloseTo(500 - 36 * zoom);
+			expect(Number.parseFloat(float?.top ?? "") + 9).toBeCloseTo(300 - 48 * zoom);
 		});
 	},
 );

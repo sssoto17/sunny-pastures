@@ -69,7 +69,8 @@ const hoverCard = tv({
 			"rounded-[calc(var(--card-disc)/2+6px)_24px_24px_24px]",
 		].join(" "),
 		head: "grid grid-cols-[var(--card-disc)_minmax(0,1fr)] items-center gap-2.5",
-		disc: "block size-(--card-disc) *:origin-top-left *:[scale:var(--map-zoom,1)]",
+		// At the top, not centred: zoomed out, the words are taller than the disc.
+		disc: "block self-start size-(--card-disc) *:origin-top-left *:[scale:var(--map-zoom,1)]",
 		title: "font-display text-lg leading-tight",
 		line: "text-xs leading-snug font-bold text-muted tabular-nums",
 		// Lined up with the name: the disc and the head's 10 px gap.

@@ -269,7 +269,8 @@
 
 /* The hover card grows out of its disc and shrinks back into it, the prototype's `grow` and
    `shrink` (#1173): a round box 2 px wider than the disc, which stands 9 px in and is as large as
-   the map's zoom draws it (`--card-disc`, #1369), to the card's own edges. HoverCard sets the timings, 260 ms open and 160 ms shut. */
+   the map's zoom draws it (`--card-disc`, #1369), to the card's own edges. HoverCard sets
+   the timings, 260 ms open and 160 ms shut. */
 @keyframes card-grow {
 	from {
 		clip-path: inset(
