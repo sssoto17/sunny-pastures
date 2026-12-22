@@ -3,7 +3,7 @@ import { mulberry32 } from "@sunny-pastures/sim";
 import type { Walk } from "@/components/ui";
 
 // A pen animal's route (#1321; ADR-0010, section 6c): a fixed loop of rests and walks inside its
-// pen's walkable area, made from a seed, so it is data the tests read and CSS keyframes play. Pure:
+// own walkable area, made from a seed, so it is data the tests read and CSS keyframes play. Pure:
 // the same seed gives the same route. Cosmetic, so it is no part of the sim.
 
 /** A point in px, in any one box. */
@@ -14,13 +14,13 @@ interface Point {
 
 export interface RoutePlan {
 	readonly seed: number;
-	/** Where the loop starts and ends, inside one of `areas`. */
+	/** Where the loop starts and ends, inside `area`. */
 	readonly start: Point;
 	/**
-	 * Convex areas' corners, clockwise on screen, so a straight walk between two points in one never
-	 * leaves it. The route keeps to the first that holds `start`; it throws when none does.
+	 * A convex area's corners, clockwise on screen, so a straight walk between two points in it never
+	 * leaves it. It throws when `start` is outside.
 	 */
-	readonly areas: readonly (readonly Point[])[];
+	readonly area: readonly Point[];
 	/** How far it walks while its walk sheet plays once, in px. */
 	readonly stride: number;
 	/** One play of a sheet, in ms. */
@@ -31,9 +31,8 @@ export interface RoutePlan {
 const shortestLoop = 60_000;
 
 /** The route of `plan`: a rest then a walk, until the loop is long enough and the last walk leads home. */
-export function findRoute({ seed, start, areas, stride, loopTime }: RoutePlan): Walk {
-	const area = areas.find((each) => isInside(each, start));
-	if (area === undefined) throw new Error("The route starts outside every walkable area.");
+export function findRoute({ seed, start, area, stride, loopTime }: RoutePlan): Walk {
+	if (!isInside(area, start)) throw new Error("The route starts outside its walkable area.");
 
 	const next = createRandom(seed);
 	const legs: Walk["legs"][number][] = [];

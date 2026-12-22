@@ -335,7 +335,7 @@ arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 styl
 ## 6c. The pen animals' walk: a route as data, played by CSS
 
 **Decision (#1321, 22 Dec 2026).** Each animal on a pen's stage has a **route**: a closed loop, a
-minute or more long, of rests and walks between points in its pen's walkable area. A pure, seeded
+minute or more long, of rests and walks between points in its own patch of the pen. A pure, seeded
 function makes it (`map/route.ts`), and the `Walker` atom plays it as CSS keyframes: `translate` for
 the place, `z-index` for the feet's depth, and custom properties that tell the SheetSprite inside
 which sheet shows and which way it faces.
@@ -345,10 +345,14 @@ which sheet shows and which way it faces.
   store, and the tests check every point of a route without a layout.
 - **One timeline.** Place, depth, sheet and facing play on one element, and the picture inherits the
   last two. It can remount (the squash as feed lands does that) and still match the walk.
-- **Depth.** The herd draws at its lot's depth, so the walkable area stays in the band of
-  `col + row` between the props under the herd and those over it (#1320); `z-index` orders the
-  animals among themselves. An area is convex, so a straight walk never leaves it. A pen whose spots
-  no one convex area holds lists more, and an animal keeps to the first that holds its spot.
+- **Depth.** The herd draws at its lot's depth, so every patch stays in the band of `col + row`
+  between the props under the herd and those over it (#1320); `z-index` orders the animals among
+  themselves. A patch is convex, so a straight walk never leaves it.
+- **Room.** Each animal has a patch of its own, and a pen's patches keep a body's width between
+  them, so no two animals ever cover each other (admin, 22 Dec 2026: they stood too close). The cost
+  is shorter walks. Rejected: one area shared by the pen's animals, as first built (nothing keeps
+  two apart); routes planned together on one clock so that they avoid each other (longer walks, but
+  a planner with dead ends, for a pen with room for three cows side by side).
 - **Speed.** A walk is timed by its stride, the px walked while the walk sheet plays once, so the
   feet keep to the ground when the sheets' one speed is tuned (#1364).
 - **Rejected:** a `requestAnimationFrame` loop that moves each animal every frame (needs an

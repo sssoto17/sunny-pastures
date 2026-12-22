@@ -8,17 +8,8 @@ const area = [
 	{ x: 80, y: 40 },
 	{ x: 20, y: 40 },
 ];
-/** Holds the start too, so the route must keep to the first. */
-const wide = [
-	{ x: -500, y: -500 },
-	{ x: 500, y: -500 },
-	{ x: 500, y: 500 },
-	{ x: -500, y: 500 },
-];
-/** Doesn't hold the start, so the route must pass it over. */
-const elsewhere = wide.map(({ x, y }) => ({ x: x + 1000, y }));
 const start = { x: 50, y: 20 };
-const plan = { start, areas: [elsewhere, area, wide], stride: 12, loopTime: 1500 };
+const plan = { start, area, stride: 12, loopTime: 1500 };
 const seeds = Array.from({ length: 50 }, (_, seed) => seed);
 const routeOf = (seed: number) => findRoute({ seed, ...plan });
 
@@ -34,7 +25,7 @@ function readLegs(seed: number) {
 }
 
 describe("findRoute (#1321)", () => {
-	it("keeps every point inside the first walkable area that holds its start", () => {
+	it("keeps every point inside its walkable area", () => {
 		for (const { x, y } of seeds.flatMap((seed) => routeOf(seed).legs)) {
 			// The trapezium's four sides; a straight walk between two points inside it stays inside.
 			expect(y).toBeGreaterThanOrEqual(0);
@@ -67,8 +58,8 @@ describe("findRoute (#1321)", () => {
 		}
 	});
 
-	it("refuses a start outside every area", () => {
-		expect(() => findRoute({ seed: 1, ...plan, areas: [elsewhere] })).toThrow("outside every");
+	it("refuses a start outside its area", () => {
+		expect(() => findRoute({ seed: 1, ...plan, start: { x: 5, y: 20 } })).toThrow("outside its");
 	});
 
 	it("gives the same route for the same seed, and another for another", () => {
