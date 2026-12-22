@@ -26,7 +26,7 @@ import { createTiming, type Timing } from "@/server/timing";
  * environment, which `connect` builds inside each request's handling (#470).
  */
 export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store" | "metrics" | "rules"> {
-	readonly rules: GameDeps["rules"] & Pick<Rules, "listFaults">;
+	readonly rules: GameDeps["rules"] & Pick<Rules, "listFaults" | "listMismatches">;
 	/** The server's log, for a store error behind a 503 and a bug behind a 500. Never a body. */
 	readonly logError: (error: unknown) => void;
 	/**
@@ -49,7 +49,7 @@ export interface Connection {
 	readonly metrics: MetricsStore | null;
 	/** The players' display names (MUST-09.5; #872). */
 	readonly profiles: ProfileStore;
-	/** The audit's read of a farm's log (MUST-16.2; #878). */
+	/** The audit's reads of a farm's log (MUST-16.2, 16.3; #878, #879). */
 	readonly audits: AuditStore;
 }
 
@@ -67,7 +67,8 @@ export interface FarmRoutes {
 	/**
 	 * `GET /api/audit?farm=<id>&t=<ms>`: 403 for every caller but the admin (MUST-16.5; #877), one
 	 * without a valid session included, before the query is read. The admin gets 200 `{ audit }`,
-	 * the farm rebuilt at `t` and checked (MUST-16.2), or 400 for a `t` after server time (#878).
+	 * the farm rebuilt at `t` and checked (MUST-16.2) and its whole log compared with what was
+	 * stored beside it (MUST-16.3), or 400 for a `t` after server time (#878).
 	 */
 	getAudit(request: Request): Promise<Response>;
 }

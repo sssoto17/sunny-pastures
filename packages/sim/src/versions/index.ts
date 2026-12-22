@@ -5,12 +5,23 @@
 // at a time (section 6), Event Sourcing replay with a version step (section 5). Rejected: keeping
 // old sim builds side by side (section 8) and tolerant reading without a version upgrade (section
 // 6).
-import { sliceContent, v2Content, v3Content, v4Content } from "../content/index.js";
+import {
+	sliceContent,
+	v2Content,
+	v3Content,
+	v4Content,
+	v5Content,
+	v6Content,
+} from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
 import type { Action, FarmState } from "../state/index.js";
+import { compareLog } from "./compareLog.js";
+import type { FarmLog } from "./compareLog.js";
+
+export type { FarmLog } from "./compareLog.js";
 
 /** One rules version's entry in the registry (ADR-0006, section 2). */
 export interface RulesVersion {
@@ -87,6 +98,13 @@ export interface Versions {
 	 */
 	listFaults(farm: VersionedFarm): readonly string[];
 	/**
+	 * Where a farm's stored log contradicts itself, a phrase each (MUST-16.3; section 9): replayed
+	 * from the first action, it must give every row's answered hash and every snapshot, each under
+	 * the version it was written with. None for a log only the game wrote. Never throws: a row that
+	 * doesn't replay, or is under a version the registry doesn't hold, is a mismatch.
+	 */
+	listMismatches(farmId: string, log: FarmLog): readonly string[];
+	/**
 	 * Replays a farm's log (section 5, steps 1 to 3): from the newest snapshot, the higher version
 	 * winning at one seq, or else `newFarm(farmId)` under the first row's version (the current one if
 	 * there is no row), then every row after it in seq order. Rows at or before the snapshot's seq
@@ -107,11 +125,12 @@ export interface Versions {
  * The game's registry. Version 1 is the slice content, released for playtest 1, whose staging farms
  * persist (#856). Version 2 adds corn, cows, the dairy and the pen upgrades, released before a
  * staging farm acted under it (#926). Version 3 adds strawberries and strawberry cake (#861).
- * Version 4 turns on the add-on switches (#1144), and is open: tunings land in its content until
- * it is released; version 3's hash and logs are the admin's step (ADR-0006, section 2). Each
- * released version's hash is recorded here, and its logs by the recording script
- * (`.github/scripts/record-rules-version.mjs`).
- * A tuning adds a new version and never edits a released one's content (ADR-0006, section 2).
+ * Version 4 turns on the add-on switches (#1144). Staging farms have played both, so both are
+ * released (#1191). Each released version's hash is recorded here, and its logs by the recording
+ * script (`.github/scripts/record-rules-version.mjs`).
+ * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439). Each is
+ * open until its first farm acts under it: a released version's content is never edited (ADR-0006,
+ * section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -125,12 +144,29 @@ export const registry: Registry = {
 			upgrade: fillFromContent(v2Content),
 			changes: [],
 		},
-		{ content: v3Content, contentHash: null, upgrade: fillFromContent(v3Content), changes: [] },
+		{
+			content: v3Content,
+			contentHash: "2ce9520e5b49a67ecd296c638d7942c8bc8b783696f1624cf59d1abdd9495a36",
+			upgrade: fillFromContent(v3Content),
+			changes: [],
+		},
 		{
 			content: v4Content,
-			contentHash: null,
+			contentHash: "bc1856a6b985068a8b3d402bb4459c8be163ff7b82d485c801cf1c0a872fd518",
 			upgrade: switchAddOnsOn(v4Content),
 			changes: ["facilities"],
+		},
+		{
+			content: v5Content,
+			contentHash: null,
+			upgrade: fillFromContent(v5Content),
+			changes: [],
+		},
+		{
+			content: v6Content,
+			contentHash: null,
+			upgrade: fillFromContent(v6Content),
+			changes: [],
 		},
 	],
 };
@@ -243,11 +279,12 @@ export function createVersions(registry: Registry): Versions {
 		return { state: result.state, rulesVersion };
 	}
 
-	return {
+	const versions: Versions = {
 		current,
 		getSim,
 		upgradeTo,
 		applyRow,
+		listMismatches: (farmId, log) => compareLog(versions, farmId, log),
 		listFaults: ({ state, rulesVersion }) =>
 			listInvariantFaults(state, getEntry(rulesVersion).content),
 		replay(farmId, snapshots, rows) {
@@ -280,6 +317,7 @@ export function createVersions(registry: Registry): Versions {
 			return farm;
 		},
 	};
+	return versions;
 }
 
 /** Every version's entry, version 1 first: entry i is version i + 1. */

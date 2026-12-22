@@ -217,10 +217,10 @@ describe("FacilityPopover", () => {
 		const user = await renderFarm({});
 		const dialog = await openDialog(user, "Feed mill");
 		expect(within(dialog).getByText("Wheat: have 10, need 2")).toBeTruthy();
-		// The job's time stands in the tile's top left (#1144).
+		// The job's time stands in the tile's top left (#1144): the mill's first is quick (#1439).
 		expect(
 			within(dialog).getByRole("button", { name: "Start chicken feed" }).textContent,
-		).toContain("1 min");
+		).toContain("15 s");
 
 		await user.click(within(dialog).getByRole("button", { name: "Start chicken feed" }));
 		expect(harness.fake.sends[0]?.request.action).toEqual({
@@ -233,11 +233,11 @@ describe("FacilityPopover", () => {
 		expect(screen.getByText("Chicken feed queued.")).toBeTruthy();
 		expect(within(dialog).getByText("Wheat: have 8, need 2")).toBeTruthy();
 		expect(
-			within(dialog).getByRole("img", { name: "Chicken feed, running, 1 min left" }),
+			within(dialog).getByRole("img", { name: "Chicken feed, running, 15 s left" }),
 		).toBeTruthy();
 
 		act(() => {
-			vi.advanceTimersByTime(60_000);
+			vi.advanceTimersByTime(15_000);
 		});
 		expect(within(dialog).getByRole("img", { name: "Chicken feed, done" })).toBeTruthy();
 		// The dialog only reads: one tap on the map's token collects (#1054).
@@ -248,10 +248,18 @@ describe("FacilityPopover", () => {
 		);
 
 		expect(selectStorage(harness.store.getState())?.barn.goods["chickenFeed"]).toBe(2);
+
+		// The next one takes its usual time.
+		const next = await openDialog(user, "Feed mill");
+		expect(within(next).getByRole("button", { name: "Start chicken feed" }).textContent).toContain(
+			"1 min",
+		);
 	});
 
 	it("shows the shortened job time and the extra slots of a tier-3 and a tier-2 facility", async () => {
-		const user = await renderFarm({ facilities: [owned(3), owned(2)] });
+		const user = await renderFarm({
+			facilities: [{ ...owned(3), lastRecipe: "chickenFeed" }, owned(2)],
+		});
 
 		const mill = await openDialog(user, "Feed mill");
 		// The panel's head names the building, its tier and its slots (#1144).

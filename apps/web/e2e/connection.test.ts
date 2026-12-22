@@ -58,14 +58,14 @@ test.describe("the connection", () => {
 		// No "the action was undone" toast: the retries didn't give up (store/sync.ts).
 		await expect(page.getByText("The game server did not answer", { exact: false })).toHaveCount(0);
 		await page.keyboard.press("Escape");
-		await expect(page.getByRole("button", { name: "Plot 6: wheat, growing" })).toBeVisible();
+		await expect(page.getByRole("button", { name: planted(6) })).toBeVisible();
 		expect(keys.length).toBeGreaterThan(1);
 		expect(new Set(keys).size).toBe(1);
 
 		// The server's farm holds the planting once: one seed paid, Plot 6 growing.
 		await page.reload();
 		await expect(page.getByText(`${String(startCoins - seedPrice)} coins`)).toBeVisible();
-		await expect(page.getByRole("button", { name: "Plot 6: wheat, growing" })).toBeVisible();
+		await expect(page.getByRole("button", { name: planted(6) })).toBeVisible();
 	});
 
 	test("two pages on one farm each show the server's farm after their next answer", async ({
@@ -84,17 +84,25 @@ test.describe("the connection", () => {
 		await plantWheatAnswered(first, 6);
 		await plantWheatAnswered(second, 5);
 		// The second page's answer is the server's farm, which holds the first page's planting.
-		await expect(second.getByRole("button", { name: "Plot 6: wheat, growing" })).toBeVisible();
+		await expect(second.getByRole("button", { name: planted(6) })).toBeVisible();
 		await expect(second.getByText(`${String(startCoins - 2 * seedPrice)} coins`)).toBeVisible();
 
 		await plantWheatAnswered(first, 4);
-		await expect(first.getByRole("button", { name: "Plot 5: wheat, growing" })).toBeVisible();
+		await expect(first.getByRole("button", { name: planted(5) })).toBeVisible();
 		await expect(first.getByText(`${String(startCoins - 3 * seedPrice)} coins`)).toBeVisible();
 	});
 });
 
+/**
+ * Plot `n`'s name once it holds wheat: a new farm's wheat ripens in 12 s (#1439), which a slow run
+ * can pass.
+ */
+function planted(n: number): RegExp {
+	return new RegExp(`^(Plot ${String(n)}: wheat, growing|Harvest the wheat on plot ${String(n)})$`);
+}
+
 /** The wheat bubble in an empty plot's strip (#1091). */
-const wheatBubble = "Plant wheat, 2 coins, 2 min";
+const wheatBubble = "Plant wheat, 2 coins, 12 s";
 
 /**
  * Opens Plot `n`'s popover with the keyboard: a tap on a lot's middle can land on the lot in front

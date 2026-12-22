@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, v2Content, v3Content, v4Content } from "../../content/index.js";
+import {
+	checkContent,
+	v2Content,
+	v3Content,
+	v4Content,
+	v5Content,
+	v6Content,
+} from "../../content/index.js";
 import {
 	createSim,
 	currentContent,
@@ -33,7 +40,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3, v4] = registry.later;
+	const [v2, v3, v4, v5, v6] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -48,20 +55,51 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("holds version 3 after version 2, with no change to version 2's facts (#861)", () => {
+	it("holds version 3 released, at its recorded hash, with no change to version 2's facts (#861, #1191)", () => {
 		expect(v3?.content).toBe(v3Content);
-		expect(v3?.contentHash).toBeNull();
+		expect(v3?.contentHash).toBe(stateHash(v3Content));
 		expect(v3?.changes).toEqual([]);
 	});
 
-	it("holds version 4 open and current: version 3's content with the add-on switches on (#1144)", () => {
-		expect(registry.later).toHaveLength(3);
+	it("holds version 4 released, at its recorded hash: version 3's content with the add-on switches on (#1144, #1191)", () => {
 		expect(v4?.content).toEqual({ ...v3Content, addOnSwitches: true });
 		expect(v4?.content).toBe(v4Content);
-		expect(v4?.contentHash).toBeNull();
+		expect(v4?.contentHash).toBe(stateHash(v4Content));
 		expect(v4?.changes).toEqual(["facilities"]);
-		expect(currentRulesVersion).toBe(4);
-		expect(currentContent).toBe(v4Content);
+	});
+
+	it("holds version 5 open: version 4's content with quick wheat at Level 1 (#1439)", () => {
+		const { wheat } = v4Content.crops;
+		expect(v5?.content).toBe(v5Content);
+		expect(v5?.content).toEqual({
+			...v4Content,
+			crops: { ...v4Content.crops, wheat: { ...wheat, firstLevelGrowSeconds: 12 } },
+		});
+		expect(v5?.contentHash).toBeNull();
+		expect(v5?.changes).toEqual([]);
+	});
+
+	it("holds version 6 open and current: version 5's content with a quick first chicken feed (#1439)", () => {
+		expect(registry.later).toHaveLength(5);
+		expect(v6?.content).toBe(v6Content);
+		expect(v6?.contentHash).toBeNull();
+		expect(v6?.changes).toEqual([]);
+		// Without the first job's time, it is version 5's content.
+		const { firstJobSeconds, ...chickenFeed } = v6Content.facilities[0].recipes.chickenFeed;
+		expect(firstJobSeconds).toBe(15);
+		const [mill, ...others] = v6Content.facilities;
+		const recipes = { ...mill.recipes, chickenFeed };
+		expect({ ...v6Content, facilities: [{ ...mill, recipes }, ...others] }).toEqual(v5Content);
+	});
+
+	it("leaves the wheat a version 4 farm planted at its own time, and quickens the next (#1439)", () => {
+		const versions = createVersions(registry);
+		const v4Farm = applied(versions.getSim(4), versions.getSim(4).newFarm(farmId), plant, 1_000);
+		const farm = versions.upgradeTo({ state: v4Farm, rulesVersion: 4 }, 5);
+		expect(farm.state.plots[0]).toMatchObject({ status: "growing", readyAt: 121_000 });
+
+		const next = applied(versions.getSim(5), farm.state, { ...plant, plot: 1 }, 2_000);
+		expect(next.plots[1]).toMatchObject({ status: "growing", readyAt: 14_000 });
 	});
 
 	it("migrates a saved farm to version 4 with its add-ons on and its Loop on its last recipe (#1144)", () => {
@@ -189,8 +227,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(4);
-		expect(currentContent).toBe(v4Content);
+		expect(currentRulesVersion).toBe(6);
+		expect(currentContent).toBe(v6Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 

@@ -20,8 +20,8 @@ function runIn(root, ...args) {
 }
 
 /**
- * Runs the script in a throwaway copy of the sim whose last recorded hash is removed, so version 2
- * is unreleased there whether or not the game's registry has an open version after it (#926, #861).
+ * Runs the script in a throwaway copy of the sim whose last recorded hash is removed, so version 4
+ * is unreleased there whether or not the game's registry has an open version after it (#926, #1191).
  * The script refuses before it writes, and the copy is removed after.
  */
 function runUnreleased(...args) {
@@ -87,18 +87,21 @@ describe("record-rules-version", () => {
 	});
 
 	it("refuses an unreleased version, naming the hash to record in the registry first", () => {
-		const { code, err } = runUnreleased("2");
+		const { code, err } = runUnreleased("4");
 
 		expect(code).toBe(1);
-		expect(err).toMatch(/version 2 isn't released: its content hashes to [0-9a-f]{64}/);
+		expect(err).toMatch(/version 4 isn't released: its content hashes to [0-9a-f]{64}/);
 	});
 
-	it.each(["1", "2"])("refuses to record released version %s again (#856, #926)", (version) => {
-		expect(run(version)).toEqual({
-			code: 1,
-			err: expect.stringContaining("is recorded already"),
-		});
-	});
+	it.each(["1", "2", "3", "4"])(
+		"refuses to record released version %s again (#856, #926, #1191)",
+		(version) => {
+			expect(run(version)).toEqual({
+				code: 1,
+				err: expect.stringContaining("is recorded already"),
+			});
+		},
+	);
 
 	it("exits 2 with its usage for a scenario it doesn't have", () => {
 		expect(run("2", "random")).toEqual({ code: 2, err: expect.stringContaining("usage:") });
@@ -108,18 +111,25 @@ describe("record-rules-version", () => {
 		});
 	});
 
-	it("refuses to record version 2's steered log again (#948)", () => {
-		expect(run("2", "steered")).toEqual({
-			code: 1,
-			err: expect.stringContaining("version 2's steered log is recorded already"),
-		});
-	});
+	it.each(["2", "3", "4"])(
+		"refuses to record version %s's steered log again (#948, #1191)",
+		(version) => {
+			expect(run(version, "steered")).toEqual({
+				code: 1,
+				err: expect.stringContaining(`version ${version}'s steered log is recorded already`),
+			});
+		},
+	);
 
-	it("records version 2's steered log as the repo holds it, listed after version 2's (#948)", () => {
-		const { code, written, recordings } = runWithout("rulesVersion2Steered.ts", "2", "steered");
+	it.each(["2", "3", "4"])(
+		"records version %s's steered log as the repo holds it, listed after its generated one (#948, #1191)",
+		(version) => {
+			const file = `rulesVersion${version}Steered.ts`;
+			const { code, written, recordings } = runWithout(file, version, "steered");
 
-		expect(code).toBe(0);
-		expect(written).toBe(readFileSync(join(ROOT, TESTS, "rulesVersion2Steered.ts"), "utf8"));
-		expect(recordings).toBe(readFileSync(join(ROOT, TESTS, "recordings.ts"), "utf8"));
-	});
+			expect(code).toBe(0);
+			expect(written).toBe(readFileSync(join(ROOT, TESTS, file), "utf8"));
+			expect(recordings).toBe(readFileSync(join(ROOT, TESTS, "recordings.ts"), "utf8"));
+		},
+	);
 });

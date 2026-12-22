@@ -1,4 +1,11 @@
-import { currentContent, type FarmState, type Refusal } from "@sunny-pastures/sim";
+import {
+	currentContent,
+	growMsOf,
+	levelOf,
+	type Crop,
+	type FarmState,
+	type Refusal,
+} from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
 import { capitalise, formatTimeLeft, nameGood, phraseRefusal } from "@/components/words";
@@ -22,13 +29,14 @@ export interface CropBubble {
 	readonly reason: string | null;
 }
 
-const crops = Object.entries(currentContent.crops);
+const crops: readonly (readonly [string, Crop])[] = Object.entries(currentContent.crops);
 
 /** Every crop, in content order, as a bubble for planting plot `index` on `farm`. */
 export function listCropBubbles(farm: FarmState, index: number): readonly CropBubble[] {
-	return crops.map(([crop, { seedPrice, growSeconds }]) => {
-		const time = formatTimeLeft(growSeconds * 1000);
-		const price: number = seedPrice;
+	const level = levelOf(farm.xp, currentContent);
+	return crops.map(([crop, rules]) => {
+		const time = formatTimeLeft(growMsOf(rules, level));
+		const price = rules.seedPrice;
 		const coins = `${String(price)} ${price === 1 ? "coin" : "coins"}`;
 		const tried = checkAction(farm, { type: "plant", plot: index, crop });
 		const refusal = tried.ok ? null : tried.refusal;

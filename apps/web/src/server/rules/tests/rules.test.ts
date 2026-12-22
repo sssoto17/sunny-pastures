@@ -18,17 +18,14 @@ const log: readonly LoggedRow[] = [
 	{ seq: 5, at: 200_000, action: { type: "harvest", plot: 1 }, rulesVersion: 1 },
 ];
 
-/** Version 2 of a test registry: wheat grows 30 s longer (150 s). */
-const slowWheat: Content = {
+/** The current content with wheat that takes `growSeconds` at every Level, as it did in version 1. */
+const withWheat = (growSeconds: number): Content => ({
 	...currentContent,
-	crops: {
-		...currentContent.crops,
-		wheat: {
-			...currentContent.crops.wheat,
-			growSeconds: currentContent.crops.wheat.growSeconds + 30,
-		},
-	},
-};
+	crops: { ...currentContent.crops, wheat: { ...sliceContent.crops.wheat, growSeconds } },
+});
+
+/** Version 2 of a test registry: wheat grows 30 s longer (150 s). */
+const slowWheat = withWheat(sliceContent.crops.wheat.growSeconds + 30);
 
 /**
  * Version 2's upgrade fills the cow pen and the dairy, unbought, as the game's does, and gives 7
@@ -53,8 +50,8 @@ const twoVersions: Registry = {
 };
 
 describe("createRules", () => {
-	it("is the registry's current version: 4 for the game's registry (ADR-0006, section 2)", () => {
-		expect(createRules(registry).rulesVersion).toBe(4);
+	it("is the registry's current version: 6 for the game's registry (ADR-0006, section 2)", () => {
+		expect(createRules(registry).rulesVersion).toBe(6);
 		expect(createRules(twoVersions).rulesVersion).toBe(2);
 	});
 
@@ -133,12 +130,12 @@ describe("replay", () => {
 	});
 
 	it("throws a store error for a row or a snapshot under a version it doesn't know (ADR-0006, section 8)", () => {
-		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 5 } : row));
+		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 7 } : row));
 		const state = playLive(log);
 
-		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 5 is unknown here");
-		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 5 }, [])).toThrow(
-			"rules version 5 is unknown here",
+		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 7 is unknown here");
+		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 7 }, [])).toThrow(
+			"rules version 7 is unknown here",
 		);
 	});
 });
@@ -279,7 +276,7 @@ function harvest(seq: number, at: number, plot: number) {
 }
 
 /** Applies `rows` to a new farm one by one through `sim`, as the live loop does. */
-function playLive(rows: readonly LoggedRow[], sim: Sim = createSim(currentContent)): FarmState {
+function playLive(rows: readonly LoggedRow[], sim: Sim = createSim(withWheat(120))): FarmState {
 	return rows.reduce((farm, { action, at }) => {
 		const result = sim.apply(farm, action, at);
 		if (!result.ok) throw new Error(`The test log was refused: ${result.reason}`);

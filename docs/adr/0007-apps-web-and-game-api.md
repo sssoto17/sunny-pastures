@@ -191,7 +191,7 @@ tests assume on every 500).
 | --- | --- |
 | `GET /api/farm` | Reads the caller's own farm. Never writes (MUST-11.5). |
 | `POST /api/farm/actions` | Runs one action on the caller's own farm (ADR-0001's loop). |
-| `GET /api/audit` | The admin's only (MUST-16.5; #877): 403 for every other caller (section 4, "The admin role"). `?farm=<id>&t=<ms>` rebuilds that farm at server time `t` from its log, checks MUST-14's bounds on it and answers 200 `{ audit: { farm, t, seq, rulesVersion, hash, faults } }` ("The audit", below). Never writes. |
+| `GET /api/audit` | The admin's only (MUST-16.5; #877): 403 for every other caller (section 4, "The admin role"). `?farm=<id>&t=<ms>` rebuilds that farm at server time `t` from its log, checks MUST-14's bounds on it and answers 200 `{ audit: { farm, t, seq, rulesVersion, hash, faults, mismatches } }` ("The audit", below). Never writes. |
 | `PUT /api/player` | Sets the caller's own display name, `{ name }` → 200 `{ player: { name } }` (MUST-09.5; #872). The 415 → 413 → 400 checks, then exactly `{ name }`: 1 to 24 characters once trimmed, no control or bidi override character, else 400. No `Idempotency-Key`: setting a name twice is the same as once. |
 
 On the players' routes, no farm id travels in the path, the query or the body: the farm is the
@@ -205,9 +205,16 @@ role is checked before the query is read. The query holds exactly `farm`, a UUID
 once each; anything else is 400, and so is a `t` after server time (ADR-0001). `faults` lists each
 invariant the farm breaks, and is empty for an honest one. The answer holds the farm's hash, never
 the farm: no more of a player's data than the check needs. An id no player has reads as a new farm
-at `seq` 0. A log that doesn't replay answers 503, with the reason in the server's log only, until
-#879 flags it. Rejected: the whole farm in the answer, and a POST with a body, which would keep the
+at `seq` 0. Rejected: the whole farm in the answer, and a POST with a body, which would keep the
 farm's id out of request logs but make a read a POST.
+
+`mismatches` lists where the farm's log contradicts its stored answers and snapshots (MUST-16.3,
+T10; #879; ADR-0006, section 9). It covers the whole log, whatever `t` is, so no edit hides behind
+an early `t`. A farm is flagged when `faults` or `mismatches` holds anything, still with a 200. When
+the edit also keeps the farm from being rebuilt at `t`, `seq`, `rulesVersion` and `hash` are null.
+Otherwise a farm that can't be rebuilt answers 503, with the reason in the server's log only.
+Rejected: the mismatches among the `faults`, which would mix a farm over its limits with an edited
+row; and a route of their own, which would take two calls to audit one farm.
 
 There is no create-farm route: a farm with no accepted action loads as `newFarm` at `seq` 0, and its
 first action writes its first row.
@@ -712,9 +719,11 @@ must strictly deep-equal the in-memory farm (types included), and the final stat
 `determinismScript.hash`. It reads both files and never writes them. If `ci / determinism` is green
 and this test is red, the store is at fault, which keeps ADR-0001's "where does the failure lie"
 property. (Amended 22 Dec 2026, #878: at the end it also rebuilds the farm with the audit store's
-`stateAt` at 10 random times and in the middle of the gap.) The gate is the one store test that runs
-`rules` and the sim's code, so its file is a Fallow zone of its own (`storeGate`: the store tests'
-rule plus `rules` and `sim`), and the store's other tests keep the sim type-only (#383).
+`stateAt` at 10 random times and in the middle of the gap. #879: it then checks that the farm's
+answers and snapshots match its log, and the file also holds T10's edits straight in the database.)
+The gate is the one store test that runs `rules` and the sim's code, so its file is a Fallow zone of
+its own (`storeGate`: the store tests' rule plus `rules` and `sim`), and the store's other tests
+keep the sim type-only (#383).
 
 ### Action-handler tests: an in-memory store held to a contract
 

@@ -212,19 +212,20 @@ Dec 2026 from `main` at 279defb.
 | One sim reproduces every kept version; behaviour changes are content switches; versions only go forward; rollback is a new version | Feature switch in content; monotonic version with fix-forward | old sim builds side by side; code changes altering old outcomes; DB row naming the live version | ADR-0006, section 8 |
 | Rules-version check: frozen content, old logs replay, upgrades total, boundary replay | Golden-file tests plus property-based tests | generated logs only; real logs only | ADR-0006, section 10 |
 
-- Registry (`packages/sim/src/versions/index.ts:110-130`): v1 `sliceContent`, contentHash
+- Registry (`packages/sim/src/versions/index.ts:109-134`): v1 `sliceContent`, contentHash
   `4977eba6…ffcaef`; v2 `v2Content`, contentHash `c65f0f3c…fcdf9e`; v3 `v3Content`, contentHash
-  `null`; v4 `v4Content`, contentHash `null`, `upgrade: switchAddOnsOn`, `changes: ["facilities"]`.
+  `2ce9520e…495a36`; v4 `v4Content`, contentHash `bc1856a6…2fd518`, `upgrade: switchAddOnsOn`,
+  `changes: ["facilities"]`.
 - Comment: v1 released for playtest 1; v2 adds corn, cows, dairy, pen upgrades; v3 adds strawberries
-  and strawberry cake (#861); v4 turns on the add-on switches (#1144) and "is open"
-  (`packages/sim/src/versions/index.ts:100-109`).
+  and strawberry cake (#861); v4 turns on the add-on switches (#1144); v3 and v4 released once
+  staging farms had played them (#1191) (`packages/sim/src/versions/index.ts:100-108`).
 - `currentRulesVersion = 4` (`packages/sim/src/content/index.ts:698`); `currentContent = v4Content`
   (`packages/sim/src/content/index.ts:701`); `v4Content = { ...v3Content, addOnSwitches: true }`
   (`packages/sim/src/content/index.ts:691`).
-- Recorded logs: `rulesVersion1`, `rulesVersion2`, `rulesVersion2Steered`
-  (`packages/sim/src/versions/tests/recordings.ts:10-14`).
+- Recorded logs: `rulesVersion1`, and a generated and a steered one each for versions 2, 3 and 4
+  (`packages/sim/src/versions/tests/recordings.ts:14-22`).
 - "Released" amended 6 Dec 2026 (#926): when a farm first persists an action row or snapshot under
-  it; v2 released 7 Dec 2026 (ADR-0006, section 2).
+  it; v2 released 7 Dec 2026, v3 and v4 frozen 22 Dec 2026 (#1191) (ADR-0006, section 2).
 - Accepted trade-offs: rules code frozen only by sampled logs; versions and content switches
   accumulate; offline time across a release follows the new rules; nothing fails when `main` serves
   an open version (ADR-0006, Consequences).
@@ -286,8 +287,9 @@ Dec 2026 from `main` at 279defb.
 
 ## Missing
 
-- Rules versions 3 and 4 have `contentHash: null` and no recorded logs
-  (`packages/sim/src/versions/index.ts:122-128`): #1191 (open, M5 Playtest 1).
+- Recorded logs that reach the storage upgrades, the add-ons, their switches and the Loop's recipe:
+  the steered farm buys none of them (`packages/sim/src/versions/tests/steer.ts`; #1191): no issue
+  yet.
 - Real-player logs in the rules-version check (ADR-0006, section 10, "After playtest 1, a sample of
   real logs is added"): no issue yet.
 - Reconciliation rate from real play (MUST-19.2): the export query exists

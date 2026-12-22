@@ -52,7 +52,7 @@ Each sheet ends with its own `Missing` list. Across the pack:
 | MUST-18 playtest sessions, SUS scores and notes | player experience | #1019, #613 | [requirements.md](requirements.md#missing) |
 | MUST-19 measured latency, reconciliation rate and unlock curves from real play | player experience, consistent | the export #966 delivered, once #1019's playtest runs; no separate issue found | [requirements.md](requirements.md#missing), [performance.md](performance.md#missing), [simulation.md](simulation.md#missing) |
 | MUST-07.3 (`playtest`) | progress continues offline | #1019 | [requirements.md](requirements.md#missing) |
-| Recorded logs and `contentHash` for rules versions 3 and 4 | one deterministic simulation | #1191 | [simulation.md](simulation.md#missing) |
+| Recorded logs that reach the storage upgrades and the add-ons | one deterministic simulation | no issue yet | [simulation.md](simulation.md#missing) |
 | Real-player logs in the rules-version check | one deterministic simulation | no issue yet | [simulation.md](simulation.md#missing) |
 | Attack tests for T11, T12, T14, T15, T16 and MUST-20 | cheat-resistant | #1250 (and #1251 for T14's hosted check) | [security.md](security.md#missing) |
 | Audit route and the T10 attack test (MUST-16.2–16.5) | cheat-resistant | #338, #877, #878, #879 | [security.md](security.md#missing) |

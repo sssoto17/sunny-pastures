@@ -1,9 +1,9 @@
 import { Clock } from "lucide-react";
 import type { ReactElement } from "react";
 
-import { currentContent } from "@sunny-pastures/sim";
+import { currentContent, growMsOf, type Crop } from "@sunny-pastures/sim";
 
-import { selectPlot } from "@/client/store";
+import { selectLevel, selectPlot } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { Badge, GoodPicture, Meter, Popover } from "@/components/ui";
 import { formatTimeLeft } from "@/components/words";
@@ -11,8 +11,7 @@ import { formatTimeLeft } from "@/components/words";
 import { nameCrop } from "./view";
 
 /** The crops by id, as a record a plot's crop id can index. */
-const cropTable: Readonly<Record<string, { readonly growSeconds: number } | undefined>> =
-	currentContent.crops;
+const cropTable: Readonly<Record<string, Crop | undefined>> = currentContent.crops;
 
 interface GrowingProps {
 	readonly index: number;
@@ -22,10 +21,14 @@ interface GrowingProps {
 function useTimeLeft(index: number): { crop: string; left: number; total: number } | null {
 	const plot = useFarm(selectPlot(index));
 	const now = useFarm((s) => s.now);
+	const level = useFarm(selectLevel);
 	if (plot?.status !== "growing") return null;
 
-	const total = (cropTable[plot.crop]?.growSeconds ?? 0) * 1000;
-	return { crop: plot.crop, left: Math.max(0, plot.readyAt - now), total };
+	const crop = cropTable[plot.crop];
+	const total = crop === undefined ? 0 : growMsOf(crop, level ?? 1);
+	const left = Math.max(0, plot.readyAt - now);
+	// A crop planted before the quick first wheat (#1439) can have more left than it takes now.
+	return { crop: plot.crop, left, total: Math.max(total, left) };
 }
 
 interface GrowingPopoverProps extends GrowingProps {
