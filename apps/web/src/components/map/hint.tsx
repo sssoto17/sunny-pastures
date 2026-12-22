@@ -1,12 +1,13 @@
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useState, type CSSProperties } from "react";
 
 import { selectHintStep, selectPlot, type HintStep } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { HintTag } from "@/components/ui";
 import { hintWaitNote, phraseHint } from "@/components/words";
 
+import { followArt } from "./art";
 import { findFootprintBox, findStartingFrame, lots, tileSize, type Lot } from "./lots";
-import type { View } from "./view";
+import { findArtTop, type View } from "./view";
 import { overLotsStyle } from "./world";
 
 /** What the onboarding tag needs from the screen: the plot whose crop bubbles are open, or null. */
@@ -27,6 +28,7 @@ export function MapHints({ view, hint }: MapHintsProps) {
 	return (
 		<div style={overLotsStyle}>
 			<FieldHint view={view} openPlot={hint.openPlot} />
+			{hint.openPlot === null && <BuildingHint view={view} />}
 		</div>
 	);
 }
@@ -65,6 +67,58 @@ function FieldHint({ view, openPlot }: FieldHintProps) {
 			</HintTag>
 		</span>
 	);
+}
+
+/**
+ * The onboarding tag at the first building to buy (#1439): over the feed mill's ghost, 6 map px
+ * clear of its picture, whether or not the farm has the coins. Its own Buy tag stays under the lot.
+ */
+function BuildingHint({ view }: { readonly view: View }) {
+	const step = useFarm(selectHintStep);
+	return step === "buy" ? <BuyHint view={view} /> : null;
+}
+
+function BuyHint({ view }: { readonly view: View }) {
+	const artTop = useGhostTop();
+	if (artTop === null) return null;
+
+	const { x, y, width } = findFootprintBox(firstBuilding);
+	const middle = x + width / 2;
+	return (
+		<span style={findHintStyle({ x: middle, y: y + artTop - tileSize.height * overCorner })}>
+			<HintTag side="over" edges={findEdges(view, middle)}>
+				{phraseHint("buy")}
+			</HintTag>
+		</span>
+	);
+}
+
+/** The top of the first building's ghost, in its lot's px; null until it is drawn. */
+function useGhostTop(): number | null {
+	const [top, setTop] = useState<number | null>(null);
+	// Read from the page, as the field finds its plots: the ghost is the lot's, in its own button.
+	useLayoutEffect(() => {
+		const { kind, index } = firstBuilding;
+		const tile = document.querySelector(
+			`[data-lot-tile="${kind}"][data-lot-index="${String(index)}"]`,
+		);
+		const box = tile?.parentElement ?? null;
+		const ghost = box?.querySelector<HTMLElement>("[data-lot-ghost]") ?? null;
+		if (box === null || ghost === null) return;
+
+		return followArt(box, ghost, findArtTop, setTop);
+	}, []);
+	return top;
+}
+
+/** The feed mill, the first building the hints lead to (#1294's Resolution). */
+const firstBuilding: Lot = findFirstBuilding();
+
+function findFirstBuilding(): Lot {
+	const mill = lots.find((lot) => lot.sprite === "feedMill");
+	if (mill === undefined) throw new Error("The map has no feed mill for the hints to lead to.");
+
+	return mill;
 }
 
 /** "Ready in 1 min 53 s", for the plot the tag hangs under. A clock leaf: only it reads `now`. */

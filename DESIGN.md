@@ -870,7 +870,8 @@ right edge.
   map, and is never drawn under its real size. It hides while the save note, a dialog, a panel or a
   growing plot's time left is open, and during a drag that plants or harvests. The farm alone says
   which step waits, so a reload keeps it and nothing is stored. Off the field it says "You can
-  deliver an order" at the Orders tile.
+  deliver an order" at the Orders tile, and from Level 2 "Buy your first building" over the feed
+  mill's ghost, hidden while a lot's offer is open.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on

@@ -229,6 +229,8 @@ export function FarmMap({
 		);
 	}, [setView]);
 	const lotPans = useLotPans(container, inset, moveView, onTurnTo);
+	// A lot's open offer hides the onboarding tag; the map alone knows of it (#1439).
+	const shownHint = lotPans.offerLot === null ? hint : null;
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -284,7 +286,7 @@ export function FarmMap({
 					renderLot={renderLot}
 				/>
 				{/* After the lots' labels and as deep, so it lies over a Buy tag. */}
-				<MapHints view={view} hint={hint} />
+				<MapHints view={view} hint={shownHint} />
 			</div>
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
 			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). */}
@@ -330,6 +332,10 @@ interface LotPans {
 	readonly focus: (lot: Lot, token: Element | null) => void;
 	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
 	readonly openOffer: (lot: Lot) => void;
+	/** Called as a lot's offer opens or closes, however it does. */
+	readonly changeOffer: (lot: Lot, isOpen: boolean) => void;
+	/** The lot whose offer is open, or null. */
+	readonly offerLot: Lot | null;
 }
 
 /**
@@ -374,7 +380,13 @@ function useLotPans(
 		},
 		[container, inset, setView, onTurnTo],
 	);
-	return { focus, openOffer };
+	const [offerLot, setOfferLot] = useState<Lot | null>(null);
+	const changeOffer = useCallback((lot: Lot, isOpen: boolean) => {
+		// One offer may close after the next one's opened.
+		if (isOpen) setOfferLot(lot);
+		else setOfferLot((current) => (current === lot ? null : current));
+	}, []);
+	return { focus, openOffer, changeOffer, offerLot };
 }
 
 /** The content's transition, only while a glide moves it. */
@@ -776,7 +788,10 @@ function LotButton({
 						onBuy={onBuy}
 						canAct={canAct}
 						isOpen={offer.isOpen}
-						onOpenChange={offer.onOpenChange}
+						onOpenChange={(isOpen) => {
+							offer.onOpenChange(isOpen);
+							pans.changeOffer(lot, isOpen);
+						}}
 						isByKey={offer.isByKey}
 					/>
 				),

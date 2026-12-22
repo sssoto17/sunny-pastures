@@ -7,7 +7,13 @@ import type { StoreApi } from "zustand/vanilla";
 import { createBrowserApi } from "@/client/api";
 import { getBrowserSession } from "@/client/session";
 import { isArtSet, preloadAllSprites, waitForFirstView } from "@/client/sprites";
-import { createFarmStore, selectIsReconnecting, selectLevel, type FarmStore } from "@/client/store";
+import {
+	createFarmStore,
+	selectConfirmedLevel,
+	selectIsReconnecting,
+	selectLevel,
+	type FarmStore,
+} from "@/client/store";
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
 import { LayoutProvider } from "@/components/layout";
 import { Button, Flight, GoodPicture, Panel, ToastRegion, type OpenState } from "@/components/ui";
@@ -180,8 +186,6 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 	// Lifted, so the map's barn and order stall open the HUD's own dialogs (#950, decision 9).
 	const [isStorageOpen, setIsStorageOpen] = useState(false);
 	const [isOrdersOpen, setIsOrdersOpen] = useState(false);
-	// Null until the save note, which opens itself on a first visit, has had its chance to (#1439).
-	const [isNoteOpen, setIsNoteOpen] = useState<boolean | null>(null);
 	// Lifted, so a pen's "go to the mill" opens the feed mill's panel and the map glides to it,
 	// and glides back as that panel closes; on a phone a pen's panel glides its pen into view (#1263).
 	const [openLot, setOpenLot] = useState<Pick<Lot, "kind" | "index"> | null>(null);
@@ -217,9 +221,8 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 	const { storageRef, flights, landed, handleCollect, handleLand } = useGoodsFlights();
 
 	// The onboarding tag shows one thing at a time, so it waits while anything else is open (#1439).
-	// A linked farm has no save note.
-	const isNoteAway = isNoteOpen === false || account.hud.kind === "linked";
-	const isOpen = !isNoteAway || isStorageOpen || isOrdersOpen || openLot !== null;
+	const selfOpening = useSelfOpening(account.hud.kind !== "linked");
+	const isOpen = !selfOpening.isAway || isStorageOpen || isOrdersOpen || openLot !== null;
 	const isHintShown = !isCovered && !isOpen;
 
 	const handleOpenLot = (lot: Lot) => {
@@ -272,7 +275,7 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 						/>
 						<Hud
 							storageOpen={storage}
-							noteOpen={{ isOpen: isNoteOpen === true, onOpenChange: setIsNoteOpen }}
+							noteOpen={selfOpening.note}
 							actions={
 								<OrderBoard
 									open={orders}
@@ -302,7 +305,9 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 				</p>,
 				document.body,
 			)}
-			{!isCovered && <LevelUp onClose={account.onLevelUpClose} />}
+			{!isCovered && (
+				<LevelUp onClose={account.onLevelUpClose} onOpenChange={selfOpening.onLevelUpChange} />
+			)}
 		</>
 	);
 }
@@ -369,4 +374,31 @@ function useGoodsFlights() {
 /** The real store, over the game API and the browser's session; both are read only once it loads. */
 function createBrowserStore(): StoreApi<FarmStore> {
 	return createFarmStore({ api: createBrowserApi() });
+}
+
+/** What `useSelfOpening` returns. */
+interface SelfOpening {
+	/** True once the save note and the level-up dialog are closed, with neither about to open. */
+	readonly isAway: boolean;
+	/** The save note's open state, for the HUD. */
+	readonly note: OpenState;
+	/** Takes the level-up dialog's reports. */
+	readonly onLevelUpChange: (isOpen: boolean) => void;
+}
+
+/**
+ * The two dialogs that open by themselves, which the onboarding tag waits for (#1439): the save note
+ * on a first visit, unless the farm is linked and has none (`hasNote`), and the level-up dialog.
+ * Each is unknown until it has had its chance to open, so the tag never shows for a moment before.
+ */
+function useSelfOpening(hasNote: boolean): SelfOpening {
+	const [isNoteOpen, setIsNoteOpen] = useState<boolean | null>(null);
+	const [isLevelUpOpen, setIsLevelUpOpen] = useState<boolean | null>(null);
+	// Until the server confirms a Level the prediction reached, its dialog is still to come.
+	const isConfirmed = useFarm((store) => selectLevel(store) === selectConfirmedLevel(store));
+	return {
+		isAway: (!hasNote || isNoteOpen === false) && isLevelUpOpen === false && isConfirmed,
+		note: { isOpen: isNoteOpen === true, onOpenChange: setIsNoteOpen },
+		onLevelUpChange: setIsLevelUpOpen,
+	};
 }
