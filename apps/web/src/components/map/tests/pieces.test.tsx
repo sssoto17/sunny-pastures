@@ -62,7 +62,7 @@ const pieces = [
 	{ piece: "a building", name: /^Bakery/, opens: "Bakery", isPanned: false },
 	{ piece: "a pen", name: /^Chicken pen/, opens: "Chicken pen", isPanned: false },
 	// A lot's offer pans the lot up, so the offer has room under it (#1288).
-	{ piece: "a lot for sale", name: /^Dairy, for sale/, opens: "Dairy", isPanned: true },
+	{ piece: "a lot for sale", name: /^Buy Dairy, /, opens: "Dairy", isPanned: true },
 	{ piece: "the barn", name: /^Barn/, opens: "Storage", isPanned: false },
 	{ piece: "the order stall", name: /^Order stall/, opens: "Orders", isPanned: false },
 	{ piece: "an empty plot", name: /^Plot 1: empty/, opens: "Plant on plot 1", isPanned: false },

@@ -89,7 +89,8 @@ describe("nameLot", () => {
 
 describe("nameLotForSale", () => {
 	it("names a lot you can buy with its price, a locked one with the Level that opens it (#1288)", () => {
-		expect(nameLotForSale("Feed mill", 30, null)).toBe("Feed mill, for sale: 30 coins");
+		expect(nameLotForSale("Feed mill", 30, null)).toBe("Buy Feed mill, 30 coins");
+		expect(nameLotForSale("Feed mill", 1, null)).toBe("Buy Feed mill, 1 coin");
 		expect(nameLotForSale("Bakery", null, 3)).toBe("Bakery, for sale, opens at Level 3");
 		expect(nameLotForSale("Pen 10", null, null)).toBe("Pen 10, for sale");
 	});

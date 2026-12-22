@@ -122,7 +122,7 @@ describe("selectLotLook", () => {
 
 		expect(look).toMatchObject({ isForSale: true, sprite: null, opensAt: null });
 		expect(look.price).toBeGreaterThan(0);
-		expect(look.name).toBe(`Feed mill, for sale: ${String(look.price)} coins`);
+		expect(look.name).toBe(`Buy Feed mill, ${String(look.price)} coins`);
 	});
 
 	it("gives a locked lot the Level that opens it, and no price (#1288)", () => {
