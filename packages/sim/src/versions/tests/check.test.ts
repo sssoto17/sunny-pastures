@@ -8,6 +8,7 @@ import { describe, expect, inject, it, vi } from "vitest";
 import { v2Content } from "../../content/index.js";
 import { createSim, sliceContent, stateHash } from "../../index.js";
 import type { FarmState } from "../../index.js";
+import { listInvariantFaults } from "../../invariants/index.js";
 import { timedActions } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { createVersions, registry } from "../index.js";
@@ -16,7 +17,6 @@ import {
 	listBoundaryFaults,
 	listFirstActionFaults,
 	listFrozenFaults,
-	listInvariantFaults,
 	listReplayFaults,
 	listUpgradeFaults,
 } from "./check.js";
@@ -157,7 +157,7 @@ describe("listUpgradeFaults", () => {
 		});
 
 		expect(listUpgradeFaults(forgetful, 1, newFarm)).toEqual([
-			"1 → 2: a facility entry per content facility",
+			"1 → 2: not one facility entry per content facility",
 		]);
 		expect(listUpgradeFaults(lossy, 1, newFarm)).toContain(
 			"1 → 2: it doesn't survive a JSON round trip",

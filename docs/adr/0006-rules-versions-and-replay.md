@@ -239,6 +239,11 @@ sees what the player got. For a farm with no base snapshot yet, the answer for a
 gap follows the current version, and can shift if another release lands before the farm acts again
 (Consequences).
 
+**The invariants** (MUST-16.2, #878) are the ones one farm can be checked against on its own:
+MUST-14.4's bounds, safe integers, and the lists' lengths, each under the content of the farm's
+version (`Versions.listFaults`, over the sim's `invariants/`, which the rules-version check shares).
+MUST-14's other invariants compare two farms or two runs, so they stay with the property tests.
+
 **Log against snapshots** (MUST-16.3) replays from the first action (`newFarm` under the first row's
 version), with a version upgrade wherever the rows step up a version. It compares each snapshot
 under the version it was written with, at its seq (a base snapshot after the version upgrade), and
