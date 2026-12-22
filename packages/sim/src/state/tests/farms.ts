@@ -256,7 +256,7 @@ const produce = delay.map((wait): TimedAction[] => {
 });
 
 /** An action `times` times, all at the farm's time. */
-const repeat = (action: Action, times: number): TimedAction[] =>
+export const repeat = (action: Action, times: number): TimedAction[] =>
 	Array.from({ length: times }, () => ({ action, delay: 0 }));
 
 /** Two chicken feed jobs at the feed mill, collected after `wait` (#84). */
