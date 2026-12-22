@@ -409,8 +409,8 @@ const growMsAt = (crop: Crop | undefined, isFirstLevel: boolean): number =>
 const addDelay = (farm: FarmState, wait: number): number => farm.time + Math.abs(wait);
 
 /** The portions in a pen: in its trough, eaten or waiting as products. */
-const countPortions = (pen: OwnedPen | null | undefined): number =>
-	pen === null || pen === undefined
+const countPortions = (pen: OwnedPen | null): number =>
+	pen === null
 		? 0
 		: pen.trough +
 			pen.products +
@@ -1265,9 +1265,9 @@ describe.each([
 						made += inBarn(advanced) - inBarn(before) + inBarn(after) - inBarn(acted);
 						const isMove = action.type === "feed" || action.type === "collectProducts";
 						if (!isMove || action.pen !== i) made += inBarn(acted) - inBarn(advanced);
-						expect(inBarn(after) + countPortions(after.pens[i])).toBe(made);
+						expect(inBarn(after) + countPortions(after.pens[i] ?? null)).toBe(made);
 					}
-					const portions = inBarn(last) + countPortions(last.pens[i]);
+					const portions = inBarn(last) + countPortions(last.pens[i] ?? null);
 					expect(portions).toBe(made + inBarn(last) - inBarn(final));
 				});
 			}),
