@@ -121,6 +121,28 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readStatus()).toBe("Buy your first building.");
 	});
 
+	it("says nothing between reaching Level 2 and its dialog, which waits for the server", async () => {
+		drawPictures();
+		localStorage.setItem("sunny-pastures:level-shown", "1");
+		const ripe = { status: "ready", crop: "wheat" } as const;
+		const farm = { xp: 9, plots: Array.from({ length: 6 }, () => ripe) };
+		const user = await load(farm);
+		expect(readTag()).toBe("Ripe! Tap it, or swipe across the field");
+
+		await user.click(getLotTile("Harvest the wheat on plot 1"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(readTag()).toBeNull();
+
+		const [send] = harness.fake.sends;
+		if (send === undefined) throw new Error("The harvest wasn't sent.");
+		const envelope = newEnvelope(start);
+		const before = { ...envelope, state: { ...envelope.state, ...farm } };
+		await act(() => send.answer(accept(before, send.request.action, start)));
+		expect(readTag()).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Continue" }));
+		expect(readTag()).toBe("Buy your first building");
+	});
+
 	it("shows one tag while an order can go and the crop bubbles are open", async () => {
 		const user = await load({ silo: { wheat: 40 } });
 		await user.click(getLotTile("Plot 1: empty"));
