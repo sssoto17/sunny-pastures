@@ -284,7 +284,7 @@ rule allowed mcp__github__pull_request_read
 for c in 'gh pr edit 12 --remove-label review:admin' 'gh issue edit 12 --remove-label=review:admin' \
   'gh api -X DELETE repos/o/r/issues/12/labels/review%3Aadmin' 'curl -X DELETE https://api.github.com/repos/o/r/issues/12/labels/review:admin' \
   'gh api -X DELETE repos/o/r/issues/12/labels' 'gh api repos/o/r/issues/12/labels -X DELETE' 'gh api --method PUT repos/o/r/issues/12/labels -f labels[]=x' \
-  'gh api -X PATCH repos/o/r/issues/12 -f labels[]=x' 'gh api repos/o/r/issues/12 -f labels[]=x -X PATCH' 'scripts/approve-stack.sh 12' 'bash scripts/approve-stack.sh 12'; do
+  'gh api -X PATCH repos/o/r/issues/12 -f labels[]=x' 'gh api repos/o/r/issues/12 -f labels[]=x -X PATCH' 'scripts/approve-stack.sh 12' 'bash scripts/approve-stack.sh 12' 'pnpm stack:approve 12' 'pnpm run stack:approve 12'; do
   rule denied Bash "$c"
 done
 for c in 'gh api -X DELETE repos/o/r/issues/12/labels/triage' 'gh api -X POST repos/o/r/issues/12/labels -f labels[]=review:admin' \

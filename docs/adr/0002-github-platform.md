@@ -962,13 +962,13 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    account or an App only the admin holds), one more credential and more clicks per PR. **Built 22
    Dec 2026 (#1388):** the deny rules above, plus the other REST writes that drop the label
    (deleting all of an issue's labels, or replacing the list with `PUT` or `PATCH`) and the GraphQL
-   ones. `scripts/approve-stack.sh <pr>` is the admin's sign-off on a whole stack: it lists each
-   open part, asks once, removes the label from the held parts the bot approved whose heads haven't
-   moved since, and waits for the guard. It is a _batch command_ over the same act, so the guard and
-   its record don't change. It refuses an agent session, a CI job, a shell without a terminal and
-   any other account, and a deny rule names it. The honest limit still holds: these stop mistakes,
-   not a session set on getting past them. Rejected: a workflow the admin dispatches, since the
-   removal would then be an App's, which the guard doesn't count.
+   ones. `scripts/approve-stack.sh <pr>` (`pnpm stack:approve <pr>`) is the admin's sign-off on a
+   whole stack: it lists each open part, asks once, removes the label from the held parts the bot
+   approved whose heads haven't moved since, and waits for the guard. It is a _batch command_ over
+   the same act, so the guard and its record don't change. It refuses an agent session, a CI job, a
+   shell without a terminal and any other account, and a deny rule names it. The honest limit still
+   holds: these stop mistakes, not a session set on getting past them. Rejected: a workflow the
+   admin dispatches, since the removal would then be an App's, which the guard doesn't count.
 6. **Thread resolution is no longer required** (`required_review_thread_resolution` off in `main`).
    The bot still posts the escalation thread, `escalated: <rows>`, mentioning the admin, and adds
    the label, but it stops reopening threads and stops reading its escalation threads as memory: the
