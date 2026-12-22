@@ -24,8 +24,7 @@ import { createPortal } from "react-dom";
 import type { Action } from "@sunny-pastures/sim";
 
 import { useSprite } from "@/client/sprites";
-import { selectHintStep } from "@/client/store";
-import { useFarm, useFarmShallow } from "@/client/store/context";
+import { useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
 import {
 	Badge,
@@ -43,7 +42,7 @@ import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
-import { findBuildingView, MapHints, type MapHint } from "./hint";
+import { MapHints, type MapHint } from "./hint";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
@@ -208,7 +207,7 @@ export function FarmMap({
 			};
 		});
 	}, []);
-	const { isGliding, stay, hold, moveView, glide } = useGlide(glideTo, container, setView);
+	const { isGliding, stay, hold, moveView } = useGlide(glideTo, container, setView);
 	// A double tap brings the spot closer, or goes back to the starting view (#1177).
 	const handleDoubleTap = (at: Point) => {
 		const visible = readVisible(container.current, inset.current);
@@ -232,7 +231,6 @@ export function FarmMap({
 	const lotPans = useLotPans(container, inset, moveView, onTurnTo);
 	// A lot's open offer hides the onboarding tag; the map alone knows of it (#1439).
 	const shownHint = lotPans.offerLot === null ? hint : null;
-	useGlideToBuilding(shownHint, container, inset, glide);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -458,8 +456,6 @@ interface Glide {
 	readonly hold: () => void;
 	/** The player's own move of the camera: it stays. */
 	readonly moveView: (update: (view: View) => View, isFree?: boolean) => void;
-	/** Glides once to the view `update` gives, which stays: nothing takes the map back. */
-	readonly glide: (update: (view: View) => View) => void;
 }
 
 /**
@@ -518,52 +514,7 @@ function useGlide(
 		},
 		[setView, stay],
 	);
-	const [once, setOnce] = useState(0);
-	const glide = useCallback(
-		(update: (view: View) => View) => {
-			before.current = null;
-			setIsGliding(true);
-			// Clamped, unlike the glide beside a panel: the map stays here, so a later drag mustn't jump.
-			setView(update, false);
-			setOnce((count) => count + 1);
-		},
-		[setView],
-	);
-	// The one glide ends after its time, as the glide to a lot above does.
-	useEffect(() => {
-		if (once === 0) return;
-
-		const timer = setTimeout(() => {
-			setIsGliding(false);
-		}, glideMs);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [once]);
-	return { isGliding, stay, hold, moveView, glide };
-}
-
-/**
- * The one glide to the first building (#1439): as its step's tag first shows, the map brings the
- * lot into view, unless it is already comfortably there. Once per visit, so a player who then moves
- * the map or opens the order board is left where they are.
- */
-function useGlideToBuilding(
-	hint: MapHint | null | undefined,
-	container: RefObject<HTMLDivElement | null>,
-	inset: RefObject<HudInset>,
-	glide: Glide["glide"],
-): void {
-	const isShown = hint !== null && hint !== undefined;
-	const isBuying = useFarm((store) => selectHintStep(store) === "buy") && isShown;
-	const hasShown = useRef(false);
-	useEffect(() => {
-		if (!isBuying || hasShown.current) return;
-
-		hasShown.current = true;
-		const visible = readVisible(container.current, inset.current);
-		glide((view) => findBuildingView(view, visible) ?? view);
-	}, [isBuying, container, inset, glide]);
+	return { isGliding, stay, hold, moveView };
 }
 
 /** The middle of a lot's footprint box, in content px. */
