@@ -12,8 +12,8 @@ Adults who like calm idle and farm games. They drop in for a few minutes on a ph
 between other things, set the farm working, and leave it to run. They play one farm in one browser,
 with no sign-up form (Supabase anonymous sign-in).
 
-Secondary audiences: the participants of the playtest (a think-aloud session on the vertical slice,
-then an offline return) and the examiners of the bachelor project the game is built for.
+Secondary audiences: the participants of the playtest (an unattended first visit to the vertical
+slice, then an offline return) and the examiners of the bachelor project the game is built for.
 
 ## Product Purpose
 

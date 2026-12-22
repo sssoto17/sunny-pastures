@@ -66,7 +66,7 @@ Words in **bold** in the criteria, and the terms they use, are defined in
 | `attack` | Cheat-attack test for a threat in the threat model (MUST-16) |
 | `ui` | Test in a real browser: Playwright in Chromium, Firefox and WebKit ([ADR-0011](../adr/0011-browser-tests.md)) |
 | `ci` | A CI step, ruleset or repo setting that enforces it |
-| `playtest` | Observed in the combined playtest (MUST-18) |
+| `playtest` | Measured in the playtest (MUST-18) |
 | `metric` | Measured and reported (MUST-19) |
 | `review` | Checked by the admin in review |
 
@@ -392,28 +392,31 @@ CI runs the checks on every PR. The game is deployed on Vercel with Supabase Pos
 
 ## Must have: evaluation
 
-### MUST-18 One combined playtest
+### MUST-18 One unattended playtest
 
-One playtest replaces the two that were planned (admin, 13 Dec 2026, #968). Each participant plays a
-think-aloud session, stays away for at least 8 h and returns, so one person tests both the slice and
-the offline return. The protocol, questionnaire and templates are in
-[`docs/playtests/`](../playtests/playtest.md).
+One playtest replaces the two that were planned (admin, 13 Dec 2026, #968), and it is unattended
+(admin, 22 Dec 2026): the admin can't sit with the participants, so they play in their own time by a
+deadline, and their data is collected remotely. Each participant plays, stays away for at least 8 h
+and returns, so one person tests both the slice and the offline return. This was a think-aloud test:
+unattended, it no longer shows what participants think while they play. The game's action log and
+open questions about where they got stuck take its place. The protocol, questionnaire and templates
+are in [`docs/playtests/`](../playtests/playtest.md).
 
-**Why 3 participants.** They are recruited at the admin's school (admin, 13 Dec 2026). The test is
-formative: it looks for usability problems to fix, not for a score to compare. Nielsen's model ("Why
-You Only Need to Test with 5 Users", Nielsen Norman Group, 2000) puts the share of problems one user
-finds at about 31 %, so 5 users find about 85 % of them and 3 users about 67 % (1 − 0.69³). Three is
-below Nielsen's 5: the problems most players meet should still show, but rarer ones are likely
-missed, and SUS and the scale answers describe these 3 people only, with no confidence interval
-worth reporting. The 31 % is an average over Nielsen and Landauer's projects, and a game with more
-varied paths can fall below it.
+**Why 3 participants.** The admin recruits them personally. The test is formative: it looks for
+usability problems to fix, not for a score to compare. Nielsen's model ("Why You Only Need to Test
+with 5 Users", Nielsen Norman Group, 2000) puts the share of problems one user finds at about 31 %,
+so 5 users find about 85 % of them and 3 users about 67 % (1 − 0.69³). Three is below Nielsen's 5:
+the problems most players meet should still show, but rarer ones are likely missed, and SUS and the
+scale answers describe these 3 people only, with no confidence interval worth reporting. The 31 % is
+an average over Nielsen and Landauer's projects, and a game with more varied paths can fall below
+it.
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-18.1 | **Combined playtest**: 3 participants, two sessions each. Session 1 is a think-aloud task script, 20–30 min, that ends with starting production that finishes while they are away. Session 2, at least 8 h later and remote on the staging URL, measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and 5 custom questions. Both sessions' times are recorded, so the metrics export (MUST-19) covers them. | `playtest` |
-| MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. Its measure is session 2 of MUST-18.1: whether participants can tell from the farm what happened while they were away, and whether it felt fair (#1053). | — |
-| MUST-18.3 | Participants are not on the project, and consent is recorded. Notes are anonymised. | `review` |
+| MUST-18.1 | **Unattended playtest**: 3 participants, two visits each on the production URL, by a deadline. The first visit, 20–30 min, follows a list of goals and ends with starting production that finishes while they are away. The second, at least 8 h later, measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and custom questions in an online form. The game's log gives what they did and both visits' times, so the metrics export (MUST-19) covers them. | `playtest` |
+| MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. Its measure is the second visit of MUST-18.1: whether participants can tell from the farm what happened while they were away, and whether it felt fair (#1053). | — |
+| MUST-18.3 | Participants are not on the project, and consent is recorded. Notes and answers are kept under a code, not a name. | `review` |
 
 ### MUST-19 System metrics
 
