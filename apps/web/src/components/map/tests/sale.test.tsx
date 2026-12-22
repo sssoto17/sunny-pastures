@@ -52,6 +52,18 @@ async function openOffer(
 	return screen.getByRole("dialog", { name });
 }
 
+/** Renders the same farm with the feed mill's lot focused, its focus visible as after a key. */
+async function renderMillFocusedByKey(): Promise<HTMLElement> {
+	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
+	const lot = screen.getByRole("button", { name: /^Buy Feed mill, / });
+	await userEvent.keyboard("{Tab}");
+	act(() => {
+		lot.focus();
+	});
+	expect(lot.hasAttribute("data-focus-visible")).toBe(true);
+	return lot;
+}
+
 describe("FarmMap lots for sale", () => {
 	it("shows the name and price, no Level line, and buys the feed mill at Level 2 (#1052)", async () => {
 		const popover = await openOffer("Feed mill");
@@ -142,19 +154,25 @@ describe("FarmMap lots for sale", () => {
 	});
 
 	it("leaves Buy unfocused when a pointer opens the offer, on a lot a key had focused (#1345)", async () => {
-		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
-		const lot = screen.getByRole("button", { name: /^Buy Feed mill, / });
-		await userEvent.keyboard("{Shift}");
-		act(() => {
-			lot.focus();
-		});
-		expect(lot.hasAttribute("data-focus-visible")).toBe(true);
+		await renderMillFocusedByKey();
 
 		await userEvent.click(getLotTile(/^Buy Feed mill, /));
 
 		const offer = screen.getByRole("dialog", { name: "Feed mill" });
 		expect(offer.contains(document.activeElement)).toBe(true);
 		expect(document.activeElement).not.toBe(screen.getByRole("button", { name: /^Buy/ }));
+	});
+
+	it("leaves Buy unfocused when a screen reader's press opens the offer, on a lot a key had focused (#1345)", async () => {
+		const lot = await renderMillFocusedByKey();
+
+		// A click with no pointer or key before it, as assistive tech sends one.
+		act(() => {
+			lot.click();
+		});
+
+		const offer = screen.getByRole("dialog", { name: "Feed mill" });
+		expect(document.activeElement).toBe(offer);
 	});
 
 	it("keeps the offer closed on a lot that was bought while it showed and is for sale again (#1345)", async () => {

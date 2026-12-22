@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useRef, type ReactElement, type RefObject } from "react";
 
 import { currentContent, type Action, type Recipe } from "@sunny-pastures/sim";
 
@@ -33,6 +33,8 @@ export interface LotSaleProps {
 	/** Whether the offer shows: the lot's to hold, since its tag goes while the offer shows (#1345). */
 	readonly isOpen: boolean;
 	readonly onOpenChange: (isOpen: boolean) => void;
+	/** Whether the last press on the lot was a key's: Buy then takes the focus, so Enter buys. */
+	readonly isByKey: Readonly<RefObject<boolean>>;
 }
 
 export function LotSale({
@@ -42,6 +44,7 @@ export function LotSale({
 	canAct = true,
 	isOpen,
 	onOpenChange,
+	isByKey,
 }: LotSaleProps) {
 	const offer = findOffer(lot);
 	if (offer === null) return trigger;
@@ -52,6 +55,7 @@ export function LotSale({
 				<OfferBody
 					offer={offer}
 					canAct={canAct}
+					isByKey={isByKey}
 					onBuy={() => {
 						// Closed with the press, so a second tap of a double tap finds no Buy (#1288).
 						close();
@@ -111,6 +115,7 @@ function unlockLevel(id: string, unlocks: "pens" | "facilities"): number | null 
 interface OfferBodyProps {
 	readonly offer: Offer;
 	readonly canAct: boolean;
+	readonly isByKey: Readonly<RefObject<boolean>>;
 	readonly onBuy: () => void;
 }
 
@@ -118,18 +123,16 @@ interface OfferBodyProps {
  * What the offer holds under its header. Opened by keyboard, Buy takes the focus, so Enter buys;
  * with Buy off, the focus stays where the popover puts it.
  */
-function OfferBody({ offer, canAct, onBuy }: OfferBodyProps) {
+function OfferBody({ offer, canAct, isByKey, onBuy }: OfferBodyProps) {
 	// The coins alone, so the clock tick doesn't redraw an offer (#1002, decision 3).
 	const coins = useFarm(selectCoins) ?? 0;
 	const missing = offer.price - coins;
 	const isOff = missing > 0 || !canAct;
 	const buy = useRef<HTMLDivElement>(null);
-	// The popover mounts this body as it opens, while the lot's button still has the focus. React
-	// Aria marks that focus visible after a key and not after a press of the pointer (#1345).
+	// The popover mounts this body as it opens, so this runs once, after the press that opened it.
 	useEffect(() => {
-		const isByKey = document.activeElement?.hasAttribute("data-focus-visible") === true;
-		if (isByKey) buy.current?.querySelector<HTMLElement>("button:enabled")?.focus();
-	}, []);
+		if (isByKey.current) buy.current?.querySelector<HTMLElement>("button:enabled")?.focus();
+	}, [isByKey]);
 	return (
 		<>
 			{offer.makes !== null && <Makes from={offer.makes.from} to={offer.makes.to} />}

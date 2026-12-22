@@ -17,6 +17,7 @@ import {
 	type RefObject,
 	type UIEvent,
 } from "react";
+import type { PressEvent } from "react-aria-components";
 import { createPortal } from "react-dom";
 
 import type { Action } from "@sunny-pastures/sim";
@@ -660,7 +661,8 @@ function LotButton({
 	const offer = useOfferOpen(look.price !== null);
 	const handlePress = findPress(look, {
 		showTip: tip.show,
-		openOffer: () => {
+		openOffer: (event) => {
+			offer.isByKey.current = event.pointerType === "keyboard";
 			pans.openOffer(lot);
 		},
 		open: handleOpen,
@@ -712,6 +714,7 @@ function LotButton({
 						canAct={canAct}
 						isOpen={offer.isOpen}
 						onOpenChange={offer.onOpenChange}
+						isByKey={offer.isByKey}
 					/>
 				),
 			})}
@@ -778,7 +781,7 @@ function LotFace({ lot, order, board, look: { name, sprite, price } }: LotFacePr
 
 interface LotPresses {
 	readonly showTip: () => void;
-	readonly openOffer: () => void;
+	readonly openOffer: (event: PressEvent) => void;
 	readonly open: () => void;
 }
 
@@ -786,7 +789,7 @@ interface LotPresses {
  * What a press on a lot does: a bought lot opens its building; a locked one says which Level opens
  * it (#1240's Resolution); one you can buy pans up as the popover around it opens its offer.
  */
-function findPress(look: LotLook, presses: LotPresses): () => void {
+function findPress(look: LotLook, presses: LotPresses): (event: PressEvent) => void {
 	if (!look.isForSale) return presses.open;
 
 	return look.opensAt === null ? presses.openOffer : presses.showTip;
@@ -797,12 +800,16 @@ function findPress(look: LotLook, presses: LotPresses): () => void {
  * can't be bought has no offer, so one bought with its offer open and then for sale again (a buy
  * the server refused) starts closed. Pattern: a controlled Popover, its state lifted to the lot.
  * Rejected: the popover's own state, reported up through an effect.
+ * `isByKey` is how the last press came, in a ref as `useIsKeyboard`'s is, so it never re-renders.
+ * Rejected: reading the lot's visible focus as the offer mounts, which a screen reader's press on a
+ * focused lot has too, though it belongs on the dialog.
  */
 function useOfferOpen(canBuy: boolean) {
 	const [isOpen, setIsOpen] = useState(false);
 	// Set during render, as React's docs have it for state that follows a prop, never in an effect.
 	if (isOpen && !canBuy) setIsOpen(false);
-	return { isOpen, onOpenChange: setIsOpen };
+	const isByKey = useRef(false);
+	return { isOpen, onOpenChange: setIsOpen, isByKey };
 }
 
 /**
