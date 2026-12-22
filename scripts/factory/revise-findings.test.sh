@@ -23,6 +23,7 @@ BOT=sunny-reviewer[bot]
 reset() {
   rm -rf "$st" && mkdir -p "$st/get/$R/pulls/801/ccr" "$st/get/$R/issues/723"
   touch "$st/readonly"
+  echo '[]' >"$st/get/$R/stacks" # in no stack
   pull='{"state":"open","user":{"login":"sunny-factory[bot]"},"head":{"ref":"723-build-cycle"}}'
   printf '%s\n' "[[ \$method == GET && \$path == $R/pulls/801 ]] || return 1" "out='$pull'" >"$st/hook"
   cat >"$st/get/$R/pulls/801/commits" <<'J'
@@ -171,11 +172,51 @@ check 'only a third account: exits 1' test "$code" -eq 1
 check 'only a third account: nothing to act on' test "$last" == 'revise-findings: nothing to act on since the last round'
 check 'only a third account: none of its text' lacks 'THIRD-'
 
+# --- a stack: every open part's findings, since the newest round on any of them (#1113) ----------
+stack() { # head ref of part 802
+  printf '[{"number":9,"open":true,"base":{"ref":"main"},"pull_requests":[%s,%s,%s]}]\n' \
+    '{"number":800,"state":"closed","head":{"ref":"723-x"}}' \
+    '{"number":801,"state":"open","head":{"ref":"723-build-cycle"}}' \
+    '{"number":802,"state":"open","head":{"ref":"'"$1"'"}}' >"$st/get/$R/stacks"
+  mkdir -p "$st/get/$R/pulls/802/ccr"
+  cat >"$st/get/$R/pulls/802/commits" <<'J'
+[{"sha":"eeeeeee5","commit":{"message":"fix(y): round 1b (#723)\n\nFactory-Run: revise 802","committer":{"date":"2026-11-30T13:40:00Z"}}}]
+J
+  cat >"$st/get/$R/pulls/802/reviews" <<J
+[{"id":21,"user":{"login":"$BOT"},"state":"CHANGES_REQUESTED","body":"merge after fixes: x\n\nPART-TWO","submitted_at":"2026-11-30T13:50:00Z"}]
+J
+  echo '[{"id":31,"user":{"login":"sssoto17"},"body":"PART-TWO-THREAD","created_at":"2026-11-30T13:55:00Z"}]' >"$st/get/$R/pulls/802/comments"
+  echo '[{"resolved":false,"outdated":false,"path":"b.ts","line":4,"comment_ids":[31]}]' >"$st/get/$R/pulls/802/ccr/review_threads"
+}
+reset
+stack 723-build-cycle-top
+run 801
+check 'stack: exits 0' test "$code" -eq 0
+check 'stack: lists its open parts' has 'Stack, bottom to top: PR #801 723-build-cycle, PR #802 723-build-cycle-top'
+check "stack: another part's review, naming its PR" has 'PR #802, review 21, sunny-reviewer[bot]'
+check "stack: another part's thread, naming its PR" has 'PR #802, thread b.ts:4, unresolved:'
+check "stack: the round counts from the newest round of any part" has '(eeeeeee, started 2026-11-30T13:30:00Z)'
+check 'stack: nothing from before it' lacks 'BOT-FINDING'
+check 'stack: one count for the stack' test "$last" == 'revise-findings: 2 findings for CI fix round 2 of 2'
+# Each part keeps its own newest verdict: a later one on another part doesn't replace it.
+echo '[]' >"$st/get/$R/pulls/802/commits"
+run 801
+check "stack: a part's verdict stands beside a later one on another part" has 'PR #801, review 3, sunny-reviewer[bot]'
+check 'stack: and the later one is listed too' has 'PART-TWO'
+reset
+stack 724-other
+run 801
+
 # --- refusals ---------------------------------------------------------------------------------
 refused() { # name
   check "$1: exits 2" test "$code" -eq 2
   check "$1: nothing on stdout" test -z "$out"
 }
+refused "a stack with another issue's branch"
+reset
+rm "$st/get/$R/stacks"
+run 801
+refused 'the stacks unread'
 for p in '{"state":"closed","user":{"login":"sunny-factory[bot]"},"head":{"ref":"723-build-cycle"}}' \
   '{"state":"open","user":{"login":"mallory"},"head":{"ref":"723-build-cycle"}}' \
   '{"state":"open","user":{"login":"sunny-factory[bot]"},"head":{"ref":"claude/lane"}}'; do

@@ -296,6 +296,25 @@ describe("the CLI: route and done", () => {
 		]);
 	});
 
+	// #1113: finish.sh asks it of each part of a stack, against the part below.
+	it("missing names the steps a stack's part lacks at its tip, from its own diff", () => {
+		setup();
+		commit("packages/sim/src/x.ts");
+		sh("git", ["branch", "708-route-p1"]);
+		commit("tools/a.py");
+		cli("done", "check:fast");
+		const top = cli("missing", "708-route", "708-route-p1");
+		expect(top.status).toBe(1);
+		expect(top.stdout.trim().split("\n")).toEqual([
+			expect.stringMatching(/^required step `test:related` .* at 708-route's tip/),
+		]);
+		cli("done", "test:related");
+		expect(cli("missing", "708-route", "708-route-p1")).toMatchObject({ status: 0, stdout: "" });
+		expect(cli("missing", "708-route-p1", "origin/main").stdout).toMatch(/`check:task`/);
+		expect(cli("missing", "708-none", "origin/main")).toMatchObject({ status: 2, stdout: "" });
+		expect(cli("missing", "708-route").status).toBe(2);
+	});
+
 	it("refuses done on a dirty tree, a bad step name, an unknown mode; other labels pass", () => {
 		setup();
 		commit("tools/a.py");

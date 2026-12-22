@@ -47,7 +47,8 @@
 #   included) reach the repo variable FACTORY_MAX_OPEN_PRS (default 4 when unset; admin, 22 Nov
 #   2026): opened by sunny-factory[bot] with a factory commit, one carrying the trailer
 #   `Factory-Run: <mode> <N>` (ADR-0012, section 6). Lane PRs, opened by the App with their own
-#   commits, aren't counted (#657); the SWEEP line and the summary show both. Issues go by
+#   commits, aren't counted (#657); the SWEEP line and the summary show both. A stack counts
+#   once and gets one revise run for all its parts, and no conflict run (#1113). Issues go by
 #   Priority, then Week, then Size (D9). An eligible
 #   issue is open, at factory:ready, opened by the owner or a collaborator, with no blocked:* label,
 #   no open native blocker and no PR or branch yet; Status, Mode and Track aren't read (admin, 23

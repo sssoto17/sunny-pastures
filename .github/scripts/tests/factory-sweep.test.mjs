@@ -554,6 +554,72 @@ describe("decideSweep", () => {
 	});
 
 	// D7, D16 (#710): the routine leaves no run GitHub lists, so its factory:working claim is the run.
+	// #1113: a factory run over the split size opens one PR per part, all from `<n>-` branches.
+	describe("a stack is one PR", () => {
+		const stack = (n, prs, over = {}) =>
+			prs.map((number, i) => ({
+				...atHead(number, over[number]),
+				head: { ref: i === prs.length - 1 ? `${n}-x` : `${n}-x-p${i + 1}`, sha: HEAD },
+			}));
+
+		it("counts a stack once against the open-PR cap", () => {
+			const pulls = [...stack(700, [801, 802, 803, 804]), factoryPull(601), factoryPull(602)];
+			expect(decide({ pulls })).toMatchObject({ dispatch: 10, open: 3, lanes: 0 });
+			const full = decide({ pulls: [...pulls, ...stack(701, [805, 806])] });
+			expect(full).toMatchObject({ dispatch: null, open: 4 });
+		});
+
+		it("fires one revise run on the lowest part sent back", () => {
+			const reviews = [review(803), review(802)];
+			const d = decide({ pulls: stack(700, [801, 802, 803]), reviews, issues: [claimed(700)] });
+			expect(d.fix).toEqual({ pr: 802, head: HEAD, mode: "revise" });
+			expect(d.moves).toMatchObject([{ issue: 700, to: "working" }]);
+		});
+
+		it("reads a verdict given after the last claim as new on a part whose head didn't move", () => {
+			const issues = [claimed(700, "2026-11-28T10:30:00Z")];
+			const pulls = stack(700, [801, 802]);
+			const seen = [review(801, { at: "2026-11-28T10:20:00Z" })];
+			const held = decide({ pulls, issues, reviews: seen });
+			expect(held.fix).toBeNull();
+			expect(held.fixSkipped[0].why).toMatch(/^a run was claimed on #700 .* and its verdict;/);
+			const later = [review(801, { at: "2026-11-28T10:40:00Z" })];
+			expect(decide({ pulls, issues, reviews: later }).fix).toMatchObject({ pr: 801 });
+			// A lone PR keeps the rule of one run per head.
+			const alone = decide({
+				pulls: [atHead(586)],
+				issues: [claimed(586, "2026-11-28T10:30:00Z")],
+				reviews: [review(586, { at: "2026-11-28T10:40:00Z" })],
+			});
+			expect(alone.fix).toBeNull();
+		});
+
+		it("fires no conflict run on a stack, and says what fixes it", () => {
+			const pulls = [
+				...stack(700, [801, 802], { 801: { mergeable: false } }),
+				atHead(810, { mergeable: false }),
+			];
+			const d = decide({ pulls, issues: [claimed(700), claimed(810)] });
+			expect(d.fix).toMatchObject({ pr: 810, mode: "conflict" });
+			expect(d.fixSkipped).toEqual([
+				{
+					pr: 801,
+					why: "its stack is in conflict, and no run rebases a stack: scripts/stack.sh refresh 801",
+				},
+			]);
+		});
+
+		it("leaves a stack with a part a lane or the admin pushed to", () => {
+			const pulls = stack(700, [801, 802]);
+			pulls[1] = { ...pulls[1], factory: false };
+			const d = decide({ pulls, reviews: [review(801)], issues: [claimed(700)] });
+			expect(d.fix).toBeNull();
+			expect(d.fixSkipped).toEqual([
+				{ pr: 801, why: "its stack's part PR #802 has commits that aren't the factory's" },
+			]);
+		});
+	});
+
 	describe("the routine's claim", () => {
 		const routine = decide;
 

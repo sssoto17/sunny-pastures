@@ -120,8 +120,7 @@ size": added plus deleted, tests and Markdown included). Estimate the change's l
 When the issue's Size is `L` or the estimate passes the cap, the plan names an n-part cut up front,
 at a natural boundary (a helper and its test before its callers; the expand before the contract),
 each part under the cap and green on its own, and orders the todo part by part, so each part's
-commits come before the next one's. A run doesn't open a stack (step 4.7): the cut is for the
-attended split.
+commits come before the next one's. The run opens those parts as a stack itself ("A stack", below).
 
 The first call creates the issue's `**Factory plan**` comment; each later call edits the same
 comment by its id. Run it again whenever the todo moves (tick the item), and once more before the
@@ -164,7 +163,10 @@ refuses any other form (#766).
    ```
 
    A merge of `origin/main` carries it the same way:
-   `git merge --no-ff origin/main -m "Merge origin/main (#N)" -m "Factory-Run: issue <N>"`.
+   `git merge --no-ff origin/main -m "Merge origin/main (#N)" -m "Factory-Run: issue <N>"` (never in
+   a stack, which holds no merge commit).
+
+   When the plan has a cut, end each part but the last with its branch, as "A stack" says.
 
 4. **Every step the route requires.** On a clean tree, route the diff again (the paths are known
    now): `node .github/scripts/factory-route.mjs route`. If its `steps` now hold `db:start`, run
@@ -197,12 +199,15 @@ refuses any other form (#766).
 6. **Record the steps at the tip.** With the tree clean on the final commit (a commit after a
    record voids it: records hold at `HEAD`), run again any step whose last pass was on an earlier
    commit, then record each of `steps` and `check:task`:
-   `node .github/scripts/factory-route.mjs done <step>`. `route` must then show `missing: []`.
+   `node .github/scripts/factory-route.mjs done <step>`. `route` must then show `missing: []`. In a
+   stack, do this for every part, bottom first ("A stack").
 7. **The PR and the end.** First the size, on the clean tree: `scripts/factory/split-size.sh`
    prints the diff's counted lines against `origin/main` by `CONSTRAINTS.md`, "Split size", and
-   exits 1 over the cap. Over it, the run opens no PR, neither one nor a stack (not even an
-   escalated one, though that rule makes the size a note on an admin-review PR): write the
-   `Report` block, write the reason `over the split size: <n> lines; cut: <the plan's boundary>`
+   exits 1 over the cap. Over it, the run never opens one PR (not even an escalated one, though that
+   rule makes the size a note on an admin-review PR): it opens a stack ("A stack"). When a part
+   can't be cut under the cap or can't pass its steps alone, it stops: write the
+   `Report` block, write the reason
+   `over the split size: <n> lines; cut: <the plan's boundary>; <the part> <what fails alone>`
    to a file, run `scripts/factory/finish.sh stop --reason-file <file> --push <N>-<slug>`, which
    checks and pushes the branch with no PR for an attended split, and end with its line. The
    `Report` block's stop reason carries the count and the cut to the admin on the issue.
@@ -229,6 +234,40 @@ refuses any other form (#766).
    stop), then end with its last line. Run it at most once after it has printed a `FACTORY` line:
    a second run would wake the sweep twice. If the Stop hook then refuses `FACTORY ready`, end with
    `FACTORY stopped: <the hook's reason>` as your own line, without running `finish.sh` again.
+
+### A stack (#1113; ADR-0012, section 9)
+
+Work over the split size opens as a stack in the same run, one PR for each part of the plan's cut.
+The top part is the run's own branch, `<N>-<slug>`; the parts below it are the local branches
+`<N>-<slug>-p1`, `-p2` and so on, bottom first. When the size only shows at step 4.7, cut then, at
+the commit where each part ends.
+
+1. **Cut.** After a part's last commit: `git branch <N>-<slug>-p<k>`, then go on with the next part
+   on `<N>-<slug>`.
+2. **A fix goes into the part that breaks**, never on top: `git switch <N>-<slug>-p<k>`, fix and
+   commit it as step 4.3 says, then carry it up with
+   `git rebase --update-refs <N>-<slug>-p<k> <N>-<slug>`, which moves every part above and leaves
+   you on the top one. On a conflict, resolve it in the part it stops at and
+   `git rebase --continue`. Nothing is pushed yet, so this rewrites no PR's history. To take in
+   `main`: `git rebase --update-refs origin/main <N>-<slug>`.
+3. **Check each part, bottom first.** `git switch` to it, then
+   `node .github/scripts/factory-route.mjs route --base <the part below>` (`origin/main` for the
+   first) names its steps from its own diff. Run and record them there, as steps 4.4 and 4.6 say,
+   with `scripts/factory/split-size.sh <the part below> <the part>` for its size. A fix moves every
+   part above it, which voids their records, so finish a part before the next. The top part comes
+   last, with `route` without `--base`: the Stop hook reads the whole diff at its tip.
+4. **The bodies.** One file for each part, written as step 4.7 says. The top part's says `Closes #N`
+   and lists the parts; the others say `Part of #N` and never put a closing keyword next to it.
+5. **Open it**, from `<N>-<slug>`, with a 10-minute timeout on the Bash call, since it waits for
+   GitHub at each part:
+
+   ```bash
+   scripts/factory/finish.sh stack <N> <N>-<slug> <body-p1> <body-p2>... <body-top> [--label <branch>=review:admin]
+   ```
+
+   `--label <branch>=<name>` labels one part: give `review:admin` only to the parts that need it.
+   Exit codes and the last line are step 4.7's. If the call times out before a `FACTORY` line, run
+   the same command again: it goes on from the PRs it finds.
 
 ### 5. The FACTORY line
 
@@ -267,8 +306,8 @@ reviewer resolves its own threads when it reviews the push.
    label; otherwise stop with that reason. Add each finding to the plan comment's todo as a
    `- [ ]` item, keeping what is there (`plan-comment.sh`, issue step 3).
 3. **The branch and the fixes.** `git fetch origin main <n>-<slug>`, then `git switch <n>-<slug>`.
-   History is only added to: never rebase, reset, amend or force-push. If the PR's `mergeable` is
-   false, merge `origin/main` in first as conflict step 2 does (D12: one run). Then fix each finding
+   History is only added to: never rebase, reset, amend or force-push (a stack: below). If the PR's
+   `mergeable` is false, merge `origin/main` in first as conflict step 2 does (D12: one run). Then fix each finding
    test-first with `/build`'s loop (issue step 4.3), every commit
    `git commit -F <message-file> --trailer "Factory-Run: revise <N>"`. The reviewer's `[Required]`
    findings and each of the admin's requests are fixes; `[Optional]` findings are notes. One that
@@ -287,6 +326,21 @@ reviewer resolves its own threads when it reviews the push.
    `scripts/factory/finish.sh cap <N> <comment-file>`: `review:admin`, the comment, and the slot
    frees. End with its line.
 
+**When PR #N is in a stack** (step 1 lists its parts; #1113), the round is the whole stack's, and
+steps 3 and 4 change:
+
+- Check every part out, bottom first (`git fetch origin main <part>...`, then `git switch <part>`
+  for each), ending on the top one, `<n>-<slug>`. Leave a conflict with `main` alone.
+- Fix each finding in the part its line names, and carry it up, as "A stack" step 2 says. Every
+  commit's trailer is `Factory-Run: revise <N>`, whichever part it is in. Never push: the rebase
+  stays local until `finish.sh`.
+- Run and record the steps of the lowest part you changed and of every part above it ("A stack",
+  step 3). The parts below it need none.
+- End with `scripts/factory/finish.sh revise <N> <n>-<slug> <comment-file> [--label review:admin]`,
+  `<n>-<slug>` the top part, with a 10-minute timeout. It updates the parts that moved through
+  `scripts/stack.sh update`, the one place a factory run's push is forced, each with a lease. The
+  one comment on PR #N names each finding's PR.
+
 ## conflict <N>
 
 PR #N's branch merged with `main` (ADR-0012, section 3, D12): no in-run review, and no tests unless
@@ -295,7 +349,8 @@ posts its own).
 
 1. **The PR.** Read it (`gh api repos/sssoto17/sunny-pastures/pulls/<N>`): its branch
    `<n>-<slug>`, and `mergeable`. Not `false` (merged meanwhile, or not worked out yet): stop with
-   that reason. Check issue `<n>` as revise step 2.
+   that reason. A PR in a stack: stop with that reason too, since a merge commit breaks a stack
+   (`finish.sh conflict` refuses it, and the sweep fires none). Check issue `<n>` as revise step 2.
 2. **The merge.** `git fetch origin main <n>-<slug>`, `git switch <n>-<slug>`,
    `git merge --no-ff origin/main`. **Merge, never rebase, and never force-push**: the PR's head
    stays an ancestor of the new one, which `finish.sh conflict` checks. Resolve each file:
