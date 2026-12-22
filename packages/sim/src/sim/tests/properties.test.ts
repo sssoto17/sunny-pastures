@@ -538,6 +538,20 @@ const oracle: Partial<Oracle> = {
 	},
 };
 
+/**
+ * The farm the player gets is the action alone but for what the add-ons moved and restarted, and the
+ * slots a Level they crossed adds: `actAlone` writes some farms itself, so this checks the real one.
+ */
+function expectSettled(after: FarmState, settled: FarmState): void {
+	if (settled.plots !== after.plots) expect(settled.plots).toEqual(after.plots);
+	if (settled.pens !== after.pens) expect(settled.pens).toEqual(after.pens);
+	if (settled.board !== after.board) {
+		expect(settled.board.slice(0, after.board.length)).toEqual(after.board);
+	}
+	expect(settled.siloCapacity).toBe(after.siloCapacity);
+	expect(settled.barnCapacity).toBe(after.barnCapacity);
+}
+
 /** An action leaves the farm's time, and every plot, facility, pen, capacity and yield it doesn't name. */
 function expectOthersKept(before: FarmState, after: FarmState, action: Action): void {
 	const [plot, facility, pen] = [
@@ -1184,6 +1198,7 @@ describe.each([
 					expectAutomated(levelSim, transition.before, before, terms);
 					const after = actAlone(levelSim, before, action, at, terms);
 					expectAutomated(levelSim, after, transition.after, terms);
+					expectSettled(after, transition.after);
 					const gained = wheatIn(after) - wheatIn(before);
 					// A collect and a job that takes eggs change the barn too; their branches check it.
 					const isBarnChanged =
