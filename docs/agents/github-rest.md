@@ -49,7 +49,12 @@ reference link, quoted here). The "REST reference" column names the page and ope
 | `after-merge.sh` | `gh pr list --state merged --head` | `GET repos/{o}/{r}/pulls?state=closed&base=main&head={o}:{branch}`, kept when `merged_at` is set | Pulls, "List pull requests" |
 
 `stack.sh`, `open-pr.sh`, `orphan-issues.sh` and `ci-cost.sh` were REST already.
-`.claude/skills/*/scripts/` (`diagnosing-bugs/scripts/hitl-loop.template.sh`,
+
+`.github/scripts/stack-merge.mjs` (#1381) is REST too. It merges a stack with
+`PUT repos/{o}/{r}/pulls/{n}/merge-async` on the top open part, then polls
+`GET repos/{o}/{r}/pulls/{n}/merge-async/{uuid}` until the status is `merged` or `failed` (Pulls,
+"Merge a pull request asynchronously"; API version 2026-03-10). Only the workflow makes that call: a
+lane never merges. `.claude/skills/*/scripts/` (`diagnosing-bugs/scripts/hitl-loop.template.sh`,
 `idea-refine/scripts/idea-refine.sh`) call no `gh` at all.
 
 ### Can Projects v2 field values be read and written over REST?
