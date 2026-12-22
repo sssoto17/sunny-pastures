@@ -252,6 +252,20 @@ under the version it was written with, at its seq (a base snapshot after the ver
 decrease, is flagged. Comparing the answer hashes covers the tail after the newest snapshot and
 farms under 100 actions, so editing a row or its version tag is flagged too (MUST-16.4, T10).
 
+Built in #879 as `Versions.listMismatches` (the sim's `versions/compareLog.ts`):
+
+- **It reports, and never throws.** A row that doesn't replay is the finding, and ends the replay: a
+  refused action, a gap in the seqs, a version that steps back or that this code doesn't know. So an
+  instance older than the farm (section 8) flags it until the deploy is done.
+- **A snapshot must also have its action's `at`, and a version one of its writers had:** its own
+  row's, or the next row's for a base snapshot. An edit to either is flagged even where the farm
+  comes out the same.
+- **One edit makes every later farm differ,** so the answers and the snapshots each give one phrase:
+  how many differ, and the first.
+- **What it can't see:** the newest rows deleted together with any snapshot of them, since what is
+  left is a whole log; an answer rewritten along with everything after it by someone who runs the
+  rules; and a row's idempotency key, `rebased` and `retries`, which no replay gives.
+
 **Rejected:** advancing a gap under the old version until a base exists. History would be stable
 until the farm acts, but the audit would disagree with what `load` produces for the same farm.
 
