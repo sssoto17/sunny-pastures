@@ -21,7 +21,7 @@ WAIT=${APPROVE_STACK_TIMEOUT:-180} POLL=${APPROVE_STACK_POLL:-5}
 
 usage() {
   cat >&2 <<'USAGE'
-usage: scripts/approve-stack.sh <pr>
+usage: pnpm stack:approve <pr>   (or: scripts/approve-stack.sh <pr>)
 
   Lists every open part of the stack that holds <pr>: title, link, the reviewer bot's verdict,
   checks, and the body's "Decisions to approve". Asks once, then removes review:admin from each
