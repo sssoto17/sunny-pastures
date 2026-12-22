@@ -7,7 +7,7 @@ import { hintWaitNote, phraseHint } from "@/components/words";
 
 import { followArt } from "./art";
 import { findFootprintBox, findStartingFrame, lots, tileSize, type Lot } from "./lots";
-import { findArtTop, type View } from "./view";
+import { findArtTop, placeAt, type View, type Visible } from "./view";
 import { overLotsStyle } from "./world";
 
 /** What the onboarding tag needs from the screen: the plot whose crop bubbles are open, or null. */
@@ -119,6 +119,29 @@ function findFirstBuilding(): Lot {
 	if (mill === undefined) throw new Error("The map has no feed mill for the hints to lead to.");
 
 	return mill;
+}
+
+/** How far down the visible map the glide puts the first building's lot (#1294's Resolution). */
+const buildingDown = 0.4;
+/** What the tags at the lot take of the screen in their own px, which never shrink with the map. */
+const tagRoom = { side: 113, above: 45, below: 48 } as const;
+
+/**
+ * The view that brings the first building to its place, or null while it already stands comfortably
+ * in view: its middle far enough inside `visible` for the tag's whole width beside it, its art and
+ * the tag above it, and its Buy tag below (#1294's motion sheet, "to-first-building").
+ */
+export function findBuildingView(view: View, visible: Visible): View | null {
+	const { x, y, width, height } = findFootprintBox(firstBuilding);
+	const middle = { x: x + width / 2, y: y + height / 2 };
+	const at = { x: view.x + middle.x * view.scale, y: view.y + middle.y * view.scale };
+	// The mill's art stands about as tall over its lot's middle as the lot is wide.
+	const isInView =
+		at.x >= visible.left + tagRoom.side &&
+		at.x <= visible.right - tagRoom.side &&
+		at.y >= visible.top + width * view.scale + tagRoom.above &&
+		at.y <= visible.bottom - (height / 2) * view.scale - tagRoom.below;
+	return isInView ? null : placeAt(view, middle, visible, buildingDown);
 }
 
 /** "Ready in 1 min 53 s", for the plot the tag hangs under. A clock leaf: only it reads `now`. */
