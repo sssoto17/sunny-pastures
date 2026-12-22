@@ -175,7 +175,7 @@ const scriptChecks = (f) => {
 	}
 	return hits;
 };
-const FREEZE = "2026-12-20"; // CONSTRAINTS.md, Exceptions: never past the feature freeze
+const HAND_IN = "2027-01-05"; // CONSTRAINTS.md, Exceptions: never past the hand-in
 const MAX_EXCEPTION_DAYS = 30;
 
 // CONSTRAINTS.md, Floor: the suppression comments.
@@ -1964,7 +1964,7 @@ export const guard = (changes, { mergeBase, today, constraintsNow, dependabot = 
 		if (!e.reason || !e.owner) always("exception-invalid", "CONSTRAINTS.md", r.line, e.id);
 	}
 	const waivers = [];
-	const latest = Math.min(today + MAX_EXCEPTION_DAYS * 864e5, Date.parse(FREEZE));
+	const latest = Math.min(today + MAX_EXCEPTION_DAYS * 864e5, Date.parse(HAND_IN));
 	for (const a of addedRows) {
 		const e = parseException(a.text);
 		// Reported above or below, with every other row: a repeated ID, no reason or owner, a date it

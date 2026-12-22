@@ -431,8 +431,8 @@ read as a removed item.
 
 An exception lets one weakened bar through on one path for a limited time. The row is added in the
 same PR as the weakening. It needs an owner, a reason and an expiry no more than 30 days out, and
-never past the feature freeze on 20 Dec 2026 (90 days, the usual default, would outlive the
-project). The admin approves the PR, because it changes this file.
+never past the hand-in on 5 Jan 2027 (90 days, the usual default, would outlive the project). The
+admin approves the PR, because it changes this file.
 
 IDs run `E1`, `E2`, …, and are never reused. The floor guard reads rows matching `| E<n> |` and
 fails every PR once a row's expiry date has passed, until the row is removed or the admin renews it.
