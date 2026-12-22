@@ -158,9 +158,97 @@ describe("the store gate (B100 with the slice's rules)", () => {
 				});
 				expect(rules.listFaults(rebuilt), `the faults at ${String(t)}`).toEqual([]);
 			}
+
+			// MUST-16.3 (#879): the script's 475 answers and 4 snapshots all match its log.
+			const log = await audits.readLog(playerId);
+			expect([log.rows.length, log.snapshots.length]).toEqual([475, 4]);
+			expect(rules.listMismatches(script.farmId, log)).toEqual([]);
 		},
 		gateTimeout,
 	);
+});
+
+// T10 (MUST-16.4, #879): what the audit finds after a row is edited straight in the database, as
+// postgres, since game_api may not update either table. In this file because it needs the real rules
+// and the store together (.fallowrc.jsonc, `storeGate`).
+describe("the audit's log against the snapshots (T10)", () => {
+	const admin = postgres(readStack().adminDatabaseUrl, { max: 1 });
+	const before = createRules({ first: registry.first, later: registry.later.slice(0, 1) });
+	const now = createRules(registry);
+
+	afterAll(async () => {
+		await admin.end();
+	});
+
+	/** A new farm with three plots planted under version 2, then two under the current version. */
+	async function playAcrossUpgrade(): Promise<string> {
+		const farmId = await createPlayer();
+		for (const [i, played] of [before, before, before, now, now].entries()) {
+			const store = createStore({ db, actionsPerSecond: 10, ...played });
+			const { state, seq } = await store.load(farmId);
+			const [action, at]: [Action, number] = [
+				{ type: "plant", plot: i, crop: "wheat" },
+				(i + 1) * 1_000,
+			];
+			const result = played.sim.apply(state, action, at);
+			if (!result.ok) throw new Error(result.reason);
+
+			const hash = stateHash(result.state);
+			await store.commit(farmId, {
+				expectedSeq: seq,
+				action,
+				at,
+				idempotencyKey: crypto.randomUUID(),
+				next: result.state,
+				answer: { seq: seq + 1, hash, rebased: false, retries: 0 },
+			});
+		}
+		return farmId;
+	}
+
+	async function audit(farmId: string): Promise<readonly string[]> {
+		const log = await createAuditStore({ db, rebuildAt: now.rebuildAt }).readLog(farmId);
+		expect([log.rows.length, log.snapshots.length]).toEqual([5, 1]);
+		return now.listMismatches(farmId, log);
+	}
+
+	it("doesn't flag an untouched farm across a rules-version upgrade (MUST-16.3)", async () => {
+		expect(await audit(await playAcrossUpgrade())).toEqual([]);
+	});
+
+	it.each([
+		[
+			"a logged action, to one the rules also accept",
+			(id: string) =>
+				admin`update game.actions set action = jsonb_set(action, '{plot}', '5')
+					where farm_id = ${id} and seq = 2`,
+			"answers that differ from the log: 4 of 5, the first at seq 2",
+		],
+		[
+			"a logged action's time",
+			(id: string) => admin`update game.actions set at = at + 1 where farm_id = ${id} and seq = 5`,
+			"answers that differ from the log: 1 of 5, the first at seq 5",
+		],
+		[
+			"a stored answer",
+			(id: string) =>
+				admin`update game.actions set answer = 'null' where farm_id = ${id} and seq = 5`,
+			"answers that differ from the log: 1 of 5, the first at seq 5",
+		],
+		[
+			"a snapshot, to a farm with one coin more",
+			(id: string) =>
+				admin`update game.snapshots set state = jsonb_set(state, '{coins}',
+					to_jsonb((state ->> 'coins')::integer + 1)) where farm_id = ${id}`,
+			`snapshots that differ from the log: 1 of 1, the first at seq 3 under rules version ${String(now.rulesVersion)}`,
+		],
+	])("flags an edit to %s (MUST-16.4)", async (_what, edit, finding) => {
+		const farmId = await playAcrossUpgrade();
+
+		expect((await edit(farmId)).count).toBe(1);
+
+		expect(await audit(farmId)).toContain(finding);
+	});
 });
 
 /** The index of the first step sent 8 hours or more after the one before it, or -1. */

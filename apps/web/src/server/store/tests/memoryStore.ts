@@ -181,6 +181,23 @@ export function createMemoryAuditStore({
 			};
 			return { ...rebuildAt(farmId, history, t), seq };
 		},
+
+		async readLog(farmId) {
+			await Promise.resolve();
+			checkUuid(farmId, "farmId");
+			const { rows, snapshots } = farms.get(farmId) ?? { rows: [], snapshots: [] };
+			return {
+				rows: rows.map(({ seq, at, action, rulesVersion, answer }) => ({
+					seq,
+					at,
+					action: copy(action),
+					rulesVersion,
+					answerHash: answer.hash,
+				})),
+				// Pushed in B100's order: by seq, and a base snapshot after the older version's at its seq.
+				snapshots: copy(snapshots),
+			};
+		},
 	};
 }
 
