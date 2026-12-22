@@ -270,17 +270,22 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 								);
 							}}
 						/>
+						<Hud
+							storageOpen={storage}
+							noteOpen={{ isOpen: isNoteOpen === true, onOpenChange: setIsNoteOpen }}
+							actions={
+								<OrderBoard
+									open={orders}
+									isHinted={isHintShown && !isBusy && plantingPlot === null}
+								/>
+							}
+							storageRef={storageRef}
+							landed={landed}
+							account={account.hud}
+						/>
 					</>
 				)}
 			</PlotField>
-			<Hud
-				storageOpen={storage}
-				noteOpen={{ isOpen: isNoteOpen === true, onOpenChange: setIsNoteOpen }}
-				actions={<OrderBoard open={orders} />}
-				storageRef={storageRef}
-				landed={landed}
-				account={account.hud}
-			/>
 			<GoodsFlights flights={flights} onLand={handleLand} />
 			<ToastRegion />
 			{/* Always in the page, so a screen reader hears the text arrive (MUST-12.5, BASE-03). React
