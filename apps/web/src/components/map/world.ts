@@ -36,6 +36,18 @@ export function findWorld(
 	return findBounds([widenRect(findBounds(lots.map(findFootprintBox)), margin), ...reaches]);
 }
 
+/** Over every lot's and prop's depth, `col + row` of a tile on the map. */
+const overLots = 1000;
+
+/** A layer over every lot, from the content's origin, that lets presses through. */
+export const overLotsStyle: CSSProperties = {
+	position: "absolute",
+	left: 0,
+	top: 0,
+	zIndex: overLots,
+	pointerEvents: "none",
+};
+
 /**
  * The ground over `world`: the grass tile as a repeating background, in two layers of the same
  * image, the second offset by half a tile, so the diamonds of the two layers fill each other's
