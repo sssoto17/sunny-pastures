@@ -2,6 +2,8 @@ import type { ReactElement, ReactNode } from "react";
 import { Tooltip as AriaTooltip, TooltipTrigger } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
+import { softShadow } from "./shared";
+
 export interface TooltipProps {
 	/** The element it describes: a focusable React Aria button. */
 	readonly trigger: ReactElement;
@@ -46,8 +48,7 @@ export function Tooltip({ trigger, children, isOpen, onOpenChange, tone = "help"
 const tooltip = tv({
 	base: [
 		"max-w-[min(16rem,calc(100vw-2rem))] rounded-lg border border-transparent bg-card px-3 py-1.5 text-ink",
-		// Float's soft layer only: no edge line, so the card reads lighter than a popover.
-		"shadow-[0_10px_24px_rgb(60_40_20/0.18)] forced-colors:border-[CanvasText]",
+		`${softShadow} forced-colors:border-[CanvasText]`,
 		"transition-opacity duration-(--duration-fast) ease-out data-entering:opacity-0 data-exiting:opacity-0",
 	].join(" "),
 	variants: {

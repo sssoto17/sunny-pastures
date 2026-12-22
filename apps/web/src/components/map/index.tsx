@@ -42,6 +42,7 @@ import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
+import { MapHints, type MapHint } from "./hint";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
@@ -127,6 +128,11 @@ export interface FarmMapProps {
 	 * offer, so an open panel closes. A drag, or a press on anything else, isn't one.
 	 */
 	readonly onTurnTo?: () => void;
+	/**
+	 * Shows the onboarding tag at the piece to press next, or under `openPlot` while its crop
+	 * bubbles are open (#1439); null hides it, as while a dialog is open.
+	 */
+	readonly hint?: MapHint | null;
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
@@ -177,6 +183,7 @@ export function FarmMap({
 	renderLot = showButton,
 	glideTo = null,
 	onTurnTo,
+	hint,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
 	// The inset the camera last framed or clamped in, read by the camera's callbacks.
@@ -276,6 +283,8 @@ export function FarmMap({
 					pans={lotPans}
 					renderLot={renderLot}
 				/>
+				{/* After the lots' labels and as deep, so it lies over a Buy tag. */}
+				<MapHints view={view} hint={hint} />
 			</div>
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
 			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). */}

@@ -797,6 +797,17 @@ when a number passes.
 A small linen tray of IconButtons, raised, in the bottom right corner of its parent, clear of the
 home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
 
+### HintTag
+
+The onboarding tag (#1439, decided in #1294): a few words on what to press next, hanging at that
+piece. A linen card with 12 px corners, 8 px by 12 px of padding and the Tooltip's soft shadow, at
+most 210 px wide, its words centred in bold at `text-sm`, with an optional quiet line under them in
+`muted` at `text-xs`, and a 14 × 7 px arrow to its piece. Near the screen's edge the card moves in
+to stay 8 px inside it, and the arrow stays on the piece. It fades in and rises 4 px over Base with
+`ease-out`, and goes at once; under reduced motion it only fades. It takes no press, so what is
+under it does. It is hidden from assistive tech: a polite live region says each step once, in words,
+without the countdown.
+
 ### The map (#612)
 
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
