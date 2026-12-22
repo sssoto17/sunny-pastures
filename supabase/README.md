@@ -51,29 +51,6 @@ custom migration: `pnpm db:generate --custom --name <name>`, then write the SQL.
 - `pnpm db:check` (CI, `ci / lint`) fails on an edited migration, on a statement that commits on its
   own, and on drift: a `schema.ts` change with no migration. It needs no database.
 
-## The admin role
-
-`scripts/grant-admin.sh <user-id>` makes one account the admin, the only one the audit route answers
-(MUST-16.5; ADR-0007, section 4). It needs the project's secret key, which can do anything to the
-project: keep it out of `.env`, and never type it into a command. For a hosted project, copy the key
-from the dashboard (Settings, API Keys) and paste it at the silent prompt:
-
-```bash
-read -rs SUPABASE_SECRET_KEY && export SUPABASE_SECRET_KEY
-SUPABASE_URL=https://<project-ref>.supabase.co scripts/grant-admin.sh <user-id>
-unset SUPABASE_SECRET_KEY
-```
-
-For the local stack, this reads the key without showing it:
-
-```bash
-SUPABASE_URL=http://127.0.0.1:55321 \
-  SUPABASE_SECRET_KEY=$(supabase status -o env 2>/dev/null | sed -n 's/^SECRET_KEY="\(.*\)"$/\1/p') \
-  scripts/grant-admin.sh <user-id>
-```
-
-The account is the admin once its token refreshes: within the hour, or at its next sign-in.
-
 ## Tests against the stack: the `db` project
 
 Tests that need the stack are `*.db.test.ts` files, Vitest's `db` project (vitest.config.mts; #382,
