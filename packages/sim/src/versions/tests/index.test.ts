@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, v2Content, v3Content, v4Content } from "../../content/index.js";
+import { checkContent, v2Content, v3Content, v4Content, v5Content } from "../../content/index.js";
 import {
 	createSim,
 	currentContent,
@@ -33,7 +33,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3, v4] = registry.later;
+	const [v2, v3, v4, v5] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -54,14 +54,33 @@ describe("registry", () => {
 		expect(v3?.changes).toEqual([]);
 	});
 
-	it("holds version 4 released and current, at its recorded hash: version 3's content with the add-on switches on (#1144, #1191)", () => {
-		expect(registry.later).toHaveLength(3);
+	it("holds version 4 released, at its recorded hash: version 3's content with the add-on switches on (#1144, #1191)", () => {
 		expect(v4?.content).toEqual({ ...v3Content, addOnSwitches: true });
 		expect(v4?.content).toBe(v4Content);
 		expect(v4?.contentHash).toBe(stateHash(v4Content));
 		expect(v4?.changes).toEqual(["facilities"]);
-		expect(currentRulesVersion).toBe(4);
-		expect(currentContent).toBe(v4Content);
+	});
+
+	it("holds version 5 open and current: version 4's content with quick wheat at Level 1 (#1439)", () => {
+		const { wheat } = v4Content.crops;
+		expect(registry.later).toHaveLength(4);
+		expect(v5?.content).toBe(v5Content);
+		expect(v5?.content).toEqual({
+			...v4Content,
+			crops: { ...v4Content.crops, wheat: { ...wheat, firstLevelGrowSeconds: 12 } },
+		});
+		expect(v5?.contentHash).toBeNull();
+		expect(v5?.changes).toEqual([]);
+	});
+
+	it("leaves the wheat a version 4 farm planted at its own time, and quickens the next (#1439)", () => {
+		const versions = createVersions(registry);
+		const v4Farm = applied(versions.getSim(4), versions.getSim(4).newFarm(farmId), plant, 1_000);
+		const farm = versions.upgradeTo({ state: v4Farm, rulesVersion: 4 }, 5);
+		expect(farm.state.plots[0]).toMatchObject({ status: "growing", readyAt: 121_000 });
+
+		const next = applied(versions.getSim(5), farm.state, { ...plant, plot: 1 }, 2_000);
+		expect(next.plots[1]).toMatchObject({ status: "growing", readyAt: 14_000 });
 	});
 
 	it("migrates a saved farm to version 4 with its add-ons on and its Loop on its last recipe (#1144)", () => {
@@ -189,8 +208,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(4);
-		expect(currentContent).toBe(v4Content);
+		expect(currentRulesVersion).toBe(5);
+		expect(currentContent).toBe(v5Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 

@@ -44,8 +44,6 @@ test.describe("the farm page", () => {
 
 		// The plot's strip of crop bubbles opens (#683, #1091).
 		await expect(popover).toBeVisible();
-		await expect(
-			popover.getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }),
-		).toBeVisible();
+		await expect(popover.getByRole("button", { name: "Plant wheat, 2 coins, 12 s" })).toBeVisible();
 	});
 });

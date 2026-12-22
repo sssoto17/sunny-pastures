@@ -229,7 +229,7 @@ describe("act", () => {
 		expect(selectPlot(0)(state())).toEqual({
 			status: "growing",
 			crop: "wheat",
-			readyAt: start + 40 + 120_000,
+			readyAt: start + 40 + 12_000,
 		});
 	});
 
@@ -480,7 +480,7 @@ describe("the clock", () => {
 		const envelope = await loadReady();
 		state().act(plant0);
 		await fake.sends[0]?.answer(accept(envelope, plant0, start));
-		vi.advanceTimersByTime(119_000);
+		vi.advanceTimersByTime(11_000);
 		expect(selectPlot(0)(state())).toMatchObject({ status: "growing" });
 		vi.advanceTimersByTime(1_000);
 		expect(selectPlot(0)(state())).toEqual({ status: "ready", crop: "wheat" });

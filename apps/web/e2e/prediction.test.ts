@@ -21,7 +21,7 @@ const plotsPerFarm = 6;
 const probeTimeoutMs = 2_000;
 
 /** The wheat bubble in an empty plot's strip (#1091). */
-const wheatBubble = "Plant wheat, 2 coins, 2 min";
+const wheatBubble = "Plant wheat, 2 coins, 12 s";
 
 /** What the injected probe puts on `window`. */
 interface Probe {
@@ -234,7 +234,7 @@ async function tapPlant(
 			const probe = (window as ProbeWindow).base05Probe;
 			if (probe === undefined) throw new Error("The probe isn't installed.");
 			// The plot's wrapper turns growing, with the time left in its hover pill (#1091).
-			probe.arm(`[data-plot="${String(index)}"][data-status="growing"]`, "2 min");
+			probe.arm(`[data-plot="${String(index)}"][data-status="growing"]`, "12 s");
 		},
 		Number(label.replace("Plot ", "")) - 1,
 	);
