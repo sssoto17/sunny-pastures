@@ -44,12 +44,15 @@ describe("Walker (#1321)", () => {
 	it("shows one sheet at a time, the walk's while it moves, mirrored when it heads left", () => {
 		const looks = renderWalker().readStops("look");
 
-		expect(looks.map(([, style]) => /(\w+):visible/.exec(String(style))?.[1])).toEqual([
-			"eat",
-			"walk",
-			"walk",
-			"eat",
-		]);
+		// Every sheet's state at every stop: one left visible would draw over the one meant.
+		const sheets = looks.map(([, style]) =>
+			[...String(style).matchAll(/--sheet-(\w+):(visible|hidden)/g)].map(
+				([, sheet, state]) => `${String(sheet)} ${String(state)}`,
+			),
+		);
+		const eating = ["idle hidden", "eat visible", "walk hidden"];
+		const walking = ["idle hidden", "eat hidden", "walk visible"];
+		expect(sheets).toEqual([eating, walking, walking, eating]);
 		expect(looks.map(([, style]) => /facing:(-?1)/.exec(String(style))?.[1])).toEqual([
 			"1",
 			"-1",
