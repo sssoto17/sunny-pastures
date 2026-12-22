@@ -33,6 +33,7 @@ interface GrowingPopoverProps extends GrowingProps {
 	readonly label: string;
 	/** The lot's `SpriteButton`, which opens it. */
 	readonly trigger: ReactElement;
+	readonly onOpenChange: (isOpen: boolean) => void;
 }
 
 /**
@@ -40,7 +41,7 @@ interface GrowingPopoverProps extends GrowingProps {
  * since the plot just tapped needs no name on screen; it closes on a press outside it or Escape. Its
  * accessible name says what it shows, "Wheat on plot 1" (#1290, admin 20 Dec 2026).
  */
-export function GrowingPopover({ index, label, trigger }: GrowingPopoverProps) {
+export function GrowingPopover({ index, label, trigger, onOpenChange }: GrowingPopoverProps) {
 	const plot = useFarm(selectPlot(index));
 	const crop = plot?.status === "growing" ? `${nameCrop(plot.crop)} on ` : "";
 	return (
@@ -49,6 +50,7 @@ export function GrowingPopover({ index, label, trigger }: GrowingPopoverProps) {
 			title={`${crop}${label.toLowerCase()}`}
 			placement="top"
 			isHeadingHidden
+			onOpenChange={onOpenChange}
 		>
 			<GrowingStatus index={index} />
 		</Popover>

@@ -21,6 +21,7 @@ export { GoodsToken } from "./goodsToken";
 export { HoverCard } from "./hoverCard";
 export { LoopPill } from "./loopPill";
 export { MapAnimal } from "./mapAnimal";
+export { useMediaQuery } from "./mediaQuery";
 export { Meter } from "./meter";
 export { Note } from "./note";
 export { OrderSlip } from "./orderSlip";

@@ -17,6 +17,8 @@ export type RenderPlot = (index: number, label: string, trigger: ReactElement) =
 export interface PlotFieldProps {
 	/** Called as a harvest sends the crop flying to Storage, as collected goods do (#1054). */
 	readonly onHarvest: (flight: HarvestFlight) => void;
+	/** Called as a plot opens its strip or its time left. */
+	readonly onOpen?: () => void;
 	/** The map, given the function that wraps each plot's button. */
 	readonly children: (renderPlot: RenderPlot) => ReactNode;
 }
@@ -32,11 +34,18 @@ export interface PlotFieldProps {
  * Rejected: a popover with text rows and a Plant button per crop (variant A), and a docked tray
  * with Plant all and Harvest all (variant B), in #1070.
  */
-export function PlotField({ onHarvest, children }: PlotFieldProps) {
+export function PlotField({ onHarvest, onOpen, children }: PlotFieldProps) {
 	return (
 		<FieldProvider onHarvest={onHarvest}>
 			{children((index, label, trigger) => (
-				<PlotLot index={index} label={label} trigger={trigger} />
+				<PlotLot
+					index={index}
+					label={label}
+					trigger={trigger}
+					onOpenChange={(isOpen) => {
+						if (isOpen) onOpen?.();
+					}}
+				/>
 			))}
 		</FieldProvider>
 	);
@@ -51,6 +60,8 @@ interface PlotLotProps {
 	readonly label: string;
 	/** The lot's `SpriteButton`. */
 	readonly trigger: ReactElement;
+	/** Called as the plot's popover opens or closes. */
+	readonly onOpenChange: (isOpen: boolean) => void;
 }
 
 /** The props of the map's `SpriteButton` a ripe plot sets: its tap harvests, and it can shake. */
@@ -61,7 +72,7 @@ interface PlotButtonProps {
 }
 
 /** One plot: its button, what it opens or does by the crop's status, and its harvest's rise. */
-function PlotLot({ index, label, trigger }: PlotLotProps) {
+function PlotLot({ index, label, trigger, onOpenChange }: PlotLotProps) {
 	const status = useFarm((s) => selectPlot(index)(s)?.status ?? null);
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const { readFarm, harvest, added, shake } = useField();
@@ -112,6 +123,7 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 					title={`Plant on ${label.toLowerCase()}`}
 					placement="top"
 					isHeadingHidden
+					onOpenChange={onOpenChange}
 				>
 					{(close) => (
 						<CropStrip
@@ -126,7 +138,12 @@ function PlotLot({ index, label, trigger }: PlotLotProps) {
 			)}
 			{status === "growing" && (
 				<>
-					<GrowingPopover index={index} label={label} trigger={trigger} />
+					<GrowingPopover
+						index={index}
+						label={label}
+						trigger={trigger}
+						onOpenChange={onOpenChange}
+					/>
 					<TimePill index={index} />
 				</>
 			)}

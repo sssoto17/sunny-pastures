@@ -122,6 +122,11 @@ export interface FarmMapProps {
 	 * middle.
 	 */
 	readonly glideTo?: GlideTo | null;
+	/**
+	 * Called when the player turns to the map itself, by a tap on the grass or by opening a lot's
+	 * offer, so an open panel closes. A drag, or a press on anything else, isn't one.
+	 */
+	readonly onTurnTo?: () => void;
 }
 
 // The map handles every touch gesture itself (`touch-none`), so the browser doesn't scroll or zoom
@@ -171,6 +176,7 @@ export function FarmMap({
 	onCollect,
 	renderLot = showButton,
 	glideTo = null,
+	onTurnTo,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
 	// The HUD's box, from `Game`'s layout context (#1017): null until the HUD first publishes it.
@@ -196,14 +202,19 @@ export function FarmMap({
 			};
 		});
 	}, []);
+	const { isGliding, stay, moveView } = useGlide(glideTo, container, setView);
 	// A double tap brings the spot closer, or goes back to the starting view (#1177).
 	const handleDoubleTap = (at: Point) => {
 		const visible = readVisible(container.current, inset.current);
 		const starting = frameRect(startingFrame, visible, startingFill);
-		setView((v) => findDoubleTapView(v, at, visible, starting));
+		moveView((v) => findDoubleTapView(v, at, visible, starting));
 	};
-	const { gestures, isDragging } = useGestures(container, setView, handleDoubleTap);
-	const isGliding = useGlide(glideTo, container, setView);
+	const { gestures, isDragging } = useGestures(container, moveView, {
+		onTap: (isOnGrass) => {
+			answerTap(isOnGrass, onTurnTo, stay);
+		},
+		onDoubleTap: handleDoubleTap,
+	});
 
 	const handleRecentre = useCallback(() => {
 		// The starting lots, framed in the part of the map the HUD leaves visible, not on the whole
@@ -212,15 +223,19 @@ export function FarmMap({
 			frameRect(startingFrame, readVisible(container.current, inset.current), startingFill),
 		);
 	}, [setView]);
-	const lotPans = useLotPans(container, inset, setView);
+	const lotPans = useLotPans(container, inset, moveView, onTurnTo);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
 		event.currentTarget.scrollTop = 0;
 		event.currentTarget.scrollLeft = 0;
 	};
+	const handlePlayerRecentre = () => {
+		stay();
+		handleRecentre();
+	};
 	const handleZoom = (factor: number) => {
-		setView((v) => zoomAt(v, factor, readCentre(container.current)));
+		moveView((v) => zoomAt(v, factor, readCentre(container.current)));
 	};
 
 	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
@@ -258,9 +273,9 @@ export function FarmMap({
 		if (next === null) return;
 
 		event.preventDefault();
-		if (next === "recentre") handleRecentre();
+		if (next === "recentre") handlePlayerRecentre();
 		else if (next.type === "zoom") handleZoom(next.factor);
-		else setView((v) => panBy(v, next.dx, next.dy));
+		else moveView((v) => panBy(v, next.dx, next.dy));
 	};
 
 	return (
@@ -310,13 +325,22 @@ export function FarmMap({
 					>
 						<ZoomOut aria-hidden />
 					</IconButton>
-					<IconButton label="Recentre" onPress={handleRecentre}>
+					<IconButton label="Recentre" onPress={handlePlayerRecentre}>
 						<LocateFixed aria-hidden />
 					</IconButton>
 				</Tray>
 			</div>
 		</div>
 	);
+}
+
+/**
+ * A tap on the grass turns to the map; on anything else the player goes on from there, to another
+ * building's panel say, so the map stays under the pointer.
+ */
+function answerTap(isOnGrass: boolean, onTurnTo: (() => void) | undefined, stay: () => void): void {
+	if (isOnGrass) onTurnTo?.();
+	else stay();
 }
 
 /** What a lot does to the camera, as `useLotPans` returns it. */
@@ -345,6 +369,7 @@ function useLotPans(
 	container: RefObject<HTMLDivElement | null>,
 	inset: RefObject<HudInset>,
 	setView: (update: (view: View) => View, isFree?: boolean) => void,
+	onTurnTo: (() => void) | undefined,
 ): LotPans {
 	const isKeyboard = useIsKeyboard();
 	const focus = useCallback(
@@ -362,10 +387,11 @@ function useLotPans(
 	);
 	const openOffer = useCallback(
 		(lot: Lot) => {
+			onTurnTo?.();
 			const visible = readVisible(container.current, inset.current);
 			setView((view) => placeAt(view, findLotMiddle(lot), visible, offerDown), true);
 		},
-		[container, inset, setView],
+		[container, inset, setView, onTurnTo],
 	);
 	return { focus, openOffer };
 }
@@ -382,17 +408,30 @@ const glideClass =
 const phoneQuery =
 	"(pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 499px)";
 
+/** What `useGlide` returns. */
+interface Glide {
+	/** Whether a glide is moving the map, which the content's transition follows. */
+	readonly isGliding: boolean;
+	/**
+	 * Forgets the way back, once the player has moved the map or pressed something on it, so closing
+	 * a panel never undoes their move (#1412).
+	 */
+	readonly stay: () => void;
+	/** The player's own move of the camera: it stays. */
+	readonly moveView: (update: (view: View) => View, isFree?: boolean) => void;
+}
+
 /**
  * The glide to a lot and back (#1263): as `lot` is set, the camera moves so the lot's middle
  * stands in the free part of the map, remembering where it was; as it goes back to null, the camera
- * goes back. Returns whether a glide is moving, which the content's transition follows. Pattern: an
- * effect, since the glide reads the container's size on screen and the device's pointer.
+ * goes back, unless the player has moved it since. Pattern: an effect, since the glide reads the
+ * container's size on screen and the device's pointer.
  */
 function useGlide(
 	lot: GlideTo | null,
 	container: RefObject<HTMLDivElement | null>,
 	setView: (update: (view: View) => View, isFree: boolean) => void,
-): boolean {
+): Glide {
 	const [isGliding, setIsGliding] = useState(false);
 	const before = useRef<View | null>(null);
 	const kind = lot?.kind ?? null;
@@ -422,7 +461,18 @@ function useGlide(
 			clearTimeout(timer);
 		};
 	}, [kind, index, isPhoneOnly, container, setView]);
-	return isGliding;
+	const stay = useCallback(() => {
+		before.current = null;
+		setIsGliding(false);
+	}, []);
+	const moveView = useCallback(
+		(update: (view: View) => View, isFree = false) => {
+			stay();
+			setView(update, isFree);
+		},
+		[setView, stay],
+	);
+	return { isGliding, stay, moveView };
 }
 
 /** The middle of a lot's footprint box, in content px. */
@@ -916,6 +966,7 @@ function BuyTag({ lot, price, onPress }: BuyTagProps) {
 	return (
 		<span
 			aria-hidden
+			data-takes-press=""
 			data-price-tag={`${lot.kind}-${String(lot.index)}`}
 			className="flex min-h-11 min-w-11 cursor-pointer flex-col items-center whitespace-nowrap"
 			style={{ ...findUnderLotStyle(lot), pointerEvents: "auto" }}
