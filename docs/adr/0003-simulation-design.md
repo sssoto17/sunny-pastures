@@ -352,6 +352,26 @@ rule shared by every upgrade); each feature owns its unlock Levels, read through
 - **`Math.pow(growth, n)` for the curve.** Its float result can differ between engines (section 10).
 - **`buyPlot` with no plot.** A resent action would buy a second plot.
 
+### Amended 22 Dec 2026: quick wheat at Level 1 (#1439)
+
+Decided by the admin on 22 Dec 2026, after playing the onboarding hints.
+
+- **Rule.** A crop may carry `firstLevelGrowSeconds`: its grow time when it is planted while the
+  farm is at Level 1. Wheat's is 12 s from rules version 5 (`v5Content`), against 120 s after.
+  Versions 1 to 4 don't carry it, so they replay as before (ADR-0006, section 8). R2 holds it to 10
+  s or more.
+- **Why the Level.** One round of the six start plots and the orders it fills reaches Level 2, so
+  the quick wheat covers exactly the first round. The Level comes from XP, which never falls, so it
+  can't be had again, and no new fact is stored. The state's shape and `upgrade` don't change.
+- **One reading.** `growMsOf(crop, level)` is the rule, and the client's bubble, meter and crop
+  stage read it too. A planted crop keeps its stored `readyAt` (ADR-0006, section 7).
+
+**Pattern:** feature switch in content (ADR-0006, section 8).
+
+**Rejected:** quick only before the first harvest (harvesting one plot early leaves the other five
+at 2 minutes); a stored count of plantings (a new fact in the state for one rule); a shorter time
+shown only in the client (the server would refuse the harvest).
+
 ## 12. Facilities, jobs and storage (#84)
 
 Decided by #84's lane on 11 Nov, under the admin's brief (content values and these shapes are the

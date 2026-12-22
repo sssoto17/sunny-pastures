@@ -18,6 +18,22 @@ describe("planting", () => {
 		expect(farm.plots[2]).toEqual({ status: "growing", crop: "wheat", readyAt: 125_000 });
 	});
 
+	it("grows wheat quickly at Level 1 only, from the content's first-level time (#1439)", () => {
+		const quick = createSim({
+			...sliceContent,
+			crops: { wheat: { ...wheat, firstLevelGrowSeconds: 12 } },
+		});
+		const readyAtXp = (xp: number) => {
+			const farm = { ...quick.newFarm("farm-1"), xp };
+			return expectAccepted(quick.apply(farm, { type: "plant", plot: 2, crop: "wheat" }, 5_000))
+				.plots[2];
+		};
+
+		expect(readyAtXp(0)).toMatchObject({ readyAt: 17_000 });
+		expect(readyAtXp(9)).toMatchObject({ readyAt: 17_000 });
+		expect(readyAtXp(10)).toMatchObject({ readyAt: 125_000 });
+	});
+
 	it.each([
 		["the plot isn't empty", { plot: 0, crop: "wheat" }, "Plot 1 isn't empty."],
 		["the plot doesn't exist", { plot: 6, crop: "wheat" }, "There is no plot 7."],

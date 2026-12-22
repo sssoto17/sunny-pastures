@@ -1,4 +1,4 @@
-import { currentContent, type FarmState, type Refusal } from "@sunny-pastures/sim";
+import { currentContent, levelOf, type FarmState, type Refusal } from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
@@ -342,7 +342,7 @@ function describePlot(lot: Lot, farm: FarmState, now: number, findSale: FindSale
 	const plot = farm.plots[lot.index];
 	if (plot === undefined) return findSale(farm);
 
-	const sprite = findPlotSprite(plot, now, currentContent);
+	const sprite = findPlotSprite(plot, now, currentContent, levelOf(farm.xp, currentContent));
 	const look = { sprite, isForSale: false, price: null, opensAt: null };
 	if (plot.status === "empty") return { ...look, name: `${lot.label}: empty`, isRipe: false };
 

@@ -21,7 +21,7 @@ import {
 
 // The limit and wheat's grow time, written out (#340; M3's content); readGrowMs checks the latter.
 const limit = 10;
-const wheatGrowMs = 120_000;
+const wheatGrowMs = 12_000;
 const ripeningMarginMs = 3_000;
 const plots = [0, 1, 2, 3, 4, 5];
 
