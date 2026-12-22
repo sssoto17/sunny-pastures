@@ -32,7 +32,8 @@
 #   clean. Its new commits, past the PR's head on origin, each carry `Factory-Run: revise <PR>` or
 #   `Factory-Run: conflict <PR>`, and that head is an ancestor of the new one: a PR run never
 #   rewrites history, so it never rebases and never force-pushes, and the push is a plain one.
-#   A stack is the exception: its parts above a fix are rebased onto it. A conflict run takes no stack.
+#   A stack is the exception: its parts above a fix are rebased onto it. A conflict run takes no
+#   stack.
 #   finish.sh stop <reason> | finish.sh stop --reason-file <path>   [--push <N>-<slug> | --pr <PR>]
 #     sends factory-done and prints `FACTORY stopped: <reason>`: the triage stop and every other.
 #     --push first checks the branch as open does and pushes it, with no PR, for an attended
@@ -51,7 +52,8 @@
 # comment or plan edit did (the line says `FACTORY stopped: …` and why), or the line is true but
 # factory-done wasn't sent (stderr says so); 2 refused, nothing sent and no FACTORY line printed: a check
 # the run can fix (a dirty tree, a commit without its trailer, bad arguments), then call it again;
-# over the split size, the fix is no second open but `stack` or `stop --push` (the refusal names both).
+# over the split size, the fix is no second open but `stack` or `stop --push` (the refusal names
+# both).
 # Before anything leaves, `open` checks what the Stop hook (.claude/hooks/factory-stop-check.mjs)
 # and the sweep read: a `<N>-<slug>` branch with commits past origin/main, a clean tree, and the
 # trailer `Factory-Run: issue <N>` on a line of its own in every one of those commits (ADR-0012,

@@ -19,7 +19,8 @@
 #   REVIEW.md and docs/agents/code-style.md, lane rules an issue may change, which code-owner
 #   review holds for the admin; package.json, pnpm-lock.yaml, pnpm-workspace.yaml and
 #   .fallowrc.jsonc, which a run's work changes; scripts/open-pr.sh and scripts/stack.sh, code
-#   finish.sh runs, not rules. Skills no run names stay writable (impeccable, whose scripts write next to it, fallow);
+#   finish.sh runs, not rules. Skills no run names stay writable (impeccable, whose scripts write
+#   next to it, fallow);
 # - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts, .github,
 #   .github/scripts; #748; docs, docs/adr, .claude/skills, .agents, .agents/skills; #829).
 # It also keeps a run out of tests/acceptance/** (#773; ADR-0012, D14), by the same path rules
@@ -175,7 +176,8 @@ protected() {
     .claude/hooks | .claude/hooks/* | .claude/agents | .claude/agents/*) return 0 ;;
     .claude/settings.json | .claude/settings.local.json) return 0 ;;
     factory-route.mjs | */factory-route.mjs) return 0 ;;
-    # What the route CLI and the scripts in scripts/factory load, and the vendored /plan and /build /factory runs
+    # What the route CLI and the scripts in scripts/factory load, and the vendored /plan and /build
+    # /factory runs
     # (#771). The test walks the import graph and fails on a module this list misses.
     .github/scripts/diff.mjs | .github/scripts/factory-review.mjs) return 0 ;;
     .github/scripts/stack-base-guard.mjs) return 0 ;; # (#1113)

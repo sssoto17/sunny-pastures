@@ -35,7 +35,8 @@
 //    run rebases a stack onto main;
 // 5. backpressure on the review queue: as many open factory PRs (drafts included) as the cap, or
 //    more, fires no new issue. A PR that merges or closes lowers the count, and the next sweep
-//    goes on. An issue's PRs count once, so a stack is one PR (#1113). A factory PR, the same marker as 4 widened to mixed commits (#657): opened by
+//    goes on. An issue's PRs count once, so a stack is one PR (#1113). A factory PR, the same
+//    marker as 4 widened to mixed commits (#657): opened by
 //    sunny-factory[bot] with any factory commit (`factory_authored`, set by markPulls), so a
 //    factory PR a lane or the admin pushed a fix to still counts, since a factory run made it.
 //    Lane PRs, opened as sunny-factory[bot] with none of its commits, aren't counted: the SWEEP
@@ -111,7 +112,8 @@ const [READY, WORKING, REVIEW, FAILED] = STATES;
  * The sweep's decision:
  * `{ dispatch, fix, reason, open, lanes, cap, eligible, skipped, fixSkipped, moves }`.
  * `dispatch` is an issue number or null; `fix` a PR run `{ pr, head, mode }` or null (at most one
- * of the two is set); `open` the factory's open PRs, counted against the cap, a stack once; `lanes` the other
+ * of the two is set); `open` the factory's open PRs, counted against the cap, a stack once;
+ * `lanes` the other
  * open PRs opened as sunny-factory[bot], not counted (#657); `moves` the label moves to write,
  * `{ issue, from, to, why }` with `to` a state or null (no factory:* label), plus `since` when it
  * ends a run at factory:failed. `enabled` and `maxOpenPrs` are the raw variables, `wake` readWake's
@@ -341,7 +343,8 @@ function stackHold(pr, mode, parts) {
 }
 
 // The run a PR asks for, `{ mode, at }`, or null: revise when the newest verdict on the head asks
-// for fixes (`at`, when it was given), conflict when GitHub reads the PR as unmergeable. The admin's verdict counts beside the reviewer's (#711: the admin's Request
+// for fixes (`at`, when it was given), conflict when GitHub reads the PR as unmergeable. The
+// admin's verdict counts beside the reviewer's (#711: the admin's Request
 // changes wakes the sweep through review-handoff.yml).
 function prMode(pr, reviews) {
 	const review = newestVerdict(

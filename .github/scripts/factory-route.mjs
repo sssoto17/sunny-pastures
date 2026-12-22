@@ -42,7 +42,8 @@
 //   factory-route.mjs missing <branch> <base>
 //     for scripts/factory/finish.sh: one line per required step <branch>'s tip has no record of,
 //     its diff read from <base>, the part below in a stack (#1113). Exit 1 when it prints any.
-// Exit codes: 0 done, 1 steps missing (`missing` only), 2 refused (bad arguments, not a git work tree, a dirty tree on `done`).
+// Exit codes: 0 done, 1 steps missing (`missing` only), 2 refused (bad arguments, not a git work
+// tree, a dirty tree on `done`).
 // Tests: .github/scripts/tests/factory-route.test.mjs; the hook's in factory-stop-check.test.sh.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
