@@ -464,30 +464,16 @@ describe("FarmMap camera", () => {
 		expect(readTransform(map) !== start).toBe(isPanned);
 	});
 
-	it("pans a lot whose offer opens to the middle across and 0.3 down, past the clamp (#1288)", async () => {
-		// A phone-sized map, where a clamped pan would leave the pen, near the world's front edge,
-		// low on the screen.
+	it("stays where it is as a lot's offer opens (#1439)", async () => {
+		// A phone-sized map, where the pen stands low on the screen.
 		layOutMap(400, 600);
 		const map = renderMap({ ...farm, xp: 10 });
-		const pen = findLot("Chicken pen");
-		const { x, y, width, height } = findFootprintBox(pen);
+		const start = readTransform(map);
 
 		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
 
-		const offset = readOffset(map);
-		const scale = readScale(map);
-		expect(offset.x + (x + width / 2) * scale).toBeCloseTo(200);
-		expect(offset.y + (y + height / 2) * scale).toBeCloseTo(600 * 0.3);
-
-		// The map glides there, for every player, while the offer stands where the lot ends up (#1439).
-		const content = map.firstElementChild;
-		expect(content?.className).toContain("transition-transform");
-		expect(content?.className).not.toContain("motion-reduce");
-		const anchor = document.querySelector<HTMLElement>("[data-offer-anchor]");
-		expect(Number.parseFloat(anchor?.style.left ?? "")).toBeCloseTo(offset.x + x * scale);
-		expect(Number.parseFloat(anchor?.style.top ?? "")).toBeCloseTo(offset.y + y * scale);
-		expect(Number.parseFloat(anchor?.style.width ?? "")).toBeCloseTo(width * scale);
-		expect(Number.parseFloat(anchor?.style.height ?? "")).toBeCloseTo(height * scale);
+		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeDefined();
+		expect(readTransform(map)).toBe(start);
 	});
 
 	it("pans to a goods token that takes keyboard focus, which stands above its lot (#1133)", () => {

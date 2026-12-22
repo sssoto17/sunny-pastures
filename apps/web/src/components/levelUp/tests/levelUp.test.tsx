@@ -136,14 +136,14 @@ describe("LevelUp", () => {
 	});
 
 	it("says it is closed once it has checked the Level, and as it opens and closes (#1439)", async () => {
-		const onOpenChange = vi.fn();
+		const onLevelChange = vi.fn();
 		const farm = farmAt(9);
-		await setup(farm, "1", { onOpenChange });
-		expect(onOpenChange.mock.calls).toEqual([[false]]);
+		await setup(farm, "1", { onLevelChange });
+		expect(onLevelChange.mock.calls).toEqual([[null]]);
 
 		await harvestConfirmed(farm);
 		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-		expect(onOpenChange.mock.calls).toEqual([[false], [true], [false]]);
+		expect(onLevelChange.mock.calls).toEqual([[null], [2], [null]]);
 	});
 
 	it("stays closed on a first visit, and remembers the Level it found", async () => {

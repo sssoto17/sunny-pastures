@@ -12,8 +12,11 @@ import { readShownLevel, writeShownLevel } from "./shown";
 export interface LevelUpProps {
 	/** The dialog closed with `level` its top Level: the account may nudge then (#1249). */
 	readonly onClose?: (level: number) => void;
-	/** Called with whether it shows, once it has checked the Level and as it opens or closes (#1439). */
-	readonly onOpenChange?: (isOpen: boolean) => void;
+	/**
+	 * Called with the top Level it shows, or null while it is closed, once it has checked the Level
+	 * and as it opens or closes (#1439).
+	 */
+	readonly onLevelChange?: (shown: number | null) => void;
 }
 
 /**
@@ -25,8 +28,8 @@ export interface LevelUpProps {
  * browser's, not the farm's: the client knows no farm id, and a player plays one farm in one
  * browser (PRODUCT.md, "Users").
  */
-export function LevelUp({ onClose, onOpenChange }: LevelUpProps) {
-	const { rewards, dismiss } = useLevelUps(onClose, onOpenChange);
+export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
+	const { rewards, dismiss } = useLevelUps(onClose, onLevelChange);
 	const top = rewards.at(-1);
 	if (top === undefined) return null;
 
@@ -89,7 +92,10 @@ function RewardDetails({ reward }: RewardDetailsProps) {
  * acts only when the confirmed Level changes, so the clock tick costs nothing. A first visit, or a
  * stored Level above the farm's (another farm in this browser), starts from the farm's Level.
  */
-function useLevelUps(onClose: LevelUpProps["onClose"], onOpenChange: LevelUpProps["onOpenChange"]) {
+function useLevelUps(
+	onClose: LevelUpProps["onClose"],
+	onLevelChange: LevelUpProps["onLevelChange"],
+) {
 	const [rewards, setRewards] = useState<readonly LevelReward[]>([]);
 	// The Level last shown, in memory too, so a browser that blocks storage shows each once a visit.
 	const shown = useRef<number | null>(null);
@@ -111,15 +117,15 @@ function useLevelUps(onClose: LevelUpProps["onClose"], onOpenChange: LevelUpProp
 			if (shown.current === null || shown.current > level) {
 				shown.current = level;
 				writeShownLevel(level);
-				onOpenChange?.(false);
+				onLevelChange?.(null);
 				return;
 			}
 
 			const missed = listRewards(shown.current + 1, level);
 			setRewards(missed);
-			onOpenChange?.(missed.length > 0);
+			onLevelChange?.(missed.length > 0 ? level : null);
 		},
-		[onOpenChange],
+		[onLevelChange],
 	);
 	useFarmListener(check);
 
@@ -130,7 +136,7 @@ function useLevelUps(onClose: LevelUpProps["onClose"], onOpenChange: LevelUpProp
 			writeShownLevel(top.level);
 		}
 		setRewards([]);
-		onOpenChange?.(false);
+		onLevelChange?.(null);
 		if (top !== undefined) onClose?.(top.level);
 	};
 

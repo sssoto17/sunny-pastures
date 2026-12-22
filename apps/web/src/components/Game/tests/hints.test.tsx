@@ -95,7 +95,7 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).not.toBeNull();
 	});
 
-	it("leads from Orders to the feed mill once the level-up dialog and the board are closed", async () => {
+	it("leads from Orders to the feed mill once the first level-up has taken the board's place", async () => {
 		drawPictures();
 		// The Level last shown (`levelUp/shown.ts`), so reaching Level 2 opens the dialog.
 		localStorage.setItem("sunny-pastures:level-shown", "1");
@@ -113,10 +113,10 @@ describe("the onboarding hints in the game (#1439)", () => {
 		const envelope = newEnvelope(start);
 		const before = { ...envelope, state: { ...envelope.state, ...farm } };
 		await act(() => send.answer(accept(before, send.request.action, start)));
-		await user.click(screen.getByRole("button", { name: "Continue" }));
+		// One dialog to close, not two.
+		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
 		expect(readTag()).toBeNull();
-
-		await user.click(screen.getByRole("button", { name: "Close Orders" }));
+		await user.click(screen.getByRole("button", { name: "Continue" }));
 		expect(readTag()).toBe("Buy your first building");
 		expect(readStatus()).toBe("Buy your first building.");
 	});

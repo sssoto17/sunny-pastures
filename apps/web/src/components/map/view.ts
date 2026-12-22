@@ -139,12 +139,6 @@ export function bringIntoView(view: View, point: Point, visible: Visible, margin
 }
 
 /**
- * How far down the visible part a lot's offer puts the lot's middle (#1240's Resolution): the
- * offer opens downward under the lot, so the lot stays in view above it.
- */
-export const offerDown = 0.3;
-
-/**
  * Pans, at its zoom, so the content point `point` sits centred across `visible` and `down` of the
  * way down it (0 its top, 1 its bottom). It doesn't clamp: a lot's offer pans past the clamp, and
  * the next move clamps again (#1288).

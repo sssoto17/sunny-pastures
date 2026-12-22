@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode, RefObject } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
 	Dialog as AriaDialog,
 	Popover as AriaPopover,
@@ -36,11 +36,6 @@ export interface PopoverProps {
 	 * `onOpenChange`. Without it, the popover keeps its own state.
 	 */
 	open?: boolean;
-	/**
-	 * What it stands beside, for a trigger still on its way there: the popover places itself as it
-	 * opens and doesn't follow a moving piece (#1439). @default the trigger
-	 */
-	anchor?: RefObject<Element | null> | undefined;
 	/** Called as its trigger, its ×, Escape or a press outside opens or closes it. */
 	onOpenChange?: (isOpen: boolean) => void;
 }
@@ -52,7 +47,6 @@ export function Popover({
 	placement = "bottom",
 	isHeadingHidden = false,
 	open: isOpen,
-	anchor,
 	onOpenChange,
 }: PopoverProps) {
 	const styles = popover();
@@ -62,12 +56,7 @@ export function Popover({
 			{...(onOpenChange === undefined ? {} : { onOpenChange })}
 		>
 			{trigger}
-			<AriaPopover
-				offset={12}
-				placement={placement}
-				className={styles.root()}
-				{...(anchor === undefined ? {} : { triggerRef: anchor })}
-			>
+			<AriaPopover offset={12} placement={placement} className={styles.root()}>
 				<OverlayArrow className="group">
 					<svg
 						width={16}
