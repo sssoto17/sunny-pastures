@@ -53,3 +53,4 @@ export { ToolCursor } from "./toolCursor";
 export { Tooltip } from "./tooltip";
 export { Tray } from "./tray";
 export { UpgradeMark } from "./upgradeMark";
+export { Walker, type Walk } from "./walker";

@@ -1,5 +1,7 @@
 import { mulberry32 } from "@sunny-pastures/sim";
 
+import type { Walk } from "@/components/ui";
+
 // A pen animal's route (#1321; ADR-0010, section 6c): a fixed loop of rests and walks inside its
 // pen's walkable area, made from a seed, so it is data the tests read and CSS keyframes play. Pure:
 // the same seed gives the same route. Cosmetic, so it is no part of the sim.
@@ -8,21 +10,6 @@ import { mulberry32 } from "@sunny-pastures/sim";
 interface Point {
 	readonly x: number;
 	readonly y: number;
-}
-
-/** One rest or walk. It ends where and when the next leg starts, the last at the first's start. */
-export interface RouteLeg extends Point {
-	/** When it starts, in ms into the loop. */
-	readonly at: number;
-	readonly pose: "idle" | "eat" | "walk";
-	/** Faces left. A rest keeps the way the walk before it faced. */
-	readonly isFlipped: boolean;
-}
-
-export interface Route {
-	/** The loop's length, in ms. */
-	readonly duration: number;
-	readonly legs: readonly RouteLeg[];
 }
 
 export interface RoutePlan {
@@ -44,12 +31,12 @@ export interface RoutePlan {
 const shortestLoop = 60_000;
 
 /** The route of `plan`: a rest then a walk, until the loop is long enough and the last walk leads home. */
-export function findRoute({ seed, start, areas, stride, loopTime }: RoutePlan): Route {
+export function findRoute({ seed, start, areas, stride, loopTime }: RoutePlan): Walk {
 	const area = areas.find((each) => isInside(each, start));
 	if (area === undefined) throw new Error("The route starts outside every walkable area.");
 
 	const next = createRandom(seed);
-	const legs: RouteLeg[] = [];
+	const legs: Walk["legs"][number][] = [];
 	let at = 0;
 	let from = start;
 	let isFlipped = false;
