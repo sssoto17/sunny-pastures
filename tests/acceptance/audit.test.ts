@@ -15,7 +15,8 @@ import { recordedFarms, signInReturningPlayer } from "./harness/returningPlayer"
 // GET /api/audit (MUST-16.2; ADR-0007 section 3, "The audit"; #878): the admin rebuilds a player's
 // farm at a past server time from its log. At the time of an action, the farm's hash must be the one
 // the player was answered, which shows that it is the same farm. Who may call the route is T5's
-// test, attack/t5-other-farm.test.ts.
+// test, attack/t5-other-farm.test.ts. The current rules version is pinned in actions.test.ts and the
+// harness; here the audit must answer the version the player's own action did.
 
 // Long enough between the two actions for a time that is clearly after one and before the other.
 const pauseMs = 200;
@@ -37,7 +38,7 @@ describe("GET /api/audit", () => {
 				farm: player.id,
 				t: second.at,
 				seq: 2,
-				rulesVersion: 4,
+				rulesVersion: second.rulesVersion,
 				hash: second.hash,
 				faults: [],
 			},
@@ -77,6 +78,7 @@ describe("GET /api/audit", () => {
 			action: { type: "harvest", plot: 0 },
 			expectedSeq: 2,
 		});
+		expect(harvested.rulesVersion, "the version after the recorded log's 3").toBeGreaterThan(3);
 
 		const response = await callApi(`/api/audit?farm=${player.id}&t=${String(harvested.at)}`, {
 			player: admin,
@@ -88,7 +90,7 @@ describe("GET /api/audit", () => {
 				farm: player.id,
 				t: harvested.at,
 				seq: 3,
-				rulesVersion: 4,
+				rulesVersion: harvested.rulesVersion,
 				hash: harvested.hash,
 				faults: [],
 				mismatches: [],
@@ -115,15 +117,25 @@ describe("GET /api/audit", () => {
 	});
 });
 
-/** Sends one action, checked 200: the server time it took effect at, and the hash it was answered. */
-async function act(player: Player, body: object): Promise<{ at: number; hash: string }> {
+/** An accepted action: the server time it took effect at, its rules version, and its answered hash. */
+interface Accepted {
+	readonly at: number;
+	readonly rulesVersion: number;
+	readonly hash: string;
+}
+
+/** Sends one action, checked 200. */
+async function act(player: Player, body: object): Promise<Accepted> {
 	const response = await callApi("/api/farm/actions", { player, body });
 	expect(response.status).toBe(200);
 	expect(response.body).toMatchObject({
 		answer: { hash: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown },
-		farm: { at: expect.any(Number) as unknown },
+		farm: { at: expect.any(Number) as unknown, rulesVersion: expect.any(Number) as unknown },
 	});
 
-	const { answer, farm } = response.body as { answer: { hash: string }; farm: { at: number } };
-	return { at: farm.at, hash: answer.hash };
+	const { answer, farm } = response.body as {
+		answer: { hash: string };
+		farm: { at: number; rulesVersion: number };
+	};
+	return { at: farm.at, rulesVersion: farm.rulesVersion, hash: answer.hash };
 }
