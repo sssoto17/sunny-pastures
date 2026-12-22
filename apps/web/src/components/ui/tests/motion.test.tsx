@@ -558,6 +558,8 @@ describe("ToolCursor", () => {
 });
 
 describe("HoverCard", () => {
+	const discBox =
+		"7px calc(100% - var(--card-disc) - 11px) calc(100% - var(--card-disc) - 11px) 7px round";
 	const card = (isClosing?: boolean) => (
 		<HoverCard
 			label="Bakery"
@@ -574,9 +576,11 @@ describe("HoverCard", () => {
 		const root = screen.getByRole("group", { name: "Bakery" });
 		expect(root.className).toContain("animate-[card-grow_260ms_cubic-bezier(.3,0,.15,1)]");
 		expect(root.className).toContain("*:animate-[card-fade_260ms_linear]");
-		// From a 52 px box round the 48 px disc's middle (8 px in plus 24) to the whole card.
+		// From a box 2 px wider all round than the disc, 9 px in, to the whole card. The disc is as
+		// large as the map's zoom draws the badge (#1369).
+		expect(root.className).toContain("[--card-disc:calc(3rem*var(--map-zoom,1))]");
 		const grow = readKeyframes("card-grow");
-		expect(grow).toContain("inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px)");
+		expect(grow).toContain(discBox);
 		expect(grow).toContain("inset(0 round 24px)");
 		// The prototype's ease-out over the whole fade, held at 0 until 30% of the way.
 		expect(readKeyframes("card-fade")).toMatch(
@@ -590,9 +594,7 @@ describe("HoverCard", () => {
 		const root = screen.getByRole("group", { name: "Bakery" });
 		expect(root.className).toContain("animate-[card-shrink_160ms_cubic-bezier(.4,0,1,1)_forwards]");
 		expect(root.className).not.toContain("card-grow");
-		expect(readKeyframes("card-shrink")).toContain(
-			"inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px)",
-		);
+		expect(readKeyframes("card-shrink")).toContain(discBox);
 		rerender(card(false));
 		expect(root.className).toContain("card-grow");
 	});
