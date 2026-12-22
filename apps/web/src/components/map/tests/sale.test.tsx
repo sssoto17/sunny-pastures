@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -172,7 +172,10 @@ describe("FarmMap lots for sale", () => {
 		});
 
 		const offer = screen.getByRole("dialog", { name: "Feed mill" });
-		expect(document.activeElement).toBe(offer);
+		// React Aria moves the focus once the page has settled after such a press.
+		await waitFor(() => {
+			expect(document.activeElement).toBe(offer);
+		});
 	});
 
 	it("keeps the offer closed on a lot that was bought while it showed and is for sale again (#1345)", async () => {
