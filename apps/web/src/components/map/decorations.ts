@@ -435,13 +435,11 @@ export interface LotPoint {
 /** An animal the pens show (#1238): its sheets are `animals/<pen's folder>/<kind>-….webp`. */
 export type AnimalKind = "chicken" | "chick" | "rooster" | "cow";
 
-/** One animal on a pen's stage: its bottom centre, in the lot's own box. */
-export interface StagedAnimal extends LotPoint {
+/** One animal on a pen's stage. */
+export interface StagedAnimal {
 	readonly kind: AnimalKind;
 	/** Its drawn width and height, one cell of its sheet, in px. */
 	readonly size: number;
-	/** Faces left: the sheets face right, so it is drawn mirrored. */
-	readonly isFlipped: boolean;
 	/** How far into its sheets' loop it starts, as a share of it, so a herd never moves in step. */
 	readonly offset: number;
 	/** Its loop of rests and walks, from this spot and back, in the lot's own box (#1321). */
@@ -486,7 +484,7 @@ const strides = {
 const exportCell = 128;
 
 /**
- * Each pen's spots, as `col,row` grid points with `<` for one that faces left, and the bubble's
+ * Each pen's spots, where its animals' routes start, as `col,row` grid points, and the bubble's
  * place. The spots are #1320's, spread out along `col - row` in #1364, for the admin to tune: the
  * herd draws at its pen lot's depth, over the pen's props of lower depth and under those of the same
  * depth or more, so each spot's `col + row` lies between the sums of the props it stands in front
@@ -503,8 +501,8 @@ const exportCell = 128;
  */
 const penStages = {
 	chickenPen: {
-		animals: readSpots("chicken", "5.17,6.48 <6.07,5.63 <5.51,5.41 5.48,6.2 5.85,6.01"),
-		extras: [...readSpots("rooster", "<5.82,5.1"), ...readSpots("chick", "5.78,5.36 <6.12,5.96")],
+		animals: readSpots("chicken", "5.17,6.48 6.07,5.63 5.51,5.41 5.48,6.2 5.85,6.01"),
+		extras: [...readSpots("rooster", "5.82,5.1"), ...readSpots("chick", "5.78,5.36 6.12,5.96")],
 		areas: [
 			readTiles("5.475,5.425 5.95,4.95 6.225,4.925 6.4,5.65 6.15,6.1"),
 			readTiles("5.147,6.487 6.27,5.37 6.375,5.675 6.225,6.025 5.65,6.4"),
@@ -512,7 +510,7 @@ const penStages = {
 		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
 	},
 	cowPen: {
-		animals: readSpots("cow", "<8.11,-1.71 7.46,-0.86 8.13,-0.93"),
+		animals: readSpots("cow", "8.11,-1.71 7.46,-0.86 8.13,-0.93"),
 		extras: [],
 		areas: [readTiles("7.175,-1.075 8.2,-2.1 8.35,-1.85 8.36,-1.14 7.91,-0.69 7.46,-0.76")],
 		trough: { col: 7, row: -1, lift: 0.7 * (482 / 6) * 0.9 },
@@ -539,12 +537,10 @@ export function findPenStage(lot: Lot): PenStage | null {
 		return { x: x - box.x, y: y - box.y };
 	};
 	const walkable = areas.map((area) => area.map(({ col, row }) => local(col, row)));
-	// One count over both lists, so no two of a pen's animals start at the same point of the cycle.
+	// One count over both lists, so no two of a pen's animals start alike or walk the same route.
 	const stand = (spot: Spot, index: number): StagedAnimal => ({
-		...local(spot.col, spot.row),
 		kind: spot.kind,
 		size: exportCell * animalScales[spot.kind],
-		isFlipped: spot.isFlipped,
 		// 0.37 of the loop, about 2 of its 6 cells, keeps neighbours out of step with no randomness.
 		offset: (index * 0.37) % 1,
 		route: findRoute({
@@ -563,18 +559,12 @@ export function findPenStage(lot: Lot): PenStage | null {
 	};
 }
 
-/** A spot on a pen's stage: a grid point, the kind standing there and which way it faces. */
+/** A spot on a pen's stage: a grid point and the kind that starts there. */
 interface Spot extends Tile {
 	readonly kind: AnimalKind;
-	readonly isFlipped: boolean;
 }
 
-/** `kind`'s spots as a stage lists them: `readTiles`' pairs, each with `<` when it faces left. */
+/** `kind`'s spots as a stage lists them: `readTiles`' pairs. */
 function readSpots(kind: AnimalKind, list: string): Spot[] {
-	const pairs = list.split(" ");
-	return readTiles(pairs.map((pair) => pair.replace(/^</, "")).join(" ")).map((tile, i) => ({
-		...tile,
-		kind,
-		isFlipped: pairs[i]?.startsWith("<") ?? false,
-	}));
+	return readTiles(list).map((tile) => ({ ...tile, kind }));
 }

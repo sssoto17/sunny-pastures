@@ -429,9 +429,8 @@ describe("findPenStage", () => {
 		expect(stage.animals.map((each) => each.kind)).toEqual(Array(5).fill("chicken"));
 		expect(stage.extras.map((each) => each.kind)).toEqual(["rooster", "chick", "chick"]);
 		// The first chicken's tile, (5.17, 6.48), from the box at (-64, 370): 128 × 74 px per tile.
-		expect(stage.animals[0]?.x).toBeCloseTo(44.16);
-		expect(stage.animals[0]?.y).toBeCloseTo(98.05);
-		expect(stage.animals.map((each) => each.isFlipped)).toEqual([false, true, true, false, false]);
+		expect(stage.animals[0]?.route.legs[0]?.x).toBeCloseTo(44.16);
+		expect(stage.animals[0]?.route.legs[0]?.y).toBeCloseTo(98.05);
 		// The trough at (5.15625, 6.46875), lifted 0.7 of its 79.5 px height.
 		expect(stage.trough.x).toBeCloseTo(44);
 		expect(stage.trough.y).toBeCloseTo(97.125 - 55.67, 1);
@@ -464,7 +463,10 @@ describe("findPenStage", () => {
 				const down = Math.abs(y - box.height / 2) / (box.height / 2);
 				expect(across + down).toBeLessThan(1);
 			}
-			expect(new Set(herd.map(({ x, y }) => `${String(x)},${String(y)}`)).size).toBe(herd.length);
+			const starts = herd.map(
+				({ route: { legs } }) => `${String(legs[0]?.x)},${String(legs[0]?.y)}`,
+			);
+			expect(new Set(starts).size).toBe(herd.length);
 			const offsets = herd.map((each) => each.offset);
 			expect(new Set(offsets).size).toBe(herd.length);
 			// Shares of the loop.
@@ -532,11 +534,11 @@ describe("findPenStage", () => {
 		}
 	});
 
-	it("spreads the chickens and the cows out, where the closest stood 23 and 41 px apart (#1364)", () => {
+	it("starts the chickens and the cows spread out, where the closest stood 23 and 41 px apart (#1364)", () => {
 		const findClosest = (pen: string) => {
-			const { animals } = stageOf(pen).stage;
-			const gaps = animals.flatMap((a, i) =>
-				animals.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)),
+			const spots = stageOf(pen).stage.animals.flatMap((each) => each.route.legs.slice(0, 1));
+			const gaps = spots.flatMap((a, i) =>
+				spots.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)),
 			);
 			return Math.min(...gaps);
 		};
@@ -549,9 +551,8 @@ describe("findPenStage", () => {
 		expect(rock.depth).toBeLessThan(lotDepth(stageOf("chickenPen").lot));
 	});
 
-	it("starts each animal's route on its spot, no two alike, a chick quicker than a cow", () => {
+	it("gives no two animals the same route, and walks a chick quicker than a cow", () => {
 		const herd = pens.flatMap((pen) => stageOf(pen).herd);
-		for (const { x, y, route } of herd) expect(route.legs[0]).toMatchObject({ x, y });
 		expect(new Set(herd.map((each) => each.route.duration)).size).toBe(herd.length);
 		const speedOf = (kind: string) => {
 			const [, from, to] = herd.find((each) => each.kind === kind)?.route.legs ?? [];
