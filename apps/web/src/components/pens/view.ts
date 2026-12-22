@@ -8,7 +8,7 @@ import {
 } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
-import type { SpriteId } from "@/client/sprites";
+import { findPenAnimal, type SpriteId } from "@/client/sprites";
 import {
 	phraseAnimal,
 	phraseChainLabel,
@@ -116,9 +116,9 @@ export function findPenHead(pen: OwnedPen, index: number, now: number): PenHead 
 	return { good: rule.product, line: phrasePenLine(id, next - now, pen.products), progress };
 }
 
-/** Pen `index`'s animal's sprite, drawn while the art is unset or its sheets fail (#1263). */
+/** Pen `index`'s animal's sprite: the pen's picture, and its herd's without the art (#1263). */
 export function findAnimalSprite(index: number): SpriteId {
-	return currentContent.pens[index]?.id === "cowPen" ? "cow" : "chicken";
+	return findPenAnimal(currentContent.pens[index]?.id ?? "") ?? "chicken";
 }
 
 /**

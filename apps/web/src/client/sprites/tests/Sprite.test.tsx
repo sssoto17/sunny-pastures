@@ -39,6 +39,31 @@ describe("Sprite", () => {
 		expect(sprite.getAttribute("src")).toBe("/sprites/placeholder/chicken-pen.svg");
 	});
 
+	it("draws a sheet's first cell alone, and its placeholder SVG once the sheet fails (#1238)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		render(<Sprite id="cow" alt="Cow" className="size-8" />);
+		const still = screen.getByRole("img", { name: "Cow" });
+		expect(still.getAttribute("viewBox")).toBe("0 0 1 1");
+		expect(still.getAttribute("class")).toBe("size-8");
+		const sheet = still.querySelector("image");
+		if (sheet === null) throw new Error("No sheet.");
+		expect(sheet.getAttribute("href")).toBe(
+			"https://art.example.test/sprites/animals/cow/cow-idle-side.webp",
+		);
+		expect(sheet.getAttribute("width")).toBe("6");
+
+		fireEvent.error(sheet);
+		expect(screen.getByRole("img", { name: "Cow" }).getAttribute("src")).toBe(
+			"/sprites/placeholder/animals/cow/cow-idle-side.svg",
+		);
+	});
+
+	it("hides a decorative sheet's cell from assistive tech", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const { container } = render(<Sprite id="chicken" alt="" />);
+		expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+	});
+
 	it("tries the art again for another sprite after one fails, as a crop grows into its next stage", async () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const { rerender } = render(<Sprite id="wheat1" alt="Wheat" />);

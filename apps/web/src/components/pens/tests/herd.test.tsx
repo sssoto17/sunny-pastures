@@ -112,7 +112,7 @@ describe("the pen's animals on the map (#1263)", () => {
 			const name = new RegExp(`^${animal} 1: hungry, no ${animal.toLowerCase()} feed left`);
 			const hungry = screen.getByRole("button", { name });
 			// The animal and its thought's feed; the bubble's feed alone, faded.
-			expect(readSprites(hungry)).toEqual([animal.toLowerCase(), feed]);
+			expect(readSprites(hungry)).toEqual([`${animal.toLowerCase()}-idle-side`, feed]);
 			const bubble = document.querySelector("[data-feed-bubble]");
 			expect(bubble && readSprites(bubble)).toEqual([feed]);
 			expect(bubble?.querySelector(".opacity-45")).not.toBeNull();
@@ -136,7 +136,9 @@ describe("the pen's animals on the map (#1263)", () => {
 		await renderFarm({ pens: [null, cows], barn: { cowFeed: 2 } });
 
 		const cow = screen.getByRole("button", { name: /^Cow 1: hungry\. Tap to feed/ });
-		expect(cow.querySelector("img")?.getAttribute("src")).toBe("/sprites/placeholder/cow.svg");
+		expect(cow.querySelector("img")?.getAttribute("src")).toBe(
+			"/sprites/placeholder/animals/cow/cow-idle-side.svg",
+		);
 		// The chicken pen isn't bought: it shows none (#1320).
 		expect(screen.queryByRole("button", { name: /^Chicken \d/ })).toBeNull();
 	});
@@ -513,6 +515,9 @@ describe("the herd's sheets from the art (#1320)", () => {
 
 		fireEvent.error(sheet);
 		expect(readSheets(chicken)).toEqual([]);
-		expect(readPictures(chicken)).toContain("chicken.webp");
+		// Its sprite is the idle sheet's first cell, a still.
+		expect(chicken.querySelector("image")?.getAttribute("href")).toBe(
+			"https://art.example.test/sprites/animals/chicken/chicken-idle-side.webp",
+		);
 	});
 });

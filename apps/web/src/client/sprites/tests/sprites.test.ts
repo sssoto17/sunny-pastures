@@ -113,7 +113,7 @@ describe("the sprite manifest", () => {
 
 	it("names each file, in a folder or not, without an extension, which the source decides (#943)", () => {
 		for (const { name } of Object.values(spriteManifest)) {
-			expect(name).toMatch(/^(?:[a-z]+\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+			expect(name).toMatch(/^(?:[a-z]+\/)*[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 		}
 	});
 

@@ -106,7 +106,7 @@ const chain = tv({
 			"relative grid size-15 cursor-pointer place-items-center rounded-full shadow-raised",
 			focusRing,
 		].join(" "),
-		picture: "grid size-10.5 place-items-center *:size-full *:object-contain",
+		picture: "grid size-10.5 grid-rows-1 place-items-center *:size-full *:object-contain",
 		count:
 			"absolute -top-1 -right-1.5 min-w-5 rounded-full bg-card px-1 text-center text-xs leading-[1.125rem] font-bold text-ink tabular-nums shadow-flat",
 	},

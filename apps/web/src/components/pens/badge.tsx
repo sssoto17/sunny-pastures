@@ -1,10 +1,8 @@
-import { currentContent } from "@sunny-pastures/sim";
-
 import { selectPen } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { GoodPicture, HoverCard, RingBadge } from "@/components/ui";
 
-import { findPenHead } from "./view";
+import { findAnimalSprite, findPenHead } from "./view";
 
 interface PenBadgeProps {
 	/** The pen's index, in content order. */
@@ -53,8 +51,8 @@ interface PenHoverProps extends PenBadgeProps {
 
 /**
  * What the pen is doing, grown out of its badge on a desktop hover (#1263, decided in #1056): the
- * egg in its ring, the name and "Laying · next in 1 min 20 s"; with none on its way, the pen in
- * small and "No eggs on the way". No queue: the animals on the map are the pen's queue. Pattern: a
+ * egg in its ring, the name and "Laying · next in 1 min 20 s"; with none on its way, its animal
+ * and "No eggs on the way". No queue: the animals on the map are the pen's queue. Pattern: a
  * clock leaf over the pen's `view.ts`; the look is the `HoverCard` atom.
  */
 export function PenHover({ index, label, ...card }: PenHoverProps) {
@@ -63,7 +61,7 @@ export function PenHover({ index, label, ...card }: PenHoverProps) {
 	if (pen === null) return null;
 
 	const head = findPenHead(pen, index, now);
-	const picture = head.good ?? currentContent.pens[index]?.id ?? "";
+	const picture = head.good ?? findAnimalSprite(index);
 	return (
 		<HoverCard
 			label={label}
