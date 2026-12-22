@@ -59,12 +59,15 @@ pr() { # n verdict held [jq edit]
 # The session variables are dropped for the script under test only, which talks to the fake gh; a
 # refusal case puts its own back through $with.
 with=()
+mkfifo "$work/in" && exec 3<>"$work/in" # held open: at end of input `script` waits a second
 run() { # answer args... -> code, out (stdout and stderr, as the terminal shows them)
   local answer=$1
   shift
-  out=$(printf '%s\n' "$answer" | env -u CLAUDECODE -u CLAUDE_CODE_REMOTE -u AI_AGENT -u GITHUB_ACTIONS \
-    PATH="$work/bin:$PATH" ${with[@]+"${with[@]}"} script -qec "bash '$script' $*" /dev/null | tr -d '\r'; exit "${PIPESTATUS[1]}")
+  printf '%s\n' "$answer" >&3
+  out=$(env -u CLAUDECODE -u CLAUDE_CODE_REMOTE -u AI_AGENT -u GITHUB_ACTIONS \
+    PATH="$work/bin:$PATH" ${with[@]+"${with[@]}"} script -qec "bash '$script' $*" /dev/null <&3 | tr -d '\r'; exit "${PIPESTATUS[0]}")
   code=$?
+  while read -r -t 0.01 -u 3; do :; done # an answer no question read
 }
 removed() { sort "$st/removed" 2>/dev/null | paste -sd' '; }
 

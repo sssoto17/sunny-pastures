@@ -151,7 +151,7 @@ done
 
 # The guard writes a new status on the head either way: success, or a failure that puts the label
 # back and says why. An older status is the hold from before the sign-off.
-waiting=("${signed[@]}") start=$SECONDS
+waiting=(${signed[@]+"${signed[@]}"}) start=$SECONDS
 ((${#waiting[@]} == 0)) || echo "Waiting for $GUARD on ${waiting[*]/#/#}..."
 while ((${#waiting[@]})); do
   still=()
