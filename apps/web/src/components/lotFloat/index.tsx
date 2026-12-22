@@ -37,8 +37,9 @@ export interface LotFloatProps {
 
 /**
  * A card over the map by a lot (#1144): on the page's body, so the lots in front of this one, each
- * its own layer (`lotDepth`), never cover it. Pattern: a portal placed from the lot's box when it
- * opens, an effect for the measure (the outside world). Rejected: the card inside the lot, where a
+ * its own layer (`lotDepth`), never cover it. A card on a badge follows it as the camera moves, since
+ * a lot with keyboard focus keeps its card while the keys pan and zoom the map (#1369). Pattern: a
+ * portal placed from the lot's box, an effect for the measure (the outside world). Rejected: the card inside the lot, where a
  * nearer building's badge painted over it (found on the PR's screenshots).
  */
 export function LotFloat({ anchor, at, children }: LotFloatProps) {
@@ -47,7 +48,19 @@ export function LotFloat({ anchor, at, children }: LotFloatProps) {
 		const lot = anchor.current;
 		if (lot === null) return;
 
-		setStyle(placeFloat(lot.getBoundingClientRect(), at, readMapZoom(lot)));
+		const place = () => {
+			setStyle(placeFloat(lot.getBoundingClientRect(), at, readMapZoom(lot)));
+		};
+		place();
+		// The camera moves the map's content through its style, `--map-zoom` with it.
+		const content = at === "badge" ? lot.closest('[style*="--map-zoom"]') : null;
+		if (content === null) return;
+
+		const observer = new MutationObserver(place);
+		observer.observe(content, { attributeFilter: ["style"] });
+		return () => {
+			observer.disconnect();
+		};
 	}, [anchor, at]);
 	if (style === null) return null;
 

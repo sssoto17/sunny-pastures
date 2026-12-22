@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitForElementToBeRemoved } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, waitForElementToBeRemoved } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FarmState } from "@sunny-pastures/sim";
@@ -111,6 +111,26 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 				screen.getByRole("group", { name: "Farm map" }).focus();
 			});
 			await waitForElementToBeRemoved(card);
+		});
+
+		it("follows its badge while the keys pan and zoom the map", async () => {
+			await renderLoadedFarm(harness, start, working);
+			const badge = getLotBadge(name);
+			standLot(badge, { right: 500, top: 300 });
+			tabOnto(label);
+			const float = screen.getByRole("group", { name: label }).parentElement?.style;
+			const zoom = Number(float?.getPropertyValue("--map-zoom"));
+
+			standLot(badge, { right: 440, top: 300 });
+			fireEvent.keyDown(getLotTile(name), { key: "ArrowRight" });
+			await waitFor(() => {
+				expect(Number.parseFloat(float?.left ?? "") + 9).toBeCloseTo(440 - 36 * zoom);
+			});
+
+			fireEvent.keyDown(getLotTile(name), { key: "+" });
+			await waitFor(() => {
+				expect(Number(float?.getPropertyValue("--map-zoom"))).toBeGreaterThan(zoom);
+			});
 		});
 
 		it("opens the panel on a press on its disc, which covers the badge", async () => {
