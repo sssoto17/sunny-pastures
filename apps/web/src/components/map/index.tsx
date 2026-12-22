@@ -202,7 +202,7 @@ export function FarmMap({
 			};
 		});
 	}, []);
-	const { isGliding, stay, moveView } = useGlide(glideTo, container, setView);
+	const { isGliding, stay, hold, moveView } = useGlide(glideTo, container, setView);
 	// A double tap brings the spot closer, or goes back to the starting view (#1177).
 	const handleDoubleTap = (at: Point) => {
 		const visible = readVisible(container.current, inset.current);
@@ -211,7 +211,7 @@ export function FarmMap({
 	};
 	const { gestures, isDragging } = useGestures(container, moveView, {
 		onTap: (isOnGrass) => {
-			answerTap(isOnGrass, onTurnTo, stay);
+			answerTap(isOnGrass, onTurnTo, hold);
 		},
 		onDoubleTap: handleDoubleTap,
 	});
@@ -338,9 +338,9 @@ export function FarmMap({
  * A tap on the grass turns to the map; on anything else the player goes on from there, to another
  * building's panel say, so the map stays under the pointer.
  */
-function answerTap(isOnGrass: boolean, onTurnTo: (() => void) | undefined, stay: () => void): void {
+function answerTap(isOnGrass: boolean, onTurnTo: (() => void) | undefined, hold: () => void): void {
 	if (isOnGrass) onTurnTo?.();
-	else stay();
+	else hold();
 }
 
 /** What a lot does to the camera, as `useLotPans` returns it. */
@@ -412,11 +412,13 @@ const phoneQuery =
 interface Glide {
 	/** Whether a glide is moving the map, which the content's transition follows. */
 	readonly isGliding: boolean;
-	/**
-	 * Forgets the way back, once the player has moved the map or pressed something on it, so closing
-	 * a panel never undoes their move (#1412).
-	 */
+	/** Forgets the way back, once the player has moved the map, so closing a panel never undoes it (#1412). */
 	readonly stay: () => void;
+	/**
+	 * Keeps the map where it is as the glide ends, once the player has pressed something on it. A
+	 * press that glides on, to the next pen on a phone, keeps the way back to where they started.
+	 */
+	readonly hold: () => void;
 	/** The player's own move of the camera: it stays. */
 	readonly moveView: (update: (view: View) => View, isFree?: boolean) => void;
 }
@@ -434,6 +436,7 @@ function useGlide(
 ): Glide {
 	const [isGliding, setIsGliding] = useState(false);
 	const before = useRef<View | null>(null);
+	const isHeld = useRef(false);
 	const kind = lot?.kind ?? null;
 	const index = lot?.index ?? null;
 	const isPhoneOnly = lot?.isPhoneOnly ?? false;
@@ -442,7 +445,9 @@ function useGlide(
 			typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches;
 		const wanted = isPhoneOnly && !isPhone ? null : { kind, index };
 		const found = lots.find((each) => each.kind === wanted?.kind && each.index === index) ?? null;
-		const back = before.current;
+		const back = isHeld.current ? null : before.current;
+		isHeld.current = false;
+		if (found === null) before.current = null;
 		if (found === null && back === null) return;
 
 		const target = findGlideTarget(readSize(container.current), isPhone);
@@ -453,7 +458,6 @@ function useGlide(
 			before.current ??= view;
 			return centreOn(view, findLotMiddle(found), target);
 		}, true);
-		if (found === null) before.current = null;
 		const timer = setTimeout(() => {
 			setIsGliding(false);
 		}, glideMs);
@@ -465,6 +469,9 @@ function useGlide(
 		before.current = null;
 		setIsGliding(false);
 	}, []);
+	const hold = useCallback(() => {
+		isHeld.current = true;
+	}, []);
 	const moveView = useCallback(
 		(update: (view: View) => View, isFree = false) => {
 			stay();
@@ -472,7 +479,7 @@ function useGlide(
 		},
 		[setView, stay],
 	);
-	return { isGliding, stay, moveView };
+	return { isGliding, stay, hold, moveView };
 }
 
 /** The middle of a lot's footprint box, in content px. */

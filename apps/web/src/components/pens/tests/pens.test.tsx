@@ -271,6 +271,43 @@ describe("PenPopover", () => {
 		expect(readCamera()?.style.transform).toBe(moved);
 	});
 
+	it("glides back to where the player started, past a second pen on a phone on its side", async () => {
+		// Wide enough for a card beside its pen, and still a phone, so each pen glides into view.
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query.includes("coarse"),
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		const user = await renderFarm({ pens: [emptyPen, emptyPen] });
+		const from = readCamera()?.style.transform;
+		await openPopover(user);
+		const cows = document.querySelector('[data-pen="1"] [data-lot-tile]');
+		if (cows === null) throw new Error("The cow pen isn't drawn.");
+		press(cows);
+		expect(screen.getByRole("dialog", { name: "Cow pen" })).toBeTruthy();
+		expect(readCamera()?.style.transform).not.toBe(from);
+
+		await closePopover(user, "Cow pen");
+
+		expect(readCamera()?.style.transform).toBe(from);
+	});
+
+	it("stays put as a press opens another building's panel from the mill's", async () => {
+		const user = await renderFarm({ facilities: [mill, mill] });
+		await openPopover(user);
+		await user.click(screen.getByRole("button", { name: "Make chicken feed" }));
+		const glided = readCamera()?.style.transform;
+		const bakery = screen
+			.getByRole("button", { name: /^Bakery/, hidden: true })
+			.querySelector("[data-lot-tile]");
+		if (bakery === null) throw new Error("The bakery isn't drawn.");
+
+		press(bakery);
+
+		expect(readCamera()?.style.transform).toBe(glided);
+	});
+
 	it("opens the feed mill's panel from the chain's mill stop too", async () => {
 		const user = await renderFarm({ facilities: [mill], barn: { chickenFeed: 1 } });
 		const popover = await openPopover(user);
