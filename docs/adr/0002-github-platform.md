@@ -1169,7 +1169,8 @@ review.
   `gh stack` and `gh pr` reach GraphQL, which the cloud GitHub proxy refuses, while `/stacks` passes
   it (checked from a cloud session, 16 Nov). The stack stays **linear**: after an edit to a lower
   part, `update` rebases each part above it onto the new head below; after a lower part merges,
-  `refresh` rebases the rest onto the base, dropping the commits the squash holds. Both push the
+  `refresh` rebases the rest onto the base, dropping the commits the squash holds (since 22 Dec 2026
+  it also moves a stack with no merged part onto a moved base, for a conflict). Both push the
   stack's own part branches with `--force-with-lease`, never `main`. The first design merged upward
   instead, and the throwaway stack showed why it can't: GitHub's "Rebase stack" failed twice on
   #313, and replaying #313 here showed the merge commit `update` had made coming out empty after
@@ -1177,6 +1178,11 @@ review.
   admin, and `.claude/settings.json` asks before every REST, MCP and `gh stack` merge path.
   _Alternatives:_ `gh stack` (GraphQL, so it fails in the cloud); a skill that calls the REST
   endpoints itself (the same calls with no tests); the GitHub MCP server (it has no stack tools).
+- **Labels per part (22 Dec 2026).** `stack.sh open --label <branch>=<name>` labels one part, and
+  `--label <name>` still labels every part. Before, `--label review:admin` could only go on every
+  part, so parts that met no held row waited for the admin too. _Alternatives:_ `--label` applying
+  to the part it precedes (a label meant for one part, written first, would silently land on
+  another); labels in the body file (its first line is the title and the rest the PR's body).
 - **`guard / stack-base`** fails a PR whose base isn't `main` unless it's in a native stack, so a
   hand-chained PR can't slip in. On `opened` the event's `pull_request.stack` is `null`, because
   `stack.sh` links the stack after opening the PRs (seen on throwaway stack #315), so the guard asks

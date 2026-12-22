@@ -181,6 +181,36 @@ expect_code 0
 expect_eq "no new PR or stack" "$(cat "$work/gh/next")" 404
 expect_out "stack #402"
 
+# --- open: labels per part ----------------------------------------------------------------------
+labels_on() { # pr -> the labels POSTed on it, in order
+  call_lines | grep -F "issues/$1/labels " | grep -oE 'labels\[\]=[^ ]+' | cut -d= -f2 | paste -sd, -
+}
+reset
+three_parts
+echo area:tools >>"$work/gh/labels"
+case_ open --label area:ci-cd --label 7-p2=review:admin 7-p1="$(body 7-p1 'feat: one')" 7-p2="$(body 7-p2 'feat: two')"
+expect_code 0
+expect_eq "part 1 gets the shared label only" "$(labels_on 400)" area:ci-cd
+expect_eq "part 2 gets the shared label and its own" "$(labels_on 401)" area:ci-cd,review:admin
+# run again: a reused PR gets its own labels only
+rm -f "$work/gh/calls"
+case_ open --label 7-p1=area:tools 7-p1="$work/bodies/7-p1.md" 7-p2="$work/bodies/7-p2.md"
+expect_code 0
+expect_eq "reused part 1 gets its label" "$(labels_on 400)" area:tools
+expect_eq "reused part 2 gets none" "$(labels_on 401)" ""
+case_ add 401 --label 7-p3=review:admin 7-p3="$(body 7-p3 'feat: three')"
+expect_code 0
+expect_eq "add takes the same form" "$(labels_on 403)" review:admin
+# a label for a branch that isn't a part here, or with no name, is refused before anything runs
+reset
+three_parts
+for bad_label in 7-p3=review:admin 7-p1= =review:admin; do
+  case_ open --label "$bad_label" 7-p1="$(body 7-p1 'feat: one')" 7-p2="$(body 7-p2 'feat: two')"
+  expect_code 2
+  expect_err "--label $bad_label"
+done
+expect_eq "nothing pushed" "$(remote_sha 7-p1)" none
+
 # the opened runs haven't finished when the wait ends: the parts stay drafts, so the ready mark
 # can't start a run beside them, and running open again marks them ready with one run each (#809)
 reset
@@ -701,6 +731,58 @@ expect_eq "7-p3 pushed" "$(remote_sha 7-p3)" "$(git -C "$repo" rev-parse 7-p3)"
 expect_eq "7-p3 still checked out" "$(git -C "$repo" branch --show-current)" 7-p3
 expect_eq "refresh pushes the open parts as drafts" "$(grep '^push' "$work/gh/events" | tail -n1)" "push drafts=401,403"
 expect_eq "then marks them ready" "$(drafts)" ""
+
+# --- refresh: main moved and no part has merged ---------------------------------------------------
+main_moves() { # file content -> one more commit on origin's main, from a detached HEAD
+  git -C "$repo" switch -q --detach origin/main
+  echo "$2" >"$repo/$1" && git -C "$repo" add "$1" && git -C "$repo" commit -qm "main: $1"
+  git -C "$repo" push -q origin HEAD:main
+}
+reset
+three_parts
+run open 7-p1="$(body 7-p1 'feat: one')" 7-p2="$(body 7-p2 'feat: two')" 7-p3="$(body 7-p3 'feat: three')"
+rm -f "$work/gh/events"
+case_ refresh 401
+expect_code 0
+expect_out "up to date"
+expect_eq "main hasn't moved: nothing pushed, nothing switched" "$(events)" ""
+main_moves m.txt moved
+git -C "$repo" switch -q 7-p3
+rm -f "$work/gh/events" "$work/pushes"
+case_ refresh 401
+expect_code 0
+assert "7-p1 is on the new main" git -C "$repo" merge-base --is-ancestor "$(remote_sha main)" 7-p1
+for pair in origin/main..7-p1 7-p1..7-p2 7-p2..7-p3; do
+  expect_eq "$pair is the part's own commit" "$(git -C "$repo" rev-list --count "$pair")" 1
+done
+for b in 7-p1 7-p2 7-p3; do expect_eq "$b pushed" "$(remote_sha "$b")" "$(git -C "$repo" rev-parse "$b")"; done
+expect_eq "every part a draft during the push" "$(grep '^push' "$work/gh/events")" "push drafts=400,401,403"
+expect_eq "then ready" "$(drafts)" ""
+assert "main isn't pushed" bash -c "! grep -qE 'main' '$work/pushes'"
+expect_eq "7-p3 still checked out" "$(git -C "$repo" branch --show-current)" 7-p3
+# part 1 edited and part 2 rebased on it here, neither pushed: part 2 replays its own commits only.
+# Replaying part 1's two edits of one file as well would conflict.
+git -C "$repo" switch -q 7-p1
+for i in 1 2; do echo "edit $i" >"$repo/a.txt" && git -C "$repo" commit -qam "7-p1: edit $i"; done
+git -C "$repo" rebase -q --onto 7-p1 "$(remote_sha 7-p1)" 7-p2
+main_moves m2.txt again
+git -C "$repo" switch -q 7-p3
+case_ refresh 401
+expect_code 0
+expect_eq "7-p1 carries its three commits" "$(git -C "$repo" rev-list --count origin/main..7-p1)" 3
+expect_eq "7-p2 its own" "$(git -C "$repo" rev-list --count 7-p1..7-p2)" 1
+expect_eq "7-p3 its own" "$(git -C "$repo" rev-list --count 7-p2..7-p3)" 1
+# a conflict with main names main, and changes nothing
+main_moves a.txt theirs
+git -C "$repo" switch -q 7-p3
+before=$(for b in 7-p1 7-p2 7-p3; do git -C "$repo" rev-parse "$b"; remote_sha "$b"; done)
+case_ refresh 401
+expect_code 2
+expect_err "rebasing 7-p1 onto main conflicts"
+expect_eq "no branch moved, here or on GitHub" \
+  "$(for b in 7-p1 7-p2 7-p3; do git -C "$repo" rev-parse "$b"; remote_sha "$b"; done)" "$before"
+expect_eq "back on 7-p3" "$(git -C "$repo" branch --show-current)" 7-p3
+expect_eq "no draft left" "$(drafts)" ""
 
 # --- status: each part with its base, approvals and checks ---------------------------------------
 reset
