@@ -114,6 +114,34 @@ export function readFarmRequest(request: Request): Checked<null> {
 	return new URL(request.url).search === "" ? { ok: true, value: null } : refuse("query");
 }
 
+/** Which farm to audit, and at which server time, read from `GET /api/audit` (MUST-16.2; #878). */
+export interface AuditRequest {
+	/** The farm's UUID, in lower case. */
+	readonly farm: string;
+	/** A server time in ms, no later than now. */
+	readonly t: number;
+}
+
+/**
+ * Checks `GET /api/audit`: exactly `farm`, a UUID, and `t`, a whole number of ms, once each, and
+ * nothing else. A `t` after `serverTime` is refused: an audit reads history, not a forecast
+ * (ADR-0001). Each failure is 400.
+ */
+export function readAuditRequest(request: Request, serverTime: number): Checked<AuditRequest> {
+	const { searchParams } = new URL(request.url);
+	const [farm, t] = [searchParams.get("farm"), searchParams.get("t")];
+	// A repeated or unknown parameter makes the count differ from the two that are read.
+	if (farm === null || t === null || searchParams.size !== 2) return refuse("badAuditQuery");
+	if (!uuidPattern.test(farm)) return refuse("badFarm");
+
+	// Digits only, so "", "1e3" and " 5" aren't times, though Number() would read each.
+	const time = /^\d+$/.test(t) ? Number(t) : NaN;
+	if (!isWholeNumber(time)) return refuse("badTime");
+	if (time > serverTime) return refuse("futureTime");
+
+	return { ok: true, value: { farm: farm.toLowerCase(), t: time } };
+}
+
 /** Builds every game API error response: the one place an error body is made (#330, "Errors"). */
 export function buildErrorResponse(problem: Problem, meta: ResponseMeta): Response {
 	const body: ErrorBody = {
@@ -183,6 +211,16 @@ const requestProblems = {
 			"The report must hold predicted and reconciled, whole numbers up to 1000, with reconciled no more than predicted.",
 	},
 	badKey: { error: "bad_request", message: "The Idempotency-Key header must be a UUID." },
+	badAuditQuery: {
+		error: "bad_request",
+		message: "The query must hold farm and t, once each, and nothing else.",
+	},
+	badFarm: { error: "bad_request", message: "The farm must be a UUID." },
+	badTime: {
+		error: "bad_request",
+		message: "The time t must be a whole number of milliseconds, 0 or more.",
+	},
+	futureTime: { error: "bad_request", message: "The time t is later than the server's time." },
 	query: { error: "bad_request", message: "This route takes no query parameters." },
 	badNameBody: {
 		error: "bad_request",

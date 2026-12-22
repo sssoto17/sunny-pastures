@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readActionRequest, readFarmRequest } from "../index";
+import { readActionRequest, readAuditRequest, readFarmRequest } from "../index";
 
 const sampleUuid = "0b5d1e7a-3c4f-4a2b-9e8d-7f6a5b4c3d2e";
 const plant = { type: "plant", plot: 0, crop: "wheat" };
@@ -296,6 +296,38 @@ describe("readFarmRequest", () => {
 		expect(readFarmRequest(new Request(`http://app.test/api/farm${query}`))).toMatchObject({
 			ok: false,
 			problem: { error: "bad_request" },
+		});
+	});
+});
+
+describe("readAuditRequest (MUST-16.2; #878)", () => {
+	const read = (query: string) =>
+		readAuditRequest(new Request(`http://app.test/api/audit${query}`), 5_000);
+
+	it("reads the farm, in lower case, and a t up to and including server time", () => {
+		expect(read(`?farm=${sampleUuid.toUpperCase()}&t=5000`)).toStrictEqual({
+			ok: true,
+			value: { farm: sampleUuid, t: 5_000 },
+		});
+		expect(read(`?t=0&farm=${sampleUuid}`)).toMatchObject({ ok: true, value: { t: 0 } });
+	});
+
+	it.each([
+		["no query", "", "once each"],
+		["no t", `?farm=${sampleUuid}`, "once each"],
+		["no farm", "?t=1", "once each"],
+		["an extra parameter", `?farm=${sampleUuid}&t=1&full=1`, "once each"],
+		["a repeated t", `?farm=${sampleUuid}&t=1&t=9000`, "once each"],
+		["a farm that is not a UUID", "?farm=farm-1&t=1", "must be a UUID"],
+		["an empty t", `?farm=${sampleUuid}&t=`, "whole number"],
+		["a negative t", `?farm=${sampleUuid}&t=-1`, "whole number"],
+		["a t in another notation", `?farm=${sampleUuid}&t=1e3`, "whole number"],
+		["a t past 2^53 - 1", `?farm=${sampleUuid}&t=9007199254740992`, "whole number"],
+		["a t after server time", `?farm=${sampleUuid}&t=5001`, "later than the server's time"],
+	])("refuses %s with 400", (_, query, message) => {
+		expect(read(query)).toMatchObject({
+			ok: false,
+			problem: { error: "bad_request", message: expect.stringContaining(message) as string },
 		});
 	});
 });
