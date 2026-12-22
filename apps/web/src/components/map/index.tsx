@@ -25,7 +25,15 @@ import type { Action } from "@sunny-pastures/sim";
 import { useSprite } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
-import { Badge, Coin, focusFrameClass, IconButton, SpriteButton, Tray } from "@/components/ui";
+import {
+	Badge,
+	Coin,
+	focusFrameClass,
+	IconButton,
+	popIn,
+	SpriteButton,
+	Tray,
+} from "@/components/ui";
 import { phraseLotOpens } from "@/components/words";
 
 import { StallBell } from "./bell";
@@ -799,17 +807,6 @@ function useOfferOpen(lot: Lot, onOpen: (lot: Lot) => void) {
 	return { isByKey, isShown, setIsShown, open };
 }
 
-/** A bought building's pop (#1240's Resolution): 86% to full size and 40% to full, over Base. */
-const popKeyframes: Keyframe[] = [
-	{ scale: "0.86", opacity: 0.4 },
-	{ scale: "1", opacity: 1 },
-];
-/** `--duration-base` and `--ease-out`. */
-const popTiming: KeyframeAnimationOptions = {
-	duration: 240,
-	easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-};
-
 /**
  * The lot's box, which settles the lot as it turns from for sale to bought while the map shows it,
  * and never as the farm loads. Pattern: a hook syncing the DOM with the look in an effect.
@@ -835,7 +832,7 @@ function useBought(isForSale: boolean): RefObject<HTMLDivElement | null> {
 function settleBought(box: HTMLElement) {
 	const active = document.activeElement;
 	if (active === null || active === document.body) box.querySelector("button")?.focus();
-	if (typeof box.animate === "function") box.animate(popKeyframes, popTiming);
+	popIn(box);
 }
 
 /**

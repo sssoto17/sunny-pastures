@@ -15,6 +15,7 @@ import {
 	useSprite,
 	type SpriteId,
 } from "@/client/sprites";
+import { spriteGhostClass } from "@/components/ui";
 
 import {
 	createHitBoard,
@@ -115,9 +116,8 @@ export interface LotGhostProps {
 
 /**
  * The building to come on a lot you can buy at your Level (#1240's Resolution): its own picture,
- * drawn where it will stand, at 32% and greyed (grayscale 0.7, sepia 0.2); 50% and less grey while
- * the lot is hovered, 55% while its offer is open. The opacity fades over Base with `ease-in-out`,
- * as a SpriteButton's brightening does (#1189). It takes no press: the lot's tile and its tag do.
+ * drawn where it will stand, in the SpriteButton's ghost look, which follows the lot's hover and its
+ * offer (#1345). It takes no press: the lot's tile and its tag do.
  */
 export function LotGhost({ lot }: LotGhostProps) {
 	return (
@@ -127,7 +127,7 @@ export function LotGhost({ lot }: LotGhostProps) {
 			aria-hidden
 			data-lot-ghost=""
 			draggable={false}
-			className="pointer-events-none opacity-32 grayscale-70 sepia-20 transition duration-(--duration-base) ease-(--ease-in-out) in-data-hovered:opacity-50 in-data-hovered:grayscale-40 in-aria-expanded:opacity-55 in-aria-expanded:grayscale-30 in-aria-expanded:sepia-15"
+			className={spriteGhostClass}
 			sizeFor={(isArt) => findPictureSize(lot, lot.sprite, isArt)}
 		/>
 	);
