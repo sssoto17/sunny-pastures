@@ -7,7 +7,7 @@
 # It trusts only GitHub's own `closingIssuesReferences` (GraphQL; REST has none), never the PR's
 # body, title or branch, which the PR wrote. GitHub records them only on a PR into the default
 # branch, so `Part of #N` resolves to none, and a stack part merged into another part's branch
-# never runs the job (`branches:` and the `if:`). Only this repository's issues are closed.
+# never runs the job (`branches:` and the `if:`): stack-merge.yml closes for a stack (#1381). Only this repository's issues are closed.
 # `pull_request`, not `pull_request_target`: a merged PR's run is main's copy of this file (the
 # merge commit), and a PR from this repository gets the `permissions:` below (the `if:` skips a
 # fork's PR, whose token is read-only). The close job has no checkout, action or secret; the PR
