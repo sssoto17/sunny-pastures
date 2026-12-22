@@ -8,7 +8,9 @@ open the same farm in another browser with a Google account (MUST-20). The game 
 summary (#1053): the farm shows it, with ripe crops and goods waiting beside the building or pen
 that made them.
 
-- **When:** the link goes out by Mon 28 Dec 2026; the deadline is Thu 31 Dec 2026 at 12:00.
+- **When:** the link goes out as soon as the build is signed off, by Wed 30 Dec 2026 if possible;
+  the deadline is Sun 3 Jan 2027 at 20:00 (admin, 22 Dec 2026). The results are written on Mon 4
+  Jan.
 - **Build:** staging, once the onboarding hints (#1294) are live and the admin has walked through
   it.
 - **Files:** [consent](consent.md) (form 1), [questionnaire](questionnaire.md) (form 2),
@@ -36,8 +38,9 @@ visit where they opened the farm but did nothing. Form 2 asks where they got stu
 ## Before the link goes out
 
 1. Walk through the whole flow on staging, and check that after a few minutes away the farm shows
-   what finished. Note the staging commit. Avoid deploying to staging until the deadline: if it
-   can't wait, note the commit and the time.
+   what finished. Note the staging commit. While the link is out, note the commit and time of every
+   deploy that changes the game, and don't move the testers' URL to another database (#1354): their
+   farms would be gone. Do that switch before the link goes out, or after the deadline.
 2. Check that staging writes the metrics (`METRICS_ENABLED=true`, ADR-0007, "The playtest metrics"):
    after the walk-through, `game.latency_samples` has new rows.
 3. Check that the Google sign-in app is published ("In production"), not in Testing, where only the
@@ -49,9 +52,9 @@ visit where they opened the farm but did nothing. Form 2 asks where they got stu
 
 ## Instructions to the participant
 
-> Thank you for testing Sunny Pastures. Your code is **[P1]**. Please finish by **Thursday 31
-> December at 12:00**. You play twice, at least 8 hours apart. I'm testing the game, not you, so
-> nothing you do can be wrong, and you can stop at any time.
+> Thank you for testing Sunny Pastures. Your code is **[P1]**. Please finish by **Sunday 3 January
+> at 20:00**. You play twice, at least 8 hours apart. I'm testing the game, not you, so nothing you
+> do can be wrong, and you can stop at any time.
 >
 > **1. First visit, about 20–30 minutes**
 >

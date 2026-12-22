@@ -30,8 +30,9 @@ names or identifies you. Your email address and Google account never go into the
 report.
 
 **Taking part is voluntary.** You can stop at any time without giving a reason. You can also
-withdraw afterwards, until 2 January 2027, before the report is finalised: tell the admin your code,
-and your answers and your farm, with any Google link, are deleted and left out of the results.
+withdraw afterwards, until Monday 4 January 2027 at 18:00, before the report is handed in: tell the
+admin your code, and your answers and your farm, with any Google link, are deleted and left out of
+the results.
 
 **Contact:** the person who sent you the link.
 
