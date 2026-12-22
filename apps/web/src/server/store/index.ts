@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lte, sql } from "drizzle-orm";
 
 import type { Action, FarmState } from "@sunny-pastures/sim";
 
@@ -320,6 +320,78 @@ export function createProfileStore(db: Db): ProfileStore {
 	};
 }
 
+// AUDITS (MUST-16.2; #878)
+
+/**
+ * The audit's read of the log (ADR-0001's `AuditableStore`): a Repository beside `GameStore`, as
+ * `ProfileStore` is, so the farm's store and its fakes don't carry it. It never writes.
+ */
+export interface AuditStore {
+	/**
+	 * The farm as it was at server time `t`, advanced to it: its actions up to and including `t`,
+	 * from the newest snapshot among them, through `rebuildAt`. A farm with no action by then is a
+	 * new farm at seq 0, and so is an id no player has. Throws as `load` does. The caller refuses a
+	 * `t` after server time: this reads history, not a forecast.
+	 */
+	readonly stateAt: (farmId: string, t: number) => Promise<FarmAt>;
+}
+
+/** A farm rebuilt at a time, in the shape of `rulesVersion`. */
+export interface FarmAt {
+	readonly state: FarmState;
+	/** The last action at or before the time, 0 before the first. */
+	readonly seq: number;
+	/** The rules version it was advanced under: the next row's, or the current one (ADR-0006, s. 9). */
+	readonly rulesVersion: number;
+}
+
+/** What the audit store is built from: the client, and the rules' `rebuildAt` as a plain value. */
+export interface AuditStoreDeps {
+	readonly db: Db;
+	/** The farm at `t` from its history up to then, and its rules version (`@/server/rules`). */
+	readonly rebuildAt: (
+		farmId: string,
+		history: {
+			readonly snapshot: StoredSnapshot | null;
+			readonly rows: readonly StoredRow[];
+			/** The version of the first row after `t`, or null when there is none. */
+			readonly nextVersion: number | null;
+		},
+		t: number,
+	) => Omit<FarmAt, "seq">;
+}
+
+export function createAuditStore({ db, rebuildAt }: AuditStoreDeps): AuditStore {
+	return {
+		async stateAt(farmId, t) {
+			const { seq, ...history } = await db.transaction(async (tx) => {
+				const seq = await findSeqAt(tx, farmId, t);
+				const [snapshot, nextVersion] = await Promise.all([
+					findSnapshot(tx, farmId, seq),
+					findVersion(tx, farmId, seq + 1),
+				]);
+				const rows = await readRows(tx, farmId, { after: snapshot?.seq ?? 0, through: seq });
+				return { seq, snapshot, nextVersion, rows };
+			}, oneMoment);
+			return { ...rebuildAt(farmId, history, t), seq };
+		},
+	};
+}
+
+/** Every read of one audit sees the log at one moment, whatever the player does meanwhile. */
+const oneMoment = { isolationLevel: "repeatable read", accessMode: "read only" } as const;
+
+/** The seq of the farm's last action at or before `t`, or 0 when there is none. */
+async function findSeqAt(handle: Pick<Db, "select">, farmId: string, t: number): Promise<number> {
+	const [row] = await handle
+		.select({ seq: actions.seq })
+		.from(actions)
+		.where(and(eq(actions.farmId, farmId), lte(actions.at, t)))
+		.orderBy(desc(actions.seq))
+		.limit(1);
+	return row?.seq ?? 0;
+}
+
 /**
  * `load`, read on `handle`: the client, or a commit's transaction, which reads the farm it is
  * about to write a base snapshot of.
@@ -331,6 +403,23 @@ async function readFarm(
 ): Promise<FarmRecord> {
 	const snapshot = await findSnapshot(handle, playerId);
 	const from = snapshot ?? { seq: 0, at: 0 };
+	const rows = await readRows(handle, playerId, { after: from.seq });
+	if (snapshot === null && rows.length === 0) return { state: newFarm(playerId), seq: 0, at: 0 };
+
+	// Called even with no row after the snapshot: an older version's snapshot still gets its version
+	// upgrade (ADR-0006, section 5, step 4).
+	const state = replay(playerId, snapshot, rows);
+	// Unadvanced: at the last row, or at the snapshot when no row follows it.
+	const { seq, at } = rows.at(-1) ?? from;
+	return { state, seq, at };
+}
+
+/** The farm's log rows after seq `after`, up to and including `through` when given, in seq order. */
+async function readRows(
+	handle: Pick<Db, "select">,
+	playerId: string,
+	{ after, through = Number.MAX_SAFE_INTEGER }: { after: number; through?: number },
+): Promise<readonly StoredRow[]> {
 	const rows = await handle
 		.select({
 			seq: actions.seq,
@@ -339,32 +428,28 @@ async function readFarm(
 			rulesVersion: actions.rulesVersion,
 		})
 		.from(actions)
-		.where(and(eq(actions.farmId, playerId), gt(actions.seq, from.seq)))
+		.where(and(eq(actions.farmId, playerId), gt(actions.seq, after), lte(actions.seq, through)))
 		.orderBy(asc(actions.seq));
-	if (snapshot === null && rows.length === 0) return { state: newFarm(playerId), seq: 0, at: 0 };
-
 	const [first] = rows;
-	if (first !== undefined && first.seq !== from.seq + 1) {
+	if (first !== undefined && first.seq !== after + 1) {
 		// `replay` checks the seqs too; the store keeps its own check of this boundary, so a lost
 		// row here is a store error whatever `replay` it was handed (#443).
 		throw new Error(
-			`Store error: the first log row after seq ${String(from.seq)} is seq ${String(first.seq)}, not seq ${String(from.seq + 1)}.`,
+			`Store error: the first log row after seq ${String(after)} is seq ${String(first.seq)}, not seq ${String(after + 1)}.`,
 		);
 	}
 
-	const logged = rows.map((row) => ({ ...row, action: readAction(row.action) }));
-	// Called even with no row after the snapshot: an older version's snapshot still gets its version
-	// upgrade (ADR-0006, section 5, step 4).
-	const state = replay(playerId, snapshot, logged);
-	// Unadvanced: at the last row, or at the snapshot when no row follows it.
-	const { seq, at } = rows.at(-1) ?? from;
-	return { state, seq, at };
+	return rows.map((row) => ({ ...row, action: readAction(row.action) }));
 }
 
-/** The newest snapshot: the highest seq, and at one seq the higher rules version (ADR-0006, s. 5). */
+/**
+ * The newest snapshot, at or before seq `through` when given: the highest seq, and at one seq the
+ * higher rules version (ADR-0006, s. 5).
+ */
 async function findSnapshot(
 	handle: Pick<Db, "select">,
 	playerId: string,
+	through: number = Number.MAX_SAFE_INTEGER,
 ): Promise<{ seq: number; at: number; state: FarmState; rulesVersion: number } | null> {
 	const [snapshot] = await handle
 		.select({
@@ -374,7 +459,7 @@ async function findSnapshot(
 			rulesVersion: snapshots.rulesVersion,
 		})
 		.from(snapshots)
-		.where(eq(snapshots.farmId, playerId))
+		.where(and(eq(snapshots.farmId, playerId), lte(snapshots.seq, through)))
 		.orderBy(desc(snapshots.seq), desc(snapshots.rulesVersion))
 		.limit(1);
 	return snapshot === undefined ? null : { ...snapshot, state: readState(snapshot.state) };

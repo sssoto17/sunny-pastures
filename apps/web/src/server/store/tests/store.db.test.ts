@@ -4,8 +4,9 @@ import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { createPlayer, readStack } from "../../db/tests/stack";
-import { createStore } from "../index";
+import { createAuditStore, createStore } from "../index";
 import { actions, snapshots } from "../schema";
+import { describeAuditStore } from "./auditContract";
 import { describeGameStore, playActions, type MakeStore } from "./contract";
 import { makeEntry, newFarm, recordReplay, replay } from "./farms";
 
@@ -27,6 +28,10 @@ const checkViolation = { cause: { code: "23514" } };
 
 describe("createStore (B100)", () => {
 	describeGameStore(makeB100, createPlayer);
+});
+
+describe("createAuditStore (MUST-16.2, #878)", () => {
+	describeAuditStore(makeB100, (rebuildAt) => createAuditStore({ db, rebuildAt }), createPlayer);
 });
 
 // What only B100 over Postgres does: the rules-version tie-break between snapshots, and the
