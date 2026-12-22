@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { Action } from "@sunny-pastures/sim";
 
+import { describeAuditStore } from "./auditContract";
 import { describeGameStore, playActions, type MakeStore } from "./contract";
 import { makeEntry, newFarm, replay } from "./farms";
-import { createMemoryFarms, createMemoryStore } from "./memoryStore";
+import { createMemoryAuditStore, createMemoryFarms, createMemoryStore } from "./memoryStore";
 
 // The fake held to the store's contract (ADR-0007 section 6; #383): the same cases B100 passes in
 // store.db.test.ts, with no database. Every store the contract builds shares one set of farms, as
@@ -15,6 +16,10 @@ const makeMemoryStore: MakeStore = (rules = {}) =>
 
 describe("createMemoryStore", () => {
 	describeGameStore(makeMemoryStore);
+});
+
+describe("createMemoryAuditStore", () => {
+	describeAuditStore(makeMemoryStore, (rebuildAt) => createMemoryAuditStore({ farms, rebuildAt }));
 });
 
 describe("createMemoryStore with scripted conflicts", () => {

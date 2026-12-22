@@ -7,6 +7,7 @@
 // 6).
 import { sliceContent, v2Content, v3Content, v4Content } from "../content/index.js";
 import type { Content } from "../content/index.js";
+import { listInvariantFaults } from "../invariants/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
 import type { Action, FarmState } from "../state/index.js";
@@ -80,6 +81,11 @@ export interface Versions {
 	 * whose version is lower than the farm's or unknown, and for an action the rules refuse.
 	 */
 	applyRow(farm: VersionedFarm, row: LoggedRow): VersionedFarm;
+	/**
+	 * The invariants `farm` breaks under its own version's content, a phrase each (MUST-16.2; #878):
+	 * the ones one farm can show on its own (`invariants/`). Throws for an unknown version.
+	 */
+	listFaults(farm: VersionedFarm): readonly string[];
 	/**
 	 * Replays a farm's log (section 5, steps 1 to 3): from the newest snapshot, the higher version
 	 * winning at one seq, or else `newFarm(farmId)` under the first row's version (the current one if
@@ -172,12 +178,13 @@ export function switchAddOnsOn(content: Content): (farm: FarmState) => FarmState
 export function createVersions(registry: Registry): Versions {
 	const { later } = registry;
 	const entries = listVersions(registry).map(({ content }) => ({
+		content,
 		sim: createSim(content),
 		fill: fillFromContent(content),
 	}));
 	const current = entries.length;
 
-	/** The version's sim and fill. Throws the store error for a version unknown here (section 8). */
+	/** The version's content, sim and fill. Throws the store error for a version unknown here (section 8). */
 	function getEntry(version: number): (typeof entries)[number] {
 		const entry = Number.isSafeInteger(version) ? entries[version - 1] : undefined;
 		if (entry === undefined) {
@@ -241,6 +248,8 @@ export function createVersions(registry: Registry): Versions {
 		getSim,
 		upgradeTo,
 		applyRow,
+		listFaults: ({ state, rulesVersion }) =>
+			listInvariantFaults(state, getEntry(rulesVersion).content),
 		replay(farmId, snapshots, rows) {
 			const snapshot = findNewest(snapshots);
 			const fromSeq = snapshot?.seq ?? 0;

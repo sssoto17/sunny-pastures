@@ -44,6 +44,25 @@ export interface Answer {
 	readonly retries: number;
 }
 
+/**
+ * What `GET /api/audit` answers the admin (MUST-16.2; #878): the farm rebuilt at server time `t`,
+ * without the farm itself (admin, 22 Dec 2026).
+ */
+export interface AuditReport {
+	/** The audited farm's id, which is its player's. */
+	readonly farm: string;
+	/** The server time it was rebuilt at, in ms. */
+	readonly t: number;
+	/** Its last action at or before `t`, 0 before the first. */
+	readonly seq: number;
+	/** The rules version it was advanced and checked under (ADR-0006, section 9). */
+	readonly rulesVersion: number;
+	/** The state hash of the farm at `t`. */
+	readonly hash: string;
+	/** Every invariant it breaks, a phrase each; empty when none is broken. */
+	readonly faults: readonly string[];
+}
+
 /** `report` on `POST /api/farm/actions`: counts since the last accepted one (MUST-19.2, #966). */
 export interface BatchReport {
 	readonly predicted: number;

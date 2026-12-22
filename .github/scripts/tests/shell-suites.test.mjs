@@ -84,6 +84,33 @@ describe("shell-suites.sh", () => {
 		expect(run(files).out).not.toContain("::");
 	});
 
+	it("runs suites side by side, each with a TMPDIR of its own and its log whole", () => {
+		// Each suite waits for the other to be up, so run one after another they'd both fail; both
+		// use the same temp file name.
+		const meets = (me, other) =>
+			`echo ${me}1; [[ -e $TMPDIR/x ]] && exit 4; touch "$TMPDIR/x" ${me}.up\n` +
+			`for _ in {1..100}; do [[ -e ${other}.up ]] && break; sleep 0.1; done\n` +
+			`echo ${me}2; [[ -e ${other}.up ]]\n`;
+		const r = run(
+			{ "scripts/a.test.sh": meets("a", "h"), ".claude/hooks/h.test.sh": meets("h", "a") },
+			{ GITHUB_ACTIONS: "true", SHELL_SUITES_JOBS: "2" },
+		);
+		expect(r.out).toContain("::group::scripts/a.test.sh\na1\na2\n::endgroup::");
+		expect(r.out).toContain("::group::.claude/hooks/h.test.sh\nh1\nh2\n::endgroup::");
+		expect(r.out).toContain("2 suites: 2 passed, 0 failed");
+		expect(r.code).toBe(0);
+	});
+
+	it("fails and names a suite that is killed before it leaves a result", () => {
+		const r = run({
+			"scripts/a.test.sh": "kill -9 $PPID\n",
+			".claude/hooks/h.test.sh": passes("h"),
+		});
+		expect(r.code).toBe(1);
+		expect(r.out).toContain("scripts/a.test.sh left no result");
+		expect(r.out).toMatch(/Failed:\n {2}scripts\/a\.test\.sh/);
+	});
+
 	it("fails when a folder holds no suite, so a moved folder can't drop its suites quietly", () => {
 		const r = run({ "scripts/a.test.sh": passes("a"), ".claude/hooks/h.sh": passes("h") });
 		expect(r.code).toBe(1);

@@ -40,6 +40,8 @@ Folders appear at the milestone that needs them; don't create them ahead of time
 - Read `CONSTRAINTS.md` before writing code. Do not weaken it to make a change pass.
 - Before writing TypeScript in `packages/` or `apps/`, read `docs/agents/code-style.md`: the module
   layout and the conventions no config checks (ADR-0005).
+- Before prototyping a UI change or building one from a prototype, read `docs/agents/ui-builds.md`:
+  the admin plays the build on the shared preview (`scripts/preview.sh`) before it merges.
 - Before running commands, read `docs/agents/sandbox.md`. It lists the sandbox pitfalls: `supabase`
   and localhost services have to run outside the sandbox. Most git commands run inside it; the
   exceptions are under "Git inside the sandbox" and "When git does need the host".

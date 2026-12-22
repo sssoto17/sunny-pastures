@@ -5,11 +5,15 @@ import { registry, type Registry } from "@sunny-pastures/sim/versions";
 
 import type { PlayerId, PlayerResult } from "@/server/auth";
 import { createRules, type Rules } from "@/server/rules";
-import type { GameStore } from "@/server/store";
+import type { AuditStore, GameStore } from "@/server/store";
 
 import { createMemoryMetrics, type MemoryMetrics } from "../../store/tests/memoryMetrics";
 import { createMemoryProfiles } from "../../store/tests/memoryProfiles";
-import { createMemoryFarms, createMemoryStore } from "../../store/tests/memoryStore";
+import {
+	createMemoryAuditStore,
+	createMemoryFarms,
+	createMemoryStore,
+} from "../../store/tests/memoryStore";
 import { createFarmRoutes, type Connection, type FarmRouteDeps } from "../farmRoutes";
 import { expectContract500 } from "./helpers";
 
@@ -111,6 +115,7 @@ describe("GET /api/farm (getFarm)", () => {
 				store,
 				metrics,
 				profiles: createMemoryProfiles(),
+				audits: createMemoryAuditStore({ farms, rebuildAt: rules.rebuildAt }),
 			}),
 		});
 
@@ -375,6 +380,7 @@ interface SetUpOptions {
 function setUp(options: SetUpOptions = {}): {
 	routes: ReturnType<typeof createFarmRoutes>;
 	store: GameStore;
+	audits: AuditStore;
 	playerId: PlayerId;
 	logged: unknown[];
 	deferred: (() => Promise<void>)[];
@@ -382,9 +388,10 @@ function setUp(options: SetUpOptions = {}): {
 } {
 	const playerId = crypto.randomUUID() as PlayerId;
 	const player = options.player ?? { ok: true, playerId };
+	const farms = createMemoryFarms();
 	const store = createMemoryStore({
-		newFarm: rules.newFarm,
-		replay: rules.replay,
+		...pickStoreRules(rules),
+		farms,
 		conflicts: options.conflicts ?? [],
 		actionsPerSecond: options.actionsPerSecond ?? 10,
 	});
@@ -394,10 +401,12 @@ function setUp(options: SetUpOptions = {}): {
 	const logged: unknown[] = [];
 	const deferred: (() => Promise<void>)[] = [];
 	const metrics = options.metrics ?? null;
+	const audits = createMemoryAuditStore({ farms, rebuildAt: rules.rebuildAt });
+	vi.spyOn(audits, "stateAt");
 	const profiles = createMemoryProfiles();
 	vi.spyOn(profiles, "writeName");
 	const routes = createFarmRoutes({
-		connect: options.connect ?? (() => ({ readPlayer, isAdmin, store, metrics, profiles })),
+		connect: options.connect ?? (() => ({ readPlayer, isAdmin, store, metrics, profiles, audits })),
 		defer: (task) => {
 			deferred.push(task);
 		},
@@ -407,16 +416,20 @@ function setUp(options: SetUpOptions = {}): {
 			logged.push(error);
 		},
 	});
-	return { routes, store, playerId, logged, deferred, profiles };
+	return { routes, store, audits, playerId, logged, deferred, profiles };
 }
 
 describe("GET /api/audit (getAudit)", () => {
-	const buildAuditRequest = () => new Request("http://app.test/api/audit");
+	const buildAuditRequest = (query = "") => new Request(`http://app.test/api/audit${query}`);
+	/** The farm after `plantWheat` at the routes' clock, 1 s, which is also the latest `t` allowed. */
+	const plantOnce = async ({ routes }: ReturnType<typeof setUp>) =>
+		await routes.postAction(buildPostRequest({ action: plantWheat, expectedSeq: 0 }));
 
 	it("answers 403 to a signed-in player who isn't the admin (MUST-16.5)", async () => {
-		const { routes, store } = setUp();
+		const { routes, store, audits, playerId } = setUp();
 
-		const response = await routes.getAudit(buildAuditRequest());
+		// Their own farm, named as the admin would: the role is asked before the query is read.
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=0`));
 
 		expect(response.status).toBe(403);
 		expect(await response.json()).toEqual({
@@ -425,16 +438,75 @@ describe("GET /api/audit (getAudit)", () => {
 		});
 		expectContractHeaders(response, ["total"]);
 		expectNoStoreCall(store);
+		expect(audits.stateAt).not.toHaveBeenCalled();
 	});
 
-	it("lets the admin through, with no audit to answer yet (#878)", async () => {
-		const { routes } = setUp({ isAdmin: true });
+	it("answers the admin a played farm's hash at t, with no invariant broken (MUST-16.2)", async () => {
+		const played = setUp({ isAdmin: true });
+		await plantOnce(played);
+		const { routes, store, playerId } = played;
+		const { state } = await store.load(playerId);
 
-		const response = await routes.getAudit(buildAuditRequest());
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=1000`));
 
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ audit: null });
-		expectContractHeaders(response, ["total"]);
+		expect(await response.json()).toEqual({
+			audit: {
+				farm: playerId,
+				t: 1_000,
+				seq: 1,
+				rulesVersion: currentRulesVersion,
+				hash: stateHash(state),
+				faults: [],
+			},
+		});
+		expectContractHeaders(response, ["load", "sim", "total"]);
+	});
+
+	it("rebuilds the farm as it was before an action later than t", async () => {
+		const played = setUp({ isAdmin: true });
+		await plantOnce(played);
+		const { routes, playerId } = played;
+
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=999`));
+
+		const before = rules.sim.advance(rules.newFarm(playerId), 999);
+		expect(await response.json()).toMatchObject({ audit: { seq: 0, hash: stateHash(before) } });
+	});
+
+	it("names the invariants a farm breaks", async () => {
+		const { routes, audits, playerId } = setUp({ isAdmin: true });
+		const state = { ...rules.newFarm(playerId), coins: -5 };
+		vi.mocked(audits.stateAt).mockResolvedValue({ state, seq: 3, rulesVersion: 4 });
+
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=5`));
+
+		expect(await response.json()).toMatchObject({ audit: { faults: ["coins or XP below 0"] } });
+	});
+
+	it("refuses a t after server time with 400, and reads nothing (MUST-16.2)", async () => {
+		const { routes, audits, playerId } = setUp({ isAdmin: true });
+
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=1001`));
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({
+			error: "bad_request",
+			message: "The time t is later than the server's time.",
+		});
+		expect(audits.stateAt).not.toHaveBeenCalled();
+	});
+
+	it("answers 503 and logs the reason when the log doesn't replay (ADR-0006, section 5)", async () => {
+		const error = new Error("Replay error: the rules refused the logged action at seq 2.");
+		const { routes, audits, playerId, logged } = setUp({ isAdmin: true });
+		vi.mocked(audits.stateAt).mockRejectedValue(error);
+
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=5`));
+
+		expect(response.status).toBe(503);
+		expect(await response.json()).toMatchObject({ error: "busy" });
+		expect(logged).toEqual([error]);
 	});
 
 	it("writes no latency sample: MUST-19.1 measures the players' routes", async () => {

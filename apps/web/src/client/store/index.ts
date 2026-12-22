@@ -20,11 +20,13 @@ import type { FarmEnvelope } from "@/contract";
 
 import type { Api } from "../api";
 import { clientSim as sim } from "../sim";
+import { findHintStep, type HintStep } from "./hint";
 import { withoutAction, type PendingAction } from "./pending";
 import { isReconciled, predict } from "./predict";
 import { sendPending, type ReportCounts } from "./sync";
 import { deriveView, type FarmStorage, type LevelProgress } from "./view";
 
+export type { HintStep } from "./hint";
 export type { FarmStorage, LevelProgress } from "./view";
 
 // The client farm store (ADR-0010, section 4): an observable store with selectors (Zustand), so a
@@ -372,6 +374,17 @@ export function selectReadyOrders(store: FarmStore): number {
 	return selectOrders(store).filter(
 		(slot) => slot.status === "open" && isOrderReady(slot.order, storage),
 	).length;
+}
+
+/**
+ * The step a new player is shown next (#1439); null before the farm loads and once the first
+ * building is bought. A plain word, so the clock tick redraws nothing while the step stays.
+ */
+export function selectHintStep(store: FarmStore): HintStep | null {
+	const level = selectLevel(store);
+	if (store.predicted === null || level === null) return null;
+
+	return findHintStep(store.predicted, level, selectReadyOrders(store));
 }
 
 /** Why `farm` refuses the undone action, or that the farm had changed if it doesn't (#1052). */

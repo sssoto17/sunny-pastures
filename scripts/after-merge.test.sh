@@ -148,7 +148,9 @@ skip_as_root() { # case -> succeeds (skip it) as root, after printing the skip
 
 main_at() { git -C "$main" rev-parse HEAD; }
 origin_main() { git -C "$work/origin.git" rev-parse main; }
-registered() { git -C "$main" worktree list --porcelain | grep -qxF "worktree $lane"; }
+# Not `git … | grep -q`: grep stops at the first match, and with pipefail git's SIGPIPE would fail it.
+is_registered() { local list; list=$(git -C "$main" worktree list --porcelain); grep -qxF "worktree $1" <<<"$list"; }
+registered() { is_registered "$lane"; }
 has_branch() { git -C "$main" show-ref --verify --quiet "refs/heads/$branch"; }
 expect_untouched() { # main where it was ($1), the worktree and the branch still there
   assert "expected main to stay at ${1:0:7}" test "$(main_at)" == "$1"
@@ -711,7 +713,6 @@ review_archive() { # N -> a git archive copy, git init and git add -A in it, as 
   git -C "$copy" init -q && git -C "$copy" add -A
 }
 copy_of() { printf '%s\n' "$main/.claude/worktrees/review-$1-abc1234"; }
-is_registered() { git -C "$main" worktree list --porcelain | grep -qxF "worktree $1"; }
 
 reset
 merge_pr

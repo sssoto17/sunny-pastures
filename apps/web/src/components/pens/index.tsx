@@ -4,7 +4,7 @@ import { cloneElement, useRef, type ReactElement } from "react";
 
 import { selectPen } from "@/client/store";
 import { useFarm } from "@/client/store/context";
-import { LotFloat, useHoverCard } from "@/components/lotFloat";
+import { LotFloat, useHoverCard, type LotFocusProps } from "@/components/lotFloat";
 import { useOpenState, type OpenState } from "@/components/ui";
 
 import { PenBadge, PenHover } from "./badge";
@@ -37,9 +37,8 @@ export interface PenPopoverProps {
 }
 
 /** The props of the map's `SpriteButton` the pen sets. */
-interface PenButtonProps {
+interface PenButtonProps extends LotFocusProps {
 	readonly onPress?: () => void;
-	readonly onHoverChange?: (isHovering: boolean) => void;
 }
 
 export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPopoverProps) {
@@ -47,7 +46,6 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 	const { isOpen, onOpenChange } = useOpenState(open);
 	const hover = useHoverCard();
 	const lot = useRef<HTMLSpanElement>(null);
-	const isFeeding = useRef(false);
 	if (pen === null) return trigger;
 
 	const handleOpen = () => {
@@ -61,22 +59,17 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 		onOpenChange(false);
 		onGoTo(maker);
 	};
-	// No card opens while the map is dragged (#1206) or a feed is carried (#1263). The map's own
-	// hover still runs: it lights the pen's parts (#1291).
+	const isProducing = pen.animals.some((animal) => animal.status === "producing");
 	const lotButton = trigger as ReactElement<PenButtonProps>;
 	const button = cloneElement(lotButton, {
 		onPress: handleOpen,
-		onHoverChange: (isHovering: boolean) => {
-			lotButton.props.onHoverChange?.(isHovering);
-			const isDragging = (lot.current?.closest("[data-dragging]") ?? null) !== null;
-			if (!isHovering || !(isDragging || isFeeding.current)) hover.change(isHovering);
-		},
+		...hover.followFocus(lotButton.props, isProducing),
 	});
 	return (
 		// The pen's parts and animals: a feed held over them feeds the pen (#1263).
 		<div data-pen={index} className="contents">
 			<span ref={lot} className="relative block">
-				{!hover.isShown && <PenBadge index={index} onPress={handleOpen} />}
+				<PenBadge index={index} hover={hover} onPress={handleOpen} />
 				{button}
 				{hover.isShown && !isOpen && (
 					<LotFloat anchor={lot} at="badge">
@@ -84,6 +77,7 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 							index={index}
 							label={label}
 							isClosing={hover.isClosing}
+							onDiscPress={handleOpen}
 							onPointerEnter={hover.keep}
 							onPointerLeave={hover.leave}
 						/>
@@ -97,7 +91,6 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 					onOpen={handleOpen}
 					// A drag closes the card: it would sit over the animals being fed (admin, 20 Dec).
 					onDragChange={(isDragging) => {
-						isFeeding.current = isDragging;
 						if (isDragging) hover.close();
 					}}
 				/>

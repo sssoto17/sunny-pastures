@@ -419,9 +419,9 @@ The flow:
    **Amended 26 Nov 2026 (admin; #566):** the escalation is the label plus one plain PR comment
    naming the rows, never a review thread. **Amended 10 Dec 2026 (release gate):** the escalated PRs
    no longer wait on the admin, except Not converging: only a code-owned path (now the control
-   paths) and Not converging keep `review:admin`; the other rows go to the release checklist as a
-   `release-review: <rows>` comment, and the admin reviews each release ("Release gate", below,
-   decisions 2 and 6).
+   paths) and Not converging keep `review:admin` (and, since 22 Dec 2026, a UI build from a
+   prototype, #1451); the other rows go to the release checklist as a `release-review: <rows>`
+   comment, and the admin reviews each release ("Release gate", below, decisions 2 and 6).
 
 <!-- prettier-ignore -->
 | Need | Native GitHub feature |
@@ -2511,7 +2511,7 @@ branch, every PR branch and every stack part included, starts no Vercel deployme
   previews, mostly stack parts and their rebases, and 13 were `main`. From then on staging (`main`,
   the playtest URL) missed every merge, with playtests on 15–17 and 21–23 Dec.
 - **A one-off preview** is the admin's `vercel deploy` from the CLI, or local dev. There is no
-  opt-in branch pattern.
+  opt-in branch pattern. (Amended 22 Dec 2026: one shared preview on demand, below.)
 - **The Ignored Build Step stays as it is.** A build it skips is `CANCELED` and still counts toward
   the deployment quota
   ([Project settings, Ignored Build Step](https://vercel.com/docs/project-configuration/project-settings#ignored-build-step),
@@ -2530,6 +2530,16 @@ branch, every PR branch and every stack part included, starts no Vercel deployme
   the playtest URL would stay on `main`'s build. The move has an order: the production branch first,
   then the Production variables. The other way round, the next merge to `main` would put the
   playtest URL on the production database.
+- **One preview on demand (admin, 22 Dec 2026).** `"preview": true` is in the list too, for one
+  fixed branch, `preview`. `scripts/preview.sh <PR>` puts one PR, merged with `main`, on it when a
+  UI build is ready for the admin to play (`docs/agents/ui-builds.md`), so a try costs one
+  deployment, whatever the number of pushes or stack parts. The script only ever fast-forwards that
+  branch. The build runs in Vercel's Preview scope, which holds staging's variables, so it can't
+  reach the production project; until the production branch moves to `release`, staging's database
+  is also the playtest URL's. A PR with a migration `main` lacks is refused, as in "Hosted Supabase
+  migrations". Pattern: a deploy branch as a single slot. _Rejected:_ `vercel deploy` from a lane (a
+  Vercel token in every session), force-pushing the PR's head (denied, and it may predate this
+  entry).
 - **What it costs.** No PR has a Vercel preview, so MUST-17.3 ("each PR gets a Vercel preview")
   isn't met by Git deploys while this holds, and the `preview / …` checks (#43) have nothing to
   measure on a PR ("Preview checks", area 2). PRs no longer get a `Vercel` commit status;

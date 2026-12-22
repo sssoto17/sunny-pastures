@@ -243,17 +243,18 @@ are pinned by commit SHA. `vitest bench` is built into Vitest, so the benchmark 
 ADR-0002 (area 2) owns the mechanism: the reviewer bot approves a PR, which then auto-merges, or
 requests changes, and the label `review:admin` holds a PR for the admin. Since the release gate
 (admin, 10 Dec 2026; ADR-0002, area 2, "Release gate"), the label holds only a PR that touches a
-code-owned path and one that is Not converging, besides the two cases this section keeps: a PR that
-[can't be split](#split-size) and one the bot escalates on its own judgement. The other six rows
-below are the **release checklist**: the bot posts `release-review: <rows>`, adds no label, and
-doesn't hold the PR; the admin reviews them in the release review, on the release PR from `main`
-into `release`. The bot reviews and approves on the code alone, label or not (#566): the label and
-`guard / code-owned` are the hold, never a withheld approval, and only the admin removes the label.
-Removing it on the PR's current head is the admin's sign-off: `guard / code-owned` holds a PR that
-is code-owned or has ever carried the label until the admin's own account removes it on the head,
-and a push or a removal by anyone else puts it back. A push that only rebases the PR, its own diff
-identical, keeps the sign-off (ADR-0002, area 2, "Solo-admin approvals"; #565). This file owns when
-a PR gets the label, which rows the release checklist collects, and when the bot asks for a split.
+code-owned path, one that is Not converging and, since 22 Dec 2026, a UI build from a prototype,
+besides the two cases this section keeps: a PR that [can't be split](#split-size) and one the bot
+escalates on its own judgement. The other six rows below are the **release checklist**: the bot
+posts `release-review: <rows>`, adds no label, and doesn't hold the PR; the admin reviews them in
+the release review, on the release PR from `main` into `release`. The bot reviews and approves on
+the code alone, label or not (#566): the label and `guard / code-owned` are the hold, never a
+withheld approval, and only the admin removes the label. Removing it on the PR's current head is the
+admin's sign-off: `guard / code-owned` holds a PR that is code-owned or has ever carried the label
+until the admin's own account removes it on the head, and a push or a removal by anyone else puts it
+back. A push that only rebases the PR, its own diff identical, keeps the sign-off (ADR-0002, area 2,
+"Solo-admin approvals"; #565). This file owns when a PR gets the label, which rows the release
+checklist collects, and when the bot asks for a split.
 
 ### Escalation criteria
 
@@ -286,6 +287,7 @@ escalates, the size is only a note.
 | PR doesn't match its issue | no: release checklist | The diff does work outside the linked issue's scope. A `Closes #N` PR also escalates when it leaves one of the issue's acceptance criteria undone; a `Part of #N` PR is checked for scope only | the bot | Scope creep and silent gaps are what the admin would catch in the issue, not in the code. The criteria are checked once, on the PR that completes the issue, so a split isn't escalated part by part |
 | No linked issue | no: release checklist | The PR links no issue: neither `Closes #N` nor `Part of #N`. Each part of a split says `Part of #N`, and the last part says `Closes #N` | the bot | The board moves an issue to In review only when its PR says `Closes #N` (`docs/agents/issue-tracker.md`). Without a link, the bot can't check scope and the board loses the PR |
 | Not converging | **yes**: `review:admin` | The bot has requested changes **3** times on the PR and its blocking findings still aren't fixed. It escalates instead of requesting changes a 4th time. A Request changes that only asks for a split doesn't count as a round | the bot | A fix-and-review loop costs a Claude run on every push (ADR-0002, Consequences). Three rounds is enough for a fix that's going to land |
+| UI build from a prototype | **yes**: `review:admin` | The PR builds a UI from a prototype the admin approved: the PR itself, or the top part of its stack, which holds the whole stack. Its body lists what to try on the preview (`docs/agents/ui-builds.md`) | the agent, as it opens the PR; the bot, when the linked issue or the body names a prototype | How a UI feels and moves can't be judged from the diff or from screenshots, so the admin plays it before it merges |
 
 The bot may still escalate on its own judgement beyond these rows (ADR-0002). It names its reason
 the same way.

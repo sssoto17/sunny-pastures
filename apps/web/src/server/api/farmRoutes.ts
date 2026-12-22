@@ -1,15 +1,23 @@
 import type { Auth } from "@/server/auth";
-import { loadFarm, submitAction, type Busy, type GameDeps } from "@/server/game";
+import { auditFarm, loadFarm, submitAction, type Busy, type GameDeps } from "@/server/game";
 import {
 	buildErrorResponse,
 	buildJsonResponse,
 	readActionRequest,
+	readAuditRequest,
 	readFarmRequest,
 	readNameRequest,
 	type Problem,
 	type ResponseMeta,
 } from "@/server/http";
-import type { GameStore, LatencySample, MetricsStore, ProfileStore } from "@/server/store";
+import type { Rules } from "@/server/rules";
+import type {
+	AuditStore,
+	GameStore,
+	LatencySample,
+	MetricsStore,
+	ProfileStore,
+} from "@/server/store";
 import { createTiming, type Timing } from "@/server/timing";
 
 /**
@@ -17,7 +25,8 @@ import { createTiming, type Timing } from "@/server/timing";
  * per-request `timing`, which each request makes for itself (#394), and the parts that need the
  * environment, which `connect` builds inside each request's handling (#470).
  */
-export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store" | "metrics"> {
+export interface FarmRouteDeps extends Omit<GameDeps, "timing" | "store" | "metrics" | "rules"> {
+	readonly rules: GameDeps["rules"] & Pick<Rules, "listFaults">;
 	/** The server's log, for a store error behind a 503 and a bug behind a 500. Never a body. */
 	readonly logError: (error: unknown) => void;
 	/**
@@ -40,6 +49,8 @@ export interface Connection {
 	readonly metrics: MetricsStore | null;
 	/** The players' display names (MUST-09.5; #872). */
 	readonly profiles: ProfileStore;
+	/** The audit's read of a farm's log (MUST-16.2; #878). */
+	readonly audits: AuditStore;
 }
 
 /** The game routes, each from a `Request` to its `Response` (ADR-0007, section 3). */
@@ -54,8 +65,9 @@ export interface FarmRoutes {
 	/** `PUT /api/player`: sets the player's display name; 200 `{ player }` (MUST-09.5; #872). */
 	putPlayer(request: Request): Promise<Response>;
 	/**
-	 * `GET /api/audit`: 403 for every caller but the admin (MUST-16.5; #877), one without a valid
-	 * session included. The admin gets 200 `{ audit: null }`, no audit run, until #878 builds it.
+	 * `GET /api/audit?farm=<id>&t=<ms>`: 403 for every caller but the admin (MUST-16.5; #877), one
+	 * without a valid session included, before the query is read. The admin gets 200 `{ audit }`,
+	 * the farm rebuilt at `t` and checked (MUST-16.2), or 400 for a `t` after server time (#878).
 	 */
 	getAudit(request: Request): Promise<Response>;
 }
@@ -65,6 +77,7 @@ export interface FarmRoutes {
  * any failure is 401 and says nothing about the request; then `http/`'s checks (415 → 413 → 400);
  * then `game/`. No store call happens before the checks pass. The farm is the verified `PlayerId`
  * only: a query on either route is 400, and the body's exact keys leave no room for a `farmId` (T5).
+ * The audit is the one route that names a farm, and only the admin's (#878).
  * Every response, errors included, is built by `http/`, so it carries `Rules-Version`,
  * `Cache-Control: no-store` and `Server-Timing`, rendered after `total` is recorded (MUST-19.1).
  */
@@ -129,9 +142,18 @@ export function createFarmRoutes(deps: FarmRouteDeps): FarmRoutes {
 
 		// No latency sample: MUST-19.1 measures the players' routes, not the admin's.
 		getAudit: async (request) =>
-			await respond(deps, null, async ({ isAdmin }) =>
-				(await isAdmin(request)) ? { ok: true, body: { audit: null } } : forbidden,
-			),
+			await respond(deps, null, async ({ isAdmin, audits }, { timing }) => {
+				if (!(await isAdmin(request))) return forbidden;
+
+				const checked = readAuditRequest(request, deps.serverTime());
+				if (!checked.ok) return { ok: false, problem: checked.problem };
+
+				const { farm, t } = checked.value;
+				const result = await auditFarm({ audits, rules: deps.rules, timing }, farm, t);
+				return result.kind === "busy"
+					? answerBusy(deps, result)
+					: { ok: true, body: { audit: result.audit } };
+			}),
 	};
 }
 

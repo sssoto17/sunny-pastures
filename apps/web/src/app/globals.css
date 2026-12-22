@@ -268,11 +268,15 @@
 }
 
 /* The hover card grows out of its disc and shrinks back into it, the prototype's `grow` and
-   `shrink` (#1173): a box rounded 26 px round the disc's middle (8 px in plus half its 48 px) to the
-   card's own edges. HoverCard sets the timings, 260 ms open and 160 ms shut. */
+   `shrink` (#1173): a round box 2 px wider than the disc, which stands 9 px in and is as large as
+   the map's zoom draws it (`--card-disc`, #1369), to the card's own edges. HoverCard sets
+   the timings, 260 ms open and 160 ms shut. */
 @keyframes card-grow {
 	from {
-		clip-path: inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px);
+		clip-path: inset(
+			7px calc(100% - var(--card-disc) - 11px) calc(100% - var(--card-disc) - 11px) 7px round
+				calc(var(--card-disc) / 2 + 2px)
+		);
 	}
 	to {
 		clip-path: inset(0 round 24px);
@@ -284,7 +288,10 @@
 		clip-path: inset(0 round 24px);
 	}
 	to {
-		clip-path: inset(6px calc(100% - 58px) calc(100% - 58px) 6px round 26px);
+		clip-path: inset(
+			7px calc(100% - var(--card-disc) - 11px) calc(100% - var(--card-disc) - 11px) 7px round
+				calc(var(--card-disc) / 2 + 2px)
+		);
 	}
 }
 

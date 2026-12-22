@@ -168,6 +168,9 @@ assert() { # message command... -> ok if the command succeeds
 contains() { [[ $1 == *"$2"* ]]; }
 # The gh calls joined into one line each: "api -X PATCH users/... --input - --silent".
 call_lines() { awk '$0 == "--" { print line; line = ""; next } { line = line (line == "" ? "" : " ") $0 }' <<<"$calls"; }
+# grep -q stops reading at the first match, so it reads a variable, not a pipe: with pipefail, the
+# writer's SIGPIPE would fail the check.
+has_call() { local lines; lines=$(call_lines); grep -qF -- "$1" <<<"$lines"; }
 count() { call_lines | grep -c -- "$1"; }
 expect_code() { assert "expected exit $1" test "$code" -eq "$1"; }
 expect_err() { assert "expected stderr to contain: $1" contains "$err" "$1"; }
@@ -175,13 +178,14 @@ expect_out() { assert "expected stdout to contain: $1" contains "$out" "$1"; }
 expect_no_gh() { assert "expected no gh calls at all" test -z "$calls"; }
 # A write is any call with -X POST, PATCH or DELETE.
 expect_no_writes() {
-  if call_lines | grep -qE -- '-X (POST|PATCH|DELETE)'; then bad "expected no writes"; else ok; fi
+  local lines; lines=$(call_lines)
+  if grep -qE -- '-X (POST|PATCH|DELETE)' <<<"$lines"; then bad "expected no writes"; else ok; fi
 }
 expect_call() { # substring of one joined call line
-  if call_lines | grep -qF -- "$1"; then ok; else bad "expected a gh call containing: $1"; fi
+  if has_call "$1"; then ok; else bad "expected a gh call containing: $1"; fi
 }
 expect_no_call() {
-  if call_lines | grep -qF -- "$1"; then bad "expected no gh call containing: $1"; else ok; fi
+  if has_call "$1"; then bad "expected no gh call containing: $1"; else ok; fi
 }
 expect_item() { # Field=option-id ... -> the item now holds exactly these values for those fields
   local pair got

@@ -191,14 +191,23 @@ tests assume on every 500).
 | --- | --- |
 | `GET /api/farm` | Reads the caller's own farm. Never writes (MUST-11.5). |
 | `POST /api/farm/actions` | Runs one action on the caller's own farm (ADR-0001's loop). |
-| `GET /api/audit` | The admin's only (MUST-16.5; #877): 403 for every other caller (section 4, "The admin role"). Until #878 builds the audit, the admin gets 200 `{ audit: null }`. |
+| `GET /api/audit` | The admin's only (MUST-16.5; #877): 403 for every other caller (section 4, "The admin role"). `?farm=<id>&t=<ms>` rebuilds that farm at server time `t` from its log, checks MUST-14's bounds on it and answers 200 `{ audit: { farm, t, seq, rulesVersion, hash, faults } }` ("The audit", below). Never writes. |
 | `PUT /api/player` | Sets the caller's own display name, `{ name }` → 200 `{ player: { name } }` (MUST-09.5; #872). The 415 → 413 → 400 checks, then exactly `{ name }`: 1 to 24 characters once trimmed, no control or bidi override character, else 400. No `Idempotency-Key`: setting a name twice is the same as once. |
 
-No farm id travels in the path, the query or the body: the farm is the verified token's `sub`. A
-player has one farm, and the farm's id is the player's id. Another player's farm can't be named, so
-T5 holds by construction, and a request that tries (`?farm=`, a body `farmId`) is refused with 400
-and reads or changes nothing. The spec's T5 row is updated to say so. M6's visit adds its own
-read-only `GET /api/farms/:id` with a friend check.
+On the players' routes, no farm id travels in the path, the query or the body: the farm is the
+verified token's `sub`. A player has one farm, and the farm's id is the player's id. Another
+player's farm can't be named, so T5 holds by construction, and a request that tries (`?farm=`, a
+body `farmId`) is refused with 400 and reads or changes nothing. The spec's T5 row is updated to say
+so. M6's visit adds its own read-only `GET /api/farms/:id` with a friend check.
+
+**The audit** (MUST-16.2; #878, admin, 22 Dec 2026). It is the one route that names a farm, so the
+role is checked before the query is read. The query holds exactly `farm`, a UUID, and `t`, whole ms,
+once each; anything else is 400, and so is a `t` after server time (ADR-0001). `faults` lists each
+invariant the farm breaks, and is empty for an honest one. The answer holds the farm's hash, never
+the farm: no more of a player's data than the check needs. An id no player has reads as a new farm
+at `seq` 0. A log that doesn't replay answers 503, with the reason in the server's log only, until
+#879 flags it. Rejected: the whole farm in the answer, and a POST with a body, which would keep the
+farm's id out of request logs but make a read a POST.
 
 There is no create-farm route: a farm with no accepted action loads as `newFarm` at `seq` 0, and its
 first action writes its first row.
@@ -702,10 +711,10 @@ still offering refused ones. At every snapshot seq, after the 8-hour gap and at 
 must strictly deep-equal the in-memory farm (types included), and the final state hash must equal
 `determinismScript.hash`. It reads both files and never writes them. If `ci / determinism` is green
 and this test is red, the store is at fault, which keeps ADR-0001's "where does the failure lie"
-property. The `stateAt` checks at random times move to M6 with the audit route. The gate is the one
-store test that runs `rules` and the sim's code, so its file is a Fallow zone of its own
-(`storeGate`: the store tests' rule plus `rules` and `sim`), and the store's other tests keep the
-sim type-only (#383).
+property. (Amended 22 Dec 2026, #878: at the end it also rebuilds the farm with the audit store's
+`stateAt` at 10 random times and in the middle of the gap.) The gate is the one store test that runs
+`rules` and the sim's code, so its file is a Fallow zone of its own (`storeGate`: the store tests'
+rule plus `rules` and `sim`), and the store's other tests keep the sim type-only (#383).
 
 ### Action-handler tests: an in-memory store held to a contract
 

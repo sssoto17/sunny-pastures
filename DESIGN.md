@@ -692,20 +692,26 @@ A working building's badge on the map (#1144): a 48 px linen disc with what is b
 GoodPicture at `xs`), ringed 4 px by the job's progress in hedge green over a pale linen track, on
 the float shadow. It stands over the building's top right while a job runs, and the building
 breathes meanwhile (SpriteButton's `breathe`: a slow swell from its base on the ambient beat,
-resting under reduced motion). Decoration: the building's name and its hover say it in words.
+resting under reduced motion). On a desktop, a pointer on the badge opens the HoverCard, and one
+elsewhere on the building or pen opens nothing; a press on it opens the panel (#1369). Decoration:
+the building's name and its hover say it in words.
 
 ### HoverCard
 
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
 RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It grows out of its disc as the prototype's does (#1173): a box rounded 26 px round the disc
-grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from
-30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160
-ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for
-every player (a jump is harder to follow, #1055). A building's desktop hover stands it with its disc
-on the badge, its queue under the name: each slot's disc and its word, so the card is as tall as the
-head, the discs and their words (#1203).
+name. It covers the badge it opens from, its disc drawn at the map's zoom as the badge is, so the
+good's picture keeps one size and place from the badge into the card and back; the words keep their
+own size (#1369). It grows out of its disc as the prototype's does (#1173): a round box 2 px clear
+of the disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents
+fade in from 30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into
+the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again.
+Both run for every player (a jump is harder to follow, #1055). Keyboard focus moving onto a building
+or pen with a badge opens it too; it follows its badge as the keys move the map, and Escape closes
+it (#1369). A building's desktop hover stands it with its disc on the badge, its queue under the
+name: each slot's disc and its word, so the card is as tall as the head, the discs and their words
+(#1203).
 
 ### SlotDisc
 
@@ -849,14 +855,14 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   450 ms until every animal has eaten or the sim refuses. Running out mid-drag says the sim's reason
   once, rising at the pointer. Short of feed, the bubble and the thoughts show only the feed, faded,
   and a tap on either opens the pen's panel; nothing on the map shows the feed mill (#1371). The
-  pen's badge is its product on the way in a RingBadge, and a desktop hover grows the head of a
-  HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its parts, its
-  badge or a fed animal opens its panel beside it, as a facility's: its animal in small and its
-  product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades; short of
-  feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the mill's panel
-  as its Chain stop does, while the map glides the mill and its panel into view (400 ms,
-  `ease-in-out`, none under reduced motion). On a phone the pen's own panel glides the pen to the
-  top middle, over the sheet.
+  pen's badge is its product on the way in a RingBadge, and a desktop hover on the badge grows the
+  head of a HoverCard out of it, with no queue: the animals are the queue. A press on the pen, its
+  parts, its badge or a fed animal opens its panel beside it, as a facility's: its animal in small
+  and its product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades;
+  short of feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the
+  mill's panel as its Chain stop does, while the map glides the mill and its panel into view (400
+  ms, `ease-in-out`, none under reduced motion). On a phone the pen's own panel glides the pen to
+  the top middle, over the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
