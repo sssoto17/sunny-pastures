@@ -761,7 +761,7 @@ which secret", below).
     counts as having a part above: in doubt, auto-merge stays off. The `RESULT` line also names the
     stack (`stack=<n>`, `none` outside one). A PR on `main` in no stack, or the last open part of
     one whose parts above were closed, behaves as before (`on`, or `refused` while
-    `allow_auto_merge` is off). The admin merges a stack in one action ("Stacks", below).
+    `allow_auto_merge` is off). `stack-merge.yml` merges a stack whole ("Stacks", below).
     _Alternatives:_ reading `ci / stack`'s `top` answer (rejected: it exists only after CI has run,
     the review's `post` job may finish first, and a failed lookup there writes no answer, so the
     suite runs and a reader would have to guess, the unsafe direction for auto-merge); leaving part
@@ -1183,10 +1183,11 @@ review.
   stack's own part branches with `--force-with-lease`, never `main`. The first design merged upward
   instead, and the throwaway stack showed why it can't: GitHub's "Rebase stack" failed twice on
   #313, and replaying #313 here showed the merge commit `update` had made coming out empty after
-  #312's squash, which stops a replay. It never merges and never unstacks; merging stays with the
-  admin, and `.claude/settings.json` asks before every REST, MCP and `gh stack` merge path.
-  _Alternatives:_ `gh stack` (GraphQL, so it fails in the cloud); a skill that calls the REST
-  endpoints itself (the same calls with no tests); the GitHub MCP server (it has no stack tools).
+  #312's squash, which stops a replay. It never merges and never unstacks; merging is
+  `stack-merge.yml`'s ("Merging a stack", below) or the admin's, and `.claude/settings.json` asks
+  before every REST, MCP and `gh stack` merge path. _Alternatives:_ `gh stack` (GraphQL, so it fails
+  in the cloud); a skill that calls the REST endpoints itself (the same calls with no tests); the
+  GitHub MCP server (it has no stack tools).
 - **Labels per part (22 Dec 2026).** `stack.sh open --label <branch>=<name>` labels one part, and
   `--label <name>` still labels every part. Before, `--label review:admin` could only go on every
   part, so parts that met no held row waited for the admin too. _Alternatives:_ `--label` applying
@@ -1218,6 +1219,42 @@ review.
   branch"): `scripts/stack.sh refresh` does. Whether approvals survive that restack, or
   `stack.sh refresh`, is a criterion on #68, checked on the first stack after `main` goes to 1
   approval.
+- **Merging a stack (#1381; admin, 22 Dec 2026).** `stack-merge.yml` merges a stack into `main` once
+  every open part is out of draft, approved by the reviewer or the admin on its current head, green
+  and without `review:admin`. Until then an approved, green stack waited for the admin to press
+  "Merge stack", because the reviewer leaves auto-merge off on every part (#404, #695).
+  - **When.** Each end of a workflow that reports a required check, the review or the sign-off wakes
+    it, and an hourly run covers a dropped event. A wake carries no decision: every run reads every
+    open stack afresh. _Pattern:_ a level-triggered reconciler, as `merge-closes.yml` and the sweep.
+  - **How.** `PUT pulls/<n>/merge-async` on the top open part, pinned to the head the run judged,
+    squash. GitHub merges that part and every open part below it, all or none, and applies `main`'s
+    rulesets as it does
+    ([REST reference](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request-asynchronously)).
+    `bypass_rules` is never sent. It doesn't need the stack rebased first: `main` doesn't require
+    up-to-date branches, and `ci` on `push` to `main` still tests what landed. A stack in conflict
+    with `main` waits for `scripts/stack.sh refresh`.
+  - **Stricter than the rulesets in one place.** A skipped required check passes a ruleset, so the
+    script asks for a real success of each one, and for no failed or cancelled run beside it. Only
+    `ci / typecheck`, `ci / lint` and `ci / test` may be skipped on a lower part, and then the top
+    part's head must contain that part's head. Anything it can't read keeps the stack waiting.
+  - **Tokens.** Three jobs: `decide` reads with a read-only `GITHUB_TOKEN`; `merge` runs only when a
+    stack is ready, in environment `review`, with the reviewer App's token, so no App gains a
+    permission; `close` runs only after a merge, in environment `factory`, with a token that writes
+    issues. The rule that agents never merge a PR stands: this is a fixed script from `main`, and no
+    model runs in it.
+  - **Closing issues.** The reviewer App can't write issues (#746), and `merge-closes.yml` skips a
+    part whose base isn't `main`. So `close` closes what the merged parts' closing keywords name, if
+    GitHub left it open. It reads the body, which #746 rejected for single PRs, because GitHub
+    records no closing reference on a PR based on another branch; `guard / pr-body` has already
+    checked that body's keywords, with the same parser.
+  - **Off switch.** The repo variable `STACK_MERGE` set to `false`. A run by hand
+    (`workflow_dispatch`) only logs its decisions unless `merge` is ticked.
+  - _Alternatives:_ the reviewer turning on auto-merge for the whole stack (rejected: it decides
+    only when it posts a review, so a sign-off or a check that comes later is missed, and a skipped
+    check would count as passed); a job in `merge-closes.yml` or `review.yml` (rejected: each has
+    its own trigger and token, and neither sees every event a stack waits for); a merge queue (not
+    available on this repo, below); the admin pressing "Merge stack" (still works; it is the wait
+    this removes).
 - **The reviewer covers every part (#404; admin, 21 Nov 2026).** `review.yml` has no `branches:`
   filter any more. GitHub matches that filter against the PR's base (events-that-trigger-workflows,
   "Running your `pull_request_target` workflow based on the head or base branch"), so

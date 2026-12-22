@@ -114,6 +114,17 @@ export const findForeignClosings = (body, repo, own) => {
 		.map(finding);
 };
 
+/**
+ * The issues of this repository that `body` closes on merge, each once, in order. For a stack part,
+ * for which GitHub records no closing references: stack-merge.mjs closes them (#1381).
+ * @param {string} body
+ * @param {string | null} repo
+ * @returns {number[]}
+ */
+export const closingIssues = (body, repo) => [
+	...new Set(closings(body, issueRef(repo)).map((f) => f.issue)),
+];
+
 // Every closing keyword followed by an issue `ref`, in order: its line, issue, offset and the
 // matched text with its whitespace collapsed (the only body text the guard ever prints).
 function closings(body, ref) {

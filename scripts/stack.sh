@@ -6,8 +6,9 @@
 # part below with the App's token; whatever the run didn't link, this links with the lane's token
 # (#336). With --as-admin (#385) open-pr.sh opens each part as the admin, no run links it, and this
 # links every part with the lane's token. It never merges, never takes a part out of
-# a stack and never moves a base by hand: merging stays with the admin. It force-pushes only a
-# stack's own part branches, each with a lease (update, refresh), never main or the stack's base.
+# a stack and never moves a base by hand: stack-merge.yml merges a stack that is ready (#1381), or
+# the admin does. It force-pushes only a stack's own part branches, each with a lease (update,
+# refresh), never main or the stack's base.
 # One CI run per head (#358, #809; ADR-0002, area 2, "Stacks"): open opens every part as a draft,
 # links the stack, waits until each part's `opened` runs of the draft-gated workflows have finished
 # (their gate read draft=true and skipped), then marks the parts ready; update and refresh turn
