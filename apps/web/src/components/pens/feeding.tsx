@@ -29,7 +29,7 @@ interface Notice {
 export interface Feeding {
 	/** Each slot's spot on the map. */
 	readonly spots: readonly number[];
-	/** How many feeds have landed on each slot, so its squash plays again. */
+	/** How many feeds have landed on each spot, so the animal there squashes again. */
 	readonly landed: Readonly<Record<number, number>>;
 	/**
 	 * One `feed` on `farm`, dry-run first (MUST-12): the farm it leaves, or null once the sim
@@ -117,7 +117,9 @@ export function useFeeding(
 	};
 	const land = (flight: FeedFlight) => {
 		setFlights((all) => all.filter((each) => each !== flight));
-		setLanded((all) => ({ ...all, [flight.slot]: (all[flight.slot] ?? 0) + 1 }));
+		// Its animal stands where the swap put it: a fed one never swaps again before it has eaten.
+		const spot = placed.current[flight.slot] ?? flight.slot;
+		setLanded((all) => ({ ...all, [spot]: (all[spot] ?? 0) + 1 }));
 	};
 
 	const overlay = (

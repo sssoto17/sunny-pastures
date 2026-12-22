@@ -198,6 +198,48 @@ describe("feeding the pen's animals on the map (#1263)", () => {
 	});
 });
 
+describe("the herd's walk (#1321)", () => {
+	const readWalks = () =>
+		[...document.querySelectorAll<HTMLElement>("[data-spot]")].map((box) => ({
+			box,
+			animation: box.style.animation,
+		}));
+
+	it("feeds the animal pressed where it walks: no walk starts again and the focus stays on it", async () => {
+		const user = await renderFarm({ barn: { chickenFeed: 4 } });
+		const before = readWalks();
+		expect(before).toHaveLength(3);
+		const third = screen.getByRole("button", { name: /^Chicken 3: hungry/ });
+		const moved = vi.spyOn(Node.prototype, "insertBefore");
+
+		await user.click(third);
+		land();
+
+		// The same nodes in the same order: a node put in again would start its walk from the top.
+		expect(readWalks()).toEqual(before);
+		expect(moved.mock.calls.filter(([node]) => before.some(({ box }) => box === node))).toEqual([]);
+		moved.mockRestore();
+		expect(document.activeElement).toBe(third);
+		expect(third.getAttribute("aria-label")).toMatch(/^Chicken 1: laying/);
+		// The flight's own timer is real: its feed lands on the animal pressed.
+		await vi.waitFor(
+			() => {
+				expect(third.innerHTML).toContain("animal-squash");
+			},
+			{ timeout: 2000 },
+		);
+	});
+
+	it("walks every animal, and keeps each a 44 px target as it moves", async () => {
+		await renderFarm({ barn: { chickenFeed: 4 } });
+
+		for (const { box, animation } of readWalks()) {
+			expect(animation).toMatch(/\d+ms linear infinite walk-\S+-move/);
+			expect(box.querySelector("button")?.className).toContain("44px/var(--map-zoom,1)");
+		}
+	});
+});
+
 describe("dragging feed across the pen's animals (#1263)", () => {
 	it("feeds each hungry animal a drag from the bubble passes, and leaves the rest of the feed", async () => {
 		await renderFarm({ barn: { chickenFeed: 4 } });
@@ -370,18 +412,20 @@ describe("the herd and the clock (#1263)", () => {
 	});
 });
 
-const spot = { kind: "chicken", size: 32, isFlipped: false, offset: 0 };
+/** An animal that rests a second at `x`, `y`, walks 20 px left and back, on a 32 px box. */
+function walkFrom(x: number, y: number, kind = "chicken") {
+	const legs = [
+		{ at: 0, x, y, pose: "idle", isFlipped: false },
+		{ at: 1000, x, y, pose: "walk", isFlipped: true },
+		{ at: 2000, x: x - 20, y, pose: "walk", isFlipped: false },
+	] as const;
+	return { kind, size: 32, offset: 0, route: { duration: 3000, legs } };
+}
 
 /** A stage of two chicken spots, the front one second, and a rooster and a chick as extras. */
 const twoSpots = {
-	animals: [
-		{ ...spot, x: 0, y: 40 },
-		{ ...spot, x: 40, y: 60, isFlipped: true, offset: 0.2 },
-	],
-	extras: [
-		{ ...spot, kind: "rooster", x: 20, y: 50, offset: 0.4 },
-		{ ...spot, kind: "chick", x: 60, y: 30, offset: 0.1 },
-	],
+	animals: [walkFrom(0, 40), walkFrom(40, 60)],
+	extras: [walkFrom(20, 50, "rooster"), walkFrom(60, 30, "chick")],
 	trough: { x: 0, y: 0 },
 };
 

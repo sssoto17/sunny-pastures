@@ -1,11 +1,4 @@
-import {
-	useMemo,
-	useRef,
-	useState,
-	type PointerEvent,
-	type ReactNode,
-	type RefObject,
-} from "react";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
 
 import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
@@ -17,7 +10,9 @@ import {
 	MapAnimal,
 	SheetSprite,
 	ThoughtBubble,
+	Walker,
 	type ScreenPoint,
+	type Walk,
 } from "@/components/ui";
 import { phraseFeedCue } from "@/components/words";
 
@@ -39,14 +34,15 @@ interface StagePoint {
 	readonly y: number;
 }
 
-/** An animal's spot: its bottom centre, its drawn width and height in px, and how it moves. */
-interface HerdSpot extends StagePoint {
+/** An animal's spot: its drawn width and height in px, and how it moves. */
+interface HerdSpot {
 	/** Its sheets' kind: `findAnimalSheets`' key. */
 	readonly kind: string;
 	readonly size: number;
-	readonly isFlipped: boolean;
 	/** How far into its sheets' loop it starts, as a share of it. */
 	readonly offset: number;
+	/** Its loop of rests and walks in the pen, from its spot and back (#1321). */
+	readonly route: Walk;
 }
 
 /** Where the map stands the pen's animals and its feed bubble (the map's `PenStage`, #1263). */
@@ -101,6 +97,11 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 	);
 	if (pen === null) return null;
 
+	// By spot, not slot: a feed's swap changes who walks a route, and moves no node, which would
+	// start its walk again and drop its focus (#1321).
+	const walking = animals
+		.map((look) => ({ look, spot: feeding.spots[look.slot] ?? look.slot }))
+		.sort((a, b) => a.spot - b.spot);
 	// A drag that ends on the animal or bubble it started from is no press: it opens nothing.
 	const openPanel = () => {
 		if (!feeding.isDragEnd()) onOpen();
@@ -123,15 +124,15 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 		<div ref={box} className="pointer-events-none absolute inset-0">
 			{/* Its own stack, so the animals sort by their feet under the bubble and the lot's token. */}
 			<div className="absolute inset-0 isolate">
-				{animals.map((look) => (
+				{walking.map(({ look, spot }) => (
 					<HerdAnimal
-						key={look.slot}
+						key={spot}
 						index={index}
 						look={look}
-						spot={feeding.spots[look.slot] ?? look.slot}
+						spot={spot}
 						stage={stage}
 						cue={cue}
-						landed={feeding.landed[look.slot] ?? 0}
+						landed={feeding.landed[spot] ?? 0}
 						onOpen={openPanel}
 						onFeed={(element) => {
 							feedOne(element, look.slot);
@@ -141,9 +142,9 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 				))}
 				{stage.extras.map((spot, i) => (
 					// By its place in the list, so a bought animal remounts none of them.
-					<Placed key={`extra/${String(i)}`} {...findPlacement(spot)} isInert>
+					<Walker key={`extra/${String(i)}`} walk={spot.route} size={spot.size} isInert>
 						<AnimalPicture spot={spot} />
-					</Placed>
+					</Walker>
 				))}
 			</div>
 			<FeedBubble
@@ -180,11 +181,14 @@ function FeedBubble({ index, cue, trough, isCarrying, ...on }: FeedBubbleProps) 
 
 	const rule = currentContent.pens[index];
 	return (
-		<Placed
-			at={trough}
-			className="-translate-x-1/2 -translate-y-full"
-			isFeedBubble
-			{...(cue.state === "feed" ? { onDragStart: on.onDragStart } : {})}
+		// It takes presses: the lot's own box takes none, so its sprite never covers the lots behind
+		// it (#1207). A press while there is feed may become a drag: the map doesn't pan under it.
+		<div
+			data-feed-bubble
+			data-keeps-press={cue.state === "feed" ? "" : undefined}
+			onPointerDownCapture={cue.state === "feed" ? on.onDragStart : undefined}
+			className="absolute -translate-x-1/2 -translate-y-full"
+			style={{ pointerEvents: "auto", left: trough.x, top: trough.y }}
 		>
 			<ThoughtBubble
 				size="md"
@@ -201,7 +205,7 @@ function FeedBubble({ index, cue, trough, isCarrying, ...on }: FeedBubbleProps) 
 							press: { label: phraseFeedCue(rule?.id ?? "", null), onPress: on.onOpen },
 						})}
 			/>
-		</Placed>
+		</div>
 	);
 }
 
@@ -239,12 +243,15 @@ function HerdAnimal(props: HerdAnimalProps) {
 		onDragStart(event, { slot: look.slot, spot: String(spot), at });
 	};
 	return (
-		<Placed
-			{...findPlacement(place)}
-			slot={look.slot}
-			spot={spot}
-			box={box}
-			{...(canFeed ? { onDragStart: drag } : {})}
+		<Walker
+			ref={box}
+			walk={place.route}
+			size={place.size}
+			data-slot={look.slot}
+			data-spot={spot}
+			// A press here may become a drag that feeds: the map doesn't pan under it.
+			data-keeps-press={canFeed ? "" : undefined}
+			onPointerDownCapture={canFeed ? drag : undefined}
 		>
 			<MapAnimal
 				label={label}
@@ -256,7 +263,7 @@ function HerdAnimal(props: HerdAnimalProps) {
 				motionKey={landed}
 				onPress={canFeed ? feed : onOpen}
 			/>
-		</Placed>
+		</Walker>
 	);
 }
 
@@ -277,59 +284,6 @@ function Thought({ index, slot, isShort }: ThoughtProps) {
 			offset={slot}
 		/>
 	);
-}
-
-interface PlacedProps {
-	readonly at: StagePoint;
-	readonly size?: number;
-	/** Its stacking order among the herd: its feet's y. */
-	readonly depth?: number;
-	/** Decoration: a press falls through it to the pen. */
-	readonly isInert?: boolean;
-	readonly slot?: number;
-	readonly spot?: number;
-	readonly isFeedBubble?: boolean;
-	/** A press here may become a drag that feeds: the map doesn't pan under it. */
-	readonly onDragStart?: (event: PointerEvent<HTMLElement>) => void;
-	readonly className?: string;
-	readonly box?: RefObject<HTMLDivElement | null>;
-	readonly children: ReactNode;
-}
-
-/**
- * A box at a point of the pen's stage, which takes presses: the lot's own box takes none, so its
- * sprite never covers the lots behind it (#1207).
- */
-function Placed(props: PlacedProps) {
-	const { at, size, depth, slot, spot, isFeedBubble, isInert, className, box, children } = props;
-	const { onDragStart } = props;
-	return (
-		<div
-			ref={box}
-			data-slot={slot}
-			data-spot={spot}
-			data-keeps-press={onDragStart === undefined ? undefined : ""}
-			onPointerDownCapture={onDragStart}
-			data-feed-bubble={isFeedBubble}
-			className={`absolute ${className ?? ""}`}
-			style={{
-				pointerEvents: isInert === true ? "none" : "auto",
-				left: at.x,
-				top: at.y,
-				width: size,
-				height: size,
-				zIndex: depth,
-			}}
-		>
-			{children}
-		</div>
-	);
-}
-
-/** A spot's box: its feet on its point, and its feet's y as its depth among the herd. */
-function findPlacement(spot: HerdSpot): Pick<PlacedProps, "at" | "size" | "depth"> {
-	const { x, y, size } = spot;
-	return { at: { x: x - size / 2, y: y - size }, size, depth: Math.round(y) };
 }
 
 interface AnimalPictureProps {
