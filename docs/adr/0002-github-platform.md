@@ -2523,13 +2523,13 @@ branch, every PR branch and every stack part included, starts no Vercel deployme
   "staging (`main`, Vercel's Production, the playtest URL)"). When it moves to `release` (area 2,
   "Release gate", decision 1), the same change adds `"release": true` to this file, or the release
   doesn't deploy. _Inference:_ Vercel reads `vercel.json` from the commit it builds, so the entry
-  has to be on `main` before the release PR merges.
-  **Amended 22 Dec 2026 (#1354):** `"release": true` is in the file now, ahead of the move. It
-  changes no deployment by itself: Vercel's production branch is a dashboard setting, still `main`,
-  and `release` gets a push only when a release PR merges. If one merged before the move, `release`
-  would build as a preview and the playtest URL would stay on `main`'s build. The move has an order:
-  the production branch first, then the Production variables. The other way round, the next merge to
-  `main` would put the playtest URL on the production database.
+  has to be on `main` before the release PR merges. **Amended 22 Dec 2026 (#1354):**
+  `"release": true` is in the file now, ahead of the move. It changes no deployment by itself:
+  Vercel's production branch is a dashboard setting, still `main`, and `release` gets a push only
+  when a release PR merges. If one merged before the move, `release` would build as a preview and
+  the playtest URL would stay on `main`'s build. The move has an order: the production branch first,
+  then the Production variables. The other way round, the next merge to `main` would put the
+  playtest URL on the production database.
 - **What it costs.** No PR has a Vercel preview, so MUST-17.3 ("each PR gets a Vercel preview")
   isn't met by Git deploys while this holds, and the `preview / …` checks (#43) have nothing to
   measure on a PR ("Preview checks", area 2). PRs no longer get a `Vercel` commit status;
