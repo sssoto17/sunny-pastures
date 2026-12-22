@@ -5,14 +5,7 @@
 import fc from "fast-check";
 import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
 
-import {
-	capacityOf,
-	createSim,
-	currentContent,
-	isOn,
-	sliceContent,
-	stateHash,
-} from "../../index.js";
+import { capacityOf, createSim, currentContent, sliceContent, stateHash } from "../../index.js";
 import type {
 	Action,
 	Content,
@@ -227,6 +220,10 @@ function expectAutomated(sim: Sim, from: FarmState, to: FarmState, terms: Terms)
 	expectSteps(farm, to, terms);
 }
 
+/** Whether an add-on is bought and not switched off, apart from the rules' own `isOn` (#1144). */
+const isRunning = ({ addOns, enabled }: OwnedFacility, addOn: "loop" | "collector"): boolean =>
+	addOns[addOn] && enabled?.[addOn] !== false;
+
 const listJobEnds = (farm: FarmState): number[] =>
 	farm.facilities.flatMap((owned) =>
 		(owned?.jobs ?? []).flatMap((job) => (job.status === "running" ? [job.readyAt] : [])),
@@ -266,8 +263,8 @@ function expectSteps(from: FarmState, to: FarmState, terms: Terms): void {
 		const moved = had.jobs.length - kept;
 		const restarts = owned.jobs.length - kept;
 		expect(moved).toBeGreaterThanOrEqual(0);
-		if (moved > 0) expect(isOn(had, "collector")).toBe(true);
-		if (restarts > 0) expect(isOn(had, "loop")).toBe(true);
+		if (moved > 0) expect(isRunning(had, "collector")).toBe(true);
+		if (restarts > 0) expect(isRunning(had, "loop")).toBe(true);
 		const looped = had.loopRecipe ?? had.lastRecipe ?? "";
 		const recipe = terms.recipes.get(looped);
 		for (const job of had.jobs.slice(0, moved)) {
@@ -324,7 +321,7 @@ function writeAddOnAction(farm: FarmState, action: Action, terms: Terms): FarmSt
 	}
 	const isPick =
 		action.type === "setLoop" ||
-		(action.type === "startJob" && terms.isSwitched && isOn(owned, "loop"));
+		(action.type === "startJob" && terms.isSwitched && isRunning(owned, "loop"));
 	if (!isPick) return null;
 
 	const jobs = listStarted(owned.jobs);
