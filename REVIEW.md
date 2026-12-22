@@ -84,17 +84,17 @@ Each item names where its rule lives. Read the rule there.
    it.
 4. **The split size** (`CONSTRAINTS.md`, "Split size": the cap and what counts toward it).
 5. **`review:admin`** is on the PR when a row of `CONSTRAINTS.md`, "Escalation criteria" that is
-   held per PR applies: Code-owned path or Not converging (and the cases that section keeps: a PR
-   that can't be split, and the bot's own judgement). Code-owned paths are those in
-   `.github/CODEOWNERS`. The CI reviewer App never makes a missing label a finding: it names the
-   rows in its verdict's `escalation_rows`, and `post-review.sh` adds the label and a plain
-   `escalated: <rows>` comment, then reviews the code alone (#566). That computed escalation is the
-   record of which rows a PR meets; the PR body carries no hand-written Review line (#570). Other
-   reviewers report a missing label as Required. **A release-checklist row** (a row not held per PR:
-   Feature slice, Interface change, Security-sensitive code, Content change, PR doesn't match its
-   issue, No linked issue) is reported as `release-review: <rows>`, never as a hold: no label, no
-   finding and no Request changes for it. The CI reviewer App posts that line as one plain PR
-   comment, and other reviewers put it in their report under the verdict (Report); the release PR
+   held per PR applies: Code-owned path, Not converging or UI build from a prototype (and the cases
+   that section keeps: a PR that can't be split, and the bot's own judgement). Code-owned paths are
+   those in `.github/CODEOWNERS`. The CI reviewer App never makes a missing label a finding: it
+   names the rows in its verdict's `escalation_rows`, and `post-review.sh` adds the label and a
+   plain `escalated: <rows>` comment, then reviews the code alone (#566). That computed escalation
+   is the record of which rows a PR meets; the PR body carries no hand-written Review line (#570).
+   Other reviewers report a missing label as Required. **A release-checklist row** (a row not held
+   per PR: Feature slice, Interface change, Security-sensitive code, Content change, PR doesn't
+   match its issue, No linked issue) is reported as `release-review: <rows>`, never as a hold: no
+   label, no finding and no Request changes for it. The CI reviewer App posts that line as one plain
+   PR comment, and other reviewers put it in their report under the verdict (Report); the release PR
    collects them (ADR-0002, area 2, "Release gate", decisions 6 and 7).
 6. **Code style** for TypeScript in `packages/` and `apps/`: `docs/agents/code-style.md`.
 7. **Decisions**: the ADRs in `docs/adr/` that cover the touched area, and the requirement IDs in

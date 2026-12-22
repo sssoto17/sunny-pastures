@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Puts one PR on the shared preview address, on demand, so the admin can play a UI build before it
-# merges (ADR-0002, area 4, "Git deploys"). Vercel builds the fixed branch `preview` and
-# no PR branch, so a try costs one deployment, not one per push (#1110). This takes the PR's head (a stack's tip
-# carries the parts below it), merges it with main without touching the working tree, commits the
-# result on top of `preview` and pushes that branch, always a fast-forward. Then it waits for
-# Vercel's deployment and prints the address.
+# merges (ADR-0002, area 4, "Git deploys"). Vercel builds the fixed branch `preview` and no PR
+# branch, so a try costs one deployment, not one per push (#1110). This takes the PR's head (a
+# stack's tip carries the parts below it), merges it with main without touching the working tree,
+# commits the result on top of `preview` and pushes that branch, always a fast-forward. Then it
+# waits for Vercel's deployment and prints the address.
 # It pushes `preview` and nothing else, so it can't reach main, release or production. The build
 # runs on the staging database, whose schema follows main, so a PR whose migration isn't on main
 # yet is refused: merge the migration first, in a PR of its own.
@@ -27,7 +27,8 @@ usage: scripts/preview.sh [--replace] [--dry-run] <PR number>
 
   Builds the PR, merged with main, on the shared preview address and prints that address once
   Vercel is done. For a stack, give the top part's number.
-  --replace  take the address over from another PR that is still open
+  --replace  take the address over from another PR that is still open; it doesn't know stacks,
+             so another part of the same stack needs this too
   --dry-run  check everything, push nothing
 PREVIEW_TIMEOUT (seconds, default 600) bounds the wait for Vercel.
 Exit codes: 0 it is on the preview; 1 git, GitHub or the build failed; 2 refused, nothing pushed.

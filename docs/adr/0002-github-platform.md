@@ -419,9 +419,9 @@ The flow:
    **Amended 26 Nov 2026 (admin; #566):** the escalation is the label plus one plain PR comment
    naming the rows, never a review thread. **Amended 10 Dec 2026 (release gate):** the escalated PRs
    no longer wait on the admin, except Not converging: only a code-owned path (now the control
-   paths) and Not converging keep `review:admin`; the other rows go to the release checklist as a
-   `release-review: <rows>` comment, and the admin reviews each release ("Release gate", below,
-   decisions 2 and 6).
+   paths) and Not converging keep `review:admin` (and, since 22 Dec 2026, a UI build from a
+   prototype, #1451); the other rows go to the release checklist as a `release-review: <rows>`
+   comment, and the admin reviews each release ("Release gate", below, decisions 2 and 6).
 
 <!-- prettier-ignore -->
 | Need | Native GitHub feature |
