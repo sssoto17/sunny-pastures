@@ -1,6 +1,6 @@
 // The property harness (ADR-0003, section 9, D10): MUST-01.2, MUST-02, MUST-04, MUST-14.1-14.7,
-// idempotent advance and the JSON round trip, over the real slice content and over test content
-// that reaches every Level, so generated farms run jobs (#84), keep chickens (#86) and trade on the
+// idempotent advance and the JSON round trip, over the slice, the current rules version's
+// content (#1429) and test content that reaches every Level, so generated farms run jobs (#84), keep chickens (#86) and trade on the
 // order board (#87), with fast-check's fixed seed from the root config.
 import fc from "fast-check";
 import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
@@ -33,7 +33,7 @@ import type { Transition } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { listDrawFaults } from "./orderTerms.js";
 import { ownedFacility } from "./ownedFacility.js";
-import { richContent, richFeedSeconds, richJobXp } from "./richContent.js";
+import { richContent } from "./richContent.js";
 import { readTerms } from "./terms.js";
 import type { CapacityStep, Offer, Terms } from "./terms.js";
 
@@ -61,97 +61,14 @@ const { wheat } = sliceContent.crops;
 
 /** The slice's numbers, for the reach tests over the slice's variants (terms.test.ts). */
 const sliceTerms = readTerms(sliceContent);
-const { levelAt, paidAt } = sliceTerms;
+const { levelAt } = sliceTerms;
 
-// The slice's plot prices (admin, 11 Nov, #83), written out rather than read from content.
-const plotPrices = [20, 30, 45, 67, 100, 150, 225, 337];
-/** The feed mill's and the bakery's prices, and the Levels that unlock them (#84). */
-const facilityPrices = [30, 50];
-const facilityLevels = [2, 3];
-/** The add-ons' prices and the Levels that unlock them (#88). */
-const addOnPrices = { loop: 80, collector: 60 } as const;
-const addOnLevels = { loop: 5, collector: 4 } as const;
-// The slice's tiers (#85's "Decided by the lane"): each facility's slots at tiers 1, 2 and 3, and
-// the prices and Levels of its tiers 2 and 3, feed mill first.
-const tierSlots = [2, 3, 3];
-const tierPrices = [
-	[60, 120],
-	[100, 200],
-];
-const tierLevels = [
-	[3, 5],
-	[4, 5],
-];
 /** The goods a store holds, in all. */
 const sumCounts = (goods: Readonly<Record<string, number>>): number =>
 	Object.values(goods).reduce((total, count) => total + count, 0);
 /** The capacity steps bought: those the stored capacity has reached, none while it has none. */
 const countSteps = (steps: readonly CapacityStep[], capacity = 0): number =>
 	steps.filter((step) => step.capacity <= capacity).length;
-/**
- * The slice's recipes (#84): the wheat each takes, the goods it makes, its time at tiers 1, 2 and
- * 3 (#85: 800 and 600 per mille, rounded down to whole seconds) and its XP. Cookies (#85) also
- * take eggs, and are made from tier 2 (MUST-03.1).
- */
-const sliceRecipes = new Map(
-	Object.entries({
-		chickenFeed: {
-			tier: 1,
-			wheat: 2,
-			eggs: 0,
-			good: "chickenFeed",
-			amount: 2,
-			ms: [60_000, 48_000, 36_000],
-			xp: 1,
-		},
-		bread: {
-			tier: 1,
-			wheat: 3,
-			eggs: 0,
-			good: "bread",
-			amount: 1,
-			ms: [300_000, 240_000, 180_000],
-			xp: 2,
-		},
-		cookies: {
-			tier: 2,
-			wheat: 2,
-			eggs: 2,
-			good: "cookies",
-			amount: 1,
-			ms: [500_000, 400_000, 300_000],
-			xp: 5,
-		},
-	} as const satisfies Record<string, TestRecipe>),
-);
-
-interface TestRecipe {
-	/** The lowest tier that makes it (MUST-03.1). */
-	readonly tier: number;
-	readonly wheat: number;
-	readonly eggs: number;
-	readonly good: string;
-	readonly amount: number;
-	readonly ms: readonly number[];
-	readonly xp: number;
-}
-
-const richRecipes = new Map(
-	[...sliceRecipes].map(([id, recipe]) => {
-		const ms = id === "chickenFeed" ? [richFeedSeconds * 1000, 48_000, 36_000] : recipe.ms;
-		return [id, { ...recipe, ms, xp: richJobXp }] as const;
-	}),
-);
-
-/**
- * A purchase changes neither XP nor goods: the coins it costs are checked beside it, and `gained`
- * is the wheat it changed, net of the Loop's restarts (MUST-14.5).
- */
-function expectOnlyPaid(before: FarmState, after: FarmState, gained: number): void {
-	expect(after.xp).toBe(before.xp);
-	expect(gained).toBe(0);
-	expect(after.barn).toEqual(before.barn);
-}
 /** The test content's egg XP: enough that collecting one egg crosses a Level (MUST-05.4). */
 const richEggXp = 31;
 
@@ -168,8 +85,6 @@ const eggContent: Content = {
 	crops: { wheat: { ...wheat, xp: 9 } },
 	pens: sliceContent.pens.map((pen) => ({ ...pen, xp: richEggXp })),
 };
-
-const wheatIn = (farm: FarmState): number => farm.silo["wheat"] ?? 0;
 
 /**
  * MUST-14.5 with no action between `from` and `to`: goods, XP, coins and queues change only by the
@@ -365,10 +280,6 @@ const cookieContent: Content = {
 	})),
 };
 
-const cookieRecipes = new Map(
-	[...sliceRecipes].map(([id, recipe]) => [id, setCookieXp<TestRecipe>(id, recipe)]),
-);
-
 /** The open order in `slot` of a farm already advanced to an action's time: the one it acted on. */
 const findOrder = (advanced: FarmState, slot: number): Order | null => {
 	const found = advanced.board[slot];
@@ -423,13 +334,15 @@ const moveGoods = (
 interface Acted {
 	readonly before: FarmState;
 	readonly after: FarmState;
+	/** `after` with the automated steps apply runs behind it: the farm the player gets. */
+	readonly settled: FarmState;
 	readonly at: number;
 	readonly terms: Terms;
 }
 
 /**
  * MUST-14.5's oracle: what each action type changes, and only that (Pattern: a dispatch table keyed
- * by action type, in place of one function with a branch per type; #1429).
+ * by action type, in place of one function with a branch per type; #1429). A type without an entry fails the build.
  */
 type Oracle = {
 	readonly [Type in Action["type"]]: (
@@ -438,15 +351,135 @@ type Oracle = {
 	) => void;
 };
 
-const oracle: Partial<Oracle> = {
+const oracle: Oracle = {
+	plant: ({ before, after, at, terms }, { plot, crop }) => {
+		const price = terms.crops[crop]?.seedPrice ?? NaN;
+		expect(before.plots[plot]).toEqual({ status: "empty" });
+		const readyAt = at + growMsAt(terms.crops[crop], terms.levelAt(before.xp) === 1);
+		expect(after.plots[plot]).toEqual({ status: "growing", crop, readyAt });
+		expect(after).toEqual({ ...before, coins: before.coins - price, plots: after.plots });
+	},
+	// A harvest gives its crop's yield, with or without the bonus, and its XP, with the level-up coins
+	// of the Levels it reaches (MUST-01.3, 01.4, 05.4).
+	harvest: (acted, { plot }) => {
+		const { before, after, terms } = acted;
+		const ripe = before.plots[plot];
+		const id = ripe?.status === "ready" ? ripe.crop : "";
+		const crop = terms.crops[id];
+		const gained = (after.silo[id] ?? 0) - (before.silo[id] ?? 0);
+		expect([crop?.baseYield, (crop?.baseYield ?? NaN) + (crop?.bonusYield ?? NaN)]).toContain(
+			gained,
+		);
+		expect(storesOf(after)).toEqual({
+			...storesOf(before),
+			silo: changeGood(before.silo, id, gained),
+		});
+		expect(after.plots[plot]).toEqual({ status: "empty" });
+		expectGained(acted, crop?.xp ?? NaN);
+	},
+	buyPlot: (acted, { plot }) => {
+		const { before, after, terms } = acted;
+		const extra = plot - (terms.mostPlots[0] ?? NaN);
+		const level = terms.mostPlots.findIndex((most) => most > plot) + 1;
+		expectBought(acted, { price: terms.plotPrices[extra] ?? NaN, level });
+		expect(plot).toBe(before.plots.length);
+		expect(after.plots).toEqual([...before.plots, { status: "empty" }]);
+	},
+	buyFacility: (acted, { facility }) => {
+		expectBought(acted, acted.terms.tiers[facility]?.[0]);
+		expect(acted.before.facilities[facility]).toBeNull();
+		expect(acted.after.facilities[facility]).toEqual(ownedFacility());
+	},
+	// The next tier, for its price, once its Level is reached; nothing else changes, the jobs' stored
+	// finishes included (MUST-06.2, 06.7).
+	buyTier: (acted, { facility, tier }) => {
+		const owned = acted.before.facilities[facility];
+		expect(tier).toBe((owned?.tier ?? NaN) + 1);
+		expectBought(acted, acted.terms.tiers[facility]?.[tier - 1]);
+		expect(acted.after.facilities[facility]).toEqual({ ...owned, tier });
+	},
+	// The inputs leave storage, and the job ends the recipe's time at the facility's tier now after the
+	// later of now and the job before it (MUST-03.2, 03.3, 06.2). While the Loop is on it is a pick.
+	startJob: (acted, { facility, recipe }) => {
+		const { before, after, at, terms } = acted;
+		const owned = before.facilities[facility] ?? null;
+		if (terms.isSwitched && owned !== null && isRunning(owned, "loop")) {
+			oracle.setLoop(acted, { type: "setLoop", facility, recipe });
+			return;
+		}
+
+		const made = terms.recipes.get(recipe);
+		const jobs = owned?.jobs ?? [];
+		const tier = owned?.tier ?? NaN;
+		expect(made?.facility).toBe(facility);
+		expect(tier).toBeGreaterThanOrEqual(made?.tier ?? NaN);
+		expect(jobs.length).toBeLessThan(terms.tiers[facility]?.[tier - 1]?.slots ?? NaN);
+		expect(storesOf(after)).toEqual(moveGoods(before, made?.inputs ?? [], -1, terms));
+		const job = queueBehind(jobs, recipe, at, made?.ms[tier - 1]);
+		expect(after.facilities[facility]).toEqual({
+			...owned,
+			jobs: [...jobs, job],
+			lastRecipe: recipe,
+		});
+		expect(after.xp).toBe(before.xp);
+		expect(after.coins).toBe(before.coins);
+	},
+	// The oldest job, done by the action's time, gives its goods to the barn and its XP (MUST-03.4,
+	// 05.2, 05.4).
+	collect: (acted, { facility }) => {
+		const { before, after, terms } = acted;
+		const owned = before.facilities[facility];
+		const [job, ...jobs] = owned?.jobs ?? [];
+		const made = terms.recipes.get(job?.recipe ?? "");
+		expect(job?.status).toBe("done");
+		expect(made?.facility).toBe(facility);
+		expect(after.facilities[facility]).toEqual({ ...owned, jobs });
+		expect(storesOf(after)).toEqual(moveGoods(before, made ? [made.output] : [], 1, terms));
+		expectGained(acted, made?.xp ?? NaN);
+	},
+	// The real farm after each of the next three has what was bought, set or picked: `after` is written
+	// out (`writeAddOnAction`), and `expectAutomated` finds only moves and restarts between the two.
+	buyAddOn: (acted, { facility, addOn }) => {
+		const [owned, bought] = [acted.before.facilities[facility], acted.settled.facilities[facility]];
+		expectBought(acted, acted.terms.addOns[addOn]);
+		expect(owned?.addOns[addOn]).toBe(false);
+		expect(bought?.addOns).toEqual({ ...owned?.addOns, [addOn]: true });
+		expect(bought && isRunning(bought, addOn)).toBe(true);
+		expect([bought?.tier, bought?.lastRecipe]).toEqual([owned?.tier, owned?.lastRecipe]);
+	},
+	// Only the switch of an add-on the facility has moves, in content with switches (#1144).
+	setAddOn: ({ before, after, settled, terms }, { facility, addOn, on: isSwitchedOn }) => {
+		const [owned, set] = [before.facilities[facility], settled.facilities[facility]];
+		expect(terms.isSwitched).toBe(true);
+		expect(owned?.addOns[addOn]).toBe(true);
+		expect(set?.addOns).toEqual(owned?.addOns);
+		expect(set?.tier).toBe(owned?.tier);
+		expect(set?.enabled).toEqual({ ...owned?.enabled, [addOn]: isSwitchedOn });
+		expect({ ...after, facilities: before.facilities }).toEqual(before);
+	},
+	// A Loop that is on loops the picked recipe, one its facility makes at its tier (#1144).
+	setLoop: ({ before, after, settled, terms }, { facility, recipe }) => {
+		const owned = before.facilities[facility] ?? null;
+		const made = terms.recipes.get(recipe);
+		expect(terms.isSwitched).toBe(true);
+		expect(owned !== null && isRunning(owned, "loop")).toBe(true);
+		expect(made?.facility).toBe(facility);
+		expect(owned?.tier).toBeGreaterThanOrEqual(made?.tier ?? NaN);
+		expect(settled.facilities[facility]?.loopRecipe).toBe(recipe);
+		expect(settled.facilities[facility]?.addOns).toEqual(owned?.addOns);
+		expect(settled.facilities[facility]?.tier).toBe(owned?.tier);
+		expect(after.xp).toBe(before.xp);
+		expect(after.coins).toBe(before.coins);
+	},
 	// The order's goods leave storage, whole, and it pays its coins and XP with the level-up coins of
 	// the Levels it reaches; its slot waits the delivered delay of the Level reached (MUST-04.4, 04.5,
 	// 05.4).
-	deliver: ({ before, after, at, terms }, { slot }) => {
+	deliver: (acted, { slot }) => {
+		const { before, after, at, terms } = acted;
 		const order = findOrder(before, slot);
 		expect(order).not.toBeNull();
 		expect(storesOf(after)).toEqual(moveGoods(before, order?.goods ?? [], -1, terms));
-		expectGained({ before, after, at, terms }, order?.xp ?? NaN, order?.coins ?? NaN);
+		expectGained(acted, order?.xp ?? NaN, order?.coins ?? NaN);
 		const others = (farm: FarmState): unknown[] =>
 			farm.board.filter((_open, i) => i !== slot && i < before.board.length);
 		expect(others(after)).toEqual(others(before));
@@ -487,14 +520,15 @@ const oracle: Partial<Oracle> = {
 	},
 	// Every product waiting at the action's time goes to the barn, for the content's XP each, with the
 	// level-up coins of the Levels it reaches (MUST-02.4, 05.2, 05.4).
-	collectProducts: ({ before, after, at, terms }, { pen }) => {
+	collectProducts: (acted, { pen }) => {
+		const { before, after, terms } = acted;
 		const waiting = before.pens[pen]?.products ?? 0;
 		const rule = terms.pens[pen];
 		expect(waiting).toBeGreaterThan(0);
 		expect(after.barn).toEqual(changeGood(before.barn, rule?.product ?? "", waiting));
 		expect(after.silo).toEqual(before.silo);
 		expect(after.pens[pen]).toEqual({ ...before.pens[pen], products: 0 });
-		expectGained({ before, after, at, terms }, waiting * (rule?.xp ?? NaN));
+		expectGained(acted, waiting * (rule?.xp ?? NaN));
 	},
 	buyPen: (acted, { pen }) => {
 		const rule = acted.terms.pens[pen];
@@ -594,20 +628,19 @@ function expectGained({ before, after, terms }: Acted, xp: number, coins = 0): v
 	expect(after.coins).toBe(before.coins + coins + terms.paidAt(after.xp) - terms.paidAt(before.xp));
 }
 
-/** Each content, with its recipes, written out (#84). */
-const contents = [
-	["the slice", sliceContent, sliceRecipes],
-	["a farm that reaches every Level", richContent, richRecipes],
-] as const;
-
 /** The current rules version's content, the one players get, with runs built from it (#1429). */
 const currentActions = buildTimedActions(currentContent);
 
-describe.each([
-	...contents.map(([name, content]) => [name, content, sliceActions] as const),
+/** Each content, with the runs generated for it. */
+const contents: readonly (readonly [string, Content, typeof sliceActions])[] = [
+	["the slice", sliceContent, sliceActions],
+	["a farm that reaches every Level", richContent, sliceActions],
 	["the current rules version", currentContent, currentActions],
-] as const)("the sim's properties, over %s", (_name, content: Content, timedActions) => {
+];
+
+describe.each(contents)("the sim's properties, over %s", (_name, content, timedActions) => {
 	const sim = createSim(content);
+	const { tiers } = readTerms(content);
 	const crops = fc.constantFrom(...Object.keys(content.crops));
 
 	it("MUST-01.2: a crop is ready exactly its grow time after planting, not a ms before", () => {
@@ -708,7 +741,9 @@ describe.each([
 						farm = result.state;
 					} else if (action.type === "startJob" && result.reason.includes("queue is full")) {
 						const owned = farm.facilities[action.facility];
-						expect(owned?.jobs.length).toBe(tierSlots[(owned?.tier ?? NaN) - 1]);
+						expect(owned?.jobs.length).toBe(
+							tiers[action.facility]?.[(owned?.tier ?? NaN) - 1]?.slots,
+						);
 					}
 				}
 			}),
@@ -776,9 +811,13 @@ describe.each([
 });
 
 /** Checks every accepted action of the generated runs over `sim`, as a property. */
-const checkTransitions = (sim: Sim, check: (transition: Transition) => void): void => {
+const checkTransitions = (
+	sim: Sim,
+	actions: typeof sliceActions,
+	check: (transition: Transition) => void,
+): void => {
 	fc.assert(
-		fc.property(farmId, sliceActions, (id, played) => {
+		fc.property(farmId, actions, (id, played) => {
 			for (const transition of play(sim, id, played).transitions) check(transition);
 		}),
 		params,
@@ -888,7 +927,7 @@ describe("the generated farms", () => {
 					];
 				}
 				const queue = action.type === "startJob" ? after.facilities[action.facility] : null;
-				return (queue?.jobs.length ?? 0) > (tierSlots[0] ?? NaN)
+				return (queue?.jobs.length ?? 0) > (sliceTerms.tiers[0]?.[0]?.slots ?? NaN)
 					? ["queue past tier 1's slots"]
 					: [];
 			},
@@ -1113,16 +1152,15 @@ describe("the generated farms on the order board", () => {
 
 describe.each([
 	...contents,
-	["a farm whose eggs cross Levels and fill the barn", eggContent, sliceRecipes],
-	["a farm that bakes cookies", cookieContent, cookieRecipes],
-] as const)("the Level, plot and pen properties, over %s", (_name, content, recipes) => {
+	["a farm whose eggs cross Levels and fill the barn", eggContent, sliceActions],
+	["a farm that bakes cookies", cookieContent, sliceActions],
+] as const)("the Level, plot and pen properties, over %s", (_name, content, timedActions) => {
 	const levelSim = createSim(content);
 	const terms = readTerms(content);
-	const crop = content.crops.wheat;
 
 	it("MUST-05.1, 14.4: coins, goods, plots, queues and pens stay within their bounds, as safe integers", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, (id, played) => {
+			fc.property(farmId, timedActions, (id, played) => {
 				for (const farm of play(levelSim, id, played).farms) {
 					assertSafeIntegers(farm);
 					expect(farm.coins).toBeGreaterThanOrEqual(0);
@@ -1187,9 +1225,9 @@ describe.each([
 		);
 	});
 
-	it("MUST-14.5: goods and coins change only by planting, harvesting, buying, jobs, add-ons, feeding, collecting eggs and orders", () => {
+	it("MUST-14.5: goods, coins and XP change only as each action type and the add-ons change them", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, (id, played) => {
+			fc.property(farmId, timedActions, (id, played) => {
 				for (const transition of play(levelSim, id, played).transitions) {
 					const { action, at } = transition;
 					// The automated steps up to the action's time, then the action alone (checked
@@ -1199,107 +1237,14 @@ describe.each([
 					const after = actAlone(levelSim, before, action, at, terms);
 					expectAutomated(levelSim, after, transition.after, terms);
 					expectSettled(after, transition.after);
-					const gained = wheatIn(after) - wheatIn(before);
-					// A collect and a job that takes eggs change the barn too; their branches check it.
-					const isBarnChanged =
-						["collect", "startJob"].includes(action.type) || action.type in oracle;
-					if (!isBarnChanged) expect(after.barn).toEqual(before.barn);
 					if (action.type !== "deliver" && action.type !== "discard") {
 						// Only delivering and discarding empty a slot; a Level crossed adds slots after it.
 						expect(after.board.slice(0, before.board.length)).toEqual(before.board);
 					}
 					expectOthersKept(before, after, action);
-					const check = oracle[action.type];
-					if (check !== undefined) {
-						// The table's types tie each entry to its action, which indexing by type loses.
-						check({ before, after, at, terms }, action as never);
-					} else if (action.type === "startJob") {
-						// The inputs leave the silo, and the job ends the recipe's time at the facility's
-						// tier now after the later of now and the job before it (MUST-03.2, 03.3, 06.2).
-						const made = recipes.get(action.recipe);
-						const tier = before.facilities[action.facility]?.tier ?? NaN;
-						const jobs = before.facilities[action.facility]?.jobs ?? [];
-						const last = jobs[jobs.length - 1];
-						const from = last?.status === "running" ? Math.max(at, last.readyAt) : at;
-						const queue = after.facilities[action.facility]?.jobs ?? [];
-						expect(tier).toBeGreaterThanOrEqual(made?.tier ?? NaN);
-						expect(gained).toBe(-(made?.wheat ?? NaN));
-						expect(after.barn).toEqual(changeGood(before.barn, "egg", -(made?.eggs ?? NaN)));
-						expect(queue).toHaveLength(jobs.length + 1);
-						expect(queue[queue.length - 1]).toEqual({
-							status: "running",
-							recipe: action.recipe,
-							readyAt: from + (made?.ms[tier - 1] ?? NaN),
-						});
-						expect(after.facilities[action.facility]?.lastRecipe).toBe(action.recipe);
-						expect(after.coins).toBe(before.coins);
-						expect(after.xp).toBe(before.xp);
-					} else if (action.type === "collect") {
-						// The oldest job, done by the action's time, gives its goods to the barn and its XP
-						// (MUST-03.4, 05.2, 05.4).
-						const jobs = before.facilities[action.facility]?.jobs ?? [];
-						expect(jobs[0]?.status).toBe("done");
-						const made = recipes.get(jobs[0]?.recipe ?? "");
-						const good = made?.good ?? "";
-						expect(after.facilities[action.facility]?.jobs.slice(0, jobs.length - 1)).toEqual(
-							jobs.slice(1),
-						);
-						expect((after.barn[good] ?? 0) - (before.barn[good] ?? 0)).toBe(made?.amount);
-						expect(after.xp).toBe(before.xp + (made?.xp ?? NaN));
-						expect(after.coins).toBe(before.coins + paidAt(after.xp) - paidAt(before.xp));
-						expect(gained).toBe(0);
-					} else if (action.type === "plant") {
-						expect(after.coins).toBe(before.coins - crop.seedPrice);
-						expect(gained).toBe(0);
-					} else if (action.type === "buyFacility") {
-						expect(after.coins).toBe(before.coins - (facilityPrices[action.facility] ?? NaN));
-						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(
-							facilityLevels[action.facility] ?? NaN,
-						);
-						expect(before.facilities[action.facility]).toBeNull();
-						expect(after.facilities[action.facility]).toEqual(ownedFacility());
-						expectOnlyPaid(before, after, gained);
-					} else if (action.type === "buyTier") {
-						// The next tier, for its price, once its Level is reached; nothing else changes,
-						// the jobs' stored finishes included (MUST-06.2, 06.7).
-						const advanced = levelSim.advance(before, at);
-						const owned = advanced.facilities[action.facility];
-						const prices = tierPrices[action.facility] ?? [];
-						const levels = tierLevels[action.facility] ?? [];
-						expect(action.tier).toBe((owned?.tier ?? NaN) + 1);
-						expect(after.coins).toBe(before.coins - (prices[action.tier - 2] ?? NaN));
-						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(levels[action.tier - 2] ?? NaN);
-						expect(after.facilities).toEqual(
-							advanced.facilities.map((current, i) =>
-								i === action.facility ? { ...owned, tier: action.tier } : current,
-							),
-						);
-						expect(after.xp).toBe(before.xp);
-						expect(after.silo).toEqual(before.silo);
-					} else if (action.type === "buyAddOn") {
-						const owned = before.facilities[action.facility];
-						expect(after.coins).toBe(before.coins - addOnPrices[action.addOn]);
-						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(addOnLevels[action.addOn]);
-						expect(owned?.addOns[action.addOn]).toBe(false);
-						// The real farm after it has the add-on on and the facility otherwise as it was, but
-						// for the moves and restarts the add-on made due at once, checked above.
-						const bought = transition.after.facilities[action.facility];
-						expect(bought?.addOns).toEqual({ ...owned?.addOns, [action.addOn]: true });
-						expect([bought?.tier, bought?.lastRecipe]).toEqual([owned?.tier, owned?.lastRecipe]);
-						expectOnlyPaid(before, after, gained);
-					} else if (action.type === "buyPlot") {
-						expect(after.coins).toBe(
-							before.coins - (plotPrices[action.plot - content.start.plots] ?? NaN),
-						);
-						expect(after.plots).toHaveLength(before.plots.length + 1);
-						expect(after.xp).toBe(before.xp);
-						expect(gained).toBe(0);
-					} else {
-						// A harvest pays the level-up coins of the Levels its XP reaches (MUST-05.4).
-						expect(after.xp).toBe(before.xp + crop.xp);
-						expect(after.coins).toBe(before.coins + paidAt(after.xp) - paidAt(before.xp));
-						expect([crop.baseYield, crop.baseYield + crop.bonusYield]).toContain(gained);
-					}
+					// The table's types tie each entry to its action, which indexing by type loses.
+					const acted = { before, after, settled: transition.after, at, terms };
+					oracle[action.type](acted, action as never);
 				}
 			}),
 			params,
@@ -1308,7 +1253,7 @@ describe.each([
 
 	it("MUST-14.5: a product is the portion its animal ate, so a pen's feed and products change only as the barn gains or loses them", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, delay, (id, played, wait) => {
+			fc.property(farmId, timedActions, delay, (id, played, wait) => {
 				const { transitions, final } = play(levelSim, id, played);
 				const last = levelSim.advance(final, addDelay(final, wait));
 				terms.pens.forEach(({ feed, product }, i) => {
@@ -1333,7 +1278,7 @@ describe.each([
 	});
 
 	it("MUST-03.3, 06.7: no action moves a stored job finish, a tier bought included", () => {
-		checkTransitions(levelSim, ({ action, at, before }) => {
+		checkTransitions(levelSim, timedActions, ({ action, at, before }) => {
 			// The action alone: the Collector's moves after it take whole jobs, checked in MUST-14.5.
 			const advanced = levelSim.advance(before, at);
 			const after = actAlone(levelSim, advanced, action, at, terms);
@@ -1352,12 +1297,12 @@ describe.each([
 
 	it("MUST-05.2, 05.3: XP and the Level never go down", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, (id, played) => {
+			fc.property(farmId, timedActions, (id, played) => {
 				const { farms } = play(levelSim, id, played);
 				farms.slice(1).forEach((farm, i) => {
 					const before = farms[i]?.xp ?? 0;
 					expect(farm.xp).toBeGreaterThanOrEqual(before);
-					expect(levelAt(farm.xp)).toBeGreaterThanOrEqual(levelAt(before));
+					expect(terms.levelAt(farm.xp)).toBeGreaterThanOrEqual(terms.levelAt(before));
 				});
 			}),
 			params,
@@ -1366,7 +1311,7 @@ describe.each([
 
 	it("MUST-05.4: over a run, each Level reached pays its level-up coins exactly once", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, (id, played) => {
+			fc.property(farmId, timedActions, (id, played) => {
 				const { log, transitions, final } = play(levelSim, id, played);
 				const seeds = log.map(({ action }) =>
 					action.type === "plant" ? (terms.crops[action.crop]?.seedPrice ?? NaN) : 0,
@@ -1410,7 +1355,7 @@ describe.each([
 	});
 	it("MUST-04.1, 04.2, 04.5, 04.6: the board has the Level's slots, each a valid order or refilling in time", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, (id, played) => {
+			fc.property(farmId, timedActions, (id, played) => {
 				for (const farm of play(levelSim, id, played).farms) {
 					// MUST-04.1, 04.2: a slot per the Level's count, each open order asking for 1–3 different
 					// goods unlocked at the farm's Level in set amounts, and each empty one refilling
@@ -1434,7 +1379,7 @@ describe.each([
 
 	it("MUST-04.3: at most one open order asks for a good the farm can't produce", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, delay, (id, played, wait) => {
+			fc.property(farmId, timedActions, delay, (id, played, wait) => {
 				const { farms, final } = play(levelSim, id, played);
 				for (const farm of [...farms, levelSim.advance(final, addDelay(final, wait))]) {
 					const stretched = farm.board.filter(
@@ -1453,7 +1398,7 @@ describe.each([
 		fc.assert(
 			fc.property(
 				farmId,
-				sliceActions,
+				timedActions,
 				delay,
 				fc.nat({ max: 2 ** 32 - 1 }),
 				(id, played, wait, yields) => {
@@ -1473,7 +1418,7 @@ describe.each([
 
 	it("MUST-04.6, ADR-0006 section 7: an empty slot keeps its stored refill time, and refills at it", () => {
 		fc.assert(
-			fc.property(farmId, sliceActions, delay, (id, played, wait) => {
+			fc.property(farmId, timedActions, delay, (id, played, wait) => {
 				const { transitions, final } = play(levelSim, id, played);
 				const later = addDelay(final, wait);
 				const steps = [
