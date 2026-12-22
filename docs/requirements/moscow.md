@@ -8,8 +8,8 @@ Each item has a stable ID so requirements, issues and the report can refer to it
 requirement specification (acceptance criteria per item) comes out of the requirements grill and
 lands in `spec.md` next to this file; this file only ranks the scope.
 
-Last changed: 2026-12-17 (M6 refocus, #1218: SHOULD-04 to MUST-20, MUST-08 to SHOULD-09, SHOULD-01
-to COULD-10).
+Last changed: 2026-12-22 (MUST-18 is unattended, #1019). Before that, 2026-12-17 (M6 refocus, #1218:
+SHOULD-04 to MUST-20, MUST-08 to SHOULD-09, SHOULD-01 to COULD-10).
 
 ## Must have
 
@@ -50,7 +50,7 @@ The game is not a valid answer to the research question without these.
 <!-- prettier-ignore -->
 | ID      | Item                                                                                   |
 | ------- | -------------------------------------------------------------------------------------- |
-| MUST-18 | One combined playtest, 3 participants: a think-aloud session on the vertical slice, then an offline return after at least 8 h |
+| MUST-18 | One unattended playtest, 3 participants: a first visit to the vertical slice, then an offline return after at least 8 h |
 | MUST-19 | System metrics: latency, rollbacks between prediction and server, unlock curves         |
 
 **Baseline qualities**

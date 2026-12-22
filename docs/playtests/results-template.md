@@ -1,32 +1,31 @@
 # Playtest results
 
-Copy this to `docs/playtests/results.md` once the 3 participants have returned
-([protocol](playtest.md)). Use participant IDs only. The spare (S1) goes in its own column or row,
-marked as not one of the 3.
+Copy this to `docs/playtests/results.md` after the deadline ([protocol](playtest.md)). Use the
+participants' codes only.
 
-## Sessions and metrics window (MUST-19)
+## Visits and metrics window (MUST-19)
 
 <!-- prettier-ignore -->
-| ID | Session 1 start–end | Session 2 start–end | Hours away | Played in between? |
+| Code | First visit start–end | Second visit start–end | Hours away | Other visits |
 | --- | --- | --- | --- | --- |
 | P1 | | | | |
 | P2 | | | | |
 | P3 | | | | |
 
 - **Metrics window:** `from` = **\_\_\_\_** to `to` = **\_\_\_\_** (the rule is in the protocol,
-  "After each session"), exported with `supabase/snippets/metrics-export.sql` on **\_\_\_\_**.
+  "After the deadline"), exported with `supabase/snippets/metrics-export.sql` on **\_\_\_\_**.
 - **Other traffic on staging in the window:** (the admin's own play, deploys, anything else)
 - **Staging commits under test:**
 
 ## Per participant
 
-For each of P1–P3: the tasks done and where they got stuck, the A1 answer and its rating, the C5
-answer, the D1–D4 answers, and the quotes that matter. Link the typed-up notes.
+For each of P1–P3: the goals reached and where they got stuck (the log and C7), the A1 answer and
+its rating, the C5–C8 and D1–D4 answers, and the quotes that matter. Link the typed-up notes.
 
 ## Scores
 
 <!-- prettier-ignore -->
-| ID | A1 rating | U1 | U2 | F1 | F2 | SUS | C1 | C2 | C3 | C4 |
+| Code | A1 rating | U1 | U2 | F1 | F2 | SUS | C1 | C2 | C3 | C4 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | P1 | | | | | | | | | | |
 | P2 | | | | | | | | | | |
@@ -50,11 +49,12 @@ down), **1** cosmetic. Count how many of the 3 met each issue.
   fair?
 - **MUST-20:** how many opened the same farm in another browser, where they found the option, and
   where they thought the farm was saved?
-- **The farm loop and responsiveness:** from the tasks and C1–C4.
-- **Limits:** 3 participants find the frequent problems, not the rare ones (MUST-18 in `spec.md`),
-  and the scores describe these 3 people, not players in general. The client sends its
-  reconciliation counts with its next request, so a participant's last actions may be missing from
-  the rate.
+- **The farm loop and responsiveness:** from the goals reached, C1–C4 and C6–C8.
+- **Limits:** nobody watched, so what they thought while playing and presses that did nothing are
+  missing, and problems come from what they remembered and what the log shows. 3 participants find
+  the frequent problems, not the rare ones (MUST-18 in `spec.md`), and the scores describe these 3
+  people, not players in general. The client sends its reconciliation counts with its next request,
+  so a participant's last actions may be missing from the rate.
 
 Source for the severity scale: J. Nielsen, "Severity Ratings for Usability Problems", Nielsen Norman
 Group, 1994.
