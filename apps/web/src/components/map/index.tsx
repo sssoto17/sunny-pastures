@@ -24,7 +24,8 @@ import { createPortal } from "react-dom";
 import type { Action } from "@sunny-pastures/sim";
 
 import { useSprite } from "@/client/sprites";
-import { useFarmShallow } from "@/client/store/context";
+import { selectHintStep } from "@/client/store";
+import { useFarm, useFarmShallow } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
 import {
 	Badge,
@@ -42,7 +43,7 @@ import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
-import { MapHints, type MapHint } from "./hint";
+import { findBuildingView, MapHints, type MapHint } from "./hint";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
 	findFootprintBox,
@@ -69,10 +70,8 @@ import {
 	findOpenBleed,
 	frameRect,
 	fromScreen,
-	offerDown,
 	panBy,
 	panStep,
-	placeAt,
 	startingFill,
 	toTransform,
 	zoomAt,
@@ -207,7 +206,7 @@ export function FarmMap({
 			};
 		});
 	}, []);
-	const { isGliding, stay, hold, moveView } = useGlide(glideTo, container, setView);
+	const { isGliding, stay, hold, moveView, glide } = useGlide(glideTo, container, setView);
 	// A double tap brings the spot closer, or goes back to the starting view (#1177).
 	const handleDoubleTap = (at: Point) => {
 		const visible = readVisible(container.current, inset.current);
@@ -231,6 +230,7 @@ export function FarmMap({
 	const lotPans = useLotPans(container, inset, moveView, onTurnTo);
 	// A lot's open offer hides the onboarding tag; the map alone knows of it (#1439).
 	const shownHint = lotPans.offerLot === null ? hint : null;
+	useGlideToBuilding(shownHint, container, inset, glide);
 	// The container hides its overflow, but the browser still scrolls it to show a focused lot
 	// past its edge; the camera alone moves the map, so that scroll is undone at once.
 	const handleScroll = (event: UIEvent<HTMLElement>) => {
@@ -330,8 +330,8 @@ function answerTap(isOnGrass: boolean, onTurnTo: (() => void) | undefined, hold:
 interface LotPans {
 	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
 	readonly focus: (lot: Lot, token: Element | null) => void;
-	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
-	readonly openOffer: (lot: Lot) => void;
+	/** A lot's offer opening, a turn to the map. */
+	readonly openOffer: () => void;
 	/** Called as a lot's offer opens or closes, however it does. */
 	readonly changeOffer: (lot: Lot, isOpen: boolean) => void;
 	/** The lot whose offer is open, or null. */
@@ -344,18 +344,13 @@ interface LotPans {
  * (#1133), so its focus pans to the token's own middle, read from its box on screen; the lot's own
  * focus pans to its footprint's middle.
  *
- * Its offer pans its middle centred across and `offerDown` of the way down the visible part, at
- * once, in the same render that opens the offer: the Popover places itself from the lot's box as it
- * opens and doesn't follow a moving lot, so a glide (the prototype's 400 ms) would leave it where
- * the lot was, flipped above it (#1288). That pan goes unclamped (`isFree`), as #1263's glide does:
- * a lot near the world's front edge, the chicken pen on a phone, would stay low, and its offer would
- * flip above it instead of opening downward. The ground reaches as far as the screen shows, and the
- * next move clamps again.
+ * Its offer never moves the map (admin, 22 Dec 2026, #1439): the Popover opens over the lot where
+ * there is no room under it.
  */
 function useLotPans(
 	container: RefObject<HTMLDivElement | null>,
 	inset: RefObject<HudInset>,
-	setView: (update: (view: View) => View, isFree?: boolean) => void,
+	moveView: Glide["moveView"],
 	onTurnTo: (() => void) | undefined,
 ): LotPans {
 	const isKeyboard = useIsKeyboard();
@@ -365,21 +360,16 @@ function useLotPans(
 
 			const visible = readVisible(container.current, inset.current);
 			const middle = token === null ? null : findScreenMiddle(token, container.current);
-			setView((v) => {
+			moveView((v) => {
 				const point = middle === null ? findLotMiddle(lot) : fromScreen(v, middle);
 				return bringIntoView(v, point, visible, (tileSize.width / 2) * v.scale);
 			});
 		},
-		[container, inset, isKeyboard, setView],
+		[container, inset, isKeyboard, moveView],
 	);
-	const openOffer = useCallback(
-		(lot: Lot) => {
-			onTurnTo?.();
-			const visible = readVisible(container.current, inset.current);
-			setView((view) => placeAt(view, findLotMiddle(lot), visible, offerDown), true);
-		},
-		[container, inset, setView, onTurnTo],
-	);
+	const openOffer = useCallback(() => {
+		onTurnTo?.();
+	}, [onTurnTo]);
 	const [offerLot, setOfferLot] = useState<Lot | null>(null);
 	const changeOffer = useCallback((lot: Lot, isOpen: boolean) => {
 		// One offer may close after the next one's opened.
@@ -394,9 +384,11 @@ function glidingAttribute(isGliding: boolean) {
 	return isGliding ? { className: glideClass } : {};
 }
 
-/** A glide's straight 400 ms move, which jumps under reduced motion (motion.json, "map-pan"). */
-const glideClass =
-	"transition-transform duration-(--duration-slow) ease-in-out motion-reduce:transition-none";
+/**
+ * A glide's straight 400 ms move (motion.json, "map-pan"). It is the map's own motion, so it runs
+ * for every player, under reduced motion too (admin, 22 Dec 2026, #1439).
+ */
+const glideClass = "transition-transform duration-(--duration-slow) ease-in-out";
 /** The game's phone, as globals.css's `phone` variant has it. */
 const phoneQuery =
 	"(pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 499px)";
@@ -456,6 +448,8 @@ interface Glide {
 	readonly hold: () => void;
 	/** The player's own move of the camera: it stays. */
 	readonly moveView: (update: (view: View) => View, isFree?: boolean) => void;
+	/** Glides once to the view `update` gives, which stays: nothing takes the map back. */
+	readonly glide: (update: (view: View) => View) => void;
 }
 
 /**
@@ -514,7 +508,52 @@ function useGlide(
 		},
 		[setView, stay],
 	);
-	return { isGliding, stay, hold, moveView };
+	const [once, setOnce] = useState(0);
+	const glide = useCallback(
+		(update: (view: View) => View) => {
+			before.current = null;
+			setIsGliding(true);
+			// Clamped, unlike the glide beside a panel: the map stays here, so a later drag mustn't jump.
+			setView(update, false);
+			setOnce((count) => count + 1);
+		},
+		[setView],
+	);
+	// The one glide ends after its time, as the glide to a lot above does.
+	useEffect(() => {
+		if (once === 0) return;
+
+		const timer = setTimeout(() => {
+			setIsGliding(false);
+		}, glideMs);
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [once]);
+	return { isGliding, stay, hold, moveView, glide };
+}
+
+/**
+ * The one glide to the first building (#1439): as its step's tag first shows, the map brings the
+ * lot into view, unless it is already comfortably there. Once per visit, so a player who then moves
+ * the map or opens the order board is left where they are.
+ */
+function useGlideToBuilding(
+	hint: MapHint | null | undefined,
+	container: RefObject<HTMLDivElement | null>,
+	inset: RefObject<HudInset>,
+	glide: Glide["glide"],
+): void {
+	const isShown = hint !== null && hint !== undefined;
+	const isBuying = useFarm((store) => selectHintStep(store) === "buy") && isShown;
+	const hasShown = useRef(false);
+	useEffect(() => {
+		if (!isBuying || hasShown.current) return;
+
+		hasShown.current = true;
+		const visible = readVisible(container.current, inset.current);
+		glide((view) => findBuildingView(view, visible) ?? view);
+	}, [isBuying, container, inset, glide]);
 }
 
 /** The middle of a lot's footprint box, in content px. */
@@ -738,7 +777,7 @@ function LotButton({
 		showTip: tip.show,
 		openOffer: (event) => {
 			offer.isByKey.current = event.pointerType === "keyboard";
-			pans.openOffer(lot);
+			pans.openOffer();
 		},
 		open: handleOpen,
 	});

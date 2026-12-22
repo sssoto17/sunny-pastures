@@ -167,6 +167,9 @@ function PictureWait({ children }: { readonly children: (isWaiting: boolean) => 
 	);
 }
 
+/** The Level a new farm reaches first: farms start at Level 1. */
+const firstLevelUp = 2;
+
 interface FarmScreenProps {
 	readonly account: AccountView;
 	/**
@@ -222,6 +225,16 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 
 	// The onboarding tag shows one thing at a time, so it waits while anything else is open (#1439).
 	const selfOpening = useSelfOpening(account.hud.kind !== "linked");
+	const { setLevelUp } = selfOpening;
+	// The first level-up takes the order board's place, so a new player closes one dialog, not two
+	// (admin, 22 Dec 2026, #1439). Later ones leave the board to a player with more to deliver.
+	const handleLevelUpChange = useCallback(
+		(shown: number | null) => {
+			setLevelUp(shown);
+			if (shown === firstLevelUp) setIsOrdersOpen(false);
+		},
+		[setLevelUp],
+	);
 	const isOpen = !selfOpening.isAway || isStorageOpen || isOrdersOpen || openLot !== null;
 	const isHintShown = !isCovered && !isOpen;
 
@@ -306,7 +319,7 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 				document.body,
 			)}
 			{!isCovered && (
-				<LevelUp onClose={account.onLevelUpClose} onOpenChange={selfOpening.onLevelUpChange} />
+				<LevelUp onClose={account.onLevelUpClose} onLevelChange={handleLevelUpChange} />
 			)}
 		</>
 	);
@@ -382,8 +395,8 @@ interface SelfOpening {
 	readonly isAway: boolean;
 	/** The save note's open state, for the HUD. */
 	readonly note: OpenState;
-	/** Takes the level-up dialog's reports. */
-	readonly onLevelUpChange: (isOpen: boolean) => void;
+	/** Takes the Level the level-up dialog shows, or null once it is closed. */
+	readonly setLevelUp: (shown: number | null) => void;
 }
 
 /**
@@ -393,12 +406,12 @@ interface SelfOpening {
  */
 function useSelfOpening(hasNote: boolean): SelfOpening {
 	const [isNoteOpen, setIsNoteOpen] = useState<boolean | null>(null);
-	const [isLevelUpOpen, setIsLevelUpOpen] = useState<boolean | null>(null);
+	const [levelUp, setLevelUp] = useState<number | null | undefined>(undefined);
 	// Until the server confirms a Level the prediction reached, its dialog is still to come.
 	const isConfirmed = useFarm((store) => selectLevel(store) === selectConfirmedLevel(store));
 	return {
-		isAway: (!hasNote || isNoteOpen === false) && isLevelUpOpen === false && isConfirmed,
+		isAway: (!hasNote || isNoteOpen === false) && levelUp === null && isConfirmed,
 		note: { isOpen: isNoteOpen === true, onOpenChange: setIsNoteOpen },
-		onLevelUpChange: setIsLevelUpOpen,
+		setLevelUp,
 	};
 }

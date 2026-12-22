@@ -836,12 +836,10 @@ right edge.
     at the front corner. It shows the name and ×, what the lot makes as two pictures with an arrow
     (the first recipe's input and output, or the pen's feed and product, in words for screen
     readers), and a full-width primary **Buy** with the price. While the coins fall short, Buy is
-    off and a Reason under it says "You need 10 more coins. Deliver orders to earn them." On open,
-    the map moves at once, so the Popover places itself from where the lot ends up, until the lot's
-    middle is 0.3 of the way down the map's box. It may move past the clamp, where the grass's bleed
-    shows, and the next move clamps again. ×, Escape or a tap elsewhere closes the offer, and Buy
-    closes it too. A key that opens the offer gives Buy the focus, and after Buy the bought lot's
-    button takes it back.
+    off and a Reason under it says "You need 10 more coins. Deliver orders to earn them." The map
+    stays where it is (admin, 22 Dec 2026, #1439), so the Popover opens over a lot with no room
+    under it. ×, Escape or a tap elsewhere closes the offer, and Buy closes it too. A key that opens
+    the offer gives Buy the focus, and after Buy the bought lot's button takes it back.
   - **Bought:** the building pops in, 86% to full size and 40% to full opacity over Base with
     `ease-out` (`popIn` in `components/ui`, #1345). This is the map's own motion, so it plays under
     reduced motion too.
@@ -871,7 +869,10 @@ right edge.
   growing plot's time left is open, and during a drag that plants or harvests. The farm alone says
   which step waits, so a reload keeps it and nothing is stored. Off the field it says "You can
   deliver an order" at the Orders tile, and from Level 2 "Buy your first building" over the feed
-  mill's ghost, hidden while a lot's offer is open.
+  mill's ghost, hidden while a lot's offer is open. As that last one first shows on a visit, the map
+  glides at its own zoom to bring the mill's lot to the middle, 0.4 down what the HUD leaves, unless
+  the lot, the tag and its Buy tag already fit in view. It is the onboarding's only glide. The first
+  level-up dialog takes the order board's place, so a new player closes one dialog, not two.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on
@@ -886,8 +887,8 @@ right edge.
   and its product line, "Where chicken feed comes from" as a Chain, the hint line and the upgrades;
   short of feed, "No chicken feed left." and the one red, "Make chicken feed", which opens the
   mill's panel as its Chain stop does, while the map glides the mill and its panel into view (400
-  ms, `ease-in-out`, none under reduced motion). On a phone the pen's own panel glides the pen to
-  the top middle, over the sheet.
+  ms, `ease-in-out`). On a phone the pen's own panel glides the pen to the top middle, over the
+  sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
@@ -916,11 +917,12 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 ### Named Rules
 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
-BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the collect
-flight, the "Barn full!" line, the coin fountain and the count-up play under
-`prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
-(`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
-`reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
+BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the map's glides
+(admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain and the
+count-up play under `prefers-reduced-motion: reduce` too, with what they show also in words. The
+interface's own loops (`animate-cue`, `animate-ambient`) and the movement and scaling of its
+primitives still rest under `reduce`, turned off with `motion-safe:` in that primitive (#611), not
+by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 

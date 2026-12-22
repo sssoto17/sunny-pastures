@@ -1,6 +1,8 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { FarmState } from "@sunny-pastures/sim";
+
 import { useFarmHarness } from "@/client/store/tests/clock";
 import { accept, newEnvelope } from "@/client/store/tests/fakeApi";
 import { getLotTile } from "@/components/map/tests/press";
@@ -14,6 +16,15 @@ const noteMark = "sunny-pastures:save-note-shown";
 const readTag = () => document.querySelector("[data-hint-tag]")?.textContent ?? null;
 const readStatus = () => document.querySelector("[data-hint-status]")?.textContent;
 const load = (changes = {}) => renderLoadedFarm(harness, start, { xp: 0, ...changes });
+
+/** The server accepts the first action sent, on a new farm with `changes`. */
+async function confirmFirst(changes: Partial<FarmState>) {
+	const [send] = harness.fake.sends;
+	if (send === undefined) throw new Error("Nothing was sent.");
+	const envelope = newEnvelope(start);
+	const before = { ...envelope, state: { ...envelope.state, ...changes } };
+	await act(() => send.answer(accept(before, send.request.action, start)));
+}
 
 /** Gives every element a size, which the tag over the feed mill's picture waits for. */
 function drawPictures() {
@@ -95,7 +106,7 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).not.toBeNull();
 	});
 
-	it("leads from Orders to the feed mill once the level-up dialog and the board are closed", async () => {
+	it("leads from Orders to the feed mill once the first level-up has taken the board's place", async () => {
 		drawPictures();
 		// The Level last shown (`levelUp/shown.ts`), so reaching Level 2 opens the dialog.
 		localStorage.setItem("sunny-pastures:level-shown", "1");
@@ -108,15 +119,11 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).toBeNull();
 		const [deliver] = screen.getAllByRole("button", { name: /^Deliver/ });
 		if (deliver !== undefined) await user.click(deliver);
-		const [send] = harness.fake.sends;
-		if (send === undefined) throw new Error("The delivery wasn't sent.");
-		const envelope = newEnvelope(start);
-		const before = { ...envelope, state: { ...envelope.state, ...farm } };
-		await act(() => send.answer(accept(before, send.request.action, start)));
-		await user.click(screen.getByRole("button", { name: "Continue" }));
+		await confirmFirst(farm);
+		// One dialog to close, not two.
+		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
 		expect(readTag()).toBeNull();
-
-		await user.click(screen.getByRole("button", { name: "Close Orders" }));
+		await user.click(screen.getByRole("button", { name: "Continue" }));
 		expect(readTag()).toBe("Buy your first building");
 		expect(readStatus()).toBe("Buy your first building.");
 	});
@@ -133,11 +140,7 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(readTag()).toBeNull();
 
-		const [send] = harness.fake.sends;
-		if (send === undefined) throw new Error("The harvest wasn't sent.");
-		const envelope = newEnvelope(start);
-		const before = { ...envelope, state: { ...envelope.state, ...farm } };
-		await act(() => send.answer(accept(before, send.request.action, start)));
+		await confirmFirst(farm);
 		expect(readTag()).toBeNull();
 		await user.click(screen.getByRole("button", { name: "Continue" }));
 		expect(readTag()).toBe("Buy your first building");
