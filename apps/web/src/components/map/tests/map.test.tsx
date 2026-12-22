@@ -478,6 +478,16 @@ describe("FarmMap camera", () => {
 		const scale = readScale(map);
 		expect(offset.x + (x + width / 2) * scale).toBeCloseTo(200);
 		expect(offset.y + (y + height / 2) * scale).toBeCloseTo(600 * 0.3);
+
+		// The map glides there, for every player, while the offer stands where the lot ends up (#1439).
+		const content = map.firstElementChild;
+		expect(content?.className).toContain("transition-transform");
+		expect(content?.className).not.toContain("motion-reduce");
+		const anchor = document.querySelector<HTMLElement>("[data-offer-anchor]");
+		expect(Number.parseFloat(anchor?.style.left ?? "")).toBeCloseTo(offset.x + x * scale);
+		expect(Number.parseFloat(anchor?.style.top ?? "")).toBeCloseTo(offset.y + y * scale);
+		expect(Number.parseFloat(anchor?.style.width ?? "")).toBeCloseTo(width * scale);
+		expect(Number.parseFloat(anchor?.style.height ?? "")).toBeCloseTo(height * scale);
 	});
 
 	it("pans to a goods token that takes keyboard focus, which stands above its lot (#1133)", () => {

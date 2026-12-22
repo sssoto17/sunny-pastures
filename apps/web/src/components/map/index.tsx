@@ -229,7 +229,7 @@ export function FarmMap({
 			frameRect(startingFrame, readVisible(container.current, inset.current), startingFill),
 		);
 	}, [setView]);
-	const lotPans = useLotPans(container, inset, moveView, onTurnTo);
+	const lotPans = useLotPans(container, inset, { moveView, glide }, onTurnTo);
 	// A lot's open offer hides the onboarding tag; the map alone knows of it (#1439).
 	const shownHint = lotPans.offerLot === null ? hint : null;
 	useGlideToBuilding(shownHint, container, inset, glide);
@@ -290,6 +290,7 @@ export function FarmMap({
 				{/* After the lots' labels and as deep, so it lies over a Buy tag. */}
 				<MapHints view={view} hint={shownHint} />
 			</div>
+			<OfferAnchor ref={lotPans.offerAnchor} lot={lotPans.offerLot} view={view} />
 			{/* The zoom and recentre buttons, on a tray in the bottom corner, clear of the home bar; a
 			    phone has none, and pinches (#1132's Resolution; `phone`, globals.css). */}
 			<div className="phone:hidden" data-keeps-press="">
@@ -332,12 +333,14 @@ function answerTap(isOnGrass: boolean, onTurnTo: (() => void) | undefined, hold:
 interface LotPans {
 	/** A lot's or its goods token's keyboard focus: `token` is the token's element, or null. */
 	readonly focus: (lot: Lot, token: Element | null) => void;
-	/** A lot's offer opening, which pans the lot up so the offer has room under it. */
+	/** A lot's offer opening, which glides the lot up so the offer has room under it. */
 	readonly openOffer: (lot: Lot) => void;
 	/** Called as a lot's offer opens or closes, however it does. */
 	readonly changeOffer: (lot: Lot, isOpen: boolean) => void;
 	/** The lot whose offer is open, or null. */
 	readonly offerLot: Lot | null;
+	/** Where the lot whose offer is open ends up, which the offer stands under (`OfferAnchor`). */
+	readonly offerAnchor: RefObject<HTMLSpanElement | null>;
 }
 
 /**
@@ -346,10 +349,9 @@ interface LotPans {
  * (#1133), so its focus pans to the token's own middle, read from its box on screen; the lot's own
  * focus pans to its footprint's middle.
  *
- * Its offer pans its middle centred across and `offerDown` of the way down the visible part, at
- * once, in the same render that opens the offer: the Popover places itself from the lot's box as it
- * opens and doesn't follow a moving lot, so a glide (the prototype's 400 ms) would leave it where
- * the lot was, flipped above it (#1288). That pan goes unclamped (`isFree`), as #1263's glide does:
+ * Its offer glides its middle centred across and `offerDown` of the way down the visible part. The
+ * Popover places itself as it opens and doesn't follow a moving lot (#1288), so it stands under
+ * `OfferAnchor`, where the lot ends up. That glide goes unclamped (`isFree`), as #1263's does:
  * a lot near the world's front edge, the chicken pen on a phone, would stay low, and its offer would
  * flip above it instead of opening downward. The ground reaches as far as the screen shows, and the
  * next move clamps again.
@@ -357,7 +359,7 @@ interface LotPans {
 function useLotPans(
 	container: RefObject<HTMLDivElement | null>,
 	inset: RefObject<HudInset>,
-	setView: (update: (view: View) => View, isFree?: boolean) => void,
+	{ moveView, glide }: Pick<Glide, "moveView" | "glide">,
 	onTurnTo: (() => void) | undefined,
 ): LotPans {
 	const isKeyboard = useIsKeyboard();
@@ -367,20 +369,20 @@ function useLotPans(
 
 			const visible = readVisible(container.current, inset.current);
 			const middle = token === null ? null : findScreenMiddle(token, container.current);
-			setView((v) => {
+			moveView((v) => {
 				const point = middle === null ? findLotMiddle(lot) : fromScreen(v, middle);
 				return bringIntoView(v, point, visible, (tileSize.width / 2) * v.scale);
 			});
 		},
-		[container, inset, isKeyboard, setView],
+		[container, inset, isKeyboard, moveView],
 	);
 	const openOffer = useCallback(
 		(lot: Lot) => {
 			onTurnTo?.();
 			const visible = readVisible(container.current, inset.current);
-			setView((view) => placeAt(view, findLotMiddle(lot), visible, offerDown), true);
+			glide((view) => placeAt(view, findLotMiddle(lot), visible, offerDown), true);
 		},
-		[container, inset, setView, onTurnTo],
+		[container, inset, glide, onTurnTo],
 	);
 	const [offerLot, setOfferLot] = useState<Lot | null>(null);
 	const changeOffer = useCallback((lot: Lot, isOpen: boolean) => {
@@ -388,7 +390,34 @@ function useLotPans(
 		if (isOpen) setOfferLot(lot);
 		else setOfferLot((current) => (current === lot ? null : current));
 	}, []);
-	return { focus, openOffer, changeOffer, offerLot };
+	const offerAnchor = useRef<HTMLSpanElement>(null);
+	return { focus, openOffer, changeOffer, offerLot, offerAnchor };
+}
+
+interface OfferAnchorProps {
+	readonly ref: RefObject<HTMLSpanElement | null>;
+	readonly lot: Lot | null;
+	readonly view: View;
+}
+
+/**
+ * The box on screen of the lot whose offer is open, where the glide leaves it: outside the moving
+ * content, so it's there at once. Always in the page, since the offer reads it as it opens.
+ */
+function OfferAnchor({ ref, lot, view }: OfferAnchorProps) {
+	return <span ref={ref} aria-hidden data-offer-anchor="" style={findAnchorStyle(lot, view)} />;
+}
+
+function findAnchorStyle(lot: Lot | null, view: View): CSSProperties {
+	const box = lot === null ? { x: 0, y: 0, width: 0, height: 0 } : findFootprintBox(lot);
+	return {
+		position: "absolute",
+		left: view.x + box.x * view.scale,
+		top: view.y + box.y * view.scale,
+		width: box.width * view.scale,
+		height: box.height * view.scale,
+		pointerEvents: "none",
+	};
 }
 
 /** The content's transition, only while a glide moves it. */
@@ -396,9 +425,11 @@ function glidingAttribute(isGliding: boolean) {
 	return isGliding ? { className: glideClass } : {};
 }
 
-/** A glide's straight 400 ms move, which jumps under reduced motion (motion.json, "map-pan"). */
-const glideClass =
-	"transition-transform duration-(--duration-slow) ease-in-out motion-reduce:transition-none";
+/**
+ * A glide's straight 400 ms move (motion.json, "map-pan"). It is the map's own motion, so it runs
+ * for every player, under reduced motion too (admin, 22 Dec 2026, #1439).
+ */
+const glideClass = "transition-transform duration-(--duration-slow) ease-in-out";
 /** The game's phone, as globals.css's `phone` variant has it. */
 const phoneQuery =
 	"(pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 499px)";
@@ -459,7 +490,7 @@ interface Glide {
 	/** The player's own move of the camera: it stays. */
 	readonly moveView: (update: (view: View) => View, isFree?: boolean) => void;
 	/** Glides once to the view `update` gives, which stays: nothing takes the map back. */
-	readonly glide: (update: (view: View) => View) => void;
+	readonly glide: (update: (view: View) => View, isFree?: boolean) => void;
 }
 
 /**
@@ -520,11 +551,12 @@ function useGlide(
 	);
 	const [once, setOnce] = useState(0);
 	const glide = useCallback(
-		(update: (view: View) => View) => {
+		(update: (view: View) => View, isFree = false) => {
 			before.current = null;
 			setIsGliding(true);
-			// Clamped, unlike the glide beside a panel: the map stays here, so a later drag mustn't jump.
-			setView(update, false);
+			// Clamped by default, unlike the glide beside a panel: the map stays here, so a later drag
+			// mustn't jump.
+			setView(update, isFree);
 			setOnce((count) => count + 1);
 		},
 		[setView],
@@ -841,6 +873,7 @@ function LotButton({
 							offer.onOpenChange(isOpen);
 							pans.changeOffer(lot, isOpen);
 						}}
+						anchor={pans.offerAnchor}
 						isByKey={offer.isByKey}
 					/>
 				),
