@@ -190,38 +190,37 @@ export function listRecipeCards(
 	const facility = farm.facilities[index] ?? null;
 	if (facility === null) return [];
 
-	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
+	const isFirst = facility.lastRecipe === null;
 	const loop = findLoopCard(farm, storage, index);
 	const facilityId = currentContent.facilities[index]?.id;
-	return Object.entries(findRecipes(index)).flatMap(
-		([recipe, { tier, seconds, inputs, output }]) => {
-			const unlock = findUnlockLevel((row) =>
-				row.tiers.some((u) => u.facility === facilityId && u.tier === tier),
-			);
-			const isAhead = tier > facility.tier && (unlock === null || unlock > level + levelsAhead);
-			if (isAhead) return [];
+	return Object.entries(findRecipes(index)).flatMap(([recipe, content]) => {
+		const { tier, inputs, output } = content;
+		const unlock = findUnlockLevel((row) =>
+			row.tiers.some((u) => u.facility === facilityId && u.tier === tier),
+		);
+		const isAhead = tier > facility.tier && (unlock === null || unlock > level + levelsAhead);
+		if (isAhead) return [];
 
-			const action: Action = { type: "startJob", facility: index, recipe };
-			const tried = checkAction(farm, action);
-			const refusal = tried.ok ? null : tried.refusal;
-			const levelAhead = unlock !== null && unlock > level ? unlock : null;
-			const state = findState(refusal);
-			return [
-				{
-					recipe,
-					good: output.good,
-					name: capitalise(nameGood(output.good, 2)),
-					time: formatTimeLeft(Math.floor((seconds * perMille) / 1000) * 1000),
-					state,
-					reason: phraseLocked(refusal, levelAhead),
-					lock: state === "locked" ? phraseLock(tier, levelAhead) : null,
-					isLooped: loop?.recipe === recipe,
-					needs: listNeeds({ goods: inputs }, storage),
-					action,
-				},
-			];
-		},
-	);
+		const action: Action = { type: "startJob", facility: index, recipe };
+		const tried = checkAction(farm, action);
+		const refusal = tried.ok ? null : tried.refusal;
+		const levelAhead = unlock !== null && unlock > level ? unlock : null;
+		const state = findState(refusal);
+		return [
+			{
+				recipe,
+				good: output.good,
+				name: capitalise(nameGood(output.good, 2)),
+				time: formatTimeLeft(findJobMs(content, index, facility.tier, isFirst)),
+				state,
+				reason: phraseLocked(refusal, levelAhead),
+				lock: state === "locked" ? phraseLock(tier, levelAhead) : null,
+				isLooped: loop?.recipe === recipe,
+				needs: listNeeds({ goods: inputs }, storage),
+				action,
+			},
+		];
+	});
 }
 
 /** One add-on's icon in the panel's row. */
@@ -282,12 +281,21 @@ function findOutput(index: number, recipe: string): string {
 	return findRecipes(index)[recipe]?.output.good ?? recipe;
 }
 
+/** A job's time: the recipe's at `tier`, or the shorter one of a facility's first job (#1439). */
+function findJobMs(recipe: Recipe, index: number, tier: number, isFirst: boolean): number {
+	if (isFirst && recipe.firstJobSeconds !== undefined) return recipe.firstJobSeconds * 1000;
+
+	const perMille = findTierStats(index, tier)?.timePerMille ?? 1000;
+	return Math.floor((recipe.seconds * perMille) / 1000) * 1000;
+}
+
 /** The running job's share done, by the recipe's time at the facility's tier now. */
 function findProgress(facility: OwnedFacility, index: number, job: Job, now: number): number {
-	const seconds = findRecipes(index)[job.recipe]?.seconds ?? 0;
-	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
-	const ms = Math.floor((seconds * perMille) / 1000) * 1000;
-	if (job.status !== "running" || ms === 0) return 0;
+	const recipe = findRecipes(index)[job.recipe];
+	if (job.status !== "running" || recipe === undefined) return 0;
+
+	const ms = findJobMs(recipe, index, facility.tier, job.isFirst === true);
+	if (ms === 0) return 0;
 
 	return Math.min(1, Math.max(0, 1 - (job.readyAt - now) / ms));
 }
