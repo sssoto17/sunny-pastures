@@ -80,7 +80,7 @@ import {
 	type View,
 	type Visible,
 } from "./view";
-import { findGroundStyle, findWorld, type Rect } from "./world";
+import { findGroundStyle, findWorld, overLotsStyle, type Rect } from "./world";
 
 export type { GoodsFlight } from "./collect";
 export type { Lot } from "./lots";
@@ -179,8 +179,6 @@ export function FarmMap({
 	onTurnTo,
 }: FarmMapProps) {
 	const container = useRef<HTMLDivElement>(null);
-	// The HUD's box, from `Game`'s layout context (#1017): null until the HUD first publishes it.
-	const hudInset = useHudInset();
 	// The inset the camera last framed or clamped in, read by the camera's callbacks.
 	const inset = useRef(noInset);
 	const [{ view, bleed }, setCamera] = useState<Camera>(initialCamera);
@@ -238,33 +236,7 @@ export function FarmMap({
 		moveView((v) => zoomAt(v, factor, readCentre(container.current)));
 	};
 
-	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
-	// HUD's box can grow and shrink, as its rows wrap (#950). First of the effects, so the recentre
-	// below frames in the new box too.
-	useLayoutEffect(() => {
-		inset.current = hudInset ?? noInset;
-		setView((v) => v);
-	}, [hudInset, setView]);
-
-	// Once, before the first paint, so the farm opens on the starting lots; and once more when the
-	// HUD, mounted after the map, first publishes the box it covers (#612).
-	const hasHudInset = hudInset !== null;
-	useLayoutEffect(() => {
-		handleRecentre();
-	}, [handleRecentre, hasHudInset]);
-
-	// A resize changes the part of the map that is visible too, so the view is clamped again.
-	useLayoutEffect(() => {
-		const handleResize = () => {
-			setView((v) => v);
-		};
-		const element = container.current;
-		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleResize) : null;
-		if (element !== null) observer?.observe(element);
-		return () => {
-			observer?.disconnect();
-		};
-	}, [setView]);
+	useFraming(container, inset, setView, handleRecentre);
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
 		// Leave browser shortcuts (Ctrl/Cmd +, -, 0 zoom; Alt+arrows history) alone.
@@ -407,6 +379,48 @@ const glideClass =
 /** The game's phone, as globals.css's `phone` variant has it. */
 const phoneQuery =
 	"(pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 499px)";
+
+/**
+ * Keeps the camera to the part of the map that is visible: framed on the starting lots as the farm
+ * opens, and clamped again whenever that part changes, by the HUD's box or a resize. Pattern: a
+ * hook of layout effects, so every one of them runs before the paint.
+ */
+function useFraming(
+	container: RefObject<HTMLDivElement | null>,
+	inset: RefObject<HudInset>,
+	setView: (update: (view: View) => View) => void,
+	handleRecentre: () => void,
+): void {
+	// The HUD's box, from `Game`'s layout context (#1017): null until the HUD first publishes it.
+	const hudInset = useHudInset();
+	// A new HUD box changes the part of the map that is visible, so the view is clamped again: the
+	// HUD's box can grow and shrink, as its rows wrap (#950). First of the effects, so the recentre
+	// below frames in the new box too.
+	useLayoutEffect(() => {
+		inset.current = hudInset ?? noInset;
+		setView((v) => v);
+	}, [inset, hudInset, setView]);
+
+	// Once, before the first paint, so the farm opens on the starting lots; and once more when the
+	// HUD, mounted after the map, first publishes the box it covers (#612).
+	const hasHudInset = hudInset !== null;
+	useLayoutEffect(() => {
+		handleRecentre();
+	}, [handleRecentre, hasHudInset]);
+
+	// A resize changes the part of the map that is visible too, so the view is clamped again.
+	useLayoutEffect(() => {
+		const handleResize = () => {
+			setView((v) => v);
+		};
+		const element = container.current;
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(handleResize) : null;
+		if (element !== null) observer?.observe(element);
+		return () => {
+			observer?.disconnect();
+		};
+	}, [container, setView]);
+}
 
 /** What `useGlide` returns. */
 interface Glide {
@@ -646,23 +660,10 @@ function Lots(props: LotsProps) {
 			<Scenery layer="props" light={light} />
 			{/* What hangs under a lot for sale, its Buy tag or its locked tip, over every lot and
 			    prop, whose depths are small sums of tiles (#1288). */}
-			<div
-				ref={setLabels}
-				data-lot-labels=""
-				style={{
-					position: "absolute",
-					left: 0,
-					top: 0,
-					zIndex: labelsDepth,
-					pointerEvents: "none",
-				}}
-			/>
+			<div ref={setLabels} data-lot-labels="" style={overLotsStyle} />
 		</>
 	);
 }
-
-/** Over every lot's and prop's depth, `col + row` of a tile on the map. */
-const labelsDepth = 1000;
 
 interface LotButtonProps {
 	readonly lot: Lot;
