@@ -418,6 +418,33 @@ describe("FacilityPopover", () => {
 	});
 });
 
+describe("FacilityPopover, its panel's place (#1359)", () => {
+	it("stands the panel by its building on a desktop, and keeps the sheet on a phone", async () => {
+		const user = await renderFarm({});
+		const panel = (await openDialog(user, "Bakery")).parentElement;
+
+		// jsdom lays nothing out, so the place is the screen's least: what matters is that it has one.
+		expect(panel?.style.getPropertyValue("--beside-left")).toBe("16px");
+		expect(panel?.style.getPropertyValue("--beside-top")).toBe("76px");
+		// Only from `sm` up: below it the sheet's own classes hold.
+		expect(panel?.className).toContain("sm:left-(--beside-left)");
+		expect(panel?.className).toContain("sm:top-(--beside-top)");
+		expect(panel?.className).not.toMatch(/(^| )(left|top|absolute)/);
+		expect(panel?.className).toContain("max-sm:rounded-t-xl");
+	});
+
+	it("rises a press's words over the building on a desktop, clear of the panel beside it", async () => {
+		const user = await renderFarm({});
+		const bakery = await openDialog(user, "Bakery");
+
+		await user.click(within(bakery).getByRole("button", { name: "Start bread" }));
+
+		const cue = screen.getByText(/^\+1\s+queued$/).parentElement;
+		expect(cue?.className).toContain("sm:left-(--cue-middle)");
+		expect(cue?.className).toContain(" left-(--cue-right)");
+	});
+});
+
 describe("FacilityPopover, the dairy (#859)", () => {
 	it("makes cream from milk at tier 1, and collect moves it to the barn", async () => {
 		const user = await renderFarm({ barn: { milk: 2 }, facilities: [null, null, owned(1)] });
