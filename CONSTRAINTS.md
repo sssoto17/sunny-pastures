@@ -251,9 +251,9 @@ into `release`. The bot reviews and approves on the code alone, label or not (#5
 `guard / code-owned` are the hold, never a withheld approval, and only the admin removes the label.
 Removing it on the PR's current head is the admin's sign-off: `guard / code-owned` holds a PR that
 is code-owned or has ever carried the label until the admin's own account removes it on the head,
-and a push or a removal by anyone else puts it back (ADR-0002, area 2, "Solo-admin approvals";
-#565). This file owns when a PR gets the label, which rows the release checklist collects, and when
-the bot asks for a split.
+and a push or a removal by anyone else puts it back. A push that only rebases the PR, its own diff
+identical, keeps the sign-off (ADR-0002, area 2, "Solo-admin approvals"; #565). This file owns when
+a PR gets the label, which rows the release checklist collects, and when the bot asks for a split.
 
 ### Escalation criteria
 
@@ -262,16 +262,18 @@ knows it adds the label at `scripts/open-pr.sh --label review:admin` (never
 `gh pr create --label review:admin`). A row marked **no** is a release-checklist row: it adds no
 label and doesn't hold the PR, and an agent adds nothing for it. The reviewer bot checks every row
 on each review. For a held row it adds the label when it's missing, before it posts its review, with
-one plain PR comment that names the held rows, for example "escalated: Code-owned path" (#566). For
-a release-checklist row it posts one plain PR comment, `release-review: <rows>`, for example
-"release-review: Feature slice, Interface change", which the release PR collects (ADR-0002, area 2,
-"Release gate", decisions 6 and 7). That is all a missed row does: it is never a finding, never a
-review thread, never a Request changes and never a withheld approval. For the Code-owned path row,
-the check `guard / code-owned` adds the label from the diff as well, with a comment of the same
-shape, on the PR's first run: it runs when the PR opens, on each push and on each label change
-(#337, #565). A lane that adds the label when it opens the PR writes no comment; the bot's review
-names the rows. Those comments and reviews are the tuning data (below). The bot checks these rows
-before the [split size](#split-size), so on a PR it escalates, the size is only a note.
+one plain PR comment that names the held rows, for example "escalated: Code-owned path" (#566). It
+leaves the label off when Code-owned path is the only held row and `guard / code-owned` already
+passes on that head, since the admin has signed it off. For a release-checklist row it posts one
+plain PR comment, `release-review: <rows>`, for example "release-review: Feature slice, Interface
+change", which the release PR collects (ADR-0002, area 2, "Release gate", decisions 6 and 7). That
+is all a missed row does: it is never a finding, never a review thread, never a Request changes and
+never a withheld approval. For the Code-owned path row, the check `guard / code-owned` adds the
+label from the diff as well, with a comment of the same shape, on the PR's first run: it runs when
+the PR opens, on each push and on each label change (#337, #565). A lane that adds the label when it
+opens the PR writes no comment; the bot's review names the rows. Those comments and reviews are the
+tuning data (below). The bot checks these rows before the [split size](#split-size), so on a PR it
+escalates, the size is only a note.
 
 <!-- prettier-ignore -->
 | Criterion | Held per PR? | Applies when | Who flags it | Why |

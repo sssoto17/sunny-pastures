@@ -35,7 +35,7 @@
 # App's slug), ADMIN, FACTORY_APP (the factory App's slug), CTX (holds files.json), VERDICT,
 # THREADS_QUERY, RUNNER_TEMP, DEFAULT_BRANCH, BASE and BASE_SHA (the base gather judged), RESTORED
 # (the commit origin/<base> pointed at after claude-code-action's fetch, or "none"); CODEOWNERS
-# (default .github/CODEOWNERS, main's copy).
+# (default .github/CODEOWNERS, main's copy); GUARD_STATUS (`guard / code-owned` on HEAD, optional).
 # shellcheck disable=SC2016 # single-quoted jq programs, by design
 set -euo pipefail
 
@@ -220,6 +220,15 @@ list() { # held|release: that kind's rows, once each, comma-separated
     paste -sd, - | sed 's/,/, /g'
 }
 rows=$(list held) release_rows=$(list release)
+# A code-owned path the admin already signed off: `guard / code-owned` passes on this head with the
+# label off, by a sign-off made here or carried over an unchanged rebase (ADR-0002, area 2,
+# "Solo-admin approvals", decision 3). Labelling it again would undo that, on each rebase's review.
+# Only when it's the sole held row: any other is news the sign-off didn't cover. review.yml reads
+# the status with its own token; one it couldn't read, or not yet written, holds as before.
+if [[ $rows == "Code-owned path" && $labelled != true && ${GUARD_STATUS:-} == success ]]; then
+  echo "review:admin not added: guard / code-owned already passes on $HEAD"
+  rows=""
+fi
 # A finding whose path is `PR body` is fixed by a body edit alone, which starts no new review
 # (review.yml has no `edited`), so it never blocks (#825): listed in the body, never a thread.
 body_only='(.path | ascii_downcase | gsub("^\\s+|\\s+$"; "")) == "pr body"'

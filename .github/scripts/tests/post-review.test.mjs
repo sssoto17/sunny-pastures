@@ -573,6 +573,31 @@ describe("post-review.sh", () => {
 		expect(r.calls).toContain("-f event=APPROVE");
 	});
 
+	// Labelling it again would undo a sign-off carried over an unchanged rebase (ADR-0002, area 2).
+	describe("on a code-owned PR whose guard already passes on the head", () => {
+		const files = [{ filename: ".github/workflows/x.yml", status: "added" }];
+		const passes = { GUARD_STATUS: "success" };
+
+		it("adds no label, and leaves auto-merge on", () => {
+			const r = run(verdict(), { files, env: passes });
+			expect(r.calls).not.toContain("labels[]=review:admin");
+			expect(r.calls).not.toContain("issues/7/comments --silent");
+			expect(r.calls).toContain("-f event=APPROVE");
+			expect(r.out).toContain("auto_merge=on");
+		});
+
+		it.each(["failure", "pending", "unread", ""])("still adds it on a %j status", (status) => {
+			const r = run(verdict(), { files, env: { GUARD_STATUS: status } });
+			expect(r.calls).toContain("labels[]=review:admin");
+		});
+
+		it("still adds it for any other held row", () => {
+			const v = verdict({ escalation_rows: ["Not converging"] });
+			expect(run(v, { files, env: passes }).calls).toContain("labels[]=review:admin");
+			expect(run(v, { env: passes }).calls).toContain("labels[]=review:admin");
+		});
+	});
+
 	it("merges the verdict's rows with the path rows, once each", () => {
 		const files = [{ filename: "AGENTS.md", status: "modified" }];
 		const r = run(verdict({ escalation_rows: ["Not converging", "Code-owned path"] }), { files });
