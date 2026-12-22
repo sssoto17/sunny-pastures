@@ -21,10 +21,10 @@ export interface LotFloatProps {
 	/** The lot's box, which the card stands by. */
 	readonly anchor: RefObject<HTMLElement | null>;
 	/**
-	 * `badge`: the card's disc (8 px plus 24 px in from its corner) on the working badge, over the
-	 * lot's top right; `below`: centred 8 px under the building (the phone's head); `cue`: words
-	 * rising a quarter down the building, over an open panel: off its right on a phone, and
-	 * over its middle on a desktop, where the panel stands beside it (#1359).
+	 * `badge`: the card's disc (9 px in from its corner, its border and padding) on the lot's badge,
+	 * as large as the map's zoom draws it (#1369); `below`: centred 8 px under the building (the
+	 * phone's head); `cue`: words rising a quarter down the building, over an open panel: off its
+	 * right on a phone, and over its middle on a desktop, where the panel stands beside it (#1359).
 	 */
 	readonly at: "badge" | "below" | "cue";
 	readonly children: ReactNode;
@@ -39,10 +39,10 @@ export interface LotFloatProps {
 export function LotFloat({ anchor, at, children }: LotFloatProps) {
 	const [style, setStyle] = useState<CSSProperties | null>(null);
 	useLayoutEffect(() => {
-		const box = anchor.current?.getBoundingClientRect();
-		if (box === undefined) return;
+		const lot = anchor.current;
+		if (lot === null) return;
 
-		setStyle(placeFloat(box, at));
+		setStyle(placeFloat(lot.getBoundingClientRect(), at, readMapZoom(lot)));
 	}, [anchor, at]);
 	if (style === null) return null;
 
@@ -61,13 +61,25 @@ export function LotFloat({ anchor, at, children }: LotFloatProps) {
 	);
 }
 
+/** The map's zoom round `lot`: `--map-zoom`, which the map sets on its content; 1 without a map. */
+function readMapZoom(lot: HTMLElement): number {
+	return Number(getComputedStyle(lot).getPropertyValue("--map-zoom")) || 1;
+}
+
 function placeFloat(
 	box: DOMRect,
 	at: LotFloatProps["at"],
-): CSSProperties & Partial<Record<"--cue-right" | "--cue-middle", string>> {
+	zoom: number,
+): CSSProperties & Partial<Record<"--cue-right" | "--cue-middle" | "--map-zoom", string>> {
 	switch (at) {
 		case "badge":
-			return { left: box.right - 44, top: box.top - 56 };
+			// The badge's left edge is 36 map px in from the lot's right, its top 48 over the lot; the
+			// card, off the map, draws its disc at the same zoom, so the picture never jumps (#1369).
+			return {
+				left: box.right - 36 * zoom - 9,
+				top: box.top - 48 * zoom - 9,
+				"--map-zoom": String(zoom),
+			};
 		case "below":
 			return { left: box.left + box.width / 2, top: box.bottom + 8, translate: "-50% 0" };
 		case "cue":

@@ -14,6 +14,15 @@ export function getLotTile(name: string | RegExp): HTMLElement {
 	return tile;
 }
 
+/** The badge of the lot whose button is called `name`: the box the hover card opens from (#1369). */
+export function getLotBadge(name: string | RegExp): HTMLElement {
+	const lot = getLotTile(name).closest("button")?.parentElement;
+	const badge = lot?.querySelector("[data-progress]")?.parentElement ?? null;
+	if (badge === null) throw new Error(`The lot "${String(name)}" has no badge.`);
+
+	return badge;
+}
+
 /** The lot called `label` in the map's table. */
 export function findLot(label: string): (typeof lots)[number] {
 	const lot = lots.find((each) => each.label === label);
