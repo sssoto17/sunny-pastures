@@ -11,7 +11,7 @@ import { callApi, loadFarm, plantWheat, signUpPlayer } from "../harness";
 // own answer (`readyAt - at`, both server times), so a skew between this clock and the server's
 // doesn't matter, plus a margin for the commit's own latency.
 // Wheat's grow time in M3's content, written out; readGrowMs checks the plant agrees.
-const wheatGrowMs = 120_000;
+const wheatGrowMs = 12_000;
 const ripeningMarginMs = 3_000;
 const racers = 20;
 

@@ -5,7 +5,14 @@
 // at a time (section 6), Event Sourcing replay with a version step (section 5). Rejected: keeping
 // old sim builds side by side (section 8) and tolerant reading without a version upgrade (section
 // 6).
-import { sliceContent, v2Content, v3Content, v4Content } from "../content/index.js";
+import {
+	sliceContent,
+	v2Content,
+	v3Content,
+	v4Content,
+	v5Content,
+	v6Content,
+} from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
 import { createSim } from "../sim/index.js";
@@ -121,7 +128,9 @@ export interface Versions {
  * Version 4 turns on the add-on switches (#1144). Staging farms have played both, so both are
  * released (#1191). Each released version's hash is recorded here, and its logs by the recording
  * script (`.github/scripts/record-rules-version.mjs`).
- * The next tuning adds version 5: a released version's content is never edited (ADR-0006, section 2).
+ * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439). Each is
+ * open until its first farm acts under it: a released version's content is never edited (ADR-0006,
+ * section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -146,6 +155,18 @@ export const registry: Registry = {
 			contentHash: "bc1856a6b985068a8b3d402bb4459c8be163ff7b82d485c801cf1c0a872fd518",
 			upgrade: switchAddOnsOn(v4Content),
 			changes: ["facilities"],
+		},
+		{
+			content: v5Content,
+			contentHash: null,
+			upgrade: fillFromContent(v5Content),
+			changes: [],
+		},
+		{
+			content: v6Content,
+			contentHash: null,
+			upgrade: fillFromContent(v6Content),
+			changes: [],
 		},
 	],
 };

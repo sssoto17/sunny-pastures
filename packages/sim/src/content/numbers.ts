@@ -17,20 +17,25 @@ export function checkNumbers(content: Content): ContentFailure[] {
 
 /**
  * R2 (MUST-10.4): every timer is a whole number of seconds from 10 s to 24 h: each crop's grow
- * time, each recipe's tier-1 time, each pen's laying time and both refill delays at every Level.
+ * times, each recipe's tier-1 and
+ * first-job times, each pen's laying time and both refill delays at every Level.
  * A 0 s recipe or pen time repeats a step key, which `advance` throws on (#86, #88).
  */
 export function checkTimers(content: Content): ContentFailure[] {
 	const timers: [string, number][] = [
-		...Object.entries(content.crops).map(([id, crop]): [string, number] => [
-			`crops.${id}.growSeconds`,
-			crop.growSeconds,
-		]),
+		...Object.entries(content.crops).flatMap(([id, crop]) =>
+			listTimes(`crops.${id}`, {
+				growSeconds: crop.growSeconds,
+				firstLevelGrowSeconds: crop.firstLevelGrowSeconds,
+			}),
+		),
 		...content.facilities.flatMap((facility, i) =>
-			Object.entries(facility.recipes).map(([id, recipe]): [string, number] => [
-				`facilities[${String(i)}].recipes.${id}.seconds`,
-				recipe.seconds,
-			]),
+			Object.entries(facility.recipes).flatMap(([id, recipe]) =>
+				listTimes(`facilities[${String(i)}].recipes.${id}`, {
+					seconds: recipe.seconds,
+					firstJobSeconds: recipe.firstJobSeconds,
+				}),
+			),
 		),
 		...content.pens.map((pen, i): [string, number] => [`pens[${String(i)}].seconds`, pen.seconds]),
 		...content.levels.flatMap((row, i): [string, number][] => [
@@ -49,6 +54,16 @@ export function checkTimers(content: Content): ContentFailure[] {
 						"a timer is a whole number of seconds from 10 to 86400 (MUST-10.4).",
 					),
 				],
+	);
+}
+
+/** The `times` that content sets, each with its path under `path`. */
+function listTimes(
+	path: string,
+	times: Readonly<Record<string, number | undefined>>,
+): [string, number][] {
+	return Object.entries(times).flatMap(([key, seconds]): [string, number][] =>
+		seconds === undefined ? [] : [[`${path}.${key}`, seconds]],
 	);
 }
 

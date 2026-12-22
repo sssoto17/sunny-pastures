@@ -140,8 +140,7 @@ export function bringIntoView(view: View, point: Point, visible: Visible, margin
 
 /**
  * Pans, at its zoom, so the content point `point` sits centred across `visible` and `down` of the
- * way down it (0 its top, 1 its bottom). It doesn't clamp: a lot's offer pans past the clamp, and
- * the next move clamps again (#1288).
+ * way down it (0 its top, 1 its bottom). It doesn't clamp; the glide that uses it does (#1439).
  */
 export function placeAt(view: View, point: Point, visible: Visible, down: number): View {
 	return {

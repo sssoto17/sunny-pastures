@@ -348,7 +348,7 @@ describe("findDoubleTapView (#1177)", () => {
 });
 
 describe("placeAt", () => {
-	it("puts a point centred across the visible part and 0.3 of the way down it, at its zoom (#1288)", () => {
+	it("puts a point centred across the visible part and 0.3 of the way down it, at its zoom", () => {
 		const visible = { left: 0, top: 100, right: 400, bottom: 700 };
 		const view = placeAt({ x: 5, y: 5, scale: 2 }, { x: 50, y: 40 }, visible, 0.3);
 

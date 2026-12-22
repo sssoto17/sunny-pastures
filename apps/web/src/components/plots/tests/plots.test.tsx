@@ -16,6 +16,9 @@ import { getLotTile } from "../../map/tests/press";
 const start = 1_000_000;
 const growMs = currentContent.crops.wheat.growSeconds * 1000;
 
+/** The wheat bubble at Level 1, where wheat is quick (#1439). */
+const quickWheat = "Plant wheat, 2 coins, 12 s";
+
 const harness = useFarmHarness(start);
 
 function flushFrames() {
@@ -158,7 +161,7 @@ async function openWheatBubble() {
 	const strip = await openPlot(user, 1);
 	return {
 		envelope,
-		wheat: within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }),
+		wheat: within(strip).getByRole("button", { name: quickWheat }),
 	};
 }
 
@@ -173,7 +176,7 @@ function sentActions() {
 
 describe("PlotField", () => {
 	it("plants wheat, counts down, ripens on the clock and harvests into the silo", async () => {
-		const { user, envelope } = await renderFarm();
+		const { user, envelope } = await renderFarm(farmWith((farm) => ({ ...farm, xp: 10 })));
 		expect(spriteOf("Plot 1: empty")).toMatch(/plot-empty/);
 
 		const strip = await openPlot(user, 1);
@@ -253,7 +256,7 @@ describe("PlotField", () => {
 	it("rolls the plot back when the server refuses a planting, and the HUD shows why", async () => {
 		const { user } = await renderFarm();
 		const strip = await openPlot(user, 2);
-		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
+		await user.click(within(strip).getByRole("button", { name: quickWheat }));
 
 		await act(() => harness.fake.sends[0]?.answer(failure("refused")));
 
@@ -269,13 +272,13 @@ describe("PlotField", () => {
 		const { user, envelope } = await renderFarm();
 		expect(screen.getByRole("status").textContent).toBe("");
 		const strip = await openPlot(user, 1);
-		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
+		await user.click(within(strip).getByRole("button", { name: quickWheat }));
 		// The farm clock is fake, but the retry's wait is a real timer: 1 ms here.
 		await act(() => harness.fake.sends[0]?.answer(failure("network", 1)));
 
 		expect(screen.getByRole("status").textContent).toBe("Reconnecting…");
 		const other = await openPlot(user, 2);
-		const wheat = within(other).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
+		const wheat = within(other).getByRole("button", { name: quickWheat });
 		expect(wheat.hasAttribute("disabled")).toBe(true);
 
 		await waitFor(() => {
@@ -340,7 +343,7 @@ describe("PlotField", () => {
 		const { user } = await renderFarm({ ...poor, state: { ...poor.state, coins: 1 } });
 		const strip = await openPlot(user, 1);
 
-		const wheat = within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" });
+		const wheat = within(strip).getByRole("button", { name: quickWheat });
 		expect(wheat.getAttribute("data-state")).toBe("short");
 		expect(wheat.hasAttribute("disabled")).toBe(true);
 		expect(within(strip).getAllByText(/^Needs \d more coins?\.$/)).toHaveLength(1);
@@ -427,7 +430,7 @@ describe("PlotField", () => {
 		const { user } = await renderFarm(farmWith((farm) => ({ ...farm, coins: 4 })));
 		const strip = await openPlot(user, 1);
 
-		sweep(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }), [1, 2, 3]);
+		sweep(within(strip).getByRole("button", { name: quickWheat }), [1, 2, 3]);
 
 		expect(statuses()).toEqual(["growing", "growing", "empty", "empty", "empty", "empty"]);
 		// Once above the field; the live region says it too.
@@ -493,7 +496,7 @@ describe("PlotField", () => {
 		const { user } = await renderFarm(farmWith(withRipe(2, 3)));
 		const strip = await openPlot(user, 1);
 
-		await user.click(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
+		await user.click(within(strip).getByRole("button", { name: quickWheat }));
 		expect(statuses()?.[0]).toBe("growing");
 		const swipe = press(plotTile(2));
 		swipe.move(20, 3);
@@ -507,7 +510,7 @@ describe("PlotField", () => {
 	it("fades and shakes the carried picture once a drag runs out of coins", async () => {
 		const { user } = await renderFarm(farmWith((farm) => ({ ...farm, coins: 4 })));
 		const strip = await openPlot(user, 1);
-		const drag = press(within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }));
+		const drag = press(within(strip).getByRole("button", { name: quickWheat }));
 
 		drag.move(20, 1);
 		expect(readCarried()?.querySelector("[data-refused]")?.getAttribute("data-refused")).toBe(
@@ -547,7 +550,7 @@ describe("PlotField", () => {
 		screen.getByRole("button", { name: "Plot 1: empty" }).focus();
 		await user.keyboard("{Enter}");
 		const strip = screen.getByRole("dialog", { name: "Plant on plot 1" });
-		within(strip).getByRole("button", { name: "Plant wheat, 2 coins, 2 min" }).focus();
+		within(strip).getByRole("button", { name: quickWheat }).focus();
 		await user.keyboard("{Enter}");
 		flushFrames();
 		expect(document.activeElement).toBe(

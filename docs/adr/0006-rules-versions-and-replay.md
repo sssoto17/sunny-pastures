@@ -80,7 +80,9 @@ they are taken or not, and its content is frozen as it stands. When to take that
 ahead of its first farm or at M4's close-out, is the admin's call (#926). (Taken 7 Dec 2026, #926:
 version 2 was released at `main`'s content after the admin cleared its staging rows, and the next
 tuning opens version 3. Taken 22 Dec 2026 for versions 3 and 4, #1191: staging farms had played
-both, so they were frozen at `main`'s content, and the next tuning opens version 5.)
+both, so they were frozen at `main`'s content, and the next tuning opens version 5. Opened 22 Dec
+2026, #1439: version 5 makes wheat quick at Level 1, and version 6 a feed mill's first chicken
+feed.)
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.

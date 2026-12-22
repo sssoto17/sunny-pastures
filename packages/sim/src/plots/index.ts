@@ -1,8 +1,8 @@
 // Plots: buying, planting, ripening and harvesting crops (MUST-01, MUST-06.1).
 import { assertTime } from "../advance/index.js";
 import type { AutomatedStep, StepSource } from "../advance/index.js";
-import type { Content } from "../content/index.js";
-import { firstListedLevels, gainXp, lockedReason, purchase } from "../progress/index.js";
+import type { Content, Crop } from "../content/index.js";
+import { firstListedLevels, gainXp, levelOf, lockedReason, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { mulberry32 } from "../random/index.js";
 import { refuse } from "../state/index.js";
@@ -51,7 +51,8 @@ export function preparePlotRules(
 			id,
 			level: levels.get(id) ?? null,
 			seedPrice: crop.seedPrice,
-			growMs: crop.growSeconds * 1000,
+			firstLevelGrowMs: growMsOf(crop, 1),
+			growMs: growMsOf(crop, 2),
 			baseYield: crop.baseYield,
 			// A draw is a uniform uint32, so it falls under this with odds bonusPerMille / 1000.
 			bonusBelow: Math.floor((crop.bonusPerMille * uint32End) / 1000),
@@ -66,6 +67,17 @@ export function preparePlotRules(
 		progress,
 		storage,
 	};
+}
+
+/**
+ * How long `crop` grows, in ms, when it is planted at `level` (MUST-01.2; #1439). The client reads it
+ * too, for the time it shows.
+ */
+export function growMsOf(
+	{ growSeconds, firstLevelGrowSeconds = growSeconds }: Crop,
+	level: number,
+): number {
+	return (level === 1 ? firstLevelGrowSeconds : growSeconds) * 1000;
 }
 
 /**
@@ -123,7 +135,8 @@ export function plant(farm: FarmState, index: number, cropId: string, rules: Plo
 		);
 	}
 
-	const readyAt = farm.time + crop.growMs;
+	const isFirstLevel = levelOf(farm.xp, rules.progress) === 1;
+	const readyAt = farm.time + (isFirstLevel ? crop.firstLevelGrowMs : crop.growMs);
 	assertTime(readyAt);
 	const growing = { status: "growing", crop: crop.id, readyAt } as const;
 	return {
@@ -203,6 +216,8 @@ interface CropRules {
 	/** The Level that unlocks the crop, or null if no Level lists it: then it is never planted. */
 	readonly level: number | null;
 	readonly seedPrice: number;
+	/** Its grow time when planted at Level 1, then at any later one (#1439). */
+	readonly firstLevelGrowMs: number;
 	readonly growMs: number;
 	readonly baseYield: number;
 	readonly bonusBelow: number;

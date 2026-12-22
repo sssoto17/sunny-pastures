@@ -179,6 +179,12 @@ export interface Recipe {
 	readonly output: GoodCount;
 	/** Whole seconds a job takes at tier 1 (MUST-03.3, MUST-10.4); in ms once, per tier (D7). */
 	readonly seconds: number;
+	/**
+	 * The same for the first job a facility ever starts, at any tier, so a new player's first goods
+	 * come soon (#1439). Absent before rules version 6, and for a recipe that always takes `seconds`
+	 * (ADR-0006, section 8).
+	 */
+	readonly firstJobSeconds?: number;
 	/** XP that collecting a job gives (MUST-05.2). */
 	readonly xp: number;
 }
@@ -234,6 +240,12 @@ export interface Crop {
 	readonly seedPrice: number;
 	/** Whole seconds from planting to ready (MUST-01.2); createSim converts it to ms once (D7). */
 	readonly growSeconds: number;
+	/**
+	 * The same for a crop planted while the farm is at Level 1, so a new player's first harvest comes
+	 * at once (#1439). Absent before rules version 5, and for a crop that always takes `growSeconds`
+	 * (ADR-0006, section 8).
+	 */
+	readonly firstLevelGrowSeconds?: number;
 	readonly baseYield: number;
 	/** The chance of the bonus, out of 1000, drawn from the yields stream (MUST-01.4, D16). */
 	readonly bonusPerMille: number;
@@ -686,16 +698,49 @@ export const v3Content = {
  * Rules version 4's content (#1144): version 3's with the add-on switches on, so each bought add-on
  * switches on and off and the Loop loops the recipe the player picks (ADR-0006, section 8: a
  * behaviour change ships as a new version whose content switches it on). Staging farms have played
- * it, so it is frozen too (#1191): the next tuning adds version 5.
+ * it, so it is frozen too (#1191): a tuning adds a new version.
  */
 export const v4Content = { ...v3Content, addOnSwitches: true } as const satisfies Content;
+
+/**
+ * Rules version 5's content (#1439): version 4's, with wheat that grows in 12 seconds at Level 1
+ * (admin, 22 Dec 2026). One round of the six start plots and its orders reaches Level 2, so a new
+ * player's only long wait is gone, and XP never falls, so the quick wheat doesn't come back.
+ */
+export const v5Content = {
+	...v4Content,
+	crops: {
+		...v4Content.crops,
+		wheat: { ...v4Content.crops.wheat, firstLevelGrowSeconds: 12 },
+	},
+} as const satisfies Content;
+
+const [v5FeedMill, ...v5OtherFacilities] = v5Content.facilities;
+
+/**
+ * Rules version 6's content (#1439): version 5's, with a feed mill whose first chicken feed takes 15
+ * seconds (admin, 22 Dec 2026), so the onboarding hints reach the first feeding without a wait.
+ */
+export const v6Content = {
+	...v5Content,
+	facilities: [
+		{
+			...v5FeedMill,
+			recipes: {
+				...v5FeedMill.recipes,
+				chickenFeed: { ...v5FeedMill.recipes.chickenFeed, firstJobSeconds: 15 },
+			},
+		},
+		...v5OtherFacilities,
+	],
+} as const satisfies Content;
 
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 4;
+export const currentRulesVersion = 6;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v4Content;
+export const currentContent = v6Content;
