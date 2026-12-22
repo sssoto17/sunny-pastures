@@ -158,7 +158,7 @@ export async function loadFarm(deps: GameDeps, playerId: PlayerId): Promise<Load
 /** What an audit runs on: its own store and the rules' check, and none of the loop's deps. */
 export interface AuditDeps {
 	readonly audits: AuditStore;
-	readonly rules: Pick<Rules, "listFaults">;
+	readonly rules: Pick<Rules, "listFaults" | "listMismatches">;
 	readonly timing: Timing;
 }
 
@@ -166,28 +166,52 @@ export interface AuditDeps {
 export type AuditResult = { readonly kind: "audited"; readonly audit: AuditReport } | Busy;
 
 /**
- * Rebuilds a farm at server time `t` from its log and checks it against MUST-14's invariants
- * (`GET /api/audit`, MUST-16.2; #878). Never writes. A log that doesn't replay is the store's
- * error, as on a load, so it is `busy` with the reason for the server's log.
+ * Rebuilds a farm at server time `t` from its log and checks it against MUST-14's invariants, and
+ * compares its whole log with its answers and snapshots (`GET /api/audit`, MUST-16.2, 16.3; #878,
+ * #879). Never writes. A farm whose log was edited is flagged even when the edit keeps it from being
+ * rebuilt; one that can't be rebuilt with nothing to explain it is the store's error, as on a load,
+ * so it is `busy` with the reason for the server's log.
  */
-export async function auditFarm(
+export async function auditFarm(deps: AuditDeps, farmId: string, t: number): Promise<AuditResult> {
+	const { audits, rules, timing } = deps;
+	const log = await callStore(deps, "load", () => audits.readLog(farmId));
+	if (!log.ok) return log.busy;
+
+	const mismatches = timing.withTiming("sim", () => rules.listMismatches(farmId, log.value));
+	const rebuilt = await rebuildFarm(deps, farmId, t);
+	if (!rebuilt.ok && mismatches.length === 0) return rebuilt.busy;
+
+	const farm = rebuilt.ok ? rebuilt.value : unbuilt;
+	return { kind: "audited", audit: { farm: farmId, t, ...farm, mismatches } };
+}
+
+/** What an audit says of the farm at `t`. */
+type RebuiltFarm = Pick<AuditReport, "seq" | "rulesVersion" | "hash" | "faults">;
+
+/** A flagged farm that can't be rebuilt at `t`. */
+const unbuilt: RebuiltFarm = { seq: null, rulesVersion: null, hash: null, faults: [] };
+
+/** The farm at `t`, checked. An edited snapshot may hold no farm at all, so the check can throw too. */
+async function rebuildFarm(
 	{ audits, rules, timing }: AuditDeps,
 	farmId: string,
 	t: number,
-): Promise<AuditResult> {
+): Promise<Stored<RebuiltFarm>> {
 	const rebuilt = await callStore({ timing }, "load", () => audits.stateAt(farmId, t));
-	if (!rebuilt.ok) return rebuilt.busy;
+	if (!rebuilt.ok) return rebuilt;
 
 	const { state, seq, rulesVersion } = rebuilt.value;
-	const audit = timing.withTiming("sim", () => ({
-		farm: farmId,
-		t,
-		seq,
-		rulesVersion,
-		hash: stateHash(state),
-		faults: rules.listFaults({ state, rulesVersion }),
-	}));
-	return { kind: "audited", audit };
+	try {
+		const value = timing.withTiming("sim", () => ({
+			seq,
+			rulesVersion,
+			hash: stateHash(state),
+			faults: rules.listFaults({ state, rulesVersion }),
+		}));
+		return { ok: true, value };
+	} catch (error) {
+		return { ok: false, busy: { kind: "busy", cause: "store", error } };
+	}
 }
 
 /** One attempt's sim work: the farm after the action, and the answer to commit with it. */

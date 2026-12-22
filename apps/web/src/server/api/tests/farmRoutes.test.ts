@@ -5,7 +5,7 @@ import { registry, type Registry } from "@sunny-pastures/sim/versions";
 
 import type { PlayerId, PlayerResult } from "@/server/auth";
 import { createRules, type Rules } from "@/server/rules";
-import type { AuditStore, GameStore } from "@/server/store";
+import type { AuditStore, FarmAt, FarmLog, GameStore } from "@/server/store";
 
 import { createMemoryMetrics, type MemoryMetrics } from "../../store/tests/memoryMetrics";
 import { createMemoryProfiles } from "../../store/tests/memoryProfiles";
@@ -402,7 +402,7 @@ function setUp(options: SetUpOptions = {}): {
 	const deferred: (() => Promise<void>)[] = [];
 	const metrics = options.metrics ?? null;
 	const audits = createMemoryAuditStore({ farms, rebuildAt: rules.rebuildAt });
-	vi.spyOn(audits, "stateAt");
+	for (const method of ["stateAt", "readLog"] as const) vi.spyOn(audits, method);
 	const profiles = createMemoryProfiles();
 	vi.spyOn(profiles, "writeName");
 	const routes = createFarmRoutes({
@@ -439,6 +439,7 @@ describe("GET /api/audit (getAudit)", () => {
 		expectContractHeaders(response, ["total"]);
 		expectNoStoreCall(store);
 		expect(audits.stateAt).not.toHaveBeenCalled();
+		expect(audits.readLog).not.toHaveBeenCalled();
 	});
 
 	it("answers the admin a played farm's hash at t, with no invariant broken (MUST-16.2)", async () => {
@@ -458,6 +459,7 @@ describe("GET /api/audit (getAudit)", () => {
 				rulesVersion: currentRulesVersion,
 				hash: stateHash(state),
 				faults: [],
+				mismatches: [],
 			},
 		});
 		expectContractHeaders(response, ["load", "sim", "total"]);
@@ -495,19 +497,79 @@ describe("GET /api/audit (getAudit)", () => {
 			message: "The time t is later than the server's time.",
 		});
 		expect(audits.stateAt).not.toHaveBeenCalled();
+		expect(audits.readLog).not.toHaveBeenCalled();
 	});
 
-	it("answers 503 and logs the reason when the log doesn't replay (ADR-0006, section 5)", async () => {
-		const error = new Error("Replay error: the rules refused the logged action at seq 2.");
+	it("flags a farm whose stored answer isn't what its log gives, beside the farm at t (T10, #879)", async () => {
+		const played = setUp({ isAdmin: true });
+		await plantOnce(played);
+		const { routes, audits, playerId } = played;
+		const { rows, snapshots } = await audits.readLog(playerId);
+		const edited = rows.map((row) => ({ ...row, answerHash: "another hash" }));
+		vi.mocked(audits.readLog).mockResolvedValue({ rows: edited, snapshots });
+
+		// The whole log is compared, so an edit later than t is found too.
+		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=999`));
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			audit: {
+				seq: 0,
+				faults: [],
+				mismatches: ["answers that differ from the log: 1 of 1, the first at seq 1"],
+			},
+		});
+	});
+
+	const lostRow = { rows: [], snapshots: [{ seq: 100, at: 1, rulesVersion: 1, state: null }] };
+	const noFarm = { state: {}, seq: 100, rulesVersion: 1 };
+	it.each<[string, (audits: AuditStore) => void]>([
+		[
+			"the log doesn't replay",
+			(audits) => vi.mocked(audits.stateAt).mockRejectedValue(new Error("Replay error: refused.")),
+		],
+		[
+			"its snapshot holds no farm",
+			(audits) => vi.mocked(audits.stateAt).mockResolvedValue(noFarm as unknown as FarmAt),
+		],
+	])("flags a farm it can't rebuild, with null for the farm at t, when %s", async (_why, edit) => {
 		const { routes, audits, playerId, logged } = setUp({ isAdmin: true });
-		vi.mocked(audits.stateAt).mockRejectedValue(error);
+		vi.mocked(audits.readLog).mockResolvedValue(lostRow as unknown as FarmLog);
+		edit(audits);
 
 		const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=5`));
 
-		expect(response.status).toBe(503);
-		expect(await response.json()).toMatchObject({ error: "busy" });
-		expect(logged).toEqual([error]);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			audit: {
+				farm: playerId,
+				t: 5,
+				seq: null,
+				rulesVersion: null,
+				hash: null,
+				faults: [],
+				mismatches: [
+					"snapshots of an action the log doesn't have: 1 of 1, the first at seq 100 under rules version 1",
+				],
+			},
+		});
+		expect(logged).toEqual([]);
 	});
+
+	it.each(["stateAt", "readLog"] as const)(
+		"answers 503 and logs the reason when %s fails with nothing to flag",
+		async (method) => {
+			const error = new Error("Store error: connection refused.");
+			const { routes, audits, playerId, logged } = setUp({ isAdmin: true });
+			vi.mocked(audits[method]).mockRejectedValue(error);
+
+			const response = await routes.getAudit(buildAuditRequest(`?farm=${playerId}&t=5`));
+
+			expect(response.status).toBe(503);
+			expect(await response.json()).toMatchObject({ error: "busy" });
+			expect(logged).toEqual([error]);
+		},
+	);
 
 	it("writes no latency sample: MUST-19.1 measures the players' routes", async () => {
 		const { routes, deferred } = setUp({ metrics: createMemoryMetrics() });
