@@ -41,7 +41,7 @@ function setArt() {
 }
 
 function renderMap(state: FarmState = farm) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
+	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
 	return screen.getByRole("group", { name: "Farm map" });
 }
 

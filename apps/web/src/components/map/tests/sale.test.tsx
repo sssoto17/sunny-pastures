@@ -7,20 +7,19 @@ import { currentContent, type Action, type FarmState } from "@sunny-pastures/sim
 
 import { clientSim as sim } from "@/client/sim";
 import { FarmProvider } from "@/client/store/context";
-import { createHeldStore, holdFarm } from "@/client/store/tests/held";
+import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
 
 import { FarmMap } from "../index";
+import { createBuyCheck } from "../sale";
 import { getLotTile } from "./press";
 
 /** A farm map over the real sim: "Buy" applies the action it sends, as the store would. */
 function SaleMap({
 	start,
-	level,
 	onOpen,
 	onBuy,
 }: {
 	start: FarmState;
-	level: number;
 	onOpen: () => void;
 	onBuy?: (action: Action) => void;
 }) {
@@ -33,7 +32,7 @@ function SaleMap({
 	};
 	return (
 		<FarmProvider value={store}>
-			<FarmMap level={level} onBuy={handleBuy} onOpen={onOpen} />
+			<FarmMap onBuy={handleBuy} onOpen={onOpen} />
 		</FarmProvider>
 	);
 }
@@ -47,14 +46,14 @@ async function openOffer(
 	name: string,
 	onBuy: (action: Action) => void = vi.fn(),
 ): Promise<HTMLElement> {
-	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} onBuy={onBuy} />);
+	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} onOpen={vi.fn()} onBuy={onBuy} />);
 	await userEvent.click(getLotTile(new RegExp(`^Buy ${name}, `)));
 	return screen.getByRole("dialog", { name });
 }
 
 /** Renders the same farm with the feed mill's lot focused, its focus visible as after a key. */
 async function renderMillFocusedByKey(): Promise<HTMLElement> {
-	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
+	render(<SaleMap start={{ ...newFarm(500), xp: 10 }} onOpen={vi.fn()} />);
 	const lot = screen.getByRole("button", { name: /^Buy Feed mill, / });
 	await userEvent.keyboard("{Tab}");
 	act(() => {
@@ -63,6 +62,31 @@ async function renderMillFocusedByKey(): Promise<HTMLElement> {
 	expect(lot.hasAttribute("data-focus-visible")).toBe(true);
 	return lot;
 }
+
+describe("createBuyCheck", () => {
+	const { price } = currentContent.pens[0];
+	const findRefusal = createBuyCheck({ type: "buyPen", pen: 0 });
+
+	it("gives the sim's reason: too low a Level before too few coins, and null once buyable (#1346)", () => {
+		expect(findRefusal(newFarm(0))).toEqual({ kind: "locked", level: 2 });
+		expect(findRefusal({ ...newFarm(price - 1), xp: 10 })).toEqual({ kind: "coins", short: 1 });
+		expect(findRefusal({ ...newFarm(price), xp: 10 })).toBeNull();
+	});
+
+	it("asks the sim again when a slice of the farm changes, never for its time alone (#1346)", () => {
+		const attempt = vi.spyOn(sim, "attempt");
+		const findOnce = createBuyCheck({ type: "buyPen", pen: 0 });
+		const farm = newFarm(0);
+
+		findOnce(farm);
+		expect(findOnce({ ...farm, time: farm.time + 1000 })).toEqual({ kind: "locked", level: 2 });
+		expect(attempt).toHaveBeenCalledTimes(1);
+
+		expect(findOnce({ ...farm, xp: 10 })).toEqual({ kind: "coins", short: price });
+		expect(attempt).toHaveBeenCalledTimes(2);
+		attempt.mockRestore();
+	});
+});
 
 describe("FarmMap lots for sale", () => {
 	it("shows the name and price, no Level line, and buys the feed mill at Level 2 (#1052)", async () => {
@@ -79,7 +103,7 @@ describe("FarmMap lots for sale", () => {
 	});
 
 	it("opens no offer on a lot whose Level isn't reached, and says which Level opens it (#1288)", async () => {
-		render(<SaleMap start={newFarm(500)} level={1} onOpen={vi.fn()} />);
+		render(<SaleMap start={newFarm(500)} onOpen={vi.fn()} />);
 
 		await userEvent.click(getLotTile(/^Feed mill, for sale/));
 
@@ -90,7 +114,7 @@ describe("FarmMap lots for sale", () => {
 
 	it("disables Buy when the coins fall short and says how many are missing", async () => {
 		const { price } = currentContent.pens[0];
-		render(<SaleMap start={{ ...newFarm(price - 1), xp: 10 }} level={2} onOpen={vi.fn()} />);
+		render(<SaleMap start={{ ...newFarm(price - 1), xp: 10 }} onOpen={vi.fn()} />);
 
 		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
 
@@ -98,9 +122,24 @@ describe("FarmMap lots for sale", () => {
 		expect(screen.getByText("You need 1 more coin. Deliver orders to earn them.")).toBeTruthy();
 	});
 
+	it("turns Buy on, and takes the reason away, once the farm has the coins (#1346)", async () => {
+		const { price } = currentContent.pens[0];
+		const store = createHeldStore({ ...newFarm(price - 12), xp: 10 });
+		renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={vi.fn()} />, store);
+		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
+		const buy = screen.getByRole("button", { name: /^Buy/ });
+		expect(buy.hasAttribute("disabled")).toBe(true);
+		expect(screen.getByText("You need 12 more coins. Deliver orders to earn them.")).toBeTruthy();
+
+		holdFarm(store, { ...newFarm(price), xp: 10 });
+
+		expect(buy.hasAttribute("disabled")).toBe(false);
+		expect(screen.queryByText(/^You need/)).toBeNull();
+	});
+
 	it("buys the chicken pen, and a bought lot calls onOpen with the lot", async () => {
 		const onOpen = vi.fn();
-		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={onOpen} />);
+		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} onOpen={onOpen} />);
 
 		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
 		await userEvent.click(screen.getByRole("button", { name: /^Buy/ }));
@@ -140,7 +179,7 @@ describe("FarmMap lots for sale", () => {
 	});
 
 	it("gives Buy the focus when a key opens the offer, and closes it on Escape (#1288)", async () => {
-		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
+		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} onOpen={vi.fn()} />);
 		const lot = screen.getByRole("button", { name: /^Buy Feed mill, / });
 
 		act(() => {
@@ -185,7 +224,7 @@ describe("FarmMap lots for sale", () => {
 		const store = createHeldStore(start);
 		render(
 			<FarmProvider value={store}>
-				<FarmMap level={2} onBuy={vi.fn()} onOpen={vi.fn()} />
+				<FarmMap onBuy={vi.fn()} onOpen={vi.fn()} />
 			</FarmProvider>,
 		);
 		await userEvent.click(getLotTile(/^Buy Feed mill, /));
@@ -202,7 +241,7 @@ describe("FarmMap lots for sale", () => {
 	});
 
 	it("hands the focus to the bought lot after a Buy by keyboard (#1288)", async () => {
-		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} level={2} onOpen={vi.fn()} />);
+		render(<SaleMap start={{ ...newFarm(500), xp: 10 }} onOpen={vi.fn()} />);
 		act(() => {
 			screen.getByRole("button", { name: /^Buy Feed mill, / }).focus();
 		});
@@ -236,7 +275,7 @@ describe("FarmMap lots for sale", () => {
 		["Dairy", "facility", 2],
 	] as const)("buys the %s at Level 4 (#859)", async (name, kind, index) => {
 		const onOpen = vi.fn();
-		render(<SaleMap start={{ ...newFarm(500), xp: 60 }} level={4} onOpen={onOpen} />);
+		render(<SaleMap start={{ ...newFarm(500), xp: 60 }} onOpen={onOpen} />);
 
 		await userEvent.click(getLotTile(new RegExp(`^Buy ${name}, `)));
 		expect(screen.getByRole("dialog", { name }).textContent).not.toContain("Level");

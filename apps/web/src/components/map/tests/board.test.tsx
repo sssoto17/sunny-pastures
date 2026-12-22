@@ -14,7 +14,7 @@ import { renderMapWithHud } from "./hud";
 const farm = sim.newFarm("farm-board");
 
 function renderGround(): HTMLElement {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} />, createHeldStore(farm));
+	renderWithStore(<FarmMap onBuy={vi.fn()} />, createHeldStore(farm));
 	return findGround(screen.getByRole("group", { name: "Farm map" }));
 }
 

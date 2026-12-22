@@ -40,11 +40,8 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-function renderMap(state = farm, level = 1) {
-	renderWithStore(
-		<FarmMap level={level} onBuy={vi.fn()} onOpen={vi.fn()} />,
-		createHeldStore(state),
-	);
+function renderMap(state = farm) {
+	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={vi.fn()} />, createHeldStore(state));
 	return screen.getByRole("group", { name: "Farm map" });
 }
 
@@ -111,7 +108,7 @@ describe("FarmMap lots", () => {
 	it("names a plot by its crop and state, and a lot for sale by its price or its Level (#1288)", () => {
 		const planted = sim.apply(farm, { type: "plant", plot: 2, crop: "wheat" }, 0);
 		if (!planted.ok) throw new Error(planted.reason);
-		renderMap({ ...planted.state, pens: [], facilities: [] }, 2);
+		renderMap({ ...planted.state, xp: 10 });
 
 		expect(screen.getByRole("button", { name: "Plot 3: wheat, growing" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Plot 1: empty" })).toBeTruthy();
@@ -123,7 +120,7 @@ describe("FarmMap lots", () => {
 	});
 
 	it("draws a locked lot as a faint, sparse outline with no ghost and no tag (#1288)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] }, 2);
+		renderMap({ ...farm, xp: 10 });
 
 		const bakery = screen.getByRole("button", { name: /^Bakery, for sale/ });
 		expect(bakery.querySelector("img")).toBeNull();
@@ -136,7 +133,7 @@ describe("FarmMap lots", () => {
 	});
 
 	it("gives a lot whose Level is reached a firmer line over a wash, its ghost and its Buy tag (#1288)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] }, 2);
+		renderMap({ ...farm, xp: 10 });
 
 		const mill = screen.getByRole("button", { name: /^Buy Feed mill, / });
 		const outline = document.querySelector('[data-lot-outline="facility-0"] path');
@@ -155,7 +152,7 @@ describe("FarmMap lots", () => {
 	});
 
 	it("hangs the Buy tag 4 map px under the front corner, never smaller than its real size (#1288)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] }, 2);
+		renderMap({ ...farm, xp: 10 });
 
 		const tag = document.querySelector<HTMLElement>('[data-price-tag="pen-0"]');
 		const { x, y, width, height } = findFootprintBox(findLot("Chicken pen"));
@@ -166,7 +163,7 @@ describe("FarmMap lots", () => {
 
 	it("says which Level opens a locked lot on a tap, for 2.4 s or until the next tap (#1288)", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
-		renderMap({ ...farm, pens: [], facilities: [] }, 1);
+		renderMap();
 		const tip = () => screen.queryByRole("status");
 
 		await userEvent.click(getLotTile(/^Bakery, for sale/));
@@ -184,7 +181,7 @@ describe("FarmMap lots", () => {
 	});
 
 	it("draws the outlines under every lot and prop, over the roads (#952)", () => {
-		renderMap({ ...farm, pens: [], facilities: [] });
+		renderMap();
 
 		const outlines = [...document.querySelectorAll<HTMLElement>("[data-lot-outline]")];
 		expect(outlines.map((each) => each.dataset["lotOutline"])).toEqual(
@@ -471,7 +468,7 @@ describe("FarmMap camera", () => {
 		// A phone-sized map, where a clamped pan would leave the pen, near the world's front edge,
 		// low on the screen.
 		layOutMap(400, 600);
-		const map = renderMap({ ...farm, pens: [], facilities: [] }, 2);
+		const map = renderMap({ ...farm, xp: 10 });
 		const pen = findLot("Chicken pen");
 		const { x, y, width, height } = findFootprintBox(pen);
 
@@ -486,7 +483,7 @@ describe("FarmMap camera", () => {
 	it("pans to a goods token that takes keyboard focus, which stands above its lot (#1133)", () => {
 		layOutMap();
 		const pen = { trough: 0, animals: [{ status: "idle" as const }], products: 1 };
-		const map = renderMap({ ...farm, pens: [pen] });
+		const map = renderMap({ ...farm, pens: [pen, null] });
 		const start = readOffset(map);
 		const scale = readScale(map);
 		// The token's middle stands 150 content px above the chicken pen's footprint's middle.

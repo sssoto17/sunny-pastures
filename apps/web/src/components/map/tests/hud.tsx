@@ -24,7 +24,7 @@ export function renderMapWithHud(farm: FarmState) {
 	);
 	const showMap = (inset: HudInset | null) => (
 		<>
-			<FarmMap level={1} onBuy={vi.fn()} onOpen={vi.fn()} />
+			<FarmMap onBuy={vi.fn()} onOpen={vi.fn()} />
 			<PublishHudInset inset={inset} />
 		</>
 	);
