@@ -74,6 +74,20 @@ describe("listFrozenFaults", () => {
 		]);
 	});
 
+	it.each([3, 4])(
+		"finds any change to the game's version %i content, released once staging played it (#1191)",
+		(version) => {
+			const later = registry.later.map((entry, i) => {
+				const silo = { ...entry.content.silo, capacity: entry.content.silo.capacity + 1 };
+				return i + 2 === version ? { ...entry, content: { ...entry.content, silo } } : entry;
+			});
+
+			expect(listFrozenFaults({ ...registry, later })).toEqual([
+				`version ${String(version)}'s content no longer hashes to its recorded hash`,
+			]);
+		},
+	);
+
 	it("finds a version released after an unreleased one", () => {
 		const skipped = withTuned({ contentHash: stateHash(tunedContent) });
 
