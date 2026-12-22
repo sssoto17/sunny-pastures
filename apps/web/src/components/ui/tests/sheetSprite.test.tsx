@@ -1,82 +1,90 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { SheetSprite } from "../index";
+import { SheetSprite, Walker } from "../index";
 
-function renderSheet(isFlipped?: boolean) {
-	const { container } = render(
-		<SheetSprite
-			src="idle.webp"
-			altSrc="eat.webp"
-			offset={0.25}
-			{...(isFlipped === undefined ? {} : { isFlipped })}
-		/>,
-	);
+const sheets = { idle: "idle.webp", eat: "eat.webp", walk: "walk.webp" };
+
+function renderSheet() {
+	const { container } = render(<SheetSprite sheets={sheets} offset={0.25} />);
 	const root = container.firstElementChild as HTMLElement;
 	const [shadow, cell] = [...root.children] as HTMLElement[];
-	const [main, alt] = [...(cell?.querySelectorAll("img") ?? [])];
-	return { root, shadow, cell, main, alt };
+	return { root, shadow, cell, images: [...root.querySelectorAll("img")] };
 }
 
 describe("SheetSprite", () => {
 	it("fills its box, hidden from assistive technology and taking no press", () => {
-		const { root, main } = renderSheet();
+		const { root, images } = renderSheet();
 
 		expect(root.getAttribute("aria-hidden")).toBe("true");
 		expect(root.className).toContain("size-full");
 		expect(root.className).toContain("pointer-events-none");
-		expect(main?.getAttribute("alt")).toBe("");
+		expect(images.map((each) => each.alt)).toEqual(["", "", ""]);
 	});
 
-	it("steps each sheet's 6 cells across a clipped cell, the main one resting and the other turning", () => {
-		const { cell, main, alt } = renderSheet();
+	it("steps each sheet's 6 cells across a clipped cell, and shows the one its walker names", () => {
+		const { cell, images } = renderSheet();
 
 		expect(cell?.className).toContain("overflow-hidden");
-		expect(main?.getAttribute("src")).toBe("idle.webp");
-		expect(alt?.getAttribute("src")).toBe("eat.webp");
-		expect(main?.className).toContain("w-[600%]");
-		expect(main?.className).toContain(
-			"sheet-frames_steps(6)_infinite,sheet-rest_step-end_infinite",
-		);
-		expect(alt?.className).toContain("sheet-frames_steps(6)_infinite,sheet-turn_step-end_infinite");
-		expect(alt?.className).toContain("invisible");
+		expect(images.map((each) => each.getAttribute("src"))).toEqual(Object.values(sheets));
+		for (const image of images) {
+			expect(image.className).toContain("w-[600%]");
+			expect(image.className).toContain("sheet-frames_steps(6)_infinite");
+		}
+		// Without a walker it idles.
+		expect(images.map((each) => /visibility:([^\]]+)/.exec(each.className)?.[1])).toEqual([
+			"var(--sheet-idle,visible)",
+			"var(--sheet-eat,hidden)",
+			"var(--sheet-walk,hidden)",
+		]);
 	});
 
-	it("plays a loop in 1.5 s and the whole cycle in 12 s, both sheets alike (#1364)", () => {
-		const { main, alt } = renderSheet();
+	it("plays a loop in 1.5 s, every sheet alike (#1364)", () => {
+		const times = renderSheet().images.map((each) => each.style.animationDuration);
 
-		expect(main?.style.animationDuration).toBe("1500ms, 12000ms");
-		expect(alt?.style.animationDuration).toBe("1500ms, 12000ms");
+		expect(times).toEqual(["1500ms", "1500ms", "1500ms"]);
 	});
 
 	it("loads after the farm's own pictures, as the props do", () => {
-		const { main } = renderSheet();
-
-		expect(main?.getAttribute("loading")).toBe("lazy");
-		expect(main?.getAttribute("fetchpriority")).toBe("low");
+		for (const image of renderSheet().images) {
+			expect(image.getAttribute("loading")).toBe("lazy");
+			expect(image.getAttribute("fetchpriority")).toBe("low");
+			expect(image.getAttribute("decoding")).toBe("async");
+		}
 	});
 
-	it("starts its offset into the cycle, both sheets together", () => {
-		const { main, alt } = renderSheet();
+	it("starts its offset into the loop, every sheet together", () => {
+		const delays = renderSheet().images.map((each) => each.style.animationDelay);
 
-		expect(main?.style.animationDelay).toBe("-3000ms");
-		expect(alt?.style.animationDelay).toBe("-3000ms");
+		expect(delays).toEqual(["-375ms", "-375ms", "-375ms"]);
 	});
 
-	it("mirrors its sheets, not its shadow, when flipped", () => {
-		const flipped = renderSheet(true);
+	it("turns its sheets the way its walker faces, not its shadow", () => {
+		const { cell, shadow } = renderSheet();
 
-		expect(flipped.cell?.className).toContain("-scale-x-100");
-		expect(flipped.shadow?.className).not.toContain("-scale-x-100");
-		expect(flipped.shadow?.className).toContain("rounded-[50%]");
-		expect(renderSheet(false).cell?.className).not.toContain("-scale-x-100");
+		expect(cell?.className).toContain("[scale:var(--sheet-facing,1)_1]");
+		expect(shadow?.className).not.toContain("--sheet-facing");
+		expect(shadow?.className).toContain("rounded-[50%]");
+	});
+
+	it("reads only what a Walker writes: the three sheets and the facing (#1321)", () => {
+		const legs = [{ at: 0, x: 0, y: 0, pose: "idle", isFlipped: false }] as const;
+		const { container } = render(
+			<Walker walk={{ duration: 1000, legs }} size={20}>
+				<SheetSprite sheets={sheets} offset={0} />
+			</Walker>,
+		);
+		const css = container.querySelector("style")?.textContent ?? "";
+		const read = [...container.innerHTML.matchAll(/var\((--sheet-\w+)/g)].map(([, name]) => name);
+
+		expect(read).toHaveLength(4);
+		expect(new Set(read).size).toBe(4);
+		for (const name of read) expect(css).toContain(`${String(name)}:`);
 	});
 
 	it("tells its owner when a sheet fails to load", () => {
 		const onError = vi.fn();
-		const { container } = render(
-			<SheetSprite src="idle.webp" altSrc="eat.webp" offset={0} onError={onError} />,
-		);
+		const { container } = render(<SheetSprite sheets={sheets} offset={0} onError={onError} />);
 		const [, alt] = [...container.querySelectorAll("img")];
 		if (alt === undefined) throw new Error("No second sheet.");
 

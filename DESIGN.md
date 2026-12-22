@@ -644,12 +644,12 @@ Stall Rule). Its name says what a press does.
 
 ### SheetSprite
 
-A creature from a sprite sheet of 6 square cells, standing on a soft oval ground shadow in
-`scene-soil-2`, never baked into the art (#1320). It fills its box, one cell's size, and steps
-through its main sheet at 250 ms a cell (`steps(6)`, moving the sheet under the clipped cell),
-switches to its other sheet for 2 of every 8 loops, and starts at its own point in the 12 s cycle,
-so a group never moves in step. Mirrored for left; the shadow stays. Motion always on (The Still
-Stall Rule). Decoration: hidden from assistive tech; its owner takes any press. The pens' animals.
+A creature from its sprite sheets, each one row of 6 square cells, standing on a soft oval ground
+shadow in `scene-soil-2`, never baked into the art (#1320). It fills its box, one cell's size, and
+steps through one sheet at 250 ms a cell (`steps(6)`, moving the sheet under the clipped cell): the
+idle, eat or walk sheet its Walker names, mirrored when it heads left; the shadow stays. It starts
+at its own point in the loop, so a group never moves in step. Motion always on (The Still Stall
+Rule). Decoration: hidden from assistive tech; its owner takes any press. The pens' animals.
 
 ### Walker
 

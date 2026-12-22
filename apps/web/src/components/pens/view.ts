@@ -122,13 +122,16 @@ export function findAnimalSprite(index: number): SpriteId {
 }
 
 /**
- * The art's idle and eat sheets of an animal of `kind` (#1238, "The export"): one folder per pen
- * under `animals/`, the cow pen's `cow/` and the chicken pen's `chicken/`, for its rooster and
- * chicks too.
+ * The art's sheets of an animal of `kind` (#1238, "The export"): one folder per pen under
+ * `animals/`, the cow pen's `cow/` and the chicken pen's `chicken/`, for its rooster and chicks too.
  */
-export function findAnimalSheets(kind: string): { readonly idle: string; readonly eat: string } {
+export function findAnimalSheets(kind: string): Record<"idle" | "eat" | "walk", string> {
 	const base = `animals/${kind === "cow" ? "cow" : "chicken"}/${kind}`;
-	return { idle: `${base}-idle-side.webp`, eat: `${base}-eat.webp` };
+	return {
+		idle: `${base}-idle-side.webp`,
+		eat: `${base}-eat.webp`,
+		walk: `${base}-walk-side.webp`,
+	};
 }
 
 /** The slot a `feed` fed: idle before, producing after; null if none ate (the trough filled). */

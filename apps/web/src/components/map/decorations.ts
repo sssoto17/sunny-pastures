@@ -442,7 +442,7 @@ export interface StagedAnimal extends LotPoint {
 	readonly size: number;
 	/** Faces left: the sheets face right, so it is drawn mirrored. */
 	readonly isFlipped: boolean;
-	/** How far into its sheets' cycle it starts, as a share of it, so a herd never moves in step. */
+	/** How far into its sheets' loop it starts, as a share of it, so a herd never moves in step. */
 	readonly offset: number;
 	/** Its loop of rests and walks, from this spot and back, in the lot's own box (#1321). */
 	readonly route: Walk;
@@ -545,9 +545,8 @@ export function findPenStage(lot: Lot): PenStage | null {
 		kind: spot.kind,
 		size: exportCell * animalScales[spot.kind],
 		isFlipped: spot.isFlipped,
-		// 0.19 of the cycle keeps neighbours apart in it and out of step in their loops (0.19 × 8 is
-		// about 1.5 of them), with no randomness.
-		offset: (index * 0.19) % 1,
+		// 0.37 of the loop, about 2 of its 6 cells, keeps neighbours out of step with no randomness.
+		offset: (index * 0.37) % 1,
 		route: findRoute({
 			seed: lot.index * 100 + index,
 			start: local(spot.col, spot.row),

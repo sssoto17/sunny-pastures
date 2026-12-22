@@ -45,7 +45,7 @@ interface HerdSpot extends StagePoint {
 	readonly kind: string;
 	readonly size: number;
 	readonly isFlipped: boolean;
-	/** How far into its sheets' cycle it starts, as a share of it. */
+	/** How far into its sheets' loop it starts, as a share of it. */
 	readonly offset: number;
 }
 
@@ -341,18 +341,16 @@ interface AnimalPictureProps {
 /** An animal's sheets from the art (#1320), or its sprite without them. */
 function AnimalPicture({ spot, fallback }: AnimalPictureProps) {
 	const [hasFailed, setHasFailed] = useState(false);
-	const { idle, eat } = findAnimalSheets(spot.kind);
-	const [src, altSrc] = [findArtUrl(idle), findArtUrl(eat)];
-	if (src === null || altSrc === null || hasFailed) {
+	const files = findAnimalSheets(spot.kind);
+	const [idle, eat, walk] = [files.idle, files.eat, files.walk].map(findArtUrl);
+	if (!idle || !eat || !walk || hasFailed) {
 		return fallback === undefined ? null : <Sprite id={fallback} alt="" />;
 	}
 
 	return (
 		<SheetSprite
-			src={src}
-			altSrc={altSrc}
+			sheets={{ idle, eat, walk }}
 			offset={spot.offset}
-			isFlipped={spot.isFlipped}
 			onError={() => {
 				setHasFailed(true);
 			}}
