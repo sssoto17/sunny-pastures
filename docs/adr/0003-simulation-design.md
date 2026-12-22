@@ -372,6 +372,22 @@ Decided by the admin on 22 Dec 2026, after playing the onboarding hints.
 at 2 minutes); a stored count of plantings (a new fact in the state for one rule); a shorter time
 shown only in the client (the server would refuse the harvest).
 
+### Amended 22 Dec 2026: a quick first job (#1439)
+
+Decided by the admin on 22 Dec 2026, with the hints for the first chicken feed.
+
+- **Rule.** A recipe may carry `firstJobSeconds`: the time of the first job its facility ever
+  starts, at any tier. Chicken feed's is 15 s from rules version 6 (`v6Content`), against 60 s
+  after. Versions 1 to 5 don't carry it, so they replay as before. R2 holds it to 10 s or more.
+- **What says "first".** `lastRecipe`, which is null until a facility's first job starts and never
+  again, so it can't be had twice. A mill bought before version 6 that never ran has it too.
+- **`isFirst` on the job.** The running job keeps it, so the client's ring can measure the 15 s;
+  nothing in the rules reads it. No older farm has it, so `upgrade` changes nothing.
+
+**Rejected:** quick feed at a Level, as the wheat has it (the mill opens at Level 2, and a player
+can stay there for many batches); a new version 5 content (farms may act under it once it is on
+`main`, ADR-0006, section 2).
+
 ## 12. Facilities, jobs and storage (#84)
 
 Decided by #84's lane on 11 Nov, under the admin's brief (content values and these shapes are the

@@ -43,7 +43,13 @@ export type Job =
 	 * Finishes as an automated step at `readyAt`, in ms, stored when the job starts so a later
 	 * rules version doesn't move it (ADR-0006, section 7; MUST-06.7).
 	 */
-	| { readonly status: "running"; readonly recipe: string; readonly readyAt: number }
+	| {
+			readonly status: "running";
+			readonly recipe: string;
+			readonly readyAt: number;
+			/** Set on a facility's first job when it takes the recipe's `firstJobSeconds` (#1439). */
+			readonly isFirst?: true;
+	  }
 	/** Its goods wait in the facility until collected (MUST-03.4). */
 	| { readonly status: "done"; readonly recipe: string };
 
@@ -159,6 +165,7 @@ export function prepareFacilityRules(
 					ms: [1000, ...facility.tiers.map((tier) => tier.timePerMille)].map(
 						(perMille) => Math.floor((recipe.seconds * perMille) / 1000) * 1000,
 					),
+					firstJobMs: recipe.firstJobSeconds === undefined ? null : recipe.firstJobSeconds * 1000,
 					xp: recipe.xp,
 				},
 			]),
@@ -254,7 +261,8 @@ function buyTier(farm: FarmState, index: number, tier: number, rules: FacilityRu
  * Starts a job: needs the recipe at the facility's tier, a free queue slot at that tier and every
  * input in storage, which leaves storage now (MUST-03.2, 03.5). It finishes at the later of now
  * and the previous job's finish, plus the recipe's time at the facility's tier now, stored now
- * (MUST-03.3; ADR-0006, section 7), so a tier bought later never moves it (MUST-06.7). The recipe
+ * (MUST-03.3; ADR-0006, section 7), so a tier bought later never moves it (MUST-06.7). A
+ * facility's first job may be shorter (`firstJobSeconds`, #1439). The recipe
  * becomes the facility's last, which its Loop starts again (MUST-06.5).
  */
 function startJob(farm: FarmState, index: number, recipeId: string, rules: FacilityRules): Attempt {
@@ -291,9 +299,16 @@ function queueJob(farm: FarmState, index: number, recipeId: string, rules: Facil
 	// so a job still running ends after the farm's time and a done one ended at or before it.
 	const last = owned.jobs[owned.jobs.length - 1];
 	const from = last?.status === "running" ? last.readyAt : farm.time;
-	const readyAt = from + findTier(facility, recipe.ms, owned.tier);
+	// `lastRecipe` is null until the facility's first job starts (#1439).
+	const firstMs = owned.lastRecipe === null ? recipe.firstJobMs : null;
+	const readyAt = from + (firstMs ?? findTier(facility, recipe.ms, owned.tier));
 	assertTime(readyAt);
-	const job: Job = { status: "running", recipe: recipe.id, readyAt };
+	const job: Job = {
+		status: "running",
+		recipe: recipe.id,
+		readyAt,
+		...(firstMs === null ? {} : { isFirst: true }),
+	};
 	const queued = { ...owned, jobs: [...owned.jobs, job], lastRecipe: recipe.id };
 	return { ok: true, state: replaceFacility(taken.state, index, queued) };
 }
@@ -655,6 +670,8 @@ interface RecipeRule {
 	readonly output: GoodCount;
 	/** The job's time in ms at each tier, tier 1 first. */
 	readonly ms: readonly number[];
+	/** The time of the first job its facility ever starts (#1439); null where that is no different. */
+	readonly firstJobMs: number | null;
 	readonly xp: number;
 }
 

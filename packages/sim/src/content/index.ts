@@ -179,6 +179,12 @@ export interface Recipe {
 	readonly output: GoodCount;
 	/** Whole seconds a job takes at tier 1 (MUST-03.3, MUST-10.4); in ms once, per tier (D7). */
 	readonly seconds: number;
+	/**
+	 * The same for the first job a facility ever starts, at any tier, so a new player's first goods
+	 * come soon (#1439). Absent before rules version 6, and for a recipe that always takes `seconds`
+	 * (ADR-0006, section 8).
+	 */
+	readonly firstJobSeconds?: number;
 	/** XP that collecting a job gives (MUST-05.2). */
 	readonly xp: number;
 }
@@ -709,12 +715,32 @@ export const v5Content = {
 	},
 } as const satisfies Content;
 
+const [v5FeedMill, ...v5OtherFacilities] = v5Content.facilities;
+
+/**
+ * Rules version 6's content (#1439): version 5's, with a feed mill whose first chicken feed takes 15
+ * seconds (admin, 22 Dec 2026), so the onboarding hints reach the first feeding without a wait.
+ */
+export const v6Content = {
+	...v5Content,
+	facilities: [
+		{
+			...v5FeedMill,
+			recipes: {
+				...v5FeedMill.recipes,
+				chickenFeed: { ...v5FeedMill.recipes.chickenFeed, firstJobSeconds: 15 },
+			},
+		},
+		...v5OtherFacilities,
+	],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 5;
+export const currentRulesVersion = 6;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v5Content;
+export const currentContent = v6Content;

@@ -47,6 +47,11 @@ describe("findHead", () => {
 		});
 	});
 
+	it("measures a mill's quick first job against its own time (#1439)", () => {
+		const first = { status: "running", recipe: "chickenFeed", readyAt: start + 9_000 } as const;
+		expect(findHead(owned([{ ...first, isFirst: true }]), 0, start).progress).toBeCloseTo(0.4);
+	});
+
 	it("says goods are ready when only done jobs wait, and idle with none", () => {
 		expect(findHead(owned([done("bread")]), bakery, start).line).toBe("Goods ready to collect");
 		expect(findHead(owned([]), bakery, start)).toEqual({ good: null, line: "Idle", progress: 0 });

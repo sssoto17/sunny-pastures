@@ -127,7 +127,7 @@ The feed mill, the bakery and the dairy, each with a timed queue.
 | --- | --- | --- |
 | MUST-03.1 | The recipes, and the **tier** at which each becomes available: feed mill: tier 1 chicken feed, tier 2 cow feed. Dairy: tier 1 cream, tier 2 butter, tier 3 cheese. Bakery: tier 1 bread, tier 2 cookies, tier 3 strawberry cake. Inputs, outputs and times are per content. | `content` |
 | MUST-03.2 | Starting a **job** needs the recipe available at the facility's current tier, a free queue slot and every input in storage. The inputs leave storage when the job starts. Otherwise it is refused. | `unit`, `accept` |
-| MUST-03.3 | Jobs run one after another in the order they were started. A job finishes at the later of its start and the previous job's finish, plus the recipe's duration at the tier the facility had when the job started. | `unit`, `prop` |
+| MUST-03.3 | Jobs run one after another in the order they were started. A job finishes at the later of its start and the previous job's finish, plus the recipe's duration at the tier the facility had when the job started. _Amended 22 Dec 2026 (admin, #1439):_ content can give a recipe a shorter time for the first job its facility ever starts, and chicken feed has one. | `unit`, `prop` |
 | MUST-03.4 | Finished goods wait in the facility until collected. Collecting moves them to the barn and gives XP. It is refused if the barn can't hold them. | `unit`, `accept` |
 | MUST-03.5 | A job keeps its queue slot until its goods are collected. The number of slots follows the facility's tier (MUST-06.2). | `unit` |
 | MUST-03.6 | Every crop and every animal product is an input to at least one recipe, and strawberry cake needs goods from crops, animals and the dairy. | `content` |
