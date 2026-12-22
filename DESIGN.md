@@ -393,12 +393,17 @@ soft warm drop shadow that follows its pill.
 - **Dialog:** a centred linen card (at most 28 rem wide, 24 px padding) over a 40% walnut scrim,
   under the header. It fades in, and scales up from 95% only when motion is allowed. A question the
   game waits on (the first visit's name, #872) can't be dismissed: the header drops its ×, and
-  neither Escape nor the scrim closes it. Docked (`placement="dock"`, a facility's panel, #1144), it
-  keeps the map in view on a lighter 15% scrim: a 400 px card on the right below the HUD on a
-  desktop, sliding in from the right, and a sheet up from the bottom on a phone, at most 64% of the
-  screen high, rounded at its top corners. Its header carries the building's picture (40 px) before
-  the name, and one muted line under the name ("Tier 1 of 3 · 2 slots"); its padding is 16 px at the
-  sides and 14 px between sections, as the prototype's (#1055).
+  neither Escape nor the scrim closes it. Beside its building (`placement="beside"`, a facility's or
+  a pen's panel, #1144, #1359), it keeps the map in view on a lighter 15% scrim. On a tablet and a
+  desktop (640 px wide and up) it is a 400 px card 12 px right of the building, their middles level
+  as it opens, sliding in from the right. Without room there it opens on the left, and without room
+  on either side on the roomier one, over the building. It always shifts to stay on screen, below
+  the HUD's top row and 16 px in from the other edges, and it follows the building as the map moves.
+  A drag on the map beside it still pans the map; a plain click or tap there closes it. On a phone
+  it is a sheet up from the bottom, at most 64% of the screen high, rounded at its top corners. Its
+  header carries the building's picture (40 px) before the name, and one muted line under the name
+  ("Tier 1 of 3 · 2 slots"); its padding is 16 px at the sides and 14 px between sections, as the
+  prototype's (#1055).
 - **Toast:** a raised linen card at the bottom centre (the top on a phone), with a quiet close
   button; up to three stack. `showToast(message, { tone })` takes one of three tones, `neutral` by
   default (#847). Each pairs its colour with a leading 20 px icon and the message's words (The Never
@@ -842,10 +847,10 @@ home bar: the map's zoom and recentre, on desktop; a phone has none (#1177).
   opens the pen's panel; nothing on the map shows the feed mill (#1371). The pen's badge is its
   product on the way in a RingBadge, and a desktop hover grows the head of a HoverCard out of it,
   with no queue: the animals are the queue. A press on the pen, its parts, its badge or a fed animal
-  opens its panel in the facility panel's dock: the pen in small and its product line, "Where
-  chicken feed comes from" as a Chain, the hint line and the upgrades; short of feed, "No chicken
-  feed left." and the one red, "Make chicken feed", which opens the mill's panel as its Chain stop
-  does, while the map glides the mill clear of the dock (400 ms, `ease-in-out`, none under reduced
+  opens its panel beside it, as a facility's: the pen in small and its product line, "Where chicken
+  feed comes from" as a Chain, the hint line and the upgrades; short of feed, "No chicken feed
+  left." and the one red, "Make chicken feed", which opens the mill's panel as its Chain stop does,
+  while the map glides the mill and its panel into view (400 ms, `ease-in-out`, none under reduced
   motion). On a phone the pen's own panel glides the pen to the top middle, over the sheet.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a

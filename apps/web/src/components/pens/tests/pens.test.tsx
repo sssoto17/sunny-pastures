@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
@@ -26,6 +26,11 @@ const mill: OwnedFacility = {
 	lastRecipe: null,
 	addOns: { loop: false, collector: false },
 };
+
+// jsdom has no pointer capture; the map asks for it once a press becomes a drag.
+beforeAll(() => {
+	HTMLElement.prototype.setPointerCapture = vi.fn();
+});
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -56,6 +61,31 @@ async function openPopover(user: ReturnType<typeof userEvent.setup>) {
 /** The map's moving content, whose transform is the camera. */
 function readCamera(): HTMLElement | null {
 	return document.querySelector<HTMLElement>("[style*='--map-zoom']");
+}
+
+/** A finger's or a mouse's press at `x` on the scrim. */
+const pressAt = (x: number) => ({ pointerId: 1, isPrimary: true, clientX: x, clientY: 100 });
+
+function getScrim(): HTMLElement {
+	const scrim = document.querySelector<HTMLElement>("[data-drag-through]");
+	if (scrim === null) throw new Error("No panel's scrim is on screen.");
+
+	return scrim;
+}
+
+/** Presses the scrim and lets go in place. */
+function pressScrim() {
+	fireEvent.pointerDown(getScrim(), pressAt(100));
+	fireEvent.pointerUp(getScrim(), pressAt(100));
+	fireEvent.click(getScrim());
+}
+
+/** Drags 40 px over the scrim; a mouse's click follows the release, as a browser sends it. */
+function dragScrim() {
+	fireEvent.pointerDown(getScrim(), pressAt(100));
+	fireEvent.pointerMove(getScrim(), pressAt(140));
+	fireEvent.pointerUp(getScrim(), pressAt(140));
+	fireEvent.click(getScrim());
 }
 
 /** Taps the feed bubble named `bubble` on the map, lands its feed, and returns the action sent. */
@@ -164,6 +194,48 @@ describe("PenPopover", () => {
 		expect(camera?.style.transform).not.toBe(from);
 		await closePopover(user, "Chicken pen");
 		expect(camera?.style.transform).toBe(from);
+	});
+
+	it("stands its panel by the pen on a desktop (#1359)", async () => {
+		const user = await renderFarm({});
+
+		const panel = (await openPopover(user)).parentElement;
+
+		expect(panel?.style.getPropertyValue("--beside-left")).toBe("16px");
+	});
+
+	it("lets a drag beside its panel pan the map on a desktop, and a plain press close it (#1359)", async () => {
+		await openPopover(await renderFarm({}));
+		const from = readCamera()?.style.transform;
+
+		dragScrim();
+		expect(readCamera()?.style.transform).not.toBe(from);
+		expect(screen.getByRole("dialog", { name: "Chicken pen" })).toBeTruthy();
+
+		pressScrim();
+		act(() => {
+			vi.advanceTimersByTime(500);
+		});
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
+	});
+
+	it("keeps the map still under a drag beside a phone's sheet, which closes it (#1359)", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(width < 40rem)",
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		await openPopover(await renderFarm({}));
+		const from = readCamera()?.style.transform;
+
+		dragScrim();
+		act(() => {
+			vi.advanceTimersByTime(500);
+		});
+
+		expect(readCamera()?.style.transform).toBe(from);
+		expect(screen.queryByRole("dialog", { name: "Chicken pen" })).toBeNull();
 	});
 
 	it("leaves the map where it is on a desktop", async () => {

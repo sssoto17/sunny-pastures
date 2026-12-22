@@ -168,6 +168,26 @@ describe("FacilityPopover", () => {
 		await user.pointer({ keys: "[/TouchA]", target: tile });
 	});
 
+	it("shows no head for a touch held on its panel's scrim, as the press closes the panel (#1359)", async () => {
+		const user = await renderFarm({});
+		await openDialog(user, "Bakery");
+		const scrim = document.querySelector("[data-drag-through]");
+		if (scrim === null) throw new Error("The panel has no scrim.");
+
+		await user.pointer({ keys: "[TouchA>]", target: scrim });
+		// Past the 500 ms hold, on the real timer the hold uses.
+		await new Promise((resolve) => {
+			setTimeout(resolve, 700);
+		});
+		await user.pointer({ keys: "[/TouchA]", target: scrim });
+		act(() => {
+			vi.advanceTimersByTime(500);
+		});
+
+		expect(screen.queryByRole("dialog", { name: "Bakery" })).toBeNull();
+		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
+	});
+
 	it("shows a working building's badge with its ring, and the building breathes (#1144)", async () => {
 		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 45_000 } as const;
 		await renderFarm({ facilities: [owned(1, [running]), owned(2)] });
@@ -415,6 +435,33 @@ describe("FacilityPopover", () => {
 			expect(within(dialog).queryByRole("tab")).toBeNull();
 			await user.keyboard("{Escape}");
 		}
+	});
+});
+
+describe("FacilityPopover, its panel's place (#1359)", () => {
+	it("stands the panel by its building on a desktop, and keeps the sheet on a phone", async () => {
+		const user = await renderFarm({});
+		const panel = (await openDialog(user, "Bakery")).parentElement;
+
+		// jsdom lays nothing out, so the place is the screen's least: what matters is that it has one.
+		expect(panel?.style.getPropertyValue("--beside-left")).toBe("16px");
+		expect(panel?.style.getPropertyValue("--beside-top")).toBe("76px");
+		// Only from `sm` up: below it the sheet's own classes hold.
+		expect(panel?.className).toContain("sm:left-(--beside-left)");
+		expect(panel?.className).toContain("sm:top-(--beside-top)");
+		expect(panel?.className).not.toMatch(/(^| )(left|top|absolute)/);
+		expect(panel?.className).toContain("max-sm:rounded-t-xl");
+	});
+
+	it("rises a press's words over the building on a desktop, clear of the panel beside it", async () => {
+		const user = await renderFarm({});
+		const bakery = await openDialog(user, "Bakery");
+
+		await user.click(within(bakery).getByRole("button", { name: "Start bread" }));
+
+		const cue = screen.getByText(/^\+1\s+queued$/).parentElement;
+		expect(cue?.className).toContain("sm:left-(--cue-middle)");
+		expect(cue?.className).toContain(" left-(--cue-right)");
 	});
 });
 

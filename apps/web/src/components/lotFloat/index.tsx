@@ -22,10 +22,11 @@ export interface LotFloatProps {
 	readonly anchor: RefObject<HTMLElement | null>;
 	/**
 	 * `badge`: the card's disc (8 px plus 24 px in from its corner) on the working badge, over the
-	 * lot's top right; `below`: centred 8 px under the building (the phone's head); `beside`: a
-	 * cue's words rising off the building's right, a quarter down, over the open panel's scrim.
+	 * lot's top right; `below`: centred 8 px under the building (the phone's head); `cue`: words
+	 * rising a quarter down the building, over the open panel's scrim: off its right on a phone, and
+	 * over its middle on a desktop, where the panel stands beside it (#1359).
 	 */
-	readonly at: "badge" | "below" | "beside";
+	readonly at: "badge" | "below" | "cue";
 	readonly children: ReactNode;
 }
 
@@ -47,7 +48,11 @@ export function LotFloat({ anchor, at, children }: LotFloatProps) {
 
 	return createPortal(
 		<div
-			className={at === "beside" ? "pointer-events-none fixed z-60" : "fixed z-40"}
+			className={
+				at === "cue"
+					? "pointer-events-none fixed left-(--cue-right) z-60 -translate-y-full sm:left-(--cue-middle) sm:-translate-x-1/2"
+					: "fixed z-40"
+			}
 			style={style}
 		>
 			{children}
@@ -56,14 +61,22 @@ export function LotFloat({ anchor, at, children }: LotFloatProps) {
 	);
 }
 
-function placeFloat(box: DOMRect, at: LotFloatProps["at"]): CSSProperties {
+function placeFloat(
+	box: DOMRect,
+	at: LotFloatProps["at"],
+): CSSProperties & Partial<Record<"--cue-right" | "--cue-middle", string>> {
 	switch (at) {
 		case "badge":
 			return { left: box.right - 44, top: box.top - 56 };
 		case "below":
 			return { left: box.left + box.width / 2, top: box.bottom + 8, translate: "-50% 0" };
-		case "beside":
-			return { left: box.right - 16, top: box.top + box.height / 4, translate: "0 -100%" };
+		case "cue":
+			// Both places, so the breakpoint stays in CSS, as the panel's own.
+			return {
+				"--cue-right": `${String(box.right - 16)}px`,
+				"--cue-middle": `${String(box.left + box.width / 2)}px`,
+				top: box.top + box.height / 4,
+			};
 	}
 }
 

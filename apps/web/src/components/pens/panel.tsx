@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Lock } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 
 import {
 	currentContent,
@@ -34,6 +34,8 @@ export interface PenDialogProps {
 	readonly index: number;
 	/** The dialog's title: the pen's name. */
 	readonly label: string;
+	/** The pen's box, which the panel stands beside on a desktop (#1359). */
+	readonly anchor?: RefObject<HTMLElement | null>;
 	readonly isOpen: boolean;
 	readonly onOpenChange: (isOpen: boolean) => void;
 	/** Opens the panel of the facility with index `facility`, the one that makes the pen's feed. */
@@ -41,23 +43,24 @@ export interface PenDialogProps {
 }
 
 /**
- * The pen's panel, the facility panel's dock (#1263, decided in #1056): the pen in small and its
+ * The pen's panel, beside it as a facility's (#1263, decided in #1056; #1359): the pen in small and its
  * egg line, then "Where chicken feed comes from" as a `Chain`, the hint line, and the two upgrades
- * with their next price (MUST-06.3, #862). Feeding stays on the map, which the dock leaves in view,
- * so the panel has no Feed button; short of feed its one red is the feed mill's ("Make chicken
+ * with their next price (MUST-06.3, #862). Feeding stays on the map, which stays in view, so
+ * the panel has no Feed button; short of feed its one red is the feed mill's ("Make chicken
  * feed"), which goes there. Pattern: a container component over the store and the pen's `view.ts`;
  * whether an upgrade can be bought is a dry run of the very action a press sends, so its reason is
  * the sim's own sentence and the client never restates a rule (MUST-12). Rejected: the popover with
  * the Feed button (#862), which the map's feed bubble replaces.
  */
-export function PenDialog({ index, label, isOpen, onOpenChange, onGoTo }: PenDialogProps) {
+export function PenDialog({ index, label, anchor, isOpen, onOpenChange, onGoTo }: PenDialogProps) {
 	const pen = useFarm(selectPen(index));
 	const now = useFarm((s) => s.now);
 	const id = currentContent.pens[index]?.id ?? "";
 	return (
 		<Dialog
 			title={label}
-			placement="dock"
+			placement="beside"
+			anchor={anchor}
 			picture={<GoodPicture id={id} size="sm" />}
 			{...(pen === null ? {} : { subtitle: findPenHead(pen, index, now).line })}
 			isOpen={isOpen}

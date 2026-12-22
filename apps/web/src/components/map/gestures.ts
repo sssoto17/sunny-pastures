@@ -159,19 +159,31 @@ export function useGestures(
 
 /**
  * A press the map follows: on the map's own page, not in a popover portalled from a piece, and not
- * in a box that keeps its presses.
+ * in a box that keeps its presses; or on the scrim beside an open panel, whose press React sends
+ * here too, as the panel is a lot's (#1359).
  */
 function isMapPress(event: PointerEvent<HTMLElement>): event is MapPress {
 	const { target } = event;
-	const isOnMap = target instanceof Element && event.currentTarget.contains(target);
-	return isOnMap && target.closest("[data-keeps-press]") === null;
+	if (!(target instanceof Element)) return false;
+
+	if (target.matches("[data-drag-through]")) return !isSheetWidth();
+
+	return event.currentTarget.contains(target) && target.closest("[data-keeps-press]") === null;
+}
+
+/** Below Tailwind's `sm`, where a panel is a sheet, whose scrim keeps its presses (#1359). */
+function isSheetWidth(): boolean {
+	return typeof window.matchMedia === "function" && window.matchMedia("(width < 40rem)").matches;
 }
 
 /** A finger's tap, not a drag or a pinch, on the grass: a tap on a lot is the lot's. */
 function isGrassTap(event: PointerEvent<HTMLElement>, hasMoved: boolean): boolean {
 	if (hasMoved || event.type !== "pointerup" || event.pointerType !== "touch") return false;
 
-	return event.target instanceof Element && event.target.closest("button") === null;
+	const { target } = event;
+	// A tap on a panel's scrim closes the panel, so it never starts a double tap.
+	const isOnMap = target instanceof Element && event.currentTarget.contains(target);
+	return isOnMap && target.closest("button") === null;
 }
 
 /** Whether `tap` comes soon enough and near enough after `last` to make a double tap. */
