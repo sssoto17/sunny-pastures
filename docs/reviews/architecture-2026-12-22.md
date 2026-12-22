@@ -9,23 +9,24 @@ interface, depth, seam, adapter, leverage, locality) and `GLOSSARY.md`'s. It fol
 - **Code reviewed:** `main` at `fedc6f2`. Line references are at that commit. `main` has since moved
   to `4051c67` (#1409, the sign-off command), which touches none of the files cited here.
 - **Tool:** Fallow 3.53.0 (`pnpm exec fallow`, config `.fallowrc.jsonc`), on a full clone.
-- **What filing means:** nothing is filed yet. The admin picks, and each pick is then filed in
-  Backlog with `scripts/new-issue.sh`. The hand-in is 5 January, so the default is that no candidate
-  starts before it, except where an open M6 issue already changes the same code.
+- **What filing means:** W1 (#1425), S1 (#1426) and R1 (#1429) are filed in Backlog with
+  `scripts/new-issue.sh`, as proposals the admin decides on at Ready. The others are recorded here
+  and not filed. The hand-in is 5 January, so the default is that no candidate starts before it,
+  except where an open M6 issue already changes the same code.
 
 ## Summary
 
 <!-- prettier-ignore -->
 | ID | Candidate | Strength | Effort | Payoff | Open work it touches |
 |---|---|---|---|---|---|
-| W1 | One reading of what a Level unlocks (two have drifted: the level-up dialog leaves out upgrades) | Strong | S | high | #1293 (M6) |
+| W1 | One reading of what a Level unlocks (two have drifted: the level-up dialog leaves out upgrades) (#1425) | Strong | S | high | #1293 (M6) |
 | W2 | The sim answers questions about a job and a good (the job bar jumps back after a tier is bought) | Strong | S–M | med | none |
 | W3 | A camera module and a lot module out of `map/index.tsx` | Worth exploring | M | med–high | #1293, #1294, #1241, #1046 (M6) |
 | W4 | One owner of which panel is open | Worth exploring | S–M | med | #1293, #1294 (M6) |
 | W5 | One lot shell for a facility and a pen | Worth exploring | M | med | #1369 (M5; drafts #1419, #1420, #1422) |
-| S1 | One request pipeline that authenticates by default (M3's B4) | Strong | S–M | high | #877, #878, #879, #338 (M6) |
+| S1 | One request pipeline that authenticates by default (M3's B4) (#1426) | Strong | S–M | high | #877, #878, #879, #338 (M6) |
 | S2 | One log-to-farm fold, and a read of the log (M3's B3) | Worth exploring | M | high with the audit | #878, #879 (M6) |
-| R1 | The property suite plays the current rules version | Strong | M | high | #1191 (M5) |
+| R1 | The property suite plays the current rules version (#1429) | Strong | M | high | #1191 (M5) |
 | R2 | A feature descriptor (M3's A3) | Worth exploring | M | med | #874, #875 (Shoulds) |
 | T1 | Tooling: the lane rules, the guard runtime, the Stack reader, `floor-guard.mjs` | Strong | already filed | med | #544, #545, #772, #530 (frozen) |
 
