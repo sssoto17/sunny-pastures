@@ -161,7 +161,8 @@ what you see is what you hit:
   reduced-motion version: the goods' wave loops while goods wait, and the collect flight, the "Barn
   full!" line, the coin fountain and the count-up play under `prefers-reduced-motion` too. What the
   motion shows is also in words: the token's name and the announcements. Until then the map stilled
-  under `prefers-reduced-motion` and attention cues rested after a few pulses.
+  under `prefers-reduced-motion` and attention cues rested after a few pulses. _Changed 22 Dec 2026
+  (admin, #1439):_ the camera's glides to a lot run under `prefers-reduced-motion` too.
 - **Reference for the map:** the Game Accessibility Guidelines' basic tier (no time pressure,
   alternative inputs for pan and zoom, no information by colour alone).
 - **No orientation lock in M4.** iOS Safari can't lock orientation (`screen.orientation.lock()`
