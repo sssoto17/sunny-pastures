@@ -24,10 +24,11 @@ import { findHead } from "./view";
  * A bought facility on the map (#1144, admin 14 Dec 2026, decided in #1055; ADR-0010, "a button for
  * a dialog"; MUST-03). A press opens its dialog. A desktop hover on the working badge grows its card
  * out of it, with the queue (#1369); on a phone, where nothing hovers, a long press shows the
- * card's head alone, below the building, clear of the goods token above it. While a job runs, the building
- * breathes and its badge shows what it makes, ringed by its progress. Pattern: a container component
- * over the store's selectors; the dialog's state lives here, so the hover closing doesn't close it. Rejected: the popover with an "Open" button before the dialog (#1054), one tap
- * more for every job; a tap for the head on a phone, which would cost the press its dialog.
+ * card's head alone, below the building, clear of the goods token above it. While a job runs, the
+ * building breathes and its badge shows what it makes, ringed by its progress. Pattern: a container
+ * component over the store's selectors; the dialog's state lives here, so the hover closing doesn't
+ * close it. Rejected: the popover with an "Open" button before the dialog (#1054), one tap more for
+ * every job; a tap for the head on a phone, which would cost the press its dialog.
  */
 export interface FacilityPopoverProps {
 	/** The facility's index, in content order. */

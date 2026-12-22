@@ -27,9 +27,9 @@ export interface FacilityHoverProps {
 /**
  * What the building is doing, grown out of its badge (#1144, admin 14 Dec 2026, decided in #1055):
  * a head with the ringed disc, the name and "Making bread · 2 min", "Goods ready to collect" or
- * "Idle". On a desktop hover of the badge the queue follows, lined up under the name, a "+" in each free slot
- * opening the panel; with the Loop on, the Loop's card stands in its place with its loop counts. On
- * a phone it is the head alone. Pattern: a container over the store's slices and the facility's
+ * "Idle". On a desktop hover of the badge the queue follows, lined up under the name, a "+" in each
+ * free slot opening the panel; with the Loop on, the Loop's card stands in its place with its loop
+ * counts. On a phone it is the head alone. Pattern: a container over the store's slices and the facility's
  * `view.ts`; the looks are the `HoverCard`, `SlotDisc` and `LoopPill` atoms. A clock leaf, so only
  * it redraws each second (#1002, decision 3).
  */
