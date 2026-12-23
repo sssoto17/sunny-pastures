@@ -166,7 +166,8 @@ function expectSteps(from: FarmState, to: FarmState, terms: Terms): void {
 			.map((job): Job => (isLeft(job) ? job : { status: "done", recipe: job.recipe }));
 		for (let k = 0; k < restarts; k += 1) {
 			taken.push(...(recipe?.inputs ?? []));
-			jobs.push(queueBehind(jobs, looped, to.time, recipe?.ms[had.tier - 1]));
+			const lastRecipe = k === 0 ? had.lastRecipe : looped;
+			jobs.push(queueBehind({ jobs, tier: had.tier, lastRecipe }, looped, to.time, terms));
 		}
 		// Each restart ends the recipe's time at the facility's tier after the later of now and the
 		// job before it (ADR-0006 §7; #85), and nothing else of the facility changes.
@@ -178,12 +179,24 @@ function expectSteps(from: FarmState, to: FarmState, terms: Terms): void {
 	expect(to.coins).toBe(from.coins + terms.paidAt(to.xp) - terms.paidAt(from.xp));
 }
 
-/** A job of `recipe` started at `at` behind `jobs`, taking `ms` (MUST-03.3). */
-const queueBehind = (jobs: readonly Job[], recipe: string, at: number, ms = NaN): Job => {
+/**
+ * A job of `recipe` started at `at` behind the facility's jobs, taking the recipe's time at its tier
+ * (MUST-03.3). The first job it ever starts takes the recipe's first time and is marked so, when the
+ * recipe has one (#1439).
+ */
+function queueBehind(
+	{ jobs, tier, lastRecipe }: Pick<OwnedFacility, "jobs" | "tier" | "lastRecipe">,
+	recipe: string,
+	at: number,
+	terms: Terms,
+): Job {
+	const made = terms.recipes.get(recipe);
 	const last = jobs[jobs.length - 1];
 	const from = last?.status === "running" ? Math.max(at, last.readyAt) : at;
-	return { status: "running", recipe, readyAt: from + ms };
-};
+	const firstMs = lastRecipe === null ? (made?.firstMs ?? null) : null;
+	const readyAt = from + (firstMs ?? made?.ms[tier - 1] ?? NaN);
+	return { status: "running", recipe, readyAt, ...(firstMs === null ? {} : { isFirst: true }) };
+}
 
 /** What `action`, on a facility, did to it alone: the parts of the farm the add-ons would run on. */
 function writeAddOnAction(farm: FarmState, action: Action, terms: Terms): FarmState | null {
@@ -398,8 +411,8 @@ const oracle: Oracle = {
 		expectBought(acted, acted.terms.tiers[facility]?.[tier - 1]);
 		expect(acted.after.facilities[facility]).toEqual({ ...owned, tier });
 	},
-	// The inputs leave storage, and the job ends the recipe's time at the facility's tier now after the
-	// later of now and the job before it (MUST-03.2, 03.3, 06.2). While the Loop is on it is a pick.
+	// The inputs leave storage, and the job ends the recipe's time (`queueBehind`) after the later of now
+	// and the job before it (MUST-03.2, 03.3, 06.2). While the Loop is on it is a pick.
 	startJob: (acted, { facility, recipe }) => {
 		const { before, after, at, terms } = acted;
 		const owned = before.facilities[facility] ?? null;
@@ -415,7 +428,7 @@ const oracle: Oracle = {
 		expect(tier).toBeGreaterThanOrEqual(made?.tier ?? NaN);
 		expect(jobs.length).toBeLessThan(terms.tiers[facility]?.[tier - 1]?.slots ?? NaN);
 		expect(storesOf(after)).toEqual(moveGoods(before, made?.inputs ?? [], -1, terms));
-		const job = queueBehind(jobs, recipe, at, made?.ms[tier - 1]);
+		const job = queueBehind(owned ?? ownedFacility(), recipe, at, terms);
 		expect(after.facilities[facility]).toEqual({
 			...owned,
 			jobs: [...jobs, job],
