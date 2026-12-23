@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sliceContent } from "../../index.js";
+import { currentContent, sliceContent } from "../../index.js";
 import { orderTerms } from "./orderTerms.js";
 import { richContent } from "./richContent.js";
 import { readTerms } from "./terms.js";
@@ -90,5 +90,13 @@ describe("readTerms", () => {
 		]);
 		// 61 s of chicken feed, rounded down to whole seconds at tiers 2 and 3 (D16).
 		expect(rich.recipes.get("chickenFeed")?.ms).toEqual([61_000, 48_000, 36_000]);
+	});
+
+	it("reads a facility's first job time where the content has one, as approved (admin, 22 Dec, #1439)", () => {
+		const first = [...readTerms(currentContent).recipes].filter(
+			([, { firstMs }]) => firstMs !== null,
+		);
+		expect(first.map(([id, { firstMs }]) => [id, firstMs])).toEqual([["chickenFeed", 15_000]]);
+		expect([...terms.recipes.values()].every(({ firstMs }) => firstMs === null)).toBe(true);
 	});
 });

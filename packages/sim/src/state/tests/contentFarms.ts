@@ -231,13 +231,18 @@ function listCooking(content: Content): ((wait: number) => TimedAction[])[] {
  * the barn for one good (MUST-14.8): the shorter job starts later by the difference of their times,
  * and claims of halving amounts fill the barn whatever it held, before one good leaves it. Before
  * them the farm only trades, for the Levels and coins: a tier or a job bought on the way would move
- * the finishes apart.
+ * the finishes apart. So each job is its facility's first, which may be shorter (#1439).
  */
 export function buildTyingActions(content: Content): fc.Arbitrary<TimedAction[]> {
 	const jobs = content.facilities.flatMap(({ recipes }, facility) =>
 		Object.entries(recipes)
 			.filter(([, { tier }]) => tier === 1)
-			.map(([recipe, { inputs, seconds }]) => ({ facility, recipe, inputs, seconds })),
+			.map(([recipe, { inputs, seconds, firstJobSeconds = seconds }]) => ({
+				facility,
+				recipe,
+				inputs,
+				seconds: firstJobSeconds,
+			})),
 	);
 	const pairs = jobs.flatMap((long) =>
 		jobs
