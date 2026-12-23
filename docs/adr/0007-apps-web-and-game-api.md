@@ -412,8 +412,8 @@ as they are.
 - **Setup.** One Google OAuth client (Web) for all environments, its redirect URIs the Auth
   callbacks of staging, prod and the local stack. Local `supabase/config.toml` enables Google
   through `env(...)`, so no secret enters git. CI keeps Google off: its tests use anonymous users,
-  forged tokens and the Auth admin API. The Google and Supabase settings are the admin's manual
-  work.
+  forged tokens and an email account linked through Auth (section 6). The Google and Supabase
+  settings are the admin's manual work.
 
 **Pattern:** account linking (one user, several identities), with the Authorization Code flow and
 PKCE (RFC 7636). The player is still the Auth user, and the Google identity is one more way to prove
@@ -806,6 +806,14 @@ keep the sim type-only (#383).
   `ADMIN_DATABASE_URL`, and refuses a host that isn't this machine. Its client is `postgres` as
   `apps/web` resolves it, as the load run's seeder does, so there is no new dependency. Rejected:
   `scripts/grant-admin.sh`, which needs the secret key that `.env` never holds.
+- **A linked player, with no Google** (#1250). The harness adds an email and a password to an
+  anonymous player through Auth's own `PUT /user`, with that player's token: `is_anonymous` turns
+  false and the `sub` stays, as when Google is linked. Rejected: the Auth admin API, which needs the
+  secret key.
+- **A second Auth for T15** (#1250). Auth counts requests per IP only when it is told which header
+  holds the IP, and the Supabase CLI doesn't tell it, so the local stack never answers 429. T15 runs
+  the stack's Auth image once more, with the stack's settings and that header, and removes it after.
+  Rejected: turning the limit on for the whole stack, where every test comes from one IP.
 
 ### Attack tests
 
@@ -825,8 +833,14 @@ underneath them but don't count as the evidence.
 | T7 | 11 accepted-in-a-row actions on one farm within a second (#871): 5 harvests and 5 replants of ripe wheat, then a 6th harvest | the 11th gets 429 with `Retry-After: 1`; the farm reads as the 10th left it; the same key commits a second later |
 | T8 | bad JSON, extra keys, a 5 KiB body, a wrong content type, a chunked oversize body | 400, 413 or 415, never 500, no write |
 | T10 | a logged action changed to another the rules accept; a snapshot given 500 coins more (#879) | the admin's audit answers `mismatches`, with `faults` empty; before the edit both are empty |
+| T11 | a linked player names another by `playerId`, `farmId`, `sub` or `email`, in the query or the body of every game route (#1250) | 400; both farms are byte-identical |
+| T12 | send an `email` to a game route, for a real account and for none; read every route's answers and errors as a linked player (#1250) | 400, the same for both; no body holds an `@` |
+| T14 | read `supabase/config.toml`'s redirect settings; ask Auth to return to another site (#1250) | exact URLs with no wildcard; back to the Site URL |
+| T15 | one more sign-up, password sign-in or token refresh from one IP than its limit (#1250) | 429; another IP is still answered |
+| T16 | refresh after `logout?scope=local`; use the access token still held (#1250) | 4xx; it reaches only its own farm |
 
-T7 came with #871 and T10 with #879; T6 and T9 come with gifting (SHOULD-09, #1218).
+T7 came with #871, T10 with #879 and T11 to T16 with #1250; T13 has no test, because it doesn't
+apply, and T6 and T9 come with gifting (SHOULD-09, #1218).
 
 ### Load and concurrency
 
