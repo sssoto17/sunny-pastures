@@ -3,7 +3,7 @@
 Sources read: ADR-0001, ADR-0003, ADR-0006, ADR-0010, GLOSSARY.md, CONSTRAINTS.md, spec.md,
 `packages/sim/`, `.github/scripts/determinism-gate.mjs`, `.fallowrc.jsonc`, `eslint.config.mjs`,
 `vitest.config.mts`, `apps/web/src/client/` and `apps/web/src/server/game/`, CI logs; gathered 21
-Dec 2026 from `main` at 279defb.
+Dec 2026, refreshed 23 Dec 2026 from `main` at 16e0c39.
 
 ## Requirements the sim answers
 
@@ -54,22 +54,24 @@ Dec 2026 from `main` at 279defb.
 | `Sim` | type | `packages/sim/src/index.ts:27` |
 | `findNextUpgrade`, `troughCapacityOf` | functions | `packages/sim/src/index.ts:28` |
 | `Animal`, `OwnedPen`, `PenAction` | types | `packages/sim/src/index.ts:29` |
-| `Plot`, `PlotAction` | types | `packages/sim/src/index.ts:30` |
-| `capacityOf`, `findNextStorageUpgrade` | functions | `packages/sim/src/index.ts:31` |
-| `StorageAction` | type | `packages/sim/src/index.ts:32` |
-| `levelOf` | function | `packages/sim/src/index.ts:33` |
-| `Action`, `ApplyResult`, `Attempt`, `FarmState`, `Refusal` | types | `packages/sim/src/index.ts:34` |
+| `growMsOf` | function | `packages/sim/src/index.ts:30` |
+| `Plot`, `PlotAction` | types | `packages/sim/src/index.ts:31` |
+| `capacityOf`, `findNextStorageUpgrade` | functions | `packages/sim/src/index.ts:32` |
+| `StorageAction` | type | `packages/sim/src/index.ts:33` |
+| `mulberry32` | function | `packages/sim/src/index.ts:34` |
+| `levelOf` | function | `packages/sim/src/index.ts:35` |
+| `Action`, `ApplyResult`, `Attempt`, `FarmState`, `Refusal` | types | `packages/sim/src/index.ts:36` |
 
 - Second entry point `./versions` (server-only registry): `packages/sim/package.json` `exports`
   (`jq '.exports | keys' packages/sim/package.json` gives `"."`, `"./versions"`).
 - `Sim` interface: `newFarm(farmId)`, `apply(state, action, at)`, `attempt(state, action, at)`,
   `advance(state, to)`: `packages/sim/src/sim/index.ts:41-61`; `createSim(content)` at
   `packages/sim/src/sim/index.ts:63`.
-- Runtime dependencies: `jq .dependencies packages/sim/package.json` gives `null` (21 Dec 2026).
+- Runtime dependencies: `jq .dependencies packages/sim/package.json` gives `null` (23 Dec 2026).
   Only devDependency: `"fast-check": "4.11.0"` (`packages/sim/package.json:23`).
-- Modules under `packages/sim/src/`: `advance`, `content`, `facilities`, `gifts`, `hash`, `orders`,
-  `owned`, `pens`, `plots`, `progress`, `random`, `sim`, `state`, `storage`, `versions`
-  (`ls packages/sim/src`).
+- Modules under `packages/sim/src/`: `advance`, `content`, `facilities`, `gifts`, `hash`,
+  `invariants`, `orders`, `owned`, `pens`, `plots`, `progress`, `random`, `sim`, `state`, `storage`,
+  `versions` (`ls packages/sim/src`).
 
 ## Design decisions (ADR-0003)
 
@@ -86,6 +88,8 @@ Dec 2026 from `main` at 279defb.
 | Speed budget: `advance()` 30 days ≤ 50 ms, `apply()` ≤ 1 ms | none (a budget) | designing for 7 days | ADR-0003, section 8 (D13) |
 | Every number a safe integer; no transcendental maths; no 32-bit operators on times; keys sorted by UTF-16 code unit; non-finite numbers throw | Integer fixed-point arithmetic (per-mille, floor division) | floats rounded at the end; `bigint`; a deterministic maths library | ADR-0003, section 10 (D16) |
 | Content check `checkContent(content)` returns every broken rule as data; not run inside `createSim` | Notification; table-driven validation; least fixed point | throwing on first failure; a schema library (zod); checking in `createSim`; properties over generated content | ADR-0003, section 17 (#89) |
+| Quick wheat at Level 1: `firstLevelGrowSeconds`, 12 s against 120 s, from rules version 5 (22 Dec 2026, #1439) | Feature switch in content (ADR-0006, section 8) | quick only before the first harvest; a stored count of plantings; a shorter time shown only in the client | `docs/adr/0003-simulation-design.md:355-373` |
+| A quick first job: `firstJobSeconds`, chicken feed 15 s against 60 s, from rules version 6 (22 Dec 2026, #1439) | the same switch, as an optional content field | quick feed at a Level; new content in version 5 | `docs/adr/0003-simulation-design.md:375-389` |
 | A refusal carries a `Refusal` (kind + numbers, no words) via `attempt`; client phrases it | Error codes as data, phrased at the edge | player names in sim content; `Refusal` on `apply`'s result; rewording the sim's sentence | ADR-0003, section 20 (#1052) |
 
 - Why integers: `Math.pow`/`exp`/`log` results "can differ between V8 and JavaScriptCore, which
@@ -127,7 +131,7 @@ Dec 2026 from `main` at 279defb.
 - Timeout 15 ms per run, never below 5 s: `vitest.config.mts:16`; at 1,000 runs that is 15 s, "4×
   the slowest property measured in CI on main (3.7 s)" (ADR-0003, section 9).
 - Task end runs 1,000 when the branch changes `packages/sim` (`.github/scripts/sim-changed.mjs`;
-  `package.json:36`), after #175 and #176 passed at 100 and failed in CI (ADR-0003, section 9,
+  `package.json:37`), after #175 and #176 passed at 100 and failed in CI (ADR-0003, section 9,
   "Applied 16 Nov, #272").
 - Lint enforces the opt-in: `inject('fastCheck')` only through `requireProvided` and with the
   property timeout (`eslint.config.mjs:211-226`; ADR-0003, section 9, #208, #213).
@@ -137,20 +141,31 @@ Dec 2026 from `main` at 279defb.
   `versions/tests/grownContent.test.ts`, `versions/tests/record.ts`,
   `versions/tests/rulesVersionCheck.test.ts`.
 - Reach tests assert each case at least once per 20 runs (`reachMargin`) (ADR-0003, section 9;
-  `packages/sim/src/sim/tests/ties.test.ts:202`).
+  `packages/sim/src/sim/tests/ties.test.ts:218`).
 
 <!-- prettier-ignore -->
 | Property | Test | Source |
 | --- | --- | --- |
-| MUST-14.1 time-splitting | "advancing in two steps equals advancing in one" | `packages/sim/src/sim/tests/properties.test.ts:455` |
-| MUST-14.2 replay equals prediction (restated: replay from serialized mid-run snapshot) | "replaying from a serialized mid-run snapshot equals the uninterrupted run" | `packages/sim/src/sim/tests/properties.test.ts:470` |
-| MUST-14.3 determinism (two fresh `createSim` instances) | "two fresh sims give the same farm for the same id, actions and times" | `packages/sim/src/sim/tests/properties.test.ts:490` |
-| MUST-14.4 bounds | "coins, goods, plots, queues and pens stay within their bounds, as safe integers" | `packages/sim/src/sim/tests/properties.test.ts:903` |
-| MUST-14.5 conservation | two tests | `packages/sim/src/sim/tests/properties.test.ts:965`, `:1181` |
-| MUST-14.6 refusals | "a refused action leaves the farm unchanged" | `packages/sim/src/sim/tests/properties.test.ts:502` |
-| MUST-14.7 time order | "time never runs backwards…" | `packages/sim/src/sim/tests/properties.test.ts:539` |
-| Idempotent `advance` (added) | "advance is idempotent…" | `packages/sim/src/sim/tests/properties.test.ts:567` |
-| MUST-14.8 ties | "give the same hash when advance is split at the tie, or a ms before it, or the farm's keys are in another order" | `packages/sim/src/sim/tests/ties.test.ts:174` |
+| MUST-14.1 time-splitting | "advancing in two steps equals advancing in one" | `packages/sim/src/sim/tests/properties.test.ts:681` |
+| MUST-14.2 replay equals prediction (restated: replay from serialized mid-run snapshot) | "replaying from a serialized mid-run snapshot equals the uninterrupted run" | `packages/sim/src/sim/tests/properties.test.ts:696` |
+| MUST-14.3 determinism (two fresh `createSim` instances) | "two fresh sims give the same farm for the same id, actions and times" | `packages/sim/src/sim/tests/properties.test.ts:716` |
+| MUST-14.4 bounds | "coins, goods, plots, queues and pens stay within their bounds, as safe integers" | `packages/sim/src/sim/tests/properties.test.ts:1174` |
+| MUST-14.5 conservation | two tests | `packages/sim/src/sim/tests/properties.test.ts:1241`, `:1267` |
+| MUST-14.6 refusals | "a refused action leaves the farm unchanged" | `packages/sim/src/sim/tests/properties.test.ts:728` |
+| MUST-14.7 time order | "time never runs backwards…" | `packages/sim/src/sim/tests/properties.test.ts:767` |
+| Idempotent `advance` (added) | "advance is idempotent…" | `packages/sim/src/sim/tests/properties.test.ts:795` |
+| MUST-14.8 ties | "give the same hash when advance is split at the tie, or a ms before it, or the farm's keys are in another order" | `packages/sim/src/sim/tests/ties.test.ts:191`; over the current content `:241` |
+
+- Since #1429 (closed 23 Dec 2026) the properties run over three contents: the slice, one that
+  reaches every Level, and the current rules version's
+  (`packages/sim/src/sim/tests/properties.test.ts:648-654`). Before that they never played the
+  current version (`docs/reviews/architecture-2026-12-22.md:29`, candidate R1).
+- A reach test asserts that the current version's runs have every action type accepted and every
+  crop, pen and facility worked (`packages/sim/src/sim/tests/properties.test.ts:859-860`).
+- MUST-14.5's oracle is a dispatch table keyed by action type, so a new type without an entry fails
+  the build (`packages/sim/src/sim/tests/properties.test.ts:356-359`).
+- `ci / test` on 16e0c39: 5,085 tests passed in 228 files
+  (`gh api repos/sssoto17/sunny-pastures/actions/jobs/158476920203/logs`, 23 Dec 2026).
 
 ### Determinism gate (`ci / determinism`, #48)
 
@@ -171,10 +186,10 @@ Dec 2026 from `main` at 279defb.
   (`packages/sim/src/sim/tests/playScript.ts:49`).
 - Recorded hash: `5aa92b602401b04115c6723bc87ccdd672c0779e90910782151c52f14b12dccd`
   (`packages/sim/src/sim/tests/determinismScript.hash`).
-- CI run on 279defb (`gh api repos/sssoto17/sunny-pastures/actions/jobs/156977955806/logs`, 21 Dec
+- CI run on 16e0c39 (`gh api repos/sssoto17/sunny-pastures/actions/jobs/158476819066/logs`, 23 Dec
   2026): process 1 "time zone UTC, locale en-US", process 2 "time zone Pacific/Chatham, locale
   da-DK"; each "475 accepted, 25 refused, state hash 5aa92b60…2dccd"; "pass, both processes match …
-  (0.5 s)".
+  (0.8 s)".
 - A released rules version's hash never changes; a new version adds its own
   (`.github/scripts/determinism-gate.mjs:18`; ADR-0006, Consequences).
 - Origin: the persistence spike's step 0 ran the 500-action script (seed 42, an 8-hour gap, 44
@@ -187,10 +202,10 @@ Dec 2026 from `main` at 279defb.
   (`CONSTRAINTS.md:122`). Measured with 3 warm-up runs discarded, median of 5, one re-measure if
   over (`CONSTRAINTS.md:155-162`; `packages/sim/src/sim/tests/advance.bench.ts:146`).
 - Largest farm is built from `currentContent` (`packages/sim/src/sim/tests/advance.bench.ts:21`).
-- Results on 279defb (`gh api repos/sssoto17/sunny-pastures/check-runs/156977955603/annotations`, 21
+- Results on 16e0c39 (`gh api repos/sssoto17/sunny-pastures/check-runs/158476818976/annotations`, 23
   Dec 2026; run once per Vitest project, `unit` and `ui`, per the job log): `advance()` 30 days,
-  median of 5: 0.901 ms and 0.671 ms (budget 50 ms); `apply()` per call, median of 5: 0.006 ms and
-  0.007 ms (budget 1 ms).
+  median of 5: 0.881 ms and 0.711 ms (budget 50 ms); `apply()` per call, median of 5: 0.004 ms and
+  0.006 ms (budget 1 ms).
 
 ### Other sim checks
 
@@ -232,7 +247,8 @@ Dec 2026 from `main` at 279defb.
   (#1439) (ADR-0006, section 2).
 - Accepted trade-offs: rules code frozen only by sampled logs; versions and content switches
   accumulate; offline time across a release follows the new rules; nothing fails when `main` serves
-  an open version (ADR-0006, Consequences).
+  an open version (ADR-0006, Consequences). A CI check that freezes a version when it merges is
+  filed for after the hand-in: #1448 (`docs/retros/2026-12-20.md:259-261`).
 
 ## Persistence and offline progress (ADR-0001)
 
@@ -251,7 +267,7 @@ Dec 2026 from `main` at 279defb.
   `apps/web/src/server/game/index.ts:108`.
 - `GET /api/farm` returns the loaded farm unadvanced: `loadFarm`,
   `apps/web/src/server/game/index.ts:151-156`; every response carries a `Rules-Version` header
-  (`apps/web/src/server/http/index.ts:219`).
+  (`apps/web/src/server/http/index.ts:259`).
 
 ## Client prediction and reconciliation (ADR-0010, ADR-0006 "The client")
 
@@ -269,18 +285,18 @@ Dec 2026 from `main` at 279defb.
   `stateHash` (`apps/web/src/client/store/predict.ts:33-41`); counted at
   `apps/web/src/client/store/sync.ts:109`.
 - Clock: `Math.max(Date.now(), confirmed.at, now)`, never backwards (MUST-11.3)
-  (`apps/web/src/client/store/index.ts:109`).
-- Rules-version mismatch: reload instead of predicting (`apps/web/src/client/store/index.ts:126`;
-  message at `:94`). Pattern: version negotiation by tag; rejected: shipping the registry to the
+  (`apps/web/src/client/store/index.ts:116`).
+- Rules-version mismatch: reload instead of predicting (`apps/web/src/client/store/index.ts:133`;
+  message at `:101`). Pattern: version negotiation by tag; rejected: shipping the registry to the
   client (ADR-0006, "The client").
 - 422 refusal rolls the prediction back; `busy`, `internal` and network failures retry with the same
   idempotency key (ADR-0010, section 5). Pattern: gateway module.
 - Reconciliation counts are sent as an optional `report: { predicted, reconciled }`, validated at
-  `apps/web/src/server/http/index.ts:287-301`, stored in `reconciliation_reports`
+  `apps/web/src/server/http/index.ts:327-341`, stored in `reconciliation_reports`
   (`apps/web/src/server/store/index.ts:270-271`; `apps/web/src/server/store/schema.ts:136`) (#966).
-- BASE-05 (prediction ≤ 100 ms after a tap), CI 279defb, `ci / ui` log
-  (`gh api repos/sssoto17/sunny-pastures/actions/jobs/156977955918/logs`, 21 Dec 2026): chromium
-  median 31.3 ms, firefox 16.5 ms, webkit 26 ms (budget 100).
+- BASE-05 (prediction ≤ 100 ms after a tap), CI 16e0c39, `ci / ui` log
+  (`gh api repos/sssoto17/sunny-pastures/actions/jobs/158476818795/logs`, 23 Dec 2026): chromium
+  median 31.1 ms, firefox 19 ms, webkit 21 ms (budget 100).
 
 ## Spikes
 
@@ -292,10 +308,11 @@ Dec 2026 from `main` at 279defb.
 ## Missing
 
 - Recorded logs that reach the storage upgrades, the add-ons, their switches and the Loop's recipe:
-  the steered farm buys none of them (`packages/sim/src/versions/tests/steer.ts`; #1191): no issue
-  yet.
+  the steered farm buys none of them (`packages/sim/src/versions/tests/steer.test.ts:4`; #1191): no
+  issue yet. The property tests do play every action type since #1429.
 - Real-player logs in the rules-version check (ADR-0006, section 10, "After playtest 1, a sample of
   real logs is added"): no issue yet.
 - Reconciliation rate from real play (MUST-19.2): the export query exists
   (`supabase/snippets/metrics-export.sql:34`, #966) but no exported playtest data is in the repo;
-  #1019 (open, M5) verifies the playtest runs with `METRICS_ENABLED=true`.
+  #1019 (open, M5) covers the playtest, which runs with `METRICS_ENABLED=true`
+  (`docs/playtests/playtest.md:46-48`).
