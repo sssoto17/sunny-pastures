@@ -53,6 +53,7 @@ describe("viewNextLevel", () => {
 		// The art has no picture of a whole pen, so its animal stands for it.
 		expect(next?.pictures.map((p) => p.id)).toEqual(["strawberries", "dairy", "cow"]);
 		expect(next?.more).toContain(`Plus ${String(level4.coins)} coins`);
+		expect(next?.more).toContain("new orders"); // Level 4's orders may ask for new goods (#1425)
 		expect(viewNextLevel(currentContent.levels.length + 1)).toBeNull();
 	});
 

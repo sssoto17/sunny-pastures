@@ -1,7 +1,8 @@
-import { currentContent, type AddOn, type LevelRow } from "@sunny-pastures/sim";
+import type { AddOn, LevelRow } from "@sunny-pastures/sim";
 
 import { findPenAnimal, isSpriteId, type SpriteId } from "@/client/sprites";
 import type { LevelProgress } from "@/client/store";
+import { readLevelUnlocks, type Unlock } from "@/client/unlocks";
 import {
 	capitalise,
 	nameAddOn,
@@ -73,7 +74,7 @@ export type UnlockPicture =
 export interface NextLevelView {
 	/** Each crop, facility and pen it unlocks; its add-ons when it unlocks none of those. */
 	readonly pictures: readonly UnlockPicture[];
-	/** The rest, in a small line: its coins, plots, order slots and upgrades; null for nothing. */
+	/** The rest, in a small line: its coins, plots, order slots, order goods and upgrades; null for nothing. */
 	readonly more: string | null;
 }
 
@@ -81,28 +82,32 @@ export interface NextLevelView {
  * What Level `level` of `levels` brings, for the XP card; null past the top Level. A Level with no
  * crop, facility or pen to show pictures its add-ons instead, and names its tiers in the line.
  */
-export function viewNextLevel(
-	level: number,
-	levels: readonly LevelRow[] = currentContent.levels,
-): NextLevelView | null {
-	const row = levels[level - 1];
-	if (row === undefined) return null;
+export function viewNextLevel(level: number, levels?: readonly LevelRow[]): NextLevelView | null {
+	const next = readLevelUnlocks(level, levels);
+	if (next === null) return null;
 
-	const pictures = [
-		...row.crops.flatMap((id) => pictureSprite(id, capitalise(nameGood(id, 2)))),
-		...[...row.facilities, ...row.pens].flatMap((id) => pictureSprite(id, nameFacilityOrPen(id))),
-	];
+	const { coins, unlocks } = next;
+	const pictures = unlocks.flatMap(pictureUnlock);
+	const addOns = unlocks.flatMap(pictureAddOn);
 	const isAddOns = pictures.length === 0;
+	const count = (kind: "plots" | "orderSlots") =>
+		unlocks.reduce((sum, unlock) => (unlock.kind === kind ? sum + unlock.count : sum), 0);
+	const has = (...kinds: readonly Unlock["kind"][]) =>
+		unlocks.some((unlock) => kinds.includes(unlock.kind));
 	return {
-		pictures: isAddOns
-			? row.addOns.map((id) => ({ kind: "addOn", id, name: nameAddOn(id) }) as const)
-			: pictures,
+		pictures: isAddOns ? addOns : pictures,
 		more: phraseMoreUnlocks({
-			coins: row.coins,
-			plots: row.plots,
-			orderSlots: row.orderSlots,
-			hasTiers: isAddOns && row.tiers.length > 0,
-			hasUpgrades: hasUpgrades(row, isAddOns),
+			coins,
+			plots: count("plots"),
+			orderSlots: count("orderSlots"),
+			hasOrderGoods: has("orderGoods"),
+			hasTiers: isAddOns && has("tier"),
+			// What the pictures and the tiers leave.
+			hasUpgrades: has(
+				"penUpgrade",
+				"storageUpgrade",
+				...(isAddOns ? [] : (["tier", "addOn"] as const)),
+			),
 		}),
 	};
 }
@@ -113,8 +118,27 @@ function pictureSprite(id: string, name: string): readonly UnlockPicture[] {
 	return isSpriteId(sprite) ? [{ kind: "sprite", id: sprite, name }] : [];
 }
 
-/** Whether the row unlocks an upgrade the line calls "upgrades": what the pictures and tiers leave. */
-function hasUpgrades(row: LevelRow, isAddOns: boolean): boolean {
-	const steps = (row.penUpgrades?.length ?? 0) + (row.storageUpgrades?.length ?? 0);
-	return steps > 0 || (!isAddOns && row.tiers.length + row.addOns.length > 0);
+/** The picture of a crop, facility or pen; none for a kind the card's line sums up. */
+function pictureUnlock(unlock: Unlock): readonly UnlockPicture[] {
+	switch (unlock.kind) {
+		case "crop":
+			return pictureSprite(unlock.id, capitalise(nameGood(unlock.id, 2)));
+		case "facility":
+		case "pen":
+			return pictureSprite(unlock.id, nameFacilityOrPen(unlock.id));
+		case "tier":
+		case "addOn":
+		case "penUpgrade":
+		case "storageUpgrade":
+		case "plots":
+		case "orderSlots":
+		case "orderGoods":
+			return [];
+	}
+}
+
+function pictureAddOn(unlock: Unlock): readonly UnlockPicture[] {
+	return unlock.kind === "addOn"
+		? [{ kind: "addOn", id: unlock.id, name: nameAddOn(unlock.id) }]
+		: [];
 }

@@ -2,12 +2,13 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
 import { accept, createFakeApi, failure, type FakeApi } from "@/client/store/tests/fakeApi";
 import { renderWithStore } from "@/client/store/tests/held";
+import { readLevelUnlocks } from "@/client/unlocks";
 import type { FarmEnvelope } from "@/contract";
 
 import { LevelUp, type LevelUpProps } from "../index";
@@ -124,6 +125,24 @@ describe("LevelUp", () => {
 		expect(within(level3).getByText("Bakery, unlocked to buy")).toBeTruthy();
 		expect(within(level3).getByText("30 level-up coins")).toBeTruthy();
 	});
+
+	it.each([
+		{ level: 2, names: ["Feed mill", "Chicken pen", "Barn upgrade 1"] },
+		{ level: 3, names: ["Corn", "Bakery", "Feed mill tier 2", "larger trough", "Silo upgrade 1"] },
+		{ level: 4, names: ["Dairy", "Cow pen", "Auto Collect", "add a chicken", "Barn upgrade 2"] },
+		{ level: 5, names: ["Dairy tier 3", "Loop", "larger trough", "add a", "Silo upgrade 2"] },
+	])(
+		"names each unlock of Level $level, storage and pen upgrades included (#1425)",
+		async ({ level, names }) => {
+			const xp = currentContent.levels[level - 1]?.xp ?? 0;
+			await setup(farmAt(xp), String(level - 1));
+
+			const lines = within(screen.getByRole("dialog")).getAllByRole("listitem");
+			expect(lines).toHaveLength(readLevelUnlocks(level)?.unlocks.length ?? 0);
+			const text = lines.map((line) => line.textContent).join("\n");
+			for (const name of names) expect(text).toContain(name);
+		},
+	);
 
 	it("tells its owner the top Level it closed at, for the account's nudge (#1249)", async () => {
 		const onClose = vi.fn();

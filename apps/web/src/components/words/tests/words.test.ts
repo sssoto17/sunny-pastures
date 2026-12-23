@@ -177,7 +177,14 @@ describe("capitalise", () => {
 });
 
 describe("phraseXpToLevel and phraseMoreUnlocks (#1177)", () => {
-	const none = { coins: 0, plots: 0, orderSlots: 0, hasTiers: false, hasUpgrades: false };
+	const none = {
+		coins: 0,
+		plots: 0,
+		orderSlots: 0,
+		hasOrderGoods: false,
+		hasTiers: false,
+		hasUpgrades: false,
+	};
 
 	it("says the XP card's nudge and its line under the pictures", () => {
 		expect(phraseXpToLevel(1200, 4)).toBe("Earn 1,200 XP more to reach Level 4!");
@@ -186,6 +193,9 @@ describe("phraseXpToLevel and phraseMoreUnlocks (#1177)", () => {
 		).toBe("Plus 40 coins, more plots, order slots and upgrades.");
 		expect(phraseMoreUnlocks({ ...none, orderSlots: 1, hasTiers: true })).toBe(
 			"Plus an order slot and new tiers.",
+		);
+		expect(phraseMoreUnlocks({ ...none, plots: 2, hasOrderGoods: true })).toBe(
+			"Plus more plots and new orders.",
 		);
 		expect(phraseMoreUnlocks(none)).toBeNull();
 	});
