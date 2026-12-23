@@ -48,13 +48,11 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 		});
 	});
 
-	it("shows the add-on big at Level 5, which has no new place", () => {
+	it("shows the add-on and the new recipes at Level 5, each standing for its tier", () => {
 		expect(readPlaces(viewLevelUp(5, 5))).toEqual({
-			big: ["Loop"],
+			big: ["Loop", "Strawberry cake", "Cheese"],
 			small: [
 				"Feed mill upgrade",
-				"Bakery upgrade",
-				"Dairy upgrade",
 				"Dairy upgrade",
 				"Bigger chicken trough",
 				"One more chicken",
@@ -86,7 +84,7 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 		expect(new Set(keys).size).toBe(keys.length);
 	});
 
-	it("shows what goes in and what comes out as pictures, for a producer", () => {
+	it("shows what goes in and what comes out as pictures, for a producer and a new recipe", () => {
 		const at4 = viewLevelUp(4, 4);
 
 		expect(at4?.big.map(({ making }) => making)).toEqual([
@@ -94,6 +92,10 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 			{ from: ["cowFeed"], to: "milk" },
 			null, // strawberries wait for a later Level's cake
 		]);
+		expect(viewLevelUp(5, 5)?.big[1]?.making).toEqual({
+			from: ["strawberries", "egg", "cream"],
+			to: "strawberryCake",
+		});
 	});
 
 	it("marks upgrades with an arrow and counts with a number", () => {

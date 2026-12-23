@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readLevelUnlocks } from "@/client/unlocks";
 
-import { phraseUnlock } from "../index";
+import { phraseRecipeUnlock, phraseUnlock } from "../index";
 
 /** Every unlock of Level `level` of the current content, as "name: line". */
 function phraseLevel(level: number): readonly string[] {
@@ -62,6 +62,18 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 				"One more chicken: Room for a fifth chicken, so more eggs each time.",
 				"Bigger silo: Holds 100 crops instead of 75.",
 			]),
+		);
+	});
+});
+
+describe("phraseRecipeUnlock (#1486)", () => {
+	it("says where the new good is made, and which upgrade it takes", () => {
+		expect(phraseRecipeUnlock("bakery", "strawberryCake", true)).toEqual({
+			name: "Strawberry cake",
+			line: "Baked in the bakery once you buy its next upgrade.",
+		});
+		expect(phraseRecipeUnlock("dairy", "cheese", false).line).toBe(
+			"Made in the dairy once you buy its last upgrade.",
 		);
 	});
 });

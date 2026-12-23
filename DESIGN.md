@@ -193,8 +193,8 @@ and are self-hosted at build time.
 The scale is a major third (1.25) from a 16 px base, in rem so the player's browser text size
 applies. Label sits off the ratio, at 14 px, for dense secondary text.
 
-- **Display** (Fredoka 600, 1.953rem / 31.25 px, 1.2): the level-up dialog's heading.
-- **Headline** (Fredoka 600, 1.5625rem / 25 px, 1.25): dialog titles.
+- **Display** (Fredoka 600, 1.953rem / 31.25 px, 1.2): the Level on the level-up's disc.
+- **Headline** (Fredoka 600, 1.5625rem / 25 px, 1.25): dialog titles, the level-up's included.
 - **Title** (Fredoka 600, 1.25rem / 20 px, 1.4): panel, popover and card titles.
 - **Body** (Nunito 400, 1rem / 16 px, 1.5): running text, rows and descriptions.
 - **Label** (Nunito 700, 0.875rem / 14 px, 1.45): buttons, tabs, chips and HUD values.
@@ -811,6 +811,16 @@ without the countdown.
 It hangs under its piece by default. `side="over"` stands it above, its arrow pointing down, and
 `side="tile"` is for the Orders tile: over it, and left of it on a phone, where the tiles are at the
 right edge.
+
+### StageDialog
+
+The one big moment, the level-up (#1486, decided in #1293): a modal with no card, whose pieces stand
+on the scrim over the farm, one column in the middle of the screen with 14 px between them. From the
+top: a linen ribbon with a 60 px `success` disc holding the Level in Display, the title in Headline
+and a small line under it; one to three big pieces, the middle one of three 14 px higher; and a
+linen cloth, at most 440 px wide, with "Also new", the small pieces and Continue, the screen's one
+barn red. Continue and Escape close it, and a tap beside the pieces doesn't. It scrolls only on a
+screen too short for it.
 
 ### TipPicture
 

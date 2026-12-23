@@ -26,6 +26,7 @@ import {
 // Pattern: one exhaustive switch over `Unlock`, so a new kind of unlock without words fails the type
 // check. Rejected: a table of finished sentences, which a tuning of the content would make wrong.
 
+/** An unlock in words: "Feed mill", "Turns wheat into feed for your chickens." */
 export interface UnlockWords {
 	readonly name: string;
 	readonly line: string;
@@ -70,6 +71,19 @@ export function phraseUnlock(unlock: Unlock, level: number): UnlockWords {
 				line: `Orders can now ask for ${joinWords(unlock.goods.map((good) => nameGood(good, 2)))}.`,
 			};
 	}
+}
+
+/**
+ * A recipe that a tier brings, shown for the tier (#1293: Level 5's strawberry cake and cheese):
+ * "Baked in the bakery once you buy its next upgrade." `isNext` is false when the same Level
+ * unlocks a tier below it too, so it takes the last one.
+ */
+export function phraseRecipeUnlock(facility: string, good: string, isNext: boolean): UnlockWords {
+	const place = nameFacilityOrPen(facility).toLowerCase();
+	return {
+		name: nameIt(good, 1),
+		line: `${facility === "bakery" ? "Baked" : "Made"} in the ${place} once you buy its ${isNext ? "next" : "last"} upgrade.`,
+	};
 }
 
 /** A crop by the first recipe that takes it: "A new crop. It becomes feed for cows." */
