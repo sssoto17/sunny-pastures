@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { selectConfirmedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
-import { Button, Coin, Dialog } from "@/components/ui";
+import { Button, Coin, StageDialog } from "@/components/ui";
 
 import { RewardPicture } from "./picture";
 import { viewLevelUp, type LevelUpView } from "./rewards";
@@ -31,29 +31,25 @@ export interface LevelUpProps {
  */
 export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
 	const smallId = useId();
-	const { view, dismiss } = useLevelUps(onClose, onLevelChange);
+	const { view, isOpen, dismiss } = useLevelUps(onClose, onLevelChange);
 	if (view === null) return null;
 
-	const handleOpenChange = (isOpen: boolean) => {
-		if (!isOpen) dismiss();
-	};
-
 	return (
-		<Dialog
+		<StageDialog
 			title={`You reached Level ${String(view.level)}`}
-			isOpen
-			onOpenChange={handleOpenChange}
+			badge={String(view.level)}
+			subtitle={
+				<p className="flex items-center gap-1.5 font-bold tabular-nums">
+					<Coin size="sm" />+{view.coins.toLocaleString("en")} coins
+				</p>
+			}
+			pieces={view.big.map((reward) => ({
+				key: reward.key,
+				piece: <RewardPicture reward={reward} size="big" />,
+			}))}
+			isOpen={isOpen}
+			onClose={dismiss}
 		>
-			<p className="flex items-center gap-1.5 font-bold tabular-nums">
-				<Coin size="sm" />+{view.coins.toLocaleString("en")} coins
-			</p>
-			<ul className="grid auto-cols-fr grid-flow-col gap-3">
-				{view.big.map((reward) => (
-					<li key={reward.key}>
-						<RewardPicture reward={reward} size="big" />
-					</li>
-				))}
-			</ul>
 			{view.small.length > 0 && (
 				<section aria-labelledby={smallId} className="grid justify-items-center gap-2">
 					<h3 id={smallId} className="font-body text-sm font-bold text-muted">
@@ -71,7 +67,7 @@ export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
 			<Button variant="primary" onPress={dismiss}>
 				Continue
 			</Button>
-		</Dialog>
+		</StageDialog>
 	);
 }
 
@@ -85,7 +81,9 @@ function useLevelUps(
 	onClose: LevelUpProps["onClose"],
 	onLevelChange: LevelUpProps["onLevelChange"],
 ) {
+	// The view stays while the dialog fades out, so it closes on what it showed.
 	const [view, setView] = useState<LevelUpView | null>(null);
+	const [isOpen, setIsOpen] = useState(false);
 	// The Level last shown, in memory too, so a browser that blocks storage shows each once a visit.
 	const shown = useRef<number | null>(null);
 	// The confirmed Level last checked, so a change elsewhere in the store costs nothing.
@@ -111,7 +109,8 @@ function useLevelUps(
 			}
 
 			const missed = viewLevelUp(shown.current + 1, level);
-			setView(missed);
+			if (missed !== null) setView(missed);
+			setIsOpen(missed !== null);
 			onLevelChange?.(missed?.level ?? null);
 		},
 		[onLevelChange],
@@ -119,14 +118,14 @@ function useLevelUps(
 	useFarmListener(check);
 
 	const dismiss = () => {
-		if (view === null) return;
+		if (!isOpen || view === null) return;
 
 		shown.current = view.level;
 		writeShownLevel(view.level);
-		setView(null);
+		setIsOpen(false);
 		onLevelChange?.(null);
 		onClose?.(view.level);
 	};
 
-	return { view, dismiss };
+	return { view, isOpen, dismiss };
 }
