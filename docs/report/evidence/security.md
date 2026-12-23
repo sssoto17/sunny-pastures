@@ -3,7 +3,9 @@
 Sources read: `docs/requirements/spec.md` (MUST-16), ADR-0007, `CONSTRAINTS.md`,
 `.github/workflows/security.yml`, `.github/workflows/ci.yml`, `supabase/migrations/`,
 `supabase/config.toml`, `apps/web/src/server/`, `apps/web/src/client/session/index.ts`,
-`tests/acceptance/attack/`, GitHub issues and PRs; gathered 21 Dec 2026 from `main` at 279defb.
+`tests/acceptance/attack/`, GitHub issues and PRs; gathered 21 Dec 2026 from `main` at 279defb. The
+audit facts (T10, MUST-16.2 to 16.5) were updated 23 Dec 2026 from `main` at b0df3af, and their line
+numbers are from that commit.
 
 ## Threat model T1–T16
 
@@ -19,12 +21,12 @@ applicable); T14's fallback is checked by hand on staging.
 | T2 | Client sends a result or quantity (`docs/requirements/spec.md:356`) | A08 | Exact-key check on the action body (`apps/web/src/server/http/actions.ts:27-31`); the sim computes every outcome |
 | T3 | Replayed or duplicated request (`docs/requirements/spec.md:357`) | A08 | Stored answer per idempotency key: `UNIQUE(farm_id, idempotency_key)` (`supabase/migrations/20261119053513_game_tables.sql:12`); resend lookup `findResend` (`apps/web/src/server/game/index.ts:95`) |
 | T4 | Concurrent requests racing (`docs/requirements/spec.md:358`) | A06 | `PRIMARY KEY(farm_id, seq)` (`supabase/migrations/20261119053513_game_tables.sql:11`); commit at `expectedSeq`, up to 3 retries (`apps/web/src/server/game/index.ts:74`), then 503 `busy`; transactions pinned to read committed (`apps/web/src/server/store/index.ts:136-140`) |
-| T5 | Acting on or reading another farm (`docs/requirements/spec.md:359`) | A01 | Farm id is the verified token's `sub` (ADR-0007, section 4); `readPlayer` runs first in each route (`apps/web/src/server/api/farmRoutes.ts:69`, `apps/web/src/server/api/farmRoutes.ts:88`, `apps/web/src/server/api/farmRoutes.ts:113`); any query on `GET /api/farm` is 400 (`apps/web/src/server/http/index.ts:109-115`) |
+| T5 | Acting on or reading another farm (`docs/requirements/spec.md:359`) | A01 | Farm id is the verified token's `sub` (ADR-0007, section 4); `readPlayer` runs first in each route (`apps/web/src/server/api/farmRoutes.ts:69`, `apps/web/src/server/api/farmRoutes.ts:88`, `apps/web/src/server/api/farmRoutes.ts:113`); any query on `GET /api/farm` is 400 (`apps/web/src/server/http/index.ts:109-115`); the audit route, the one that names a farm, is the admin's only (`apps/web/src/server/api/farmRoutes.ts:147`) |
 | T6 | Claiming another's gift, or one twice (`docs/requirements/spec.md:360`) | A01 | Not built: #874 (milestone Shoulds) |
 | T7 | Action spam (`docs/requirements/spec.md:361`) | A06 | Per-farm limit, `RATE_LIMIT_ACTIONS_PER_SECOND` or 10 (`apps/web/src/server/config/index.ts:14-15`, `apps/web/src/server/config/index.ts:47`); counted in the commit over `rateWindowMs = 1000` (`apps/web/src/server/store/index.ts:142-143`, `apps/web/src/server/store/index.ts:398-423`); 429 (`apps/web/src/server/http/index.ts:203`) |
 | T8 | Malformed or oversized input (`docs/requirements/spec.md:362`) | A05, A10 | `maxBodyBytes = 4096` (`apps/web/src/server/http/index.ts:140-142`); 415 → 413 → 400 order (`apps/web/src/server/http/index.ts:52`); status map (`apps/web/src/server/http/index.ts:198-205`) |
 | T9 | Alt accounts funnelling goods by gifts (`docs/requirements/spec.md:363`) | A06 | Goods-only gifts in the sim (`packages/sim/src/gifts/index.ts:14-15`); daily limit not built: #875 |
-| T10 | Editing a log or snapshot row in the DB (`docs/requirements/spec.md:364`) | A08 | Append-only by grant: `GRANT SELECT, INSERT ON game.actions, game.snapshots TO game_api` (`supabase/migrations/20261119053545_game_api_role.sql:17-19`, `supabase/migrations/20261119053545_game_api_role.sql:31`); detection by the audit route not built: #338, #879 |
+| T10 | Editing a log or snapshot row in the DB (`docs/requirements/spec.md:364`) | A08 | Append-only by grant: `GRANT SELECT, INSERT ON game.actions, game.snapshots TO game_api` (`supabase/migrations/20261119053545_game_api_role.sql:17-19`, `supabase/migrations/20261119053545_game_api_role.sql:31`); detection by the audit: `compareLog` replays the log and compares it with every stored answer and snapshot (`packages/sim/src/versions/compareLog.ts:33-59`), called by `auditFarm` (`apps/web/src/server/game/index.ts:175-187`) |
 | T11 | Farm takeover through linking (`docs/requirements/spec.md:365`) | A07 | Farm only from the token's `sub`; claim checks `role`, `aud`, `iss`, UUID `sub` (`apps/web/src/server/auth/index.ts:98-106`); PKCE: `flowType: "pkce"` (`apps/web/src/client/session/index.ts:197`) |
 | T12 | Finding out which accounts exist (`docs/requirements/spec.md:366`) | A07 | No game route takes an email (`docs/requirements/spec.md:366`); exact-key bodies (`apps/web/src/server/http/actions.ts:27-31`) |
 | T13 | Brute-forcing sign-in codes or links (`docs/requirements/spec.md:367`) | A07 | Not applicable: Google sign-in issues no code or link the game checks |
@@ -46,12 +48,14 @@ applicable); T14's fallback is checked by hand on staging.
 | T7 | `tests/acceptance/attack/t7-spam.test.ts` | #871, PR #1094 merged | exists |
 | T8 | `tests/acceptance/attack/t8-malformed.test.ts` | #387, PR #511 merged | exists |
 | T9 | — | #875 (open, Shoulds) | open |
-| T10 | — | #879 (open, M6) | open |
+| T10 | `tests/acceptance/attack/t10-edited-rows.test.ts` (a logged action at line 21, a snapshot at line 42) | #879, PR #1464 merged | exists |
 | T11, T12, T14, T15, T16 | — | #1250 (open, M6; admin writes) | open |
 | T13 | none by design (`docs/requirements/spec.md:375`) | — | not applicable |
 | T14 hosted fallback | manual check on staging | #1251 step 4 (open) | open |
-| MUST-16.2 audit route | — | #878 (open), parent #338 | open |
-| MUST-16.5 admin-only, 403 | — | #877 (open); role decided in #339 (closed completed) | open |
+| MUST-16.2 audit route | `tests/acceptance/audit.test.ts:26`, `tests/acceptance/audit.test.ts:49`, `tests/acceptance/audit.test.ts:105` | #878: PRs #1440, #1441, #1443, #1464 merged | exists |
+| MUST-16.3 log against snapshots | `tests/acceptance/audit.test.ts:72` (an untouched farm across a rules-version upgrade isn't flagged); T10 above | #879: PRs #1459, #1460, #1462, #1464 merged | exists |
+| MUST-16.4 edited row flagged | T10 above | #879: PRs #1459, #1460, #1462, #1464 merged | exists |
+| MUST-16.5 admin-only, 403 | `tests/acceptance/attack/t5-other-farm.test.ts:64-107` | #877: PRs #1427, #1430, #1464 merged; role decided in #339 (closed completed) | exists |
 
 - The attack tests per threat and their pass conditions: ADR-0007, section 6, "Attack tests"
   (`docs/adr/0007-apps-web-and-game-api.md:754-771`).
@@ -59,6 +63,25 @@ applicable); T14's fallback is checked by hand on staging.
   T7 has one too, since #871".
 - Agent-owned unit tests of the guards and `readPlayer` "don't count as the evidence"
   (`docs/adr/0007-apps-web-and-game-api.md:757-758`).
+
+## The audit route (MUST-16.2 to 16.5)
+
+- `GET /api/audit?farm=<id>&t=<ms>` rebuilds a farm at server time `t` from its log, and never
+  writes (`docs/adr/0007-apps-web-and-game-api.md:194`,
+  `docs/adr/0007-apps-web-and-game-api.md:203`). A `t` after server time is 400
+  (`apps/web/src/server/http/index.ts:140`).
+- Two checks: `faults`, the invariants the farm breaks (`packages/sim/src/invariants/index.ts:18`),
+  and `mismatches`, where the log contradicts its stored answers and snapshots
+  (`packages/sim/src/versions/compareLog.ts:33-59`). A farm is flagged when either holds anything.
+- `mismatches` finds edits that stay within every limit: the T10 snapshot test adds 500 coins and
+  `faults` stays empty (`tests/acceptance/attack/t10-edited-rows.test.ts:42`).
+- Only `app_metadata.role` equal to `"admin"` passes, never `user_metadata`, which players can write
+  (`apps/web/src/server/auth/index.ts:128-138`; ADR-0007, section 4, "The admin role").
+- What it can't see: the newest rows deleted together with any snapshot of them, an answer rewritten
+  with everything after it by someone who runs the rules, and a row's idempotency key, `rebased` and
+  `retries` (`docs/adr/0006-rules-versions-and-replay.md:267-269`).
+- It detects, and doesn't prevent: `game_api` can only `SELECT` and `INSERT`, so an edit needs
+  another database role (`supabase/migrations/20261119053545_game_api_role.sql:31`).
 
 ## OWASP Top 10 mapping (MUST-16)
 
@@ -124,7 +147,5 @@ applicable); T14's fallback is checked by hand on staging.
 
 - T11, T12, T14, T15, T16 attack tests: #1250.
 - T14 hosted redirect fallback check and Google setup on staging and prod: #1251.
-- T10 attack test and log-against-snapshots audit (MUST-16.3, 16.4): #879.
-- Audit route (MUST-16.2) and admin-only 403 (MUST-16.5): #878, #877, parent #338.
 - T6 and T9 attack tests (SHOULD-09): #874, #875.
 - Check of the OWASP 2025 mapping against the published list (spec open question 3): no issue yet.

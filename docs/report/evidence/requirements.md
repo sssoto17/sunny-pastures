@@ -2,7 +2,8 @@
 
 Sources read: `docs/requirements/moscow.md`, `docs/requirements/spec.md`, `tests/acceptance/`,
 `packages/sim/src/sim/tests/properties.test.ts`, GitHub issues and PRs; gathered 21 Dec 2026 from
-`main` at 279defb.
+`main` at 279defb. The audit facts (MUST-16.2 to 16.5) were updated 23 Dec 2026 from `main` at
+b0df3af.
 
 ## How the status was set
 
@@ -31,7 +32,8 @@ Sources read: `docs/requirements/moscow.md`, `docs/requirements/spec.md`, `tests
 | `tests/acceptance/errors.test.ts` | 401 with no token or a token Auth never issued, 400, 413, 415 (`tests/acceptance/errors.test.ts:11-91`) |
 | `tests/acceptance/farm.test.ts` | `GET /api/farm` loads a new farm at seq 0 under rules version 4 (`tests/acceptance/farm.test.ts:6-7`) |
 | `tests/acceptance/player.test.ts` | `PUT /api/player`, display name (#872; MUST-08.1, MUST-09.1; T8) (`tests/acceptance/player.test.ts:5-61`) |
-| `tests/acceptance/attack/t1-forged-clock.test.ts` … `t8-malformed.test.ts` | T1, T2, T3, T4, T5, T7, T8 (see [security.md](security.md)) |
+| `tests/acceptance/audit.test.ts` | `GET /api/audit`: a farm rebuilt at a past time, a future time refused, an untouched farm not flagged (#878, #879; MUST-16.2, MUST-16.3) (`tests/acceptance/audit.test.ts:25-118`) |
+| `tests/acceptance/attack/t1-forged-clock.test.ts` … `t10-edited-rows.test.ts` | T1, T2, T3, T4, T5, T7, T8, T10 (see [security.md](security.md)) |
 
 Plant and harvest of wheat are the only actions the acceptance tests send (`grep -n "type:"` over
 `tests/acceptance/`: `harvest` and `plant` only, e.g. `tests/acceptance/attack/t7-spam.test.ts:36`).
@@ -56,7 +58,7 @@ Plant and harvest of wheat are the only actions the acceptance tests send (`grep
 | MUST-13 | Persistence: sequence numbers, idempotency keys (`docs/requirements/moscow.md:42`) | met | #373 (PR #441), #383 (PR #445), #396 (PR #459), #154 rules-version check (PR #539), #388 load run (PR #580). Spec `docs/requirements/spec.md:287-307`; MUST-13.4 and 13.5 moved to SHOULD-09 (`docs/requirements/spec.md:301-302`). Accept: `tests/acceptance/actions.test.ts`; attack: `tests/acceptance/attack/t3-replay.test.ts`, `tests/acceptance/attack/t4-race.test.ts` |
 | MUST-14 | Property tests for the sim (`docs/requirements/moscow.md:43`) | met | #82–#89 (PRs #156, #160, #164, #189, #168, #195, #177, #222), #678 (PR #680), #213 (PR #224). Spec `docs/requirements/spec.md:309-323`. Prop: `packages/sim/src/sim/tests/properties.test.ts` lines 455 (14.1), 470 (14.2), 490 (14.3), 903 (14.4), 965 (14.5), 502 (14.6), 539 (14.7); `packages/sim/src/sim/tests/ties.test.ts:1` (14.8) |
 | MUST-15 | Protected acceptance tests (`docs/requirements/moscow.md:44`) | met | #386 (PRs #426, #488), #384 `guard / acceptance` (PR #424), #49 CI stack (PR #508), #1085 (PR #1109), #989 (PR #1006). Spec `docs/requirements/spec.md:325-334`. `CONSTRAINTS.md:125-126`. Open hardening: #1112 (Tooling backlog) |
-| MUST-16 | Cheat-attack tests, threat model, OWASP (`docs/requirements/moscow.md:45`) | partly | #387 T1–T5, T8 (PR #511), #871 T7 (PR #1094). Spec `docs/requirements/spec.md:344-379`. Open: #1250 (T11–T16), #338 audit route with #877 (MUST-16.5), #878 (MUST-16.2), #879 (MUST-16.3–16.4, T10). Detail: [security.md](security.md) |
+| MUST-16 | Cheat-attack tests, threat model, OWASP (`docs/requirements/moscow.md:45`) | partly | #387 T1–T5, T8 (PR #511), #871 T7 (PR #1094), the audit route: #877 (PRs #1427, #1430, #1464), #878 (PRs #1440, #1441, #1443, #1464), #879 with T10 (PRs #1459, #1460, #1462, #1464). Spec `docs/requirements/spec.md:344-379`. Open: #1250 (T11–T16). Detail: [security.md](security.md) |
 | MUST-17 | CI on every PR; Vercel with Supabase Postgres (`docs/requirements/moscow.md:46`) | partly | #49 (PR #508), #51 staging deploy (PR #663), #984 release CI (PR #996), #42 scans (PR #277). Spec `docs/requirements/spec.md:381-391`. Open: #993 (verify release on the first PR into `release`), #590 (production deploy by `v*` tag). #1110 (PR #1111) turned off Vercel previews for PR branches; MUST-17.3 asks for a preview per PR (`docs/requirements/spec.md:390`) |
 | MUST-18 | One combined playtest, 3 participants (`docs/requirements/moscow.md:53`) | not | #968 (PR #1020) delivered the protocol, questionnaire and templates (`docs/playtests/`). Spec `docs/requirements/spec.md:395-416`. Sessions: #1019 open |
 | MUST-19 | System metrics: latency, rollbacks, unlock curves (`docs/requirements/moscow.md:54`) | partly | #966 (PRs #978, #979, #981) delivered the tables, the client reports and the export. Spec `docs/requirements/spec.md:418-425`. No measured data yet |
@@ -92,7 +94,6 @@ SHOULD-01, -04 and -07 are moved items (`docs/requirements/moscow.md:86`,
 - MUST-07.3 (`playtest`): #1019, #613.
 - MUST-20 acceptance and attack tests: #1250. Staging and prod Google setup and end-to-end check:
   #1251.
-- MUST-16.2–16.5 audit route and T10: #338, #877, #878, #879.
 - MUST-17.2 production release by `v*` tag and its first run: #590, #993.
 - Acceptance tests for MUST-02.2, 02.4, 03.2, 03.4, 04.4, 05.1 (tagged `accept` in
   `docs/requirements/spec.md` lines 116, 118, 129, 131, 145, 158): no issue yet.
