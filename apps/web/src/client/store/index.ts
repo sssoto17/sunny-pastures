@@ -51,8 +51,12 @@ export interface FarmStore {
 	readonly levelProgress: LevelProgress | null;
 	/** The farm's clock, in ms: never before `confirmed.at` and never backwards (MUST-11.3). */
 	readonly now: number;
-	readonly status: "loading" | "ready" | "error";
-	/** Why `status` is `"error"`, as a sentence a player reads; null otherwise. */
+	/**
+	 * `"outdated"` when the server runs another rules version than this page's code: only a page
+	 * reload gets past it, since `retry` asks again with the same code.
+	 */
+	readonly status: "loading" | "ready" | "error" | "outdated";
+	/** Why `status` is `"error"` or `"outdated"`, as a sentence a player reads; null otherwise. */
 	readonly error: string | null;
 	/**
 	 * Why the last action was refused or undone: a sentence a player reads, or the sim's refusal,
@@ -128,7 +132,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 		const confirm = (farm: FarmEnvelope, pending: readonly PendingAction[]): boolean => {
 			if (farm.rulesVersion !== currentRulesVersion) {
 				stop();
-				set({ status: "error", error: reloadMessage });
+				set({ status: "outdated", error: reloadMessage });
 				return false;
 			}
 

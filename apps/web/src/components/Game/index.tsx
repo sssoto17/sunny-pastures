@@ -85,16 +85,26 @@ function GameScreen({ account }: { readonly account: AccountView }) {
 	const handleRetry = () => {
 		void retry();
 	};
+	// The new rules are in the new page's code, so loading the farm again can't help (ADR-0006).
+	const handleReload = () => {
+		globalThis.location.reload();
+	};
 
-	if (status === "error") {
+	if (status === "error" || status === "outdated") {
 		return (
 			<div className={waitingClass}>
 				<div className="w-full max-w-sm">
 					<Panel label="Your farm">
 						<p role="alert">{error}</p>
-						<Button variant="primary" onPress={handleRetry}>
-							Try again
-						</Button>
+						{status === "outdated" ? (
+							<Button variant="primary" onPress={handleReload}>
+								Reload
+							</Button>
+						) : (
+							<Button variant="primary" onPress={handleRetry}>
+								Try again
+							</Button>
+						)}
 					</Panel>
 				</div>
 			</div>
