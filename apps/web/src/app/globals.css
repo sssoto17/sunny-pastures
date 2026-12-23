@@ -488,6 +488,116 @@
 	}
 }
 
+/* The level-up's crate (#1486, decided in #1293), motion always on: it pops up at twice its size,
+   wiggles and squashes, then shrinks to its own as it opens (`crate-spill`). Each big piece springs
+   from the crate's middle in an arc, lands with a squash and settles: `--fling` is how many columns
+   it stands left of the middle (−1 to 1), so it starts there whatever the stage's width, and its
+   heights are shares of its own. The whole curve is one `cubic-bezier(0.3, 0.7, 0.4, 1)`, split at
+   the two middle stops. The leaves' `--leaf-x` and `--leaf-y` are set inline per leaf. */
+@keyframes crate-pop {
+	0% {
+		scale: 0;
+		opacity: 0;
+		animation-timing-function: var(--ease-out);
+	}
+	30% {
+		scale: 2.1;
+		opacity: 1;
+		animation-timing-function: var(--ease-in-out);
+	}
+	42% {
+		scale: 1.9;
+		rotate: 0deg;
+	}
+	54% {
+		rotate: -6deg;
+	}
+	66% {
+		rotate: 6deg;
+	}
+	78% {
+		scale: 1.9;
+		rotate: -4deg;
+	}
+	100% {
+		scale: 2.05 1.6;
+		rotate: 0deg;
+	}
+}
+
+@keyframes crate-spill {
+	0% {
+		scale: 2.05 1.6;
+	}
+	22% {
+		scale: 1.75 2.2;
+	}
+	100% {
+		scale: 1;
+	}
+}
+
+@keyframes piece-fling {
+	0% {
+		opacity: 0;
+		scale: 0.2;
+		translate: calc(var(--fling) * (100% + var(--piece-gap))) calc(50% + 3.25rem);
+		animation-timing-function: cubic-bezier(0.374, 0.38, 0.693, 0.712);
+	}
+	17.4% {
+		opacity: 1;
+		scale: 0.8;
+		rotate: calc(var(--fling) * -14deg);
+		translate: calc(var(--fling) * 0.45 * (100% + var(--piece-gap))) calc(-60% + 0.65rem);
+		animation-timing-function: cubic-bezier(0.325, 0.421, 0.63, 0.752);
+	}
+	40.3% {
+		scale: 1.06 0.94;
+		rotate: 0deg;
+		translate: 0 5%;
+		animation-timing-function: cubic-bezier(0.226, 0.684, 0.516, 1);
+	}
+}
+
+@keyframes stage-rise {
+	from {
+		opacity: 0;
+		translate: 0 10px;
+	}
+}
+
+@keyframes badge-in {
+	0% {
+		opacity: 0;
+		scale: 0.3;
+		rotate: -24deg;
+	}
+	60% {
+		opacity: 1;
+		scale: 1.14;
+		rotate: 5deg;
+	}
+}
+
+@keyframes leaf-fly {
+	0% {
+		scale: 0.4;
+		animation-timing-function: cubic-bezier(0.1, 0.8, 0.4, 1);
+	}
+	35% {
+		opacity: 1;
+		scale: 1;
+		rotate: var(--leaf-turn);
+		translate: var(--leaf-x) var(--leaf-y);
+		animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.6);
+	}
+	100% {
+		opacity: 0;
+		rotate: calc(2 * var(--leaf-turn));
+		translate: calc(1.25 * var(--leaf-x)) calc(var(--leaf-y) + 3.2 * var(--crate));
+	}
+}
+
 /* The kitchen table the farm board sits on (#612): a sage gingham, two bands of linen-white at a
    low alpha that cross into lighter squares. Forced colours drop it with every other background. */
 @utility bg-tablecloth {

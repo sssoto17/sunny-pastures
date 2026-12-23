@@ -53,6 +53,8 @@ export function PlayerPanel({ name, progress, onOpenAccount }: PlayerPanelProps)
 
 export interface CoinMeterProps {
 	readonly coins: number;
+	/** Holds the shown number still until it is false again, and then it counts up. @default false */
+	readonly isHeld?: boolean;
 }
 
 /**
@@ -60,15 +62,15 @@ export interface CoinMeterProps {
  * When the total rises (an order's coins, #1054), the shown number counts up through every number
  * at an even pace, the pill bumping on each, and "+n" rises under it.
  */
-export function CoinMeter({ coins }: CoinMeterProps) {
-	const { shown, rise } = useCountUp(coins);
+export function CoinMeter({ coins, isHeld = false }: CoinMeterProps) {
+	const { shown, rise } = useCountUp(coins, isHeld);
 	return (
 		<span className="relative block">
 			<Tally
 				label={`${coins.toLocaleString("en")} coins`}
 				value={shown.toLocaleString("en")}
 				icon={<Coin size="lg" />}
-				bumpKey={rise.count > 0 && shown !== coins ? String(shown) : null}
+				bumpKey={rise.count > 0 && !isHeld && shown !== coins ? String(shown) : null}
 			/>
 			{rise.count > 0 && (
 				<span className="absolute top-full right-4">
@@ -91,15 +93,18 @@ export function findCountStepMs(amount: number): number {
 
 /**
  * The number shown while `target` counts up to it, one number per step; a fall shows at once. An
- * effect, since it runs a timer: the shown number follows the real one, never the other way.
+ * effect, since it runs a timer: the shown number follows the real one, never the other way. While
+ * `isHeld` it stays where it is (#1486).
  */
-function useCountUp(target: number) {
+function useCountUp(target: number, isHeld: boolean) {
 	const [shown, setShown] = useState(target);
 	const [rise, setRise] = useState({ count: 0, amount: 0 });
 	// The number on screen, which a new target counts on from, even mid-count.
 	const onScreen = useRef(target);
 
 	useEffect(() => {
+		if (isHeld) return undefined;
+
 		const start = onScreen.current;
 		if (target <= start) {
 			onScreen.current = target;
@@ -119,6 +124,6 @@ function useCountUp(target: number) {
 		return () => {
 			clearInterval(timer);
 		};
-	}, [target]);
+	}, [target, isHeld]);
 	return { shown, rise };
 }

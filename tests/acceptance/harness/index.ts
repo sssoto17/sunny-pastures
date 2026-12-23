@@ -1,8 +1,11 @@
 import { expect, inject } from "vitest";
 
+import { withDatabase, type Sql } from "./database.mjs";
+
 // The acceptance suite's helpers (ADR-0007 section 6, "Acceptance tests"; #386). They reach the app
-// and Supabase Auth over HTTP only, with `fetch`, and import nothing from apps/ or packages/
-// (Fallow's `acceptance` zone): a refactor of the server can't reshape what these tests expect.
+// and Supabase Auth over HTTP, with `fetch`, and import nothing from apps/ or packages/ (Fallow's
+// `acceptance` zone): a refactor of the server can't reshape what these tests expect. Only what has
+// no route goes to the database instead, through `editDatabase` (#877).
 
 /**
  * An action a new farm accepts: plant wheat on the first plot. M3's content written out, never
@@ -13,9 +16,12 @@ export const plantWheat = { action: { type: "plant", plot: 0, crop: "wheat" }, e
 /** The farm's second action after `plantWheat`: wheat on the second plot, leaving 46 coins. */
 export const plantPlot1 = { action: { type: "plant", plot: 1, crop: "wheat" }, expectedSeq: 1 };
 
-/** A fresh anonymous player. The token is a secret: never print or log it. */
+/** A fresh anonymous player. The tokens are secrets: never print or log one. */
 export interface Player {
+	/** The player's id, which is also their farm's (ADR-0007 section 3). */
+	readonly id: string;
 	readonly accessToken: string;
+	readonly refreshToken: string;
 }
 
 /** What a test sends to the game API besides the path. Every field is optional. */
@@ -31,6 +37,19 @@ export interface ApiRequest {
 	 * (T8); anything else is sent as JSON.
 	 */
 	readonly body?: unknown;
+}
+
+/** What a test sends to Supabase Auth besides the path: a POST, unless `method` says otherwise. */
+export interface AuthRequest {
+	readonly player?: Player;
+	readonly method?: "PUT";
+	readonly body: object;
+}
+
+/** Auth's response; an empty body, as a sign-out's, reads as "". It can hold a token: never print it. */
+export interface AuthResponse {
+	readonly status: number;
+	readonly body: unknown;
 }
 
 /** A response, its body already read: parsed JSON, or the raw text when it isn't JSON. */
@@ -49,20 +68,67 @@ export interface ApiResponse {
  * status and error code only, never the key or a token.
  */
 export async function signUpPlayer(): Promise<Player> {
-	const { supabaseUrl, supabasePublishableKey } = inject("target");
-	const response = await fetch(`${supabaseUrl}/auth/v1/signup`, {
-		method: "POST",
-		headers: { apikey: supabasePublishableKey, "Content-Type": "application/json" },
-		body: "{}",
+	return readSession(await callAuth("/signup", { body: {} }), "Anonymous sign-up");
+}
+
+/**
+ * Signs up an account and gives it the admin role, `app_metadata.role` (ADR-0007 section 4, "The
+ * admin role"), as scripts/grant-admin.sh does, but in the database: the suite never holds the
+ * secret key that script needs. Auth puts the role in the next token, so the session is refreshed.
+ */
+export async function signUpAdmin(): Promise<Player> {
+	const player = await signUpPlayer();
+	const granted = await editDatabase(
+		(sql) => sql`
+			update auth.users
+			set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'
+			where id = ${player.id}`,
+	);
+	expect(granted.count, "accounts given the admin role").toBe(1);
+
+	return await refreshSession(player);
+}
+
+/** The same player with a new access token, which carries their account's metadata as it is now. */
+export async function refreshSession({ refreshToken }: Player): Promise<Player> {
+	const response = await callAuth("/token?grant_type=refresh_token", {
+		body: { refresh_token: refreshToken },
 	});
-	const body = (await response.json()) as unknown;
-	if (!response.ok || !hasAccessToken(body)) {
-		throw new Error(
-			`Anonymous sign-up failed (status ${String(response.status)}, code ${readErrorCode(body)}). Is the stack running with anonymous sign-ins on?`,
-		);
+	return readSession(response, "A session refresh");
+}
+
+/**
+ * Sends one request to Supabase Auth's HTTP API with the publishable key, and `player`'s token when
+ * given. Never print the answer: it can hold a token.
+ */
+export async function callAuth(path: string, request: AuthRequest): Promise<AuthResponse> {
+	const { supabaseUrl, supabasePublishableKey } = inject("target");
+	const headers = new Headers({
+		apikey: supabasePublishableKey,
+		"Content-Type": "application/json",
+	});
+	if (request.player !== undefined) {
+		headers.set("Authorization", `Bearer ${request.player.accessToken}`);
+	}
+	const response = await fetch(`${supabaseUrl}/auth/v1${path}`, {
+		method: request.method ?? "POST",
+		headers,
+		body: JSON.stringify(request.body),
+	});
+	return { status: response.status, body: parseBody(await response.text()) };
+}
+
+/**
+ * Runs `work` on the local stack's database as its admin, for what has no route: the admin role, and
+ * T10's edits to stored rows. Throws when ADMIN_DATABASE_URL isn't set, as for a hosted preview.
+ */
+export async function editDatabase<T>(work: (sql: Sql) => Promise<T>): Promise<T> {
+	const { adminDatabaseUrl } = inject("target");
+	if (adminDatabaseUrl === null) {
+		throw new Error("This acceptance test needs ADMIN_DATABASE_URL. Run pnpm db:env.");
 	}
 
-	return { accessToken: body.access_token };
+	return await withDatabase(adminDatabaseUrl, work);
 }
 
 /**
@@ -121,7 +187,7 @@ export type Phase = "load" | "sim" | "commit";
  * never reached, fails here.
  */
 export function expectContractHeaders(response: ApiResponse, phases: readonly Phase[] = []): void {
-	expect(response.headers.get("Rules-Version")).toBe("5");
+	expect(response.headers.get("Rules-Version")).toBe("6");
 	expect(response.headers.get("Cache-Control")).toBe("no-store");
 
 	const timing = response.headers.get("Server-Timing") ?? "";
@@ -146,12 +212,30 @@ function parseBody(text: string): unknown {
 	}
 }
 
-function hasAccessToken(body: unknown): body is { access_token: string } {
+/** The player an Auth answer signs in. A failure names `what`, the status and Auth's code only. */
+export function readSession({ status, body }: AuthResponse, what: string): Player {
+	if (status !== 200 || !isSession(body)) {
+		throw new Error(
+			`${what} failed (status ${String(status)}, code ${readErrorCode(body)}). Is the stack running with anonymous sign-ins on?`,
+		);
+	}
+
+	return { id: body.user.id, accessToken: body.access_token, refreshToken: body.refresh_token };
+}
+
+function isSession(
+	body: unknown,
+): body is { access_token: string; refresh_token: string; user: { id: string } } {
+	if (typeof body !== "object" || body === null) return false;
+
+	const { access_token, refresh_token, user } = body as Record<string, unknown>;
 	return (
-		typeof body === "object" &&
-		body !== null &&
-		"access_token" in body &&
-		typeof body.access_token === "string"
+		typeof access_token === "string" &&
+		typeof refresh_token === "string" &&
+		typeof user === "object" &&
+		user !== null &&
+		"id" in user &&
+		typeof user.id === "string"
 	);
 }
 

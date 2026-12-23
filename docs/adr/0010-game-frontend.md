@@ -162,7 +162,8 @@ what you see is what you hit:
   full!" line, the coin fountain and the count-up play under `prefers-reduced-motion` too. What the
   motion shows is also in words: the token's name and the announcements. Until then the map stilled
   under `prefers-reduced-motion` and attention cues rested after a few pulses. _Changed 22 Dec 2026
-  (admin, #1439):_ the camera's glides to a lot run under `prefers-reduced-motion` too.
+  (admin, #1439):_ the camera's glides to a lot run under `prefers-reduced-motion` too. _Changed 23
+  Dec 2026 (#1486):_ so does the level-up's crate, which plays once and says the Level in words.
 - **Reference for the map:** the Game Accessibility Guidelines' basic tier (no time pressure,
   alternative inputs for pan and zoom, no information by colour alone).
 - **No orientation lock in M4.** iOS Safari can't lock orientation (`screen.orientation.lock()`

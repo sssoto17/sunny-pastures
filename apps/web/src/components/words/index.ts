@@ -193,13 +193,14 @@ export interface MoreUnlocks {
 	readonly coins: number;
 	readonly plots: number;
 	readonly orderSlots: number;
+	readonly hasOrderGoods: boolean; // orders may ask for a new good (#1425)
 	readonly hasTiers: boolean; // named apart when the card's pictures are add-ons
 	readonly hasUpgrades: boolean; // tiers, add-ons, pen and storage steps, when not named apart
 }
 
 /**
  * The XP card's small line under the pictures (#1132's Resolution): "Plus 40 coins, more plots,
- * order slots and upgrades."; null when the Level brings nothing more.
+ * order slots, new orders and upgrades."; null when the Level brings nothing more.
  */
 export function phraseMoreUnlocks(more: MoreUnlocks): string | null {
 	const parts = [
@@ -207,6 +208,7 @@ export function phraseMoreUnlocks(more: MoreUnlocks): string | null {
 		...(more.plots > 0 ? ["more plots"] : []),
 		...(more.orderSlots === 1 ? ["an order slot"] : []),
 		...(more.orderSlots > 1 ? ["order slots"] : []),
+		...(more.hasOrderGoods ? ["new orders"] : []),
 		...(more.hasTiers ? ["new tiers"] : []),
 		...(more.hasUpgrades ? ["upgrades"] : []),
 	];

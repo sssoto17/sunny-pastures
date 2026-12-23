@@ -2,7 +2,7 @@ import { currentContent, sliceContent } from "../../index.js";
 import type { Content } from "../../index.js";
 
 /** The test content's job XP: enough that a collect crosses two Levels in one gain (MUST-05.4). */
-export const richJobXp = 51;
+const richJobXp = 51;
 /** The test content's chicken feed time: 61 s, so tiers 2 and 3 round down to 48 s and 36 s (D16). */
 export const richFeedSeconds = 61;
 

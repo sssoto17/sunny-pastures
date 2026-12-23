@@ -1,4 +1,10 @@
-import { currentContent, levelOf, type FarmState, type Refusal } from "@sunny-pastures/sim";
+import {
+	currentContent,
+	levelOf,
+	type FarmState,
+	type LevelRow,
+	type Refusal,
+} from "@sunny-pastures/sim";
 
 import type { SpriteId } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
@@ -311,15 +317,26 @@ export function isOwned(lot: Lot, farm: FarmState): boolean {
  * The selector for `lot`'s look, read through `useFarmShallow`: a lot re-renders only when what it
  * shows changes, never for a tick that changes nothing it shows (#1002, decision 3). Before the
  * farm loads, a lot shows its label alone. Keep the selector while the lot stays the same: it holds
- * the sim's last answer about the lot's buy.
+ * the sim's last answer about the lot's buy. While `heldLevel` is set, a lot for sale that a later Level
+ * opens still looks locked (#1486).
  */
-export function selectLotLook(lot: Lot): (store: FarmStore) => LotLook {
+export function selectLotLook(
+	lot: Lot,
+	heldLevel: number | null = null,
+): (store: FarmStore) => LotLook {
 	const offer = findOffer(lot);
 	const findRefusal = offer === null ? null : createBuyCheck(offer.action);
 	const findSale: FindSale = (farm) =>
-		forSale(lot, offer?.price ?? null, findRefusal?.(farm) ?? null);
+		forSale(lot, offer?.price ?? null, findRefusal?.(holdAtLevel(farm, heldLevel)) ?? null);
 	return ({ predicted, now }) =>
 		predicted === null ? standing(lot.label, null) : describeLot(lot, predicted, now, findSale);
+}
+
+/** `farm` with no more XP than Level `level` has room for, so the sim still locks what is newer. */
+function holdAtLevel(farm: FarmState, level: number | null): FarmState {
+	const { levels }: { levels: readonly LevelRow[] } = currentContent;
+	const next = level === null ? undefined : levels[level]?.xp;
+	return next === undefined || farm.xp < next ? farm : { ...farm, xp: next - 1 };
 }
 
 /** What a lot shows on a farm that hasn't bought it. */

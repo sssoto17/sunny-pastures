@@ -20,7 +20,7 @@ import { renderWithStore, setFarmFields } from "@/client/store/tests/held";
 import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
 
-const farm: LoadResult = {
+const farm: Extract<LoadResult, { ok: true }> = {
 	ok: true,
 	farm: { seq: 0, at: 1_000, state: sim.newFarm("farm-game"), rulesVersion: currentRulesVersion },
 	name: "Clover",
@@ -50,6 +50,7 @@ function setup(...results: LoadResult[]) {
 describe("Game", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	it("tells the player, in a status message, that their farm is loading", async () => {
@@ -133,6 +134,22 @@ describe("Game", () => {
 
 		expect(await screen.findByRole("group", { name: "Farm map" })).toBeTruthy();
 		expect(calls).toHaveLength(2);
+	});
+
+	it("reloads the page, instead of loading the farm again, when the rules version differs", async () => {
+		const reload = vi.fn();
+		vi.stubGlobal("location", { reload });
+		const newer = { ...farm.farm, rulesVersion: currentRulesVersion + 1 };
+		const calls = setup({ ...farm, farm: newer });
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"The game has been updated. Please reload to update.",
+		);
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+
+		expect(reload).toHaveBeenCalledOnce();
+		expect(calls).toHaveLength(1);
 	});
 
 	it("shows the farm map, and an empty status, once the farm is ready", async () => {

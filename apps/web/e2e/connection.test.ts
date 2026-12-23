@@ -3,9 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { answerNamePrompt } from "./firstVisit";
 
 // The connection specs (#868; MUST-12.5, MUST-12.6): a lost connection shows "Reconnecting…" and
-// blocks new actions until the same key gets its answer, and two tabs on one farm each show the
-// server's farm after their next answer. Both run in the six engine projects, each test with a
-// fresh browser context, so a new anonymous player and farm (e2e/farm.test.ts).
+// blocks new actions until the same key gets its answer, two tabs on one farm each show the
+// server's farm after their next answer, and a page older than the server reloads (#1477). All run
+// in the six engine projects, each test with a fresh browser context, so a new anonymous player and
+// farm (e2e/farm.test.ts).
 
 // A new farm starts with 50 coins, and a wheat seed costs 2 (sliceContent).
 const startCoins = 50;
@@ -66,6 +67,38 @@ test.describe("the connection", () => {
 		await page.reload();
 		await expect(page.getByText(`${String(startCoins - seedPrice)} coins`)).toBeVisible();
 		await expect(page.getByRole("button", { name: planted(6) })).toBeVisible();
+	});
+
+	test("Reload gets a page with old code into the game after an update", async ({ page }) => {
+		// Stands in for a release: the server answers under the next rules version, which this build
+		// doesn't run, until the page is loaded again.
+		let pageLoads = 0;
+		page.on("request", (request) => {
+			if (request.isNavigationRequest()) pageLoads += 1;
+		});
+		await page.route(
+			(url) => url.pathname === "/api/farm",
+			async (route) => {
+				if (pageLoads > 1) {
+					await route.continue();
+					return;
+				}
+
+				const response = await route.fetch();
+				const body = (await response.json()) as { farm: { rulesVersion: number } };
+				body.farm.rulesVersion += 1;
+				await route.fulfill({ response, json: body });
+			},
+		);
+		await answerNamePrompt(page);
+		await page.goto("/");
+
+		await expect(page.getByText("The game has been updated.", { exact: false })).toBeVisible();
+		// With the keyboard, as the other presses here: Firefox's phone project sends no pointer events
+		// for a mouse click, so React Aria never sees the press (plant.test.ts).
+		await page.getByRole("button", { name: "Reload" }).press("Enter");
+		await expect(page.getByRole("button", { name: "Plot 6: empty" })).toBeVisible();
+		expect(pageLoads).toBe(2);
 	});
 
 	test("two pages on one farm each show the server's farm after their next answer", async ({

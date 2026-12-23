@@ -178,6 +178,11 @@ export function findArtUrl(path: string): string | null {
 	return `${readArtBase().replace(/\/$/, "")}/${path}`;
 }
 
+/** The feeding trough's art; null while the art is unset, when its pen's feed stands in (#1263, #1486). */
+export function findTroughArt(): string | null {
+	return findArtUrl("props/feed_trough_1.webp");
+}
+
 /** What `useSprite` gives an `<img>`: the file to draw, whether it is the art, and its error handler. */
 interface SpriteSource {
 	readonly src: string;

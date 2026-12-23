@@ -193,8 +193,8 @@ and are self-hosted at build time.
 The scale is a major third (1.25) from a 16 px base, in rem so the player's browser text size
 applies. Label sits off the ratio, at 14 px, for dense secondary text.
 
-- **Display** (Fredoka 600, 1.953rem / 31.25 px, 1.2): the level-up dialog's heading.
-- **Headline** (Fredoka 600, 1.5625rem / 25 px, 1.25): dialog titles.
+- **Display** (Fredoka 600, 1.953rem / 31.25 px, 1.2): the Level on the level-up's disc.
+- **Headline** (Fredoka 600, 1.5625rem / 25 px, 1.25): dialog titles, the level-up's included.
 - **Title** (Fredoka 600, 1.25rem / 20 px, 1.4): panel, popover and card titles.
 - **Body** (Nunito 400, 1rem / 16 px, 1.5): running text, rows and descriptions.
 - **Label** (Nunito 700, 0.875rem / 14 px, 1.45): buttons, tabs, chips and HUD values.
@@ -812,6 +812,39 @@ It hangs under its piece by default. `side="over"` stands it above, its arrow po
 `side="tile"` is for the Orders tile: over it, and left of it on a phone, where the tiles are at the
 right edge.
 
+### StageDialog
+
+The one big moment, the level-up (#1486, decided in #1293): a modal with no card, whose pieces stand
+on the scrim over the farm, one column in the middle of the screen with 14 px between them. From the
+top: a linen ribbon with a 60 px `success` disc holding the Level in Display, the title in Headline
+and a small line under it; one to three big pieces, the middle one of three 14 px higher; the farm's
+veggie crate, 104 px; and a linen cloth, at most 440 px wide, with "Also new", the small pieces and
+Continue, the screen's one barn red. Continue and Escape close it, and a tap beside the pieces
+doesn't. It scrolls only on a screen too short for it.
+
+It starts with the crate alone. The crate pops up shut at about twice its size, wiggles and
+squashes, and after 900 ms opens by itself; a tap anywhere opens it at once. It shrinks to its place
+while the big pieces spring out of it one after another, 130 ms apart, each in an arc to its own
+spot, and 30 leaves in the scene colours fly up and fall. The ribbon rises in with them and the
+cloth last, all in place about 1.1 s after the crate opens. Each flight starts at the crate, so its
+length follows the layout.
+
+While the level-up is open, the farm behind it waits: the lots the Level opens keep their locked
+look, and the coin meter its old number. Both change as it closes, so the player sees the Buy tags
+appear and the coins count up.
+
+### TipPicture
+
+A picture that says what it is in a tooltip (#1486): what a Level unlocks. **Big**, it is a 100 px
+round linen bubble with the Float shadow (132 px on a wide stage), its name in bold on a small linen
+pill over the bubble's lower edge. **Small**, it is a 48 px oatmeal tile, with a mark on its top
+right corner: ↑ for an upgrade, "+2" for a count, nothing for something new. The tooltip is a linen
+card with the Tooltip's soft shadow and an arrow, at most 232 px wide: the name, one sentence on
+what the thing makes or helps with, and, for a producer, what goes in and what comes out as 30 px
+pictures joined by an arrow, centred, 12 px under the sentence. Hover opens it after 200 ms, and
+keyboard focus and a tap at once; a second tap, a tap elsewhere and Escape close it. A press does
+nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sentence.
+
 ### The map (#612)
 
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of
@@ -925,11 +958,11 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
 BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the map's glides
-(admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain and the
-count-up play under `prefers-reduced-motion: reduce` too, with what they show also in words. The
-interface's own loops (`animate-cue`, `animate-ambient`) and the movement and scaling of its
-primitives still rest under `reduce`, turned off with `motion-safe:` in that primitive (#611), not
-by a global 0.01 ms rule.
+(admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain, the
+count-up and the level-up's crate (#1486) play under `prefers-reduced-motion: reduce` too, with what
+they show also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the
+movement and scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in
+that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 

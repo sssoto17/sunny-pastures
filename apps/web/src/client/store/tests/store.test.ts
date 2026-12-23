@@ -154,7 +154,7 @@ describe("load", () => {
 
 	it("asks for a reload when the rules version differs", async () => {
 		await loadReady(newEnvelope(start, currentRulesVersion + 1));
-		expect(state().status).toBe("error");
+		expect(state().status).toBe("outdated");
 		expect(state().error).toMatch(/reload to update/i);
 		expect(state().predicted).toBeNull();
 		vi.advanceTimersByTime(5_000);
@@ -423,7 +423,7 @@ describe("act", () => {
 		state().act(plant0);
 		const answer = accept(newEnvelope(start, currentRulesVersion + 1), plant0, start);
 		await fake.sends[0]?.answer(answer);
-		expect(state().status).toBe("error");
+		expect(state().status).toBe("outdated");
 		expect(state().error).toMatch(/reload to update/i);
 		state().act(plant1);
 		expect(fake.sends).toHaveLength(1);

@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { Sprite } from "@/client/sprites";
 import { selectConfirmedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
-import { Button, Coin, Dialog } from "@/components/ui";
+import { Button, Coin, StageDialog } from "@/components/ui";
 
-import { listRewards, type LevelReward } from "./rewards";
+import { RewardPicture } from "./picture";
+import { viewLevelUp, type LevelUpView } from "./rewards";
 import { readShownLevel, writeShownLevel } from "./shown";
 
 export interface LevelUpProps {
@@ -14,75 +16,60 @@ export interface LevelUpProps {
 	readonly onClose?: (level: number) => void;
 	/**
 	 * Called with the top Level it shows, or null while it is closed, once it has checked the Level
-	 * and as it opens or closes (#1439).
+	 * and as it opens or closes (#1439); `last` is the Level last shown (#1486).
 	 */
-	readonly onLevelChange?: (shown: number | null) => void;
+	readonly onLevelChange?: (shown: number | null, last: number) => void;
 }
 
 /**
  * The level-up dialog (#607; ADR-0010: "levelling up is the one dialog that opens by itself"): when
- * the confirmed Level rises above the one last shown, after an action or on load, it names each
- * Level reached with what it unlocks and its level-up coins (MUST-05.3, 05.4). It reads the
- * confirmed farm, not the prediction, so a refused action never opens it; a Level the farm reaches
- * by itself (Auto Collect's goods) shows with the next answer or load. The stored Level is the
- * browser's, not the farm's: the client knows no farm id, and a player plays one farm in one
- * browser (PRODUCT.md, "Users").
+ * the confirmed Level rises above the one last shown, after an action or on load, it shows the Level
+ * reached, its level-up coins and what it unlocks as pictures (MUST-05.3, 05.4; #1486). Several
+ * Levels gained at once make one dialog. It reads the confirmed farm, not the prediction, so a
+ * refused action never opens it; a Level the farm reaches by itself (Auto Collect's goods) shows
+ * with the next answer or load. The stored Level is the browser's, not the farm's: the client knows
+ * no farm id, and a player plays one farm in one browser (PRODUCT.md, "Users").
  */
 export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
-	const { rewards, dismiss } = useLevelUps(onClose, onLevelChange);
-	const top = rewards.at(-1);
-	if (top === undefined) return null;
-
-	const handleOpenChange = (isOpen: boolean) => {
-		if (!isOpen) dismiss();
-	};
+	const smallId = useId();
+	const { view, isOpen, dismiss } = useLevelUps(onClose, onLevelChange);
+	if (view === null) return null;
 
 	return (
-		<Dialog title={`You reached Level ${String(top.level)}`} isOpen onOpenChange={handleOpenChange}>
-			{rewards.length === 1 ? (
-				<RewardDetails reward={top} />
-			) : (
-				<div className="grid divide-y divide-edge">
-					{rewards.map((reward) => (
-						<section
-							key={reward.level}
-							aria-labelledby={`level-up-${String(reward.level)}`}
-							className="grid gap-2 py-3 first:pt-0"
-						>
-							<h4 id={`level-up-${String(reward.level)}`} className="text-lg">
-								Level {reward.level}
-							</h4>
-							<RewardDetails reward={reward} />
-						</section>
-					))}
-				</div>
+		<StageDialog
+			title={`You reached Level ${String(view.level)}`}
+			badge={String(view.level)}
+			subtitle={
+				<p className="flex items-center gap-1.5 font-bold tabular-nums">
+					<Coin size="sm" />+{view.coins.toLocaleString("en")} coins
+				</p>
+			}
+			pieces={view.big.map((reward) => ({
+				key: reward.key,
+				piece: <RewardPicture reward={reward} size="big" />,
+			}))}
+			crate={<Sprite id="veggieCrate" alt="" />}
+			isOpen={isOpen}
+			onClose={dismiss}
+		>
+			{view.small.length > 0 && (
+				<section aria-labelledby={smallId} className="grid justify-items-center gap-2">
+					<h3 id={smallId} className="font-body text-sm font-bold text-muted">
+						Also new
+					</h3>
+					<ul className="flex flex-wrap justify-center gap-2">
+						{view.small.map((reward) => (
+							<li key={reward.key}>
+								<RewardPicture reward={reward} size="small" />
+							</li>
+						))}
+					</ul>
+				</section>
 			)}
 			<Button variant="primary" onPress={dismiss}>
 				Continue
 			</Button>
-		</Dialog>
-	);
-}
-
-interface RewardDetailsProps {
-	readonly reward: LevelReward;
-}
-
-function RewardDetails({ reward }: RewardDetailsProps) {
-	return (
-		<>
-			<p className="flex items-center gap-2 font-bold tabular-nums">
-				<Coin />
-				{reward.coins.toLocaleString("en")} level-up coins
-			</p>
-			{reward.unlocks.length > 0 && (
-				<ul className="grid list-disc gap-1 pl-5 marker:text-success">
-					{reward.unlocks.map((line) => (
-						<li key={line}>{line}</li>
-					))}
-				</ul>
-			)}
-		</>
+		</StageDialog>
 	);
 }
 
@@ -96,7 +83,9 @@ function useLevelUps(
 	onClose: LevelUpProps["onClose"],
 	onLevelChange: LevelUpProps["onLevelChange"],
 ) {
-	const [rewards, setRewards] = useState<readonly LevelReward[]>([]);
+	// The view stays while the dialog fades out, so it closes on what it showed.
+	const [view, setView] = useState<LevelUpView | null>(null);
+	const [isOpen, setIsOpen] = useState(false);
 	// The Level last shown, in memory too, so a browser that blocks storage shows each once a visit.
 	const shown = useRef<number | null>(null);
 	// The confirmed Level last checked, so a change elsewhere in the store costs nothing.
@@ -117,28 +106,28 @@ function useLevelUps(
 			if (shown.current === null || shown.current > level) {
 				shown.current = level;
 				writeShownLevel(level);
-				onLevelChange?.(null);
+				onLevelChange?.(null, level);
 				return;
 			}
 
-			const missed = listRewards(shown.current + 1, level);
-			setRewards(missed);
-			onLevelChange?.(missed.length > 0 ? level : null);
+			const missed = viewLevelUp(shown.current + 1, level);
+			if (missed !== null) setView(missed);
+			setIsOpen(missed !== null);
+			onLevelChange?.(missed?.level ?? null, shown.current);
 		},
 		[onLevelChange],
 	);
 	useFarmListener(check);
 
 	const dismiss = () => {
-		const top = rewards.at(-1);
-		if (top !== undefined) {
-			shown.current = top.level;
-			writeShownLevel(top.level);
-		}
-		setRewards([]);
-		onLevelChange?.(null);
-		if (top !== undefined) onClose?.(top.level);
+		if (!isOpen || view === null) return;
+
+		shown.current = view.level;
+		writeShownLevel(view.level);
+		setIsOpen(false);
+		onLevelChange?.(null, view.level);
+		onClose?.(view.level);
 	};
 
-	return { rewards, dismiss };
+	return { view, isOpen, dismiss };
 }

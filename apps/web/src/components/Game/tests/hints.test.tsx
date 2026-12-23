@@ -184,6 +184,19 @@ describe("the onboarding hints in the game (#1439)", () => {
 			expect(readTag()).toBeNull();
 			expect(await screen.findAllByText(doneToast)).toHaveLength(1);
 			expect(localStorage.getItem(doneMark)).toBe("1");
+
+			// The egg is collected and sold, so the farm shows nothing of the feeding any more.
+			act(() => {
+				harness.store.setState(({ predicted }) => ({
+					predicted: predicted && {
+						...predicted,
+						pens: [pen, ...predicted.pens.slice(1)],
+						barn: {},
+					},
+				}));
+			});
+			expect(readTag()).toBeNull();
+			expect(readStatus()).toBe("");
 		});
 
 		it("shows nothing on a farm whose introduction is finished, until a new farm starts", async () => {

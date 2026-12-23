@@ -27,6 +27,8 @@ export function useIntroduction(): boolean {
 			[...predicted.facilities, ...predicted.pens].every((owned) => owned === null),
 	);
 	// Set during render, as React's docs have it for state that follows a prop, never in an effect.
+	// It is kept once an animal has eaten, so the hints stay away when the last egg is sold.
+	if (!isFinished && hasFed) setIsFinished(true);
 	if (isFinished && isNewFarm) setIsFinished(false);
 	useEffect(() => {
 		if (isNewFarm) finished.clear();
@@ -41,5 +43,5 @@ export function useIntroduction(): boolean {
 		finished.set();
 		showToast(introductionDone, { tone: "success" });
 	}, [step, hasFed]);
-	return isFinished || hasFed;
+	return isFinished;
 }
