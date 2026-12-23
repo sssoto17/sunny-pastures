@@ -77,8 +77,10 @@ function RewardDetails({ reward }: RewardDetailsProps) {
 			</p>
 			{reward.unlocks.length > 0 && (
 				<ul className="grid list-disc gap-1 pl-5 marker:text-success">
-					{reward.unlocks.map((line) => (
-						<li key={line}>{line}</li>
+					{reward.unlocks.map(({ name, line }) => (
+						<li key={line}>
+							<strong>{name}.</strong> {line}
+						</li>
 					))}
 				</ul>
 			)}
