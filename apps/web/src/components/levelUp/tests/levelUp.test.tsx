@@ -169,11 +169,15 @@ describe("LevelUp", () => {
 		const onLevelChange = vi.fn();
 		const farm = farmAt(9);
 		await setup(farm, "1", { onLevelChange });
-		expect(onLevelChange.mock.calls).toEqual([[null]]);
+		expect(onLevelChange.mock.calls).toEqual([[null, 1]]);
 
 		await harvestConfirmed(farm);
 		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-		expect(onLevelChange.mock.calls).toEqual([[null], [2], [null]]);
+		expect(onLevelChange.mock.calls).toEqual([
+			[null, 1],
+			[2, 1],
+			[null, 2],
+		]);
 	});
 
 	it("stays closed on a first visit, and remembers the Level it found", async () => {

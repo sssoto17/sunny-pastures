@@ -39,6 +39,8 @@ export interface HudProps {
 	readonly landed?: Landed;
 	/** The player's account (MUST-20, #1249). @default { kind: "none" } */
 	readonly account?: HudAccount;
+	/** True while a new Level is announced: the coin meter counts up only after it (#1486). */
+	readonly isCountHeld?: boolean;
 }
 
 /**
@@ -55,7 +57,13 @@ export type HudAccount =
 
 const noAccount: HudAccount = { kind: "none" };
 
-export function Hud({ notice, account = noAccount, noteOpen, ...corner }: HudProps) {
+export function Hud({
+	notice,
+	account = noAccount,
+	noteOpen,
+	isCountHeld = false,
+	...corner
+}: HudProps) {
 	const coins = useFarm(selectCoins);
 	const progress = useFarm(selectLevelProgress);
 	const name = useFarm((s) => s.name);
@@ -92,7 +100,7 @@ export function Hud({ notice, account = noAccount, noteOpen, ...corner }: HudPro
 					{!isPhone && note}
 				</div>
 				<div className="pointer-events-auto flex h-15 shrink-0 items-center">
-					<CoinMeter coins={coins} />
+					<CoinMeter coins={coins} isHeld={isCountHeld} />
 				</div>
 			</div>
 			<Corner note={isPhone ? note : null} {...corner} />
@@ -100,7 +108,7 @@ export function Hud({ notice, account = noAccount, noteOpen, ...corner }: HudPro
 	);
 }
 
-interface CornerProps extends Omit<HudProps, "notice" | "account" | "noteOpen"> {
+interface CornerProps extends Omit<HudProps, "notice" | "account" | "noteOpen" | "isCountHeld"> {
 	/** The ⓘ, on top of the rail on a phone. */
 	readonly note: ReactNode;
 }

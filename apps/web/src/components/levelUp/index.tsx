@@ -16,9 +16,9 @@ export interface LevelUpProps {
 	readonly onClose?: (level: number) => void;
 	/**
 	 * Called with the top Level it shows, or null while it is closed, once it has checked the Level
-	 * and as it opens or closes (#1439).
+	 * and as it opens or closes (#1439); `last` is the Level last shown (#1486).
 	 */
-	readonly onLevelChange?: (shown: number | null) => void;
+	readonly onLevelChange?: (shown: number | null, last: number) => void;
 }
 
 /**
@@ -106,14 +106,14 @@ function useLevelUps(
 			if (shown.current === null || shown.current > level) {
 				shown.current = level;
 				writeShownLevel(level);
-				onLevelChange?.(null);
+				onLevelChange?.(null, level);
 				return;
 			}
 
 			const missed = viewLevelUp(shown.current + 1, level);
 			if (missed !== null) setView(missed);
 			setIsOpen(missed !== null);
-			onLevelChange?.(missed?.level ?? null);
+			onLevelChange?.(missed?.level ?? null, shown.current);
 		},
 		[onLevelChange],
 	);
@@ -125,7 +125,7 @@ function useLevelUps(
 		shown.current = view.level;
 		writeShownLevel(view.level);
 		setIsOpen(false);
-		onLevelChange?.(null);
+		onLevelChange?.(null, view.level);
 		onClose?.(view.level);
 	};
 

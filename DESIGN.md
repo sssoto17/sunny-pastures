@@ -829,6 +829,10 @@ spot, and 30 leaves in the scene colours fly up and fall. The ribbon rises in wi
 cloth last, all in place about 1.1 s after the crate opens. Each flight starts at the crate, so its
 length follows the layout.
 
+While the level-up is open, the farm behind it waits: the lots the Level opens keep their locked
+look, and the coin meter its old number. Both change as it closes, so the player sees the Buy tags
+appear and the coins count up.
+
 ### TipPicture
 
 A picture that says what it is in a tooltip (#1486): what a Level unlocks. **Big**, it is a 100 px
