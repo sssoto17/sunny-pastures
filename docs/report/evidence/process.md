@@ -1,20 +1,21 @@
 # Evidence: process
 
 Sources read: `CLAUDE.md`, `docs/retros/*.md`, `docs/diagrams/workflow.md`, ADR-0002, #55, #844 and
-the 7 Dec re-plan comments; gathered 21 Dec 2026 from `main` at 279defb.
+the 7 Dec re-plan comments; gathered 21 Dec 2026, refreshed 23 Dec 2026 from `main` at 16e0c39.
 
 ## Timeline
 
 - Project period: "Nov 2026 to Jan 2027" (`CLAUDE.md:4`).
 - Release cadence as planned: `v0.5.0` by Sun 13 Dec for Playtest 1 (15–17 Dec), `v0.7.0` at the
   freeze (Sun 20 Dec) for Playtest 2 (21–23 Dec), `v1.0.0` by Sat 2 Jan, before the report on 3 Jan
-  (`docs/adr/0002-github-platform.md:1108-1110`).
+  (`docs/adr/0002-github-platform.md:1139-1141`). None of these tags exists: `git tag` lists only
+  `m4` (23 Dec 2026).
 
 ## Milestones: planned and actual
 
 Command:
 `gh api "repos/sssoto17/sunny-pastures/milestones?state=all&per_page=100" --jq '.[] | [.number,.title,.due_on,.closed_at,.state,.open_issues,.closed_issues] | @tsv'`,
-run 21 Dec 2026.
+run 23 Dec 2026.
 
 <!-- prettier-ignore -->
 | # | Title | Due | Closed | State | Open | Closed issues |
@@ -23,21 +24,23 @@ run 21 Dec 2026.
 | 2 | M2 Sim properties + factory | 2026-11-15 | 2026-11-16T00:15:31Z | closed | 0 | 40 |
 | 3 | M3 Actions persist end to end | 2026-11-22 | 2026-11-22T20:29:06Z | closed | 0 | 80 |
 | 4 | M4 Playable slice live | 2026-12-06 | 2026-12-14T01:59:13Z | closed | 0 | 124 |
-| 5 | M5 Playtest 1 | 2026-12-18 | — | open | 11 | 89 |
-| 6 | M6 All Musts | 2026-12-20 | — | open | 20 | 66 |
+| 5 | M5 Playtest 1 | 2027-01-03 | — | open | 5 | 107 |
+| 6 | M6 All Musts | 2027-01-02 | — | open | 6 | 85 |
 | 7 | M7 Playtest 2 | 2026-12-23 | 2026-12-14T01:45:46Z | closed | 0 | 2 |
-| 8 | M8 Full report draft | 2027-01-03 | — | open | 5 | 0 |
-| 9 | M9 Hand-in | 2027-01-05 | — | open | 0 | 1 |
-| 10 | Tooling backlog | — | — | open | 55 | 59 |
-| 11 | Shoulds | — | — | open | 6 | 0 |
+| 8 | M8 Full report draft | 2027-01-03 | — | open | 2 | 2 |
+| 9 | M9 Hand-in | 2027-01-05 | — | open | 1 | 1 |
+| 10 | Tooling backlog | — | — | open | 59 | 73 |
+| 11 | Shoulds | — | — | open | 8 | 2 |
 
 Due-date moves recorded in the retros:
 
 - M4: 29 Nov → 6 Dec (`docs/retros/2026-12-06.md:16`; earlier due 29 Nov in
   `docs/retros/2026-11-22.md:59`).
 - M5: 2 Dec → 6 Dec (`docs/retros/2026-12-06.md:17`), then 17 Dec (`docs/retros/2026-12-13.md:19`),
-  then Fri 18 Dec (`docs/retros/2026-12-13.md:198-199`).
-- M6: 13 Dec → 20 Dec, "now the feature freeze" (`docs/retros/2026-12-13.md:20`).
+  then Fri 18 Dec (`docs/retros/2026-12-13.md:198-199`), then Sun 3 Jan 2027 (decided 22 Dec,
+  `docs/retros/2026-12-20.md:256-258`).
+- M6: 13 Dec → 20 Dec, "now the feature freeze" (`docs/retros/2026-12-13.md:20`), then Sat 2 Jan
+  2027 (decided 22 Dec, `docs/retros/2026-12-20.md:256-258`).
 - M7 closed: "the combined playtest (#968) replaced it, and the load tests belong in M8"
   (`docs/retros/2026-12-13.md:199-200`).
 - M2 scope kept on 8 Nov: "the sim stays in M2"; #37, #41, #42, #48, #67 moved to M3
@@ -52,7 +55,7 @@ Due-date moves recorded in the retros:
 - "The re-plan of 7 Dec froze the Tooling backlog until after the playtests"
   (`docs/retros/2026-12-06.md:230-231`).
 - Posted on 16 issues as comments (`docs/retros/2026-12-13.md:40-41`). Examples (comment dates from
-  `gh api "repos/sssoto17/sunny-pastures/issues/<N>/comments?per_page=100"`, 21 Dec 2026):
+  `gh api "repos/sssoto17/sunny-pastures/issues/<N>/comments?per_page=100"`, 23 Dec 2026):
   - #553 (2026-12-07T18:31:05Z): "one architecture review in week 9 (#551, M8) replaces the
     per-milestone reviews, written to feed the report."
   - #43, #410, #590 (18:30): "the playtests run on staging, so this moves out of the product
@@ -62,13 +65,13 @@ Due-date moves recorded in the retros:
   (#955, #975 into #653; #956 into #965); staging-only issues moved to the Tooling backlog
   (`docs/retros/2026-12-13.md:43-45`).
 - The re-plan's working file: `.scratch/replan-2026-12-07.md`, cited for the freeze's exception
-  (`docs/adr/0002-github-platform.md:1112-1113`).
+  (`docs/adr/0002-github-platform.md:1143-1144`).
 
 ## Ship decisions
 
 - #844 "Ship decision, M4 Playable slice live: run /ship over the milestone's merged range": opened
   2026-12-04T18:44:08Z, closed 2026-12-07T14:56:56Z
-  (`gh api repos/sssoto17/sunny-pastures/issues/844`, 21 Dec 2026).
+  (`gh api repos/sssoto17/sunny-pastures/issues/844`, 23 Dec 2026).
 - Three `/ship` runs: NO-GO 4 Dec 21:19 (#881 `main` red, #882 failed token refresh swaps the farm),
   NO-GO 6 Dec 01:10 (#926, rules version 2 edited while live on staging), GO 6 Dec 02:09 at 6e3b500
   (`docs/retros/2026-12-06.md:16`).
@@ -78,10 +81,11 @@ Due-date moves recorded in the retros:
 
 ## Retro mechanism
 
-- Retro inbox #55: opened 2026-11-07T16:24:46Z, open, 41 comments
-  (`gh api repos/sssoto17/sunny-pastures/issues/55`, 21 Dec 2026). Body: one comment per finding
+- Retro inbox #55: opened 2026-11-07T16:24:46Z, open, 51 comments
+  (`gh api repos/sssoto17/sunny-pastures/issues/55`, 23 Dec 2026). Body: one comment per finding
   (date, category, what happened with a count, a proposed check/standard/issue); a routine every
-  Sunday 08:00 Copenhagen time drafts the retro as a draft PR; comments are never edited or deleted.
+  Sunday drafts the retro as a draft PR, at 07:40 Copenhagen time since PR #1450
+  (`docs/diagrams/workflow.md:131`); comments are never edited or deleted.
 - Rule: "A mistake that happens twice is a missing safeguard"; mechanical mistakes become checks,
   judgement calls become standards (`docs/diagrams/workflow.md:152-155`).
 - While a product milestone is active (admin, 22 Nov 2026, #573), a second occurrence is first an
@@ -92,9 +96,9 @@ Due-date moves recorded in the retros:
 - Three weekly questions: repeated mistakes, repeated manual steps, unused tool output
   (`docs/diagrams/workflow.md:177-182`).
 - Automation stages: 0 by hand; 1 `/today` landed 9 Nov (#117), coordinator mode 11 Nov (#157); 2
-  ~week 4 (#109) (`docs/diagrams/workflow.md:279-281`).
+  ~week 4 (#109) (`docs/diagrams/workflow.md:284-286`).
 - "Automate a step only after doing it by hand 3 times with the same result"
-  (`docs/diagrams/workflow.md:283`).
+  (`docs/diagrams/workflow.md:288`).
 
 ## Retros
 
@@ -172,10 +176,30 @@ Due-date moves recorded in the retros:
   `release` branch and ruleset (id 29442795) created; #993 to M8 `blocked:admin`
   (`docs/retros/2026-12-13.md:197-216`).
 
+### 2026-12-20 (Wk 7)
+
+- Drafted 20 Dec by the weekly routine; merged 22 Dec with the admin's outcomes (PR #1262).
+- 123 PRs merged; 63 issues opened, 70 closed (`docs/retros/2026-12-20.md:25-27`).
+- The playtest window (16–18 Dec) passed with no record that it ran
+  (`docs/retros/2026-12-20.md:47-48`).
+- `review:admin` removals: 79 on 59 PRs, after the release gate (48 the week before)
+  (`docs/retros/2026-12-20.md:49-51`).
+- 13 PRs got a Required "this claimed behaviour has no test" finding
+  (`docs/retros/2026-12-20.md:52-53`).
+- A live rules version was edited a third time (#1127, found by #1191)
+  (`docs/retros/2026-12-20.md:54-56`).
+- Factory: 14 failures, none with a reason; 6 runs stopped over the split size
+  (`docs/retros/2026-12-20.md:57-58`).
+- Outcomes (22 Dec, `docs/retros/2026-12-20.md:252-296`): M5 and M6 get new due dates and the
+  playtest runs unattended on production, by Sun 3 Jan at 20:00; a check that freezes a rules
+  version when it merges is filed (#1448) for after the hand-in; the factory opens its own stacks
+  (#1113, PR #1399) and its failure comment quotes the stop reason (PR #1386); `stack.sh` labels
+  parts one by one (PR #1389); the admin plays each UI build from a prototype on one shared preview
+  before it merges.
+
 ## Missing
 
 - A retro for Wk 4 (2026-11-29) on `main`: draft #763 closed unmerged.
-- A retro for Wk 7 (14–20 Dec): no file in `docs/retros/` on `main`; draft PR #1262 "docs(retro):
-  weekly retro 2026-12-20" is open (`gh api` search, 21 Dec 2026).
-- Playtest dates and outcome: M5 open with 11 issues (milestone 5).
-- The week-9 architecture review (M8): #551.
+- The playtest's outcome: not run; its deadline is Sun 3 Jan 2027 at 20:00
+  (`docs/playtests/playtest.md:12-14`; #1019 open).
+- The hand-in release and its tag: #1354 (open, M9).
