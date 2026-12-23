@@ -128,9 +128,9 @@ export interface Versions {
  * Version 4 turns on the add-on switches (#1144). Staging farms have played both, so both are
  * released (#1191). Each released version's hash is recorded here, and its logs by the recording
  * script (`.github/scripts/record-rules-version.mjs`).
- * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439). Each is
- * open until its first farm acts under it: a released version's content is never edited (ADR-0006,
- * section 2).
+ * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439), both
+ * released before the testers' farms play them. The next tuning adds version 7: a released version's
+ * content is never edited (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -158,13 +158,13 @@ export const registry: Registry = {
 		},
 		{
 			content: v5Content,
-			contentHash: null,
+			contentHash: "afc69a6a6226126b9fbe3f36f5c024d88f2f0f46c7e5a6f13fe1ace888fddfd1",
 			upgrade: fillFromContent(v5Content),
 			changes: [],
 		},
 		{
 			content: v6Content,
-			contentHash: null,
+			contentHash: "9ebedea8445f0682dc0445b6005d4a37cd844daf2605cdca3856342678d449fe",
 			upgrade: fillFromContent(v6Content),
 			changes: [],
 		},

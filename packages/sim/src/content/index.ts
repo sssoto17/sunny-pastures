@@ -705,7 +705,8 @@ export const v4Content = { ...v3Content, addOnSwitches: true } as const satisfie
 /**
  * Rules version 5's content (#1439): version 4's, with wheat that grows in 12 seconds at Level 1
  * (admin, 22 Dec 2026). One round of the six start plots and its orders reaches Level 2, so a new
- * player's only long wait is gone, and XP never falls, so the quick wheat doesn't come back.
+ * player's only long wait is gone, and XP never falls, so the quick wheat doesn't come back. Frozen
+ * before the testers' farms play it (admin, 23 Dec 2026): a tuning adds a new version.
  */
 export const v5Content = {
 	...v4Content,
@@ -720,6 +721,7 @@ const [v5FeedMill, ...v5OtherFacilities] = v5Content.facilities;
 /**
  * Rules version 6's content (#1439): version 5's, with a feed mill whose first chicken feed takes 15
  * seconds (admin, 22 Dec 2026), so the onboarding hints reach the first feeding without a wait.
+ * Frozen with version 5 (admin, 23 Dec 2026): the next tuning adds version 7.
  */
 export const v6Content = {
 	...v5Content,

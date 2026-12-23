@@ -212,20 +212,24 @@ Dec 2026 from `main` at 279defb.
 | One sim reproduces every kept version; behaviour changes are content switches; versions only go forward; rollback is a new version | Feature switch in content; monotonic version with fix-forward | old sim builds side by side; code changes altering old outcomes; DB row naming the live version | ADR-0006, section 8 |
 | Rules-version check: frozen content, old logs replay, upgrades total, boundary replay | Golden-file tests plus property-based tests | generated logs only; real logs only | ADR-0006, section 10 |
 
-- Registry (`packages/sim/src/versions/index.ts:109-134`): v1 `sliceContent`, contentHash
+- Registry (`packages/sim/src/versions/index.ts:135-172`): v1 `sliceContent`, contentHash
   `4977eba6…ffcaef`; v2 `v2Content`, contentHash `c65f0f3c…fcdf9e`; v3 `v3Content`, contentHash
   `2ce9520e…495a36`; v4 `v4Content`, contentHash `bc1856a6…2fd518`, `upgrade: switchAddOnsOn`,
-  `changes: ["facilities"]`.
+  `changes: ["facilities"]`; v5 `v5Content`, contentHash `afc69a6a…fddfd1`; v6 `v6Content`,
+  contentHash `9ebedea8…d449fe`.
 - Comment: v1 released for playtest 1; v2 adds corn, cows, dairy, pen upgrades; v3 adds strawberries
   and strawberry cake (#861); v4 turns on the add-on switches (#1144); v3 and v4 released once
-  staging farms had played them (#1191) (`packages/sim/src/versions/index.ts:100-108`).
-- `currentRulesVersion = 4` (`packages/sim/src/content/index.ts:698`); `currentContent = v4Content`
-  (`packages/sim/src/content/index.ts:701`); `v4Content = { ...v3Content, addOnSwitches: true }`
-  (`packages/sim/src/content/index.ts:691`).
-- Recorded logs: `rulesVersion1`, and a generated and a steered one each for versions 2, 3 and 4
-  (`packages/sim/src/versions/tests/recordings.ts:14-22`).
+  staging farms had played them (#1191); v5 makes wheat quick at Level 1 and v6 the feed mill's
+  first job (#1439), both released before the testers' farms play them
+  (`packages/sim/src/versions/index.ts:124-134`).
+- `currentRulesVersion = 6` (`packages/sim/src/content/index.ts:745`); `currentContent = v6Content`
+  (`packages/sim/src/content/index.ts:748`); `v4Content = { ...v3Content, addOnSwitches: true }`
+  (`packages/sim/src/content/index.ts:703`).
+- Recorded logs: `rulesVersion1`, and a generated and a steered one each for versions 2 to 6
+  (`packages/sim/src/versions/tests/recordings.ts:18-30`).
 - "Released" amended 6 Dec 2026 (#926): when a farm first persists an action row or snapshot under
-  it; v2 released 7 Dec 2026, v3 and v4 frozen 22 Dec 2026 (#1191) (ADR-0006, section 2).
+  it; v2 released 7 Dec 2026, v3 and v4 frozen 22 Dec 2026 (#1191), v5 and v6 frozen 23 Dec 2026
+  (#1439) (ADR-0006, section 2).
 - Accepted trade-offs: rules code frozen only by sampled logs; versions and content switches
   accumulate; offline time across a release follows the new rules; nothing fails when `main` serves
   an open version (ADR-0006, Consequences).

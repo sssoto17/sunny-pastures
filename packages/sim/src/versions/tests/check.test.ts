@@ -74,8 +74,8 @@ describe("listFrozenFaults", () => {
 		]);
 	});
 
-	it.each([3, 4])(
-		"finds any change to the game's version %i content, released once staging played it (#1191)",
+	it.each([3, 4, 5, 6])(
+		"finds any change to the game's version %i content, released (#1191, #1439)",
 		(version) => {
 			const later = registry.later.map((entry, i) => {
 				const silo = { ...entry.content.silo, capacity: entry.content.silo.capacity + 1 };
