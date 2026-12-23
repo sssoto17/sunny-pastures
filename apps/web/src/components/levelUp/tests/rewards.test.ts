@@ -33,4 +33,10 @@ describe("listRewards", () => {
 	it("lists nothing past the top Level", () => {
 		expect(listRewards(6, 9)).toEqual([]);
 	});
+
+	it("marks upgrades with an arrow and counts with a number", () => {
+		const marks = listRewards(4, 4)[0]?.unlocks.map(({ mark }) => mark);
+
+		expect(marks).toEqual([null, null, null, "up", null, "+1", "up", "+2", "+2", null]);
+	});
 });

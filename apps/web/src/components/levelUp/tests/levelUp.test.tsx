@@ -75,7 +75,7 @@ describe("LevelUp", () => {
 		await act(() => fake.sends[0]?.answer(accept(farm, harvest, start)));
 
 		const dialog = screen.getByRole("dialog", { name: "You reached Level 2" });
-		expect(within(dialog).getByText("Feed mill.")).toBeTruthy();
+		expect(within(dialog).getByRole("button", { name: /^Feed mill\./ })).toBeTruthy();
 		expect(within(dialog).getByText("20 level-up coins")).toBeTruthy();
 		expect(localStorage.getItem(shownKey)).toBe("1");
 	});
@@ -120,10 +120,23 @@ describe("LevelUp", () => {
 		const dialog = screen.getByRole("dialog", { name: "You reached Level 3" });
 		const level2 = within(dialog).getByRole("region", { name: "Level 2" });
 		const level3 = within(dialog).getByRole("region", { name: "Level 3" });
-		expect(within(level2).getByText("Feed mill.")).toBeTruthy();
+		expect(within(level2).getByRole("button", { name: /^Feed mill\./ })).toBeTruthy();
 		expect(within(level2).getByText("20 level-up coins")).toBeTruthy();
-		expect(within(level3).getByText("Bakery.")).toBeTruthy();
+		expect(within(level3).getByRole("button", { name: /^Bakery\./ })).toBeTruthy();
 		expect(within(level3).getByText("30 level-up coins")).toBeTruthy();
+	});
+
+	it("says what a picture is on a tap, and does nothing else (#1293)", async () => {
+		const farm = farmAt(9);
+		await setup(farm, "1");
+		await harvestConfirmed(farm);
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole("button", { name: /^Feed mill\./ }));
+		// The modal hides what React Aria adds outside it, which the picture still describes itself by.
+		const tip = screen.getByRole("tooltip", { hidden: true });
+		expect(tip.textContent).toBe("Feed millTurns wheat into feed for your chickens.");
+		expect(screen.getByRole("dialog")).toBeTruthy();
 	});
 
 	it.each([
@@ -137,10 +150,11 @@ describe("LevelUp", () => {
 			const xp = currentContent.levels[level - 1]?.xp ?? 0;
 			await setup(farmAt(xp), String(level - 1));
 
-			const lines = within(screen.getByRole("dialog")).getAllByRole("listitem");
-			expect(lines).toHaveLength(readLevelUnlocks(level)?.unlocks.length ?? 0);
-			const text = lines.map((line) => line.textContent).join("\n");
-			for (const name of names) expect(text).toContain(name);
+			const pictures = within(screen.getByRole("dialog")).getAllByRole("listitem");
+			expect(pictures).toHaveLength(readLevelUnlocks(level)?.unlocks.length ?? 0);
+			for (const name of names) {
+				expect(screen.getAllByRole("button", { name: new RegExp(`^${name}\\.`) })).toBeTruthy();
+			}
 		},
 	);
 
