@@ -412,8 +412,8 @@ as they are.
 - **Setup.** One Google OAuth client (Web) for all environments, its redirect URIs the Auth
   callbacks of staging, prod and the local stack. Local `supabase/config.toml` enables Google
   through `env(...)`, so no secret enters git. CI keeps Google off: its tests use anonymous users,
-  forged tokens and the Auth admin API. The Google and Supabase settings are the admin's manual
-  work.
+  forged tokens and an email account linked through Auth (section 6). The Google and Supabase
+  settings are the admin's manual work.
 
 **Pattern:** account linking (one user, several identities), with the Authorization Code flow and
 PKCE (RFC 7636). The player is still the Auth user, and the Google identity is one more way to prove
