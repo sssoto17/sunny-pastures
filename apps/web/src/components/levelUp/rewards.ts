@@ -1,11 +1,12 @@
 import { currentContent, type AddOn, type Facility, type Recipe } from "@sunny-pastures/sim";
 
 import { findPenAnimal, isSpriteId, type SpriteId } from "@/client/sprites";
-import { findCropUse, readLevelUnlocks, type Unlock } from "@/client/unlocks";
+import { findCropUse, readLevelUnlocks, type LevelUnlocks, type Unlock } from "@/client/unlocks";
 import { phraseUnlock } from "@/components/words/unlocks";
 
-// The level-up's presentation model (ADR-0010, section 4a; #1486, decided in #1293): its unlocks,
-// each with its picture, its words and what goes in and comes out. Pure, so a test reads it without a render.
+// The level-up's presentation model (ADR-0010, section 4a; #1486, decided in #1293): which unlocks
+// take the big places and which stand small under "Also new", each with its picture, its words and
+// what goes in and comes out. Pure, so a test reads it without a render.
 
 /** What a picture draws. A trough has art but no placeholder, so it names its pen's feed instead. */
 export type Drawing =
@@ -30,29 +31,89 @@ export interface Reward {
 	readonly making: Making | null;
 }
 
-/** One Level reached: its level-up coins and what it unlocks. */
-export interface LevelReward {
+/** One level-up, for the Levels gained at once. */
+export interface LevelUpView {
+	/** The newest Level. */
 	readonly level: number;
 	readonly coins: number;
-	readonly unlocks: readonly Reward[];
+	/** Up to three: the newest Level's. */
+	readonly big: readonly Reward[];
+	readonly small: readonly Reward[];
 }
 
 /** The mark of an upgrade, which the picture draws as an ↑. */
 const upMark = "up";
 
-/** The rewards of Levels `from` through `to`, in order; empty when `to` is below `from`. */
-export function listRewards(from: number, to: number): readonly LevelReward[] {
-	return currentContent.levels.flatMap((_, i) => {
-		const reached = i + 1 >= from && i + 1 <= to ? readLevelUnlocks(i + 1) : null;
-		return reached === null
-			? []
-			: [{ ...reached, unlocks: reached.unlocks.map((each) => showUnlock(each, i + 1)) }];
-	});
+const bigPlaces = 3;
+
+/**
+ * The level-up for Levels `from` through `to`, or null when there is none. The newest Level keeps
+ * the big places; the earlier Levels' big things come first among the small ones, and the coins,
+ * plots, order slots and order goods add up (#1293).
+ */
+export function viewLevelUp(from: number, to: number): LevelUpView | null {
+	const levels = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) =>
+		readLevelUnlocks(from + i),
+	).filter((reached) => reached !== null);
+	const top = levels.at(-1);
+	if (top === undefined) return null;
+
+	const split = levels.map(splitLevel);
+	return {
+		level: top.level,
+		coins: levels.reduce((sum, { coins }) => sum + coins, 0),
+		big: split.at(-1)?.big ?? [],
+		small: [
+			...split.slice(0, -1).flatMap(({ big }) => big),
+			...split.flatMap(({ small }) => small),
+			...addUp(levels).map((unlock) => showUnlock(unlock, top.level)),
+		],
+	};
+}
+
+interface SplitLevel {
+	readonly big: readonly Reward[];
+	readonly small: readonly Reward[];
+}
+
+/**
+ * One Level's big things and its upgrades. Big are its buildings, animals and crops; a Level with
+ * none (the top one) shows its add-ons.
+ */
+function splitLevel({ level, unlocks }: LevelUnlocks): SplitLevel {
+	const of = (...kinds: readonly Unlock["kind"][]) =>
+		unlocks.filter((unlock) => kinds.includes(unlock.kind));
+	const places = [...of("facility"), ...of("pen"), ...of("crop")];
+	const upgrades = of("tier", "addOn", "penUpgrade", "storageUpgrade");
+	const [big, rest] =
+		places.length > 0
+			? [places, upgrades]
+			: [of("addOn"), of("tier", "penUpgrade", "storageUpgrade")];
+	const show = (unlock: Unlock) => showUnlock(unlock, level);
+	return {
+		big: big.slice(0, bigPlaces).map(show),
+		small: [...big.slice(bigPlaces), ...rest].map(show),
+	};
+}
+
+/** The plots, order slots and order goods of every Level, each added up into one unlock. */
+function addUp(levels: readonly LevelUnlocks[]): readonly Unlock[] {
+	const all = levels.flatMap(({ unlocks }) => unlocks);
+	const count = (kind: "plots" | "orderSlots"): readonly Unlock[] => {
+		const sum = all.reduce((total, each) => (each.kind === kind ? total + each.count : total), 0);
+		return sum > 0 ? [{ kind, count: sum }] : [];
+	};
+	const goods = all.flatMap((each) => (each.kind === "orderGoods" ? each.goods : []));
+	return [
+		...count("plots"),
+		...count("orderSlots"),
+		...(goods.length > 0 ? [{ kind: "orderGoods", goods } as const] : []),
+	];
 }
 
 function showUnlock(unlock: Unlock, level: number): Reward {
 	return {
-		// Unique in one Level: a kind with its own fields is listed once in the Level table.
+		// Unique in one level-up: a kind with its own fields is listed once in the Level table.
 		key: Object.values(unlock).join("-"),
 		...drawUnlock(unlock, level),
 		...phraseUnlock(unlock, level),
