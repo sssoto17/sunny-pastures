@@ -8,7 +8,7 @@ import {
 	type Store,
 } from "@sunny-pastures/sim";
 
-import type { Unlock } from "@/client/unlocks";
+import { findCropUse, type Unlock } from "@/client/unlocks";
 
 import {
 	capitalise,
@@ -31,11 +31,11 @@ export interface UnlockWords {
 	readonly line: string;
 }
 
-/** The words for `unlock`. */
-export function phraseUnlock(unlock: Unlock): UnlockWords {
+/** The words for `unlock`, which Level `level` brings. */
+export function phraseUnlock(unlock: Unlock, level: number): UnlockWords {
 	switch (unlock.kind) {
 		case "crop":
-			return { name: nameIt(unlock.id), line: "A new crop." };
+			return { name: nameIt(unlock.id), line: phraseCrop(unlock.id, level) };
 		case "facility":
 			return { name: nameFacilityOrPen(unlock.id), line: phraseFacility(unlock.id) };
 		case "pen":
@@ -70,6 +70,20 @@ export function phraseUnlock(unlock: Unlock): UnlockWords {
 				line: `Orders can now ask for ${joinWords(unlock.goods.map((good) => nameGood(good, 2)))}.`,
 			};
 	}
+}
+
+/** A crop by the first recipe that takes it: "A new crop. It becomes feed for cows." */
+function phraseCrop(crop: string, level: number): string {
+	const use = findCropUse(crop, level);
+	if (use === null) return "A new crop.";
+
+	const { good } = use.recipe.output;
+	if (use.isLater) return `A new crop, and later the best part of a ${nameGood(good, 1)}.`;
+
+	const eater = findEater(good);
+	return eater === null
+		? `A new crop. It goes into ${nameGood(good, 2)}.`
+		: `A new crop. It becomes feed for ${nameAnimal(eater.id, 2)}.`;
 }
 
 /** What a facility makes as it is bought: "Turns milk into cream." */

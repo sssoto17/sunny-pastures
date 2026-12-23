@@ -39,4 +39,15 @@ describe("listRewards", () => {
 
 		expect(marks).toEqual([null, null, null, "up", null, "+1", "up", "+2", "+2", null]);
 	});
+
+	it("shows what goes in and what comes out as pictures, for a producer", () => {
+		const makings = listRewards(4, 4)[0]?.unlocks.map(({ making }) => making);
+
+		expect(makings?.slice(0, 4)).toEqual([
+			null, // strawberries wait for a later Level's cake
+			{ from: ["milk"], to: "cream" },
+			{ from: ["cowFeed"], to: "milk" },
+			{ from: ["wheat", "egg"], to: "cookies" },
+		]);
+	});
 });

@@ -7,7 +7,7 @@ import { phraseUnlock } from "../index";
 /** Every unlock of Level `level` of the current content, as "name: line". */
 function phraseLevel(level: number): readonly string[] {
 	return (readLevelUnlocks(level)?.unlocks ?? []).map((unlock) => {
-		const { name, line } = phraseUnlock(unlock);
+		const { name, line } = phraseUnlock(unlock, level);
 		return `${name}: ${line}`;
 	});
 }
@@ -26,7 +26,7 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 
 	it("says what Level 3 brings", () => {
 		expect(phraseLevel(3)).toEqual([
-			"Corn: A new crop.",
+			"Corn: A new crop. It becomes feed for cows.",
 			"Bakery: Bakes bread from your wheat.",
 			"Feed mill upgrade: Makes cow feed, works faster and queues 3 jobs.",
 			"Bigger chicken trough: Holds 2 portions, so your chickens keep laying while you're away.",
@@ -39,7 +39,7 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 
 	it("says what Level 4 brings", () => {
 		expect(phraseLevel(4)).toEqual([
-			"Strawberries: A new crop.",
+			"Strawberries: A new crop, and later the best part of a strawberry cake.",
 			"Dairy: Turns milk into cream.",
 			"Cow pen: Two cows that give milk when you feed them.",
 			"Bakery upgrade: Bakes cookies, works faster and queues 3 jobs.",
@@ -50,5 +50,18 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 			"2 more orders: The order board holds 2 more at a time.",
 			"New in orders: Orders can now ask for milk and cream.",
 		]);
+	});
+
+	it("says what Level 5 brings", () => {
+		expect(phraseLevel(5)).toEqual(
+			expect.arrayContaining([
+				"Feed mill upgrade: Makes chicken feed and cow feed even faster.",
+				"Dairy upgrade: Makes butter, works faster and queues 3 jobs.",
+				"Loop: An add-on that starts a building's recipe again by itself.",
+				"Bigger chicken trough: Holds 3 portions, so your chickens lay eggs for longer on their own.",
+				"One more chicken: Room for a fifth chicken, so more eggs each time.",
+				"Bigger silo: Holds 100 crops instead of 75.",
+			]),
+		);
 	});
 });

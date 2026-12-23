@@ -1,8 +1,10 @@
 import {
 	currentContent,
+	type Facility,
 	type FacilityTier,
 	type LevelRow,
 	type PenUpgradeStep,
+	type Recipe,
 } from "@sunny-pastures/sim";
 
 /**
@@ -50,6 +52,31 @@ export function findUnlockLevel(isListed: (row: LevelRow) => boolean): number | 
 	const { levels }: { levels: readonly LevelRow[] } = currentContent;
 	const index = levels.findIndex(isListed);
 	return index === -1 ? null : index + 1;
+}
+
+/**
+ * The first recipe that takes `crop`, and whether a Level after `level` unlocks it; null while no
+ * recipe does (#1486). The level-up says it in words and shows it as pictures.
+ */
+export function findCropUse(
+	crop: string,
+	level: number,
+): { readonly recipe: Recipe; readonly isLater: boolean } | null {
+	const { facilities }: { facilities: readonly Facility[] } = currentContent;
+	for (const { id, recipes } of facilities) {
+		const recipe = Object.values(recipes).find(({ inputs }) =>
+			inputs.some(({ good }) => good === crop),
+		);
+		if (recipe === undefined) continue;
+
+		const opensAt = findUnlockLevel((row) =>
+			recipe.tier === 1
+				? row.facilities.includes(id)
+				: row.tiers.some(({ facility, tier }) => facility === id && tier === recipe.tier),
+		);
+		return { recipe, isLater: opensAt !== null && opensAt > level };
+	}
+	return null;
 }
 
 /** The fields of a row that unlock something: all but its threshold, coins and refill delays. */
