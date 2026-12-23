@@ -35,7 +35,7 @@ import { listDrawFaults } from "./orderTerms.js";
 import { ownedFacility } from "./ownedFacility.js";
 import { richContent, richFeedSeconds, richJobXp } from "./richContent.js";
 import { readTerms } from "./terms.js";
-import type { Terms } from "./terms.js";
+import type { CapacityStep, Offer, Terms } from "./terms.js";
 
 const params = requireProvided("fastCheck", inject("fastCheck"));
 // #200: the timeout scales with the run count; Vitest resets it after this file.
@@ -82,38 +82,12 @@ const tierLevels = [
 	[3, 5],
 	[4, 5],
 ];
-// The slice's chicken pen (#86's "Decided by the lane"): unlocked at Level 2 for 30 coins, three
-// chickens, a one-portion trough, an egg 180 s after each portion, 1 XP per egg collected.
-const penLevel = 2;
-const penPrice = 30;
-const chickens = 3;
-// Rules version 2's chicken pen upgrades (#862), which the test content that reaches every Level
-// has: each step's price and unlock Level, and the trough's capacity after each trough step.
-const troughSteps = [
-	{ price: 40, level: 3, capacity: 2 },
-	{ price: 80, level: 5, capacity: 3 },
-];
-const animalSteps = [
-	{ price: 50, level: 4 },
-	{ price: 100, level: 5 },
-];
-// The test content's barn steps (#866): each step's price, unlock Level and the barn's capacity after.
-const barnSteps = [
-	{ price: 30, level: 2, capacity: 6 },
-	{ price: 60, level: 4, capacity: 8 },
-];
-/** The barn steps a farm has bought: those its stored capacity has reached. */
-const countBarnSteps = (farm: FarmState): number =>
-	barnSteps.filter(({ capacity }) => capacity <= (farm.barnCapacity ?? 0)).length;
 /** The goods a store holds, in all. */
 const sumCounts = (goods: Readonly<Record<string, number>>): number =>
 	Object.values(goods).reduce((total, count) => total + count, 0);
-/** The trough steps a pen has bought: those its stored capacity has reached. */
-const countTroughSteps = (pen: OwnedPen | null): number =>
-	troughSteps.filter(({ capacity }) => capacity <= (pen?.troughCapacity ?? 1)).length;
-// The slice's order board (#87's "Decided by the lane"): the refill delays at each Level.
-const deliveredMs = [120_000, 120_000, 90_000, 90_000, 60_000];
-const discardedMs = [300_000, 300_000, 240_000, 240_000, 180_000];
+/** The capacity steps bought: those the stored capacity has reached, none while it has none. */
+const countSteps = (steps: readonly CapacityStep[], capacity = 0): number =>
+	steps.filter((step) => step.capacity <= capacity).length;
 /**
  * The slice's recipes (#84): the wheat each takes, the goods it makes, its time at tiers 1, 2 and
  * 3 (#85: 800 and 600 per mille, rounded down to whole seconds) and its XP. Cookies (#85) also
@@ -445,10 +419,185 @@ const moveGoods = (
 	return { silo, barn };
 };
 
-/** Each content, with its recipes and the XP an egg gives, written out (#84, #86). */
+/** An accepted action alone, for the oracle: the farm it found, already at `at`, and left. */
+interface Acted {
+	readonly before: FarmState;
+	readonly after: FarmState;
+	readonly at: number;
+	readonly terms: Terms;
+}
+
+/**
+ * MUST-14.5's oracle: what each action type changes, and only that (Pattern: a dispatch table keyed
+ * by action type, in place of one function with a branch per type; #1429).
+ */
+type Oracle = {
+	readonly [Type in Action["type"]]: (
+		acted: Acted,
+		action: Extract<Action, { readonly type: Type }>,
+	) => void;
+};
+
+const oracle: Partial<Oracle> = {
+	// The order's goods leave storage, whole, and it pays its coins and XP with the level-up coins of
+	// the Levels it reaches; its slot waits the delivered delay of the Level reached (MUST-04.4, 04.5,
+	// 05.4).
+	deliver: ({ before, after, at, terms }, { slot }) => {
+		const order = findOrder(before, slot);
+		expect(order).not.toBeNull();
+		expect(storesOf(after)).toEqual(moveGoods(before, order?.goods ?? [], -1, terms));
+		expectGained({ before, after, at, terms }, order?.xp ?? NaN, order?.coins ?? NaN);
+		const others = (farm: FarmState): unknown[] =>
+			farm.board.filter((_open, i) => i !== slot && i < before.board.length);
+		expect(others(after)).toEqual(others(before));
+		expect(after.board[slot]).toEqual({
+			status: "empty",
+			refillAt: at + (terms.deliveredMs[terms.levelAt(after.xp) - 1] ?? NaN),
+		});
+	},
+	// Only the slot changes: it waits the discarded delay of the farm's Level (MUST-04.5).
+	discard: ({ before, after, at, terms }, { slot }) => {
+		expect(findOrder(before, slot)).not.toBeNull();
+		const refillAt = at + (terms.discardedMs[terms.levelAt(before.xp) - 1] ?? NaN);
+		const emptied = { status: "empty", refillAt };
+		const board = before.board.map((current, i) => (i === slot ? emptied : current));
+		expect(after).toEqual({ ...before, board });
+	},
+	// A gift moves exactly its goods, out as it is sent and in as it is claimed, and nothing else: no
+	// coins, no XP (SHOULD-09.2, 09.3, #865).
+	sendGift: ({ before, after, terms }, { goods }) => {
+		expect(after).toEqual({ ...before, ...moveGoods(before, goods, -1, terms) });
+	},
+	claimGift: ({ before, after, terms }, { goods }) => {
+		expect(after).toEqual({ ...before, ...moveGoods(before, goods, 1, terms) });
+	},
+	// A feeding fills the trough as far as the barn's feed goes: one portion into a one-portion trough
+	// (MUST-02.2, 02.5), more into an upgraded one (MUST-06.3).
+	feed: ({ before, after, terms }, { pen: i }) => {
+		const [pen, rule] = [before.pens[i], terms.pens[i]];
+		const feed = rule?.feed ?? "";
+		const room = (pen?.troughCapacity ?? rule?.troughCapacity ?? NaN) - (pen?.trough ?? NaN);
+		const filled = Math.min(room, before.barn[feed] ?? 0);
+		expect(filled).toBeGreaterThan(0);
+		expect(after.barn).toEqual(changeGood(before.barn, feed, -filled));
+		expect(after.silo).toEqual(before.silo);
+		expect(after.pens[i]?.products).toBe(pen?.products);
+		expect(after.xp).toBe(before.xp);
+		expect(after.coins).toBe(before.coins);
+	},
+	// Every product waiting at the action's time goes to the barn, for the content's XP each, with the
+	// level-up coins of the Levels it reaches (MUST-02.4, 05.2, 05.4).
+	collectProducts: ({ before, after, at, terms }, { pen }) => {
+		const waiting = before.pens[pen]?.products ?? 0;
+		const rule = terms.pens[pen];
+		expect(waiting).toBeGreaterThan(0);
+		expect(after.barn).toEqual(changeGood(before.barn, rule?.product ?? "", waiting));
+		expect(after.silo).toEqual(before.silo);
+		expect(after.pens[pen]).toEqual({ ...before.pens[pen], products: 0 });
+		expectGained({ before, after, at, terms }, waiting * (rule?.xp ?? NaN));
+	},
+	buyPen: (acted, { pen }) => {
+		const rule = acted.terms.pens[pen];
+		expectBought(acted, rule);
+		expect(acted.before.pens[pen]).toBeNull();
+		expect(acted.after.pens[pen]).toEqual({
+			trough: 0,
+			animals: Array.from({ length: rule?.animals ?? NaN }, () => ({ status: "idle" })),
+			products: 0,
+		});
+	},
+	// The next step, for its price, once its Level is reached: a larger trough or one more animal, and
+	// every product in progress keeps its finish (MUST-06.3, 06.7).
+	upgradeTrough: (acted, { pen: i }) => {
+		const [pen, bought] = [acted.before.pens[i], acted.after.pens[i]];
+		const steps = acted.terms.pens[i]?.troughSteps ?? [];
+		const step = steps[countSteps(steps, pen?.troughCapacity)];
+		expectBought(acted, step);
+		expect(bought).toEqual({ ...pen, troughCapacity: step?.capacity });
+	},
+	addAnimal: (acted, { pen: i }) => {
+		const [pen, bought] = [acted.before.pens[i], acted.after.pens[i]];
+		const rule = acted.terms.pens[i];
+		const had = pen?.animals.length ?? NaN;
+		expectBought(acted, rule?.animalSteps[had - rule.animals]);
+		expect(bought?.animals.slice(0, had)).toEqual(pen?.animals);
+		expect(bought?.animals).toHaveLength(had + 1);
+		expect(bought?.products).toBe(pen?.products);
+	},
+	// The store's next step, for its price, once its Level is reached (MUST-06.4).
+	upgradeStorage: (acted, { store }) => {
+		const [key, other] =
+			store === "silo"
+				? (["siloCapacity", "barnCapacity"] as const)
+				: (["barnCapacity", "siloCapacity"] as const);
+		const { steps } = acted.terms.stores[store];
+		const step = steps[countSteps(steps, acted.before[key])];
+		expectBought(acted, step);
+		expect(acted.after[key]).toBe(step?.capacity);
+		expect(acted.after[other]).toBe(acted.before[other]);
+	},
+};
+
+/**
+ * The farm the player gets is the action alone but for what the add-ons moved and restarted, and the
+ * slots a Level they crossed adds: `actAlone` writes some farms itself, so this checks the real one.
+ */
+function expectSettled(after: FarmState, settled: FarmState): void {
+	if (settled.plots !== after.plots) expect(settled.plots).toEqual(after.plots);
+	if (settled.pens !== after.pens) expect(settled.pens).toEqual(after.pens);
+	if (settled.board !== after.board) {
+		expect(settled.board.slice(0, after.board.length)).toEqual(after.board);
+	}
+	expect(settled.siloCapacity).toBe(after.siloCapacity);
+	expect(settled.barnCapacity).toBe(after.barnCapacity);
+}
+
+/** An action leaves the farm's time, and every plot, facility, pen, capacity and yield it doesn't name. */
+function expectOthersKept(before: FarmState, after: FarmState, action: Action): void {
+	const [plot, facility, pen] = [
+		"plot" in action ? action.plot : null,
+		"facility" in action ? action.facility : null,
+		"pen" in action ? action.pen : null,
+	];
+	expect(after.time).toBe(before.time);
+	// The same object needs no comparison: this runs on every action of every run (#678).
+	if (after.plots !== before.plots) {
+		expect(omitAt(after.plots, plot)).toEqual(omitAt(before.plots, plot));
+	}
+	if (after.facilities !== before.facilities) {
+		expect(omitAt(after.facilities, facility)).toEqual(omitAt(before.facilities, facility));
+	}
+	if (after.pens !== before.pens) expect(omitAt(after.pens, pen)).toEqual(omitAt(before.pens, pen));
+	if (action.type !== "harvest") expect(after.streams.yields).toBe(before.streams.yields);
+	if (action.type === "upgradeStorage") return;
+
+	expect(after.siloCapacity).toBe(before.siloCapacity);
+	expect(after.barnCapacity).toBe(before.barnCapacity);
+}
+
+/** `list` without its entry at `index`; the same list for null. */
+const omitAt = <T>(list: readonly T[], index: number | null): readonly T[] =>
+	index === null ? list : list.filter((_entry, i) => i !== index);
+
+/** A purchase costs its price once its Level is reached, and changes neither XP nor goods. */
+function expectBought({ before, after, terms }: Acted, offer: Offer | undefined): void {
+	expect(after.coins).toBe(before.coins - (offer?.price ?? NaN));
+	expect(terms.levelAt(after.xp)).toBeGreaterThanOrEqual(offer?.level ?? NaN);
+	expect(after.xp).toBe(before.xp);
+	expect(after.silo).toEqual(before.silo);
+	expect(after.barn).toEqual(before.barn);
+}
+
+/** The farm gained `xp`, and `coins` with the level-up coins of the Levels it reaches (MUST-05.4). */
+function expectGained({ before, after, terms }: Acted, xp: number, coins = 0): void {
+	expect(after.xp).toBe(before.xp + xp);
+	expect(after.coins).toBe(before.coins + coins + terms.paidAt(after.xp) - terms.paidAt(before.xp));
+}
+
+/** Each content, with its recipes, written out (#84). */
 const contents = [
-	["the slice", sliceContent, sliceRecipes, 1],
-	["a farm that reaches every Level", richContent, richRecipes, 1],
+	["the slice", sliceContent, sliceRecipes],
+	["a farm that reaches every Level", richContent, richRecipes],
 ] as const;
 
 /** The current rules version's content, the one players get, with runs built from it (#1429). */
@@ -964,9 +1113,9 @@ describe("the generated farms on the order board", () => {
 
 describe.each([
 	...contents,
-	["a farm whose eggs cross Levels and fill the barn", eggContent, sliceRecipes, richEggXp],
-	["a farm that bakes cookies", cookieContent, cookieRecipes, 1],
-] as const)("the Level, plot and pen properties, over %s", (_name, content, recipes, eggXp) => {
+	["a farm whose eggs cross Levels and fill the barn", eggContent, sliceRecipes],
+	["a farm that bakes cookies", cookieContent, cookieRecipes],
+] as const)("the Level, plot and pen properties, over %s", (_name, content, recipes) => {
 	const levelSim = createSim(content);
 	const terms = readTerms(content);
 	const crop = content.crops.wheat;
@@ -1049,113 +1198,21 @@ describe.each([
 					expectAutomated(levelSim, transition.before, before, terms);
 					const after = actAlone(levelSim, before, action, at, terms);
 					expectAutomated(levelSim, after, transition.after, terms);
+					expectSettled(after, transition.after);
 					const gained = wheatIn(after) - wheatIn(before);
-					// Feeding, collecting eggs, starting a job that takes eggs, delivering and gifts change
-					// the barn too; their branches below check it exactly.
-					const isBarnChanged = [
-						"collect",
-						"feed",
-						"collectProducts",
-						"startJob",
-						"deliver",
-						"sendGift",
-						"claimGift",
-					].includes(action.type);
+					// A collect and a job that takes eggs change the barn too; their branches check it.
+					const isBarnChanged =
+						["collect", "startJob"].includes(action.type) || action.type in oracle;
 					if (!isBarnChanged) expect(after.barn).toEqual(before.barn);
-					const advanced = levelSim.advance(before, at);
 					if (action.type !== "deliver" && action.type !== "discard") {
 						// Only delivering and discarding empty a slot; a Level crossed adds slots after it.
-						expect(after.board.slice(0, advanced.board.length)).toEqual(advanced.board);
+						expect(after.board.slice(0, before.board.length)).toEqual(before.board);
 					}
-					if (action.type === "deliver") {
-						// The order's goods leave storage, whole, and it pays its coins and XP with the
-						// level-up coins of the Levels it reaches; its slot waits the delivered delay of the
-						// Level reached (MUST-04.4, 04.5, 05.4).
-						const order = findOrder(advanced, action.slot);
-						expect(order).not.toBeNull();
-						expect(storesOf(after)).toEqual(moveGoods(advanced, order?.goods ?? [], -1, terms));
-						expect(after.xp).toBe(before.xp + (order?.xp ?? NaN));
-						expect(after.coins).toBe(
-							before.coins + (order?.coins ?? NaN) + paidAt(after.xp) - paidAt(before.xp),
-						);
-						expect(after.board[action.slot]).toEqual({
-							status: "empty",
-							refillAt: at + (deliveredMs[levelAt(after.xp) - 1] ?? NaN),
-						});
-					} else if (action.type === "discard") {
-						// Only the slot changes: it waits the discarded delay of the farm's Level (MUST-04.5).
-						expect(findOrder(advanced, action.slot)).not.toBeNull();
-						const emptied = {
-							status: "empty",
-							refillAt: at + (discardedMs[levelAt(before.xp) - 1] ?? NaN),
-						};
-						expect(after).toEqual({
-							...advanced,
-							board: advanced.board.map((slot, i) => (i === action.slot ? emptied : slot)),
-						});
-					} else if (action.type === "sendGift" || action.type === "claimGift") {
-						// A gift moves exactly its goods, out as it is sent and in as it is claimed, and
-						// nothing else: no coins, no XP (SHOULD-09.2, 09.3, #865).
-						const sign = action.type === "claimGift" ? 1 : -1;
-						expect(after).toEqual({ ...before, ...moveGoods(before, action.goods, sign, terms) });
-					} else if (action.type === "feed") {
-						// A feeding fills the trough as far as the barn's feed goes: one portion into a
-						// one-portion trough (MUST-02.2, 02.5), more into an upgraded one (MUST-06.3).
-						const pen = before.pens[0];
-						const room = (pen?.troughCapacity ?? 1) - (pen?.trough ?? NaN);
-						const filled = Math.min(room, before.barn["chickenFeed"] ?? 0);
-						expect(after.barn).toEqual(changeGood(before.barn, "chickenFeed", -filled));
-						expect([after.xp, after.coins]).toEqual([before.xp, before.coins]);
-						expect(gained).toBe(0);
-					} else if (action.type === "collectProducts") {
-						// Every egg waiting at the action's time goes to the barn, for the content's XP each,
-						// with the level-up coins of the Levels it reaches (MUST-02.4, 05.2, 05.4).
-						const waiting = levelSim.advance(before, at).pens[0]?.products ?? 0;
-						expect(waiting).toBeGreaterThan(0);
-						expect(after.barn).toEqual(changeGood(before.barn, "egg", waiting));
-						expect(after.pens[0]?.products).toBe(0);
-						expect(after.xp).toBe(before.xp + waiting * eggXp);
-						expect(after.coins).toBe(before.coins + paidAt(after.xp) - paidAt(before.xp));
-						expect(gained).toBe(0);
-					} else if (action.type === "buyPen") {
-						expect(after.coins).toBe(before.coins - penPrice);
-						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(penLevel);
-						expect(before.pens[0]).toBeNull();
-						expect(after.pens[0]).toEqual({
-							trough: 0,
-							animals: Array.from({ length: chickens }, () => ({ status: "idle" })),
-							products: 0,
-						});
-						expect(after.xp).toBe(before.xp);
-						expect(gained).toBe(0);
-					} else if (action.type === "upgradeTrough" || action.type === "addAnimal") {
-						// The next step, for its price, once its Level is reached: a larger trough or one
-						// more animal, and every product in progress keeps its finish (MUST-06.3, 06.7).
-						const pen = before.pens[0];
-						const isTrough = action.type === "upgradeTrough";
-						const bought = isTrough
-							? countTroughSteps(pen ?? null)
-							: (pen?.animals.length ?? NaN) - chickens;
-						const step = (isTrough ? troughSteps : animalSteps)[bought];
-						expect(after.coins).toBe(before.coins - (step?.price ?? NaN));
-						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(step?.level ?? NaN);
-						expect(after.pens[0]?.animals.slice(0, pen?.animals.length)).toEqual(pen?.animals);
-						if (isTrough) expect(after.pens[0]?.troughCapacity).toBe(troughSteps[bought]?.capacity);
-						expect(after.pens[0]?.animals).toHaveLength(
-							(pen?.animals.length ?? NaN) + (isTrough ? 0 : 1),
-						);
-						expect(after.xp).toBe(before.xp);
-						expect(gained).toBe(0);
-					} else if (action.type === "upgradeStorage") {
-						// The barn's next step, for its price, once its Level is reached (MUST-06.4); the
-						// test content's silo has none, so a silo step is always refused.
-						const step = barnSteps[countBarnSteps(before)];
-						expect(action.store).toBe("barn");
-						expect(after.coins).toBe(before.coins - (step?.price ?? NaN));
-						expect(levelAt(after.xp)).toBeGreaterThanOrEqual(step?.level ?? NaN);
-						expect(after.barnCapacity).toBe(step?.capacity);
-						expect(after.barn).toEqual(before.barn);
-						expect(gained).toBe(0);
+					expectOthersKept(before, after, action);
+					const check = oracle[action.type];
+					if (check !== undefined) {
+						// The table's types tie each entry to its action, which indexing by type loses.
+						check({ before, after, at, terms }, action as never);
 					} else if (action.type === "startJob") {
 						// The inputs leave the silo, and the job ends the recipe's time at the facility's
 						// tier now after the later of now and the job before it (MUST-03.2, 03.3, 06.2).
@@ -1311,7 +1368,9 @@ describe.each([
 		fc.assert(
 			fc.property(farmId, sliceActions, (id, played) => {
 				const { log, transitions, final } = play(levelSim, id, played);
-				const seeds = log.filter(({ action }) => action.type === "plant").length;
+				const seeds = log.map(({ action }) =>
+					action.type === "plant" ? (terms.crops[action.crop]?.seedPrice ?? NaN) : 0,
+				);
 				const earned = transitions.reduce(
 					(total, { action, at, before }) =>
 						total +
@@ -1321,38 +1380,30 @@ describe.each([
 					0,
 				);
 				const plots = final.plots.length - content.start.plots;
-				const facilities = facilityPrices.filter((_price, i) => final.facilities[i] !== null);
-				const addOns = final.facilities.flatMap((owned) =>
-					(["loop", "collector"] as const).flatMap((addOn) =>
-						owned?.addOns[addOn] === true ? [addOnPrices[addOn]] : [],
-					),
-				);
-				const pens = final.pens.filter((pen) => pen !== null).length;
-				const upgrades = final.pens.flatMap((pen) =>
-					pen === null
-						? []
-						: [
-								...troughSteps.slice(0, countTroughSteps(pen)),
-								...animalSteps.slice(0, pen.animals.length - chickens),
-							].map(({ price }) => price),
-				);
-				const tiers = final.facilities.flatMap((owned, i) =>
-					(tierPrices[i] ?? []).slice(0, (owned?.tier ?? 1) - 1),
-				);
-				const stores = barnSteps.slice(0, countBarnSteps(final)).map(({ price }) => price);
-				const spent =
-					seeds * crop.seedPrice +
-					[
-						...plotPrices.slice(0, plots),
-						...facilities,
-						...addOns,
-						...tiers,
-						...upgrades,
-						...stores,
-					].reduce((sum, p) => sum + p, 0) +
-					pens * penPrice;
+				const bought = [
+					...final.facilities.flatMap((owned, i) => [
+						...(terms.tiers[i] ?? []).slice(0, owned?.tier ?? 0),
+						...(["loop", "collector"] as const)
+							.filter((addOn) => owned?.addOns[addOn] === true)
+							.map((addOn) => terms.addOns[addOn]),
+					]),
+					...terms.pens.flatMap((rule, i) => {
+						const pen = final.pens[i] ?? null;
+						if (pen === null) return [];
 
-				expect(final.coins).toBe(content.start.coins - spent + earned + paidAt(final.xp));
+						const troughs = countSteps(rule.troughSteps, pen.troughCapacity);
+						const animals = rule.animalSteps.slice(0, pen.animals.length - rule.animals);
+						return [rule, ...rule.troughSteps.slice(0, troughs), ...animals];
+					}),
+					...(["silo", "barn"] as const).flatMap((store) => {
+						const { steps } = terms.stores[store];
+						return steps.slice(0, countSteps(steps, final[`${store}Capacity`]));
+					}),
+				];
+				const prices = [...terms.plotPrices.slice(0, plots), ...bought.map(({ price }) => price)];
+				const spent = [...seeds, ...prices].reduce((sum, price) => sum + price, 0);
+
+				expect(final.coins).toBe(content.start.coins - spent + earned + terms.paidAt(final.xp));
 			}),
 			params,
 		);
