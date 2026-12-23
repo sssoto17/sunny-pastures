@@ -22,7 +22,7 @@ import { Account, type AccountView } from "../account";
 import { FacilityPopover } from "../facilities";
 import { Hud, type Landed } from "../hud";
 import { LevelUp } from "../levelUp";
-import { FarmMap, type GlideTo, type GoodsFlight, type Lot } from "../map";
+import { FarmMap, HeldLevel, type GlideTo, type GoodsFlight, type Lot } from "../map";
 import { NamePrompt } from "../namePrompt";
 import { OrderBoard } from "../orderBoard";
 import { PenPopover } from "../pens";
@@ -240,8 +240,8 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 	// The first level-up takes the order board's place, so a new player closes one dialog, not two
 	// (admin, 22 Dec 2026, #1439). Later ones leave the board to a player with more to deliver.
 	const handleLevelUpChange = useCallback(
-		(shown: number | null) => {
-			setLevelUp(shown);
+		(shown: number | null, last: number) => {
+			setLevelUp({ shown, last });
 			if (shown === firstLevelUp) setIsOrdersOpen(false);
 		},
 		[setLevelUp],
@@ -261,46 +261,49 @@ function FarmScreen({ account, isCovered }: FarmScreenProps) {
 				{(renderPlot, { plantingPlot, isBusy }) => (
 					<>
 						<HintStatus isShown={isHintShown && !isBusy} isPlanting={plantingPlot !== null} />
-						<FarmMap
-							hint={isHintShown && !isBusy ? { openPlot: plantingPlot } : null}
-							canAct={!isReconnecting}
-							onBuy={act}
-							onOpen={handleOpenLot}
-							onCollect={handleCollect}
-							glideTo={glideTo}
-							onTurnTo={closePanel}
-							renderLot={(lot, button, stage) => {
-								// The barn and the stall open a dialog through onOpen, not a popover.
-								if (lot.kind === "barn" || lot.kind === "orderStall") return button;
+						<HeldLevel level={selfOpening.heldLevel}>
+							<FarmMap
+								hint={isHintShown && !isBusy ? { openPlot: plantingPlot } : null}
+								canAct={!isReconnecting}
+								onBuy={act}
+								onOpen={handleOpenLot}
+								onCollect={handleCollect}
+								glideTo={glideTo}
+								onTurnTo={closePanel}
+								renderLot={(lot, button, stage) => {
+									// The barn and the stall open a dialog through onOpen, not a popover.
+									if (lot.kind === "barn" || lot.kind === "orderStall") return button;
 
-								if (lot.kind === "plot") return renderPlot(lot.index, lot.label, button);
+									if (lot.kind === "plot") return renderPlot(lot.index, lot.label, button);
 
-								if (lot.kind === "pen") {
+									if (lot.kind === "pen") {
+										return (
+											<PenPopover
+												index={lot.index}
+												label={lot.label}
+												trigger={button}
+												stage={stage}
+												onGoTo={handleGoTo}
+												open={shareOpen("pen", lot.index)}
+											/>
+										);
+									}
+
 									return (
-										<PenPopover
+										<FacilityPopover
 											index={lot.index}
 											label={lot.label}
 											trigger={button}
-											stage={stage}
-											onGoTo={handleGoTo}
-											open={shareOpen("pen", lot.index)}
+											open={shareOpen("facility", lot.index)}
 										/>
 									);
-								}
-
-								return (
-									<FacilityPopover
-										index={lot.index}
-										label={lot.label}
-										trigger={button}
-										open={shareOpen("facility", lot.index)}
-									/>
-								);
-							}}
-						/>
+								}}
+							/>
+						</HeldLevel>
 						<Hud
 							storageOpen={storage}
 							noteOpen={selfOpening.note}
+							isCountHeld={selfOpening.heldLevel !== null}
 							actions={
 								<OrderBoard
 									open={orders}
@@ -407,8 +410,19 @@ interface SelfOpening {
 	readonly isAway: boolean;
 	/** The save note's open state, for the HUD. */
 	readonly note: OpenState;
-	/** Takes the Level the level-up dialog shows, or null once it is closed. */
-	readonly setLevelUp: (shown: number | null) => void;
+	/**
+	 * The Level the player was last shown, from a new Level's action until its dialog is closed; else
+	 * null. The map's lots and the coin meter wait on it, so they change as the player looks (#1486).
+	 */
+	readonly heldLevel: number | null;
+	/** Takes what the level-up dialog shows. */
+	readonly setLevelUp: (levelUp: LevelUpShown) => void;
+}
+
+interface LevelUpShown {
+	/** The Level on the dialog, or null once it is closed. */
+	readonly shown: number | null;
+	readonly last: number;
 }
 
 /**
@@ -418,11 +432,13 @@ interface SelfOpening {
  */
 function useSelfOpening(hasNote: boolean): SelfOpening {
 	const [isNoteOpen, setIsNoteOpen] = useState<boolean | null>(null);
-	const [levelUp, setLevelUp] = useState<number | null | undefined>(undefined);
+	const [levelUp, setLevelUp] = useState<LevelUpShown | null>(null);
 	// Until the server confirms a Level the prediction reached, its dialog is still to come.
 	const isConfirmed = useFarm((store) => selectLevel(store) === selectConfirmedLevel(store));
+	const isLevelShown = levelUp !== null && levelUp.shown === null && isConfirmed;
 	return {
-		isAway: (!hasNote || isNoteOpen === false) && levelUp === null && isConfirmed,
+		isAway: (!hasNote || isNoteOpen === false) && isLevelShown,
+		heldLevel: isLevelShown ? null : (levelUp?.last ?? null),
 		note: { isOpen: isNoteOpen === true, onOpenChange: setIsNoteOpen },
 		setLevelUp,
 	};

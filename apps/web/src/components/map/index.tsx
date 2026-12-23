@@ -5,7 +5,6 @@ import {
 	useCallback,
 	useEffect,
 	useLayoutEffect,
-	useMemo,
 	useRef,
 	useState,
 	type CSSProperties,
@@ -25,7 +24,7 @@ import type { Action } from "@sunny-pastures/sim";
 
 import { useSprite } from "@/client/sprites";
 import { selectHintStep } from "@/client/store";
-import { useFarm, useFarmShallow } from "@/client/store/context";
+import { useFarm } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
 import {
 	Badge,
@@ -43,6 +42,7 @@ import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
 import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
 import { useGestures } from "./gestures";
+import { useLotLook } from "./held";
 import { findBuildingView, isAtMill, MapHints, type MapHint } from "./hint";
 import { changeLight, unlit, type Light, type LightCause } from "./light";
 import {
@@ -51,7 +51,6 @@ import {
 	findStartingFrame,
 	lotDepth,
 	lots,
-	selectLotLook,
 	tileSize,
 	type Lot,
 	type LotLook,
@@ -83,6 +82,7 @@ import {
 import { findGroundStyle, findWorld, overLotsStyle, type Rect } from "./world";
 
 export type { GoodsFlight } from "./collect";
+export { HeldLevel } from "./held";
 export type { Lot } from "./lots";
 
 /**
@@ -766,7 +766,7 @@ function LotButton({
 }: LotButtonProps) {
 	// Each lot reads its own look from the store, the clock included, for a growing crop's stage
 	// (#950, decision 6); the map itself reads neither the farm nor the clock (#1002, decision 3).
-	const look = useFarmShallow(useMemo(() => selectLotLook(lot), [lot]));
+	const look = useLotLook(lot);
 	const { isForSale, isRipe } = look;
 	const tip = useLockedTip();
 	const handleOpen = () => {
@@ -1155,12 +1155,9 @@ function LotOutlines() {
  * at your Level has a firmer line over a linen wash.
  */
 function LotOutline({ lot }: { readonly lot: Lot }) {
-	const selectLook = useMemo(() => selectLotLook(lot), [lot]);
-	const { isOutlined, isLocked } = useFarmShallow((store) => {
-		const look = selectLook(store);
-		return { isOutlined: look.sprite === null, isLocked: look.price === null };
-	});
-	if (!isOutlined) return null;
+	const { sprite, price } = useLotLook(lot);
+	const isLocked = price === null;
+	if (sprite !== null) return null;
 
 	const { x, y, width, height } = findFootprintBox(lot);
 	return (
