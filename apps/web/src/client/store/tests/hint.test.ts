@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { currentContent, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, type FarmState, type Job, type OwnedPen } from "@sunny-pastures/sim";
 
 import { clientSim } from "../../sim";
-import { findHintStep } from "../hint";
+import { findHintStep, hasFed } from "../hint";
 import { createFarmStore, selectHintStep } from "../index";
 import { createFakeApi, newEnvelope } from "./fakeApi";
 
@@ -57,11 +57,50 @@ describe("findHintStep (#1294's Resolution)", () => {
 		expect(findHintStep(withPlots([ready], growing), 2, 3)).toBe("buy");
 	});
 
-	it("is over for good once a facility or a pen is bought, at any Level", () => {
-		for (const bought of [withBought("buyFacility"), withBought("buyPen")]) {
-			expect(findHintStep(bought, 1, 1)).toBeNull();
-			expect(findHintStep(bought, 2, 0)).toBeNull();
-		}
+	it("leads from the mill to the first animal fed, by the farm alone (#1439)", () => {
+		const pen = withBought("buyPen").pens;
+		const mill = withBought("buyFacility");
+		const at = (changes: Partial<FarmState>, jobs: readonly Job[] = []) =>
+			findHintStep(
+				{
+					...mill,
+					facilities: mill.facilities.map((owned) => (owned === null ? null : { ...owned, jobs })),
+					...changes,
+				},
+				2,
+				3,
+			);
+		const running = { status: "running", recipe: "chickenFeed", readyAt: start + 60_000 } as const;
+		const done = { status: "done", recipe: "chickenFeed" } as const;
+
+		expect(at({ silo: { wheat: 2 } })).toBe("make");
+		// Short of wheat, it leads over the field first.
+		expect(at({ silo: { wheat: 1 } })).toBe("plant");
+		expect(at({ silo: {}, plots: withPlots([], ready).plots })).toBe("harvest");
+		expect(at({}, [running])).toBe("buyPen");
+		expect(at({ barn: { chickenFeed: 2 } })).toBe("buyPen");
+		expect(at({ pens: pen }, [running])).toBe("cook");
+		expect(at({ pens: pen }, [done, running])).toBe("collect");
+		expect(at({ pens: pen, barn: { chickenFeed: 2 } })).toBe("feed");
+	});
+
+	it("still leads to the mill when the pen was bought first (#1439)", () => {
+		expect(findHintStep(withBought("buyPen"), 2, 0)).toBe("buy");
+	});
+
+	it("is over once an animal has eaten, while the farm shows it (#1439)", () => {
+		const farmWithPen = withBought("buyPen");
+		const [pen] = farmWithPen.pens;
+		if (pen === null || pen === undefined) throw new Error("The pen wasn't bought.");
+		const producing = { status: "producing", readyAt: start + 1_000 } as const;
+		const fed = (changes: Partial<OwnedPen>, barn = {}) =>
+			hasFed({ ...farmWithPen, barn, pens: [{ ...pen, ...changes }, null] });
+
+		expect(hasFed(farmWithPen)).toBe(false);
+		expect(fed({ animals: [{ status: "idle" }, producing] })).toBe(true);
+		expect(fed({ products: 1 })).toBe(true);
+		expect(fed({}, { egg: 1 })).toBe(true);
+		expect(findHintStep({ ...farmWithPen, barn: { egg: 1 } }, 2, 0)).toBeNull();
 	});
 
 	it("is over above Level 2, even with nothing bought", () => {

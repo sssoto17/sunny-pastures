@@ -20,12 +20,13 @@ import type { FarmEnvelope } from "@/contract";
 
 import type { Api } from "../api";
 import { clientSim as sim } from "../sim";
-import { findHintStep, type HintStep } from "./hint";
+import { findHintStep, firstMill, hasFed, type HintStep } from "./hint";
 import { withoutAction, type PendingAction } from "./pending";
 import { isReconciled, predict } from "./predict";
 import { sendPending, type ReportCounts } from "./sync";
 import { deriveView, type FarmStorage, type LevelProgress } from "./view";
 
+export { firstMill, firstPen } from "./hint";
 export type { HintStep } from "./hint";
 export type { FarmStorage, LevelProgress } from "./view";
 
@@ -385,6 +386,17 @@ export function selectHintStep(store: FarmStore): HintStep | null {
 	if (store.predicted === null || level === null) return null;
 
 	return findHintStep(store.predicted, level, selectReadyOrders(store));
+}
+
+/** Whether an animal on the farm has eaten, which ends the onboarding hints (#1439). */
+export const selectHasFed = (store: FarmStore): boolean =>
+	store.predicted !== null && hasFed(store.predicted);
+
+/** How long the first feed mill's running job has left, in ms; 0 with none. */
+export function selectMillTimeLeft(store: FarmStore): number {
+	const mill = store.predicted?.facilities[firstMill] ?? null;
+	const running = mill?.jobs.find((job) => job.status === "running");
+	return running === undefined ? 0 : Math.max(0, running.readyAt - store.now);
 }
 
 /** Why `farm` refuses the undone action, or that the farm had changed if it doesn't (#1052). */

@@ -860,19 +860,26 @@ right edge.
   0.25 of its height down, with no count (the Orders tile's badge has it); a tap opens the order
   board, as the stall does, and the bell pops away when the last ready order goes (#1275). "Barn
   full!" rises to the right of the building, or to the left where the right has no room.
-- **Onboarding hints (#1439, decided in #1294):** until the farm owns a building, one HintTag says
-  the step that waits. On the field it hangs under a plot, its arrow on the front corner, the plot
-  that fits nearest the middle of the first view: "Tap a plot to plant wheat", "Plant the other
+- **Onboarding hints (#1439, decided in #1294):** until the farm feeds its first animal, one HintTag
+  says the step that waits. On the field it hangs under a plot, its arrow on the front corner, the
+  plot that fits nearest the middle of the first view: "Tap a plot to plant wheat", "Plant the other
   plots too", "Ripe! Tap it, or swipe across the field", or the plot's time left. While the crop
   bubbles are open it hangs under their plot. It lies over every lot and Buy tag, moves with the
   map, and is never drawn under its real size. It hides while the save note, a dialog, a panel or a
   growing plot's time left is open, and during a drag that plants or harvests. The farm alone says
-  which step waits, so a reload keeps it and nothing is stored. Off the field it says "You can
-  deliver an order" at the Orders tile, and from Level 2 "Buy your first building" over the feed
-  mill's ghost, hidden while a lot's offer is open. As that last one first shows on a visit, the map
-  glides at its own zoom to bring the mill's lot to the middle, 0.4 down what the HUD leaves, unless
-  the lot, the tag and its Buy tag already fit in view. It is the onboarding's only glide. The first
-  level-up dialog takes the order board's place, so a new player closes one dialog, not two.
+  which step waits, so a reload keeps it. Off the field it says "You can deliver an order" at the
+  Orders tile, and from Level 2 "Buy your first building" over the feed mill's ghost, hidden while a
+  lot's offer is open. As that last one first shows on a visit, the map glides at its own zoom to
+  bring the mill's lot to the middle, 0.4 down what the HUD leaves, unless the lot, the tag and its
+  Buy tag already fit in view. It is the onboarding's only glide; after a reload it comes with the
+  mill's first tag, whichever step that is. The first level-up dialog takes the order board's place,
+  so a new player closes one dialog, not two. Then (admin, 22 Dec 2026): "Make chicken feed here"
+  under the mill, "Now buy the chicken pen" over the pen's ghost, "Feed ready in 45 s" and "The feed
+  is ready. Collect it" under the mill, and "Tap a chicken to feed it, or drag the feed across them"
+  over the pen, above its feed bubble. Short of wheat for the feed, the field's steps come back.
+  Feeding ends the hints with one success toast, "You've finished the introduction. Keep playing to
+  take care of your farm.", and the browser remembers it, so they stay away once the eggs are sold;
+  a new farm starts them over.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
   in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on
