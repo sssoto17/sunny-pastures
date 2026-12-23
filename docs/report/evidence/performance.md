@@ -2,8 +2,8 @@
 
 Sources read: `docs/load/m3/` (README, `results.csv`, `machine.json`, per-run `verify.json` and
 `errors.json`), ADR-0001, ADR-0007, ADR-0009, `tools/load/`, spec.md, moscow.md, CONSTRAINTS.md,
-`packages/sim/src/sim/tests/advance.bench.ts`, CI logs, GitHub issues; gathered 21 Dec 2026 from
-`main` at 279defb.
+`packages/sim/src/sim/tests/advance.bench.ts`, CI logs, GitHub issues; gathered 21 Dec 2026,
+refreshed 23 Dec 2026 from `main` at 16e0c39.
 
 ## Targets
 
@@ -20,12 +20,12 @@ Sources read: `docs/load/m3/` (README, `results.csv`, `machine.json`, per-run `v
 | MUST-13.9 | Worst-case load: p95 < 50 ms for the server's `load` with a 99-action tail | `docs/requirements/spec.md:306` |
 | MUST-13.10 | Method: ADR-0001's on the load VM, in M3's load run (#388), never in CI; 1 min warm-up + 5 min measured, 3 runs per player count; stress run reported, not judged | `docs/requirements/spec.md:307` |
 | MUST-07.4 | Advancing the most-automated farm 30 days takes ≤ 50 ms on the server | `docs/requirements/spec.md:198` |
-| MUST-19.1 | Latency p50 and p95 per route from `Server-Timing` (load, sim, commit, total) | `docs/requirements/spec.md:423` |
-| MUST-19.2 | Reconciliation rate: reconciliations ÷ predicted actions, reported by the client in batches | `docs/requirements/spec.md:424` |
-| MUST-19.3 | Unlock curves: time from farm creation to each Level and tier, in an append-only metrics table | `docs/requirements/spec.md:425` |
-| BASE-04 | Action latency on the deployed stack has p95 < 300 ms | `docs/requirements/spec.md:439` |
-| BASE-05 | A prediction shows within 100 ms of a tap | `docs/requirements/spec.md:440` |
-| SHOULD-03 | Locust against the deployed stack at 200 players, p95 within BASE-04; analysed in `tools/analysis` | `docs/requirements/spec.md:449` |
+| MUST-19.1 | Latency p50 and p95 per route from `Server-Timing` (load, sim, commit, total) | `docs/requirements/spec.md:426` |
+| MUST-19.2 | Reconciliation rate: reconciliations ÷ predicted actions, reported by the client in batches | `docs/requirements/spec.md:427` |
+| MUST-19.3 | Unlock curves: time from farm creation to each Level and tier, in an append-only metrics table | `docs/requirements/spec.md:428` |
+| BASE-04 | Action latency on the deployed stack has p95 < 300 ms | `docs/requirements/spec.md:442` |
+| BASE-05 | A prediction shows within 100 ms of a tap | `docs/requirements/spec.md:443` |
+| SHOULD-03 | Locust against the deployed stack at 200 players, p95 within BASE-04; analysed in `tools/analysis` | `docs/requirements/spec.md:452` |
 
 ### CONSTRAINTS.md timing rows
 
@@ -39,25 +39,25 @@ Sources read: `docs/load/m3/` (README, `results.csv`, `machine.json`, per-run `v
 
 - Timing checks never judge one measurement: warm-up discarded, median (or p95) of a set, one full
   re-measure when over budget (`CONSTRAINTS.md:146-165`).
-- `ls .github/workflows` (21 Dec 2026) holds no `preview / lighthouse` or `preview / latency` job;
+- `ls .github/workflows` (23 Dec 2026) holds no `preview / lighthouse` or `preview / latency` job;
   `grep -rn "preview / latency" .github/workflows` finds nothing.
 
 ## ADR-0001 decision rule and spike baseline
 
 - Limits fixed before measuring: A's p95 at 200 players is 8 ms, so the limit is max(2 × 8, 8 + 20)
-  = 28 ms; worst-case load limit 50 ms (`docs/adr/0001-persistence-model.md:323`;
+  = 28 ms; worst-case load limit 50 ms (`docs/adr/0001-persistence-model.md:328`;
   `docs/requirements/spec.md:307`).
 - Spike p95 at 200 players: B1 9 ms, B25 8 ms, B100 8 ms; B100 worst-case load p95 2.46 ms
-  (`docs/adr/0001-persistence-model.md:323-325`).
+  (`docs/adr/0001-persistence-model.md:328-330`).
 - Scope: verdict holds up to 200 concurrent players, about 37 requests/s
-  (`docs/adr/0001-persistence-model.md:335-336`).
+  (`docs/adr/0001-persistence-model.md:340-341`).
 - Named risk: in the stress runs (about 1,450 requests/s) client action p95 85 ms for A and 100 ms
   for B100; B100's server action p95 24.1 ms against A's 14.7 ms; B100's worst-case load p95 rises
-  from 2.46 to 13.4 ms (`docs/adr/0001-persistence-model.md:338-341`).
+  from 2.46 to 13.4 ms (`docs/adr/0001-persistence-model.md:343-346`).
 - Replay cost: B100 3.3 µs per action (3.4 for reads, 3.5 for actions)
-  (`docs/adr/0001-persistence-model.md:343-344`).
+  (`docs/adr/0001-persistence-model.md:348-349`).
 - Revisit trigger: re-measure B100 against A before real concurrency approaches the stress level
-  (`docs/adr/0001-persistence-model.md:383-384`).
+  (`docs/adr/0001-persistence-model.md:388-389`).
 - Spike baseline named in MUST-13.10: action `total` p95 24.07 ms (`load` 15.14, `sim` 0.15,
   `commit` 16.29); read `total` 13.08; worst-case load 13.44 (`docs/requirements/spec.md:307`).
 
@@ -194,24 +194,24 @@ Command: `cat docs/load/m3/<run>/verify.json docs/load/m3/<run>/errors.json` (21
 ## Sim benchmark (`ci / bench`)
 
 - Only bench file: `packages/sim/src/sim/tests/advance.bench.ts`
-  (`grep -rln "bench(" apps packages tests`, 21 Dec 2026).
+  (`grep -rln "bench(" apps packages tests`, 23 Dec 2026).
 - Largest farm read from `currentContent`: every plot, every facility at its highest tier with a
   full queue, every pen and upgrade, every order slot refilling, every add-on
   (`packages/sim/src/sim/tests/advance.bench.ts:6-21`).
 - Runs: `{ warmupIterations: 3, warmupTime: 0, iterations: 5, time: 0 }`; budgets 50 ms and 1 ms
   (`packages/sim/src/sim/tests/advance.bench.ts:144-146`).
-- CI on 279defb (`gh api repos/sssoto17/sunny-pastures/check-runs/156977955603/annotations`, 21 Dec
+- CI on 16e0c39 (`gh api repos/sssoto17/sunny-pastures/check-runs/158476818976/annotations`, 23 Dec
   2026; the job runs the bench in the `unit` and `ui` projects): `advance()` 30 days, median of 5:
-  0.901 ms and 0.671 ms (budget 50 ms); `apply()` per call, median of 5: 0.006 ms and 0.007 ms
+  0.881 ms and 0.711 ms (budget 50 ms); `apply()` per call, median of 5: 0.004 ms and 0.006 ms
   (budget 1 ms). The `apply` bench calls 1068 varied actions per run (job log).
 
 ## Prediction timing (BASE-05, `ci / ui`)
 
 - `apps/web/e2e/prediction.test.ts`, budget 100 ms (`apps/web/e2e/prediction.test.ts:14`), #674
   closed 30 Nov 2026.
-- CI on 279defb (`gh api repos/sssoto17/sunny-pastures/actions/jobs/156977955918/logs`, 21 Dec
-  2026), set 1 medians: chromium-phone-timing 31.3 ms, firefox-phone-timing 16.5 ms,
-  webkit-phone-timing 26 ms (budget 100).
+- CI on 16e0c39 (`gh api repos/sssoto17/sunny-pastures/actions/jobs/158476818795/logs`, 23 Dec
+  2026), set 1 medians: chromium-phone-timing 31.1 ms, firefox-phone-timing 19 ms,
+  webkit-phone-timing 21 ms (budget 100).
 
 ## Playtest metrics (MUST-19, #966)
 
@@ -221,13 +221,15 @@ Command: `cat docs/load/m3/<run>/verify.json docs/load/m3/<run>/errors.json` (21
   schema, insert-only for `game_api`, written in Next's `after()` behind `METRICS_ENABLED=true`
   (ADR-0007, "The playtest metrics (MUST-19; #966)"); migration
   `supabase/migrations/20261210095502_metrics_tables.sql`; export
-  `supabase/snippets/metrics-export.sql`; `METRICS_ENABLED=` placeholder at `.env.example:19`.
+  `supabase/snippets/metrics-export.sql`; `METRICS_ENABLED=` placeholder at `.env.example:24`.
 - Open point: every request writes a sample, an unauthenticated 401 included; the #871 limiter
   covers neither a 401 nor `GET /api/farm` (ADR-0007, "The playtest metrics").
-- Export step after each session: `docs/playtests/playtest.md:109`; template section "Sessions and
-  metrics window (MUST-19)" at `docs/playtests/results-template.md:7`.
+- Both exports, the metrics and `supabase/snippets/playtest-export.sql` (what each participant did,
+  from the action log; PR #1410), run on the production database after the deadline:
+  `docs/playtests/playtest.md:95`; template section "Visits and metrics window (MUST-19)" at
+  `docs/playtests/results-template.md:6`.
 
-## Related issues (`gh api repos/sssoto17/sunny-pastures/issues/<N>`, 21 Dec 2026)
+## Related issues (`gh api repos/sssoto17/sunny-pastures/issues/<N>`, 23 Dec 2026)
 
 <!-- prettier-ignore -->
 | Issue | Title | State | Milestone |
@@ -244,14 +246,15 @@ Command: `cat docs/load/m3/<run>/verify.json docs/load/m3/<run>/errors.json` (21
 
 ## Missing
 
-- Load run on the current content (rules version 4, `packages/sim/src/content/index.ts:698`): the M3
+- Load run on the current content (rules version 6, `packages/sim/src/content/index.ts:745`): the M3
   run is from 22 Nov 2026; no issue yet.
 - Load against the deployed stack (SHOULD-03) and `tools/analysis/` (`ls tools` shows only `load`):
   no issue yet.
 - Production or preview latency (BASE-04, `preview / latency`) and Lighthouse
   (`preview / lighthouse`): #43 (open, Tooling backlog).
 - Playtest metrics data (MUST-19.1–19.3): no exported data in the repo (the export query
-  `supabase/snippets/metrics-export.sql` exists, #966); #1019 (open, M5 Playtest 1) verifies the
-  playtest runs on staging with `METRICS_ENABLED=true`; no issue yet for the analysis.
+  `supabase/snippets/metrics-export.sql` exists, #966); #1019 (open, M5 Playtest 1) covers the
+  playtest, which runs on production with `METRICS_ENABLED=true`
+  (`docs/playtests/playtest.md:46-48`); no issue yet for the analysis.
 - Gift-and-harvest concurrency (SHOULD-09.9, was MUST-13.5): #876 (open, Shoulds).
 - B100 re-measured against A at stress level (ADR-0001 revisit trigger): no issue yet.
