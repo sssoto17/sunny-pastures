@@ -1,8 +1,8 @@
 # Evidence pack
 
 Sourced fact sheets for the bachelor report (#1327; parent #411). Gathered 21 Dec 2026 from `main`
-at 279defb. Each fact links its source; a fact with no source is left out. The sheets hold no report
-prose.
+at 279defb; the audit facts were updated 23 Dec 2026 from b0df3af. Each fact links its source; a
+fact with no source is left out. The sheets hold no report prose.
 
 ## The research question
 
@@ -55,7 +55,6 @@ Each sheet ends with its own `Missing` list. Across the pack:
 | Recorded logs that reach the storage upgrades and the add-ons | one deterministic simulation | no issue yet | [simulation.md](simulation.md#missing) |
 | Real-player logs in the rules-version check | one deterministic simulation | no issue yet | [simulation.md](simulation.md#missing) |
 | Attack tests for T11, T12, T14, T15, T16 and MUST-20 | cheat-resistant | #1250 (and #1251 for T14's hosted check) | [security.md](security.md#missing) |
-| Audit route and the T10 attack test (MUST-16.2–16.5) | cheat-resistant | #338, #877, #878, #879 | [security.md](security.md#missing) |
 | T6 and T9 attack tests | cheat-resistant | #874, #875 | [security.md](security.md#missing) |
 | OWASP 2025 mapping check (spec open question 3) | cheat-resistant | no issue yet | [security.md](security.md#missing), [sources.md](sources.md#missing) |
 | Load run on rules version 4, against the deployed stack (SHOULD-03), and `tools/analysis/` | consistent | no issue yet | [performance.md](performance.md#missing) |
