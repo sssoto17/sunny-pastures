@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { Sprite } from "@/client/sprites";
 import { selectConfirmedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
 import { Button, Coin, StageDialog } from "@/components/ui";
@@ -47,6 +48,7 @@ export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
 				key: reward.key,
 				piece: <RewardPicture reward={reward} size="big" />,
 			}))}
+			crate={<Sprite id="veggieCrate" alt="" />}
 			isOpen={isOpen}
 			onClose={dismiss}
 		>
