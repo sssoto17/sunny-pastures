@@ -4,8 +4,9 @@ import { answerNamePrompt } from "./firstVisit";
 
 // The connection specs (#868; MUST-12.5, MUST-12.6): a lost connection shows "Reconnecting…" and
 // blocks new actions until the same key gets its answer, two tabs on one farm each show the
-// server's farm after their next answer, and a page older than the server reloads. All run in the six engine projects, each test with a
-// fresh browser context, so a new anonymous player and farm (e2e/farm.test.ts).
+// server's farm after their next answer, and a page older than the server reloads (#1477). All run
+// in the six engine projects, each test with a fresh browser context, so a new anonymous player and
+// farm (e2e/farm.test.ts).
 
 // A new farm starts with 50 coins, and a wheat seed costs 2 (sliceContent).
 const startCoins = 50;
@@ -93,7 +94,9 @@ test.describe("the connection", () => {
 		await page.goto("/");
 
 		await expect(page.getByText("The game has been updated.", { exact: false })).toBeVisible();
-		await page.getByRole("button", { name: "Reload" }).click();
+		// With the keyboard, as the other presses here: Firefox's phone project sends no pointer events
+		// for a mouse click, so React Aria never sees the press (plant.test.ts).
+		await page.getByRole("button", { name: "Reload" }).press("Enter");
 		await expect(page.getByRole("button", { name: "Plot 6: empty" })).toBeVisible();
 		expect(pageLoads).toBe(2);
 	});
