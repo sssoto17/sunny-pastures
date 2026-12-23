@@ -68,21 +68,21 @@ describe("registry", () => {
 		expect(v4?.changes).toEqual(["facilities"]);
 	});
 
-	it("holds version 5 open: version 4's content with quick wheat at Level 1 (#1439)", () => {
+	it("holds version 5 released, at its recorded hash: version 4's content with quick wheat at Level 1 (#1439)", () => {
 		const { wheat } = v4Content.crops;
 		expect(v5?.content).toBe(v5Content);
 		expect(v5?.content).toEqual({
 			...v4Content,
 			crops: { ...v4Content.crops, wheat: { ...wheat, firstLevelGrowSeconds: 12 } },
 		});
-		expect(v5?.contentHash).toBeNull();
+		expect(v5?.contentHash).toBe(stateHash(v5Content));
 		expect(v5?.changes).toEqual([]);
 	});
 
-	it("holds version 6 open and current: version 5's content with a quick first chicken feed (#1439)", () => {
+	it("holds version 6 released and current, at its recorded hash: version 5's content with a quick first chicken feed (#1439)", () => {
 		expect(registry.later).toHaveLength(5);
 		expect(v6?.content).toBe(v6Content);
-		expect(v6?.contentHash).toBeNull();
+		expect(v6?.contentHash).toBe(stateHash(v6Content));
 		expect(v6?.changes).toEqual([]);
 		// Without the first job's time, it is version 5's content.
 		const { firstJobSeconds, ...chickenFeed } = v6Content.facilities[0].recipes.chickenFeed;

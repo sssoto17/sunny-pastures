@@ -1,10 +1,11 @@
-// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 4 (#948, #1191):
-// they reach those versions' crops, recipes and pens, so the rules-version check replays them.
+// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 6 (#948, #1191,
+// #1439): they reach those versions' crops, recipes and pens, and the quick first wheat and feed, so
+// the rules-version check replays them.
 // The policy buys no storage upgrade and no add-on, so no recording reaches those yet.
 import { describe, expect, it } from "vitest";
 
-import { v2Content, v3Content, v4Content } from "../../content/index.js";
-import { createSim, stateHash } from "../../index.js";
+import { v2Content, v3Content, v4Content, v5Content, v6Content } from "../../content/index.js";
+import { createSim, levelOf, stateHash } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
 import { registry } from "../index.js";
 import { listReplayFaults } from "./check.js";
@@ -84,7 +85,7 @@ describe("steerFarm", () => {
 });
 
 describe("recordSteered", () => {
-	it.each([1, 2, 3, 4])(
+	it.each([1, 2, 3, 4, 5, 6])(
 		"records one steered log of version %i that replays to its hashes",
 		(rulesVersion) => {
 			const recording = recordSteered(registry, rulesVersion);
@@ -117,18 +118,34 @@ const v3Features: typeof features = [
 	],
 ];
 
+/** Version 5's wheat time (#1439), on both sides of Level 2, where it ends. */
+const v5Features: typeof features = [
+	...v3Features,
+	["plant wheat at Level 1", (a, before) => isWheat(a) && levelOf(before.xp, v5Content) === 1],
+	["plant wheat past Level 1", (a, before) => isWheat(a) && levelOf(before.xp, v5Content) > 1],
+];
+
+/** Version 6's first job (#1439): the feed mill's first chicken feed, and a later one. */
+const v6Features: typeof features = [
+	...v5Features,
+	["start the mill's first chicken feed", (a, before) => isFeedJob(a, before, true)],
+	["start a later chicken feed", (a, before) => isFeedJob(a, before, false)],
+];
+
 const steeredRecordings = recordings.filter(({ logs }) =>
 	logs.some((log) => log.farmId.endsWith("-steered")),
 );
 
-it("has one steered recording for each version from 2 to 4 (#948, #1191)", () => {
-	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([2, 3, 4]);
+it("has one steered recording for each version from 2 to 6 (#948, #1191, #1439)", () => {
+	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([2, 3, 4, 5, 6]);
 });
 
 describe.each([
 	{ version: 2, content: v2Content, reached: features },
 	{ version: 3, content: v3Content, reached: v3Features },
 	{ version: 4, content: v4Content, reached: v3Features },
+	{ version: 5, content: v5Content, reached: v5Features },
+	{ version: 6, content: v6Content, reached: v6Features },
 ])("version $version's steered recording", ({ version, content, reached }) => {
 	// Its rows applied under its version's content, so a test can read the farm each one met.
 	const sim = createSim(content);
@@ -154,3 +171,14 @@ describe.each([
 		expect(countBought(steps, "addAnimal")).toBe(2);
 	});
 });
+
+function isWheat(action: Action): boolean {
+	return action.type === "plant" && action.crop === "wheat";
+}
+
+/** Whether `action` starts a chicken feed job, as its facility's first job or as a later one. */
+function isFeedJob(action: Action, before: FarmState, isFirst: boolean): boolean {
+	if (action.type !== "startJob" || action.recipe !== "chickenFeed") return false;
+
+	return (before.facilities[action.facility]?.lastRecipe === null) === isFirst;
+}
