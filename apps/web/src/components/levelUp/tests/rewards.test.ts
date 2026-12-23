@@ -1,53 +1,109 @@
 import { describe, expect, it } from "vitest";
 
-import { listRewards } from "../rewards";
+import { currentContent } from "@sunny-pastures/sim";
 
-const names = (level: number) => listRewards(level, level)[0]?.unlocks.map(({ name }) => name);
+import { viewLevelUp, type LevelUpView, type Reward } from "../rewards";
 
-describe("listRewards", () => {
-	it("reads Level 2 of the slice's Level table into its coins and unlocks", () => {
-		expect(listRewards(2, 2)).toMatchObject([{ level: 2, coins: 20 }]);
-		expect(names(2)).toEqual(expect.arrayContaining(["Feed mill", "Chicken pen"]));
+const names = (rewards: readonly Reward[] = []) => rewards.map(({ name }) => name);
+
+/** The level-up's places, as the Resolution's table lists them. */
+function readPlaces(view: LevelUpView | null) {
+	return { big: names(view?.big), small: names(view?.small) };
+}
+
+describe("viewLevelUp (#1486, decided in #1293)", () => {
+	it("gives Level 2's buildings the big places", () => {
+		expect(readPlaces(viewLevelUp(2, 2))).toEqual({
+			big: ["Feed mill", "Chicken pen"],
+			small: ["Bigger barn", "2 more plots", "One more order", "New in orders"],
+		});
 	});
 
-	it("names tiers and add-ons, as Level 5 unlocks them (#860)", () => {
-		expect(names(5)).toEqual(expect.arrayContaining(["Bakery upgrade", "Dairy upgrade", "Loop"]));
+	it("puts Level 3's crop beside its building", () => {
+		expect(readPlaces(viewLevelUp(3, 3))).toEqual({
+			big: ["Bakery", "Corn"],
+			small: [
+				"Feed mill upgrade",
+				"Bigger chicken trough",
+				"Bigger silo",
+				"2 more plots",
+				"One more order",
+				"New in orders",
+			],
+		});
 	});
 
-	it("names corn and the bakery, as Level 3 unlocks them (#857)", () => {
-		expect(names(3)).toEqual(expect.arrayContaining(["Corn", "Bakery", "Feed mill upgrade"]));
+	it("fills all three places at Level 4", () => {
+		expect(readPlaces(viewLevelUp(4, 4))).toEqual({
+			big: ["Dairy", "Cow pen", "Strawberries"],
+			small: [
+				"Bakery upgrade",
+				"Auto Collect",
+				"One more chicken",
+				"Bigger barn",
+				"2 more plots",
+				"2 more orders",
+				"New in orders",
+			],
+		});
 	});
 
-	it("names strawberries and the dairy, as Level 4 unlocks them (#861)", () => {
-		expect(names(4)).toEqual(expect.arrayContaining(["Strawberries", "Dairy", "Cow pen"]));
+	it("shows the add-on big at Level 5, which has no new place", () => {
+		expect(readPlaces(viewLevelUp(5, 5))).toEqual({
+			big: ["Loop"],
+			small: [
+				"Feed mill upgrade",
+				"Bakery upgrade",
+				"Dairy upgrade",
+				"Dairy upgrade",
+				"Bigger chicken trough",
+				"One more chicken",
+				"Bigger silo",
+				"2 more plots",
+				"2 more orders",
+				"New in orders",
+			],
+		});
 	});
 
-	it("names crops, as Level 1 unlocks wheat", () => {
-		expect(names(1)).toEqual(["Wheat", "3 more orders", "New in orders"]);
+	it("makes one level-up of several Levels, the newest Level's things big and the counts added up", () => {
+		const view = viewLevelUp(3, 4);
+		const { big, small } = readPlaces(view);
+
+		expect(view).toMatchObject({ level: 4, coins: 70 });
+		expect(big).toEqual(["Dairy", "Cow pen", "Strawberries"]);
+		expect(small.slice(0, 2)).toEqual(["Bakery", "Corn"]);
+		expect(small.slice(-3)).toEqual(["4 more plots", "3 more orders", "New in orders"]);
+		expect(view?.small.at(-1)?.line).toBe(
+			"Orders can now ask for bread, corn, cow feed, milk and cream.",
+		);
 	});
 
-	it("lists each Level from the first to the last, in order", () => {
-		expect(listRewards(2, 4).map((reward) => reward.level)).toEqual([2, 3, 4]);
-	});
+	it("gives every reward of a jump over every Level its own key", () => {
+		const view = viewLevelUp(2, currentContent.levels.length);
+		const keys = [...(view?.big ?? []), ...(view?.small ?? [])].map(({ key }) => key);
 
-	it("lists nothing past the top Level", () => {
-		expect(listRewards(6, 9)).toEqual([]);
-	});
-
-	it("marks upgrades with an arrow and counts with a number", () => {
-		const marks = listRewards(4, 4)[0]?.unlocks.map(({ mark }) => mark);
-
-		expect(marks).toEqual([null, null, null, "up", null, "+1", "up", "+2", "+2", null]);
+		expect(new Set(keys).size).toBe(keys.length);
 	});
 
 	it("shows what goes in and what comes out as pictures, for a producer", () => {
-		const makings = listRewards(4, 4)[0]?.unlocks.map(({ making }) => making);
+		const at4 = viewLevelUp(4, 4);
 
-		expect(makings?.slice(0, 4)).toEqual([
-			null, // strawberries wait for a later Level's cake
+		expect(at4?.big.map(({ making }) => making)).toEqual([
 			{ from: ["milk"], to: "cream" },
 			{ from: ["cowFeed"], to: "milk" },
-			{ from: ["wheat", "egg"], to: "cookies" },
+			null, // strawberries wait for a later Level's cake
 		]);
+	});
+
+	it("marks upgrades with an arrow and counts with a number", () => {
+		const marks = viewLevelUp(4, 4)?.small.map(({ mark }) => mark);
+
+		expect(marks).toEqual(["up", null, "+1", "up", "+2", "+2", null]);
+	});
+
+	it("is null when no Level was gained, or past the top one", () => {
+		expect(viewLevelUp(4, 3)).toBeNull();
+		expect(viewLevelUp(8, 9)).toBeNull();
 	});
 });

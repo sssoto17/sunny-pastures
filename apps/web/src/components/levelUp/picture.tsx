@@ -5,16 +5,17 @@ import type { Drawing, Reward } from "./rewards";
 
 export interface RewardPictureProps {
 	readonly reward: Reward;
+	readonly size: "big" | "small";
 }
 
 /** One unlock as a picture that says what it is (#1486). */
-export function RewardPicture({ reward }: RewardPictureProps) {
+export function RewardPicture({ reward, size }: RewardPictureProps) {
 	const { drawing, mark, name, line, making } = reward;
 	return (
 		<TipPicture
-			size="small"
+			size={size}
 			picture={draw(drawing)}
-			mark={mark}
+			mark={size === "small" ? mark : null}
 			name={name}
 			line={line}
 			making={
