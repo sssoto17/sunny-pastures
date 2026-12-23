@@ -5,9 +5,10 @@
 import fc from "fast-check";
 import { afterAll, chai, describe, expect, inject, it, vi } from "vitest";
 
-import { capacityOf, createSim, sliceContent, stateHash } from "../../index.js";
-import type { Action, Content, FarmState, Order, OwnedPen, Sim } from "../../index.js";
+import { capacityOf, createSim, currentContent, sliceContent, stateHash } from "../../index.js";
+import type { Action, Content, Crop, FarmState, Order, OwnedPen, Sim } from "../../index.js";
 import { assertSafeIntegers } from "../../state/index.js";
+import { buildTimedActions, listActionTypes } from "../../state/tests/contentFarms.js";
 import {
 	delay,
 	farmId,
@@ -15,7 +16,7 @@ import {
 	play,
 	reachMargin,
 	replay,
-	timedActions,
+	timedActions as sliceActions,
 } from "../../state/tests/farms.js";
 import type { Transition } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
@@ -373,6 +374,10 @@ const findOrder = (advanced: FarmState, slot: number): Order | null => {
 	return found?.status === "open" ? found.order : null;
 };
 
+/** A planted crop's time, quicker at Level 1 (#1439), apart from the rules' own `growMsOf`. */
+const growMsAt = (crop: Crop | undefined, isFirstLevel: boolean): number =>
+	((isFirstLevel ? crop?.firstLevelGrowSeconds : null) ?? crop?.growSeconds ?? NaN) * 1000;
+
 /** A time at or after the farm's, from the generated delays (never before: see 14.7). */
 const addDelay = (farm: FarmState, wait: number): number => farm.time + Math.abs(wait);
 
@@ -428,18 +433,26 @@ const contents = [
 	["a farm that reaches every Level", richContent, richRecipes, 1],
 ] as const;
 
-describe.each(contents)("the sim's properties, over %s", (_name, content) => {
+/** The current rules version's content, the one players get, with runs built from it (#1429). */
+const currentActions = buildTimedActions(currentContent);
+
+describe.each([
+	...contents.map(([name, content]) => [name, content, sliceActions] as const),
+	["the current rules version", currentContent, currentActions],
+] as const)("the sim's properties, over %s", (_name, content: Content, timedActions) => {
 	const sim = createSim(content);
+	const crops = fc.constantFrom(...Object.keys(content.crops));
 
 	it("MUST-01.2: a crop is ready exactly its grow time after planting, not a ms before", () => {
-		const growMs = wheat.growSeconds * 1000;
 		fc.assert(
-			fc.property(farmId, timedActions, delay, fc.nat(5), (id, played, wait, plot) => {
+			fc.property(farmId, timedActions, delay, fc.nat(5), crops, (id, played, wait, plot, crop) => {
 				const { final } = play(sim, id, played);
 				const at = addDelay(final, wait);
-				const result = sim.apply(final, { type: "plant", plot, crop: "wheat" }, at);
+				const result = sim.apply(final, { type: "plant", plot, crop }, at);
 				fc.pre(result.ok);
 
+				const isFirstLevel = result.state.xp < (content.levels[1]?.xp ?? NaN);
+				const growMs = growMsAt(content.crops[crop], isFirstLevel);
 				const harvest = { type: "harvest", plot } as const;
 				expect(sim.apply(result.state, harvest, at + growMs - 1)).toEqual({
 					ok: false,
@@ -598,7 +611,7 @@ describe.each(contents)("the sim's properties, over %s", (_name, content) => {
 /** Checks every accepted action of the generated runs over `sim`, as a property. */
 const checkTransitions = (sim: Sim, check: (transition: Transition) => void): void => {
 	fc.assert(
-		fc.property(farmId, timedActions, (id, played) => {
+		fc.property(farmId, sliceActions, (id, played) => {
 			for (const transition of play(sim, id, played).transitions) check(transition);
 		}),
 		params,
@@ -616,13 +629,51 @@ const countReached = (
 ): ReadonlyMap<string, number> => {
 	const sim = createSim(content);
 	const counts = new Map<string, number>();
-	for (const [id, played] of fc.sample(fc.tuple(farmId, timedActions), params)) {
+	for (const [id, played] of fc.sample(fc.tuple(farmId, sliceActions), params)) {
 		const { transitions, refusals } = play(sim, id, played);
 		const keys = [...transitions.flatMap(name), ...refusals.flatMap(nameRefusal)];
 		for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
 	}
 	return counts;
 };
+
+describe("the generated farms of the current rules version", () => {
+	it("have every action type accepted, and every crop, pen and facility worked, so its properties aren't vacuous (#1429)", () => {
+		const counts = new Map<string, number>();
+		const sim = createSim(currentContent);
+		for (const [id, played] of fc.sample(fc.tuple(farmId, currentActions), params)) {
+			for (const { action } of play(sim, id, played).transitions) {
+				const worked = listWorked(action);
+				for (const key of [action.type, ...worked]) counts.set(key, (counts.get(key) ?? 0) + 1);
+			}
+		}
+
+		for (const key of [
+			...listActionTypes(currentContent),
+			...Object.keys(currentContent.crops).map((crop) => `plant ${crop}`),
+			...currentContent.pens.flatMap((_pen, i) => [
+				`feed ${String(i)}`,
+				`collectProducts ${String(i)}`,
+			]),
+			...currentContent.facilities.flatMap((_facility, i) => [
+				`startJob ${String(i)}`,
+				`collect ${String(i)}`,
+			]),
+		]) {
+			expect(counts.get(key) ?? 0, key).toBeGreaterThanOrEqual(reachMargin(params.numRuns));
+		}
+	});
+});
+
+/** What an accepted action worked: the crop it planted, or the facility or pen it ran. */
+function listWorked(action: Action): string[] {
+	if (action.type === "plant") return [`plant ${action.crop}`];
+	if (action.type === "feed" || action.type === "collectProducts") {
+		return [`${action.type} ${String(action.pen)}`];
+	}
+
+	return "facility" in action ? [`${action.type} ${String(action.facility)}`] : [];
+}
 
 describe("the generated farms", () => {
 	it("start and collect jobs, fill the barn, cross Levels by collecting and buy add-ons, so the job properties aren't vacuous (#84, #88)", () => {
@@ -801,7 +852,7 @@ const countOrderCases = (content: Content): ReadonlyMap<string, number> => {
 	const count = (key: string): void => {
 		counts.set(key, (counts.get(key) ?? 0) + 1);
 	};
-	for (const [id, played] of fc.sample(fc.tuple(farmId, timedActions), params)) {
+	for (const [id, played] of fc.sample(fc.tuple(farmId, sliceActions), params)) {
 		const { transitions, refusals } = play(sim, id, played);
 		for (const reason of refusals) {
 			if (reason.startsWith("Delivering order")) count("deliver refused: a good short");
@@ -846,7 +897,7 @@ describe("the generated farms' gifts", () => {
 		for (const content of [sliceContent, richContent]) {
 			const giftSim = createSim(content);
 			fc.assert(
-				fc.property(farmId, timedActions, (id, played) => {
+				fc.property(farmId, sliceActions, (id, played) => {
 					const { transitions, refusals } = play(giftSim, id, played);
 					for (const { action } of transitions) count(action.type);
 					// The gifts' refusals, by the words that start them (gifts/).
@@ -902,7 +953,7 @@ describe.each([
 
 	it("MUST-05.1, 14.4: coins, goods, plots, queues and pens stay within their bounds, as safe integers", () => {
 		fc.assert(
-			fc.property(farmId, timedActions, (id, played) => {
+			fc.property(farmId, sliceActions, (id, played) => {
 				for (const farm of play(levelSim, id, played).farms) {
 					assertSafeIntegers(farm);
 					expect(farm.coins).toBeGreaterThanOrEqual(0);
@@ -964,7 +1015,7 @@ describe.each([
 
 	it("MUST-14.5: goods and coins change only by planting, harvesting, buying, jobs, add-ons, feeding, collecting eggs and orders", () => {
 		fc.assert(
-			fc.property(farmId, timedActions, (id, played) => {
+			fc.property(farmId, sliceActions, (id, played) => {
 				for (const transition of play(levelSim, id, played).transitions) {
 					const { action, at } = transition;
 					// The automated steps up to the action's time, then the action alone (checked
@@ -1181,7 +1232,7 @@ describe.each([
 	it("MUST-14.5: an egg is the portion its chicken ate, so feed and eggs total what the feed mill made, less the eggs baked and what orders took", () => {
 		const feedJob = recipes.get("chickenFeed")?.amount ?? NaN;
 		fc.assert(
-			fc.property(farmId, timedActions, delay, (id, played, wait) => {
+			fc.property(farmId, sliceActions, delay, (id, played, wait) => {
 				const { transitions, final } = play(levelSim, id, played);
 				// Apart from the actions, only the add-ons change the barn's feed and eggs: the Collector
 				// moves what the mill made in, and a Loop baking cookies takes eggs out (#88), before an
@@ -1238,7 +1289,7 @@ describe.each([
 
 	it("MUST-05.2, 05.3: XP and the Level never go down", () => {
 		fc.assert(
-			fc.property(farmId, timedActions, (id, played) => {
+			fc.property(farmId, sliceActions, (id, played) => {
 				const { farms } = play(levelSim, id, played);
 				farms.slice(1).forEach((farm, i) => {
 					const before = farms[i]?.xp ?? 0;
@@ -1252,7 +1303,7 @@ describe.each([
 
 	it("MUST-05.4: over a run, each Level reached pays its level-up coins exactly once", () => {
 		fc.assert(
-			fc.property(farmId, timedActions, (id, played) => {
+			fc.property(farmId, sliceActions, (id, played) => {
 				const { log, transitions, final } = play(levelSim, id, played);
 				const seeds = log.filter(({ action }) => action.type === "plant").length;
 				const earned = transitions.reduce(
@@ -1302,7 +1353,7 @@ describe.each([
 	});
 	it("MUST-04.1, 04.2, 04.5, 04.6: the board has the Level's slots, each a valid order or refilling in time", () => {
 		fc.assert(
-			fc.property(farmId, timedActions, (id, played) => {
+			fc.property(farmId, sliceActions, (id, played) => {
 				for (const farm of play(levelSim, id, played).farms) {
 					// MUST-04.1, 04.2: a slot per the Level's count, each open order asking for 1–3 different
 					// goods unlocked at the farm's Level in set amounts, and each empty one refilling
@@ -1324,7 +1375,7 @@ describe.each([
 
 	it("MUST-04.3: at most one open order asks for a good the farm can't produce", () => {
 		fc.assert(
-			fc.property(farmId, timedActions, delay, (id, played, wait) => {
+			fc.property(farmId, sliceActions, delay, (id, played, wait) => {
 				const { farms, final } = play(levelSim, id, played);
 				for (const farm of [...farms, levelSim.advance(final, addDelay(final, wait))]) {
 					const stretched = farm.board.filter(
@@ -1343,7 +1394,7 @@ describe.each([
 		fc.assert(
 			fc.property(
 				farmId,
-				timedActions,
+				sliceActions,
 				delay,
 				fc.nat({ max: 2 ** 32 - 1 }),
 				(id, played, wait, yields) => {
@@ -1363,7 +1414,7 @@ describe.each([
 
 	it("MUST-04.6, ADR-0006 section 7: an empty slot keeps its stored refill time, and refills at it", () => {
 		fc.assert(
-			fc.property(farmId, timedActions, delay, (id, played, wait) => {
+			fc.property(farmId, sliceActions, delay, (id, played, wait) => {
 				const { transitions, final } = play(levelSim, id, played);
 				const later = addDelay(final, wait);
 				const steps = [
