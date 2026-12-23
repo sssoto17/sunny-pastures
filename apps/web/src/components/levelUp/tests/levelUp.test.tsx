@@ -136,6 +136,7 @@ describe("LevelUp", () => {
 		// The modal hides what React Aria adds outside it, which the picture still describes itself by.
 		const tip = screen.getByRole("tooltip", { hidden: true });
 		expect(tip.textContent).toBe("Feed millTurns wheat into feed for your chickens.");
+		expect(tip.querySelectorAll("img")).toHaveLength(2); // wheat → chicken feed
 		expect(screen.getByRole("dialog")).toBeTruthy();
 	});
 

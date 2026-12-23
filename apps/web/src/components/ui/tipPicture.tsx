@@ -1,4 +1,4 @@
-import { ArrowUp } from "lucide-react";
+import { ArrowRight, ArrowUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
 	Tooltip as AriaTooltip,
@@ -20,21 +20,30 @@ export interface TipPictureProps {
 	readonly name: string;
 	/** One sentence: what the thing makes or helps with. */
 	readonly line: string;
+	/** What goes in and what comes out, as pictures, centred under the line. */
+	readonly making?: { readonly from: readonly ReactNode[]; readonly to: ReactNode } | null;
 }
 
 /** Shorter than the Tooltip's 400 ms: here the tooltip is what the picture is for (#1293). */
 const hoverDelayMs = 200;
 
 /**
- * A picture that says what it is (#1486, decided in #1293): its tooltip has the name and one line.
- * Hover, keyboard focus and a tap each open it, and a press does nothing
+ * A picture that says what it is (#1486, decided in #1293): its tooltip has the name, one line and
+ * what goes in and comes out. Hover, keyboard focus and a tap each open it, and a press does nothing
  * else; a second tap, a tap elsewhere and Escape close it. Its accessible name is the name and the
  * line, so a screen reader needs no tooltip. Pattern: a presentational atom over React Aria's
  * TooltipTrigger, with the tap as a second reason to be open, as a `Chain` stop's is. Rejected:
- * `Tooltip`, whose few words carry no heading or arrow, and a Popover, which would take
+ * `Tooltip`, whose few words carry no heading, pictures or arrow, and a Popover, which would take
  * focus from the row of pictures at each one.
  */
-export function TipPicture({ size, picture, mark = null, name, line }: TipPictureProps) {
+export function TipPicture({
+	size,
+	picture,
+	mark = null,
+	name,
+	line,
+	making = null,
+}: TipPictureProps) {
 	const { isOpen, ...open } = useTip();
 	const styles = tipPicture({ size });
 	return (
@@ -77,6 +86,18 @@ export function TipPicture({ size, picture, mark = null, name, line }: TipPictur
 				</OverlayArrow>
 				<strong className={styles.title()}>{name}</strong>
 				{line}
+				{making !== null && (
+					<span aria-hidden className={styles.making()}>
+						{making.from.map((part, index) => (
+							// The parts never reorder, so their place is their key.
+							<span key={index} className={styles.part()}>
+								{part}
+							</span>
+						))}
+						<ArrowRight size={16} className="text-muted" />
+						<span className={styles.part()}>{making.to}</span>
+					</span>
+				)}
 			</AriaTooltip>
 		</TooltipTrigger>
 	);
@@ -114,6 +135,8 @@ const tipPicture = tv({
 			"transition-opacity duration-(--duration-fast) ease-out data-entering:opacity-0 data-exiting:opacity-0",
 		].join(" "),
 		title: "block text-base leading-snug font-bold",
+		making: "mt-3 mb-0.5 flex items-center justify-center gap-1.5",
+		part: "grid size-7.5 grid-rows-1 place-items-center *:size-full *:object-contain",
 	},
 	variants: {
 		size: {

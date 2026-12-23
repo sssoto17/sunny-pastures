@@ -9,8 +9,22 @@ export interface RewardPictureProps {
 
 /** One unlock as a picture that says what it is (#1486). */
 export function RewardPicture({ reward }: RewardPictureProps) {
-	const { drawing, mark, name, line } = reward;
-	return <TipPicture size="small" picture={draw(drawing)} mark={mark} name={name} line={line} />;
+	const { drawing, mark, name, line, making } = reward;
+	return (
+		<TipPicture
+			size="small"
+			picture={draw(drawing)}
+			mark={mark}
+			name={name}
+			line={line}
+			making={
+				making && {
+					from: making.from.map((id) => <Sprite key={id} id={id} alt="" />),
+					to: <Sprite id={making.to} alt="" />,
+				}
+			}
+		/>
+	);
 }
 
 /** A trough has art but no placeholder, so without the art its pen's feed stands in, as in the pen's panel. */
