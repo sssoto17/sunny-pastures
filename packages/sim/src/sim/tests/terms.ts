@@ -23,6 +23,8 @@ export interface RecipeTerms {
 	readonly output: GoodCount;
 	/** A job's time at tiers 1, 2 and 3, in whole seconds rounded down (#85). */
 	readonly ms: readonly number[];
+	/** The time of its facility's first job ever, at any tier; null when it takes `ms` (#1439). */
+	readonly firstMs: number | null;
 	readonly xp: number;
 }
 
@@ -163,9 +165,14 @@ function listRecipes(
 	facility: number,
 ): [string, RecipeTerms][] {
 	const perMille = [1000, ...tiers.map(({ timePerMille }) => timePerMille)];
-	return Object.entries(recipes).map(([id, { seconds, ...recipe }]) => [
+	return Object.entries(recipes).map(([id, { seconds, firstJobSeconds, ...recipe }]) => [
 		id,
-		{ ...recipe, facility, ms: perMille.map((part) => Math.floor((seconds * part) / 1000) * 1000) },
+		{
+			...recipe,
+			facility,
+			ms: perMille.map((part) => Math.floor((seconds * part) / 1000) * 1000),
+			firstMs: firstJobSeconds === undefined ? null : firstJobSeconds * 1000,
+		},
 	]);
 }
 
