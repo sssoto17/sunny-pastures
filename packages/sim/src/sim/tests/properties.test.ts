@@ -23,6 +23,7 @@ import { requireProvided } from "../../state/tests/provided.js";
 import { listDrawFaults } from "./orderTerms.js";
 import { ownedFacility } from "./ownedFacility.js";
 import { richContent, richFeedSeconds, richJobXp } from "./richContent.js";
+import { readTerms } from "./terms.js";
 
 const params = requireProvided("fastCheck", inject("fastCheck"));
 // #200: the timeout scales with the run count; Vitest resets it after this file.
@@ -46,12 +47,11 @@ afterAll(() => {
 
 const { wheat } = sliceContent.crops;
 
-// The slice's approved Level table and plot prices (admin, 11 Nov, #83), written out rather than
-// read from content, so the expected values don't recompute what the rules do.
-const levelXp = [0, 10, 30, 60, 100];
-/** The level-up coins paid in all by the time a farm reaches each Level. */
-const paidBy = [0, 20, 50, 90, 140];
-const mostPlots = [6, 8, 10, 12, 14];
+/** The slice's numbers, for the reach tests over the slice's variants (terms.test.ts). */
+const sliceTerms = readTerms(sliceContent);
+const { levelAt, paidAt } = sliceTerms;
+
+// The slice's plot prices (admin, 11 Nov, #83), written out rather than read from content.
 const plotPrices = [20, 30, 45, 67, 100, 150, 225, 337];
 /** The feed mill's and the bakery's prices, and the Levels that unlock them (#84). */
 const facilityPrices = [30, 50];
@@ -75,7 +75,6 @@ const tierLevels = [
 const penLevel = 2;
 const penPrice = 30;
 const chickens = 3;
-const layMs = 180_000;
 // Rules version 2's chicken pen upgrades (#862), which the test content that reaches every Level
 // has: each step's price and unlock Level, and the trough's capacity after each trough step.
 const troughSteps = [
@@ -100,8 +99,7 @@ const sumCounts = (goods: Readonly<Record<string, number>>): number =>
 /** The trough steps a pen has bought: those its stored capacity has reached. */
 const countTroughSteps = (pen: OwnedPen | null): number =>
 	troughSteps.filter(({ capacity }) => capacity <= (pen?.troughCapacity ?? 1)).length;
-// The slice's order board (#87's "Decided by the lane"): the slots and refill delays at each Level.
-const boardSlots = [3, 4, 5, 6, 7];
+// The slice's order board (#87's "Decided by the lane"): the refill delays at each Level.
 const deliveredMs = [120_000, 120_000, 90_000, 90_000, 60_000];
 const discardedMs = [300_000, 300_000, 240_000, 240_000, 180_000];
 /**
@@ -151,12 +149,6 @@ interface TestRecipe {
 	readonly ms: readonly number[];
 	readonly xp: number;
 }
-
-/** The Level a farm with `xp` is at (MUST-05.3). */
-const levelAt = (xp: number): number => levelXp.filter((threshold) => threshold <= xp).length;
-
-/** The level-up coins paid in all by the time a farm has `xp` (MUST-05.4). */
-const paidAt = (xp: number): number => paidBy[levelAt(xp) - 1] ?? NaN;
 
 const richRecipes = new Map(
 	[...sliceRecipes].map(([id, recipe]) => {
@@ -355,18 +347,6 @@ const cookieContent: Content = {
 const cookieRecipes = new Map(
 	[...sliceRecipes].map(([id, recipe]) => [id, setCookieXp<TestRecipe>(id, recipe)]),
 );
-
-/**
- * Whether the farm can make `good` now (`GLOSSARY.md`, "Producible"): wheat from Level 1, chicken
- * feed with the feed mill, bread with the bakery, eggs with the chicken pen.
- */
-const isProducible = (farm: FarmState, good: string): boolean =>
-	({
-		wheat: true,
-		chickenFeed: farm.facilities[0] !== null,
-		bread: farm.facilities[1] !== null,
-		egg: farm.pens[0] !== null,
-	})[good] ?? false;
 
 /** The open order in `slot` of a farm already advanced to an action's time: the one it acted on. */
 const findOrder = (advanced: FarmState, slot: number): Order | null => {
@@ -880,7 +860,8 @@ const countOrderCases = (content: Content): ReadonlyMap<string, number> => {
 			}
 			const stretched = after.board.filter(
 				(slot) =>
-					slot.status === "open" && slot.order.goods.some(({ good }) => !isProducible(after, good)),
+					slot.status === "open" &&
+					slot.order.goods.some(({ good }) => !sliceTerms.isProducible(after, good)),
 			);
 			if (stretched.length > 0) count("an open order asks for a good the farm can't produce");
 		}
@@ -949,6 +930,7 @@ describe.each([
 	["a farm that bakes cookies", cookieContent, cookieRecipes, 1],
 ] as const)("the Level, plot and pen properties, over %s", (_name, content, recipes, eggXp) => {
 	const levelSim = createSim(content);
+	const terms = readTerms(content);
 	const crop = content.crops.wheat;
 
 	it("MUST-05.1, 14.4: coins, goods, plots, queues and pens stay within their bounds, as safe integers", () => {
@@ -957,7 +939,9 @@ describe.each([
 				for (const farm of play(levelSim, id, played).farms) {
 					assertSafeIntegers(farm);
 					expect(farm.coins).toBeGreaterThanOrEqual(0);
-					expect(farm.plots.length).toBeLessThanOrEqual(mostPlots[levelAt(farm.xp) - 1] ?? 0);
+					expect(farm.plots.length).toBeLessThanOrEqual(
+						terms.mostPlots[terms.levelAt(farm.xp) - 1] ?? 0,
+					);
 					// The stored capacity once a step is bought (#866), never more than the last step's.
 					for (const [goods, capacity] of [
 						[farm.silo, capacityOf(farm, "silo", content.silo)],
@@ -967,13 +951,14 @@ describe.each([
 						expect(counts.every((count) => count > 0)).toBe(true);
 						expect(sumCounts(goods)).toBeLessThanOrEqual(capacity);
 					}
-					for (const owned of farm.facilities) {
+					for (const [i, owned] of farm.facilities.entries()) {
+						const tiers = terms.tiers[i] ?? [];
 						const jobs = owned?.jobs ?? [];
 						// The slots follow the tier, from 1 up to 3 (MUST-03.5, 06.2).
 						const tier = owned?.tier ?? 1;
 						expect(tier).toBeGreaterThanOrEqual(1);
-						expect(tier).toBeLessThanOrEqual(tierSlots.length);
-						expect(jobs.length).toBeLessThanOrEqual(tierSlots[tier - 1] ?? NaN);
+						expect(tier).toBeLessThanOrEqual(tiers.length);
+						expect(jobs.length).toBeLessThanOrEqual(tiers[tier - 1]?.slots ?? NaN);
 						// Done jobs come first, and each running job finishes after the farm's time and
 						// no sooner than the one before it (MUST-03.3).
 						const ends = jobs.flatMap((job) => (job.status === "running" ? [job.readyAt] : []));
@@ -984,28 +969,30 @@ describe.each([
 							true,
 						);
 					}
-					expect(farm.pens).toHaveLength(1);
-					const [pen] = farm.pens;
-					if (levelAt(farm.xp) < penLevel) expect(pen).toBeNull();
-					if (pen === null || pen === undefined) continue;
+					expect(farm.pens).toHaveLength(terms.pens.length);
+					for (const [i, rule] of terms.pens.entries()) {
+						const pen = farm.pens[i];
+						if (terms.levelAt(farm.xp) < rule.level) expect(pen).toBeNull();
+						if (pen === null || pen === undefined) continue;
 
-					// The trough's capacity is stored only once upgraded, and only at a step's (#862).
-					const capacity = pen.troughCapacity ?? 1;
-					if (pen.troughCapacity !== undefined) {
-						expect(troughSteps.map((step) => step.capacity)).toContain(capacity);
-					}
-					expect(pen.trough).toBeGreaterThanOrEqual(0);
-					expect(pen.trough).toBeLessThanOrEqual(capacity);
-					expect(pen.products).toBeGreaterThanOrEqual(0);
-					expect(pen.animals.length).toBeGreaterThanOrEqual(chickens);
-					expect(pen.animals.length).toBeLessThanOrEqual(chickens + animalSteps.length);
-					for (const animal of pen.animals) {
-						// MUST-02.3: no chicken waits while the trough holds feed, and none is overdue.
-						if (pen.trough > 0) expect(animal.status).toBe("producing");
-						if (animal.status === "idle") continue;
+						// The trough's capacity is stored only once upgraded, and only at a step's (#862).
+						const capacity = pen.troughCapacity ?? rule.troughCapacity;
+						if (pen.troughCapacity !== undefined) {
+							expect(rule.troughSteps.map((step) => step.capacity)).toContain(capacity);
+						}
+						expect(pen.trough).toBeGreaterThanOrEqual(0);
+						expect(pen.trough).toBeLessThanOrEqual(capacity);
+						expect(pen.products).toBeGreaterThanOrEqual(0);
+						expect(pen.animals.length).toBeGreaterThanOrEqual(rule.animals);
+						expect(pen.animals.length).toBeLessThanOrEqual(rule.animals + rule.animalSteps.length);
+						for (const animal of pen.animals) {
+							// MUST-02.3: no animal waits while the trough holds feed, and none is overdue.
+							if (pen.trough > 0) expect(animal.status).toBe("producing");
+							if (animal.status === "idle") continue;
 
-						expect(animal.readyAt).toBeGreaterThan(farm.time);
-						expect(animal.readyAt).toBeLessThanOrEqual(farm.time + layMs);
+							expect(animal.readyAt).toBeGreaterThan(farm.time);
+							expect(animal.readyAt).toBeLessThanOrEqual(farm.time + rule.layMs);
+						}
 					}
 				}
 			}),
@@ -1358,10 +1345,12 @@ describe.each([
 					// MUST-04.1, 04.2: a slot per the Level's count, each open order asking for 1–3 different
 					// goods unlocked at the farm's Level in set amounts, and each empty one refilling
 					// within the longest delay, never overdue (MUST-04.5, 04.6).
-					expect(farm.board).toHaveLength(boardSlots[levelAt(farm.xp) - 1] ?? NaN);
-					const latest = farm.time + (discardedMs[0] ?? NaN);
+					expect(farm.board).toHaveLength(terms.boardSlots[terms.levelAt(farm.xp) - 1] ?? NaN);
+					const latest = farm.time + (terms.discardedMs[0] ?? NaN);
 					const faults = farm.board.flatMap((slot) => {
-						if (slot.status === "open") return listDrawFaults(slot.order, levelAt(farm.xp));
+						if (slot.status === "open") {
+							return listDrawFaults(slot.order, terms.levelAt(farm.xp), terms.orders);
+						}
 
 						const isInTime = slot.refillAt > farm.time && slot.refillAt <= latest;
 						return isInTime ? [] : [`refills at ${String(slot.refillAt)} ms`];
@@ -1381,7 +1370,7 @@ describe.each([
 					const stretched = farm.board.filter(
 						(slot) =>
 							slot.status === "open" &&
-							slot.order.goods.some(({ good }) => !isProducible(farm, good)),
+							slot.order.goods.some(({ good }) => !terms.isProducible(farm, good)),
 					);
 					expect(stretched.length).toBeLessThanOrEqual(1);
 				}
