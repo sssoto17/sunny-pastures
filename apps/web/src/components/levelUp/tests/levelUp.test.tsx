@@ -75,7 +75,7 @@ describe("LevelUp", () => {
 		await act(() => fake.sends[0]?.answer(accept(farm, harvest, start)));
 
 		const dialog = screen.getByRole("dialog", { name: "You reached Level 2" });
-		expect(within(dialog).getByText("Feed mill, unlocked to buy")).toBeTruthy();
+		expect(within(dialog).getByText("Feed mill.")).toBeTruthy();
 		expect(within(dialog).getByText("20 level-up coins")).toBeTruthy();
 		expect(localStorage.getItem(shownKey)).toBe("1");
 	});
@@ -120,17 +120,17 @@ describe("LevelUp", () => {
 		const dialog = screen.getByRole("dialog", { name: "You reached Level 3" });
 		const level2 = within(dialog).getByRole("region", { name: "Level 2" });
 		const level3 = within(dialog).getByRole("region", { name: "Level 3" });
-		expect(within(level2).getByText("Feed mill, unlocked to buy")).toBeTruthy();
+		expect(within(level2).getByText("Feed mill.")).toBeTruthy();
 		expect(within(level2).getByText("20 level-up coins")).toBeTruthy();
-		expect(within(level3).getByText("Bakery, unlocked to buy")).toBeTruthy();
+		expect(within(level3).getByText("Bakery.")).toBeTruthy();
 		expect(within(level3).getByText("30 level-up coins")).toBeTruthy();
 	});
 
 	it.each([
-		{ level: 2, names: ["Feed mill", "Chicken pen", "Barn upgrade 1"] },
-		{ level: 3, names: ["Corn", "Bakery", "Feed mill tier 2", "larger trough", "Silo upgrade 1"] },
-		{ level: 4, names: ["Dairy", "Cow pen", "Auto Collect", "add a chicken", "Barn upgrade 2"] },
-		{ level: 5, names: ["Dairy tier 3", "Loop", "larger trough", "add a", "Silo upgrade 2"] },
+		{ level: 2, names: ["Feed mill", "Chicken pen", "Bigger barn"] },
+		{ level: 3, names: ["Corn", "Bakery", "Feed mill upgrade", "Bigger chicken trough"] },
+		{ level: 4, names: ["Dairy", "Cow pen", "Auto Collect", "One more chicken", "Bigger barn"] },
+		{ level: 5, names: ["Dairy upgrade", "Loop", "One more chicken", "Bigger silo"] },
 	])(
 		"names each unlock of Level $level, storage and pen upgrades included (#1425)",
 		async ({ level, names }) => {
