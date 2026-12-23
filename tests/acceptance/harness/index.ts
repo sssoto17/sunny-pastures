@@ -46,7 +46,7 @@ export interface AuthRequest {
 	readonly body: object;
 }
 
-/** Auth's response. The body can hold a token: never print it. */
+/** Auth's response; an empty body, as a sign-out's, reads as "". It can hold a token: never print it. */
 export interface AuthResponse {
 	readonly status: number;
 	readonly body: unknown;
@@ -115,7 +115,7 @@ export async function callAuth(path: string, request: AuthRequest): Promise<Auth
 		headers,
 		body: JSON.stringify(request.body),
 	});
-	return { status: response.status, body: (await response.json()) as unknown };
+	return { status: response.status, body: parseBody(await response.text()) };
 }
 
 /**
@@ -212,8 +212,8 @@ function parseBody(text: string): unknown {
 	}
 }
 
-// The player an Auth answer signs in. A failure names the status and Auth's error code only.
-function readSession({ status, body }: AuthResponse, what: string): Player {
+/** The player an Auth answer signs in. A failure names `what`, the status and Auth's code only. */
+export function readSession({ status, body }: AuthResponse, what: string): Player {
 	if (status !== 200 || !isSession(body)) {
 		throw new Error(
 			`${what} failed (status ${String(status)}, code ${readErrorCode(body)}). Is the stack running with anonymous sign-ins on?`,
