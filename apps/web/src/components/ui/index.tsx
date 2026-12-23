@@ -51,6 +51,7 @@ export { TextLink } from "./textLink";
 export { ThoughtBubble } from "./thoughtBubble";
 export { TileButton } from "./tileButton";
 export { showToast, ToastRegion } from "./toast";
+export { TipPicture } from "./tipPicture";
 export { ToolCursor } from "./toolCursor";
 export { Tooltip } from "./tooltip";
 export { Tray } from "./tray";

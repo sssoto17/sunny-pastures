@@ -13,7 +13,7 @@ import {
 } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
-import { findArtUrl } from "@/client/sprites";
+import { findTroughArt } from "@/client/sprites";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
 import { Button, Chain, Coin, Dialog, GoodPicture, Reason, Tooltip } from "@/components/ui";
@@ -156,7 +156,7 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 	const rule = currentContent.pens[index];
 	if (farm === null || rule === undefined) return null;
 
-	const trough = findArtUrl("props/feed_trough_1.webp");
+	const trough = findTroughArt();
 	const tried = upgrades.map(({ type, upgrade }) => {
 		const action: Action = { type, pen: index };
 		const next = findNextUpgrade(rule, pen, upgrade);

@@ -812,6 +812,17 @@ It hangs under its piece by default. `side="over"` stands it above, its arrow po
 `side="tile"` is for the Orders tile: over it, and left of it on a phone, where the tiles are at the
 right edge.
 
+### TipPicture
+
+A picture that says what it is in a tooltip (#1486): what a Level unlocks. **Big**, it is a 100 px
+round linen bubble with the Float shadow (132 px on a wide stage), its name in bold on a small linen
+pill over the bubble's lower edge. **Small**, it is a 48 px oatmeal tile, with a mark on its top
+right corner: ↑ for an upgrade, "+2" for a count, nothing for something new. The tooltip is a linen
+card with the Tooltip's soft shadow and an arrow, at most 232 px wide: the name and one sentence on
+what the thing makes or helps with. Hover opens it after 200 ms, and keyboard focus and a tap at
+once; a second tap, a tap elsewhere and Escape close it. A press does nothing else (admin, 23 Dec
+2026). Its accessible name is the name and the sentence.
+
 ### The map (#612)
 
 - **Tablecloth:** the loading and error states sit on a sage gingham (`bg-tablecloth`): two bands of

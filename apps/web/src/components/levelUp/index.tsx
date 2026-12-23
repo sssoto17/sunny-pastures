@@ -6,6 +6,7 @@ import { selectConfirmedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
 import { Button, Coin, Dialog } from "@/components/ui";
 
+import { RewardPicture } from "./picture";
 import { listRewards, type LevelReward } from "./rewards";
 import { readShownLevel, writeShownLevel } from "./shown";
 
@@ -21,8 +22,8 @@ export interface LevelUpProps {
 
 /**
  * The level-up dialog (#607; ADR-0010: "levelling up is the one dialog that opens by itself"): when
- * the confirmed Level rises above the one last shown, after an action or on load, it names each
- * Level reached with what it unlocks and its level-up coins (MUST-05.3, 05.4). It reads the
+ * the confirmed Level rises above the one last shown, after an action or on load, it shows each
+ * Level reached with its level-up coins and what it unlocks as pictures (MUST-05.3, 05.4; #1486). It reads the
  * confirmed farm, not the prediction, so a refused action never opens it; a Level the farm reaches
  * by itself (Auto Collect's goods) shows with the next answer or load. The stored Level is the
  * browser's, not the farm's: the client knows no farm id, and a player plays one farm in one
@@ -76,10 +77,10 @@ function RewardDetails({ reward }: RewardDetailsProps) {
 				{reward.coins.toLocaleString("en")} level-up coins
 			</p>
 			{reward.unlocks.length > 0 && (
-				<ul className="grid list-disc gap-1 pl-5 marker:text-success">
-					{reward.unlocks.map(({ name, line }) => (
-						<li key={line}>
-							<strong>{name}.</strong> {line}
+				<ul className="flex flex-wrap gap-2">
+					{reward.unlocks.map((unlock) => (
+						<li key={unlock.key}>
+							<RewardPicture reward={unlock} />
 						</li>
 					))}
 				</ul>
