@@ -817,10 +817,17 @@ right edge.
 The one big moment, the level-up (#1486, decided in #1293): a modal with no card, whose pieces stand
 on the scrim over the farm, one column in the middle of the screen with 14 px between them. From the
 top: a linen ribbon with a 60 px `success` disc holding the Level in Display, the title in Headline
-and a small line under it; one to three big pieces, the middle one of three 14 px higher; and a
-linen cloth, at most 440 px wide, with "Also new", the small pieces and Continue, the screen's one
-barn red. Continue and Escape close it, and a tap beside the pieces doesn't. It scrolls only on a
-screen too short for it.
+and a small line under it; one to three big pieces, the middle one of three 14 px higher; the farm's
+veggie crate, 104 px; and a linen cloth, at most 440 px wide, with "Also new", the small pieces and
+Continue, the screen's one barn red. Continue and Escape close it, and a tap beside the pieces
+doesn't. It scrolls only on a screen too short for it.
+
+It starts with the crate alone. The crate pops up shut at about twice its size, wiggles and
+squashes, and after 900 ms opens by itself; a tap anywhere opens it at once. It shrinks to its place
+while the big pieces spring out of it one after another, 130 ms apart, each in an arc to its own
+spot, and 30 leaves in the scene colours fly up and fall. The ribbon rises in with them and the
+cloth last, all in place about 1.1 s after the crate opens. Each flight starts at the crate, so its
+length follows the layout.
 
 ### TipPicture
 
@@ -947,11 +954,11 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
 BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the map's glides
-(admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain and the
-count-up play under `prefers-reduced-motion: reduce` too, with what they show also in words. The
-interface's own loops (`animate-cue`, `animate-ambient`) and the movement and scaling of its
-primitives still rest under `reduce`, turned off with `motion-safe:` in that primitive (#611), not
-by a global 0.01 ms rule.
+(admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain, the
+count-up and the level-up's crate (#1486) play under `prefers-reduced-motion: reduce` too, with what
+they show also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the
+movement and scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in
+that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 
