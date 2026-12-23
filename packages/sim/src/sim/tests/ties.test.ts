@@ -4,8 +4,9 @@
 import fc from "fast-check";
 import { describe, expect, inject, it, vi } from "vitest";
 
-import { createSim, sliceContent, stateHash } from "../../index.js";
+import { createSim, currentContent, isOn, sliceContent, stateHash } from "../../index.js";
 import type { Content, FarmState, Sim } from "../../index.js";
+import { buildTyingActions } from "../../state/tests/contentFarms.js";
 import { delay, farmId, play, reachMargin, timedActions } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { richContent } from "./richContent.js";
@@ -53,7 +54,7 @@ const [feedMade = { wheat: NaN, goods: NaN }, breadMade = { wheat: NaN, goods: N
 	return { wheat, goods: recipe?.output.amount ?? NaN };
 });
 
-/** A ms at which jobs in both facilities finish, from the farm it was found on. */
+/** A ms at which jobs in two facilities finish, from the farm it was found on. */
 interface Tie {
 	readonly at: number;
 	readonly from: FarmState;
@@ -71,7 +72,7 @@ const makeWorld = (content: Content): World => ({
 });
 
 /**
- * The ms at or before `to` at which jobs in both facilities finish, walking `farm`'s job finishes
+ * The ms at or before `to` at which jobs in two facilities finish, walking `farm`'s job finishes
  * in time order with advance, which MUST-14.1 makes the same as one advance.
  */
 function findTies({ sim }: World, farm: FarmState, to: number): Tie[] {
@@ -83,7 +84,9 @@ function findTies({ sim }: World, farm: FarmState, to: number): Tie[] {
 		const next = Math.min(...ends.flat());
 		if (!(next <= to)) return ties;
 
-		if (ends.every((times) => times.includes(next))) ties.push({ at: next, from: farm });
+		if (ends.filter((times) => times.includes(next)).length > 1) {
+			ties.push({ at: next, from: farm });
+		}
 		current = sim.advance(current, next);
 	}
 }
@@ -155,6 +158,20 @@ function reverseKeys(farm: FarmState): FarmState {
 	) as FarmState;
 }
 
+/**
+ * The hash of the farm `wait` after a tie: advanced in one step, split at the tie, split a ms before
+ * it, and in one step from the same farm with its keys in another order (MUST-14.8).
+ */
+function hashSplits(sim: Sim, { at, from }: Tie, wait: number) {
+	const to = at + Math.abs(wait);
+	return {
+		whole: stateHash(sim.advance(from, to)),
+		atTie: stateHash(sim.advance(sim.advance(from, at), to)),
+		msBefore: stateHash(sim.advance(sim.advance(from, at - 1), to)),
+		reversed: stateHash(sim.advance(reverseKeys(from), to)),
+	};
+}
+
 describe.each(contents)(
 	"MUST-14.8: automated steps at the same ms, competing for storage, with %s",
 	(_name, content) => {
@@ -172,13 +189,12 @@ describe.each(contents)(
 		};
 
 		it("give the same hash when advance is split at the tie, or a ms before it, or the farm's keys are in another order", () => {
-			forEachTie(({ at, from }, wait) => {
-				const to = at + Math.abs(wait);
-				const whole = stateHash(sim.advance(from, to));
+			forEachTie((tie, wait) => {
+				const { whole, atTie, msBefore, reversed } = hashSplits(sim, tie, wait);
 
-				expect(stateHash(sim.advance(sim.advance(from, at), to))).toBe(whole);
-				expect(stateHash(sim.advance(sim.advance(from, at - 1), to))).toBe(whole);
-				expect(stateHash(sim.advance(reverseKeys(from), to))).toBe(whole);
+				expect(atTie).toBe(whole);
+				expect(msBefore).toBe(whole);
+				expect(reversed).toBe(whole);
 			});
 		});
 
@@ -221,3 +237,44 @@ describe("the generated ties", () => {
 		}
 	});
 });
+
+describe("MUST-14.8: automated steps at the same ms, over the current rules version's content (#1429)", () => {
+	const world = makeWorld(currentContent);
+	const runs = fc.tuple(farmId, buildTyingActions(currentContent), delay);
+
+	it("give the same hash however advance is split at the tie, or the farm's keys are ordered", () => {
+		fc.assert(
+			fc.property(runs, ([id, played, wait]) => {
+				for (const tie of findRunTies(world, id, played, wait)) {
+					const { whole, ...others } = hashSplits(world.sim, tie, wait);
+					expect(others).toEqual({ atTie: whole, msBefore: whole, reversed: whole });
+				}
+			}),
+			params,
+		);
+	});
+
+	it("are reached, with Collectors competing for the last barn space, so it isn't vacuous", () => {
+		const competing = fc
+			.sample(runs, params)
+			.filter(([id, played, wait]) =>
+				findRunTies(world, id, played, wait).some((tie) => isForLastSpace(world.sim, tie)),
+			);
+
+		expect(competing.length).toBeGreaterThanOrEqual(reachMargin(params.numRuns));
+	});
+});
+
+/** Whether Collectors compete at the tie: one moves its facility's goods, and another's stay behind. */
+function isForLastSpace(sim: Sim, { at, from }: Tie): boolean {
+	const before = sim.advance(from, at - 1);
+	const after = sim.advance(from, at);
+	const isLeft = before.facilities.flatMap((owned, i) =>
+		owned !== null &&
+		isOn(owned, "collector") &&
+		owned.jobs.some((job) => job.status === "running" && job.readyAt === at)
+			? [after.facilities[i]?.jobs[0]?.status === "done"]
+			: [],
+	);
+	return isLeft.includes(true) && isLeft.includes(false);
+}
