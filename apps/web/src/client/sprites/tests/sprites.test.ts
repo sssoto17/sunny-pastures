@@ -113,7 +113,7 @@ describe("the sprite manifest", () => {
 
 	it("names each file, in a folder or not, without an extension, which the source decides (#943)", () => {
 		for (const { name } of Object.values(spriteManifest)) {
-			expect(name).toMatch(/^(?:[a-z]+\/)*[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+			expect(name).toMatch(/^(?:[a-z]+\/)*[a-z0-9]+(?:[-_][a-z0-9]+)*$/u);
 		}
 	});
 
@@ -171,17 +171,16 @@ describe("the sprite manifest", () => {
 		);
 	});
 
-	it("draws a sprite's real art at 1/2 of its natural size when its entry sets no scale, since the v3 WebP exports are 1/3 of the pack exports' pixel size (#950, #1067, #1274)", () => {
+	it("draws a sprite's real art at 1/2 of its natural size since the v3 WebP exports are 1/3 of the pack exports' pixel size (#950, #1067, #1274)", () => {
 		expect(readSpriteScale("bakery")).toBe(1 / 2);
-		for (const [id, entry] of Object.entries(spriteManifest)) {
-			if ("scale" in entry) continue;
-
+		for (const id of Object.keys(spriteManifest)) {
 			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 2);
 		}
 	});
 
-	it("draws the dairy at 615 / 404, 3 × its pack-size factor, so its widest part still sits inside its footprint-2 diamond (#951, #1040, #1274)", () => {
-		expect(readSpriteScale("dairy")).toBe(615 / 404);
+	it("pictures the dairy as its storehouse, the prop the map builds it from (#1497)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/v3");
+		expect(spriteUrl("dairy")).toBe("https://art.example.test/v3/props/hay_storehouse_2.webp");
 	});
 });
 

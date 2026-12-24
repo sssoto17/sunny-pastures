@@ -19,7 +19,7 @@ const farm = sim.newFarm("farm-map");
 
 /** The map's world: the lots and the decorations, as the map makes it (#1179). */
 const world = findWorld(lots, decorations.map(findDecorationReach));
-/** The farm with its dairy bought, so the dairy's lot draws its sprite (#951). */
+/** The farm with its dairy bought, so the dairy's lot draws its placeholder. */
 const farmWithDairy = {
 	...farm,
 	facilities: [
@@ -230,26 +230,39 @@ describe("FarmMap lots", () => {
 		expect(readArtScale(plot)).toBeCloseTo(1 / 2, 5);
 	});
 
-	it("draws the dairy's real art at its entry's scale, on the same bottom-centre anchor (#951)", () => {
+	it("draws the dairy's ghost where its storehouse will stand, not on the lot's front corner (#1497)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
-		renderMap(farmWithDairy);
+		renderMap({ ...farm, xp: 60 });
 
-		const dairy = screen.getByRole("img", { name: "Dairy" });
-		expect(dairy.getAttribute("src")).toBe("https://art.example.test/sprites/dairy.webp");
-		expect(readArtScale(dairy)).toBeCloseTo(615 / 404, 5);
-		const { left, bottom, transformOrigin } = dairy.style;
+		const lot = screen.getByRole("button", { name: /^Buy Dairy, / });
+		const ghost = lot.querySelector<HTMLImageElement>("[data-lot-ghost]");
+		expect(ghost?.getAttribute("src")).toBe(
+			"https://art.example.test/sprites/props/hay_storehouse_2.webp",
+		);
+		// The storehouse stands at 9.75,4.625: (392, 568.875). The lot's box is x 320..576, y 444..592.
+		const { left, bottom, transformOrigin } = ghost?.style ?? {};
 		expect({ left, bottom, transformOrigin }).toEqual({
-			left: "50%",
-			bottom: "0px",
+			left: "72px",
+			bottom: "23.125px",
 			transformOrigin: "center bottom",
 		});
+		expect(ghost === null ? null : readArtScale(ghost)).toBeCloseTo(1 / 2, 5);
+	});
+
+	it("stands every other ghost on its lot's front corner", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap({ ...farm, xp: 10 });
+
+		const mill = screen.getByRole("button", { name: /^Buy Feed mill, / });
+		const ghost = mill.querySelector<HTMLImageElement>("[data-lot-ghost]");
+		expect([ghost?.style.left, ghost?.style.bottom]).toEqual(["50%", "0px"]);
 	});
 
 	it("draws the dairy's placeholder in the same fixed box as every other lot's when the art is unset", () => {
 		renderMap(farmWithDairy);
 
 		const dairy = screen.getByRole("img", { name: "Dairy" });
-		expect(dairy.getAttribute("src")).toBe("/sprites/placeholder/dairy.svg");
+		expect(dairy.getAttribute("src")).toBe("/sprites/placeholder/props/hay_storehouse_2.svg");
 		expect([dairy.getAttribute("width"), dairy.getAttribute("height")]).toEqual(["256", "256"]);
 		expect(dairy.style.top).toBe(`${String((148 - 256) / 2)}px`);
 		expect(dairy.style.transform).toBe("");
@@ -257,13 +270,13 @@ describe("FarmMap lots", () => {
 
 	it("draws a lot whose art fails to load as its placeholder, in the placeholder's fixed box (#1036)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
-		renderMap(farmWithDairy);
+		renderMap();
 
-		const dairy = screen.getByRole("img", { name: "Dairy" });
-		fireEvent.error(dairy);
-		expect(dairy.getAttribute("src")).toBe("/sprites/placeholder/dairy.svg");
-		expect([dairy.getAttribute("width"), dairy.getAttribute("height")]).toEqual(["256", "256"]);
-		expect(dairy.style.transform).toBe("");
+		const barn = screen.getByRole("img", { name: "Barn" });
+		fireEvent.error(barn);
+		expect(barn.getAttribute("src")).toBe("/sprites/placeholder/barn-building.svg");
+		expect([barn.getAttribute("width"), barn.getAttribute("height")]).toEqual(["256", "256"]);
+		expect(barn.style.transform).toBe("");
 	});
 
 	it("tiles the ground with the placeholder grass when the grass art fails to load (#1036)", () => {

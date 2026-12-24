@@ -105,14 +105,8 @@ export const spriteManifest = {
 	cowPen: { name: "cow-pen" },
 	feedMill: { name: "feed-mill" },
 	bakery: { name: "bakery" },
-	dairy: {
-		name: "dairy",
-		// From Arti's Miscellaneous Icons Pack, a sheet with its own pixel scale (#951): the admin's
-		// crop is 404 px at its widest at the pack's size, a third of that in the v3 export (#1274),
-		// drawn here at 205 px, a little inside the footprint-2 diamond's 256 px (#1040). That
-		// widest part is centred at the crop's bottom, so the default anchor fits it.
-		scale: (3 * 205) / 404,
-	},
+	// The storehouse the map builds the dairy from (#1497), so its ghost and its pictures match it.
+	dairy: { name: "props/hay_storehouse_2" },
 	coins: { name: "coins" },
 	xp: { name: "xp" },
 	barn: { name: "barn" },

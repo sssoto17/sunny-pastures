@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -95,6 +95,23 @@ describe("Scenery", () => {
 			"props/milk_can_1.webp@6.09375,-0.21875",
 		);
 		expect(listDrawn(screen.getByRole("group", { name: "Farm map" }))).toHaveLength(122);
+	});
+
+	it("adds the dairy's 3 parts and 3 decorations once it is bought, its map props there before (#1497)", () => {
+		setArt();
+		const before = readKeys(renderMap());
+		cleanup();
+		const after = readKeys(renderMap({ ...farm, facilities: [null, null, bakery] }));
+
+		expect(before).toContain("props/hay_bale_1.webp@10.1875,1.53125");
+		expect(after.filter((key) => !before.includes(key)).sort()).toEqual([
+			"props/grain_bin_1.webp@10.28125,4.171875",
+			"props/hay_storehouse_2.webp@9.75,4.625",
+			"props/milk.webp@9.6875,3.71875",
+			"props/milk_can_1.webp@9.6875,2.25",
+			"props/milk_can_1.webp@9.96875,2.140625",
+			"props/wash_tub_1.webp@11.03125,3.796875",
+		]);
 	});
 
 	it("serves each picture from the art bucket's roads/ or props/ folder", () => {

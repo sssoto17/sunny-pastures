@@ -35,7 +35,7 @@ export function Scenery({ layer, light = unlit }: SceneryProps) {
 
 interface DecorationArtProps {
 	readonly decoration: Decoration;
-	/** Brightened with its lot's button, as a part of a hovered or focused pen (#1291). */
+	/** Brightened with its lot's button, as a part of a hovered or focused lot (#1291). */
 	readonly isLit: boolean;
 }
 
