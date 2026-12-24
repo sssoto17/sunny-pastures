@@ -40,6 +40,7 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 				"Bakery upgrade",
 				"Auto Collect",
 				"One more chicken",
+				"Bigger cow trough",
 				"Bigger barn",
 				"2 more plots",
 				"2 more orders",
@@ -56,6 +57,8 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 				"Dairy upgrade",
 				"Bigger chicken trough",
 				"One more chicken",
+				"Bigger cow trough",
+				"One more cow",
 				"Bigger silo",
 				"2 more plots",
 				"2 more orders",
@@ -101,7 +104,7 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 	it("marks upgrades with an arrow and counts with a number", () => {
 		const marks = viewLevelUp(4, 4)?.small.map(({ mark }) => mark);
 
-		expect(marks).toEqual(["up", null, "+1", "up", "+2", "+2", null]);
+		expect(marks).toEqual(["up", null, "+1", "up", "up", "+2", "+2", null]);
 	});
 
 	it("is null when no Level was gained, or past the top one", () => {

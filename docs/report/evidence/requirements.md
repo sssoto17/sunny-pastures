@@ -29,7 +29,7 @@ refreshed 23 Dec 2026 from `main` at 16e0c39.
 | --- | --- |
 | `tests/acceptance/actions.test.ts` | `POST /api/farm/actions`: commit at seq 1, resent `Idempotency-Key`, a refused action is 422 and writes nothing (`tests/acceptance/actions.test.ts:9-53`) |
 | `tests/acceptance/errors.test.ts` | 401 with no token or a token Auth never issued, 400, 413, 415 (`tests/acceptance/errors.test.ts:11-91`) |
-| `tests/acceptance/farm.test.ts` | `GET /api/farm` loads a new farm at seq 0 under rules version 6 (`tests/acceptance/farm.test.ts:6-7`) |
+| `tests/acceptance/farm.test.ts` | `GET /api/farm` loads a new farm at seq 0 under rules version 7 (`tests/acceptance/farm.test.ts:6-7`) |
 | `tests/acceptance/player.test.ts` | `PUT /api/player`, display name (#872; MUST-08.1, MUST-09.1; T8) (`tests/acceptance/player.test.ts:5-61`) |
 | `tests/acceptance/audit.test.ts` | `GET /api/audit`: a farm rebuilt at a past time, a future time refused, an untouched farm not flagged (#878, #879; MUST-16.2, MUST-16.3) (`tests/acceptance/audit.test.ts:25-118`) |
 | `tests/acceptance/linking.test.ts` | A player who links an account opens the same farm, with the same state hash, in another browser, and plays on there (#1250; MUST-20.1, MUST-20.2) (`tests/acceptance/linking.test.ts:11`, `:36`) |

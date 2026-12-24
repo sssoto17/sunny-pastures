@@ -721,7 +721,7 @@ const [v5FeedMill, ...v5OtherFacilities] = v5Content.facilities;
 /**
  * Rules version 6's content (#1439): version 5's, with a feed mill whose first chicken feed takes 15
  * seconds (admin, 22 Dec 2026), so the onboarding hints reach the first feeding without a wait.
- * Frozen with version 5 (admin, 23 Dec 2026): the next tuning adds version 7.
+ * Frozen with version 5 (admin, 23 Dec 2026): a tuning adds a new version.
  */
 export const v6Content = {
 	...v5Content,
@@ -737,12 +737,56 @@ export const v6Content = {
 	],
 } as const satisfies Content;
 
+const [v6ChickenPen, v6CowPen] = v6Content.pens;
+const [v6Level1, v6Level2, v6Level3, v6Level4, v6Level5] = v6Content.levels;
+
+/**
+ * Rules version 7's content (#1502): version 6's, with upgrade steps for the cow pen (admin, 24 Dec
+ * 2026), which had none, so its panel said "Maxed" from the start. Its prices follow the chicken
+ * pen's, by what each pen costs. One more cow, since the map has room for three; with both trough
+ * steps a pen fed once makes twice the milk, as the chicken pen's steps double its eggs. Frozen
+ * before a farm plays it: the next tuning adds version 8.
+ */
+export const v7Content = {
+	...v6Content,
+	pens: [
+		v6ChickenPen,
+		{
+			...v6CowPen,
+			upgrades: {
+				trough: [
+					{ price: 100, capacity: 2 },
+					{ price: 200, capacity: 3 },
+				],
+				animals: [{ price: 130 }],
+			},
+		},
+	],
+	levels: [
+		v6Level1,
+		v6Level2,
+		v6Level3,
+		{
+			...v6Level4,
+			penUpgrades: [...v6Level4.penUpgrades, { pen: "cowPen", upgrade: "trough", step: 1 }],
+		},
+		{
+			...v6Level5,
+			penUpgrades: [
+				...v6Level5.penUpgrades,
+				{ pen: "cowPen", upgrade: "trough", step: 2 },
+				{ pen: "cowPen", upgrade: "animals", step: 1 },
+			],
+		},
+	],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 6;
+export const currentRulesVersion = 7;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v6Content;
+export const currentContent = v7Content;

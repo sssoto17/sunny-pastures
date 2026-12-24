@@ -35,6 +35,8 @@ beforeAll(() => {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	// The Level last seen stays in localStorage; a later test at a higher one would open the level-up.
+	localStorage.clear();
 });
 
 /** A farm with the chicken pen bought and no feed in the barn, `changes` over a new farm. */
@@ -426,6 +428,36 @@ describe("PenPopover, the cow pen (#859)", () => {
 		await user.click(waiting);
 		expect(selectStorage(harness.store.getState())?.barn.goods["milk"]).toBe(1);
 		expect(readRisingGoods()).toEqual({ words: "+1", pictures: ["milk"] });
+	});
+
+	const idle = { status: "idle" } as const;
+	const cows: OwnedPen = { trough: 0, animals: [idle, idle], products: 0 };
+
+	it("offers a larger trough and a third cow, each with its price or Level (#1502)", async () => {
+		const user = await renderFarm({ pens: [null, cows], xp: 60, coins: 500 });
+		await user.click(getLotTile(/^Cow pen/));
+		const popover = screen.getByRole("dialog", { name: "Cow pen" });
+		expect(isOff(popover, "Larger trough, 100 coins")).toBe(false);
+		expect(isOff(popover, /^Add a cow\. /)).toBe(true);
+		expect(within(popover).getByText("Level 5")).toBeTruthy();
+		expect(within(popover).queryByText("Maxed")).toBeNull();
+
+		await user.click(within(popover).getByRole("button", { name: "Larger trough, 100 coins" }));
+
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "upgradeTrough", pen: 1 });
+		expect(harness.store.getState().predicted?.pens[1]?.troughCapacity).toBe(2);
+	});
+
+	it("adds a third cow at Level 5, the pen's last (#1502)", async () => {
+		const user = await renderFarm({ pens: [null, cows], xp: 100, coins: 200 });
+		await user.click(getLotTile(/^Cow pen/));
+		const popover = screen.getByRole("dialog", { name: "Cow pen" });
+
+		await user.click(within(popover).getByRole("button", { name: "Add a cow, 130 coins" }));
+
+		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "addAnimal", pen: 1 });
+		expect(harness.store.getState().predicted?.pens[1]?.animals).toHaveLength(3);
+		expect(isOff(popover, "Add a cow. No more to buy.")).toBe(true);
 	});
 });
 
