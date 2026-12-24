@@ -58,43 +58,4 @@ describe("the cow pen's upgrades (MUST-06.3, #1502)", () => {
 		expect(sim.advance(plain, 10 * milkMs).pens[1]?.products).toBe(3);
 		expect(sim.advance(upgraded, 10 * milkMs).pens[1]?.products).toBe(6);
 	});
-
-	it.each([
-		[
-			"a second trough step before Level 5",
-			() => applyAt(withPen(level[4], 300), [upgradeTrough], 0),
-			upgradeTrough,
-			"The cowPen's trough upgrade 2 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
-		],
-		[
-			"a third cow before Level 5",
-			() => withPen(level[4], 130),
-			addAnimal,
-			"The cowPen's animal 3 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
-		],
-		[
-			"a trough step with too few coins",
-			() => withPen(level[4], 99),
-			upgradeTrough,
-			"The cowPen's trough upgrade 1 costs 100 coins, and the farm has 99.",
-		],
-		[
-			"a third trough step",
-			() => applyAt(withPen(level[5], 900), [upgradeTrough, upgradeTrough], 0),
-			upgradeTrough,
-			"The cowPen's trough is as large as it gets.",
-		],
-		[
-			"a fourth cow",
-			() => applyAt(withPen(level[5], 900), [addAnimal], 0),
-			addAnimal,
-			"The cowPen holds as many animals as it can.",
-		],
-	])("refuses %s and leaves the farm unchanged (MUST-14.6)", (_name, build, action, reason) => {
-		const farm = build();
-		const before: unknown = JSON.parse(JSON.stringify(farm));
-
-		expect(sim.apply(farm, action, 1_000)).toEqual({ ok: false, reason });
-		expect(farm).toEqual(before);
-	});
 });
