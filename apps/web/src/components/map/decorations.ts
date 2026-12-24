@@ -71,9 +71,9 @@ const diagonals = [
 ] as const;
 
 /**
- * The roads, from the admin's layout of 17 Dec (#952; #1179 before it): the cobblestones show once
- * the bakery is bought, and every other road from the start, the pens' ground included, so the
- * empty pens hint at what belongs there.
+ * The roads, from the admin's layouts of 17 Dec (#952; #1179 before it) and 24 Dec (#1497):
+ * the cobblestones show once the bakery is bought, and every other road from the start, the pens'
+ * ground included, so the empty pens hint at what belongs there.
  */
 const roads = [
 	{
@@ -86,17 +86,22 @@ const roads = [
 	{
 		surface: "stepping_stone",
 		owner: null,
-		tiles: readTiles("5,2 5,1 3,2 4,2 3,3 5,7 6,7 7,7 7,6 7,5 8,5 7,-1 7,-2 -1,4 0,4"),
+		tiles: readTiles("5,2 5,1 3,2 4,2 3,3 5,7 6,7 7,7 7,6 7,5 8,5 9,5 7,-1 7,-2 -1,4 0,4"),
 	},
 	{ surface: "terracotta", owner: null, tiles: readTiles("3,4 2,5 3,5 2,6 2,7 1,7 1,6 4,4 4,5") },
-	{ surface: "wood", owner: null, tiles: readTiles("9,4 10,4 10,3 9,3 11,3 11,4") },
+	{
+		surface: "wood",
+		owner: null,
+		tiles: readTiles("9,4 10,4 10,3 9,3 11,3 11,4 11,2 10,2 9,2"),
+	},
 ] as const satisfies readonly Road[];
 
 /**
- * The upright props: #1179's table, less its milk can, and the admin's layout of 17 Dec (#952).
- * Nature and the pieces by the plots and the barn show from the start; the rest wait for their
- * owner. A pen's parts compose it (the pack has no pen building) and the order stall's carrot
- * basket is one of its parts; the other owned props are its decorations, which take no press.
+ * The upright props: #1179's table, less its milk can, and the admin's layouts of 17 Dec (#952) and
+ * 24 Dec, the dairy's corner (#1497). Nature and the pieces by the plots and the barn show from
+ * the start; the rest wait for their owner. A pen's parts compose it (the pack has no pen
+ * building) and the order stall's carrot basket is one of its parts; the other owned props are
+ * its decorations, which take no press.
  */
 const props = [
 	// #1179's table.
@@ -119,7 +124,6 @@ const props = [
 	{ file: "tree_4.webp", col: 6, row: 3.5, size: 1, owner: null },
 	// The map's, from the layout of 17 Dec.
 	{ file: "haystack_1.webp", col: 7.03125, row: -1.96875, size: 0.81, owner: null },
-	{ file: "handcart_1.webp", col: 8.5, row: 4.5, size: 1, owner: null },
 	{ file: "handcart_1.webp", col: -0.78125, row: -2.03125, size: 1, owner: null },
 	// The rock in the chicken pen's bottom corner: under the pen (depth 12) and its herd, though it
 	// stands in front of them, so it never hides an animal (#1364).
@@ -133,13 +137,53 @@ const props = [
 	{ file: "tree_2.webp", col: 4.0625, row: 7.375, size: 1, owner: null },
 	{ file: "tree_3.webp", col: 9, row: 0, size: 1, owner: null },
 	{ file: "tree_8.webp", col: 9.25, row: -3, size: 1, owner: null },
-	{ file: "milk_can_1.webp", col: 10.90625, row: 2.90625, size: 1, owner: null },
 	{ file: "straw_cart_1.webp", col: -0.25, row: 3, size: 1, owner: null },
 	{ file: "tree_3.webp", col: 4.25, row: 4.25, size: 1, owner: null },
 	{ file: "tree_2.webp", col: 2, row: -0.25, size: 1, owner: null },
 	{ file: "handcart_1.webp", col: 1.75, row: 8.25, size: 1, owner: null },
 	{ file: "lettuce_crate_1.webp", col: 2.40625, row: 7.78125, size: 0.8, owner: null },
 	{ file: "filled_sack_1.webp", col: 2.25, row: 7.25, size: 1, owner: null },
+	// The map's by the dairy, there before it is bought (#1497, admin 24 Dec 2026).
+	{ file: "handcart_1.webp", col: 11.71875, row: 1.421875, size: 1, owner: null, isFlipped: true },
+	{
+		file: "wood_bench_1.webp",
+		col: 11.078125,
+		row: 2.34375,
+		size: 0.81,
+		owner: null,
+		isFlipped: true,
+		depth: 14,
+	},
+	{
+		file: "stone_wall_straight_1.webp",
+		col: 11.546875,
+		row: 2.359375,
+		size: 1.1,
+		owner: null,
+		isFlipped: true,
+	},
+	{
+		file: "stone_wall_straight_1.webp",
+		col: 9.875,
+		row: 2.390625,
+		size: 1,
+		owner: null,
+		isFlipped: true,
+	},
+	{ file: "hay_bale_1.webp", col: 10.1875, row: 1.53125, size: 1, owner: null, isFlipped: true },
+	{ file: "haystack_1.webp", col: 12.140625, row: 2.1875, size: 1, owner: null },
+	{ file: "onion_sack_1.webp", col: 11.71875, row: 2.515625, size: 0.66, owner: null, depth: 15 },
+	{
+		file: "empty_sack_1.webp",
+		col: 11.21875,
+		row: 4.421875,
+		size: 1,
+		owner: null,
+		isFlipped: true,
+	},
+	{ file: "tree_3.webp", col: 9.265625, row: 2.4375, size: 1, owner: null, depth: 13 },
+	{ file: "stone_1.webp", col: 8.5625, row: 3.171875, size: 1, owner: null },
+	{ file: "tree_1.webp", col: 12.421875, row: 2.625, size: 1, owner: null },
 	// The bakery's: the well by its cobblestones.
 	{ file: "water_well_1.webp", col: 0.921875, row: -0.640625, size: 1, owner: "bakery" },
 	// The chicken pen's parts, then its decorations.
