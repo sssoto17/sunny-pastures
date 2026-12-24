@@ -7,14 +7,8 @@ import {
 	type CSSProperties,
 } from "react";
 
-import {
-	findArtUrl,
-	isArtSet,
-	readSpriteScale,
-	Sprite,
-	useSprite,
-	type SpriteId,
-} from "@/client/sprites";
+import { findArtUrl, isArtSet } from "@/client/art";
+import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/sprites";
 import { spriteGhostClass } from "@/components/ui";
 
 import {

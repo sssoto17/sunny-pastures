@@ -5,8 +5,9 @@ import { createPortal } from "react-dom";
 import type { StoreApi } from "zustand/vanilla";
 
 import { createBrowserApi } from "@/client/api";
+import { isArtSet } from "@/client/art";
 import { getBrowserSession } from "@/client/session";
-import { isArtSet, preloadAllSprites, waitForFirstView } from "@/client/sprites";
+import { preloadAllSprites, waitForFirstView } from "@/client/sprites";
 import {
 	createFarmStore,
 	selectConfirmedLevel,

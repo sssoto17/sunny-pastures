@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import RootLayout, { metadata } from "../layout";
 import Home from "../page";
@@ -39,6 +39,45 @@ describe("the root layout", () => {
 		expect(metadata.title).toBe("Sunny Pastures");
 	});
 });
+
+describe("the page's icons (#1366)", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.resetModules();
+	});
+
+	it("are the art bucket's two PNGs, and no other, when the art is set", async () => {
+		expect(await readIcons("https://art.example.test/v3")).toEqual({
+			icon: {
+				url: "https://art.example.test/v3/icons/favicon-64.png",
+				sizes: "64x64",
+				type: "image/png",
+			},
+			apple: {
+				url: "https://art.example.test/v3/icons/favicon-180.png",
+				sizes: "180x180",
+				type: "image/png",
+			},
+		});
+	});
+
+	it("are the committed favicon.ico and icon.svg when the art is unset", async () => {
+		expect(await readIcons("")).toEqual({
+			icon: [
+				{ url: "/favicon.ico", sizes: "32x32", type: "image/x-icon" },
+				{ url: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+			],
+		});
+	});
+});
+
+/** The layout's icons as a build with this art base URL has them: Next reads the metadata once. */
+async function readIcons(base: string): Promise<unknown> {
+	vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+	vi.resetModules();
+	const layout = await import("../layout");
+	return layout.metadata.icons;
+}
 
 describe("the home page", () => {
 	it("shows the game's name as its heading", () => {
