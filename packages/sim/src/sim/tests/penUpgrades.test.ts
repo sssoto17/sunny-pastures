@@ -31,6 +31,12 @@ const withPen = (xp: number, coins: number, feedHeld = 0): FarmState =>
 		0,
 	);
 
+/** The same with the cow pen, which costs 80 coins. */
+const withCows = (xp: number, coins: number): FarmState =>
+	applyAll({ ...sim.newFarm("farm-1"), xp, coins: coins + 80 }, [{ ...buy, pen: 1 }], 0);
+const upgradeCowTrough: Action = { type: "upgradeTrough", pen: 1 };
+const addCow: Action = { type: "addAnimal", pen: 1 };
+
 const idle = { status: "idle" } as const;
 const producing = (readyAt: number) => ({ status: "producing", readyAt }) as const;
 
@@ -128,6 +134,37 @@ describe("a refused pen upgrade", () => {
 			() => ({ ...sim.newFarm("farm-1"), xp: level[5], coins: 500 }),
 			addAnimal,
 			"The chickenPen isn't bought.",
+		],
+		// The cow pen's steps (#1502): one trough step at Level 4, the rest at Level 5, and one cow.
+		[
+			"for the cow pen's trough step 2 before its Level",
+			() => applyAll(withCows(level[4], 300), [upgradeCowTrough], 0),
+			upgradeCowTrough,
+			"The cowPen's trough upgrade 2 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
+		],
+		[
+			"for a third cow before its Level",
+			() => withCows(level[4], 130),
+			addCow,
+			"The cowPen's animal 3 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
+		],
+		[
+			"for the cow pen's trough with too few coins",
+			() => withCows(level[4], 99),
+			upgradeCowTrough,
+			"The cowPen's trough upgrade 1 costs 100 coins, and the farm has 99.",
+		],
+		[
+			"for a fourth cow",
+			() => applyAll(withCows(level[5], 900), [addCow], 0),
+			addCow,
+			"The cowPen holds as many animals as it can.",
+		],
+		[
+			"at the cow pen's largest trough",
+			() => applyAll(withCows(level[5], 300), [upgradeCowTrough, upgradeCowTrough], 0),
+			upgradeCowTrough,
+			"The cowPen's trough is as large as it gets.",
 		],
 	])("is refused %s and leaves the farm unchanged (MUST-14.6)", (_name, build, action, reason) => {
 		const farm = build();

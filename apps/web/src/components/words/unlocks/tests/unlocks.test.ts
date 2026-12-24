@@ -45,6 +45,7 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 			"Bakery upgrade: Bakes cookies, works faster and queues 3 jobs.",
 			"Auto Collect: An add-on that moves a building's finished goods to storage for you.",
 			"One more chicken: Room for a fourth chicken, so more eggs each time.",
+			"Bigger cow trough: Holds 2 portions, so your cows keep giving milk while you're away.",
 			"Bigger barn: Holds 100 goods instead of 75.",
 			"2 more plots: Buy them to grow more crops at once.",
 			"2 more orders: The order board holds 2 more at a time.",
@@ -60,6 +61,8 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 				"Loop: An add-on that starts a building's recipe again by itself.",
 				"Bigger chicken trough: Holds 3 portions, so your chickens lay eggs for longer on their own.",
 				"One more chicken: Room for a fifth chicken, so more eggs each time.",
+				"Bigger cow trough: Holds 3 portions, so your cows give milk for longer on their own.",
+				"One more cow: Room for a third cow, so more milk each time.",
 				"Bigger silo: Holds 100 crops instead of 75.",
 			]),
 		);

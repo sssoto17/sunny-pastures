@@ -246,7 +246,7 @@ Command: `cat docs/load/m3/<run>/verify.json docs/load/m3/<run>/errors.json` (21
 
 ## Missing
 
-- Load run on the current content (rules version 6, `packages/sim/src/content/index.ts:745`): the M3
+- Load run on the current content (rules version 7, `packages/sim/src/content/index.ts:789`): the M3
   run is from 22 Nov 2026; no issue yet.
 - Load against the deployed stack (SHOULD-03) and `tools/analysis/` (`ls tools` shows only `load`):
   no issue yet.

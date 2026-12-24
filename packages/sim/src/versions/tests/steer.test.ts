@@ -1,10 +1,17 @@
-// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 6 (#948, #1191,
-// #1439): they reach those versions' crops, recipes and pens, and the quick first wheat and feed, so
-// the rules-version check replays them.
+// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 7 (#948, #1191,
+// #1439, #1502): they reach those versions' crops, recipes, pens and pen upgrades, and the quick
+// first wheat and feed, so the rules-version check replays them.
 // The policy buys no storage upgrade and no add-on, so no recording reaches those yet.
 import { describe, expect, it } from "vitest";
 
-import { v2Content, v3Content, v4Content, v5Content, v6Content } from "../../content/index.js";
+import {
+	v2Content,
+	v3Content,
+	v4Content,
+	v5Content,
+	v6Content,
+	v7Content,
+} from "../../content/index.js";
 import { createSim, levelOf, stateHash } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
 import { registry } from "../index.js";
@@ -85,7 +92,7 @@ describe("steerFarm", () => {
 });
 
 describe("recordSteered", () => {
-	it.each([1, 2, 3, 4, 5, 6])(
+	it.each([1, 2, 3, 4, 5, 6, 7])(
 		"records one steered log of version %i that replays to its hashes",
 		(rulesVersion) => {
 			const recording = recordSteered(registry, rulesVersion);
@@ -132,12 +139,20 @@ const v6Features: typeof features = [
 	["start a later chicken feed", (a, before) => isFeedJob(a, before, false)],
 ];
 
+/** Version 7's cow pen steps (#1502): both trough steps, the second on a trough of 2, and a third cow. */
+const v7Features: typeof features = [
+	...v6Features,
+	["buy the cow pen's first trough step", (a, before) => isCowTrough(a, before, undefined)],
+	["buy the cow pen's second trough step", (a, before) => isCowTrough(a, before, 2)],
+	["add a third cow", (a) => a.type === "addAnimal" && a.pen === 1],
+];
+
 const steeredRecordings = recordings.filter(({ logs }) =>
 	logs.some((log) => log.farmId.endsWith("-steered")),
 );
 
-it("has one steered recording for each version from 2 to 6 (#948, #1191, #1439)", () => {
-	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([2, 3, 4, 5, 6]);
+it("has one steered recording for each version from 2 to 7 (#948, #1191, #1439, #1502)", () => {
+	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([2, 3, 4, 5, 6, 7]);
 });
 
 describe.each([
@@ -146,6 +161,7 @@ describe.each([
 	{ version: 4, content: v4Content, reached: v3Features },
 	{ version: 5, content: v5Content, reached: v5Features },
 	{ version: 6, content: v6Content, reached: v6Features },
+	{ version: 7, content: v7Content, reached: v7Features },
 ])("version $version's steered recording", ({ version, content, reached }) => {
 	// Its rows applied under its version's content, so a test can read the farm each one met.
 	const sim = createSim(content);
@@ -171,6 +187,15 @@ describe.each([
 		expect(countBought(steps, "addAnimal")).toBe(2);
 	});
 });
+
+/** Whether `action` buys a cow pen trough step on a trough that stores `capacity` (none at first). */
+function isCowTrough(action: Action, before: FarmState, capacity: number | undefined): boolean {
+	return (
+		action.type === "upgradeTrough" &&
+		action.pen === 1 &&
+		before.pens[1]?.troughCapacity === capacity
+	);
+}
 
 function isWheat(action: Action): boolean {
 	return action.type === "plant" && action.crop === "wheat";

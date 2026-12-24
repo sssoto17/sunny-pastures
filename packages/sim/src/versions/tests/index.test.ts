@@ -7,6 +7,7 @@ import {
 	v4Content,
 	v5Content,
 	v6Content,
+	v7Content,
 } from "../../content/index.js";
 import {
 	createSim,
@@ -40,7 +41,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3, v4, v5, v6] = registry.later;
+	const [v2, v3, v4, v5, v6, v7] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -79,8 +80,7 @@ describe("registry", () => {
 		expect(v5?.changes).toEqual([]);
 	});
 
-	it("holds version 6 released and current, at its recorded hash: version 5's content with a quick first chicken feed (#1439)", () => {
-		expect(registry.later).toHaveLength(5);
+	it("holds version 6 released, at its recorded hash: version 5's content with a quick first chicken feed (#1439)", () => {
 		expect(v6?.content).toBe(v6Content);
 		expect(v6?.contentHash).toBe(stateHash(v6Content));
 		expect(v6?.changes).toEqual([]);
@@ -90,6 +90,64 @@ describe("registry", () => {
 		const [mill, ...others] = v6Content.facilities;
 		const recipes = { ...mill.recipes, chickenFeed };
 		expect({ ...v6Content, facilities: [{ ...mill, recipes }, ...others] }).toEqual(v5Content);
+	});
+
+	it("holds version 7 released and current, at its recorded hash: version 6's content with the cow pen's upgrades (#1502)", () => {
+		expect(registry.later).toHaveLength(6);
+		expect(v7?.content).toBe(v7Content);
+		expect(v7?.contentHash).toBe(stateHash(v7Content));
+		expect(v7?.changes).toEqual([]);
+		// Without the cow pen's steps, it is version 6's content.
+		const { upgrades, ...cowPen } = v7Content.pens[1];
+		expect(upgrades).toEqual({
+			trough: [
+				{ price: 100, capacity: 2 },
+				{ price: 200, capacity: 3 },
+			],
+			animals: [{ price: 130 }],
+		});
+		const levels = v7Content.levels.map((row) =>
+			"penUpgrades" in row
+				? { ...row, penUpgrades: row.penUpgrades.filter(({ pen }) => pen !== "cowPen") }
+				: row,
+		);
+		expect({ ...v7Content, pens: [v7Content.pens[0], cowPen], levels }).toEqual(v6Content);
+	});
+
+	it("leaves a version 6 farm's cow pen as it is, and sells it the steps (#1502)", () => {
+		const versions = createVersions(registry);
+		const v6Sim = versions.getSim(6);
+		const rich: FarmState = {
+			...v6Sim.newFarm(farmId),
+			xp: 100,
+			coins: 510,
+			barn: { cowFeed: 2 },
+		};
+		const buyAndFeed: readonly Action[] = [
+			{ type: "buyPen", pen: 1 },
+			{ type: "feed", pen: 1 },
+		];
+		const state = buyAndFeed.reduce((farm, action) => applied(v6Sim, farm, action, 1_000), rich);
+		const farm = versions.upgradeTo({ state, rulesVersion: 6 }, 7);
+		expect(farm).toEqual({ state, rulesVersion: 7 });
+
+		const steps: readonly Action[] = [
+			{ type: "upgradeTrough", pen: 1 },
+			{ type: "upgradeTrough", pen: 1 },
+			{ type: "addAnimal", pen: 1 },
+		];
+		const bought = steps.reduce(
+			(current, action) => applied(versions.getSim(7), current, action, 2_000),
+			farm.state,
+		);
+		expect(bought.coins).toBe(0);
+		// The cow that was eating keeps its finish time (MUST-06.7); the new one is idle.
+		expect(bought.pens[1]).toEqual({
+			trough: 0,
+			troughCapacity: 3,
+			animals: [{ status: "producing", readyAt: 301_000 }, { status: "idle" }, { status: "idle" }],
+			products: 0,
+		});
 	});
 
 	it("leaves the wheat a version 4 farm planted at its own time, and quickens the next (#1439)", () => {
@@ -227,8 +285,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(6);
-		expect(currentContent).toBe(v6Content);
+		expect(currentRulesVersion).toBe(7);
+		expect(currentContent).toBe(v7Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 

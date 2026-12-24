@@ -20,7 +20,7 @@ function runIn(root, ...args) {
 }
 
 /**
- * Runs the script in a throwaway copy of the sim whose last recorded hash is removed, so version 6
+ * Runs the script in a throwaway copy of the sim whose last recorded hash is removed, so version 7
  * is unreleased there whether or not the game's registry has an open version after it (#926, #1191).
  * The script refuses before it writes, and the copy is removed after.
  */
@@ -87,14 +87,14 @@ describe("record-rules-version", () => {
 	});
 
 	it("refuses an unreleased version, naming the hash to record in the registry first", () => {
-		const { code, err } = runUnreleased("6");
+		const { code, err } = runUnreleased("7");
 
 		expect(code).toBe(1);
-		expect(err).toMatch(/version 6 isn't released: its content hashes to [0-9a-f]{64}/);
+		expect(err).toMatch(/version 7 isn't released: its content hashes to [0-9a-f]{64}/);
 	});
 
-	it.each(["1", "2", "3", "4", "5", "6"])(
-		"refuses to record released version %s again (#856, #926, #1191, #1439)",
+	it.each(["1", "2", "3", "4", "5", "6", "7"])(
+		"refuses to record released version %s again (#856, #926, #1191, #1439, #1502)",
 		(version) => {
 			expect(run(version)).toEqual({
 				code: 1,
@@ -111,8 +111,8 @@ describe("record-rules-version", () => {
 		});
 	});
 
-	it.each(["2", "3", "4", "5", "6"])(
-		"refuses to record version %s's steered log again (#948, #1191, #1439)",
+	it.each(["2", "3", "4", "5", "6", "7"])(
+		"refuses to record version %s's steered log again (#948, #1191, #1439, #1502)",
 		(version) => {
 			expect(run(version, "steered")).toEqual({
 				code: 1,
@@ -121,8 +121,8 @@ describe("record-rules-version", () => {
 		},
 	);
 
-	it.each(["2", "3", "4", "5", "6"])(
-		"records version %s's steered log as the repo holds it, listed after its generated one (#948, #1191, #1439)",
+	it.each(["2", "3", "4", "5", "6", "7"])(
+		"records version %s's steered log as the repo holds it, listed after its generated one (#948, #1191, #1439, #1502)",
 		(version) => {
 			const file = `rulesVersion${version}Steered.ts`;
 			const { code, written, recordings } = runWithout(file, version, "steered");
