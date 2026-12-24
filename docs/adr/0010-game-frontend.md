@@ -118,8 +118,9 @@ what you see is what you hit:
    no pointer events.
 5. A lot's **parts** (#952, 17 Dec 2026), props it owns that compose it, count as its picture: a pen
    (the pack has no pen building) takes the pointer on its tiles and on its parts' visible pixels,
-   and the order stall on its basket's too. With the art set, a pen draws its parts in place of its
-   placeholder. A pen's other decorations still take none.
+   so does the dairy, built from LeviArt's props (#1497), and the order stall on its basket's too.
+   With the art set, a pen and the dairy draw their parts in place of their placeholder. Their other
+   decorations still take none.
 
 - **Pattern:** the browser stays the hit tester. Each picture is loaded once with `crossOrigin`, its
   alpha read from a canvas into a mask of 4 px squares (`map/hits.ts`, `map/board.ts`), and the mask
@@ -375,10 +376,10 @@ and the repo is public.
 - An entry may also carry a `scale`, the factor the map draws its real art at; it defaults to 1/6,
   which fits LeviArt's packs to the grid. The WebP exports are the same pixel size as the pack
   exports, only converted, so the default is unchanged by the format (#1067). A pack with its own
-  pixel scale sets it per sprite, as the dairy from Arti's Miscellaneous Icons Pack does (#951).
-  Pattern: a table-driven default with a per-entry override. Rejected: a separate table of scales by
-  id (a sprite's facts in two places); an anchor offset per entry, since every sprite so far stands
-  bottom centre on its footprint's front corner.
+  pixel scale sets it per sprite (#951); none does since the dairy is built from LeviArt's props,
+  its picture the storehouse among them (#1497). Pattern: a table-driven default with a per-entry
+  override. Rejected: a separate table of scales by id (a sprite's facts in two places); an anchor
+  offset per entry, since every sprite so far stands bottom centre on its footprint's front corner.
 - **Placeholders** are simple hand-written SVGs in the palette, committed. CI and the factory always
   run on them, so no ticket waits on the art and no secret enters the build.
 - **The real sprites** are exported by the admin from the packs and uploaded, those files only, to a
