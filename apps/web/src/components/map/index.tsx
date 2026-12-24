@@ -40,7 +40,13 @@ import { phraseLotOpens } from "@/components/words";
 import { StallBell } from "./bell";
 import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
-import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
+import {
+	decorations,
+	findDecorationReach,
+	findPenStage,
+	isComposed,
+	type PenStage,
+} from "./decorations";
 import { useGestures } from "./gestures";
 import { useLotLook } from "./held";
 import { findBuildingView, isAtMill, MapHints, type MapHint } from "./hint";
@@ -698,7 +704,7 @@ type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "labels" | "on
 /**
  * Every lot, stacked back to front, sharing one hit board: each picture's mask, read once, and the
  * shapes the lots' pictures take (#1207). The props stand among them, each at its depth (#1179),
- * and a pen's parts light with its button (#1291).
+ * and a composed lot's parts light with its button (#1291).
  */
 function Lots(props: LotsProps) {
 	const board = useHitBoard();
@@ -782,7 +788,7 @@ function LotButton({
 		open: handleOpen,
 	});
 	const lotBox = useBought(isForSale);
-	const isLightable = lot.kind === "pen" && !isForSale;
+	const isLightable = isComposed(lot) && !isForSale;
 	const handleFocus = (event: FocusEvent) => {
 		const isVisible = isFocusVisible(event.target);
 		if (isVisible) pans.focus(lot, null);

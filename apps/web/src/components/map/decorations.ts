@@ -1,6 +1,6 @@
 import type { FarmState } from "@sunny-pastures/sim";
 
-import { defaultArtScale } from "@/client/sprites";
+import { defaultArtScale, spriteManifest } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
 import { sheetLoopTime, type Walk } from "@/components/ui";
 
@@ -26,7 +26,7 @@ export interface Tile {
  * id; #1179 calls it the decoration's building. The order stall is never bought: it is always
  * there (#950, decision 9), and so are its parts.
  */
-export type DecorationOwner = "bakery" | "chickenPen" | "cowPen" | "orderStall";
+export type DecorationOwner = "bakery" | "chickenPen" | "cowPen" | "dairy" | "orderStall";
 
 type RoadSurface =
 	"cobblestone" | "dirt_brown" | "dirt_yellow" | "stepping_stone" | "terracotta" | "wood";
@@ -99,9 +99,9 @@ const roads = [
 /**
  * The upright props: #1179's table, less its milk can, and the admin's layouts of 17 Dec (#952) and
  * 24 Dec, the dairy's corner (#1497). Nature and the pieces by the plots and the barn show from
- * the start; the rest wait for their owner. A pen's parts compose it (the pack has no pen
- * building) and the order stall's carrot basket is one of its parts; the other owned props are
- * its decorations, which take no press.
+ * the start; the rest wait for their owner. A pen's and the dairy's parts compose it (the pack
+ * has neither building) and the order stall's carrot basket is one of its parts; the other owned
+ * props are its decorations, which take no press.
  */
 const props = [
 	// #1179's table.
@@ -262,6 +262,30 @@ const props = [
 	{ file: "straw_cart_1.webp", col: 8.34375, row: 0.40625, size: 1, owner: "cowPen" },
 	{ file: "milk_can_1.webp", col: 6.09375, row: -0.21875, size: 0.98, owner: "cowPen" },
 	{ file: "hay_storehouse_2.webp", col: 7, row: -3.5, size: 1, owner: "cowPen", isFlipped: true },
+	// The dairy's parts, the storehouse its building, then its decorations (#1497).
+	{ file: "hay_storehouse_2.webp", col: 9.75, row: 4.625, size: 1, owner: "dairy", isPart: true },
+	{
+		file: "grain_bin_1.webp",
+		col: 10.28125,
+		row: 4.171875,
+		size: 0.66,
+		owner: "dairy",
+		isPart: true,
+		isFlipped: true,
+		depth: 15,
+	},
+	{
+		file: "milk.webp",
+		col: 9.6875,
+		row: 3.71875,
+		size: 0.43,
+		owner: "dairy",
+		isPart: true,
+		depth: 16,
+	},
+	{ file: "milk_can_1.webp", col: 9.6875, row: 2.25, size: 1, owner: "dairy", depth: 14 },
+	{ file: "milk_can_1.webp", col: 9.96875, row: 2.140625, size: 0.81, owner: "dairy", depth: 14 },
+	{ file: "wash_tub_1.webp", col: 11.03125, row: 3.796875, size: 1, owner: "dairy" },
 	// The order stall's part.
 	{
 		file: "carrot_basket_1.webp",
@@ -336,6 +360,23 @@ export function listLotParts(lot: Lot): readonly Decoration[] {
 	return decorations.filter((each) => each.isPart && each.owner === lot.sprite);
 }
 
+/**
+ * The part that is `lot`'s own picture, as the dairy's storehouse is (#1497): the one drawn from the
+ * file its sprite names. Null for a lot whose sprite is none of its parts.
+ */
+export function findPicturePart(lot: Lot): Decoration | null {
+	const path = `${spriteManifest[lot.sprite].name}.webp`;
+	return listLotParts(lot).find((part) => part.path === path) ?? null;
+}
+
+/**
+ * Whether `lot`'s parts are all it is drawn as once bought: a pen's (#952), and the dairy's, whose
+ * picture is one of them (#1497). The order stall's basket stands beside its own picture.
+ */
+export function isComposed(lot: Lot): boolean {
+	return lot.kind === "pen" || findPicturePart(lot) !== null;
+}
+
 /** A layer of the map's decorations: the roads lie under the lots, the props stand among them. */
 export type DecorationLayer = "roads" | "props";
 
@@ -349,6 +390,7 @@ export function selectOwnersBought({ predicted }: FarmStore): Record<DecorationO
 		bakery: isBought("bakery", predicted),
 		chickenPen: isBought("chickenPen", predicted),
 		cowPen: isBought("cowPen", predicted),
+		dairy: isBought("dairy", predicted),
 		orderStall: isBought("orderStall", predicted),
 	};
 }

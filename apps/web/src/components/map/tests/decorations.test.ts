@@ -166,6 +166,7 @@ describe("decorations", () => {
 			"props/haystack_1.webp",
 			"props/lettuce_crate_1.webp",
 			"props/manure_pile_1.webp",
+			"props/milk.webp",
 			"props/milk_can_1.webp",
 			"props/onion_sack_1.webp",
 			"props/pitchfork_1.webp",
@@ -185,6 +186,7 @@ describe("decorations", () => {
 			"props/tree_6.webp",
 			"props/tree_7.webp",
 			"props/tree_8.webp",
+			"props/wash_tub_1.webp",
 			"props/water_tank_1.webp",
 			"props/water_well_1.webp",
 			"props/wood_bench_1.webp",
@@ -273,25 +275,44 @@ describe("decorations", () => {
 		expect(listProps("bakery", true)).toEqual([]);
 	});
 
-	it("draws each of the map's props by the dairy at its size, flip and depth in the layout (#1497)", () => {
-		// The issue's table: the file and position, `size`, flipped and depth.
+	it("composes the dairy from its storehouse, grain bin and milk, beside its cans and tub (#1497)", () => {
+		expect(listProps("dairy", true)).toEqual([
+			"grain_bin_1.webp@10.28125,4.171875",
+			"hay_storehouse_2.webp@9.75,4.625",
+			"milk.webp@9.6875,3.71875",
+		]);
+		expect(listProps("dairy", false)).toEqual([
+			"milk_can_1.webp@9.6875,2.25",
+			"milk_can_1.webp@9.96875,2.140625",
+			"wash_tub_1.webp@11.03125,3.796875",
+		]);
+	});
+
+	it("draws each of the dairy corner's props at its size, flip and depth in the layout (#1497)", () => {
+		// The issue's table: the file and position, `size`, flipped, depth, and whose it is.
 		const layout = [
-			["handcart_1.webp@11.71875,1.421875", 1, true, 13],
-			["wood_bench_1.webp@11.078125,2.34375", 0.81, true, 14],
-			["stone_wall_straight_1.webp@11.546875,2.359375", 1.1, true, 13],
-			["stone_wall_straight_1.webp@9.875,2.390625", 1, true, 12],
-			["hay_bale_1.webp@10.1875,1.53125", 1, true, 11],
-			["haystack_1.webp@12.140625,2.1875", 1, false, 14],
-			["onion_sack_1.webp@11.71875,2.515625", 0.66, false, 15],
-			["empty_sack_1.webp@11.21875,4.421875", 1, true, 15],
-			["tree_3.webp@9.265625,2.4375", 1, false, 13],
-			["stone_1.webp@8.5625,3.171875", 1, false, 11],
-			["tree_1.webp@12.421875,2.625", 1, false, 15],
+			["hay_storehouse_2.webp@9.75,4.625", 1, false, 14, "dairy"],
+			["grain_bin_1.webp@10.28125,4.171875", 0.66, true, 15, "dairy"],
+			["milk.webp@9.6875,3.71875", 0.43, false, 16, "dairy"],
+			["milk_can_1.webp@9.6875,2.25", 1, false, 14, "dairy"],
+			["milk_can_1.webp@9.96875,2.140625", 0.81, false, 14, "dairy"],
+			["wash_tub_1.webp@11.03125,3.796875", 1, false, 14, "dairy"],
+			["handcart_1.webp@11.71875,1.421875", 1, true, 13, null],
+			["wood_bench_1.webp@11.078125,2.34375", 0.81, true, 14, null],
+			["stone_wall_straight_1.webp@11.546875,2.359375", 1.1, true, 13, null],
+			["stone_wall_straight_1.webp@9.875,2.390625", 1, true, 12, null],
+			["hay_bale_1.webp@10.1875,1.53125", 1, true, 11, null],
+			["haystack_1.webp@12.140625,2.1875", 1, false, 14, null],
+			["onion_sack_1.webp@11.71875,2.515625", 0.66, false, 15, null],
+			["empty_sack_1.webp@11.21875,4.421875", 1, true, 15, null],
+			["tree_3.webp@9.265625,2.4375", 1, false, 13, null],
+			["stone_1.webp@8.5625,3.171875", 1, false, 11, null],
+			["tree_1.webp@12.421875,2.625", 1, false, 15, null],
 		] as const;
 
-		for (const [key, size, isFlipped, depth] of layout) {
+		for (const [key, size, isFlipped, depth, owner] of layout) {
 			const { scale, ...drawn } = findDecoration(`props/${key}`);
-			expect(drawn, key).toMatchObject({ isFlipped, depth, owner: null });
+			expect(drawn, key).toMatchObject({ isFlipped, depth, owner });
 			expect(scale, key).toBeCloseTo(size / 2, 10);
 		}
 	});
@@ -319,6 +340,7 @@ describe("decorations", () => {
 
 		expect(flipped.sort()).toEqual([
 			"props/empty_sack_1.webp@11.21875,4.421875",
+			"props/grain_bin_1.webp@10.28125,4.171875",
 			"props/handcart_1.webp@11.71875,1.421875",
 			"props/hay_bale_1.webp@10.1875,1.53125",
 			"props/hay_storehouse_2.webp@7,-3.5",
@@ -329,11 +351,11 @@ describe("decorations", () => {
 		]);
 	});
 
-	it("draws 54 road pieces, 12 fills and 63 props, each with its own key", () => {
+	it("draws 54 road pieces, 12 fills and 69 props, each with its own key", () => {
 		expect(decorations.filter((each) => each.isFlat && !isFill(each))).toHaveLength(54);
 		expect(decorations.filter(isFill)).toHaveLength(12);
-		expect(decorations.filter((each) => !each.isFlat)).toHaveLength(63);
-		expect(new Set(decorations.map((each) => each.key)).size).toBe(129);
+		expect(decorations.filter((each) => !each.isFlat)).toHaveLength(69);
+		expect(new Set(decorations.map((each) => each.key)).size).toBe(135);
 	});
 
 	it("stands a road piece on its tile's bottom corner, at 1/2", () => {
@@ -376,6 +398,7 @@ describe("decorations", () => {
 			bakery: true,
 			chickenPen: true,
 			cowPen: true,
+			dairy: true,
 			orderStall: true,
 		});
 

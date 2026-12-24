@@ -18,7 +18,7 @@ import {
 	type PictureMask,
 	type Size,
 } from "./board";
-import { listLotParts, type Decoration } from "./decorations";
+import { findPicturePart, isComposed, listLotParts, type Decoration } from "./decorations";
 import { findTileMask, mirrorMask, placePicture, traceMask, type HitShape } from "./hits";
 import { findFootprintBox, lots, type Lot } from "./lots";
 import type { Rect } from "./world";
@@ -27,8 +27,8 @@ import type { Rect } from "./world";
 // and the lot's tile, each a box in the lot's button that takes pointer events through its
 // `clip-path`, while the picture itself takes none. The tile comes last, over the picture, so a
 // swipe's `elementFromPoint` on a plot's tile finds the tile (#1091). A lot may also have parts,
-// props that draw as decorations but hit-test as its picture (#952): a pen, which the pack has no
-// building for, is composed of them, and the order stall has a basket.
+// props that draw as decorations but hit-test as its picture (#952): a pen and the dairy (#1497),
+// which the pack has no building for, are composed of them, and the order stall has a basket.
 
 /** The map's one hit board, made with its first render and kept for its life. */
 export function useHitBoard(): HitBoard {
@@ -46,17 +46,21 @@ export interface LotPictureProps {
 }
 
 /**
- * What stands on a bought lot: its picture and the boxes over its parts. A pen with the art set
- * is its parts alone (#952, decision 4): its button keeps its name, and its placeholder is hidden.
- * With the art unset, a part has nothing to draw, so the lot keeps its picture or placeholder.
+ * What stands on a bought lot: its picture and the boxes over its parts. A composed lot with the art
+ * set is its parts alone (#952, decision 4; the dairy, #1497): its button keeps its name, and its
+ * placeholder is hidden. With the art unset, a part has nothing to draw, so the lot keeps its picture
+ * or placeholder.
  */
 export function LotPictures(props: LotPictureProps) {
 	const { lot, order, name, board } = props;
 	const parts = isArtSet() ? listLotParts(lot) : [];
-	const isComposed = lot.kind === "pen" && parts.length > 0;
 	return (
 		<>
-			{isComposed ? <span className="sr-only">{name}</span> : <LotPicture {...props} />}
+			{isArtSet() && isComposed(lot) ? (
+				<span className="sr-only">{name}</span>
+			) : (
+				<LotPicture {...props} />
+			)}
 			{parts.map((part) => (
 				<LotPart key={part.key} lot={lot} order={order} part={part} board={board} />
 			))}
@@ -110,8 +114,9 @@ export interface LotGhostProps {
 
 /**
  * The building to come on a lot you can buy at your Level (#1240's Resolution): its own picture,
- * drawn where it will stand, in the SpriteButton's ghost look, which follows the lot's hover and its
- * offer (#1345). It takes no press: the lot's tile and its tag do.
+ * drawn where it will stand, which for the dairy is its storehouse's place (#1497), in the
+ * SpriteButton's ghost look, which follows the lot's hover and its offer (#1345). It takes no press:
+ * the lot's tile and its tag do.
  */
 export function LotGhost({ lot }: LotGhostProps) {
 	return (
@@ -122,7 +127,7 @@ export function LotGhost({ lot }: LotGhostProps) {
 			data-lot-ghost=""
 			draggable={false}
 			className={spriteGhostClass}
-			sizeFor={(isArt) => findPictureSize(lot, lot.sprite, isArt)}
+			sizeFor={(isArt) => findGhostSize(lot, isArt)}
 		/>
 	);
 }
@@ -222,6 +227,16 @@ function findPictureSize(
 
 	const { width, height } = findFootprintBox(lot);
 	return { width, height: width, style: { position: "absolute", top: (height - width) / 2 } };
+}
+
+/** A ghost's place: its lot's picture's, or where the part that is the picture stands (#1497). */
+function findGhostSize(lot: Lot, isArt: boolean): ReturnType<typeof findPictureSize> {
+	const size = findPictureSize(lot, lot.sprite, isArt);
+	const part = isArt ? findPicturePart(lot) : null;
+	if (part === null) return size;
+
+	const { x, y, height } = findFootprintBox(lot);
+	return { style: { ...size.style, left: part.x - x, bottom: y + height - part.y } };
 }
 
 /**

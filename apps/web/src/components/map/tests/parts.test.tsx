@@ -2,7 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { OwnedPen } from "@sunny-pastures/sim";
+import type { OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
@@ -39,7 +39,17 @@ vi.mock("../board", async (importOriginal) => {
 });
 
 const cowPen: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
-const farm = { ...sim.newFarm("farm-parts"), pens: [null, cowPen] };
+const dairy: OwnedFacility = {
+	tier: 1,
+	jobs: [],
+	lastRecipe: null,
+	addOns: { loop: false, collector: false },
+};
+const farm = {
+	...sim.newFarm("farm-parts"),
+	pens: [null, cowPen],
+	facilities: [null, null, dairy],
+};
 
 afterEach(() => {
 	vi.unstubAllEnvs();
@@ -250,6 +260,44 @@ describe("FarmMap lot parts", () => {
 		});
 
 		expect(listDrawnParts("cowPen").some(isDrawnLit)).toBe(false);
+	});
+
+	it("draws a bought dairy as its parts, with no picture of its own, its button still named (#1497)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+
+		const parts = await findParts("Dairy");
+
+		expect(parts.map((part) => part.dataset["lotPart"]).sort()).toEqual([
+			"props/grain_bin_1.webp@10.28125,4.171875",
+			"props/hay_storehouse_2.webp@9.75,4.625",
+			"props/milk.webp@9.6875,3.71875",
+		]);
+		expect(screen.getByRole("button", { name: "Dairy" }).querySelector("img")).toBeNull();
+	});
+
+	it("opens the dairy from a press on any of its parts (#1497)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const { onOpen } = renderMap();
+
+		for (const part of await findParts("Dairy")) {
+			onOpen.mockClear();
+			await userEvent.click(part);
+			expect(onOpen).toHaveBeenCalledExactlyOnceWith(lots.find((lot) => lot.sprite === "dairy"));
+		}
+	});
+
+	it("lights every part of a hovered dairy together, and nothing else (#1497)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		renderMap();
+		const [part] = await findParts("Dairy");
+		if (part === undefined) throw new Error("The dairy has no part.");
+
+		await userEvent.hover(part);
+
+		expect(listDrawnParts("dairy")).toHaveLength(3);
+		expect(listDrawnParts("dairy").every(isDrawnLit)).toBe(true);
+		expect(document.querySelectorAll("img[data-lit]")).toHaveLength(3);
 	});
 
 	it("keeps a pen's placeholder, and draws no parts, while the art is unset", () => {
