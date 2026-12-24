@@ -8,6 +8,11 @@ import type { VersionedFarm } from "../index.js";
 import { recordings } from "./recordings.js";
 import { twoVersions } from "./twoVersions.js";
 
+// Replaying every recorded log took 2.7 to 4.7 s on CI and was cut off at Vitest's 5 s in 3 of 14
+// runs on slow runners (23 and 24 Dec 2026). It grows with each released version's logs, so this
+// leaves room for more of them.
+const recordingsTimeout = 20_000;
+
 const farmId = "farm-1";
 const versions = createVersions(twoVersions);
 const plant = (plot: number): Action => ({ type: "plant", plot, crop: "wheat" });
@@ -73,20 +78,24 @@ describe("compareLog (MUST-16.3; ADR-0006, section 9)", () => {
 		expect(compare({ rows: [], snapshots: [] })).toEqual([]);
 	});
 
-	it("finds nothing in any released version's recorded logs, read by today's rules", () => {
-		const game = createVersions(registry);
-		const logs = recordings.flatMap(({ rulesVersion, logs }) =>
-			logs.map((log) => ({
-				id: log.farmId,
-				rows: log.rows.map(({ hash, ...row }) => ({ ...row, rulesVersion, answerHash: hash })),
-			})),
-		);
+	it(
+		"finds nothing in any released version's recorded logs, read by today's rules",
+		() => {
+			const game = createVersions(registry);
+			const logs = recordings.flatMap(({ rulesVersion, logs }) =>
+				logs.map((log) => ({
+					id: log.farmId,
+					rows: log.rows.map(({ hash, ...row }) => ({ ...row, rulesVersion, answerHash: hash })),
+				})),
+			);
 
-		expect(logs.length).toBeGreaterThan(0);
-		for (const { id, rows } of logs) {
-			expect(game.listMismatches(id, { rows, snapshots: [] }), id).toEqual([]);
-		}
-	});
+			expect(logs.length).toBeGreaterThan(0);
+			for (const { id, rows } of logs) {
+				expect(game.listMismatches(id, { rows, snapshots: [] }), id).toEqual([]);
+			}
+		},
+		recordingsTimeout,
+	);
 
 	it("finds nothing in a snapshot written before its open version's content grew (#938)", () => {
 		const { facilities, ...farm } = stateAt(4);
