@@ -37,6 +37,7 @@ import {
 } from "@/components/ui";
 import { phraseLotOpens } from "@/components/words";
 
+import { findDrawnPart } from "./art";
 import { StallBell } from "./bell";
 import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
@@ -45,6 +46,7 @@ import {
 	findDecorationReach,
 	findPenStage,
 	isComposed,
+	listLotParts,
 	type PenStage,
 } from "./decorations";
 import { useGestures } from "./gestures";
@@ -625,7 +627,7 @@ function readCentre(element: HTMLElement | null): Point {
 	return { x: width / 2, y: height / 2 };
 }
 
-/** The pen the pointer is over or keyboard focus is on, whose parts light with it (#1291). */
+/** The lot the pointer is over or keyboard focus is on, whose parts light with it (#1291). */
 function useLight() {
 	const [light, setLight] = useState<Light>(unlit);
 	const handleLight = useCallback((cause: LightCause, lot: Lot, isOn: boolean) => {
@@ -787,7 +789,7 @@ function LotButton({
 		},
 		open: handleOpen,
 	});
-	const lotBox = useBought(isForSale);
+	const lotBox = useBought(lot, isForSale);
 	const isLightable = isComposed(lot) && !isForSale;
 	const handleFocus = (event: FocusEvent) => {
 		const isVisible = isFocusVisible(event.target);
@@ -939,28 +941,30 @@ function useOfferOpen(canBuy: boolean) {
  * The lot's box, which settles the lot as it turns from for sale to bought while the map shows it,
  * and never as the farm loads. Pattern: a hook syncing the DOM with the look in an effect.
  */
-function useBought(isForSale: boolean): RefObject<HTMLDivElement | null> {
+function useBought(lot: Lot, isForSale: boolean): RefObject<HTMLDivElement | null> {
 	const box = useRef<HTMLDivElement>(null);
 	const wasForSale = useRef(isForSale);
 	useEffect(() => {
 		const isBought = wasForSale.current && !isForSale;
 		wasForSale.current = isForSale;
-		if (isBought && box.current !== null) settleBought(box.current);
-	}, [isForSale]);
+		if (isBought && box.current !== null) settleBought(box.current, lot);
+	}, [lot, isForSale]);
 	return box;
 }
 
 /**
  * A bought lot's button takes the focus the offer's Buy had (#1288): it moves out of the offer's
- * popover as the lot turns bought, so the focus would fall to the page, and a keyboard player would
- * start again from the top. A pointer's focus shows no ring, so this moves only the focus. Then the
- * building pops in. That plays under reduced motion too: it is the map's own motion (DESIGN.md, "The
- * Still Stall Rule").
+ * popover as the lot turns bought, so the focus would fall to the page, and a keyboard player
+ * would start again from the top. A pointer's focus shows no ring, so this moves only the focus.
+ * Then the building pops in, and with it the parts the scenery draws outside the lot's box
+ * (#1497). That plays under reduced motion too: it is the map's own motion (DESIGN.md, "The Still
+ * Stall Rule").
  */
-function settleBought(box: HTMLElement) {
+function settleBought(box: HTMLElement, lot: Lot) {
 	const active = document.activeElement;
 	if (active === null || active === document.body) box.querySelector("button")?.focus();
-	popIn(box);
+	const parts = listLotParts(lot).map(({ key }) => findDrawnPart(key));
+	for (const each of [box, ...parts]) if (each !== null) popIn(each);
 }
 
 /**
@@ -1123,9 +1127,9 @@ function LockedTip({ lot, level, isShown }: LockedTipProps) {
 }
 
 /**
- * A bought pen's hover and blur, which light and put out its parts (#1291): a pen with the art set
- * is only its parts, drawn as scenery, so its button's own brightening shows nothing. A lot for
- * sale keeps the look of a lot for sale (#1288).
+ * A bought composed lot's hover and blur, which light and put out its parts (#1291): with the art
+ * set, it is only its parts, drawn as scenery, so its button's own brightening shows nothing. A
+ * lot for sale keeps the look of a lot for sale (#1288).
  */
 function findLightHandlers(lot: Lot, onLight: LotButtonProps["onLight"]) {
 	return {

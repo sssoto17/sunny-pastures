@@ -64,6 +64,13 @@ export const spritePartClass = [
 ].join(" ");
 
 /**
+ * A working building's slow swell (#1055), for a picture drawn outside its button too, as the dairy's
+ * storehouse is (#1497). The picture's own transform origin is its base.
+ */
+export const spriteBreatheClass =
+	"motion-safe:animate-[building-breathe_var(--duration-ambient)_var(--ease-in-out)_infinite]";
+
+/**
  * The picture of a piece to come, inside the button that offers it (#1240's Resolution): at 32% and
  * greyed (grayscale 0.7, sepia 0.2); 50% and less grey while the button is hovered, 55% while the
  * popover it opens is open. It fades over Base with `ease-in-out`, as the brightening does (#1189),
@@ -114,10 +121,7 @@ const spriteButton = tv({
 			shake: { motion: "animate-[token-shake_var(--duration-slow)_var(--ease-in-out)]" },
 			// A working building (#1055): an interface loop on the ambient beat, so it rests under
 			// reduced motion (DESIGN.md, The Still Stall Rule).
-			breathe: {
-				motion:
-					"origin-bottom motion-safe:animate-[building-breathe_var(--duration-ambient)_var(--ease-in-out)_infinite]",
-			},
+			breathe: { motion: `origin-bottom ${spriteBreatheClass}` },
 		},
 	},
 });

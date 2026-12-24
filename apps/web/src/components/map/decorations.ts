@@ -395,6 +395,19 @@ export function selectOwnersBought({ predicted }: FarmStore): Record<DecorationO
 	};
 }
 
+/**
+ * The selector for the keys of the pictures whose building has a job running, read through
+ * `useFarmShallow`: they breathe as a building in its lot's button does (#1144, #1497).
+ */
+export function selectWorkingPictures({ predicted }: FarmStore): readonly string[] {
+	return lots.flatMap((lot) => {
+		const facility = lot.kind === "facility" ? predicted?.facilities[lot.index] : null;
+		const isWorking = facility?.jobs.some((job) => job.status === "running") === true;
+		const picture = isWorking ? findPicturePart(lot) : null;
+		return picture === null ? [] : [picture.key];
+	});
+}
+
 /** The decorations `layer` draws when `bought` says which owners are bought. */
 export function listShownDecorations(
 	layer: DecorationLayer,

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
-import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
+import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
 import { spritePartClass } from "@/components/ui";
 
 import type * as Board from "../board";
@@ -230,23 +230,29 @@ describe("FarmMap lot parts", () => {
 		expect(drawn.filter((img) => !isPartOf(img)).every((img) => img.className === "")).toBe(true);
 	});
 
-	it("lights a pen's parts while it has keyboard focus, as on hover (#1291)", async () => {
-		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
-		renderMap();
-		await findParts("Cow pen");
-		const pen = screen.getByRole("button", { name: "Cow pen" });
-		answerFocusVisible(pen, true);
+	it.each([
+		["Cow pen", "cowPen"],
+		["Dairy", "dairy"],
+	])(
+		"lights the %s's parts while it has keyboard focus, as on hover (#1291, #1497)",
+		async (name, owner) => {
+			vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+			renderMap();
+			await findParts(name);
+			const lot = screen.getByRole("button", { name: name });
+			answerFocusVisible(lot, true);
 
-		act(() => {
-			pen.focus();
-		});
+			act(() => {
+				lot.focus();
+			});
 
-		expect(listDrawnParts("cowPen").every(isDrawnLit)).toBe(true);
-		act(() => {
-			pen.blur();
-		});
-		expect(listDrawnParts("cowPen").some(isDrawnLit)).toBe(false);
-	});
+			expect(listDrawnParts(owner).every(isDrawnLit)).toBe(true);
+			act(() => {
+				lot.blur();
+			});
+			expect(listDrawnParts(owner).some(isDrawnLit)).toBe(false);
+		},
+	);
 
 	it("lights nothing for a tap's focus, which isn't keyboard focus", async () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
@@ -298,6 +304,37 @@ describe("FarmMap lot parts", () => {
 		expect(listDrawnParts("dairy")).toHaveLength(3);
 		expect(listDrawnParts("dairy").every(isDrawnLit)).toBe(true);
 		expect(document.querySelectorAll("img[data-lit]")).toHaveLength(3);
+	});
+
+	it("stands the dairy's token above its storehouse, not on its footprint's corner (#1133, #1497)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		// jsdom lays nothing out: every picture is 280 px tall at its natural size, 140 at 1/2.
+		const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(280);
+		renderMap();
+		height.mockRestore();
+
+		const place = screen
+			.getByRole("button", { name: "Dairy" })
+			.closest("div")
+			?.querySelector<HTMLElement>("[data-goods-place]");
+		// The storehouse stands 124.875 px below the lot's top, and the token 4 px over its roof.
+		expect(place?.style.top).toBe("-19.125px");
+	});
+
+	it("pops the dairy's parts in as it is bought, and not as the farm loads (#1288, #1497)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const animate = vi.fn<Element["animate"]>();
+		Element.prototype.animate = animate;
+		const store = createHeldStore({ ...farm, facilities: [null, null, null] });
+		renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={vi.fn()} />, store);
+		expect(animate).not.toHaveBeenCalled();
+
+		holdFarm(store, farm);
+
+		// The lot's own box pops too: it names no decoration.
+		expect(animate.mock.contexts).toEqual(expect.arrayContaining(listDrawnParts("dairy")));
+		expect(animate).toHaveBeenCalledTimes(4);
+		Reflect.deleteProperty(Element.prototype, "animate");
 	});
 
 	it("keeps a pen's placeholder, and draws no parts, while the art is unset", () => {

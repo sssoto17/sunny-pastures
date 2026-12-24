@@ -114,6 +114,22 @@ describe("Scenery", () => {
 		]);
 	});
 
+	it("breathes a working dairy's storehouse, and nothing else, from where it stands (#1497)", () => {
+		setArt();
+		const running = { status: "running", recipe: "cream", readyAt: farm.time + 60_000 } as const;
+		const store = createHeldStore({ ...farm, facilities: [null, null, bakery] });
+		renderWithStore(<Scenery layer="props" />, store);
+		const listBreathing = () =>
+			[...document.querySelectorAll<HTMLElement>("img[data-decoration]")]
+				.filter((img) => img.className.includes("building-breathe"))
+				.map((img) => img.dataset["decoration"]);
+		expect(listBreathing()).toEqual([]);
+
+		holdFarm(store, { ...farm, facilities: [null, null, { ...bakery, jobs: [running] }] });
+
+		expect(listBreathing()).toEqual(["props/hay_storehouse_2.webp@9.75,4.625"]);
+	});
+
 	it("serves each picture from the art bucket's roads/ or props/ folder", () => {
 		setArt();
 		const [road] = listDrawn(renderMap());
@@ -153,10 +169,10 @@ describe("Scenery", () => {
 			position: "absolute",
 			left: "128px",
 			top: "185px",
-			transformOrigin: "center bottom",
+			transformOrigin: "0px 0px",
 			zIndex: "4",
 		});
-		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
+		const [, scale] = /^scale\(([\d.]+)\) translate\(-50%, -100%\)$/.exec(transform ?? "") ?? [];
 		expect(Number(scale)).toBeCloseTo(0.73 / 2, 5);
 	});
 
@@ -167,7 +183,7 @@ describe("Scenery", () => {
 		const piece = decorations.find((each) => each.key === key);
 		const { left, top, transform, clipPath } =
 			document.querySelector<HTMLElement>(`[data-decoration="${key}"]`)?.style ?? {};
-		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
+		const [, scale] = /^scale\(([\d.]+)\) translate\(-50%, -100%\)$/.exec(transform ?? "") ?? [];
 		const growth = Number(scale) / defaultArtScale;
 		const centre = Number.parseFloat(top ?? "") - (tileSize.height / 2) * growth;
 
@@ -229,7 +245,7 @@ describe("Scenery", () => {
 			'[data-decoration="props/wooden_fence_1.webp@7.75,-2.25"]',
 		);
 
-		expect(fence?.style.transform).toMatch(/^translate\(-50%, -100%\) scale\(-([\d.]+), \1\)$/);
+		expect(fence?.style.transform).toMatch(/^scale\(-([\d.]+), \1\) translate\(-50%, -100%\)$/);
 	});
 
 	it("lays the roads under every lot and stacks the props with the lots by depth", () => {
