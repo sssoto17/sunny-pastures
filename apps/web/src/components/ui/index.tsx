@@ -42,7 +42,12 @@ export { RisingWords } from "./risingWords";
 export { SheetDialog } from "./sheetDialog";
 export { SheetSprite, sheetLoopTime } from "./sheetSprite";
 export { SlotDisc } from "./slotDisc";
-export { SpriteButton, spriteGhostClass, spritePartClass } from "./spriteButton";
+export {
+	SpriteButton,
+	spriteBreatheClass,
+	spriteGhostClass,
+	spritePartClass,
+} from "./spriteButton";
 export { StageDialog } from "./stageDialog";
 export { StepLine } from "./stepLine";
 export { TabbedDialog } from "./tabbedDialog";

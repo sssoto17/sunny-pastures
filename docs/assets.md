@@ -71,7 +71,7 @@ page that day, except where marked.
 
 - Crop and product icons: covered by Microsoft Fluent Emoji, except animal feed. Sprout Lands
   probably covers some of the crops in pixel style.
-- Facility sprites: feed mill, bakery and dairy buildings still need a source in either style.
+- Facility sprites: feed mill and bakery buildings still need a source in either style.
 
 ## Before committing any asset
 

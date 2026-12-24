@@ -3,11 +3,12 @@ import { useState, type CSSProperties } from "react";
 import { findArtUrl } from "@/client/art";
 import { defaultArtScale } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
-import { spritePartClass } from "@/components/ui";
+import { spriteBreatheClass, spritePartClass } from "@/components/ui";
 
 import {
 	listShownDecorations,
 	selectOwnersBought,
+	selectWorkingPictures,
 	type Decoration,
 	type DecorationLayer,
 } from "./decorations";
@@ -23,13 +24,19 @@ export interface SceneryProps {
 /**
  * The map's decorations (#1179): the roads, drawn before the lots, so they lie under every one, or
  * the props, drawn after them with each its depth as its z-index. Scenery only: no pointer events,
- * hidden from assistive technology. It reads only which owners are bought, so a clock tick redraws
- * none of it (ADR-0010, section 4, "The clock").
+ * hidden from assistive technology. It reads only which owners are bought and which work, so a clock
+ * tick redraws none of it (ADR-0010, section 4, "The clock").
  */
 export function Scenery({ layer, light = unlit }: SceneryProps) {
 	const bought = useFarmShallow(selectOwnersBought);
+	const working = useFarmShallow(selectWorkingPictures);
 	return listShownDecorations(layer, bought).map((each) => (
-		<DecorationArt key={each.key} decoration={each} isLit={isLit(light, each)} />
+		<DecorationArt
+			key={each.key}
+			decoration={each}
+			isLit={isLit(light, each)}
+			isWorking={working.includes(each.key)}
+		/>
 	));
 }
 
@@ -37,6 +44,8 @@ interface DecorationArtProps {
 	readonly decoration: Decoration;
 	/** Brightened with its lot's button, as a part of a hovered or focused lot (#1291). */
 	readonly isLit: boolean;
+	/** Breathing, as the picture of a working building (#1144, #1497). */
+	readonly isWorking: boolean;
 }
 
 /**
@@ -48,7 +57,7 @@ interface DecorationArtProps {
  * its trees arrive (#1256, option 2), and with `crossOrigin`, as the hit board reads a lot part's
  * mask: one CORS mode is one cache entry, so a part's file is requested once, not twice (#1256).
  */
-function DecorationArt({ decoration, isLit }: DecorationArtProps) {
+function DecorationArt({ decoration, isLit, isWorking }: DecorationArtProps) {
 	const [failedUrl, setFailedUrl] = useState<string | null>(null);
 	const url = findArtUrl(decoration.path);
 	if (url === null || url === failedUrl) return null;
@@ -56,6 +65,7 @@ function DecorationArt({ decoration, isLit }: DecorationArtProps) {
 	const handleError = () => {
 		setFailedUrl(url);
 	};
+	const partClass = isWorking ? `${spritePartClass} ${spriteBreatheClass}` : spritePartClass;
 	return (
 		<img
 			alt=""
@@ -63,7 +73,7 @@ function DecorationArt({ decoration, isLit }: DecorationArtProps) {
 			draggable={false}
 			data-decoration={decoration.key}
 			// A part fades as its lot's button does (#1291); scenery never brightens.
-			{...(decoration.isPart ? { className: spritePartClass } : {})}
+			{...(decoration.isPart ? { className: partClass } : {})}
 			{...(isLit ? { "data-lit": "" } : {})}
 			src={url}
 			crossOrigin="anonymous"
@@ -127,8 +137,9 @@ const roadClip = (() => {
 })();
 
 /**
- * Scaled about its bottom centre, then moved up its own height and left half its width, so the
- * bottom centre lands on (`x`, `y`). A flat piece is clipped by `roadClip` and grows by
+ * Moved up its own height and left half its width, so its bottom centre lands on (`x`, `y`), then
+ * scaled about that point, which is its transform origin too, so a part that breathes or pops in
+ * (#1497) grows from where it stands. A flat piece is clipped by `roadClip` and grows by
  * `roadGrowth` about its tile's centre: its bottom centre moves down half the growth, so its edges
  * move out and its middle stays put (#1244). Its least size is its tile's in art px, which its art
  * fills: without it the box is 0×0 until the art loads, the clip lies off it, and Chromium's lazy
@@ -144,8 +155,8 @@ function findDecorationStyle({ x, y, scale, depth, isFlat, isFlipped }: Decorati
 		top: y + ((growth - 1) * tileSize.height) / 2,
 		maxWidth: "none",
 		// A flipped prop mirrors about its bottom centre, so it keeps its place (#952).
-		transform: `translate(-50%, -100%) scale(${isFlipped ? `${String(-drawnScale)}, ${String(drawnScale)}` : String(drawnScale)})`,
-		transformOrigin: "bottom center",
+		transform: `scale(${isFlipped ? `${String(-drawnScale)}, ${String(drawnScale)}` : String(drawnScale)}) translate(-50%, -100%)`,
+		transformOrigin: "0 0",
 		pointerEvents: "none",
 		...(isFlat ? { clipPath: roadClip, minWidth: artTile.width, minHeight: artTile.height } : {}),
 		...(depth === null ? {} : { zIndex: depth }),

@@ -5,7 +5,7 @@ import { selectIsReconnecting } from "@/client/store";
 import { useFarm, useFarmShallow } from "@/client/store/context";
 import { GoodPicture, GoodsToken, RisingGoods, RisingWords } from "@/components/ui";
 
-import { moveFocusToLot, useLotArt } from "./art";
+import { moveFocusToLot, useLotArt, usePartTop } from "./art";
 import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
 import type { Lot } from "./lots";
 import { findArtTop } from "./view";
@@ -43,7 +43,9 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 	const goods = look.count === 0 ? null : look;
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const place = useRef<HTMLSpanElement>(null);
-	const artTop = useLotArt(place, findArtTop);
+	const partTop = usePartTop(lot);
+	const ownTop = useLotArt(place, findArtTop);
+	const artTop = partTop ?? ownTop;
 	const { leaving, refusals, added, full, announcement, handleCollect } = useCollect(
 		lot,
 		goods,
