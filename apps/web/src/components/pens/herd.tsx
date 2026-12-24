@@ -2,7 +2,8 @@ import { useMemo, useRef, useState, type PointerEvent } from "react";
 
 import { currentContent, type FarmState } from "@sunny-pastures/sim";
 
-import { findArtUrl, Sprite, type SpriteId } from "@/client/sprites";
+import { findArtUrl } from "@/client/art";
+import { Sprite, type SpriteId } from "@/client/sprites";
 import { selectPen } from "@/client/store";
 import { useFarm, useProvidedFarm } from "@/client/store/context";
 import {

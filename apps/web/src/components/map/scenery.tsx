@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 
-import { defaultArtScale, findArtUrl } from "@/client/sprites";
+import { findArtUrl } from "@/client/art";
+import { defaultArtScale } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
 import { spritePartClass } from "@/components/ui";
 

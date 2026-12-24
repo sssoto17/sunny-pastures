@@ -8,7 +8,7 @@ Source: a deep-research run on 2026-10-26 that covered several cosy-game themes.
 packs that fit Sunny Pastures' farm and bakery. Licences are as reported then and have not been
 rechecked; check each pack's page before using it.
 
-Last changed: 2026-12-21.
+Last changed: 2026-12-24.
 
 ## Chosen for M4
 
@@ -25,6 +25,11 @@ Decided 19 Nov 2026 (meeting with Dannie, #127) and 22 Nov (ADR-0010, section 7)
   which keeps its own `scale` (#951): the same size on the map from a ninth of the pixels. Before
   it, the exports were the pack export's size, drawn at 1/6 (#1067). Locally, `pnpm dev` serves a
   folder of them from outside the repo when `.env` sets `LOCAL_ART_DIR` (`.env.example`).
+- **Favicon** (#1366): two square PNG exports of the pack's tractor, in the bucket's `v3/icons/`
+  folder: `favicon-64.png` (64 × 64, the browser tab), with a transparent background, and
+  `favicon-180.png` (180 × 180, the Apple touch icon for home screens), on solid linen (`card`).
+  With the variable unset, the page links the hand-drawn `favicon.ico` and `icon.svg` in
+  `apps/web/public/`.
 - **Placeholders** in `apps/web/public/sprites/placeholder/` are hand-written SVGs, committed; the
   game falls back to them when the variable is unset, as in CI.
 - The packs are credited in [`CREDITS.md`](../CREDITS.md), since their sprites shipped on staging

@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type Content } from "@sunny-pastures/sim";
 
+import { findArtUrl, isArtSet } from "@/client/art";
+
 import {
-	findArtUrl,
-	isArtSet,
 	listSpriteUrls,
 	readSpriteScale,
 	spriteManifest,
