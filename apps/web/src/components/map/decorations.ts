@@ -579,15 +579,14 @@ const exportCell = 128;
 
 /**
  * Each pen's patches, one per animal in slot order, and the bubble's place. A patch is where one
- * animal's feet may walk, as `col,row` corners, and its route starts in its middle. No two of a pen's
- * patches come near enough for their animals to cover each other, whatever each one's route does, and
- * the first slots' patches are far apart, so a pen with two animals spreads them.
- * Each patch is clear of the pen's parts and keeps its animal's order with the props: the herd draws
- * at its pen lot's depth, over the props of lower depth and under those of the same depth or more, so
- * a patch's `col + row` lies between the sums of the props it stands in front of and those it stands
- * behind: 10.875 to 12.3125 in the chicken pen (the grain bin to the haystack), 6 to 7.25 in the cow
- * pen (the trough to the manure pile). A chicken that overlaps the trough stays in front of it, from
- * 11.625; the back row stands clear to its right.
+ * animal's feet may walk, as `col,row` corners, and its route starts in its middle. The admin placed
+ * them with the full herds on screen (#1241, 25 Dec 2026), clear of the feed that the trough's
+ * upgrades add. Two pairs may cover each other a little, and the nearer one draws in front: chickens
+ * 2 and 5 by about a fifth of their height, and cows 2 and 3 by about a third.
+ * Each patch is clear of its pen's props. The herd draws at its pen lot's depth, over the props of
+ * lower depth and under the rest, so a chicken draws over the rock even from behind it (#1364).
+ * The chickens' feet keep a `col + row` of 10.875 to 12.3125, and the cows' one of 6 to 7.25, but for
+ * cow 2, which walks at the back from 5.55.
  * The bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue` over
  * `feed_trough_1`): 482 px at 1/6, × 0.99 in the chicken pen and × 0.9 in the cow pen.
  */
@@ -596,15 +595,15 @@ const penStages = {
 		kind: "chicken",
 		patches: [
 			// In front, by the trough.
-			readTiles("5.44,6.36 5.6,6.2 5.75,6.35 5.59,6.51"),
-			// Back right, by the grain bin.
-			readTiles("5.76,5.14 5.925,4.975 6.015,5.065 5.85,5.23"),
+			readTiles("5.205625,6.39125 5.365625,6.23125 5.515625,6.38125 5.355625,6.54125"),
+			// Back, in front of the grain bin.
+			readTiles("5.79125,5.42125 5.95625,5.25625 6.04625,5.34625 5.88125,5.51125"),
 			// In front, in the middle.
-			readTiles("5.8,6 5.95,5.85 6.05,5.95 5.9,6.1"),
-			// Back, in the middle.
-			readTiles("5.45,5.45 5.575,5.325 5.665,5.415 5.54,5.54"),
+			readTiles("5.7375,6.03125 5.8875,5.88125 5.9875,5.98125 5.8375,6.13125"),
+			// Back left, by the feed sacks.
+			readTiles("5.29375,5.575 5.41875,5.45 5.50875,5.54 5.38375,5.665"),
 			// In front, by the haystack.
-			readTiles("6.15,5.65 6.3,5.5 6.45,5.65 6.3,5.8"),
+			readTiles("6.18125,5.68125 6.33125,5.53125 6.48125,5.68125 6.33125,5.83125"),
 		],
 		trough: { col: 5.15625, row: 6.46875, lift: 0.7 * (482 / 6) * 0.99 },
 	},
@@ -612,11 +611,11 @@ const penStages = {
 		kind: "cow",
 		patches: [
 			// Left, in front of the trough.
-			readTiles("7.04,-0.52 7.17,-0.65 7.31,-0.51 7.09,-0.51"),
-			// Right, by the manure pile.
-			readTiles("7.965,-1.815 8.085,-1.935 8.285,-1.735 8.165,-1.615"),
-			// The middle, behind the stone wall.
-			readTiles("7.675,-1.025 7.775,-1.125 7.975,-0.925 7.875,-0.825"),
+			readTiles("7.305625,-0.816875 7.435625,-0.946875 7.575625,-0.806875 7.355625,-0.806875"),
+			// Back, by the haystack.
+			readTiles("7.465,-1.94 7.585,-2.06 7.785,-1.86 7.665,-1.74"),
+			// Right, behind the stone wall.
+			readTiles("8.20625,-1.384375 8.30625,-1.484375 8.50625,-1.284375 8.40625,-1.184375"),
 		],
 		trough: { col: 7, row: -1, lift: 0.7 * (482 / 6) * 0.9 },
 	},
