@@ -1,8 +1,8 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
+import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
@@ -55,8 +55,8 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-function renderMap(onOpen = vi.fn()) {
-	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
+function renderMap(onOpen = vi.fn(), state: FarmState = farm) {
+	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(state));
 	return { onOpen };
 }
 
@@ -108,7 +108,7 @@ describe("FarmMap lot parts", () => {
 
 		const parts = await findParts("Cow pen");
 
-		expect(parts).toHaveLength(6);
+		expect(parts).toHaveLength(7);
 		expect(screen.getByRole("button", { name: "Cow pen" }).querySelector("img")).toBeNull();
 	});
 
@@ -164,6 +164,47 @@ describe("FarmMap lot parts", () => {
 		expect(onOpen).toHaveBeenCalledExactlyOnceWith(lots.find((lot) => lot.sprite === "cowPen"));
 	});
 
+	it("gives a trough upgrade's sack or haystack a box that opens its pen, once it is bought, and the straw cart none (#1241)", async () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const readBoxes = (parts: readonly HTMLElement[]) =>
+			parts
+				.map((part) => part.dataset["lotPart"] ?? "")
+				.filter((key) => /sack|haystack|cart/.test(key));
+		renderMap();
+		// The back haystack isn't drawn yet, so nothing there takes a press.
+		expect(readBoxes(await findParts("Cow pen"))).toEqual([
+			"props/haystack_1.webp@6.96875,-0.28125",
+		]);
+		cleanup();
+
+		const large = { ...cowPen, troughCapacity: 3 };
+		const { onOpen } = renderMap(vi.fn(), { ...farm, pens: [large, large] });
+		const chickenParts = await findParts("Chicken pen");
+		const cowParts = await findParts("Cow pen");
+
+		expect(readBoxes(chickenParts)).toEqual([
+			"props/filled_sack_1.webp@5.015625,5.3125",
+			"props/filled_sack_1.webp@4.90625,5.53125",
+			"props/filled_sack_1.webp@5.140625,5.5",
+			"props/haystack_1.webp@6.9375,5.375",
+			"props/empty_sack_1.webp@6,6.75",
+		]);
+		expect(readBoxes(cowParts)).toEqual([
+			"props/haystack_1.webp@7.03125,-1.96875",
+			"props/haystack_1.webp@6.96875,-0.28125",
+		]);
+		for (const [sprite, parts] of [
+			["chickenPen", chickenParts],
+			["cowPen", cowParts],
+		] as const) {
+			for (const part of parts) {
+				onOpen.mockClear();
+				await userEvent.click(part);
+				expect(onOpen).toHaveBeenCalledExactlyOnceWith(lots.find((lot) => lot.sprite === sprite));
+			}
+		}
+	});
+
 	it("gives the order stall its basket's box beside its own picture", async () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		renderMap();
@@ -212,7 +253,7 @@ describe("FarmMap lot parts", () => {
 		await userEvent.hover(fence);
 
 		expect(listDrawnParts("cowPen").every(isDrawnLit)).toBe(true);
-		expect(listDrawnParts("cowPen")).toHaveLength(6);
+		expect(listDrawnParts("cowPen")).toHaveLength(7);
 		expect(listUnlitScenery()).toEqual([]);
 		await userEvent.unhover(fence);
 		expect(listDrawnParts("cowPen").some(isDrawnLit)).toBe(false);
