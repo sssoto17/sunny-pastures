@@ -6,6 +6,7 @@ import { useState, type ReactNode, type RefObject } from "react";
 import {
 	currentContent,
 	findNextUpgrade,
+	troughCapacityOf,
 	type Action,
 	type OwnedPen,
 	type PenUpgrade,
@@ -24,6 +25,7 @@ import {
 	phraseNoneLeft,
 	phrasePenUpgrade,
 	phraseRefusal,
+	phraseTroughSize,
 	phraseUpgradeTag,
 } from "@/components/words";
 
@@ -177,6 +179,8 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 	});
 	return (
 		<section aria-label="Upgrades" className="grid grid-cols-2 gap-2 border-t border-edge pt-3">
+			{/* The map shows the size as props that assistive technology can't read (#1241, BASE-03). */}
+			<p className="sr-only">{phraseTroughSize(troughCapacityOf(pen, rule))}</p>
 			{tried.map(({ action, result, ...upgrade }) => (
 				<UpgradeButton
 					key={action.type}
