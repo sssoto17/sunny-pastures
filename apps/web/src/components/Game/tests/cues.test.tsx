@@ -72,6 +72,22 @@ async function loadAndCollectEgg() {
 	await user.click(screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" }));
 }
 
+/** Lays out a 256 px lot drawn at zoom 0.5, 200 screen px down, and every picture at `art`. */
+function stubBoxes(art: { readonly y: number; readonly height: number }): () => void {
+	const boxes = vi
+		.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+		.mockImplementation(function (this: HTMLElement) {
+			return this instanceof HTMLImageElement
+				? DOMRect.fromRect({ x: 0, width: 100, ...art })
+				: DOMRect.fromRect({ x: 0, y: 200, width: 128, height: 74 });
+		});
+	const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
+	return () => {
+		boxes.mockRestore();
+		width.mockRestore();
+	};
+}
+
 /** Waits `ms` of real time: the harness fakes only the clock and the intervals. */
 function waitFor(ms: number): Promise<void> {
 	return new Promise((resolve) => {
@@ -139,14 +155,7 @@ describe("attention cues", () => {
 	it("stands the token above its pen's art with a gap, at any zoom (#1133)", async () => {
 		// jsdom lays nothing out, so the boxes are stubbed: a 256 px lot drawn at zoom 0.5, its art's
 		// top 90 screen px above the lot's, so 180 of the lot's px.
-		const boxes = vi
-			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-			.mockImplementation(function (this: HTMLElement) {
-				return this instanceof HTMLImageElement
-					? DOMRect.fromRect({ x: 0, y: 110, width: 100, height: 160 })
-					: DOMRect.fromRect({ x: 0, y: 200, width: 128, height: 74 });
-			});
-		const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
+		const restoreBoxes = stubBoxes({ y: 110, height: 160 });
 		try {
 			stubMotion(false);
 			await loadAwayFarm();
@@ -157,8 +166,23 @@ describe("attention cues", () => {
 			expect(place?.style.top).toBe("-184px");
 			expect(place?.className).toContain("-translate-y-full");
 		} finally {
-			boxes.mockRestore();
-			width.mockRestore();
+			restoreBoxes();
+		}
+	});
+
+	it("stands the token over a composed pen at one height, not on its animals' or bubble's pictures", async () => {
+		// With the art set, the pen has no picture of its own: every image in it is something else's.
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const restoreBoxes = stubBoxes({ y: 260, height: 74 });
+		try {
+			stubMotion(false);
+			await loadAwayFarm();
+
+			const token = screen.getByRole("button", { name: "Collect 1 egg from the chicken pen" });
+			expect(token.closest<HTMLElement>("[data-goods-place]")?.style.top).toBe("-42px");
+		} finally {
+			restoreBoxes();
+			vi.unstubAllEnvs();
 		}
 	});
 

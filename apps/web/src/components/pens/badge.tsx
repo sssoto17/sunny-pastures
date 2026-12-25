@@ -23,7 +23,7 @@ export function PenBadge({ index, ...badge }: PenBadgeOwnProps) {
 	const head = pen === null ? null : findPenHead(pen, index, now);
 	if (head?.good === null || head === null) return null;
 
-	return <LotBadge kind="pen" good={head.good} progress={head.progress} {...badge} />;
+	return <LotBadge kind="pen" index={index} good={head.good} progress={head.progress} {...badge} />;
 }
 
 interface PenHoverProps extends PenBadgeProps {

@@ -18,7 +18,7 @@ export function useLotArt<T>(
 	useLayoutEffect(() => {
 		const token = place.current;
 		const lot = token?.parentElement ?? null;
-		const art = token === null || lot === null ? null : findLotArt(lot, token);
+		const art = lot === null ? null : findLotArt(lot);
 		if (lot === null || art === null) return;
 
 		return followArt(lot, art, measure, setFound);
@@ -73,9 +73,12 @@ function followSize(art: HTMLElement, onSize: () => void): () => void {
 	};
 }
 
-/** The lot's own picture: its first image outside the token, whose fanned pictures are images too. */
-function findLotArt(lot: HTMLElement, token: HTMLElement): HTMLImageElement | null {
-	return [...lot.querySelectorAll("img")].find((image) => !token.contains(image)) ?? null;
+/**
+ * The lot's own picture, in the button that holds its tile; null for a composed pen, which has none.
+ * The token's pictures, the animals' and the feed bubble's are images in the lot's box too.
+ */
+function findLotArt(lot: HTMLElement): HTMLImageElement | null {
+	return lot.querySelector("[data-lot-tile]")?.closest("button")?.querySelector("img") ?? null;
 }
 
 /** Moves keyboard focus from the token in `place` to its lot's button, if the token had it. */

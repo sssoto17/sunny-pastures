@@ -138,7 +138,9 @@ function WorkingBadge({
 	const head = facility === null ? null : findHead(facility, index, now);
 	if (head?.good === null || head === null) return null;
 
-	return <LotBadge kind="facility" good={head.good} progress={head.progress} {...badge} />;
+	return (
+		<LotBadge kind="facility" index={index} good={head.good} progress={head.progress} {...badge} />
+	);
 }
 
 /**
@@ -182,7 +184,10 @@ function useLongPress() {
 		handlers: {
 			onPointerDownCapture: (event: PointerEvent) => {
 				// A phone's sheet is a child here for React alone: a touch on its scrim is none on the building.
-				const isInside = event.currentTarget.contains(event.target as Node);
+				// The building's badge is one too, and draws outside its box (`LotBadgePlace`).
+				const target = event.target as Element;
+				const isInside =
+					event.currentTarget.contains(target) || target.closest("[data-facility-badge]") !== null;
 				if (event.pointerType !== "touch" || !isInside) return;
 
 				cancel();
