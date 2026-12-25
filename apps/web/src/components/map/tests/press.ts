@@ -16,8 +16,10 @@ export function getLotTile(name: string | RegExp): HTMLElement {
 
 /** The badge of the lot whose button is called `name`: the box the hover card opens from (#1369). */
 export function getLotBadge(name: string | RegExp): HTMLElement {
-	const lot = getLotTile(name).closest("button")?.parentElement;
-	const badge = lot?.querySelector("[data-progress]")?.parentElement ?? null;
+	const { lotTile: kind = "", lotIndex: index = "" } = getLotTile(name).dataset;
+	const badge = document.querySelector<HTMLElement>(
+		`[data-${kind}="${index}"] > [data-${kind}-badge]`,
+	);
 	if (badge === null) throw new Error(`The lot "${String(name)}" has no badge.`);
 
 	return badge;

@@ -6,6 +6,8 @@ import type { FarmState, OwnedFacility } from "@sunny-pastures/sim";
 import { useFarmHarness } from "@/client/store/tests/clock";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
+import { decorations } from "../decorations";
+import { lotDepth, lots } from "../lots";
 import { getLotBadge, getLotTile } from "./press";
 
 const start = 1_000_000;
@@ -224,5 +226,27 @@ describe("a press on a piece of the map (#1206)", () => {
 		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
 		expect(screen.queryByRole("group", { name: "Feed mill" })).toBeNull();
 		fireEvent.pointerUp(tile, mouse);
+	});
+
+	it("draws a working lot's badge over every lot and decoration, on its lot's top edge (#1508)", async () => {
+		const milling = owned([{ status: "running", recipe: "chickenFeed", readyAt: start + 60_000 }]);
+		await renderLoadedFarm(harness, start, {
+			pens: [
+				{ trough: 0, animals: [{ status: "producing", readyAt: start + 90_000 }], products: 0 },
+			],
+			facilities: [milling],
+		});
+
+		for (const name of [/^Chicken pen/, /^Feed mill/]) {
+			const place = getLotBadge(name).parentElement;
+			const layer = place?.closest<HTMLElement>("[data-lot-labels]");
+			const depths = [...lots.map(lotDepth), ...decorations.map(({ depth }) => depth ?? 0)];
+			expect(Number(layer?.style.zIndex)).toBeGreaterThan(Math.max(...depths));
+
+			const lot = getLotTile(name).closest("button")?.closest<HTMLElement>("div[style]");
+			expect(place?.style.left).toBe(lot?.style.left);
+			expect(place?.style.top).toBe(lot?.style.top);
+			expect(place?.style.width).toBe(lot?.style.width);
+		}
 	});
 });

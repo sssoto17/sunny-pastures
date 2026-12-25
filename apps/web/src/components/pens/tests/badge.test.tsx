@@ -31,24 +31,23 @@ function renderFarm(changes: Partial<FarmState>) {
 	return renderLoadedFarm(harness, start, { pens: [laying], ...changes });
 }
 
-/** The pen's lot: the box the badge stands in. */
-function readPenLot(): HTMLElement | null {
-	return getLotTile(/^Chicken pen/).closest<HTMLElement>("span.relative");
+/** The pen's ring, in the map's layer over the lots; null while no egg is on its way. */
+function queryRing(): Element | null {
+	return document.querySelector("[data-pen-badge] [data-progress]");
 }
 
 describe("the pen's badge and hover card (#1263)", () => {
 	it("shows the egg on its way, ringed by its progress", async () => {
 		await renderFarm({});
 
-		const badge = readPenLot()?.querySelector("[data-progress]");
-		expect(badge?.getAttribute("data-progress")).toBe("0.25");
+		expect(queryRing()?.getAttribute("data-progress")).toBe("0.25");
 	});
 
 	it("shows no badge while no egg is on its way", async () => {
 		const hungry: OwnedPen = { trough: 0, animals: [{ status: "idle" }], products: 0 };
 		await renderFarm({ pens: [hungry] });
 
-		expect(readPenLot()?.querySelector("[data-progress]")).toBeNull();
+		expect(queryRing()).toBeNull();
 	});
 
 	it("grows the hover card from the badge, with the egg's time left", async () => {
@@ -59,8 +58,12 @@ describe("the pen's badge and hover card (#1263)", () => {
 
 		expect(within(card).getByText("Laying · next in 2 min 15 s")).toBeTruthy();
 		// The badge gives way to the card's disc, which it grows from.
-		expect(readPenLot()?.querySelector("[data-progress]")).toBeNull();
-		expect(readPenLot()?.contains(card)).toBe(false);
+		expect(queryRing()).toBeNull();
+		expect(
+			getLotTile(/^Chicken pen/)
+				.closest("span.relative")
+				?.contains(card),
+		).toBe(false);
 	});
 
 	it("lights the pen's drawn parts on hover, and puts them out on leave (#1291)", async () => {

@@ -148,6 +148,18 @@ describe("FacilityPopover", () => {
 		expect(screen.queryByRole("group", { name: "Bakery" })).toBeNull();
 		expect(screen.getByRole("dialog", { name: "Bakery" })).toBeTruthy();
 	});
+	it("shows the head on a long touch on the badge too, which draws outside the building's box", async () => {
+		const running = { status: "running", recipe: "bread", readyAt: start + 45_000 } as const;
+		const user = await renderFarm({ facilities: [owned(1), owned(1, [running])] });
+		const badge = getLotBadge(/^Bakery/);
+
+		await user.pointer({ keys: "[TouchA>]", target: badge });
+		const head = await screen.findByRole("group", { name: "Bakery" }, { timeout: 1000 });
+		await user.pointer({ keys: "[/TouchA]", target: badge });
+
+		expect(head).toBeTruthy();
+		expect(screen.queryByRole("dialog", { name: "Bakery" })).toBeNull();
+	});
 	it("closes the long touch's head on a touch elsewhere, with no dialog", async () => {
 		const user = await renderFarm({});
 		const tile = getLotTile(/^Bakery/);
@@ -205,12 +217,12 @@ describe("FacilityPopover", () => {
 		await renderFarm({ facilities: [owned(1, [running]), owned(2)] });
 
 		const mill = getLotTile(/^Feed mill/).closest("button");
-		const lot = mill?.parentElement;
 		expect(mill?.getAttribute("data-motion")).toBe("breathe");
-		expect(lot?.querySelector("[data-progress]")?.getAttribute("data-progress")).toBe("0.25");
+		const badge = getLotBadge(/^Feed mill/);
+		expect(badge.querySelector("[data-progress]")?.getAttribute("data-progress")).toBe("0.25");
 		const bakery = getLotTile(/^Bakery/).closest("button");
 		expect(bakery?.getAttribute("data-motion")).toBe("rest");
-		expect(bakery?.parentElement?.querySelector("[data-progress]")).toBeNull();
+		expect(document.querySelectorAll("[data-facility-badge]")).toHaveLength(1);
 	});
 
 	it("makes chicken feed from wheat at the feed mill, and collect moves it to the barn", async () => {

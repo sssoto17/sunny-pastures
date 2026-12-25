@@ -26,6 +26,7 @@ import { useSprite } from "@/client/sprites";
 import { selectHintStep } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
+import { LotBadgePlace } from "@/components/lotFloat";
 import {
 	Badge,
 	Coin,
@@ -726,8 +727,8 @@ function Lots(props: LotsProps) {
 				/>
 			))}
 			<Scenery layer="props" light={light} />
-			{/* What hangs under a lot for sale, its Buy tag or its locked tip, over every lot and
-			    prop, whose depths are small sums of tiles (#1288). */}
+			{/* What hangs under a lot for sale, its Buy tag or its locked tip, and a working lot's
+			    badge, over every lot and prop, whose depths are small sums of tiles (#1288). */}
 			<div ref={setLabels} data-lot-labels="" style={overLotsStyle} />
 		</>
 	);
@@ -747,7 +748,7 @@ interface LotButtonProps {
 	/** Lights or puts out a lot's parts, for its hover or its keyboard focus (#1291). */
 	readonly onLight: (cause: LightCause, lot: Lot, isOn: boolean) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
-	/** The layer over every lot that its Buy tag or locked tip hangs in; null until it mounts. */
+	/** The layer over every lot that its Buy tag, locked tip or badge draws in; null until it mounts. */
 	readonly labels: HTMLElement | null;
 }
 
@@ -827,7 +828,11 @@ function LotButton({
 			onFocus={handleTokenFocus}
 		>
 			{placeButton(look, button, {
-				renderBought: () => renderLot(lot, button, findPenStage(lot)),
+				renderBought: () => (
+					<LotBadgePlace layer={labels} x={x} y={y} width={width}>
+						{renderLot(lot, button, findPenStage(lot))}
+					</LotBadgePlace>
+				),
 				renderSale: () => (
 					<LotSale
 						lot={lot}
