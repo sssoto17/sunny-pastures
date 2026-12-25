@@ -341,9 +341,9 @@ describe("Scenery", () => {
 		expect(map.querySelector('img[src*="placeholder/road"]')).toBeNull();
 	});
 
-	it("doesn't redraw on a new farm that buys nothing, and does when a building is bought", () => {
+	it("doesn't redraw as a tick empties a trough and buys nothing, and does when a building is bought", () => {
 		setArt();
-		const store = createHeldStore(farm);
+		const store = createHeldStore({ ...farm, pens: [null, { ...cowPen, trough: 1 }] });
 		const onRender = vi.fn();
 		renderWithStore(
 			<Profiler id="scenery" onRender={onRender}>
@@ -353,10 +353,11 @@ describe("Scenery", () => {
 		);
 		onRender.mockClear();
 
-		holdFarm(store, { ...farm, time: farm.time + 1_000, coins: farm.coins + 1 });
+		const later = { time: farm.time + 1_000, coins: farm.coins + 1, pens: [null, cowPen] };
+		holdFarm(store, { ...farm, ...later });
 		expect(onRender).not.toHaveBeenCalled();
 
-		holdFarm(store, buyBuildings(false));
+		holdFarm(store, buyBuildings(true));
 		expect(onRender).toHaveBeenCalled();
 	});
 });
