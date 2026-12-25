@@ -7,7 +7,7 @@ import { spriteBreatheClass, spritePartClass } from "@/components/ui";
 
 import {
 	listShownDecorations,
-	selectOwnersBought,
+	selectOwnerSizes,
 	selectWorkingPictures,
 	type Decoration,
 	type DecorationLayer,
@@ -24,13 +24,13 @@ export interface SceneryProps {
 /**
  * The map's decorations (#1179): the roads, drawn before the lots, so they lie under every one, or
  * the props, drawn after them with each its depth as its z-index. Scenery only: no pointer events,
- * hidden from assistive technology. It reads only which owners are bought and which work, so a clock
- * tick redraws none of it (ADR-0010, section 4, "The clock").
+ * hidden from assistive technology. It reads only which owners are bought, their troughs' sizes and
+ * which work, so a clock tick redraws none of it (ADR-0010, section 4, "The clock").
  */
 export function Scenery({ layer, light = unlit }: SceneryProps) {
-	const bought = useFarmShallow(selectOwnersBought);
+	const sizes = useFarmShallow(selectOwnerSizes);
 	const working = useFarmShallow(selectWorkingPictures);
-	return listShownDecorations(layer, bought).map((each) => (
+	return listShownDecorations(layer, sizes).map((each) => (
 		<DecorationArt
 			key={each.key}
 			decoration={each}

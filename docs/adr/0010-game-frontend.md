@@ -120,7 +120,8 @@ what you see is what you hit:
    (the pack has no pen building) takes the pointer on its tiles and on its parts' visible pixels,
    so does the dairy, built from LeviArt's props (#1497), and the order stall on its basket's too.
    With the art set, a pen and the dairy draw their parts in place of their placeholder. Their other
-   decorations still take none.
+   decorations still take none. A pen's sack or haystack that comes with a trough upgrade (#1241) is
+   a part only once it shows.
 
 - **Pattern:** the browser stays the hit tester. Each picture is loaded once with `crossOrigin`, its
   alpha read from a canvas into a mask of 4 px squares (`map/hits.ts`, `map/board.ts`), and the mask
