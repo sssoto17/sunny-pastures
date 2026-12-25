@@ -11,7 +11,7 @@ export type Draft<T> = T extends readonly (infer U)[]
 /**
  * A fresh, writable copy of rules version 3's content: the slice grown by M6 (#857, #861), as a JSON
  * copy, since content is plain data. The check's tests break this copy, never a version's content:
- * versions 1 to 6 are frozen (#856, #926, #1191, #1439).
+ * versions 1 to 7 are frozen (#856, #926, #1191, #1439, #1502).
  */
 export function draftSlice(): Draft<Content> {
 	return JSON.parse(JSON.stringify(v3Content)) as Draft<Content>;

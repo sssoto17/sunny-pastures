@@ -690,11 +690,12 @@ tone, and on touch a tap on a stop with nothing to do shows it for 2.2 s.
 
 A working building's badge on the map (#1144): a 48 px linen disc with what is being made (a
 GoodPicture at `xs`), ringed 4 px by the job's progress in hedge green over a pale linen track, on
-the float shadow. It stands over the building's top right while a job runs, and the building
-breathes meanwhile (SpriteButton's `breathe`: a slow swell from its base on the ambient beat,
-resting under reduced motion). On a desktop, a pointer on the badge opens the HoverCard, and one
-elsewhere on the building or pen opens nothing; a press on it opens the panel (#1369). Decoration:
-the building's name and its hover say it in words.
+the float shadow. It stands over the building's top right while a job runs, in front of every
+building and decoration on the map (#1508), and the building breathes meanwhile (SpriteButton's
+`breathe`: a slow swell from its base on the ambient beat, resting under reduced motion). On a
+desktop, a pointer on the badge opens the HoverCard, and one elsewhere on the building or pen opens
+nothing; a press on it opens the panel (#1369). Decoration: the building's name and its hover say it
+in words.
 
 ### HoverCard
 

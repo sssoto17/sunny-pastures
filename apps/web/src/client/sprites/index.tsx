@@ -6,6 +6,8 @@
 
 import { useEffect, useState, type ComponentProps } from "react";
 
+import { findArtUrl, isArtSet } from "@/client/art";
+
 import { decodePicture, preloadSprites, waitForVisiblePictures } from "./pictures";
 
 /** A picture the game draws: the content ids the slice lists, plus the map's own pieces. */
@@ -103,14 +105,8 @@ export const spriteManifest = {
 	cowPen: { name: "cow-pen" },
 	feedMill: { name: "feed-mill" },
 	bakery: { name: "bakery" },
-	dairy: {
-		name: "dairy",
-		// From Arti's Miscellaneous Icons Pack, a sheet with its own pixel scale (#951): the admin's
-		// crop is 404 px at its widest at the pack's size, a third of that in the v3 export (#1274),
-		// drawn here at 205 px, a little inside the footprint-2 diamond's 256 px (#1040). That
-		// widest part is centred at the crop's bottom, so the default anchor fits it.
-		scale: (3 * 205) / 404,
-	},
+	// The storehouse the map builds the dairy from (#1497), so its ghost and its pictures match it.
+	dairy: { name: "props/hay_storehouse_2" },
 	coins: { name: "coins" },
 	xp: { name: "xp" },
 	barn: { name: "barn" },
@@ -165,17 +161,6 @@ export async function waitForFirstView(): Promise<void> {
  */
 export function preloadAllSprites(): () => void {
 	return preloadSprites(listSpriteUrls());
-}
-
-/**
- * Where `path`, a file in the art bucket with its extension (`props/tree_3.webp`), is served from:
- * `NEXT_PUBLIC_ART_BASE_URL/<path>`; null while the art is unset. For pictures with no placeholder,
- * the map's decorations (#1179), which draw nothing without the art.
- */
-export function findArtUrl(path: string): string | null {
-	if (!isArtSet()) return null;
-
-	return `${readArtBase().replace(/\/$/, "")}/${path}`;
 }
 
 /** The feeding trough's art; null while the art is unset, when its pen's feed stands in (#1263, #1486). */
@@ -267,15 +252,6 @@ function FirstCell({ src, alt, className, onError }: FirstCellProps) {
 }
 
 /**
- * Whether the real art is served: `NEXT_PUBLIC_ART_BASE_URL` is set and not empty. The map draws
- * real sprites at their natural size × `readSpriteScale` and placeholders in a fixed box, so it asks
- * this (#950).
- */
-export function isArtSet(): boolean {
-	return readArtBase() !== "";
-}
-
-/**
  * The factor the map draws `id`'s real art at, from its natural size: its entry's `scale`, else
  * `defaultArtScale`, which fits LeviArt's art to the 128 × 74 px grid (ADR-0010, "Mood"; #950,
  * decision 4). The WebP exports are a third of the pack exports' pixel size (#1067, #1274).
@@ -341,8 +317,4 @@ function useDecodedSwap(next: Shown): Shown {
 
 function placeholderUrl(id: SpriteId): string {
 	return `/sprites/placeholder/${spriteManifest[id].name}.svg`;
-}
-
-function readArtBase(): string {
-	return process.env["NEXT_PUBLIC_ART_BASE_URL"] ?? "";
 }

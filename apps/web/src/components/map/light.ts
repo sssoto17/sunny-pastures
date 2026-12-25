@@ -1,12 +1,13 @@
 import type { Decoration } from "./decorations";
 import type { Lot } from "./lots";
 
-// A pen's light (#1291, admin 20 Dec 2026): a pen with the art set is drawn as its parts, props in
-// the scenery layer, while its button holds only their hit boxes, so the button's own brightening
-// shows nothing. The map keeps which lot the pointer is over and which has keyboard focus, and the
-// scenery gives that lot's parts the button's brightening, so the whole pen lights as one building.
+// A composed lot's light (#1291, admin 20 Dec 2026): a pen or the dairy (#1497), with the art set, is
+// drawn as its parts, props in the scenery layer, while its button holds only their hit boxes, so
+// the button's own brightening shows nothing. The map keeps which lot the pointer is over and which
+// has keyboard focus, and the scenery gives that lot's parts the button's brightening, so the whole
+// lot lights as one building.
 // Pattern: a pure state with its transitions, held in the map's `useState`, so the rule is tested
-// without a layout. Rejected: a CSS `:has()` over the map, keyed per pen, which writes each pen's
+// without a layout. Rejected: a CSS `:has()` over the map, keyed per lot, which writes each lot's
 // selector into the stylesheet, and the parts reading the button's DOM, an effect on every hover.
 
 /** The lot each cause lights: the one the pointer is over, and the one with keyboard focus. */

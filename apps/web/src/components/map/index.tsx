@@ -26,6 +26,7 @@ import { useSprite } from "@/client/sprites";
 import { selectHintStep } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
+import { LotBadgePlace } from "@/components/lotFloat";
 import {
 	Badge,
 	Coin,
@@ -37,10 +38,18 @@ import {
 } from "@/components/ui";
 import { phraseLotOpens } from "@/components/words";
 
+import { findDrawnPart } from "./art";
 import { StallBell } from "./bell";
 import type { HitBoard } from "./board";
 import { LotGoodsToken, type GoodsFlight } from "./collect";
-import { decorations, findDecorationReach, findPenStage, type PenStage } from "./decorations";
+import {
+	decorations,
+	findDecorationReach,
+	findPenStage,
+	isComposed,
+	listLotParts,
+	type PenStage,
+} from "./decorations";
 import { useGestures } from "./gestures";
 import { useLotLook } from "./held";
 import { findBuildingView, isAtMill, MapHints, type MapHint } from "./hint";
@@ -619,7 +628,7 @@ function readCentre(element: HTMLElement | null): Point {
 	return { x: width / 2, y: height / 2 };
 }
 
-/** The pen the pointer is over or keyboard focus is on, whose parts light with it (#1291). */
+/** The lot the pointer is over or keyboard focus is on, whose parts light with it (#1291). */
 function useLight() {
 	const [light, setLight] = useState<Light>(unlit);
 	const handleLight = useCallback((cause: LightCause, lot: Lot, isOn: boolean) => {
@@ -698,7 +707,7 @@ type LotsProps = Omit<LotButtonProps, "lot" | "order" | "board" | "labels" | "on
 /**
  * Every lot, stacked back to front, sharing one hit board: each picture's mask, read once, and the
  * shapes the lots' pictures take (#1207). The props stand among them, each at its depth (#1179),
- * and a pen's parts light with its button (#1291).
+ * and a composed lot's parts light with its button (#1291).
  */
 function Lots(props: LotsProps) {
 	const board = useHitBoard();
@@ -718,8 +727,8 @@ function Lots(props: LotsProps) {
 				/>
 			))}
 			<Scenery layer="props" light={light} />
-			{/* What hangs under a lot for sale, its Buy tag or its locked tip, over every lot and
-			    prop, whose depths are small sums of tiles (#1288). */}
+			{/* What hangs under a lot for sale, its Buy tag or its locked tip, and a working lot's
+			    badge, over every lot and prop, whose depths are small sums of tiles (#1288). */}
 			<div ref={setLabels} data-lot-labels="" style={overLotsStyle} />
 		</>
 	);
@@ -739,7 +748,7 @@ interface LotButtonProps {
 	/** Lights or puts out a lot's parts, for its hover or its keyboard focus (#1291). */
 	readonly onLight: (cause: LightCause, lot: Lot, isOn: boolean) => void;
 	readonly renderLot: NonNullable<FarmMapProps["renderLot"]>;
-	/** The layer over every lot that its Buy tag or locked tip hangs in; null until it mounts. */
+	/** The layer over every lot that its Buy tag, locked tip or badge draws in; null until it mounts. */
 	readonly labels: HTMLElement | null;
 }
 
@@ -781,8 +790,8 @@ function LotButton({
 		},
 		open: handleOpen,
 	});
-	const lotBox = useBought(isForSale);
-	const isLightable = lot.kind === "pen" && !isForSale;
+	const lotBox = useBought(lot, isForSale);
+	const isLightable = isComposed(lot) && !isForSale;
 	const handleFocus = (event: FocusEvent) => {
 		const isVisible = isFocusVisible(event.target);
 		if (isVisible) pans.focus(lot, null);
@@ -819,7 +828,11 @@ function LotButton({
 			onFocus={handleTokenFocus}
 		>
 			{placeButton(look, button, {
-				renderBought: () => renderLot(lot, button, findPenStage(lot)),
+				renderBought: () => (
+					<LotBadgePlace layer={labels} x={x} y={y} width={width}>
+						{renderLot(lot, button, findPenStage(lot))}
+					</LotBadgePlace>
+				),
 				renderSale: () => (
 					<LotSale
 						lot={lot}
@@ -933,28 +946,30 @@ function useOfferOpen(canBuy: boolean) {
  * The lot's box, which settles the lot as it turns from for sale to bought while the map shows it,
  * and never as the farm loads. Pattern: a hook syncing the DOM with the look in an effect.
  */
-function useBought(isForSale: boolean): RefObject<HTMLDivElement | null> {
+function useBought(lot: Lot, isForSale: boolean): RefObject<HTMLDivElement | null> {
 	const box = useRef<HTMLDivElement>(null);
 	const wasForSale = useRef(isForSale);
 	useEffect(() => {
 		const isBought = wasForSale.current && !isForSale;
 		wasForSale.current = isForSale;
-		if (isBought && box.current !== null) settleBought(box.current);
-	}, [isForSale]);
+		if (isBought && box.current !== null) settleBought(box.current, lot);
+	}, [lot, isForSale]);
 	return box;
 }
 
 /**
  * A bought lot's button takes the focus the offer's Buy had (#1288): it moves out of the offer's
- * popover as the lot turns bought, so the focus would fall to the page, and a keyboard player would
- * start again from the top. A pointer's focus shows no ring, so this moves only the focus. Then the
- * building pops in. That plays under reduced motion too: it is the map's own motion (DESIGN.md, "The
- * Still Stall Rule").
+ * popover as the lot turns bought, so the focus would fall to the page, and a keyboard player
+ * would start again from the top. A pointer's focus shows no ring, so this moves only the focus.
+ * Then the building pops in, and with it the parts the scenery draws outside the lot's box
+ * (#1497). That plays under reduced motion too: it is the map's own motion (DESIGN.md, "The Still
+ * Stall Rule").
  */
-function settleBought(box: HTMLElement) {
+function settleBought(box: HTMLElement, lot: Lot) {
 	const active = document.activeElement;
 	if (active === null || active === document.body) box.querySelector("button")?.focus();
-	popIn(box);
+	const parts = listLotParts(lot).map(({ key }) => findDrawnPart(key));
+	for (const each of [box, ...parts]) if (each !== null) popIn(each);
 }
 
 /**
@@ -1117,9 +1132,9 @@ function LockedTip({ lot, level, isShown }: LockedTipProps) {
 }
 
 /**
- * A bought pen's hover and blur, which light and put out its parts (#1291): a pen with the art set
- * is only its parts, drawn as scenery, so its button's own brightening shows nothing. A lot for
- * sale keeps the look of a lot for sale (#1288).
+ * A bought composed lot's hover and blur, which light and put out its parts (#1291): with the art
+ * set, it is only its parts, drawn as scenery, so its button's own brightening shows nothing. A
+ * lot for sale keeps the look of a lot for sale (#1288).
  */
 function findLightHandlers(lot: Lot, onLight: LotButtonProps["onLight"]) {
 	return {

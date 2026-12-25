@@ -28,10 +28,10 @@ const working: Partial<FarmState> = {
 	],
 };
 
-/** Gives the lot `badge` stands on a box on the screen, which jsdom has none of. */
-function standLot(badge: HTMLElement, at: { readonly right: number; readonly top: number }) {
-	const lot = badge.parentElement;
-	if (lot === null) throw new Error("The badge has no lot.");
+/** Gives the lot called `name` a box on the screen, which jsdom has none of. */
+function standLot(name: RegExp, at: { readonly right: number; readonly top: number }) {
+	const lot = getLotTile(name).closest("button")?.parentElement;
+	if (!lot) throw new Error("The button has no lot.");
 
 	const box = { ...at, left: at.right - 100, bottom: at.top + 100, width: 100, height: 100 };
 	vi.spyOn(lot, "getBoundingClientRect").mockReturnValue(box as DOMRect);
@@ -80,7 +80,7 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			const badge = getLotBadge(name);
 			const zoom = Number(getComputedStyle(badge).getPropertyValue("--map-zoom"));
 			expect(zoom).not.toBe(1);
-			standLot(badge, { right: 500, top: 300 });
+			standLot(name, { right: 500, top: 300 });
 			const picture = badge.querySelector("img")?.className;
 
 			await user.hover(badge);
@@ -133,13 +133,12 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 
 		it("follows its badge while the keys pan and zoom the map", async () => {
 			await renderLoadedFarm(harness, start, working);
-			const badge = getLotBadge(name);
-			standLot(badge, { right: 500, top: 300 });
+			standLot(name, { right: 500, top: 300 });
 			tabOnto(label);
 			const float = screen.getByRole("group", { name: label }).parentElement?.style;
 			const zoom = Number(float?.getPropertyValue("--map-zoom"));
 
-			standLot(badge, { right: 440, top: 300 });
+			standLot(name, { right: 440, top: 300 });
 			fireEvent.keyDown(getLotTile(name), { key: "ArrowRight" });
 			await waitFor(() => {
 				expect(Number.parseFloat(float?.left ?? "") + 9).toBeCloseTo(440 - 36 * zoom);
@@ -185,6 +184,14 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 		});
 	},
 );
+
+describe("a working lot's badge", () => {
+	it("names its pen to a feed held over it, which feeds the pen (#1263)", async () => {
+		await renderLoadedFarm(harness, start, working);
+
+		expect(getLotBadge(/^Chicken pen/).closest("[data-pen='0']")).not.toBeNull();
+	});
+});
 
 describe("the bakery's badge (#1369)", () => {
 	it("opens the panel on a press, as the pen's does", async () => {

@@ -44,7 +44,9 @@ vi.setConfig({ testTimeout: inject("propertyTimeout") });
 // property timeout on CI (median 8.0 s of 15 s over 48 runs) and timed out in 5 of them on slow
 // runners (cut off at 15.0 to 15.6 s). Twice the timeout gives those runners about 2x without
 // lowering the run count; it applies to both contents, as the test does.
-const roundTripTimeout = 2 * inject("propertyTimeout");
+// MUST-14.5's action check takes it too: median 9.5 s over 14 runs on 23 and 24 Dec 2026, and cut
+// off at 15.0 to 16.1 s in 3 of them.
+const slowPropertyTimeout = 2 * inject("propertyTimeout");
 
 // #678: at 1,000 runs MUST-14.5 makes about 1.3 million expect calls a content, and it took 14.3 to
 // 15.5 s of its 15 s on CI. Chai's proxy, which only turns a misspelt matcher into an error, cost
@@ -819,7 +821,7 @@ describe.each(contents)("the sim's properties, over %s", (_name, content, timedA
 				params,
 			);
 		},
-		roundTripTimeout,
+		slowPropertyTimeout,
 	);
 });
 
@@ -1238,31 +1240,35 @@ describe.each([
 		);
 	});
 
-	it("MUST-14.5: goods, coins and XP change only as each action type and the add-ons change them", () => {
-		fc.assert(
-			fc.property(farmId, timedActions, (id, played) => {
-				for (const transition of play(levelSim, id, played).transitions) {
-					const { action, at } = transition;
-					// The automated steps up to the action's time, then the action alone (checked
-					// below), then the steps it made due at its time, which apply runs after it.
-					const before = levelSim.advance(transition.before, at);
-					expectAutomated(levelSim, transition.before, before, terms);
-					const after = actAlone(levelSim, before, action, at, terms);
-					expectAutomated(levelSim, after, transition.after, terms);
-					expectSettled(after, transition.after);
-					if (action.type !== "deliver" && action.type !== "discard") {
-						// Only delivering and discarding empty a slot; a Level crossed adds slots after it.
-						expect(after.board.slice(0, before.board.length)).toEqual(before.board);
+	it(
+		"MUST-14.5: goods, coins and XP change only as each action type and the add-ons change them",
+		() => {
+			fc.assert(
+				fc.property(farmId, timedActions, (id, played) => {
+					for (const transition of play(levelSim, id, played).transitions) {
+						const { action, at } = transition;
+						// The automated steps up to the action's time, then the action alone (checked
+						// below), then the steps it made due at its time, which apply runs after it.
+						const before = levelSim.advance(transition.before, at);
+						expectAutomated(levelSim, transition.before, before, terms);
+						const after = actAlone(levelSim, before, action, at, terms);
+						expectAutomated(levelSim, after, transition.after, terms);
+						expectSettled(after, transition.after);
+						if (action.type !== "deliver" && action.type !== "discard") {
+							// Only delivering and discarding empty a slot; a Level crossed adds slots after it.
+							expect(after.board.slice(0, before.board.length)).toEqual(before.board);
+						}
+						expectOthersKept(before, after, action);
+						// The table's types tie each entry to its action, which indexing by type loses.
+						const acted = { before, after, settled: transition.after, at, terms };
+						oracle[action.type](acted, action as never);
 					}
-					expectOthersKept(before, after, action);
-					// The table's types tie each entry to its action, which indexing by type loses.
-					const acted = { before, after, settled: transition.after, at, terms };
-					oracle[action.type](acted, action as never);
-				}
-			}),
-			params,
-		);
-	});
+				}),
+				params,
+			);
+		},
+		slowPropertyTimeout,
+	);
 
 	it("MUST-14.5: a product is the portion its animal ate, so a pen's feed and products change only as the barn gains or loses them", () => {
 		fc.assert(

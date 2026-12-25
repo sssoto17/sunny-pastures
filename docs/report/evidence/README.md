@@ -57,7 +57,7 @@ Each sheet ends with its own `Missing` list. Across the pack:
 | T14's hosted redirect check, and MUST-20 end to end with Google | cheat-resistant | #1251 | [security.md](security.md#missing) |
 | T6 and T9 attack tests | cheat-resistant | #874, #875 | [security.md](security.md#missing) |
 | OWASP 2025 mapping check (spec open question 3) | cheat-resistant | no issue yet | [security.md](security.md#missing), [sources.md](sources.md#missing) |
-| Load run on rules version 6, against the deployed stack (SHOULD-03), and `tools/analysis/` | consistent | no issue yet | [performance.md](performance.md#missing) |
+| Load run on rules version 7, against the deployed stack (SHOULD-03), and `tools/analysis/` | consistent | no issue yet | [performance.md](performance.md#missing) |
 | B100 re-measured against A at stress level (ADR-0001's revisit trigger) | consistent | no issue yet | [performance.md](performance.md#missing) |
 | Preview and production latency, Lighthouse | player experience | #43 | [performance.md](performance.md#missing) |
 | Gift-and-harvest concurrency (SHOULD-09.9) | consistent | #876 | [performance.md](performance.md#missing) |

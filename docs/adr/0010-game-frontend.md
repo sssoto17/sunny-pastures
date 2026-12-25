@@ -118,8 +118,10 @@ what you see is what you hit:
    no pointer events.
 5. A lot's **parts** (#952, 17 Dec 2026), props it owns that compose it, count as its picture: a pen
    (the pack has no pen building) takes the pointer on its tiles and on its parts' visible pixels,
-   and the order stall on its basket's too. With the art set, a pen draws its parts in place of its
-   placeholder. A pen's other decorations still take none.
+   so does the dairy, built from LeviArt's props (#1497), and the order stall on its basket's too.
+   With the art set, a pen and the dairy draw their parts in place of their placeholder. Their other
+   decorations still take none. A pen's sack or haystack that comes with a trough upgrade (#1241) is
+   a part only once it shows.
 
 - **Pattern:** the browser stays the hit tester. Each picture is loaded once with `crossOrigin`, its
   alpha read from a canvas into a mask of 4 px squares (`map/hits.ts`, `map/board.ts`), and the mask
@@ -348,13 +350,17 @@ which sheet shows and which way it faces.
 - **One timeline.** Place, depth, sheet and facing play on one element, and the picture inherits the
   last two. It can remount (the squash as feed lands does that) and still match the walk.
 - **Depth.** The herd draws at its lot's depth, so every patch stays in the band of `col + row`
-  between the props under the herd and those over it (#1320); `z-index` orders the animals among
-  themselves. A patch is convex, so a straight walk never leaves it.
+  between the props under the herd and those over it (#1320), but where the admin's layout of 25 Dec
+  2026 says otherwise (#1241): cow 2 walks behind the band, and some animals draw over a prop they
+  stand behind. `z-index` orders the animals among themselves. A patch is convex, so a straight walk
+  never leaves it.
 - **Room.** Each animal has a patch of its own, and a pen's patches keep a body's width between
-  them, so no two animals ever cover each other (admin, 22 Dec 2026: they stood too close). The cost
-  is shorter walks. Rejected: one area shared by the pen's animals, as first built (nothing keeps
-  two apart); routes planned together on one clock so that they avoid each other (longer walks, but
-  a planner with dead ends, for a pen with room for three cows side by side).
+  them, so no two animals ever cover each other (admin, 22 Dec 2026: they stood too close). Since
+  #1241 (admin, 25 Dec 2026) two pairs may, the nearer in front: chickens 2 and 5 by about a fifth
+  of their height, and cows 2 and 3 by about a third. The cost is shorter walks. Rejected: one area
+  shared by the pen's animals, as first built (nothing keeps two apart); routes planned together on
+  one clock so that they avoid each other (longer walks, but a planner with dead ends, for a pen
+  with room for three cows side by side).
 - **Speed.** A walk is timed by its stride, the px walked while the walk sheet plays once, so the
   feet keep to the ground when the sheets' one speed is tuned (#1364).
 - **Rejected:** a `requestAnimationFrame` loop that moves each animal every frame (needs an
@@ -375,10 +381,10 @@ and the repo is public.
 - An entry may also carry a `scale`, the factor the map draws its real art at; it defaults to 1/6,
   which fits LeviArt's packs to the grid. The WebP exports are the same pixel size as the pack
   exports, only converted, so the default is unchanged by the format (#1067). A pack with its own
-  pixel scale sets it per sprite, as the dairy from Arti's Miscellaneous Icons Pack does (#951).
-  Pattern: a table-driven default with a per-entry override. Rejected: a separate table of scales by
-  id (a sprite's facts in two places); an anchor offset per entry, since every sprite so far stands
-  bottom centre on its footprint's front corner.
+  pixel scale sets it per sprite (#951); none does since the dairy is built from LeviArt's props,
+  its picture the storehouse among them (#1497). Pattern: a table-driven default with a per-entry
+  override. Rejected: a separate table of scales by id (a sprite's facts in two places); an anchor
+  offset per entry, since every sprite so far stands bottom centre on its footprint's front corner.
 - **Placeholders** are simple hand-written SVGs in the palette, committed. CI and the factory always
   run on them, so no ticket waits on the art and no secret enters the build.
 - **The real sprites** are exported by the admin from the packs and uploaded, those files only, to a

@@ -1,10 +1,10 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
+import type { Action, FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
-import { clientSim as sim } from "@/client/sim";
+import { checkAction, clientSim as sim } from "@/client/sim";
 import { defaultArtScale } from "@/client/sprites";
 import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
 
@@ -30,6 +30,14 @@ function buyBuildings(hasCowPen: boolean): FarmState {
 		facilities: [null, bakery, null],
 		pens: hasCowPen ? [null, cowPen] : farm.pens,
 	};
+}
+
+/** The farm `action` leaves, as the sim's own rules have it. */
+function apply(state: FarmState, action: Action): FarmState {
+	const check = checkAction(state, action);
+	if (!check.ok) throw new Error(`The sim refused ${action.type}.`);
+
+	return check.state;
 }
 
 afterEach(() => {
@@ -65,8 +73,8 @@ describe("Scenery", () => {
 		setArt();
 		const keys = readKeys(renderMap());
 
-		// 40 road pieces and 7 fills, 34 props and the basket (#952).
-		expect(keys).toHaveLength(82);
+		// 44 road pieces and 9 fills, 42 props and the basket (#952, #1497, #1241).
+		expect(keys).toHaveLength(96);
 		expect(keys).toContain("props/carrot_basket_1.webp@1.8125,5.9375");
 		expect(keys).not.toContain("props/feed_trough_1.webp@7,-1");
 		expect(keys).toContain("roads/road_dirt_brown_corner_nw_ne_1.webp@9,0");
@@ -82,19 +90,91 @@ describe("Scenery", () => {
 		const withBakery = readKeys(renderMap(buyBuildings(false)));
 
 		// The cobblestones' 10 pieces and 3 fills, the bench and the well.
-		expect(withBakery).toHaveLength(97);
+		expect(withBakery).toHaveLength(111);
 		expect(withBakery.filter((key) => key.includes("cobblestone"))).toHaveLength(13);
 		expect(withBakery).toContain("props/wood_bench_1.webp@5,-1.5");
 		expect(withBakery).not.toContain("props/milk_can_1.webp@6.09375,-0.21875");
 	});
 
-	it("adds the cow pen's 6 parts and 4 decorations once it is bought (#952)", () => {
+	it("adds the cow pen's 7 parts and 3 decorations once it is bought (#952, #1241)", () => {
 		setArt();
 
 		expect(readKeys(renderMap(buyBuildings(true)))).toContain(
 			"props/milk_can_1.webp@6.09375,-0.21875",
 		);
-		expect(listDrawn(screen.getByRole("group", { name: "Farm map" }))).toHaveLength(107);
+		expect(listDrawn(screen.getByRole("group", { name: "Farm map" }))).toHaveLength(121);
+	});
+
+	it.each([
+		{
+			pen: 0,
+			props: ["filled_sack_1.webp@5.140625,5.5", "filled_sack_1.webp@5.015625,5.3125"],
+		},
+		{
+			pen: 1,
+			props: ["haystack_1.webp@7.03125,-1.96875", "straw_cart_1.webp@8.34375,0.40625"],
+		},
+	])(
+		"adds a prop to pen $pen as each trough upgrade is bought, and shows it on load (#1241)",
+		({ pen, props }) => {
+			setArt();
+			const [second, third] = props.map((prop) => `props/${prop}`);
+			const rich = { ...farm, xp: 1_000_000, coins: 1_000_000 };
+			const listAdded = () => {
+				const keys = readKeys(document.body);
+				return [second, third].filter((key) => keys.includes(key ?? ""));
+			};
+			const bought = apply(rich, { type: "buyPen", pen });
+			const once = apply(bought, { type: "upgradeTrough", pen });
+			const twice = apply(once, { type: "upgradeTrough", pen });
+			const store = createHeldStore(rich);
+			renderWithStore(<Scenery layer="props" />, store);
+			expect(listAdded()).toEqual([]);
+
+			holdFarm(store, bought);
+			expect(listAdded()).toEqual([]);
+			holdFarm(store, once);
+			expect(listAdded()).toEqual([second]);
+			holdFarm(store, twice);
+			expect(listAdded()).toEqual([second, third]);
+
+			cleanup();
+			renderWithStore(<Scenery layer="props" />, createHeldStore(twice));
+			expect(listAdded()).toEqual([second, third]);
+		},
+	);
+
+	it("adds the dairy's 3 parts and 3 decorations once it is bought, its map props there before (#1497)", () => {
+		setArt();
+		const before = readKeys(renderMap());
+		cleanup();
+		const after = readKeys(renderMap({ ...farm, facilities: [null, null, bakery] }));
+
+		expect(before).toContain("props/hay_bale_1.webp@10.1875,1.53125");
+		expect(after.filter((key) => !before.includes(key)).sort()).toEqual([
+			"props/grain_bin_1.webp@10.28125,4.171875",
+			"props/hay_storehouse_2.webp@9.75,4.625",
+			"props/milk.webp@9.6875,3.71875",
+			"props/milk_can_1.webp@9.6875,2.25",
+			"props/milk_can_1.webp@9.96875,2.140625",
+			"props/wash_tub_1.webp@11.03125,3.796875",
+		]);
+	});
+
+	it("breathes a working dairy's storehouse, and nothing else, from where it stands (#1497)", () => {
+		setArt();
+		const running = { status: "running", recipe: "cream", readyAt: farm.time + 60_000 } as const;
+		const store = createHeldStore({ ...farm, facilities: [null, null, bakery] });
+		renderWithStore(<Scenery layer="props" />, store);
+		const listBreathing = () =>
+			[...document.querySelectorAll<HTMLElement>("img[data-decoration]")]
+				.filter((img) => img.className.includes("building-breathe"))
+				.map((img) => img.dataset["decoration"]);
+		expect(listBreathing()).toEqual([]);
+
+		holdFarm(store, { ...farm, facilities: [null, null, { ...bakery, jobs: [running] }] });
+
+		expect(listBreathing()).toEqual(["props/hay_storehouse_2.webp@9.75,4.625"]);
 	});
 
 	it("serves each picture from the art bucket's roads/ or props/ folder", () => {
@@ -136,10 +216,10 @@ describe("Scenery", () => {
 			position: "absolute",
 			left: "128px",
 			top: "185px",
-			transformOrigin: "center bottom",
+			transformOrigin: "0px 0px",
 			zIndex: "4",
 		});
-		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
+		const [, scale] = /^scale\(([\d.]+)\) translate\(-50%, -100%\)$/.exec(transform ?? "") ?? [];
 		expect(Number(scale)).toBeCloseTo(0.73 / 2, 5);
 	});
 
@@ -150,7 +230,7 @@ describe("Scenery", () => {
 		const piece = decorations.find((each) => each.key === key);
 		const { left, top, transform, clipPath } =
 			document.querySelector<HTMLElement>(`[data-decoration="${key}"]`)?.style ?? {};
-		const [, scale] = /^translate\(-50%, -100%\) scale\(([\d.]+)\)$/.exec(transform ?? "") ?? [];
+		const [, scale] = /^scale\(([\d.]+)\) translate\(-50%, -100%\)$/.exec(transform ?? "") ?? [];
 		const growth = Number(scale) / defaultArtScale;
 		const centre = Number.parseFloat(top ?? "") - (tileSize.height / 2) * growth;
 
@@ -212,7 +292,7 @@ describe("Scenery", () => {
 			'[data-decoration="props/wooden_fence_1.webp@7.75,-2.25"]',
 		);
 
-		expect(fence?.style.transform).toMatch(/^translate\(-50%, -100%\) scale\(-([\d.]+), \1\)$/);
+		expect(fence?.style.transform).toMatch(/^scale\(-([\d.]+), \1\) translate\(-50%, -100%\)$/);
 	});
 
 	it("lays the roads under every lot and stacks the props with the lots by depth", () => {
@@ -224,12 +304,12 @@ describe("Scenery", () => {
 		const roads = children.filter((child) => child.dataset["decoration"]?.startsWith("roads/"));
 		const props = children.filter((child) => child.dataset["decoration"]?.startsWith("props/"));
 
-		expect(roads).toHaveLength(47);
+		expect(roads).toHaveLength(53);
 		for (const road of roads) {
 			expect(children.indexOf(road)).toBeLessThan(firstLot);
 			expect(road.style.zIndex).toBe("");
 		}
-		expect(props).toHaveLength(35);
+		expect(props).toHaveLength(43);
 		for (const prop of props) {
 			expect(children.indexOf(prop)).toBeGreaterThan(firstLot);
 			expect(prop.style.zIndex).not.toBe("");
@@ -256,14 +336,14 @@ describe("Scenery", () => {
 		const [first] = listDrawn(map);
 		if (first !== undefined) fireEvent.error(first);
 
-		expect(listDrawn(map)).toHaveLength(81);
+		expect(listDrawn(map)).toHaveLength(95);
 		expect(readKeys(map)).not.toContain("roads/road_dirt_brown_corner_se_ne_1.webp@8,0");
 		expect(map.querySelector('img[src*="placeholder/road"]')).toBeNull();
 	});
 
-	it("doesn't redraw on a new farm that buys nothing, and does when a building is bought", () => {
+	it("doesn't redraw as a tick empties a trough and buys nothing, and does when a building is bought", () => {
 		setArt();
-		const store = createHeldStore(farm);
+		const store = createHeldStore({ ...farm, pens: [null, { ...cowPen, trough: 1 }] });
 		const onRender = vi.fn();
 		renderWithStore(
 			<Profiler id="scenery" onRender={onRender}>
@@ -273,10 +353,11 @@ describe("Scenery", () => {
 		);
 		onRender.mockClear();
 
-		holdFarm(store, { ...farm, time: farm.time + 1_000, coins: farm.coins + 1 });
+		const later = { time: farm.time + 1_000, coins: farm.coins + 1, pens: [null, cowPen] };
+		holdFarm(store, { ...farm, ...later });
 		expect(onRender).not.toHaveBeenCalled();
 
-		holdFarm(store, buyBuildings(false));
+		holdFarm(store, buyBuildings(true));
 		expect(onRender).toHaveBeenCalled();
 	});
 });

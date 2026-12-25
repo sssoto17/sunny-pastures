@@ -5,7 +5,7 @@ import { selectIsReconnecting } from "@/client/store";
 import { useFarm, useFarmShallow } from "@/client/store/context";
 import { GoodPicture, GoodsToken, RisingGoods, RisingWords } from "@/components/ui";
 
-import { moveFocusToLot, useLotArt } from "./art";
+import { moveFocusToLot, useLotArt, usePartTop } from "./art";
 import { listCollectActions, selectLotGoods, type LotGoods } from "./goods";
 import type { Lot } from "./lots";
 import { findArtTop } from "./view";
@@ -29,6 +29,11 @@ const popMs = 220;
 const fullWordsWidth = 140;
 /** The gap between the top of the lot's art and the token's bottom edge, in the lot's px (#1133). */
 const artGap = 4;
+/**
+ * How far over its footprint's top corner a composed pen's token stands, which has no picture of its
+ * own to stand on, in the lot's px: level with the badge's picture, so it clears the feed bubble.
+ */
+const penRise = 38;
 
 /**
  * The goods waiting on a building or pen (#1054, admin 14 Dec 2026): the token over it, which one
@@ -43,7 +48,9 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 	const goods = look.count === 0 ? null : look;
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const place = useRef<HTMLSpanElement>(null);
-	const artTop = useLotArt(place, findArtTop);
+	const partTop = usePartTop(lot);
+	const ownTop = useLotArt(place, findArtTop);
+	const artTop = partTop ?? ownTop ?? (lot.kind === "pen" ? -penRise : 0);
 	const { leaving, refusals, added, full, announcement, handleCollect } = useCollect(
 		lot,
 		goods,
@@ -57,13 +64,13 @@ export function LotGoodsToken({ lot, onCollect }: LotGoodsProps) {
 
 	return (
 		// Standing above the building's or pen's art with a small gap, clear of the picture (#1133);
-		// above the footprint's top corner until the art is drawn. The "+n" rises from here too. The
+		// above the footprint's top corner until the art is drawn, and `penRise` over a composed pen's. The "+n" rises from here too. The
 		// lot lets presses through (#699); the token takes them.
 		<span
 			ref={place}
 			data-goods-place=""
 			className="absolute left-1/2 -translate-x-1/2 -translate-y-full"
-			style={{ top: (artTop ?? 0) - artGap, pointerEvents: "auto" }}
+			style={{ top: artTop - artGap, pointerEvents: "auto" }}
 		>
 			{shown !== null && (
 				<GoodsToken

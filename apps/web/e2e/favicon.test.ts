@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 // The favicon (#1289): the production build answers the browser's automatic `/favicon.ico`
-// request and serves the SVG icon, and the page's <head> links the icon. Both files live in
-// src/app/, Next's file-based icon convention, so no <link> is written by hand.
+// request and serves the SVG icon, and the page's <head> links both. The files live in public/ and
+// the root layout's metadata names them, since this build has no art; with the art set it links the
+// bucket's PNGs instead (#1366), which src/app/tests/pages.test.tsx covers.
 
 test.describe("the favicon", () => {
 	test("is served as /favicon.ico and /icon.svg", async ({ request }) => {

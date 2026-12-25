@@ -1,6 +1,9 @@
 import {
+	createContext,
+	useContext,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	type CSSProperties,
@@ -110,8 +113,34 @@ function placeFloat(
 	}
 }
 
+export interface LotBadgePlaceProps {
+	/** The map's layer over every lot and prop; null until it mounts. */
+	readonly layer: HTMLElement | null;
+	/** The top edge of the lot's box, in the map's px, which the badge stands on. */
+	readonly x: number;
+	readonly y: number;
+	readonly width: number;
+	readonly children: ReactNode;
+}
+
+const badgePlaceContext = createContext<Omit<LotBadgePlaceProps, "children"> | null>(null);
+
+/**
+ * Where the badge of the lot inside it draws: in the map's layer over every lot and prop, on the
+ * lot's top edge. In the lot's own box a prop at the lot's depth, or a nearer lot, painted over it
+ * (the dairy's milk cans, #1508). Pattern: a provider the map sets round each lot, so the
+ * facilities and pens pass nothing on. Rejected: the badge on the page's body, as `LotFloat` is,
+ * which would have to follow every move of the camera.
+ */
+export function LotBadgePlace({ layer, x, y, width, children }: LotBadgePlaceProps) {
+	const place = useMemo(() => ({ layer, x, y, width }), [layer, x, y, width]);
+	return <badgePlaceContext.Provider value={place}>{children}</badgePlaceContext.Provider>;
+}
+
 export interface LotBadgeProps {
 	readonly kind: "facility" | "pen";
+	/** The facility's or pen's index, in content order. */
+	readonly index: number;
 	/** The good on its way. */
 	readonly good: string;
 	/** How far it is, from 0 to 1. */
@@ -128,27 +157,38 @@ export interface LotBadgeProps {
  * the pointer's leave always closes it. A press opens the panel; it is no button of its own, since
  * the lot's button already opens it by keyboard. Pattern: a presentational component over
  * `useHoverCard`'s state. Rejected: the card opening from the whole lot, which opened and closed it
- * as the pointer crossed a pen.
+ * as the pointer crossed a pen. It draws where `LotBadgePlace` says, outside the lot's box, so
+ * `data-facility` and `data-pen` name its lot to a hit test (a feed held over it feeds the pen).
  */
-export function LotBadge({ kind, good, progress, hover, onPress }: LotBadgeProps) {
+export function LotBadge({ kind, index, good, progress, hover, onPress }: LotBadgeProps) {
+	const place = useContext(badgePlaceContext);
+	if (!place?.layer) return null;
+
 	const handleEnter = (event: PointerEvent) => {
 		if (event.pointerType !== "touch" && event.buttons === 0) hover.keep();
 	};
-	return (
+	return createPortal(
 		<span
-			{...{ [`data-${kind}-badge`]: "" }}
-			data-takes-press=""
-			className="absolute right-0 bottom-full z-10 size-12 translate-x-1/4 cursor-pointer rounded-full"
-			// The map's lot box takes no presses (#1207); the badge does.
-			style={{ pointerEvents: "auto" }}
-			onClick={onPress}
-			onPointerEnter={handleEnter}
-			onPointerLeave={hover.leave}
+			{...{ [`data-${kind}`]: index }}
+			className="absolute"
+			style={{ left: place.x, top: place.y, width: place.width }}
 		>
-			{!hover.isShown && (
-				<RingBadge picture={<GoodPicture id={good} size="xs" />} progress={progress} />
-			)}
-		</span>
+			<span
+				{...{ [`data-${kind}-badge`]: "" }}
+				data-takes-press=""
+				className="absolute right-0 bottom-full size-12 translate-x-1/4 cursor-pointer rounded-full"
+				// The map's layer takes no presses; the badge does.
+				style={{ pointerEvents: "auto" }}
+				onClick={onPress}
+				onPointerEnter={handleEnter}
+				onPointerLeave={hover.leave}
+			>
+				{!hover.isShown && (
+					<RingBadge picture={<GoodPicture id={good} size="xs" />} progress={progress} />
+				)}
+			</span>
+		</span>,
+		place.layer,
 	);
 }
 

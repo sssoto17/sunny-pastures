@@ -12,6 +12,7 @@ import {
 	v4Content,
 	v5Content,
 	v6Content,
+	v7Content,
 } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
@@ -129,8 +130,9 @@ export interface Versions {
  * released (#1191). Each released version's hash is recorded here, and its logs by the recording
  * script (`.github/scripts/record-rules-version.mjs`).
  * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439), both
- * released before the testers' farms play them. The next tuning adds version 7: a released version's
- * content is never edited (ADR-0006, section 2).
+ * released before the testers' farms play them. Version 7 gives the cow pen its upgrades (#1502),
+ * released the same way. The next tuning adds version 8: a released version's content is never
+ * edited (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -166,6 +168,12 @@ export const registry: Registry = {
 			content: v6Content,
 			contentHash: "9ebedea8445f0682dc0445b6005d4a37cd844daf2605cdca3856342678d449fe",
 			upgrade: fillFromContent(v6Content),
+			changes: [],
+		},
+		{
+			content: v7Content,
+			contentHash: "7b4c42fddfa22cffce59c5ac86de25ab633ee7c1aafd2bc5d333a8125259e50b",
+			upgrade: fillFromContent(v7Content),
 			changes: [],
 		},
 	],
