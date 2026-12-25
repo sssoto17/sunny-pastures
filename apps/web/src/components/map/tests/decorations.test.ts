@@ -486,6 +486,9 @@ describe("findPenStage", () => {
 	it("stands 5 white chickens, and nothing else, and the bubble inside the chicken pen (#1320)", () => {
 		const { stage } = stageOf("chickenPen");
 		expect(stage.animals.map((each) => each.kind)).toEqual(Array(5).fill("chicken"));
+		// The first patch's middle, (5.360625, 6.38625), from the box at (-64, 370): 128 × 74 px per tile.
+		expect(stage.animals[0]?.route.legs[0]?.x).toBeCloseTo(62.36);
+		expect(stage.animals[0]?.route.legs[0]?.y).toBeCloseTo(101.63375);
 		// The trough at (5.15625, 6.46875), lifted 0.7 of its 79.5 px height.
 		expect(stage.trough.x).toBeCloseTo(44);
 		expect(stage.trough.y).toBeCloseTo(97.125 - 55.67, 1);
@@ -494,6 +497,9 @@ describe("findPenStage", () => {
 	it("stands up to 3 cows in the cow pen", () => {
 		const { stage } = stageOf("cowPen");
 		expect(stage.animals.map((each) => each.kind)).toEqual(["cow", "cow", "cow"]);
+		// The first patch's middle, (7.418125, -0.844375), from the box at (512, 185).
+		expect(stage.animals[0]?.route.legs[0]?.x).toBeCloseTo((7.418125 + 0.844375) * 64 + 64 - 512);
+		expect(stage.animals[0]?.route.legs[0]?.y).toBeCloseTo((7.418125 - 0.844375) * 37 + 37 - 185);
 	});
 
 	it("starts every animal in the middle of its patch, moved as the layout says (#1241)", () => {
