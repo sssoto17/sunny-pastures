@@ -95,10 +95,11 @@ describe("the return from Google", () => {
 		auth.initialize.mockResolvedValueOnce({
 			error: authError("identity_already_exists", "details"),
 		});
+		auth.refreshSession.mockResolvedValueOnce(wrap("fresh"));
 		expect(await build(auth, fakeMarks("linking")).finishGoogleReturn()).toEqual({
 			kind: "conflict",
 		});
-		expect(auth.refreshSession).not.toHaveBeenCalled();
+		expect(auth.refreshSession).toHaveBeenCalledTimes(1);
 	});
 
 	it("reports nothing when no link was started in this browser", async () => {
