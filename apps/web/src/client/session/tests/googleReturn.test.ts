@@ -2,38 +2,20 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { buildStorage } from "@/client/mark/tests/storage";
+
 import { createSession } from "../index";
+import { authUrl, buildStoredSession, respondJson, storageKey } from "./authServer";
 import { fakeMarks } from "./marks";
 
 // The return from Google against the installed auth-js, not a fake: Auth links the account before
 // it sends the browser back, so the link can hold on the server while this page's own part of the
 // return fails. Only `fetch` and the storage are fakes.
 
-const url = "http://supabase.test";
-const storageKey = "sb-test-auth-token";
-
-function buildStoredSession(token: string, isAnonymous: boolean) {
-	return {
-		access_token: token,
-		refresh_token: `${token}-refresh`,
-		token_type: "bearer",
-		expires_in: 3600,
-		expires_at: Math.floor(Date.now() / 1000) + 3600,
-		user: {
-			id: "player",
-			aud: "authenticated",
-			role: "authenticated",
-			is_anonymous: isAnonymous,
-			...(isAnonymous ? {} : { email: "robin@example.com" }),
-		},
-	};
-}
-
-function respondJson(status: number, body: unknown): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json" },
-	});
+/** The stored session of `player`, linked to Google or still anonymous. */
+function buildSession(isLinked: boolean) {
+	const user = isLinked ? { is_anonymous: false, email: "robin@example.com" } : {};
+	return buildStoredSession("player", Date.now() + 3_600_000, user);
 }
 
 interface Callback {
@@ -49,7 +31,7 @@ interface Callback {
 function returnFromGoogle({ query, isExchanged, isLinked }: Callback) {
 	window.history.replaceState(null, "", `/?${query}`);
 	const storage = new Map<string, string>([
-		[storageKey, JSON.stringify(buildStoredSession("before", true))],
+		[storageKey, JSON.stringify(buildSession(false))],
 		[`${storageKey}-code-verifier`, JSON.stringify("verifier")],
 	]);
 	const fetch = (input: RequestInfo | URL): Promise<Response> => {
@@ -57,54 +39,37 @@ function returnFromGoogle({ query, isExchanged, isLinked }: Callback) {
 		const isRefresh = searchParams.get("grant_type") === "refresh_token";
 		return Promise.resolve(
 			isRefresh || isExchanged
-				? respondJson(200, buildStoredSession("after", !isLinked))
+				? respondJson(200, buildSession(isLinked))
 				: respondJson(422, { code: "flow_state_expired", msg: "The flow state has expired." }),
 		);
 	};
-	const client = createClient(url, "fake-publishable-key", {
+	const client = createClient(authUrl, "fake-publishable-key", {
 		auth: {
 			flowType: "pkce",
 			storageKey,
-			storage: {
-				getItem: (key) => storage.get(key) ?? null,
-				setItem: (key, value) => {
-					storage.set(key, value);
-				},
-				removeItem: (key) => {
-					storage.delete(key);
-				},
-			},
+			storage: buildStorage(storage),
 			autoRefreshToken: false,
 		},
 		global: { fetch },
 	});
-	return createSession(client.auth, { redirectTo: url, marks: fakeMarks("linking") });
+	return createSession(client.auth, { redirectTo: authUrl, marks: fakeMarks("linking") });
 }
 
 const alreadyExists = "error=server_error&error_code=identity_already_exists&error_description=x";
-const linked = { kind: "linked", email: "robin@example.com" };
 
 describe("the return from Google over auth-js", () => {
 	afterEach(() => {
 		window.history.replaceState(null, "", "/");
 	});
 
-	it("reads the player as linked when the code is traded for a session", async () => {
-		const session = returnFromGoogle({ query: "code=c", isExchanged: true, isLinked: true });
+	it.each([
+		["the code is traded for a session", "code=c", true],
+		["Auth linked them but the code can't be traded", "code=c", false],
+		["Auth says the Google account, their own, is already linked", alreadyExists, false],
+	])("reads the player as linked when %s", async (_case, query, isExchanged) => {
+		const session = returnFromGoogle({ query, isExchanged, isLinked: true });
 		expect(await session.finishGoogleReturn()).toEqual({ kind: "linked" });
-		expect(await session.readAccount()).toEqual(linked);
-	});
-
-	it("reads the player as linked when Auth linked them but the code can't be traded", async () => {
-		const session = returnFromGoogle({ query: "code=c", isExchanged: false, isLinked: true });
-		expect(await session.finishGoogleReturn()).toEqual({ kind: "linked" });
-		expect(await session.readAccount()).toEqual(linked);
-	});
-
-	it("reports no conflict when the Google account is already this player's own", async () => {
-		const session = returnFromGoogle({ query: alreadyExists, isExchanged: false, isLinked: true });
-		expect(await session.finishGoogleReturn()).toEqual({ kind: "linked" });
-		expect(await session.readAccount()).toEqual(linked);
+		expect(await session.readAccount()).toEqual({ kind: "linked", email: "robin@example.com" });
 	});
 
 	it("still reports a conflict when the Google account is another player's", async () => {
