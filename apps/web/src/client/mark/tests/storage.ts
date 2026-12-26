@@ -4,14 +4,23 @@ import { vi } from "vitest";
 // node test project has none, and a jsdom test can't make its own refuse. Each test that stubs it
 // calls `vi.unstubAllGlobals()` after.
 
-/** A working storage over a map, returned so a test reads what was stored. */
+/** A working storage over `items`, for a client that takes one (auth-js, #1229). */
+export function buildStorage(items: Map<string, string>) {
+	return {
+		getItem: (key: string) => items.get(key) ?? null,
+		setItem: (key: string, value: string) => {
+			items.set(key, value);
+		},
+		removeItem: (key: string) => {
+			items.delete(key);
+		},
+	};
+}
+
+/** Stubs a working `localStorage` over a map, returned so a test reads what was stored. */
 export function stubStorage(): Map<string, string> {
 	const items = new Map<string, string>();
-	vi.stubGlobal("localStorage", {
-		getItem: (key: string) => items.get(key) ?? null,
-		setItem: (key: string, value: string) => items.set(key, value),
-		removeItem: (key: string) => items.delete(key),
-	});
+	vi.stubGlobal("localStorage", buildStorage(items));
 	return items;
 }
 

@@ -144,14 +144,17 @@ export function createSession(
 			marks.clear("linking");
 			// auth-js reads the callback while it initialises and keeps its error only there.
 			const { error } = await auth.initialize();
+			// Auth links the account before it sends the browser back, so ask it, whatever the callback
+			// says: the code may have expired after the link, and a Google account that is already this
+			// player's own comes back as a conflict too. The link keeps the player's id, but the stored
+			// session still says anonymous until this refresh.
+			const refreshed = await auth.refreshSession();
+			if (refreshed.data.session?.user.is_anonymous === false) return { kind: "linked" };
+
 			if (error !== null) return { kind: isConflict(error) ? "conflict" : "failed" };
 
-			// The link keeps the player's id, but the token still says anonymous until a refresh. A
-			// session still anonymous after it is a link given up at Google: nothing to report.
-			const refreshed = await auth.refreshSession();
-			if (refreshed.error !== null) return { kind: "failed" };
-
-			return { kind: refreshed.data.session?.user.is_anonymous === false ? "linked" : "none" };
+			// Still anonymous with no error is a link given up at Google: nothing to report.
+			return { kind: refreshed.error === null ? "none" : "failed" };
 		},
 		async signOut() {
 			const { error } = await auth.signOut({ scope: "local" });
