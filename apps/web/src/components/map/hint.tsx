@@ -78,10 +78,12 @@ function FieldHint({ view, openPlot }: FieldHintProps) {
 }
 
 /**
- * The onboarding tag at the feed mill or the chicken pen (#1439). One to buy has it over its ghost,
- * 6 map px clear of the picture, whether or not the farm has the coins, since its Buy tag hangs
- * under the lot. The bought mill has it under the lot, as a plot does, clear of the goods over its
- * art. The bought pen has it over its feed bubble, since a phone's HUD would cover it under the lot.
+ * The onboarding tag at the feed mill, the chicken pen or the order stall (#1439). One to buy has it
+ * over its ghost, 6 map px clear of the picture, whether or not the farm has the coins, since its Buy
+ * tag hangs under the lot. The bought mill has it under the lot, as a plot does, clear of the goods
+ * over its art. The bought pen has it over its feed bubble, since a phone's HUD would cover it under
+ * the lot. The stall has it under the lot too, beside the one at the Orders tile (admin, 26 Dec
+ * 2026), but only while the stall is on screen: the tile's tag says it to a player who can't see it.
  */
 function BuildingHint({ view }: { readonly view: View }) {
 	const step = useFarm(selectHintStep);
@@ -93,6 +95,9 @@ function BuildingHint({ view }: { readonly view: View }) {
 	if (step === "feed") return <FeedHint view={view} />;
 
 	const point = findHintPoint(lot);
+	// Past the left edge only: the camera's clamp keeps the stall inside the right one.
+	if (step === "deliver" && view.x + point.x * view.scale < 0) return null;
+
 	return (
 		<span key={step} style={findHintStyle(point)}>
 			<HintTag edges={findEdges(view, point.x)}>
@@ -162,14 +167,15 @@ function useGhostTop({ kind, index }: Lot): number | null {
 
 const mill = findLot("facility", firstMill);
 const pen = findLot("pen", firstPen);
+const stall = findLot("orderStall", 0);
 
-/** The building each step points at; null for a step on the field or at Orders. */
+/** The building each step points at; null for a step on the field. */
 export const hintLots = {
 	plant: null,
 	more: null,
 	wait: null,
 	harvest: null,
-	deliver: null,
+	deliver: stall,
 	buy: mill,
 	make: mill,
 	buyPen: pen,

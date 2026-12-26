@@ -141,6 +141,36 @@ describe("the onboarding tag at a building (#1439)", () => {
 	});
 });
 
+describe("the onboarding tag at the order stall (#1439)", () => {
+	const canDeliver = { ...farm, silo: { wheat: 40 } };
+	const press = (key: string, times: number) => {
+		const group = screen.getByRole("group", { name: "Farm map" });
+		for (let i = 0; i < times; i += 1) fireEvent.keyDown(group, { key });
+	};
+
+	it("hangs under the stall while it is on screen, and goes with it past the edge", () => {
+		renderHint(canDeliver, { openPlot: null });
+		// The map starts with the stall past the left edge.
+		expect(findTags()).toHaveLength(0);
+
+		press("ArrowLeft", 10);
+		expect(findTags()).toHaveLength(1);
+		expect(readTag()).toBe("You can deliver an order");
+		const box = findFootprintBox(hintLots.deliver);
+		expect(findTags()[0]?.parentElement?.style.left).toBe(`${String(box.x + box.width / 2)}px`);
+
+		press("ArrowRight", 10);
+		expect(findTags()).toHaveLength(0);
+	});
+
+	it("gives way to the open crop bubbles' tag", () => {
+		renderHint(canDeliver, { openPlot: first });
+		press("ArrowLeft", 10);
+		expect(findTags()).toHaveLength(1);
+		expect(readTag()).toBe("Tap the wheat to plant it, or drag it across the field");
+	});
+});
+
 describe("the glide to the first building (#1439)", () => {
 	const level2 = { ...farm, xp: 10, coins: 100 };
 	const readMove = () =>
