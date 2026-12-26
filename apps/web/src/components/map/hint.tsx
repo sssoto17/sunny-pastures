@@ -95,8 +95,7 @@ function BuildingHint({ view }: { readonly view: View }) {
 	if (step === "feed") return <FeedHint view={view} />;
 
 	const point = findHintPoint(lot);
-	// Past the left edge only: the camera's clamp keeps the stall inside the right one.
-	if (step === "deliver" && view.x + point.x * view.scale < 0) return null;
+	if (step === "deliver" && !isOnScreen(view, point.x)) return null;
 
 	return (
 		<span key={step} style={findHintStyle(point)}>
@@ -290,4 +289,10 @@ export function findEdges(view: View, x: number): { left: string; right: string 
 	const drawn = Math.max(1, view.scale);
 	const left = (view.x + x * view.scale) / drawn;
 	return { left: `${String(left)}px`, right: `calc(100vw / ${String(drawn)} - ${String(left)}px)` };
+}
+
+/** Whether content point `x` is between the screen's side edges, which the map fills, at `view`. */
+function isOnScreen(view: View, x: number): boolean {
+	const left = view.x + x * view.scale;
+	return left >= 0 && left <= window.innerWidth;
 }

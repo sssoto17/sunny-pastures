@@ -163,6 +163,18 @@ describe("the onboarding tag at the order stall (#1439)", () => {
 		expect(findTags()).toHaveLength(0);
 	});
 
+	it("goes with the stall past a phone's right edge, where a zoomed-in map can take it", () => {
+		vi.stubGlobal("innerWidth", 360);
+		renderHint(canDeliver, { openPlot: null });
+		press("ArrowLeft", 10);
+		expect(findTags()).toHaveLength(1);
+
+		press("+", 8);
+		press("ArrowLeft", 40);
+		expect(findTags()).toHaveLength(0);
+		vi.unstubAllGlobals();
+	});
+
 	it("gives way to the open crop bubbles' tag", () => {
 		renderHint(canDeliver, { openPlot: first });
 		press("ArrowLeft", 10);
