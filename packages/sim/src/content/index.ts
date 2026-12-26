@@ -246,6 +246,12 @@ export interface Crop {
 	 * (ADR-0006, section 8).
 	 */
 	readonly firstLevelGrowSeconds?: number;
+	/**
+	 * Whether the plots of this crop planted at Level 1 ripen together, a grow time after the last
+	 * one planted, so a new player harvests them in one swipe (#1514). Absent before rules version
+	 * 8, and for a crop whose plots always keep their own times (ADR-0006, section 8).
+	 */
+	readonly firstLevelRipensTogether?: boolean;
 	readonly baseYield: number;
 	/** The chance of the bonus, out of 1000, drawn from the yields stream (MUST-01.4, D16). */
 	readonly bonusPerMille: number;
@@ -782,11 +788,24 @@ export const v7Content = {
 } as const satisfies Content;
 
 /**
+ * Rules version 8's content (#1514): version 7's, with the quick wheat of Level 1 ripening together
+ * (admin, 26 Dec 2026), so a new player's first harvest is one swipe over the whole field. Frozen
+ * before a farm plays it: the next tuning adds version 9.
+ */
+export const v8Content = {
+	...v7Content,
+	crops: {
+		...v7Content.crops,
+		wheat: { ...v7Content.crops.wheat, firstLevelRipensTogether: true },
+	},
+} as const satisfies Content;
+
+/**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 7;
+export const currentRulesVersion = 8;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v7Content;
+export const currentContent = v8Content;

@@ -8,6 +8,7 @@ import {
 	v5Content,
 	v6Content,
 	v7Content,
+	v8Content,
 } from "../../content/index.js";
 import {
 	createSim,
@@ -41,7 +42,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3, v4, v5, v6, v7] = registry.later;
+	const [v2, v3, v4, v5, v6, v7, v8] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -92,8 +93,7 @@ describe("registry", () => {
 		expect({ ...v6Content, facilities: [{ ...mill, recipes }, ...others] }).toEqual(v5Content);
 	});
 
-	it("holds version 7 released and current, at its recorded hash: version 6's content with the cow pen's upgrades (#1502)", () => {
-		expect(registry.later).toHaveLength(6);
+	it("holds version 7 released, at its recorded hash: version 6's content with the cow pen's upgrades (#1502)", () => {
 		expect(v7?.content).toBe(v7Content);
 		expect(v7?.contentHash).toBe(stateHash(v7Content));
 		expect(v7?.changes).toEqual([]);
@@ -112,6 +112,32 @@ describe("registry", () => {
 				: row,
 		);
 		expect({ ...v7Content, pens: [v7Content.pens[0], cowPen], levels }).toEqual(v6Content);
+	});
+
+	it("holds version 8 released and current, at its recorded hash: version 7's content with the wheat of Level 1 ripening together (#1514)", () => {
+		const { wheat } = v7Content.crops;
+		expect(registry.later).toHaveLength(7);
+		expect(v8?.content).toBe(v8Content);
+		expect(v8?.content).toEqual({
+			...v7Content,
+			crops: { ...v7Content.crops, wheat: { ...wheat, firstLevelRipensTogether: true } },
+		});
+		expect(v8?.contentHash).toBe(stateHash(v8Content));
+		expect(v8?.changes).toEqual([]);
+	});
+
+	it("leaves a version 7 farm's wheat at its own times until the next is planted (#1514)", () => {
+		const versions = createVersions(registry);
+		const v7Sim = versions.getSim(7);
+		const first = applied(v7Sim, v7Sim.newFarm(farmId), plant, 1_000);
+		const state = applied(v7Sim, first, { ...plant, plot: 1 }, 3_000);
+		expect(state.plots.slice(0, 2)).toMatchObject([{ readyAt: 13_000 }, { readyAt: 15_000 }]);
+		const farm = versions.upgradeTo({ state, rulesVersion: 7 }, 8);
+		expect(farm).toEqual({ state, rulesVersion: 8 });
+
+		const next = applied(versions.getSim(8), farm.state, { ...plant, plot: 2 }, 5_000);
+		const ripe = { status: "growing", crop: "wheat", readyAt: 17_000 };
+		expect(next.plots.slice(0, 3)).toEqual([ripe, ripe, ripe]);
 	});
 
 	it("leaves a version 6 farm's cow pen as it is, and sells it the steps (#1502)", () => {
@@ -285,8 +311,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(7);
-		expect(currentContent).toBe(v7Content);
+		expect(currentRulesVersion).toBe(8);
+		expect(currentContent).toBe(v8Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 
