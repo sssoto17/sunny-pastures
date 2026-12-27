@@ -36,12 +36,20 @@ function renderPanel(changes: Partial<FarmState>, index = 0) {
 		...changes,
 	});
 	const onGoTo = vi.fn();
+	const onUpgrade = vi.fn();
 	const label = index === 0 ? "Chicken pen" : "Cow pen";
 	renderWithStore(
-		<PenDialog index={index} label={label} isOpen onOpenChange={vi.fn()} onGoTo={onGoTo} />,
+		<PenDialog
+			index={index}
+			label={label}
+			isOpen
+			onOpenChange={vi.fn()}
+			onGoTo={onGoTo}
+			onUpgrade={onUpgrade}
+		/>,
 		store,
 	);
-	return { dialog: screen.getByRole("dialog", { name: label }), onGoTo, store };
+	return { dialog: screen.getByRole("dialog", { name: label }), onGoTo, onUpgrade, store };
 }
 
 function readStops(dialog: HTMLElement) {
@@ -95,16 +103,18 @@ describe("the pen's panel (#1263)", () => {
 
 	it("buys an upgrade, and says the sim's reason in the tooltip of one that's off", async () => {
 		const user = userEvent.setup();
-		const { dialog, store } = renderPanel({ coins: 45 });
+		const { dialog, store, onUpgrade } = renderPanel({ coins: 45 });
 
 		await user.click(within(dialog).getByRole("button", { name: "Larger trough, 40 coins" }));
 		expect(store.getState().predicted?.pens[0]?.troughCapacity).toBe(5);
+		expect(onUpgrade.mock.calls).toEqual([["trough"]]);
 		const add = within(dialog).getByRole("button", { name: "Add a chicken. Needs 45 more coins." });
 		expect(add.getAttribute("aria-disabled")).toBe("true");
 		await user.click(add);
 		expect((await screen.findByRole("tooltip", { hidden: true })).textContent).toBe(
 			"4 chickens instead of 3, so the pen makes more eggs at once. Each chicken eats its own portion of feed. Needs 45 more coins.",
 		);
+		expect(onUpgrade).toHaveBeenCalledOnce();
 	});
 
 	it.each([
@@ -119,12 +129,13 @@ describe("the pen's panel (#1263)", () => {
 	])("a tap on the ⓘ explains a trough of %i and buys nothing (#1527)", async (size, words) => {
 		const user = userEvent.setup();
 		const pens = [{ ...pen, troughCapacity: size }, null];
-		const { dialog, store } = renderPanel({ coins: 500, pens });
+		const { dialog, store, onUpgrade } = renderPanel({ coins: 500, pens });
 
 		await user.click(within(dialog).getByRole("button", { name: "About: Larger trough" }));
 
 		expect((await screen.findByRole("tooltip", { hidden: true })).textContent).toBe(words);
 		expect(store.getState().predicted?.coins).toBe(500);
+		expect(onUpgrade).not.toHaveBeenCalled();
 	});
 
 	it.each([

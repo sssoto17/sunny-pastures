@@ -21,6 +21,7 @@ export { GoodPicture } from "./goodPicture";
 export { GoodsToken } from "./goodsToken";
 export { HintTag } from "./hintTag";
 export { HoverCard } from "./hoverCard";
+export { LeafBurst } from "./leafBurst";
 export { LoopPill } from "./loopPill";
 export { MapAnimal } from "./mapAnimal";
 export { useMediaQuery } from "./mediaQuery";
