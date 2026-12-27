@@ -9,6 +9,7 @@ import {
 
 import { findArtUrl, isArtSet } from "@/client/art";
 import { readSpriteScale, Sprite, useSprite, type SpriteId } from "@/client/sprites";
+import { useFarmShallow } from "@/client/store/context";
 import { spriteGhostClass } from "@/components/ui";
 
 import {
@@ -18,7 +19,13 @@ import {
 	type PictureMask,
 	type Size,
 } from "./board";
-import { findPicturePart, isComposed, listLotParts, type Decoration } from "./decorations";
+import {
+	findPicturePart,
+	isComposed,
+	listShownParts,
+	selectOwnerSizes,
+	type Decoration,
+} from "./decorations";
 import { findTileMask, mirrorMask, placePicture, traceMask, type HitShape } from "./hits";
 import { findFootprintBox, lots, type Lot } from "./lots";
 import type { Rect } from "./world";
@@ -46,14 +53,16 @@ export interface LotPictureProps {
 }
 
 /**
- * What stands on a bought lot: its picture and the boxes over its parts. A composed lot with the art
- * set is its parts alone (#952, decision 4; the dairy, #1497): its button keeps its name, and its
- * placeholder is hidden. With the art unset, a part has nothing to draw, so the lot keeps its picture
- * or placeholder.
+ * What stands on a bought lot: its picture and the boxes over the parts it shows, so a prop that
+ * waits for its trough upgrade takes no press before it is drawn (#1241). A composed lot with
+ * the art set is its parts alone (#952, decision 4; the dairy, #1497): its button keeps its name,
+ * and its placeholder is hidden. With the art unset, a part has nothing to draw, so the lot keeps
+ * its picture or placeholder.
  */
 export function LotPictures(props: LotPictureProps) {
 	const { lot, order, name, board } = props;
-	const parts = isArtSet() ? listLotParts(lot) : [];
+	const sizes = useFarmShallow(selectOwnerSizes);
+	const parts = isArtSet() ? listShownParts(lot, sizes) : [];
 	return (
 		<>
 			{isArtSet() && isComposed(lot) ? (

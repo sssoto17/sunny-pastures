@@ -1,4 +1,4 @@
-import type { FarmState } from "@sunny-pastures/sim";
+import { currentContent, findNextUpgrade, type FarmState } from "@sunny-pastures/sim";
 
 import { defaultArtScale, spriteManifest } from "@/client/sprites";
 import type { FarmStore } from "@/client/store";
@@ -10,10 +10,10 @@ import type { Rect } from "./world";
 
 // The map's decorations (#1179, admin 16 Dec 2026; #952, admin 17 Dec 2026): the roads, trees,
 // stones and props laid out by the admin with the real art on screen. Scenery: they change no rule
-// and hold no state, so the tables are data and only "is its owner bought" comes from the farm. A
-// prop may be a part of its owner's lot, as a pen's fences are (#952): the lot's picture, whose
-// visible pixels its button hit-tests. Pure, so the placement, the road pieces and the depth
-// are tested without a layout.
+// and hold no state, so the tables are data and only "is its owner bought", and for a pen "how
+// large is its trough" (#1241), comes from the farm. A prop may be a part of its owner's lot, as a
+// pen's fences are (#952): the lot's picture, whose visible pixels its button hit-tests. Pure, so
+// the placement, the road pieces and the depth are tested without a layout.
 
 /** A tile on the lots' grid: `col` runs down-right and `row` down-left, in whole tiles. */
 export interface Tile {
@@ -48,6 +48,8 @@ interface Prop {
 	/** The factor on the map's `defaultArtScale`. */
 	readonly size: number;
 	readonly owner: DecorationOwner | null;
+	/** Shown from this size of its pen's trough, which starts at 1 (#1241). @default 1 */
+	readonly troughSize?: 2 | 3;
 	/** Part of its owner's lot, so it takes the lot's presses (#952); else scenery only. */
 	readonly isPart?: true;
 	/** Drawn mirrored left to right. */
@@ -99,9 +101,10 @@ const roads = [
 /**
  * The upright props: #1179's table, less its milk can, and the admin's layouts of 17 Dec (#952) and
  * 24 Dec, the dairy's corner (#1497). Nature and the pieces by the plots and the barn show from
- * the start; the rest wait for their owner. A pen's and the dairy's parts compose it (the pack
- * has neither building) and the order stall's carrot basket is one of its parts; the other owned
- * props are its decorations, which take no press.
+ * the start; the rest wait for their owner, and a pen's extra feed for its trough's upgrades
+ * (#1241). A pen's and the dairy's parts compose it (the pack has neither building) and the order
+ * stall's carrot basket is one of its parts; the other owned props are its decorations, which take
+ * no press.
  */
 const props = [
 	// #1179's table.
@@ -123,14 +126,14 @@ const props = [
 	{ file: "stone_5.webp", col: 4.5, row: 7, size: 1, owner: null },
 	{ file: "tree_4.webp", col: 6, row: 3.5, size: 1, owner: null },
 	// The map's, from the layout of 17 Dec.
-	{ file: "haystack_1.webp", col: 7.03125, row: -1.96875, size: 0.81, owner: null },
 	{ file: "handcart_1.webp", col: -0.78125, row: -2.03125, size: 1, owner: null },
 	// The rock in the chicken pen's bottom corner: under the pen (depth 12) and its herd, though it
 	// stands in front of them, so it never hides an animal (#1364).
 	{ file: "stone_4.webp", col: 6.75, row: 6.75, size: 0.81, owner: null, depth: 11 },
 	{ file: "haystack_1.webp", col: -1.75, row: -1.75, size: 1, owner: null },
 	{ file: "water_well_1.webp", col: 3.453125, row: 4.640625, size: 1, owner: null },
-	{ file: "tree_1.webp", col: 6.5, row: 0, size: 1, owner: null },
+	// The flower, in front of the cow pen's first haystack (#1241).
+	{ file: "tree_1.webp", col: 6.5, row: 0, size: 1, owner: null, depth: 8 },
 	{ file: "tree_1.webp", col: 7, row: 7, size: 1, owner: null },
 	{ file: "tree_1.webp", col: 3.5, row: 5, size: 1, owner: null },
 	{ file: "tree_6.webp", col: 9.5, row: 7.5, size: 1, owner: null },
@@ -210,8 +213,17 @@ const props = [
 		size: 0.89,
 		owner: "chickenPen",
 		isPart: true,
+		depth: 11,
 	},
-	{ file: "empty_sack_1.webp", col: 6, row: 6.75, size: 0.66, owner: "chickenPen", isPart: true },
+	{
+		file: "empty_sack_1.webp",
+		col: 6,
+		row: 6.75,
+		size: 0.66,
+		owner: "chickenPen",
+		isPart: true,
+		depth: 11,
+	},
 	{
 		file: "filled_sack_1.webp",
 		col: 4.90625,
@@ -219,6 +231,28 @@ const props = [
 		size: 1,
 		owner: "chickenPen",
 		isPart: true,
+	},
+	// A feed sack for each trough upgrade (#1241, admin 25 Dec 2026), at 11 so both sort in front
+	// of the first sack.
+	{
+		file: "filled_sack_1.webp",
+		col: 5.140625,
+		row: 5.5,
+		size: 0.8,
+		owner: "chickenPen",
+		troughSize: 2,
+		isPart: true,
+		depth: 11,
+	},
+	{
+		file: "filled_sack_1.webp",
+		col: 5.015625,
+		row: 5.3125,
+		size: 0.8,
+		owner: "chickenPen",
+		troughSize: 3,
+		isPart: true,
+		depth: 11,
 	},
 	{ file: "stone_wall_straight_1.webp", col: 4.9375, row: 6.4375, size: 0.81, owner: "chickenPen" },
 	{ file: "water_tank_1.webp", col: 4.734375, row: 5.234375, size: 1, owner: "chickenPen" },
@@ -258,8 +292,35 @@ const props = [
 		owner: "cowPen",
 		isPart: true,
 	},
+	// Its hay (#1241, admin 25 Dec 2026): a haystack from the start, one at the back with the first
+	// trough upgrade and the straw cart, a decoration, with the second.
+	{
+		file: "haystack_1.webp",
+		col: 6.96875,
+		row: -0.28125,
+		size: 0.65,
+		owner: "cowPen",
+		isPart: true,
+	},
+	{
+		file: "haystack_1.webp",
+		col: 7.03125,
+		row: -1.96875,
+		size: 0.81,
+		owner: "cowPen",
+		troughSize: 2,
+		isPart: true,
+		depth: 4,
+	},
+	{
+		file: "straw_cart_1.webp",
+		col: 8.34375,
+		row: 0.40625,
+		size: 1,
+		owner: "cowPen",
+		troughSize: 3,
+	},
 	{ file: "manure_pile_1.webp", col: 9.25, row: -2, size: 1, owner: "cowPen" },
-	{ file: "straw_cart_1.webp", col: 8.34375, row: 0.40625, size: 1, owner: "cowPen" },
 	{ file: "milk_can_1.webp", col: 6.09375, row: -0.21875, size: 0.98, owner: "cowPen" },
 	{ file: "hay_storehouse_2.webp", col: 7, row: -3.5, size: 1, owner: "cowPen", isFlipped: true },
 	// The dairy's parts, the storehouse its building, then its decorations (#1497).
@@ -313,6 +374,8 @@ export interface Decoration {
 	/** Its stacking order among the lots' `lotDepth`; null for a road, which lies under them. */
 	readonly depth: number | null;
 	readonly owner: DecorationOwner | null;
+	/** The least of its owner's `OwnerSizes` it shows at: 1, or its trough size (#1241). */
+	readonly fromSize: number;
 	/** A part of its owner's lot, which takes the lot's presses on its visible pixels (#952). */
 	readonly isPart: boolean;
 	readonly isFlipped: boolean;
@@ -355,9 +418,14 @@ export const decorations: readonly Decoration[] = [
 	...props.toSorted((a, b) => a.col + a.row - (b.col + b.row)).map(placeProp),
 ];
 
-/** `lot`'s parts: the props that compose it, as a pen's fences do (#952), in drawing order. */
+/** `lot`'s parts, shown or not: the props that compose it (#952), in drawing order. */
 export function listLotParts(lot: Lot): readonly Decoration[] {
 	return decorations.filter((each) => each.isPart && each.owner === lot.sprite);
+}
+
+/** The parts `lot` shows at `sizes`: a pen's sack or haystack waits for its trough upgrade (#1241). */
+export function listShownParts(lot: Lot, sizes: OwnerSizes): readonly Decoration[] {
+	return listLotParts(lot).filter((part) => isShown(part, sizes));
 }
 
 /**
@@ -380,18 +448,21 @@ export function isComposed(lot: Lot): boolean {
 /** A layer of the map's decorations: the roads lie under the lots, the props stand among them. */
 export type DecorationLayer = "roads" | "props";
 
+/** Each owner's size: 0 until it is bought, then 1, or for a pen its trough's size (#1241). */
+export type OwnerSizes = Readonly<Record<DecorationOwner, number>>;
+
 /**
- * The selector for which owners are bought, read through `useFarmShallow`: plain booleans, so a
- * clock tick that buys nothing redraws no decoration (ADR-0010, section 4). None before the farm
- * loads. Read from the farm's owned lists, so it adds nothing to the sim or the saved farm.
+ * The selector for the owners' sizes, read through `useFarmShallow`: plain numbers, so a clock tick
+ * that buys nothing redraws no decoration (ADR-0010, section 4). All 0 before the farm loads. Read
+ * from the farm's owned lists, so it adds nothing to the sim or the saved farm.
  */
-export function selectOwnersBought({ predicted }: FarmStore): Record<DecorationOwner, boolean> {
+export function selectOwnerSizes({ predicted }: FarmStore): OwnerSizes {
 	return {
-		bakery: isBought("bakery", predicted),
-		chickenPen: isBought("chickenPen", predicted),
-		cowPen: isBought("cowPen", predicted),
-		dairy: isBought("dairy", predicted),
-		orderStall: isBought("orderStall", predicted),
+		bakery: findOwnerSize("bakery", predicted),
+		chickenPen: findOwnerSize("chickenPen", predicted),
+		cowPen: findOwnerSize("cowPen", predicted),
+		dairy: findOwnerSize("dairy", predicted),
+		orderStall: findOwnerSize("orderStall", predicted),
 	};
 }
 
@@ -408,14 +479,16 @@ export function selectWorkingPictures({ predicted }: FarmStore): readonly string
 	});
 }
 
-/** The decorations `layer` draws when `bought` says which owners are bought. */
+/** The decorations `layer` draws when the owners have these `sizes`. */
 export function listShownDecorations(
 	layer: DecorationLayer,
-	bought: Readonly<Record<DecorationOwner, boolean>>,
+	sizes: OwnerSizes,
 ): readonly Decoration[] {
-	return decorations.filter(
-		(each) => each.isFlat === (layer === "roads") && (each.owner === null || bought[each.owner]),
-	);
+	return decorations.filter((each) => each.isFlat === (layer === "roads") && isShown(each, sizes));
+}
+
+function isShown({ owner, fromSize }: Decoration, sizes: OwnerSizes): boolean {
+	return owner === null || sizes[owner] >= fromSize;
 }
 
 /**
@@ -433,11 +506,23 @@ export function findDecorationReach(decoration: Decoration): Rect {
  * An owner is found by its lot, whose sprite id is the owner's content id. The order stall is
  * there once the farm loads: the farm holds no stall to buy (#950, decision 9).
  */
-function isBought(owner: DecorationOwner, farm: FarmState | null): boolean {
+function findOwnerSize(owner: DecorationOwner, farm: FarmState | null): number {
 	const lot = lots.find((each) => each.sprite === owner);
-	if (farm === null || lot === undefined) return false;
+	if (farm === null || lot === undefined) return 0;
+	if (lot.kind === "pen") return findTroughSize(farm, lot.index);
 
-	return lot.kind === "orderStall" || isOwned(lot, farm);
+	return lot.kind === "orderStall" || isOwned(lot, farm) ? 1 : 0;
+}
+
+/** A pen's trough size: 1 and one more for each upgrade bought (MUST-06.3); 0 until it is bought. */
+function findTroughSize(farm: FarmState, index: number): number {
+	const owned = farm.pens[index] ?? null;
+	const pen = currentContent.pens[index];
+	if (owned === null || pen === undefined) return 0;
+
+	// The step it buys next is the size it has: the first upgrade is step 1. None is left at the top.
+	const next = findNextUpgrade(pen, owned, "trough");
+	return next?.step ?? pen.upgrades.trough.length + 1;
 }
 
 /** A road piece lies on its tile, bottom centre on the tile's bottom corner, as a lot's art does. */
@@ -451,6 +536,7 @@ function placeRoadPiece(road: Road, tile: Tile): Decoration {
 		scale: defaultArtScale,
 		depth: null,
 		owner: road.owner,
+		fromSize: 1,
 		isPart: false,
 		isFlipped: false,
 	};
@@ -477,6 +563,7 @@ function placeRoadFills(road: Road): Decoration[] {
 			scale: defaultArtScale,
 			depth: null,
 			owner: road.owner,
+			fromSize: 1,
 			isPart: false,
 			isFlipped: false,
 		}));
@@ -499,6 +586,7 @@ function placeProp(prop: Prop): Decoration {
 		scale: defaultArtScale * prop.size,
 		depth: prop.depth ?? Math.max(0, Math.floor(prop.col + prop.row)),
 		owner: prop.owner,
+		fromSize: prop.troughSize ?? 1,
 		isPart: prop.isPart ?? false,
 		isFlipped: prop.isFlipped ?? false,
 	};
@@ -584,7 +672,8 @@ const exportCell = 128;
  * upgrades add. Two pairs may cover each other a little, and the nearer one draws in front: chickens
  * 2 and 5 by about a fifth of their height, and cows 2 and 3 by about a third.
  * Each patch is clear of its pen's props. The herd draws at its pen lot's depth, over the props of
- * lower depth and under the rest, so a chicken draws over the rock even from behind it (#1364).
+ * lower depth and under the rest, so a chicken draws over the haystack, the empty sack and the
+ * rock even from behind them.
  * The chickens' feet keep a `col + row` of 10.875 to 12.3125, and the cows' one of 6 to 7.25, but for
  * cow 2, which walks at the back from 5.55.
  * The bubble's lift is 0.7 of the trough part's drawn height (`proto.js`, `.cue` over

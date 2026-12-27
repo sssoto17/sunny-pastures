@@ -36,6 +36,9 @@ function findLot(label: string) {
 	return lot;
 }
 
+/** No owner bought, as before the farm loads. */
+const noneBought = { bakery: 0, chickenPen: 0, cowPen: 0, dairy: 0, orderStall: 0 } as const;
+
 describe("nameRoadPiece", () => {
 	it("names every cobblestone tile in the issue's table (#1179)", () => {
 		const road = readTiles("5,0 · 4,0 · 3,0 · 5,-2 · 5,-1");
@@ -243,11 +246,15 @@ describe("decorations", () => {
 			"empty_sack_1.webp@6,6.75",
 			"feed_trough_1.webp@5.15625,6.46875",
 			"filled_sack_1.webp@4.90625,5.53125",
+			"filled_sack_1.webp@5.015625,5.3125",
+			"filled_sack_1.webp@5.140625,5.5",
 			"grain_bin_1.webp@5.78125,5.09375",
 			"haystack_1.webp@6.9375,5.375",
 		]);
 		expect(listProps("cowPen", true)).toEqual([
 			"feed_trough_1.webp@7,-1",
+			"haystack_1.webp@6.96875,-0.28125",
+			"haystack_1.webp@7.03125,-1.96875",
 			"pitchfork_1.webp@7.6875,-2.1875",
 			"stone_wall_corner_1.webp@8.875,-0.1875",
 			"wooden_fence_1.webp@6.5,-0.5",
@@ -317,18 +324,51 @@ describe("decorations", () => {
 		}
 	});
 
+	it("adds each trough upgrade's prop to its pen, at its size and depth in the layout (#1241)", () => {
+		const listPenProps = (sizes: Partial<Record<DecorationOwner, number>>) =>
+			listShownDecorations("props", { ...noneBought, ...sizes })
+				.filter((each) => each.owner === "chickenPen" || each.owner === "cowPen")
+				.map((each) => each.key.replace(/^props\//, ""));
+		// The issue's first table: the file and position, `size`, depth, its pen and the trough size
+		// that brings it, and whether it takes the pen's presses.
+		const layout = [
+			["filled_sack_1.webp@5.140625,5.5", 0.8, 11, "chickenPen", 2, true],
+			["filled_sack_1.webp@5.015625,5.3125", 0.8, 11, "chickenPen", 3, true],
+			["haystack_1.webp@6.96875,-0.28125", 0.65, 6, "cowPen", 1, true],
+			["haystack_1.webp@7.03125,-1.96875", 0.81, 4, "cowPen", 2, true],
+			["straw_cart_1.webp@8.34375,0.40625", 1, 8, "cowPen", 3, false],
+		] as const;
+
+		for (const [key, size, depth, owner, from, isPart] of layout) {
+			const { scale, ...drawn } = findDecoration(`props/${key}`);
+			expect(drawn, key).toMatchObject({ isFlipped: false, depth, owner, isPart });
+			expect(scale, key).toBeCloseTo(size / 2, 10);
+			expect(listPenProps({ [owner]: from - 1 }), key).not.toContain(key);
+			expect(listPenProps({ [owner]: from }), key).toContain(key);
+		}
+		// The second table: the props that only change their order.
+		expect(findDecoration("props/tree_1.webp@6.5,0").depth).toBe(8);
+		expect(findDecoration("props/haystack_1.webp@6.9375,5.375").depth).toBe(11);
+		expect(findDecoration("props/empty_sack_1.webp@6,6.75").depth).toBe(11);
+		// Nothing else waits for an upgrade, and each size keeps the smaller ones' props.
+		const countProps = (owner: DecorationOwner) =>
+			[0, 1, 2, 3].map((size) => listPenProps({ [owner]: size }).length);
+		expect(countProps("chickenPen")).toEqual([0, 7, 8, 9]);
+		expect(countProps("cowPen")).toEqual([0, 10, 11, 12]);
+	});
+
 	it("draws the map's own props from the start, less the two the dairy's layout removes (#1497)", () => {
 		const mapProps = listProps(null, false);
 
-		expect(mapProps).toHaveLength(43);
+		expect(mapProps).toHaveLength(42);
 		expect(mapProps).not.toContain("milk_can_1.webp@10.90625,2.90625");
 		expect(mapProps).not.toContain("handcart_1.webp@8.5,4.5");
 		expect(mapProps).not.toContain("milk_can_1.webp@9.5,-0.5");
 		expect(mapProps).toContain("stone_1.webp@6,-2.5");
 	});
 
-	it("lists a lot's parts: the cow pen's six, the stall's basket, none for the barn", () => {
-		expect(listLotParts(findLot("Cow pen")).map((each) => each.key)).toHaveLength(6);
+	it("lists a lot's parts: the cow pen's eight, the stall's basket, none for the barn", () => {
+		expect(listLotParts(findLot("Cow pen")).map((each) => each.key)).toHaveLength(8);
 		expect(listLotParts(findLot("Order stall")).map((each) => each.key)).toEqual([
 			"props/carrot_basket_1.webp@1.8125,5.9375",
 		]);
@@ -351,11 +391,11 @@ describe("decorations", () => {
 		]);
 	});
 
-	it("draws 54 road pieces, 12 fills and 69 props, each with its own key", () => {
+	it("draws 54 road pieces, 12 fills and 72 props, each with its own key", () => {
 		expect(decorations.filter((each) => each.isFlat && !isFill(each))).toHaveLength(54);
 		expect(decorations.filter(isFill)).toHaveLength(12);
-		expect(decorations.filter((each) => !each.isFlat)).toHaveLength(69);
-		expect(new Set(decorations.map((each) => each.key)).size).toBe(135);
+		expect(decorations.filter((each) => !each.isFlat)).toHaveLength(72);
+		expect(new Set(decorations.map((each) => each.key)).size).toBe(138);
 	});
 
 	it("stands a road piece on its tile's bottom corner, at 1/2", () => {
@@ -393,13 +433,14 @@ describe("decorations", () => {
 	});
 
 	describe("the props' drawing order (#1205)", () => {
-		// Every owner bought, so every prop is drawn, in the order the map draws them.
+		// Every owner bought and both troughs at their largest, so every prop is drawn, in the order the
+		// map draws them.
 		const shown = listShownDecorations("props", {
-			bakery: true,
-			chickenPen: true,
-			cowPen: true,
-			dairy: true,
-			orderStall: true,
+			bakery: 1,
+			chickenPen: 3,
+			cowPen: 3,
+			dairy: 1,
+			orderStall: 1,
 		});
 
 		it("draws the bench in front of tree_6, though both round to depth 3", () => {
@@ -562,8 +603,8 @@ describe("findPenStage", () => {
 		// The herd draws at its lot's depth, so a prop of lower depth is under it and one of the same
 		// depth or more over it (the props draw after the lots): each animal's feet must agree with every
 		// prop whose art may reach it sideways. The pairs that don't, by the animal's number: the layout
-		// brings chicken 4 and cow 2 near the edge of a prop that they stand a little behind, and the rock
-		// is under the chickens (#1364).
+		// puts the haystack, the empty sack and the rock (#1364) under the chickens, and brings
+		// chicken 4 and cows 1 and 2 near the edge of a prop that they stand a little behind.
 		const outOfOrder = new Set<string>();
 		for (const pen of pens) {
 			const { lot, herd } = stageOf(pen);
@@ -589,12 +630,18 @@ describe("findPenStage", () => {
 			}
 		}
 		expect([...outOfOrder].sort()).toEqual([
+			"chickenPen 1: props/empty_sack_1.webp@6,6.75",
 			"chickenPen 1: props/stone_4.webp@6.75,6.75",
+			"chickenPen 2: props/haystack_1.webp@6.9375,5.375",
 			"chickenPen 2: props/stone_4.webp@6.75,6.75",
+			"chickenPen 3: props/empty_sack_1.webp@6,6.75",
 			"chickenPen 3: props/stone_4.webp@6.75,6.75",
+			"chickenPen 4: props/empty_sack_1.webp@6,6.75",
 			"chickenPen 4: props/feed_trough_1.webp@5.15625,6.46875",
 			"chickenPen 4: props/stone_4.webp@6.75,6.75",
+			"chickenPen 5: props/haystack_1.webp@6.9375,5.375",
 			"chickenPen 5: props/stone_4.webp@6.75,6.75",
+			"cowPen 1: props/haystack_1.webp@6.96875,-0.28125",
 			"cowPen 2: props/feed_trough_1.webp@7,-1",
 		]);
 	});
