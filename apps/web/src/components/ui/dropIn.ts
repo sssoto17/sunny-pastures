@@ -10,6 +10,9 @@ const dropKeyframes: Keyframe[] = [
 
 const dropMs = 640;
 
+/** When the piece touches the ground, half way through: what bursts from it waits this long. */
+export const dropLandMs = dropMs / 2;
+
 /**
  * Drops a new piece onto the map where it stands, once: what a pen's upgrade adds (#1527). Bigger
  * than `popIn`, since it adds to a building the player already knows. A picture still loading drops
