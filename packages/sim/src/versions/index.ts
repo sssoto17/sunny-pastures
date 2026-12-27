@@ -16,9 +16,11 @@ import {
 	v8Content,
 	v9Content,
 	v10Content,
+	v11Content,
 } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
+import { listExtraPlots } from "../plots/index.js";
 import { levelOf } from "../progress/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
@@ -136,8 +138,9 @@ export interface Versions {
  * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439), both
  * released before the testers' farms play them. Version 7 gives the cow pen its upgrades (#1502),
  * version 8 lets the wheat of Level 1 ripen together (#1514), version 9 puts Level 2 at 8 XP (#1526),
- * and version 10 makes the trough steps larger (#1527), all released the same way. The next tuning
- * adds version 11: a released version's content is never edited (ADR-0006, section 2).
+ * version 10 makes the trough steps larger (#1527), and version 11 spreads the unlocks over 15 Levels
+ * (#1533), all released the same way. The next tuning adds version 12: a released version's content is
+ * never edited (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -198,6 +201,12 @@ export const registry: Registry = {
 			contentHash: "bd6d6956a1e0c339139564f120338c1053324f63fd2dfbfe23ac25a5c7af75a6",
 			upgrade: enlargeTroughs(v9Content, v10Content),
 			changes: ["pens"],
+		},
+		{
+			content: v11Content,
+			contentHash: "7b7650fc5d58b12fedbd5bd4ff9e167d1fc294ca5a3700deb0344fc38d4d5568",
+			upgrade: spreadLevels(v10Content, v11Content, [1, 2, 5, 11, 15]),
+			changes: ["xp", "coins", "plots"],
 		},
 	],
 };
@@ -271,6 +280,40 @@ export function enlargeTroughs(from: Content, to: Content): (farm: FarmState) =>
 			return owned === null || troughCapacity === undefined ? owned : { ...owned, troughCapacity };
 		});
 		return { ...filled, pens };
+	};
+}
+
+/**
+ * Version 11's upgrade (#1533): the default fill, then a farm at Level i + 1 of `from` moves to at
+ * least Level `levels[i]` of `to`, the first that unlocks every crop, building, pen, add-on and tier
+ * the farm could use. Only a pen or storage step it hasn't bought can wait for a later Level again.
+ * It pays the level-up coins of the Levels passed, as version 9's does. `to` unlocks no plots, so an
+ * extra plot, which only a request to the API could buy, is sold back at its price, with the seed of
+ * the crop on it. It changes `xp`, `coins` and `plots` on purpose, so version 11 declares them. Total.
+ */
+export function spreadLevels(
+	from: Content,
+	to: Content,
+	levels: readonly number[],
+): (farm: FarmState) => FarmState {
+	const fill = fillFromContent(to);
+	const extraPlots = listExtraPlots(from);
+	const { plots: kept } = to.start;
+	return (farm) => {
+		const level = levelOf(farm.xp, from);
+		const lowest = to.levels[(levels[level - 1] ?? 1) - 1]?.xp ?? 0;
+		const xp = Math.max(farm.xp, lowest);
+		const passed = to.levels.slice(level, levelOf(xp, to));
+		const refunds = farm.plots.slice(kept).map((plot, i) => {
+			const seedPrice = plot.status === "empty" ? 0 : (to.crops[plot.crop]?.seedPrice ?? 0);
+			return (extraPlots[i]?.price ?? 0) + seedPrice;
+		});
+		const coins = [...passed.map((row) => row.coins), ...refunds].reduce(
+			(sum, paid) => sum + paid,
+			farm.coins,
+		);
+		const filled = fill(farm);
+		return { ...filled, xp, coins, plots: filled.plots.slice(0, kept) };
 	};
 }
 

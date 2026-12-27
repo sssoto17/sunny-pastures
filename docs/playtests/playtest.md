@@ -11,11 +11,11 @@ goods waiting beside the building or pen that made them.
 - **When:** the link goes out as soon as the build is signed off, by Wed 30 Dec 2026 if possible;
   the deadline is Sun 3 Jan 2027 at 20:00 (admin, 22 Dec 2026). The results are written on Mon 4
   Jan.
-- **Build:** the first production release (v0.5.0), built from `release` on the production Supabase
-  project (#1354), with the onboarding hints (#1294) and the frozen rules versions (#1191). A merge
-  to `main` reaches staging only, so it can't change the testers' game. If production isn't ready by
-  the evening of Tue 29 Dec, the test runs on today's staging setup, and every step below that names
-  production means staging.
+- **Build:** the production release v0.6.0, with the 15 Levels (#1533), built from `release` on the
+  production Supabase project (#1354), with the onboarding hints (#1294) and the frozen rules
+  versions (#1191). A merge to `main` reaches staging only, so it can't change the testers' game. If
+  production isn't ready by the evening of Tue 29 Dec, the test runs on today's staging setup, and
+  every step below that names production means staging.
 - **Files:** [consent](consent.md) (form 1), [questionnaire](questionnaire.md) (form 2),
   [notes template](notes-template.md) (one per participant) and
   [results template](results-template.md).

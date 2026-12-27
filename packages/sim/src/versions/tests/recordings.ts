@@ -22,6 +22,8 @@ import { rulesVersion9 } from "./rulesVersion9.js";
 import { rulesVersion9Steered } from "./rulesVersion9Steered.js";
 import { rulesVersion10 } from "./rulesVersion10.js";
 import { rulesVersion10Steered } from "./rulesVersion10Steered.js";
+import { rulesVersion11 } from "./rulesVersion11.js";
+import { rulesVersion11Steered } from "./rulesVersion11Steered.js";
 
 export const recordings: readonly Recording[] = [
 	rulesVersion1,
@@ -43,4 +45,6 @@ export const recordings: readonly Recording[] = [
 	rulesVersion9Steered,
 	rulesVersion10,
 	rulesVersion10Steered,
+	rulesVersion11,
+	rulesVersion11Steered,
 ];

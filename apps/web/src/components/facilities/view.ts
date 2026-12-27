@@ -237,7 +237,7 @@ export interface AddOnIcon {
 
 /**
  * Facility `index`'s add-ons in the order they unlock, those unlocking within `levelsAhead` Levels:
- * Auto Collect (Level 4) stands before the Loop (Level 5), unlike the prototype (admin, #1173).
+ * Auto Collect stands before the Loop, unlike the prototype (admin, #1173).
  */
 export function listAddOns(farm: FarmState, index: number, level: number): AddOnIcon[] {
 	const facility = farm.facilities[index] ?? null;

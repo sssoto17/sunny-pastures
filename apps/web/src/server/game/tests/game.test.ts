@@ -413,12 +413,12 @@ describe("submitAction's metrics (MUST-19.2, 19.3; #966)", () => {
 	});
 
 	it("writes the facility tier a tier buy reaches", async () => {
-		// Level 3 unlocks the feed mill's tier 2; the mill is bought, at tier 1.
+		// Level 5 unlocks the feed mill's tier 2; the mill is bought, at tier 1.
 		const mill = { tier: 1, jobs: [], lastRecipe: null, addOns: { loop: false, collector: false } };
 		const action: Action = { type: "buyTier", facility: 0, tier: 2 };
 		const metrics = await submitOn(newPlayerId(), action, (farm) => ({
 			...farm,
-			xp: rules.content.levels[2]?.xp ?? 0,
+			xp: rules.content.levels[4]?.xp ?? 0,
 			coins: 1_000,
 			facilities: farm.facilities.map((owned, i) => (i === 0 ? mill : owned)),
 		}));
