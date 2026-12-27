@@ -14,7 +14,7 @@ import { lotPosition, lots, tileSize, type LotPlace } from "../lots";
 // renders: every element that takes pointer events, with its box from its inline styles, the
 // topmost (by the lot's z-index) containing the point winning.
 
-const farm = { ...sim.newFarm("farm-hits"), xp: 60 };
+const farm = { ...sim.newFarm("farm-hits"), xp: 270 };
 
 interface Box {
 	readonly x: number;
@@ -31,7 +31,7 @@ interface Hittable {
 	readonly isDiamond: boolean;
 }
 
-/** At Level 4, every lot for sale can be bought, so each has its tag and opens its offer (#1288). */
+/** At Level 9, every lot for sale can be bought, so each has its tag and opens its offer (#1288). */
 function renderMap(onOpen = vi.fn()) {
 	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	const map = screen.getByRole("group", { name: "Farm map" });

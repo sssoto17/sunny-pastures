@@ -64,7 +64,7 @@ export function preparePlotRules(
 	return {
 		crops: new Map(crops),
 		startPlots: content.start.plots,
-		extraPlots: prepareExtraPlots(content),
+		extraPlots: listExtraPlots(content),
 		progress,
 		storage,
 	};
@@ -201,10 +201,11 @@ interface ExtraPlot {
 }
 
 /**
- * Each Level unlocks its `plots` after the ones before it, and each plot costs growthPerMille /
- * 1000 times the one before, rounded down: integer steps, never Math.pow (D16).
+ * The extra plots in the order they are bought. Each Level unlocks its `plots` after the ones
+ * before it, and each plot costs growthPerMille / 1000 times the one before, rounded down: integer
+ * steps, never Math.pow (D16).
  */
-function prepareExtraPlots(content: Content): ExtraPlot[] {
+export function listExtraPlots(content: Content): ExtraPlot[] {
 	const { first, growthPerMille } = content.plotPrice;
 	const levels = content.levels.flatMap((row, i) => Array.from({ length: row.plots }, () => i + 1));
 	let price = first;

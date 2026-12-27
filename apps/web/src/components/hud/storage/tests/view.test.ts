@@ -16,7 +16,7 @@ import {
 
 const newFarm = clientSim.newFarm("farm-storage-view");
 
-/** A new farm with `change` over it; Level 2 at 8 XP, 4 at 60 and 5 at 100. */
+/** A new farm with `change` over it; Level 5 at 75 XP, 11 at 520. */
 function farm(change: Partial<FarmState>): FarmState {
 	return { ...newFarm, ...change };
 }
@@ -47,7 +47,7 @@ function order(goods: Record<string, number>): OrderSlot {
 
 describe("findOffer", () => {
 	it("offers the store's next step with its price, from the sim, while it can be bought", () => {
-		expect(findOffer(farm({ xp: 10, coins: 60 }), "barn")).toEqual({
+		expect(findOffer(farm({ xp: 75, coins: 60 }), "barn")).toEqual({
 			kind: "step",
 			price: 60,
 			from: 50,
@@ -59,10 +59,10 @@ describe("findOffer", () => {
 
 	it("says in words why a locked or short step can't be bought", () => {
 		expect(findOffer(farm({ xp: 0, coins: 500 }), "barn")).toMatchObject({
-			reason: "Reach Level 2 to unlock",
-			label: "Upgrade the barn to hold 75 for 60 coins: Reach Level 2 to unlock",
+			reason: "Reach Level 5 to unlock",
+			label: "Upgrade the barn to hold 75 for 60 coins: Reach Level 5 to unlock",
 		});
-		expect(findOffer(farm({ xp: 60, coins: 38, barnCapacity: 75 }), "barn")).toMatchObject({
+		expect(findOffer(farm({ xp: 520, coins: 38, barnCapacity: 75 }), "barn")).toMatchObject({
 			price: 150,
 			from: 75,
 			to: 100,
@@ -71,7 +71,7 @@ describe("findOffer", () => {
 	});
 
 	it("has no step once the store holds as much as it can", () => {
-		expect(findOffer(farm({ xp: 100, barnCapacity: 100 }), "barn")).toEqual({ kind: "max" });
+		expect(findOffer(farm({ xp: 520, barnCapacity: 100 }), "barn")).toEqual({ kind: "max" });
 	});
 });
 
@@ -126,7 +126,7 @@ describe("listGrid", () => {
 			"chickenFeed",
 			"egg",
 		]);
-		expect(listGrid(storage({}), 4).map((good) => good.id)).toEqual([
+		expect(listGrid(storage({}), 11).map((good) => good.id)).toEqual([
 			"wheat",
 			"corn",
 			"strawberries",
@@ -200,7 +200,7 @@ describe("findGoodDetails", () => {
 			tone: "none",
 			words: "None ask for it now",
 		});
-		expect(findGoodDetails("cookies", storage({}), 4, []).orders.words).toBe("None ask for it yet");
+		expect(findGoodDetails("jam", storage({}), 4, []).orders.words).toBe("None ask for it yet");
 	});
 });
 

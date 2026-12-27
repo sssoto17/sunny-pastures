@@ -187,7 +187,7 @@ export type Phase = "load" | "sim" | "commit";
  * never reached, fails here.
  */
 export function expectContractHeaders(response: ApiResponse, phases: readonly Phase[] = []): void {
-	expect(response.headers.get("Rules-Version")).toBe("9");
+	expect(response.headers.get("Rules-Version")).toBe("11");
 	expect(response.headers.get("Cache-Control")).toBe("no-store");
 
 	const timing = response.headers.get("Server-Timing") ?? "";

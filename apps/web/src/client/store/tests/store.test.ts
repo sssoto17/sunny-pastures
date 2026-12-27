@@ -565,11 +565,11 @@ describe("selectors", () => {
 
 	it("read no next Level at the top Level", async () => {
 		const envelope = newEnvelope(start);
-		await loadReady({ ...envelope, state: { ...envelope.state, xp: 140 } });
+		await loadReady({ ...envelope, state: { ...envelope.state, xp: 2140 } });
 		expect(selectLevelProgress(state())).toEqual({
-			level: 5,
-			xp: 140,
-			levelXp: 100,
+			level: 15,
+			xp: 2140,
+			levelXp: 1700,
 			nextLevelXp: null,
 		});
 	});

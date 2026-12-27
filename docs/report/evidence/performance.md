@@ -246,8 +246,8 @@ Command: `cat docs/load/m3/<run>/verify.json docs/load/m3/<run>/errors.json` (21
 
 ## Missing
 
-- Load run on the current content (rules version 9, `packages/sim/src/content/index.ts:821`): the M3
-  run is from 22 Nov 2026; no issue yet.
+- Load run on the current content (rules version 11, `packages/sim/src/content/index.ts:1029`): the
+  M3 run is from 22 Nov 2026; no issue yet.
 - Load against the deployed stack (SHOULD-03) and `tools/analysis/` (`ls tools` shows only `load`):
   no issue yet.
 - Production or preview latency (BASE-04, `preview / latency`) and Lighthouse

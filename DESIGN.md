@@ -943,7 +943,7 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   ms, `ease-in-out`). On a phone the pen's own panel glides the pen to the top middle, over the
   sheet.
 - **A pen's upgrades (#1527):** hover or keyboard focus on either upgrade says what it does in the
-  Tooltip, in content's numbers ("Holds 2 portions of feed instead of 1. …"), then the sim's reason
+  Tooltip, in content's numbers ("Holds 5 portions of feed instead of 1. …"), then the sim's reason
   while it is off. A finger's tap buys, so a small raised ⓘ on the button's lower right corner says
   the same on a tap and never buys. A larger trough stores feed, which the animals eat by
   themselves: a FillCount on the trough says how much ("2/3"), and once every animal has eaten, the

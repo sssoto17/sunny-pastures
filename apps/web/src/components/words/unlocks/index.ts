@@ -74,7 +74,7 @@ export function phraseUnlock(unlock: Unlock, level: number): UnlockWords {
 }
 
 /**
- * A recipe that a tier brings, shown for the tier (#1293: Level 5's strawberry cake and cheese):
+ * A recipe that a tier brings, shown for the tier (#1293: the strawberry cake, the cheese):
  * "Baked in the bakery once you buy its next upgrade." `isNext` is false when the same Level
  * unlocks a tier below it too, so it takes the last one.
  */
@@ -92,12 +92,15 @@ function phraseCrop(crop: string, level: number): string {
 	if (use === null) return "A new crop.";
 
 	const { good } = use.recipe.output;
-	if (use.isLater) return `A new crop, and later the best part of a ${nameGood(good, 1)}.`;
-
 	const eater = findEater(good);
-	return eater === null
-		? `A new crop. It goes into ${nameGood(good, 2)}.`
-		: `A new crop. It becomes feed for ${nameAnimal(eater.id, 2)}.`;
+	if (eater !== null) {
+		const feed = `feed for ${nameAnimal(eater.id, 2)}`;
+		return use.isLater ? `A new crop, and later ${feed}.` : `A new crop. It becomes ${feed}.`;
+	}
+
+	return use.isLater
+		? `A new crop, and later the best part of a ${nameGood(good, 1)}.`
+		: `A new crop. It goes into ${nameGood(good, 2)}.`;
 }
 
 /** What a facility makes as it is bought: "Turns milk into cream." */

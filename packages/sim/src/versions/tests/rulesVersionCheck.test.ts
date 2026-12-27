@@ -79,9 +79,13 @@ describe.each(registries)("the rules-version check, over %s", (_name, checked, r
 		expect(listFrozenFaults(checked)).toEqual([]);
 	});
 
-	it("2: every recorded log replays on today's code to each row's hash and the final farm's", () => {
-		expect(recorded.flatMap((recording) => listReplayFaults(checked, recording))).toEqual([]);
-	});
+	it.each(recorded)(
+		"2: version $rulesVersion's logs replay on today's code to each row's hash and the final farm's",
+		(recording) => {
+			// A test per version, so the time limit holds however many versions there are.
+			expect(listReplayFaults(checked, recording)).toEqual([]);
+		},
+	);
 
 	it.each(upgradable)(
 		"3: farms of version %i upgrade to the next and the current version without a throw, within MUST-14's bounds, as plain JSON, keeping shared facts",

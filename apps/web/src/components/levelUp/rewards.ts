@@ -1,7 +1,14 @@
-import { currentContent, type AddOn, type Facility, type Recipe } from "@sunny-pastures/sim";
+import { currentContent, type AddOn, type Recipe } from "@sunny-pastures/sim";
 
 import { findPenAnimal, isSpriteId, type SpriteId } from "@/client/sprites";
-import { findCropUse, readLevelUnlocks, type LevelUnlocks, type Unlock } from "@/client/unlocks";
+import {
+	findCropUse,
+	findRecipe,
+	listHighlights,
+	readLevelUnlocks,
+	type LevelUnlocks,
+	type Unlock,
+} from "@/client/unlocks";
 import { phraseRecipeUnlock, phraseUnlock } from "@/components/words/unlocks";
 
 // The level-up's presentation model (ADR-0010, section 4a; #1486, decided in #1293): which unlocks
@@ -77,53 +84,26 @@ interface SplitLevel {
 }
 
 /**
- * One Level's big things and its upgrades. Big are its buildings, animals and crops; a Level with
- * none (the top one) shows its add-ons and what its best new tiers make, each standing for its tier.
+ * One Level's big things and its upgrades. Big are the unlocks that stand for it (`listHighlights`);
+ * a tier that stands for it shows what it makes.
  */
 function splitLevel({ level, unlocks }: LevelUnlocks): SplitLevel {
-	const show = (unlock: Unlock) => showUnlock(unlock, level);
-	const of = (...kinds: readonly Unlock["kind"][]) =>
-		unlocks.filter((unlock) => kinds.includes(unlock.kind));
-	const places = [...of("facility"), ...of("pen"), ...of("crop")];
-	const upgrades = of("tier", "addOn", "penUpgrade", "storageUpgrade");
-	if (places.length > 0) {
-		return {
-			big: places.slice(0, bigPlaces).map(show),
-			small: [...places.slice(bigPlaces), ...upgrades].map(show),
-		};
-	}
-
-	const recipes = listTopRecipes(unlocks);
-	const stands = [
-		...of("addOn").map((unlock) => ({ unlock, reward: show(unlock) })),
-		...recipes.map((made) => ({ unlock: made.tier, reward: showRecipe(made) })),
-	].slice(0, bigPlaces);
-	const shown = new Set<Unlock>(stands.map(({ unlock }) => unlock));
+	const big = listHighlights(unlocks).slice(0, bigPlaces);
+	const shown = new Set<Unlock>(big.map(({ unlock }) => unlock));
+	const rest = unlocks.filter((unlock) => !shown.has(unlock) && !isAddedUp(unlock));
 	return {
-		big: stands.map(({ reward }) => reward),
-		small: upgrades.filter((unlock) => !shown.has(unlock)).map(show),
+		big: big.map(({ unlock, recipe }) =>
+			recipe === null || unlock.kind !== "tier"
+				? showUnlock(unlock, level)
+				: showRecipe(unlock.facility, recipe, unlocks),
+		),
+		small: rest.map((unlock) => showUnlock(unlock, level)),
 	};
 }
 
-type Tier = Extract<Unlock, { kind: "tier" }>;
-
-interface TopRecipe {
-	readonly tier: Tier;
-	readonly recipe: Recipe;
-	/** False when the Level unlocks a tier below it too. */
-	readonly isNext: boolean;
-}
-
-/** Each facility's highest new tier, when that tier brings a recipe. */
-function listTopRecipes(unlocks: readonly Unlock[]): readonly TopRecipe[] {
-	const tiers = unlocks.filter((unlock) => unlock.kind === "tier");
-	return tiers.flatMap((tier) => {
-		const same = tiers.filter(({ facility }) => facility === tier.facility);
-		if (same.some((other) => other.tier > tier.tier)) return [];
-
-		const recipe = findRecipe(tier.facility, tier.tier);
-		return recipe === null ? [] : [{ tier, recipe, isNext: same.length === 1 }];
-	});
+/** Whether `addUp` shows this unlock, added up over every Level gained. */
+function isAddedUp({ kind }: Unlock): boolean {
+	return kind === "plots" || kind === "orderSlots" || kind === "orderGoods";
 }
 
 /** The plots, order slots and order goods of every Level, each added up into one unlock. */
@@ -150,13 +130,15 @@ function showUnlock(unlock: Unlock, level: number): Reward {
 	};
 }
 
-function showRecipe({ tier, recipe, isNext }: TopRecipe): Reward {
+function showRecipe(facility: string, recipe: Recipe, unlocks: readonly Unlock[]): Reward {
 	const { good } = recipe.output;
+	const tiers = unlocks.filter((unlock) => unlock.kind === "tier" && unlock.facility === facility);
 	return {
 		key: `recipe-${good}`,
 		drawing: drawSprite(good),
 		mark: null,
-		...phraseRecipeUnlock(tier.facility, good, isNext),
+		// With two tiers at one Level, the recipe takes the last of them.
+		...phraseRecipeUnlock(facility, good, tiers.length === 1),
 		making: showMaking(recipe),
 	};
 }
@@ -210,12 +192,6 @@ function drawAnimal(pen: string): Drawing {
 function drawTrough(pen: string): Drawing {
 	const feed = currentContent.pens.find(({ id }) => id === pen)?.feed ?? pen;
 	return isSpriteId(feed) ? { kind: "trough", feed } : drawAnimal(pen);
-}
-
-function findRecipe(facility: string, tier: number): Recipe | null {
-	const { facilities }: { facilities: readonly Facility[] } = currentContent;
-	const recipes = facilities.find(({ id }) => id === facility)?.recipes ?? {};
-	return Object.values(recipes).find((recipe) => recipe.tier === tier) ?? null;
 }
 
 /** What a facility makes at `tier`, or null for a tier with no recipe of its own. */

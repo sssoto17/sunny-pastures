@@ -29,7 +29,7 @@ function renderPanel(changes: Partial<FarmState>, index = 0) {
 	const farm = newEnvelope(start).state;
 	const store = createHeldStore({
 		...farm,
-		xp: 100,
+		xp: 1700,
 		pens: [pen, null],
 		facilities: [mill(), null, null],
 		silo: { wheat: 8 },
@@ -98,7 +98,7 @@ describe("the pen's panel (#1263)", () => {
 		const { dialog, store } = renderPanel({ coins: 45 });
 
 		await user.click(within(dialog).getByRole("button", { name: "Larger trough, 40 coins" }));
-		expect(store.getState().predicted?.pens[0]?.troughCapacity).toBe(2);
+		expect(store.getState().predicted?.pens[0]?.troughCapacity).toBe(5);
 		const add = within(dialog).getByRole("button", { name: "Add a chicken. Needs 45 more coins." });
 		expect(add.getAttribute("aria-disabled")).toBe("true");
 		await user.click(add);
@@ -110,11 +110,11 @@ describe("the pen's panel (#1263)", () => {
 	it.each([
 		[
 			1,
-			"Holds 2 portions of feed instead of 1. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
+			"Holds 5 portions of feed instead of 1. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
 		],
 		[
-			3,
-			"Holds 3 portions of feed, the most it can. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
+			10,
+			"Holds 10 portions of feed, the most it can. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
 		],
 	])("a tap on the ⓘ explains a trough of %i and buys nothing (#1527)", async (size, words) => {
 		const user = userEvent.setup();
@@ -129,8 +129,8 @@ describe("the pen's panel (#1263)", () => {
 
 	it.each([
 		[{}, "The trough holds 1 portion of feed."],
-		[{ troughCapacity: 2 }, "The trough holds 2 portions of feed."],
-		[{ troughCapacity: 3 }, "The trough holds 3 portions of feed."],
+		[{ troughCapacity: 5 }, "The trough holds 5 portions of feed."],
+		[{ troughCapacity: 10 }, "The trough holds 10 portions of feed."],
 	])("says how much the trough holds, as the map shows it (#1241): %o", (size, words) => {
 		const { dialog } = renderPanel({ pens: [{ ...pen, ...size }, null] });
 
