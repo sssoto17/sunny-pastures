@@ -14,9 +14,11 @@ import {
 	v6Content,
 	v7Content,
 	v8Content,
+	v9Content,
 } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
+import { levelOf } from "../progress/index.js";
 import { createSim } from "../sim/index.js";
 import type { Sim } from "../sim/index.js";
 import type { Action, FarmState } from "../state/index.js";
@@ -132,8 +134,9 @@ export interface Versions {
  * script (`.github/scripts/record-rules-version.mjs`).
  * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439), both
  * released before the testers' farms play them. Version 7 gives the cow pen its upgrades (#1502),
- * and version 8 lets the wheat of Level 1 ripen together (#1514), both released the same way. The
- * next tuning adds version 9: a released version's content is never edited (ADR-0006, section 2).
+ * version 8 lets the wheat of Level 1 ripen together (#1514), and version 9 puts Level 2 at 8 XP
+ * (#1526), all released the same way. The next tuning adds version 10: a released version's content
+ * is never edited (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -183,6 +186,12 @@ export const registry: Registry = {
 			upgrade: fillFromContent(v8Content),
 			changes: [],
 		},
+		{
+			content: v9Content,
+			contentHash: "690cceb5c0d4ab425e05bca6e12117e38ae5c5a01a72bbf409843bfc01bb1e7b",
+			upgrade: payPassedLevels(v8Content, v9Content),
+			changes: ["coins"],
+		},
 	],
 };
 
@@ -223,6 +232,19 @@ export function switchAddOnsOn(content: Content): (farm: FarmState) => FarmState
 					},
 		);
 		return { ...filled, facilities };
+	};
+}
+
+/**
+ * Version 9's upgrade (#1526): the default fill, then the level-up coins of each Level that `to` puts
+ * at or below the farm's XP and `from` had above it, since `gainXp` pays only as XP rises. It changes
+ * `coins` on purpose, so version 9 declares it. Total.
+ */
+export function payPassedLevels(from: Content, to: Content): (farm: FarmState) => FarmState {
+	const fill = fillFromContent(to);
+	return (farm) => {
+		const passed = to.levels.slice(levelOf(farm.xp, from), levelOf(farm.xp, to));
+		return { ...fill(farm), coins: passed.reduce((sum, { coins }) => sum + coins, farm.coins) };
 	};
 }
 

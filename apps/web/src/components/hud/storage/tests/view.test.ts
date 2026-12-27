@@ -16,7 +16,7 @@ import {
 
 const newFarm = clientSim.newFarm("farm-storage-view");
 
-/** A new farm with `change` over it; Level 2 at 10 XP, 4 at 60 and 5 at 100. */
+/** A new farm with `change` over it; Level 2 at 8 XP, 4 at 60 and 5 at 100. */
 function farm(change: Partial<FarmState>): FarmState {
 	return { ...newFarm, ...change };
 }

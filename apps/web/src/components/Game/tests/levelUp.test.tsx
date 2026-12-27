@@ -11,7 +11,7 @@ const start = 1_000_000;
 const harness = useFarmHarness(start);
 
 const ripe = { status: "ready", crop: "wheat" } as const;
-const farm = { xp: 9, coins: 40, plots: Array.from({ length: 6 }, () => ripe) };
+const farm = { xp: 7, coins: 40, plots: Array.from({ length: 6 }, () => ripe) };
 
 /** One harvest from Level 2, with Level 1 the last one shown. */
 async function harvestToLevel2() {

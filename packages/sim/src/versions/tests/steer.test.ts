@@ -1,5 +1,5 @@
-// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 8 (#948, #1191,
-// #1439, #1502, #1514): they reach those versions' crops, recipes, pens and pen upgrades, and the
+// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 9 (#948, #1191,
+// #1439, #1502, #1514, #1526): they reach those versions' crops, recipes, pens and pen upgrades, and the
 // quick first wheat and feed, so the rules-version check replays them.
 // The policy buys no storage upgrade and no add-on, so no recording reaches those yet.
 import { describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ import {
 	v6Content,
 	v7Content,
 	v8Content,
+	v9Content,
 } from "../../content/index.js";
 import { createSim, levelOf, stateHash } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
@@ -93,7 +94,7 @@ describe("steerFarm", () => {
 });
 
 describe("recordSteered", () => {
-	it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+	it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
 		"records one steered log of version %i that replays to its hashes",
 		(rulesVersion) => {
 			const recording = recordSteered(registry, rulesVersion);
@@ -158,8 +159,10 @@ const steeredRecordings = recordings.filter(({ logs }) =>
 	logs.some((log) => log.farmId.endsWith("-steered")),
 );
 
-it("has one steered recording for each version from 2 to 8 (#948, #1191, #1439, #1502, #1514)", () => {
-	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+it("has one steered recording for each version from 2 to 9 (#948, #1191, #1439, #1502, #1514, #1526)", () => {
+	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([
+		2, 3, 4, 5, 6, 7, 8, 9,
+	]);
 });
 
 describe.each([
@@ -170,6 +173,7 @@ describe.each([
 	{ version: 6, content: v6Content, reached: v6Features },
 	{ version: 7, content: v7Content, reached: v7Features },
 	{ version: 8, content: v8Content, reached: v8Features },
+	{ version: 9, content: v9Content, reached: v8Features },
 ])("version $version's steered recording", ({ version, content, reached }) => {
 	// Its rows applied under its version's content, so a test can read the farm each one met.
 	const sim = createSim(content);
