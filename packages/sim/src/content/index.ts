@@ -800,12 +800,25 @@ export const v8Content = {
 	},
 } as const satisfies Content;
 
+const [v8Level1, v8Level2, ...v8LaterLevels] = v8Content.levels;
+
+/**
+ * Rules version 9's content (#1526): version 8's, with Level 2 at 8 XP in place of 10 (admin, 27 Dec
+ * 2026). The first harvest of the six start plots gives 6 XP and the smallest wheat order 2, so
+ * whichever order a new player delivers first reaches Level 2. Frozen before a farm plays it: the
+ * next tuning adds version 10.
+ */
+export const v9Content = {
+	...v8Content,
+	levels: [v8Level1, { ...v8Level2, xp: 8 }, ...v8LaterLevels],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 8;
+export const currentRulesVersion = 9;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v8Content;
+export const currentContent = v9Content;

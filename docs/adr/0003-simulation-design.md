@@ -859,6 +859,24 @@ ripening time rounded to a clock mark (two plantings either side of a mark still
 that hides ripe crops until all are ripe (the field would show something the farm's state doesn't
 say).
 
+## 22. The first delivery reaches Level 2 (#1526)
+
+Decided by the admin on 27 Dec 2026, after playing the introduction, which goes on from the first
+level-up.
+
+- **Rule.** Level 2 is at 8 XP from rules version 9 (`v9Content`), in place of 10. One harvest of
+  the six start plots gives 6 XP and the smallest wheat order 2, so whichever order goes first
+  reaches it. Before, about 40% of the first orders were too small.
+- **Saved farms.** A version 8 farm at 8 or 9 XP is at Level 2 once upgraded. `gainXp` pays a
+  Level's coins only as XP rises past it, so version 9's `upgrade` pays them (ADR-0006, section 6).
+- **The cost.** A player who replants and harvests without delivering reaches Level 2 two harvests
+  sooner. A delivery after only part of the field can still fall short.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** larger wheat orders at Level 1 (a new rule, and boards already drawn would keep the
+small ones); more XP for wheat (it would speed up every later Level too).
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no

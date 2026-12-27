@@ -85,7 +85,9 @@ both, so they were frozen at `main`'s content, and the next tuning opens version
 Taken 23 Dec 2026 for both, before the testers' farms play them, and the next tuning opens
 version 7. Opened 24 Dec 2026, #1502: version 7 gives the cow pen its upgrades, frozen in the same
 PR. Opened 26 Dec 2026, #1514: version 8 lets the wheat of Level 1 ripen together, frozen in the
-same PR, so the next tuning opens version 9.)
+same PR. Opened 27 Dec 2026, #1526: version 9 puts Level 2 at 8 XP, frozen in the same PR, so the
+next tuning opens version 10. Its upgrade is the first that changes `coins`: a farm at 8 or 9 XP is
+at Level 2 under it, so the upgrade pays that Level's coins.)
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.

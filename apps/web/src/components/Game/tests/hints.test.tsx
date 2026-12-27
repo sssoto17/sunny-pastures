@@ -110,7 +110,7 @@ describe("the onboarding hints in the game (#1439)", () => {
 		drawPictures();
 		// The Level last shown (`levelUp/shown.ts`), so reaching Level 2 opens the dialog.
 		localStorage.setItem("sunny-pastures:level-shown", "1");
-		const farm = { xp: 9, silo: { wheat: 40 } };
+		const farm = { xp: 7, silo: { wheat: 40 } };
 		const user = await load(farm);
 		expect(readTag()).toBe("You can deliver an order");
 		expect(readStatus()).toBe("Deliver an order. Open Orders and pick a ready one.");
@@ -137,7 +137,7 @@ describe("the onboarding hints in the game (#1439)", () => {
 		drawPictures();
 		localStorage.setItem("sunny-pastures:level-shown", "1");
 		const ripe = { status: "ready", crop: "wheat" } as const;
-		const farm = { xp: 9, plots: Array.from({ length: 6 }, () => ripe) };
+		const farm = { xp: 7, plots: Array.from({ length: 6 }, () => ripe) };
 		const user = await load(farm);
 		expect(readTag()).toBe("Ripe! Tap it, or swipe across the field");
 

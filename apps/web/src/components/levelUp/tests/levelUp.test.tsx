@@ -70,7 +70,7 @@ function harvestToLevel2() {
 
 /** Delivers the first order from a farm 1 XP short of Level 2. */
 async function setupDelivery() {
-	const farm = farmAt(9);
+	const farm = farmAt(7);
 	await setup({ ...farm, state: { ...farm.state, silo: { wheat: 40 } } }, "1");
 	deliver();
 }
@@ -90,7 +90,7 @@ async function refuseFirst() {
 
 describe("LevelUp", () => {
 	it("opens once a harvest that crosses Level 2 is confirmed, naming the feed mill", async () => {
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1");
 
 		harvestToLevel2();
@@ -105,7 +105,7 @@ describe("LevelUp", () => {
 	});
 
 	it("never opens for a refused harvest, whose predicted Level rolls back", async () => {
-		await setup(farmAt(9), "1");
+		await setup(farmAt(7), "1");
 
 		act(() => {
 			state().act(harvest);
@@ -140,7 +140,7 @@ describe("LevelUp", () => {
 	});
 
 	it("closes on Continue and stores the Level shown, so a reload doesn't open it again", async () => {
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1");
 		await harvestConfirmed(farm);
 
@@ -151,7 +151,7 @@ describe("LevelUp", () => {
 	});
 
 	it("closes on Escape and stores the Level shown, as Continue does", async () => {
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1");
 		await harvestConfirmed(farm);
 
@@ -173,7 +173,7 @@ describe("LevelUp", () => {
 	});
 
 	it("says what a picture is on a tap, and does nothing else (#1293)", async () => {
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1");
 		await harvestConfirmed(farm);
 		const user = userEvent.setup();
@@ -214,7 +214,7 @@ describe("LevelUp", () => {
 
 	it("says it is closed once it has checked the Level, and as it opens and closes (#1439)", async () => {
 		const onLevelChange = vi.fn();
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1", { onLevelChange });
 		expect(onLevelChange.mock.calls).toEqual([[null, 1]]);
 
@@ -247,7 +247,7 @@ describe("LevelUp", () => {
 		};
 		vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, null);
 		await harvestConfirmed(farm);
 
