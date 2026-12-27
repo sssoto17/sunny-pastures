@@ -1,9 +1,40 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, sliceContent, v2Content, v3Content } from "../index.js";
+import {
+	checkContent,
+	sliceContent,
+	v2Content,
+	v3Content,
+	v5Content,
+	v6Content,
+} from "../index.js";
 import { draftSlice, findCrop, findLevel, findPen, findRecipe, listFailures } from "./draft.js";
 
 describe("checkContent on each version's content", () => {
+	it("finds no failure in rules version 5's content (MUST-10.4, #1439)", () => {
+		expect(checkContent(v5Content)).toEqual([]);
+	});
+
+	it("finds no failure in rules version 6's content (MUST-10.4, #1439)", () => {
+		expect(checkContent(v6Content)).toEqual([]);
+	});
+
+	it("holds a recipe's first-job time to the timers' bounds (#1439)", () => {
+		const content = draftSlice();
+		findRecipe(content, "feedMill", "chickenFeed").firstJobSeconds = 9;
+
+		expect(listFailures(content)).toEqual([
+			["timer", "facilities[0].recipes.chickenFeed.firstJobSeconds"],
+		]);
+	});
+
+	it("holds a crop's Level 1 grow time to the timers' bounds (#1439)", () => {
+		const content = draftSlice();
+		findCrop(content, "wheat").firstLevelGrowSeconds = 9;
+
+		expect(listFailures(content)).toEqual([["timer", "crops.wheat.firstLevelGrowSeconds"]]);
+	});
+
 	it("finds no failure in rules version 3's content (MUST-10.4, #861)", () => {
 		expect(checkContent(v3Content)).toEqual([]);
 	});

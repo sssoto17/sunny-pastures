@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, type Content } from "@sunny-pastures/sim";
 
-import { isArtSet, readSpriteScale, spriteManifest, spriteUrl, type SpriteId } from "../index";
+import { findArtUrl, isArtSet } from "@/client/art";
+
+import {
+	listSpriteUrls,
+	readSpriteScale,
+	spriteManifest,
+	spriteUrl,
+	type SpriteId,
+} from "../index";
 
 const placeholderDir = new URL("../../../../public/sprites/placeholder/", import.meta.url);
 const designFile = new URL("../../../../../../DESIGN.md", import.meta.url);
@@ -81,7 +89,9 @@ describe("the sprite manifest", () => {
 		const palette = readPlaceholderPalette();
 		// ink, card and a scene colour: guards against the pattern silently matching none.
 		for (const token of ["#3a332b", "#f7f2e7", "#d8b25a"]) expect(palette).toContain(token);
-		const files = readdirSync(placeholderDir).filter((file) => file.endsWith(".svg"));
+		const files = readdirSync(placeholderDir, { encoding: "utf8", recursive: true }).filter(
+			(file) => file.endsWith(".svg"),
+		);
 		expect(files.length).toBeGreaterThan(0);
 		for (const file of files) {
 			const svg = readFileSync(new URL(file, placeholderDir), "utf8");
@@ -101,9 +111,9 @@ describe("the sprite manifest", () => {
 		}
 	});
 
-	it("names each file without an extension, which the source decides (#943)", () => {
+	it("names each file, in a folder or not, without an extension, which the source decides (#943)", () => {
 		for (const { name } of Object.values(spriteManifest)) {
-			expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+			expect(name).toMatch(/^(?:[a-z]+\/)*[a-z0-9]+(?:[-_][a-z0-9]+)*$/u);
 		}
 	});
 
@@ -132,16 +142,68 @@ describe("the sprite manifest", () => {
 		expect(spriteUrl("chickenPen")).toBe("https://art.example.test/sprites/chicken-pen.webp");
 	});
 
-	it("draws a sprite's real art at 1/6 of its natural size when its entry sets no scale, since the WebP exports are the pack exports' pixel size (#950, #1067)", () => {
-		expect(readSpriteScale("bakery")).toBe(1 / 6);
-		for (const [id, entry] of Object.entries(spriteManifest)) {
-			if ("scale" in entry) continue;
+	it("asks for the Farm Animals HD pictures for egg, milk and cheese, and keeps butter's and cream's (#1239)", () => {
+		const base = "https://art.example.test/v3";
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+		expect(spriteUrl("egg")).toBe(`${base}/icons/egg.webp`);
+		expect(spriteUrl("milk")).toBe(`${base}/icons/milk.webp`);
+		expect(spriteUrl("cheese")).toBe(`${base}/icons/cheese.webp`);
+		expect(spriteUrl("butter")).toBe(`${base}/butter.webp`);
+		expect(spriteUrl("cream")).toBe(`${base}/cream.webp`);
+	});
 
-			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 6);
+	it("asks for the pack's egg basket and milk pail for the map's goods token (#1365)", () => {
+		const base = "https://art.example.test/v3";
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+		expect(spriteUrl("eggBasket")).toBe(`${base}/icons/egg-basket.webp`);
+		expect(spriteUrl("milkPail")).toBe(`${base}/icons/milk-pail.webp`);
+		expect(listSpriteUrls()).toEqual(
+			expect.arrayContaining([spriteUrl("eggBasket"), spriteUrl("milkPail")]),
+		);
+	});
+
+	it("serves a file with no placeholder from the art base URL, and nothing while it is unset (#1179)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
+		expect(findArtUrl("props/tree_3.webp")).toBeNull();
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites/");
+		expect(findArtUrl("props/tree_3.webp")).toBe(
+			"https://art.example.test/sprites/props/tree_3.webp",
+		);
+	});
+
+	it("draws a sprite's real art at 1/2 of its natural size since the v3 WebP exports are 1/3 of the pack exports' pixel size (#950, #1067, #1274)", () => {
+		expect(readSpriteScale("bakery")).toBe(1 / 2);
+		for (const id of Object.keys(spriteManifest)) {
+			expect(readSpriteScale(id as SpriteId), id).toBe(1 / 2);
 		}
 	});
 
-	it("draws the dairy at 256 / 404, so its widest part spans its footprint-2 diamond (#951)", () => {
-		expect(readSpriteScale("dairy")).toBe(256 / 404);
+	it("pictures the dairy as its storehouse, the prop the map builds it from (#1497)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/v3");
+		expect(spriteUrl("dairy")).toBe("https://art.example.test/v3/props/hay_storehouse_2.webp");
+	});
+});
+
+describe("listSpriteUrls", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it("lists every sprite in the manifest once, as its art, for the background preload (#1295)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		const urls = listSpriteUrls();
+
+		expect(urls).toEqual(
+			Object.values(spriteManifest).map(
+				({ name }) => `https://art.example.test/sprites/${name}.webp`,
+			),
+		);
+		expect(new Set(urls).size).toBe(urls.length);
+	});
+
+	it("lists nothing with the art unset, so loading stays as it was", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
+
+		expect(listSpriteUrls()).toEqual([]);
 	});
 });

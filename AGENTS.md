@@ -40,6 +40,8 @@ Folders appear at the milestone that needs them; don't create them ahead of time
 - Read `CONSTRAINTS.md` before writing code. Do not weaken it to make a change pass.
 - Before writing TypeScript in `packages/` or `apps/`, read `docs/agents/code-style.md`: the module
   layout and the conventions no config checks (ADR-0005).
+- Before prototyping a UI change or building one from a prototype, read `docs/agents/ui-builds.md`:
+  the admin plays the build on the shared preview (`scripts/preview.sh`) before it merges.
 - Before running commands, read `docs/agents/sandbox.md`. It lists the sandbox pitfalls: `supabase`
   and localhost services have to run outside the sandbox. Most git commands run inside it; the
   exceptions are under "Git inside the sandbox" and "When git does need the host".
@@ -78,8 +80,10 @@ Folders appear at the milestone that needs them; don't create them ahead of time
   opens the PR as `sunny-factory[bot]`, so the admin can approve it (#336). When a PR meets a row of
   `CONSTRAINTS.md`, "Admin review (escalation and split size)", add the label as you open it:
   `scripts/open-pr.sh --label review:admin`. The admin merges admin-review PRs in the UI. The
-  permission rules in `.claude/settings.json` (PR #52) ask before `gh pr merge`, `gh ruleset` and
-  removing `review:admin`, and deny `gh pr merge --admin`.
+  permission rules in `.claude/settings.json` (PR #52) ask before `gh pr merge` and `gh ruleset`,
+  and deny removing `review:admin` and `gh pr merge --admin`. `scripts/approve-stack.sh`
+  (`pnpm stack:approve`), the admin's sign-off on a whole stack, is theirs to run in their own
+  terminal, never an agent's.
 
 ## Agent skills
 

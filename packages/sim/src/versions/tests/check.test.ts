@@ -8,6 +8,7 @@ import { describe, expect, inject, it, vi } from "vitest";
 import { v2Content } from "../../content/index.js";
 import { createSim, sliceContent, stateHash } from "../../index.js";
 import type { FarmState } from "../../index.js";
+import { listInvariantFaults } from "../../invariants/index.js";
 import { timedActions } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
 import { createVersions, registry } from "../index.js";
@@ -16,7 +17,6 @@ import {
 	listBoundaryFaults,
 	listFirstActionFaults,
 	listFrozenFaults,
-	listInvariantFaults,
 	listReplayFaults,
 	listUpgradeFaults,
 } from "./check.js";
@@ -73,6 +73,20 @@ describe("listFrozenFaults", () => {
 			"version 2's content no longer hashes to its recorded hash",
 		]);
 	});
+
+	it.each([3, 4, 5, 6, 7, 8])(
+		"finds any change to the game's version %i content, released (#1191, #1439, #1502, #1514)",
+		(version) => {
+			const later = registry.later.map((entry, i) => {
+				const silo = { ...entry.content.silo, capacity: entry.content.silo.capacity + 1 };
+				return i + 2 === version ? { ...entry, content: { ...entry.content, silo } } : entry;
+			});
+
+			expect(listFrozenFaults({ ...registry, later })).toEqual([
+				`version ${String(version)}'s content no longer hashes to its recorded hash`,
+			]);
+		},
+	);
 
 	it("finds a version released after an unreleased one", () => {
 		const skipped = withTuned({ contentHash: stateHash(tunedContent) });
@@ -157,7 +171,7 @@ describe("listUpgradeFaults", () => {
 		});
 
 		expect(listUpgradeFaults(forgetful, 1, newFarm)).toEqual([
-			"1 → 2: a facility entry per content facility",
+			"1 → 2: not one facility entry per content facility",
 		]);
 		expect(listUpgradeFaults(lossy, 1, newFarm)).toContain(
 			"1 → 2: it doesn't survive a JSON round trip",

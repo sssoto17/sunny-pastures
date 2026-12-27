@@ -18,7 +18,7 @@ waited on the admin's setup and were held by the verify issue #719; they ran liv
 | 2. The session's `factory-done` starts `sweep.yml` | pass (#719) | sweep run [46203254901](https://github.com/sssoto17/sunny-pastures/actions/runs/46203254901) (`repository_dispatch`, `factory-done`), 24 s after the probe run started; 11 more on 29 Nov |
 | 3. A `sunny-reviewer` review fires `pull_request_review` | pass on prior evidence | the probe PR was refused (below); 70 `pull_request_review` runs of `code-owned.yml` with actor `sunny-reviewer[bot]`, 22-23 Nov |
 | 4. A routine session can push under `.github/workflows/` | pass, measured in a routine (#719) | routine commits [`5a2b644`](https://github.com/sssoto17/sunny-pastures/commit/5a2b6446c11f725f9e99336e0b68659c1c0f00f2) (PR #790) and [`a0a91df`](https://github.com/sssoto17/sunny-pastures/commit/a0a91dff14d0572b2e0f9624438106ac487abce8) (PR #794); first read from a cloud session, commit `7a03dff` |
-| 5. The environment runs the Supabase stack and Playwright Chromium | partly: the stack yes, the pinned Chromium no | below; the factory's setup script must add five things |
+| 5. The environment runs the Supabase stack and Playwright Chromium | pass for the UI test (#724); the pinned Chromium build isn't confirmed | factory run on #1139, PR [#1143](https://github.com/sssoto17/sunny-pastures/pull/1143): `farm.test.ts` passed on `chromium-desktop`; first read from a cloud session, below |
 | 6. The #605 retry ends with a PR or a `FACTORY stopped:` reason | pass (#719), run on #547 (#605 was closed) | PR [#782](https://github.com/sssoto17/sunny-pastures/pull/782) opened as `sunny-factory[bot]`; corroborated by PRs #788-#795 on 29 Nov |
 | 7. The Stop hook refuses a #605-shaped run | pass | `.claude/hooks/factory-stop-check.test.sh`: 36 passed, 0 failed |
 
@@ -209,9 +209,9 @@ opened as `sunny-factory[bot]`:
 
 Both PRs merged on 30 Nov, so D14 holds in the routine as in the lane.
 
-## 5. The Supabase stack and Playwright Chromium: the stack yes, the pinned browser no
+## 5. The Supabase stack and Playwright Chromium: pass for the UI test (#724)
 
-In this session's environment, in order:
+On 28 Nov, in the spike session's environment, in order:
 
 1. `pnpm db:start` failed at once: `supabase/db.sh: line 32: supabase: command not found`. Docker's
    client is installed, but no daemon ran:
@@ -240,6 +240,20 @@ this lacked (`admin-setup.md`, step 2): the daemon started per session, the pinn
 Chromium with `cdn.playwright.dev` and `playwright.download.prss.microsoft.com` allowed, and a repo
 script that builds the app for the stack from `.env`, so no agent reads `.env` by hand (a build
 ticket). The later session reruns this check in the factory's environment and records it here.
+
+**Reading (#724), recorded 22 Dec 2026: `e2e/farm.test.ts` passes on `chromium-desktop` in the
+factory's environment.** Read from the reports the factory's own runs wrote in their PRs, not from
+`ci / ui`, which runs on GitHub's runners:
+
+- PR [#1143](https://github.com/sssoto17/sunny-pastures/pull/1143), the routine's run on #1139, 14
+  Dec: after `pnpm db:reset`, `pnpm db:env` and `pnpm build:stack` (#714's script), the Chromium
+  projects, `chromium-desktop` among them, passed 16 of 16. The report names `farm.test.ts`.
+- PR [#1408](https://github.com/sssoto17/sunny-pastures/pull/1408), the routine's run on #1321, 22
+  Dec: after the same steps, 28 passed at desktop and phone width.
+
+The pinned Chromium build isn't confirmed. PR
+[#1137](https://github.com/sssoto17/sunny-pastures/pull/1137) reports that its container carried
+build 1243 where Playwright 1.65.2 expects 1255. `ci / ui` runs the pinned browsers.
 
 ## 6. The #605 retry: pass, run on #547 (#719)
 

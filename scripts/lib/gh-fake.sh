@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A test helper, never run outside a suite: a fake `gh` for scripts/stack.test.sh,
-# scripts/open-pr.test.sh and scripts/release-pr.test.sh. A suite copies it to $work/bin/gh and
+# scripts/open-pr.test.sh, scripts/release-pr.test.sh and scripts/factory/finish-stack.test.sh. A
+# suite copies it to $work/bin/gh and
 # puts that first on PATH. It answers `gh api` over REST the way GitHub returns it, from JSON files, and never reaches GitHub.
 #
 # State under $work/gh (this file's folder/../gh): pulls/<n>.json, stacks/<n>.json, runs/<id>.json,
@@ -9,7 +10,8 @@
 # fail_<METHOD>_<endpoint with / as _> fails that call with its text; fail_app_<…> fails it only
 # for the App's token, inside a simulated workflow run. --jq runs through jq. reviews_<n>.json and
 # checks_<sha>.json are canned reviews and check runs, comments_<n>.json a PR's comments (one
-# page), rules_main.json main's branch rules (none by default). The remote is $work/remote.git.
+# page; posted_<n> holds what was posted there), rules_main.json main's branch rules (none by
+# default). The remote is $work/remote.git.
 # A PR's head.sha and base.sha are its branches' heads on the remote, as GitHub shows them once it
 # has seen a push; stale_heads keeps the shas from when the PR opened (GitHub lagging behind).
 # POST graphql runs the two draft mutations on the PR whose node_id (PR_<n>) it names. A session's
@@ -33,15 +35,16 @@ for a in "$@"; do printf '%s\n' "$a"; done >>"$st/calls"
 printf -- '--\n' >>"$st/calls"
 [[ $1 == api ]] || { echo "fake: unexpected gh call: $*" >&2; exit 99; }
 shift
-method=GET endpoint="" filter="" input='{}' silent=0
+method="" endpoint="" filter="" input='{}' silent=0
 while (($#)); do
   case $1 in
     -X | --method) method=$2; shift 2 ;;
     --jq | -q) filter=$2; shift 2 ;;
     --silent) silent=1; shift ;;
     --paginate) shift ;; # every answer here is one page
-    --input) [[ $2 == - ]] || { echo "fake: --input takes - only" >&2; exit 98; }; input=$(cat); shift 2 ;;
+    --input) [[ $2 == - ]] || { echo "fake: --input takes - only" >&2; exit 98; }; input=$(cat); : "${method:=POST}"; shift 2 ;;
     -f | -F) # key=value into the JSON body; -F types a number; key[] appends to an array
+      : "${method:=POST}" # as gh does, unless -X says otherwise
       k=${2%%=*} v=${2#*=}
       if [[ $1 == -F && $v =~ ^[0-9]+$ ]]; then jv=$v; else jv=$(jq -n --arg v "$v" '$v'); fi
       if [[ $k == *'[]' ]]; then
@@ -54,6 +57,7 @@ while (($#)); do
     *) endpoint=$1; shift ;;
   esac
 done
+: "${method:=GET}"
 path=${endpoint%%\?*} query=""
 [[ $endpoint == *\?* ]] && query=${endpoint#*\?}
 key=${method}_${path//\//_}
@@ -76,16 +80,6 @@ stack_json() { # n -> the stack as GET stacks/<n> returns it, parts in order
   jq --slurpfile prs <(for n in $(jq -r '.prs[]' <<<"$s"); do pr "$n"; done) \
     '{number, base: {ref: .base}, open, pull_requests: [$prs[] | {number, state, merged_at,
       head: {ref: .head.ref, sha: .head.sha}, base: {ref: .base.ref}}]}' <<<"$s"
-}
-set_stack() { # n -> writes .stack on each of its open PRs
-  local s i=0 size n; s=$(cat "$st/stacks/$1.json")
-  size=$(jq '[.prs[] ] | length' <<<"$s")
-  for n in $(jq -r '.prs[]' <<<"$s"); do
-    i=$((i + 1))
-    jq --argjson num "$1" --argjson pos "$i" --argjson size "$size" --arg base "$(jq -r .base <<<"$s")" \
-      '.stack = {number: $num, position: $pos, size: $size, base: {ref: $base}}' \
-      "$st/pulls/$n.json" >"$st/tmp" && mv "$st/tmp" "$st/pulls/$n.json"
-  done
 }
 workflow() { # name payload -> runs its step script as the App and records the run
   local id status=completed conclusion=success script fields title
@@ -156,7 +150,7 @@ case "$method $path" in
     jq --argjson n "$n" --arg sha "$sha" --arg login "${FAKE_LOGIN:-sssoto17}" '{number: $n, state: "open",
       merged_at: null, title, body, draft: (.draft // false), node_id: "PR_\($n)",
       user: {login: $login}, head: {ref: .head, sha: $sha, repo: {full_name: "sssoto17/sunny-pastures"}},
-      base: {ref: .base}, stack: null}' \
+      base: {ref: .base}}' \
       <<<"$input" >"$st/pulls/$n.json"
     echo "opened $n draft=$(jq .draft "$st/pulls/$n.json")" >>"$st/events"
     pr_event opened "$n"
@@ -185,6 +179,10 @@ case "$method $path" in
   "GET $P/issues/"*/comments)
     n=${path#"$P"/issues/}; n=${n%/comments}
     out=$(cat "$st/comments_$n.json" 2>/dev/null || echo '[]') ;;
+  "POST $P/issues/"*/comments)
+    n=${path#"$P"/issues/}; n=${n%/comments}
+    jq -r .body <<<"$input" >>"$st/posted_$n"
+    out='{}' ;;
   "POST $P/issues/"*/labels)
     out='[]' ;;
   "POST $P/stacks")
@@ -194,14 +192,17 @@ case "$method $path" in
     n=$(next)
     jq -n --argjson n "$n" --argjson prs "$prs" --arg base "$base" \
       '{number: $n, base: $base, open: true, prs: $prs}' >"$st/stacks/$n.json"
-    set_stack "$n"
     out=$(stack_json "$n") ;;
   "POST $P/stacks/"*/add)
     n=${path#"$P"/stacks/}; n=${n%/add}
     jq --argjson add "$(jq -c .pull_requests <<<"$input")" '.prs += $add' "$st/stacks/$n.json" >"$st/tmp" &&
       mv "$st/tmp" "$st/stacks/$n.json"
-    set_stack "$n"
     out=$(stack_json "$n") ;;
+  "GET $P/stacks") # every stack on one page; a later page is empty. A PR never carries `stack`:
+    # GitHub stopped serving it (#1167), so only this list says which stack a PR is in.
+    if [[ $query == *page=* && ! $query =~ (^|&)page=1(&|$) ]]; then out='[]'; else
+      out=$(for f in "$st"/stacks/*.json; do [[ -f $f ]] && stack_json "$(basename "$f" .json)"; done | jq -s 'sort_by(.number)')
+    fi ;;
   "GET $P/stacks/"*)
     n=${path#"$P"/stacks/}
     [[ -f $st/stacks/$n.json ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }

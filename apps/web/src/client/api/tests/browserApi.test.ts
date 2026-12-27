@@ -18,7 +18,7 @@ describe("the browser calls", () => {
 	it("loads the farm through the global fetch with the session's token", async () => {
 		const fetchFake = vi.fn(() => Promise.resolve(Response.json({ farm })));
 		vi.stubGlobal("fetch", fetchFake);
-		expect(await createBrowserApi().loadFarm()).toEqual({ ok: true, farm });
+		expect(await createBrowserApi().loadFarm()).toEqual({ ok: true, farm, name: null });
 		expect(fetchFake).toHaveBeenCalledWith("/api/farm", expect.objectContaining({ method: "GET" }));
 	});
 

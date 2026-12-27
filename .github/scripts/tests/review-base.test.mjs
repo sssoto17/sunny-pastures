@@ -17,7 +17,10 @@ const GATHER = runBlock(
 );
 const STALE = "c".repeat(40); // GET pulls/<n> .base.sha, behind the base branch
 const TIP = "d".repeat(40); // the base branch's tip, as git/ref answers
-const STACK = { number: 9, position: 2, size: 2, base: { ref: "main" } };
+// GET stacks: #7 as part 2 of stack #9 (#1167: the stack never comes from GET pulls/<n>).
+const STACKS = [
+	{ number: 9, open: true, base: { ref: "main" }, pull_requests: [{ number: 6 }, { number: 7 }] },
+];
 
 let dir;
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
@@ -37,12 +40,12 @@ function gather({ base, eventBase = base, ref, baseFiles = ["src/a.ts"] }) {
 		user: { login: "a" },
 		base: { ref: base, sha: STALE },
 		head: { sha: "a".repeat(40) },
-		stack: base === "main" ? null : STACK,
 		labels: [],
 		additions: 1,
 		deletions: 0,
 	};
 	writeFileSync(join(dir, "pr.json"), JSON.stringify(pr));
+	writeFileSync(join(dir, "stacks.json"), JSON.stringify(base === "main" ? [] : STACKS));
 	writeFileSync(join(dir, "ref.json"), JSON.stringify(ref ?? {}));
 	writeFileSync(
 		join(dir, "compare.json"),
@@ -58,6 +61,7 @@ for i in "\${!args[@]}"; do [[ \${args[i]} != --jq ]] || filter=\${args[i+1]}; d
 case "$*" in
   *"/git/ref/heads/"*) ${ref === null ? 'echo "gh: Not Found (HTTP 404)" >&2; exit 1' : `f="${dir}/ref.json"`} ;;
   *"/compare/"*) f="${dir}/compare.json" ;;
+  *"/stacks?per_page=100&page=1") f="${dir}/stacks.json" ;;
   *"pulls/7/reviews"*) echo '[]' >"${dir}/empty.json"; f="${dir}/empty.json" ;;
   *"pulls/7/files"*) echo '[]' >"${dir}/empty.json"; f="${dir}/empty.json" ;;
   *vnd.github.diff*) printf 'diff\\n'; exit 0 ;;

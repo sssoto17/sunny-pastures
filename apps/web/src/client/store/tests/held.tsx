@@ -39,10 +39,10 @@ export function holdFarm(store: StoreApi<FarmStore>, farm: FarmState): void {
 	});
 }
 
-/** Sets the fields a test drives directly: a refusal, the away summary or the clock. */
+/** Sets the fields a test drives directly: a refusal or the clock. */
 export function setFarmFields(
 	store: StoreApi<FarmStore>,
-	fields: Partial<Pick<FarmStore, "lastRefusal" | "awaySummary" | "now">>,
+	fields: Partial<Pick<FarmStore, "lastRefusal" | "now">>,
 ): void {
 	act(() => {
 		store.setState(fields);

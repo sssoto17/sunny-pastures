@@ -71,8 +71,9 @@ Return the structured output, nothing else:
   judgement, in a few words. Empty when none applies. Write a row's name alone, with nothing added
   to it: put the detail in `summary`. The workflow sorts the list in two (#987; ADR-0002, "Release
   gate"):
-  - **held rows:** `Code-owned path`, `Not converging` and any reason of your own. The workflow adds
-    `review:admin` and an `escalated:` comment, and the PR waits for the admin;
+  - **held rows:** `Code-owned path`, `Not converging`, `UI build from a prototype` and any reason
+    of your own. The workflow adds `review:admin` and an `escalated:` comment, and the PR waits for
+    the admin;
   - **release-checklist rows:** `Feature slice`, `Interface change`, `Security-sensitive code`,
     `Content change`, `PR doesn't match its issue` and `No linked issue`. The workflow names them in
     one plain `release-review:` comment, which the release PR collects for the admin's release

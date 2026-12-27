@@ -8,7 +8,12 @@ import { createAuth } from "@/server/auth";
 import { readConfig, type Env } from "@/server/config";
 import { createDb } from "@/server/db";
 import { createRules, type Rules } from "@/server/rules";
-import { createMetricsStore, createStore } from "@/server/store";
+import {
+	createAuditStore,
+	createMetricsStore,
+	createProfileStore,
+	createStore,
+} from "@/server/store";
 
 import { createFarmRoutes, type Connection, type FarmRoutes } from "./farmRoutes";
 import { memoise } from "./memoise";
@@ -51,7 +56,7 @@ export type Connector = (rules: Rules) => Connection;
  * variable set after a failed attempt is seen by the next one (#470).
  */
 export function connectFromEnv(env: Env): Connector {
-	return ({ newFarm, replay, rulesVersion }) => {
+	return ({ newFarm, replay, rebuildAt, rulesVersion }) => {
 		// The config is the first link (`createDb(config)` takes it, #329 decision 2).
 		const config = readConfig(env);
 		// postgres.js connects on the first query, so building the client touches no network (#372).
@@ -64,10 +69,13 @@ export function connectFromEnv(env: Env): Connector {
 			actionsPerSecond: config.actionsPerSecond,
 		});
 		// One Supabase client and one JWKS cache per process (#332 decision 4).
-		const { readPlayer } = createAuth(config);
+		const { readPlayer, isAdmin } = createAuth(config);
 		// The same client: a metrics write is a single insert, never in a farm's transaction (#966).
 		const metrics = config.metricsEnabled ? createMetricsStore(db) : null;
-		return { readPlayer, store, metrics };
+		// Names sit beside the farm, on the same client (#872).
+		const profiles = createProfileStore(db);
+		const audits = createAuditStore({ db, rebuildAt });
+		return { readPlayer, isAdmin, store, metrics, profiles, audits };
 	};
 }
 

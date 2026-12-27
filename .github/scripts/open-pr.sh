@@ -101,7 +101,9 @@ fi
 # App token is recorded here; a refusal leaves the linking to scripts/stack.sh.
 stack=none
 if [[ -n $below ]]; then
-  s=$(gh api "$R/pulls/$below" --jq '.stack.number // empty') || s=""
+  # The stack from GET stacks, never pulls/<n>'s `stack`, which GitHub stopped serving (#1167).
+  s=$(node "$(dirname "${BASH_SOURCE[0]}")/stack-base-guard.mjs" --stack-of "$GITHUB_REPOSITORY" "$below" |
+    jq -r '.number // empty') || s=""
   if [[ -n $s ]]; then
     gh api -X POST "$R/stacks/$s/add" -F "pull_requests[]=$pr" --silent && stack=$s
   else
@@ -115,7 +117,7 @@ if [[ -n $below ]]; then
 fi
 echo "stack=$stack" >>"$GITHUB_OUTPUT"
 
-# Ready for review, after the link, so ready_for_review carries pull_request.stack. The node id goes
+# Ready for review, after the link, so the stack exists when the ready_for_review runs start. The node id goes
 # to GraphQL as a variable; REST has no draft field to update.
 ready=no code=0
 if [[ $READY == true && $stack != refused ]]; then

@@ -25,17 +25,33 @@ export const focusRing =
 export const raised =
 	"border border-transparent bg-card text-ink forced-colors:border-[CanvasText]";
 
+/** Float's soft layer only, with no edge line: a small card that reads lighter than a popover. */
+export const softShadow = "shadow-[0_10px_24px_rgb(60_40_20/0.18)]";
+
 /** The scrim every modal sits on: 40% walnut, fading in and out. */
 export const overlay =
 	"fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 transition-opacity duration-(--duration-slow) ease-out data-entering:opacity-0 data-exiting:opacity-0";
 
 /**
  * The HUD's pieces (#907): a raised linen pill pinned to the screen's edge, with a round token or
- * a picture overlapping its left end, like a game piece standing on the board's rim. The Level
- * meter and the coin tally share them.
+ * a picture overlapping its left end, like a game piece standing on the board's rim. The coin
+ * tally uses them, at its own height (#1176); the Level meter that shared them gave way to the
+ * player panel's `ProfileButton` (#1177).
  */
 export const hudPill =
-	"flex h-11 min-w-0 items-center rounded-full border border-transparent bg-card text-ink shadow-raised forced-colors:border-[CanvasText]";
+	"flex min-w-0 items-center rounded-full border border-transparent bg-card text-ink shadow-raised forced-colors:border-[CanvasText]";
 
 /** The round piece over the pill's left end: 3 rem, standing a little proud of the pill. */
 export const hudPiece = "relative z-10 -my-1 grid size-12 shrink-0 place-items-center";
+
+/** A piece bumping to 112% and back once, as a count passes a number (#1054). */
+export const bump = "animate-[piece-bump_var(--duration-base)_var(--ease-out)]";
+
+/**
+ * The map's tokens (#1054, #1275): a raised linen pill, 44 × 44 px at least, that grows back by
+ * `max(1, 1 / --map-zoom)` (the map sets it on its content), so its tap area holds at every zoom
+ * (WCAG 2.5.8). The goods token and the bell token share it, so they keep one look.
+ */
+export const tokenPill =
+	"inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-transparent bg-card px-2 py-1 text-ink shadow-raised forced-colors:border-[ButtonText]";
+export const tokenZoom = "max(1, calc(1 / var(--map-zoom, 1)))";

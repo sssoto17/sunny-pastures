@@ -104,8 +104,9 @@ Chrome, older versions and real Safari get the manual check (section 1).
 
 - **Six projects:** {chromium, firefox, webkit} × {desktop, 360 px + touch}.
 - **The timing spec** runs only in the 360 px projects, serially (`workers: 1`).
-- **Browsers:** `playwright install --with-deps`, with `~/.cache/ms-playwright` cached by the
-  Playwright version.
+- **Browsers:** `playwright install`, with `~/.cache/ms-playwright` cached by the Playwright
+  version, after `playwright install-deps` through `.github/scripts/apt-retry.sh`: a time limit and
+  one retry on another mirror, since that apt step failed CI four times in December (#1384).
 - **On failure:** traces and screenshots are uploaded and kept 7 days.
 - **Required:** `ci / ui` is a required check on `main` from the PR that adds it.
 - **Rejected:** a matrix job per browser (3× the Supabase setup minutes).

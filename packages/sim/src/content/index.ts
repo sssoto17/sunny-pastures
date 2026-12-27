@@ -12,7 +12,7 @@ import { checkOrderGoods, checkOrderSlots, checkOrderXp, checkRefillDelays } fro
 import { checkPens } from "./pens.js";
 import { checkCrops, checkGoodsUsed, checkRoutes, checkSliceRecipes } from "./production.js";
 import { checkPlotPrices, checkThresholds, checkWheat } from "./progression.js";
-import { checkOrderFits, checkStartBarn } from "./storage.js";
+import { checkOrderFits, checkStartBarn, checkStorageSteps } from "./storage.js";
 import { checkTiers, checkTierTimes } from "./tiers.js";
 import { checkUnlockOrder } from "./unlockOrder.js";
 
@@ -21,9 +21,9 @@ export interface Content {
 	/** A new farm (spec decision 5). */
 	readonly start: { readonly coins: number; readonly plots: number };
 	/** The silo holds at most `capacity` crops in all (MUST-06.4). */
-	readonly silo: { readonly capacity: number };
+	readonly silo: Store;
 	/** The barn holds at most `capacity` goods in all: every good that isn't a crop (MUST-06.4). */
-	readonly barn: { readonly capacity: number };
+	readonly barn: Store;
 	/** Crops by good id. */
 	readonly crops: Readonly<Record<string, Crop>>;
 	/**
@@ -46,6 +46,12 @@ export interface Content {
 	/** Each add-on's price in coins, the same for every facility (MUST-06.5, 06.6; #88). */
 	readonly addOns: Readonly<Record<AddOn, { readonly price: number }>>;
 	/**
+	 * Each bought add-on has its own on/off switch, and the Loop loops a recipe the player picks
+	 * (#1144). Absent before rules version 4: add-ons are always on and the Loop restarts the last
+	 * recipe, a missing switch meaning the old behaviour (ADR-0006, section 8).
+	 */
+	readonly addOnSwitches?: boolean;
+	/**
 	 * What orders may ask for and pay (MUST-04.2), in content order: draws pick from this order,
 	 * never from object keys (MUST-10.6).
 	 */
@@ -53,8 +59,8 @@ export interface Content {
 }
 
 /**
- * The add-ons a facility can have (`GLOSSARY.md`, "Add-on"): the Loop starts its last recipe again
- * (MUST-06.5), and the Collector moves its finished goods into storage (MUST-06.6).
+ * The add-ons a facility can have (`GLOSSARY.md`, "Add-on"): the Loop starts its recipe again
+ * (MUST-06.5), and Auto Collect (id `collector`) moves its finished goods into storage (MUST-06.6).
  */
 export type AddOn = "loop" | "collector";
 
@@ -85,6 +91,8 @@ export interface LevelRow {
 	 * has no pen upgrades: a missing switch means the old behaviour (ADR-0006, section 8).
 	 */
 	readonly penUpgrades?: readonly PenUpgradeStep[];
+	/** Storage upgrade steps it unlocks for buying (MUST-05.5, 06.4); absent before version 3. */
+	readonly storageUpgrades?: readonly StorageUpgradeStep[];
 	/**
 	 * Whole seconds an order slot waits at this Level before it refills, after a delivery and after a
 	 * discard (MUST-04.5, MUST-10.4); createSim converts them to ms once (D7).
@@ -101,6 +109,26 @@ export interface FacilityTier {
 	readonly facility: string;
 	/** From 2: tier 1 comes with the facility. */
 	readonly tier: number;
+}
+
+/** A store's capacity at the start, and its upgrade steps (MUST-06.4). */
+export interface Store {
+	readonly capacity: number;
+	/**
+	 * Each step's price and the capacity after it, rising from `capacity`, bought in order once a
+	 * Level unlocks it (#866). Absent in rules versions 1 and 2, which have none (ADR-0006, section 8).
+	 */
+	readonly upgrades?: readonly { readonly price: number; readonly capacity: number }[];
+}
+
+/** The two stores (MUST-06.4): crops go to the silo, every other good to the barn. */
+export type StoreId = "silo" | "barn";
+
+/** One step of one store's upgrades, as the Level table names it. */
+export interface StorageUpgradeStep {
+	readonly store: StoreId;
+	/** From 1: the store's first step is 1, and each is bought after the one before. */
+	readonly step: number;
 }
 
 /** One step of one pen's upgrades, as the Level table names it. */
@@ -151,6 +179,12 @@ export interface Recipe {
 	readonly output: GoodCount;
 	/** Whole seconds a job takes at tier 1 (MUST-03.3, MUST-10.4); in ms once, per tier (D7). */
 	readonly seconds: number;
+	/**
+	 * The same for the first job a facility ever starts, at any tier, so a new player's first goods
+	 * come soon (#1439). Absent before rules version 6, and for a recipe that always takes `seconds`
+	 * (ADR-0006, section 8).
+	 */
+	readonly firstJobSeconds?: number;
 	/** XP that collecting a job gives (MUST-05.2). */
 	readonly xp: number;
 }
@@ -206,6 +240,18 @@ export interface Crop {
 	readonly seedPrice: number;
 	/** Whole seconds from planting to ready (MUST-01.2); createSim converts it to ms once (D7). */
 	readonly growSeconds: number;
+	/**
+	 * The same for a crop planted while the farm is at Level 1, so a new player's first harvest comes
+	 * at once (#1439). Absent before rules version 5, and for a crop that always takes `growSeconds`
+	 * (ADR-0006, section 8).
+	 */
+	readonly firstLevelGrowSeconds?: number;
+	/**
+	 * Whether the plots of this crop planted at Level 1 ripen together, a grow time after the last
+	 * one planted, so a new player harvests them in one swipe (#1514). Absent before rules version
+	 * 8, and for a crop whose plots always keep their own times (ADR-0006, section 8).
+	 */
+	readonly firstLevelRipensTogether?: boolean;
 	readonly baseYield: number;
 	/** The chance of the bonus, out of 1000, drawn from the yields stream (MUST-01.4, D16). */
 	readonly bonusPerMille: number;
@@ -245,6 +291,7 @@ export type ContentRule =
 	| "penSize"
 	| "penGoods"
 	| "penUpgradeOrder"
+	| "storageSize"
 	| "animals"
 	| "startBarn"
 	| "orderFits"
@@ -290,6 +337,7 @@ const contentChecks: readonly ((content: Content) => readonly ContentFailure[])[
 	checkPens,
 	checkStartBarn,
 	checkOrderFits,
+	checkStorageSteps,
 	checkThresholds,
 	checkWheat,
 	checkPlotPrices,
@@ -586,15 +634,21 @@ export const v2Content = {
 } as const satisfies Content;
 
 const [v2Level1, v2Level2, v2Level3, v2Level4, v2Level5] = v2Content.levels;
+const storageSteps = [
+	{ price: 60, capacity: 75 },
+	{ price: 150, capacity: 100 },
+] as const;
 const [v2FeedMill, v2Bakery, v2Dairy] = v2Content.facilities;
 
 /**
  * Rules version 3's content (ADR-0006, section 2): version 2's (`v2Content`, frozen since #926) with
- * strawberries, strawberry cake and the order slots added. It is open: tunings land here until it
- * is released, and never in a released version's. Strawberries and strawberry cake (#861, the
+ * strawberries, strawberry cake and the order slots added. Staging farms have played it, so it is
+ * frozen too (#1191): a tuning adds a new version. Strawberries and strawberry cake (#861, the
  * factory's proposal for the admin): strawberries unlock at Level 4, so they grow before bakery
  * tier 3 makes the cake at Level 5 (R14), and the cake takes a crop, an animal good and a dairy
  * good (MUST-03.6). Levels 4 and 5 give two order slots each, so the board reaches MUST-04.1's 9.
+ * Storage upgrades (#866, the same): each store to 75 and then 100, the barn at Levels 2 and 4,
+ * when the pens and the dairy fill it, the silo at Levels 3 and 5, with corn and strawberries.
  */
 export const v3Content = {
 	...v2Content,
@@ -609,12 +663,19 @@ export const v3Content = {
 			xp: 3,
 		},
 	},
+	silo: { ...v2Content.silo, upgrades: storageSteps },
+	barn: { ...v2Content.barn, upgrades: storageSteps },
 	levels: [
 		v2Level1,
-		v2Level2,
-		v2Level3,
-		{ ...v2Level4, crops: ["strawberries"], orderSlots: 2 },
-		{ ...v2Level5, orderSlots: 2 },
+		{ ...v2Level2, storageUpgrades: [{ store: "barn", step: 1 }] },
+		{ ...v2Level3, storageUpgrades: [{ store: "silo", step: 1 }] },
+		{
+			...v2Level4,
+			crops: ["strawberries"],
+			orderSlots: 2,
+			storageUpgrades: [{ store: "barn", step: 2 }],
+		},
+		{ ...v2Level5, orderSlots: 2, storageUpgrades: [{ store: "silo", step: 2 }] },
 	],
 	facilities: [
 		v2FeedMill,
@@ -640,11 +701,161 @@ export const v3Content = {
 } as const satisfies Content;
 
 /**
+ * Rules version 4's content (#1144): version 3's with the add-on switches on, so each bought add-on
+ * switches on and off and the Loop loops the recipe the player picks (ADR-0006, section 8: a
+ * behaviour change ships as a new version whose content switches it on). Staging farms have played
+ * it, so it is frozen too (#1191): a tuning adds a new version.
+ */
+export const v4Content = { ...v3Content, addOnSwitches: true } as const satisfies Content;
+
+/**
+ * Rules version 5's content (#1439): version 4's, with wheat that grows in 12 seconds at Level 1
+ * (admin, 22 Dec 2026). One round of the six start plots and its orders reaches Level 2, so a new
+ * player's only long wait is gone, and XP never falls, so the quick wheat doesn't come back. Frozen
+ * before the testers' farms play it (admin, 23 Dec 2026): a tuning adds a new version.
+ */
+export const v5Content = {
+	...v4Content,
+	crops: {
+		...v4Content.crops,
+		wheat: { ...v4Content.crops.wheat, firstLevelGrowSeconds: 12 },
+	},
+} as const satisfies Content;
+
+const [v5FeedMill, ...v5OtherFacilities] = v5Content.facilities;
+
+/**
+ * Rules version 6's content (#1439): version 5's, with a feed mill whose first chicken feed takes 15
+ * seconds (admin, 22 Dec 2026), so the onboarding hints reach the first feeding without a wait.
+ * Frozen with version 5 (admin, 23 Dec 2026): a tuning adds a new version.
+ */
+export const v6Content = {
+	...v5Content,
+	facilities: [
+		{
+			...v5FeedMill,
+			recipes: {
+				...v5FeedMill.recipes,
+				chickenFeed: { ...v5FeedMill.recipes.chickenFeed, firstJobSeconds: 15 },
+			},
+		},
+		...v5OtherFacilities,
+	],
+} as const satisfies Content;
+
+const [v6ChickenPen, v6CowPen] = v6Content.pens;
+const [v6Level1, v6Level2, v6Level3, v6Level4, v6Level5] = v6Content.levels;
+
+/**
+ * Rules version 7's content (#1502): version 6's, with upgrade steps for the cow pen (admin, 24 Dec
+ * 2026), which had none, so its panel said "Maxed" from the start. Its prices follow the chicken
+ * pen's, by what each pen costs. One more cow, since the map has room for three; with both trough
+ * steps a pen fed once makes twice the milk, as the chicken pen's steps double its eggs. Frozen
+ * before a farm plays it: the next tuning adds version 8.
+ */
+export const v7Content = {
+	...v6Content,
+	pens: [
+		v6ChickenPen,
+		{
+			...v6CowPen,
+			upgrades: {
+				trough: [
+					{ price: 100, capacity: 2 },
+					{ price: 200, capacity: 3 },
+				],
+				animals: [{ price: 130 }],
+			},
+		},
+	],
+	levels: [
+		v6Level1,
+		v6Level2,
+		v6Level3,
+		{
+			...v6Level4,
+			penUpgrades: [...v6Level4.penUpgrades, { pen: "cowPen", upgrade: "trough", step: 1 }],
+		},
+		{
+			...v6Level5,
+			penUpgrades: [
+				...v6Level5.penUpgrades,
+				{ pen: "cowPen", upgrade: "trough", step: 2 },
+				{ pen: "cowPen", upgrade: "animals", step: 1 },
+			],
+		},
+	],
+} as const satisfies Content;
+
+/**
+ * Rules version 8's content (#1514): version 7's, with the quick wheat of Level 1 ripening together
+ * (admin, 26 Dec 2026), so a new player's first harvest is one swipe over the whole field. Frozen
+ * before a farm plays it: the next tuning adds version 9.
+ */
+export const v8Content = {
+	...v7Content,
+	crops: {
+		...v7Content.crops,
+		wheat: { ...v7Content.crops.wheat, firstLevelRipensTogether: true },
+	},
+} as const satisfies Content;
+
+const [v8Level1, v8Level2, ...v8LaterLevels] = v8Content.levels;
+
+/**
+ * Rules version 9's content (#1526): version 8's, with Level 2 at 8 XP in place of 10 (admin, 27 Dec
+ * 2026). The first harvest of the six start plots gives 6 XP and the smallest wheat order 2, so
+ * whichever order a new player delivers first reaches Level 2. Frozen before a farm plays it: the
+ * next tuning adds version 10.
+ */
+export const v9Content = {
+	...v8Content,
+	levels: [v8Level1, { ...v8Level2, xp: 8 }, ...v8LaterLevels],
+} as const satisfies Content;
+
+const [v9ChickenPen, v9CowPen] = v9Content.pens;
+const [chickenTrough1, chickenTrough2] = v9ChickenPen.upgrades.trough;
+const [cowTrough1, cowTrough2] = v9CowPen.upgrades.trough;
+
+/**
+ * Rules version 10's content (#1527): version 9's, with larger trough steps (admin, 27 Dec 2026). A
+ * trough of 2 or 3 left some of a full pen hungry after every round, so the player came back as
+ * often as before. Now the first step stores a meal for every animal a full pen has, 5 chickens or 3
+ * cows, and the second two meals. Prices and Levels stay. Frozen before a farm plays it: the next
+ * tuning adds version 11.
+ */
+export const v10Content = {
+	...v9Content,
+	pens: [
+		{
+			...v9ChickenPen,
+			upgrades: {
+				...v9ChickenPen.upgrades,
+				trough: [
+					{ ...chickenTrough1, capacity: 5 },
+					{ ...chickenTrough2, capacity: 10 },
+				],
+			},
+		},
+		{
+			...v9CowPen,
+			upgrades: {
+				...v9CowPen.upgrades,
+				trough: [
+					{ ...cowTrough1, capacity: 3 },
+					{ ...cowTrough2, capacity: 6 },
+				],
+			},
+		},
+	],
+} as const satisfies Content;
+
+/**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 3;
+export const currentRulesVersion = 10;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v3Content;
+export const currentContent = v10Content;

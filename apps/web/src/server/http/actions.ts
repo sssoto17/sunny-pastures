@@ -1,4 +1,4 @@
-import type { Action, AddOn, GiftAction } from "@sunny-pastures/sim";
+import type { Action, AddOn, GiftAction, StoreId } from "@sunny-pastures/sim";
 
 /** A parsed JSON object. */
 export type JsonObject = Readonly<Record<string, unknown>>;
@@ -36,10 +36,21 @@ export function hasExactKeys(value: JsonObject, keys: readonly string[]): boolea
 const maxStringLength = 64;
 const controlCharacter = /\p{Cc}/u;
 
-/** `whole`: a whole number (an index or a tier). `id`: a content id. `addOn`: an add-on's id. */
-type Field = "whole" | "id" | "addOn";
+/**
+ * `whole`: a whole number (an index or a tier). `id`: a content id. `addOn`: an add-on's id.
+ * `store`: a store's id (#866). `flag`: true or false (an add-on's switch, #1144).
+ */
+type Field = "whole" | "id" | "addOn" | "store" | "flag";
 
-type FieldValue<F extends Field> = F extends "whole" ? number : F extends "addOn" ? AddOn : string;
+type FieldValue<F extends Field> = F extends "whole"
+	? number
+	: F extends "flag"
+		? boolean
+		: F extends "addOn"
+			? AddOn
+			: F extends "store"
+				? StoreId
+				: string;
 
 // The gift actions are no variant here: they come only through the gift routes (#874), which fill
 // a claim's goods from the inbox, so a client never sends goods or amounts (ADR-0001, T2).
@@ -57,12 +68,15 @@ const guards = {
 	startJob: guard("startJob", { facility: "whole", recipe: "id" }),
 	collect: guard("collect", { facility: "whole" }),
 	buyAddOn: guard("buyAddOn", { facility: "whole", addOn: "addOn" }),
+	setAddOn: guard("setAddOn", { facility: "whole", addOn: "addOn", on: "flag" }),
+	setLoop: guard("setLoop", { facility: "whole", recipe: "id" }),
 	buyTier: guard("buyTier", { facility: "whole", tier: "whole" }),
 	buyPen: guard("buyPen", { pen: "whole" }),
 	feed: guard("feed", { pen: "whole" }),
 	collectProducts: guard("collectProducts", { pen: "whole" }),
 	upgradeTrough: guard("upgradeTrough", { pen: "whole" }),
 	addAnimal: guard("addAnimal", { pen: "whole" }),
+	upgradeStorage: guard("upgradeStorage", { store: "store" }),
 	deliver: guard("deliver", { slot: "whole" }),
 	discard: guard("discard", { slot: "whole" }),
 } as const satisfies { readonly [T in RoutedType]: Guard<T> };
@@ -89,10 +103,11 @@ function guard<const T extends RoutedType, const S extends Readonly<Record<strin
 	};
 }
 
-// An add-on is checked as a string, like any id: the sim refuses one it doesn't know ("There is
-// no add-on …", a 422), so the guard stays shape only (#330).
+// An add-on or a store is checked as a string, like any id: the sim refuses one it doesn't know
+// ("There is no add-on …", a 422), so the guard stays shape only (#330).
 function isField(value: unknown, field: Field): boolean {
 	if (field === "whole") return isWholeNumber(value);
+	if (field === "flag") return typeof value === "boolean";
 
 	return (
 		typeof value === "string" &&

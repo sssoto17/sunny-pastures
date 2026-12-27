@@ -32,12 +32,14 @@ printf '%s\n' "$*" >"$dir/pnpm-args"
 for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY DATABASE_URL SUPABASE_URL SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_ART_BASE_URL; do
   printf '%s=%s\n' "$name" "${!name-<unset>}"
 done >"$dir/pnpm-env"
-# The art server, as the browser would ask it: the status line and the body of one sprite's file.
+# The art server, as the browser would ask it: the status line, headers and body of one sprite's file.
 if [[ ${NEXT_PUBLIC_ART_BASE_URL-} =~ ^http://127\.0\.0\.1:([0-9]+)$ ]] &&
   exec 3<>"/dev/tcp/127.0.0.1/${BASH_REMATCH[1]}"; then
   printf 'GET /wheat.webp HTTP/1.0\r\n\r\n' >&3
   tr -d '\r' <&3 >"$dir/pnpm-art"
   exec 3<&-
+  # Another loopback address: a server bound to every address would answer there too.
+  (exec 3<>"/dev/tcp/127.0.0.2/${BASH_REMATCH[1]}") 2>/dev/null && touch "$dir/pnpm-art-elsewhere"
 fi
 # `pnpm dev` stopped by a signal (Ctrl+C, a closed terminal): dev.sh is this process's parent,
 # unless it exec'd pnpm, when the parent is the suite itself and must not be signalled.
@@ -90,7 +92,7 @@ next_pub=$(dummy_publishable bakedummy)
 db=postgresql://game_api:dummypw0123@127.0.0.1:55322/postgres
 
 run_dev() {
-  rm -f "$work/pnpm-args" "$work/pnpm-env" "$work/pnpm-art" "$work/python-args"
+  rm -f "$work/pnpm-args" "$work/pnpm-env" "$work/pnpm-art" "$work/pnpm-art-elsewhere" "$work/python-args"
   (cd "$work/repo" && bash "$script") >"$work/out" 2>&1
   status=$?
 }
@@ -200,8 +202,11 @@ check "with LOCAL_ART_DIR, the dev server gets the art server's URL as NEXT_PUBL
   "$([[ $status -eq 0 ]] && got NEXT_PUBLIC_ART_BASE_URL "http://127.0.0.1:$port" && echo ok)"
 check "the art server serves the folder's files while the dev server runs" \
   "$(grep -qx 'HTTP/1.0 200 OK' "$work/pnpm-art" && grep -qx 'a text file named like a sprite, not art' "$work/pnpm-art" && echo ok)"
-check "the art server is python3's http.server, bound to 127.0.0.1, with the folder out of its arguments" \
-  "$(grep -qx -- "-m http.server --bind 127.0.0.1 $port" "$work/python-args" && ! grep -qF "$art" "$work/python-args" && echo ok)"
+check "the art server's answers let another origin read them, as the map's crossOrigin images need (#1370)" \
+  "$(grep -qix 'Access-Control-Allow-Origin: \*' "$work/pnpm-art" && echo ok)"
+check "the art server answers on 127.0.0.1 only" "$([[ -f $work/pnpm-art && ! -f $work/pnpm-art-elsewhere ]] && echo ok)"
+check "the art server is python3 with only the port as its argument, never the folder" \
+  "$(grep -qx -- "-I - $port" "$work/python-args" && ! grep -qF "$art" "$work/python-args" && echo ok)"
 check "stops the art server when pnpm dev exits" "$(! listening "$port" && echo ok)"
 check "names the art server's address, but not the folder or any other value" \
   "$(grep -q "LOCAL_ART_DIR on http://127.0.0.1:$port" "$work/out" && hidden "$art" "$db" "$url" "$pub" && echo ok)"

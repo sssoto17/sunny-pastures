@@ -3,8 +3,10 @@ import "server-only";
 import type { Content, FarmState, Sim } from "@sunny-pastures/sim";
 import {
 	createVersions,
+	type FarmLog,
 	type LoggedRow,
 	type Registry,
+	type VersionedFarm,
 	type VersionedSnapshot,
 } from "@sunny-pastures/sim/versions";
 
@@ -42,6 +44,30 @@ export interface Rules {
 		snapshot: VersionedSnapshot | null,
 		rows: readonly LoggedRow[],
 	) => FarmState;
+	/**
+	 * The farm as it was at server time `t` (MUST-16.2; ADR-0006, section 9): `history` replayed as
+	 * `replay` does, given a version upgrade to `nextVersion`, or to the current version when no row
+	 * follows, then advanced to `t` under it. That is what the player's next load gave them. A farm
+	 * with no action by `t` is `newFarm` under that version. Throws as `replay` does.
+	 */
+	readonly rebuildAt: (farmId: string, history: FarmHistory, t: number) => VersionedFarm;
+	/** The invariants a farm breaks, a phrase each (MUST-16.2): the registry's `listFaults`. */
+	readonly listFaults: (farm: VersionedFarm) => readonly string[];
+	/**
+	 * Where a farm's stored log contradicts itself, a phrase each (MUST-16.3): the registry's
+	 * `listMismatches`. Never throws, unlike `replay`: a log that doesn't replay is a mismatch.
+	 */
+	readonly listMismatches: (farmId: string, log: FarmLog) => readonly string[];
+}
+
+/** A farm's log up to a time: what `rebuildAt` needs of it. */
+interface FarmHistory {
+	/** The newest snapshot at or before the last row by that time. */
+	readonly snapshot: VersionedSnapshot | null;
+	/** The rows after the snapshot, up to that time. */
+	readonly rows: readonly LoggedRow[];
+	/** The rules version of the first row after that time, or null when there is none. */
+	readonly nextVersion: number | null;
 }
 
 /** Builds the rules from the registry; the composition root hands in the game's (`registry`). */
@@ -60,5 +86,20 @@ export function createRules(registry: Registry): Rules {
 			// section 5, step 4).
 			return versions.upgradeTo(replayed, current).state;
 		},
+		rebuildAt(farmId, { snapshot, rows, nextVersion }, t) {
+			const rulesVersion = nextVersion ?? current;
+			const target = versions.getSim(rulesVersion);
+			// `replay` starts an empty log under the current version, which the next row's may be below.
+			const isNew = snapshot === null && rows.length === 0;
+			const farm = isNew
+				? { state: target.newFarm(farmId), rulesVersion }
+				: versions.upgradeTo(
+						versions.replay(farmId, snapshot === null ? [] : [snapshot], rows),
+						rulesVersion,
+					);
+			return { state: target.advance(farm.state, t), rulesVersion };
+		},
+		listFaults: (farm) => versions.listFaults(farm),
+		listMismatches: (farmId, log) => versions.listMismatches(farmId, log),
 	};
 }

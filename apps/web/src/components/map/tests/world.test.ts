@@ -4,20 +4,30 @@ import { lots, tileSize } from "../lots";
 import { findGroundStyle, findWorld } from "../world";
 
 describe("findWorld", () => {
-	it("bounds the current lots' footprints and a 3-tile margin as a screen-aligned rectangle", () => {
-		// The footprints cover cols 0..8 and rows 0..4, so the world's tiles are cols -3..11 and rows
-		// -3..7: tile (-3, 7) is its left corner, (11, -3) its right, (-3, -3) its top, (11, 7) its bottom.
-		expect(findWorld(lots)).toEqual({ x: -640, y: -222, width: 1664, height: 962 });
+	it("bounds the current lots' drawn footprints and a margin of a tile and a half (#1040)", () => {
+		// The footprints span x -320..768 (the order stall to the cow pen) and y 37..592 (the barn to
+		// the dairy), widened by 192 px on every side.
+		expect(findWorld(lots)).toEqual({ x: -512, y: -155, width: 1472, height: 939 });
 	});
 
 	it("reaches past the far tile of a footprint", () => {
-		expect(findWorld([{ col: 0, row: 0, footprint: 1 }], 0)).toEqual({ x: 0, y: 0, ...tileSize });
-		expect(findWorld([{ col: 0, row: 0, footprint: 2 }], 0)).toEqual({
+		expect(findWorld([{ col: 0, row: 0, footprint: 1 }], [], 0)).toEqual({
+			x: 0,
+			y: 0,
+			...tileSize,
+		});
+		expect(findWorld([{ col: 0, row: 0, footprint: 2 }], [], 0)).toEqual({
 			x: -tileSize.width / 2,
 			y: 0,
 			width: tileSize.width * 2,
 			height: tileSize.height * 2,
 		});
+	});
+	it("widens past the margin to hold a decoration's reach (#1179)", () => {
+		const tile = [{ col: 0, row: 0, footprint: 1 as const }];
+		const reach = { x: 200, y: -50, width: 10, height: 10 };
+
+		expect(findWorld(tile, [reach], 0)).toEqual({ x: 0, y: -50, width: 210, height: 124 });
 	});
 });
 

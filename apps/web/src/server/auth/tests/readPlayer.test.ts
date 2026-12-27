@@ -189,3 +189,46 @@ describe("readPlayer", () => {
 		expect(authCalls.filter((url) => !url.endsWith("/.well-known/jwks.json"))).toEqual([]);
 	});
 });
+
+describe("isAdmin", () => {
+	const admin = { app_metadata: { role: "admin" } };
+
+	it("accepts a verified token whose app_metadata.role is admin (#339)", async () => {
+		const token = await signClaims(admin);
+
+		expect(await auth.isAdmin(makeBearerRequest(token))).toBe(true);
+	});
+
+	// A player can write their own user_metadata, so it must never count (#877).
+	it.each<[string, Record<string, unknown>]>([
+		["user_metadata.role is admin", { app_metadata: {}, user_metadata: { role: "admin" } }],
+		["there is no app_metadata", { user_metadata: { role: "admin" } }],
+		["app_metadata is null", { app_metadata: null }],
+		["app_metadata is a string", { app_metadata: "admin" }],
+		["app_metadata.role is another role", { app_metadata: { role: "player" } }],
+		["app_metadata.role is in another case", { app_metadata: { role: "Admin" } }],
+		["app_metadata.role is a list", { app_metadata: { role: ["admin"] } }],
+		["app_metadata holds the role under another key", { app_metadata: { roles: "admin" } }],
+	])("refuses a verified token when %s", async (_name, changes) => {
+		expect(await auth.isAdmin(makeBearerRequest(await signClaims(changes)))).toBe(false);
+	});
+
+	it.each<[string, Record<string, unknown>]>([
+		["expired", { exp: Math.floor(Date.now() / 1000) - 1 }],
+		["from another issuer", { iss: "http://elsewhere.test/auth/v1" }],
+		["for another audience", { aud: "anon" }],
+		["under the Postgres role admin", { role: "admin" }],
+	])("refuses an admin's token that is %s", async (_name, changes) => {
+		const token = await signClaims({ ...admin, ...changes });
+
+		expect(await auth.isAdmin(makeBearerRequest(token))).toBe(false);
+	});
+
+	it("refuses an admin claim signed by another key, and a request with no token", async () => {
+		const other = await makeSigningKey("project-key");
+		const forged = await signToken(other, { ...makeClaims(project.issuer), ...admin });
+
+		expect(await auth.isAdmin(makeBearerRequest(forged))).toBe(false);
+		expect(await auth.isAdmin(makeRequest({}))).toBe(false);
+	});
+});

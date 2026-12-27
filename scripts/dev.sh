@@ -18,11 +18,14 @@
 #
 # The local art (#943): the purchased sprites may not enter this public repo (#653, licence), so
 # with LOCAL_ART_DIR set in .env to a folder outside it, this also serves that folder with
-# `python3 -m http.server` (standard library, no dependency) on 127.0.0.1, port 3100 or
+# python3's http.server (standard library, no dependency) on 127.0.0.1, port 3100 or
 # LOCAL_ART_PORT, and hands the dev server its URL as NEXT_PUBLIC_ART_BASE_URL, in place of any in
-# .env. The server runs in the folder, so the path stays out of its arguments, and a trap stops it
-# when `pnpm dev` exits or is stopped by a signal (all but SIGKILL). Without LOCAL_ART_DIR, nothing here changes: the dev
-# server is exec'd as before, on the placeholders. Rejected: `npx serve` or another package (a
+# .env. Its answers carry `Access-Control-Allow-Origin: *`, as the storage bucket's do, since the map
+# loads its pictures with crossOrigin to read their pixels (#1207, #1370); `python3 -m http.server`
+# can't send that header, so a small handler does, given on stdin. The server runs in the folder, so
+# the path stays out of its arguments, and a trap stops it when `pnpm dev` exits or is stopped by a
+# signal (all but SIGKILL). Without LOCAL_ART_DIR, nothing here changes: the dev server is exec'd as
+# before, on the placeholders. Rejected: `npx serve` or another package (a
 # dependency for a dev-only convenience), and next's own public/ folder (inside the repo).
 # Tests: scripts/dev.test.sh
 set -uo pipefail
@@ -66,7 +69,8 @@ fi
 
 # --- the local art folder (#943) ----------------------------------------------------------------
 # The art server's address is no secret, so this prints its port and URL, and hands the port to
-# http.server as an argument, the only way it takes one; the folder's path stays out of both.
+# the server as its one argument; the folder's path stays out of both. python3's -I keeps the art
+# folder, its working directory, off the import path.
 art_dir=$(read_env LOCAL_ART_DIR)
 art_port=$(read_env LOCAL_ART_PORT)
 art_port=${art_port:-3100}
@@ -100,7 +104,19 @@ trap stop_art EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-(cd "$art_dir" && exec python3 -m http.server --bind 127.0.0.1 "$art_port") >"$art_log" 2>&1 &
+(cd "$art_dir" && exec python3 -I - "$art_port") >"$art_log" 2>&1 <<'PYTHON' &
+import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+
+class ArtHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        super().end_headers()
+
+
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), ArtHandler).serve_forever()
+PYTHON
 art_pid=$!
 
 for _ in {1..50}; do

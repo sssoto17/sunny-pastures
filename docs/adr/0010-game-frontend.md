@@ -35,20 +35,46 @@ the admin on 10–13 Dec after a Fallow and Modern Web Guidance pass; Q1–Q10 a
   alternatives. Amended 7 Dec (#950): the world is bounded, the lots' footprints plus a 3-tile grass
   margin, and the camera is clamped to it: the smallest scale fills the part of the screen the HUD
   leaves visible with the world, and the pan keeps that part inside it, so the field's edge never
-  shows except behind the HUD, and a lot at the edge can still be brought out from under it. The
-  grid is 128 × 74 px, a 1.73:1 diamond, because that is the art pack's 768 × 444 grass tile at 1/6,
-  so the ground and the sprites line up with no resampling of the tile's shape. Pattern: a clamped
-  camera, one constraint (`clampView`) applied to every next view in the one setter the gestures,
-  keys, buttons and resizes share, and a ground drawn as one repeating CSS background rather than a
-  node per tile. Rejected: an unbounded field with the camera free (the art has no edge to show, and
-  the player could pan into nothing), and keeping the drawn slab on the tablecloth (it shows the
-  world's edge).
+  shows except behind the HUD, and a lot at the edge can still be brought out from under it. Amended
+  16 Dec (#1040): the world is the box around the footprints as drawn plus a tile and a half of
+  grass, since the rectangle around the 3-tile range left its corners empty; the smallest scale is
+  the one at which the whole world fits the visible part, or 0.6 where that is larger, as on a phone
+  held upright; a side with room to spare centres the world, and the ground is drawn past it, so the
+  field's edge still never shows. The grid is 128 × 74 px, a 1.73:1 diamond, because that is the art
+  pack's 768 × 444 grass tile at 1/6, so the ground and the sprites line up with no resampling of
+  the tile's shape. Pattern: a clamped camera, one constraint (`clampView`) applied to every next
+  view in the one setter the gestures, keys, buttons and resizes share, and a ground drawn as one
+  repeating CSS background rather than a node per tile. Rejected: an unbounded field with the camera
+  free (the art has no edge to show, and the player could pan into nothing), and keeping the drawn
+  slab on the tablecloth (it shows the world's edge), and, since #1040, a smallest scale at which
+  the world fills the visible part (a wide screen could not zoom out to the whole farm). Amended 16
+  Dec 2026 (#1132's Resolution; #1177): desktop keeps the wheel, the buttons and the keys; a phone
+  (a coarse pointer under 700 px wide or 500 px tall) has no map buttons and zooms by pinch and by a
+  double tap on the grass, so a tablet or a narrow desktop window keeps its buttons and no screen is
+  left without a way to zoom. A press on the grass becomes a drag 4 px from where it began, and the
+  closed hand shows only while a drag moves the map. Amended 16 Dec 2026 (#1206): a press on any
+  piece is a tap or a drag too: under 4 px the piece acts; past it the map pans, and the piece drops
+  its pressed look and does nothing; a pinch from pieces opens nothing. A ripe plot keeps its drag
+  for the swipe. The map hears presses in the capture phase, since a React Aria button stops its
+  own, and cancels the piece's press with a `pointercancel` from the element pressed, which closes a
+  building's hover card and long press too.
 - **Interaction:** tap a lot for a status popover; its button opens a dialog for actions. Finished
-  goods wait beside the building that made them and are collected with a tap.
-- **Return:** attention cues on the map instead of a pop-up. The away summary (MUST-07.3) sits
-  behind a banner, stretch for M4. Levelling up is the one dialog that opens by itself.
+  goods wait beside the building that made them and are collected with a tap. Plots act on the tap
+  itself (#1091, admin 14 Dec 2026): an empty plot's tap opens a strip of crop bubbles, and a tap on
+  a bubble plants it; a ripe plot's tap harvests it, with no popover; only a growing plot opens a
+  status popover, its time left on a Meter. A drag from a bubble plants every empty plot it passes,
+  and a swipe harvests every ripe plot it passes, one action per plot; a tap does each, so no plot
+  needs the gesture (WCAG 2.5.7). Opening a plot never pans the map; only keyboard focus does.
+- **Return:** attention cues on the map instead of a pop-up, and no away summary (dropped, #1053).
+  Levelling up is the one dialog that opens by itself. _Changed 16 Dec 2026 (#1178):_ a ripe plot's
+  cue is its picture and its hop, with no badge over it; finished goods wait in a token (#1054).
 - **Buying:** pens and facilities are bought on predefined lots, each shown for sale as a dashed
-  outline of its footprint with a price badge (#950); drag-and-drop placement is a stretch goal.
+  outline of its footprint with rounded corners (#950, #1240). A locked lot is only a faint outline,
+  and a tap says which Level opens it. A lot you can buy at your Level shows a ghost of its building
+  and a "Buy · price" tag under its front corner. A tap on the lot or the tag opens an offer
+  downward from the tag: what the lot makes and Buy, which sends `buyPen` or `buyFacility`, and the
+  map pans the lot up to keep it in view above the offer (#1288). Drag-and-drop placement is a
+  stretch goal.
 - **Art:** LeviArt's Isometric Cartoon Farm and Cartoon Farm Items Pack; files kept out of git; a
   person draws every final pixel (AI only for ideas and reference).
 
@@ -75,6 +101,56 @@ coordinates in a lot table. WONT-02 stands for M4.
     `<div>`s but has no roles or states.
   - **Konva:** the same trade-off as PixiJS on 2D canvas, with no documented accessibility layer.
 
+### Hit areas (#1207, 17 Dec 2026)
+
+Each lot's hit area was its tile's diamond (#699), since square pictures covered the plots behind
+them; with the real art, a roof or a sail that stands above its tiles took no press. The rule now is
+what you see is what you hit:
+
+1. A building, the barn, the order stall and a pen take the pointer on their tiles and on their
+   picture's visible pixels (alpha of half or more).
+2. Where two overlap, the visible pixel of the piece drawn in front wins. A picture's see-through
+   pixels and a bare tile never take a press from a piece visible there.
+3. A plot's tile is always its own, also under a tall crop from the plot in front, so the swipe
+   keeps its aim (#699, #1091); a building in front that covers it still wins. A crop's pixels count
+   for its plot only off every other plot's tile.
+4. A lot for sale keeps its diamond, and its price tag, in its button, counts too. Decorations take
+   no pointer events.
+5. A lot's **parts** (#952, 17 Dec 2026), props it owns that compose it, count as its picture: a pen
+   (the pack has no pen building) takes the pointer on its tiles and on its parts' visible pixels,
+   so does the dairy, built from LeviArt's props (#1497), and the order stall on its basket's too.
+   With the art set, a pen and the dairy draw their parts in place of their placeholder. Their other
+   decorations still take none. A pen's sack or haystack that comes with a trough upgrade (#1241) is
+   a part only once it shows.
+
+- **Pattern:** the browser stays the hit tester. Each picture is loaded once with `crossOrigin`, its
+  alpha read from a canvas into a mask of 4 px squares (`map/hits.ts`, `map/board.ts`), and the mask
+  becomes a `clip-path: path()` on a box inside the lot's button, under the tile's box; the picture
+  itself takes no pointer events. The lots' own stacking then gives rule 2, and hover, the cursor,
+  React Aria's press, the drag's capture-phase handler (#1206) and the swipe's `elementFromPoint`
+  all follow without code of their own. A plot's crop mask drops the squares over other plots' tiles
+  (rule 3); a tile drops the squares where a piece behind it shows, through a small store of the
+  pictures' shapes on the map (rule 2). A part draws among the decorations, at its own depth, while
+  its mask's box sits in its lot's button, so the lot's stacking decides its presses as for a
+  picture (rule 5); it is read at the size it is drawn, mirrored if flipped, and reported to the
+  store under its own key. Rejected: a pen drawn as one picture made of its parts, which would stack
+  every part at the pen's depth among the props round it. Nothing is read on a pointer move. The
+  swipe finds a plot by its tile, as before; where a building in front visibly covers a plot's tile,
+  the swipe meets the building there, as a press does (rule 3).
+- **Fallback:** a picture that can't be read (a failed load, no canvas, a refused canvas) leaves its
+  lot with its tile's diamond, and nothing throws. Placeholders are read too, so CI tests the rule
+  on them. Every sprite loads with `crossOrigin`, so a copy cached without it never taints the
+  canvas; the art host must answer with `access-control-allow-origin` (staging's does, `*`), or the
+  art fails to load and its placeholder shows (#1036).
+- **Rejected:**
+  - **Hit-testing in code** from the map's capture-phase handler: the browser's hover, cursor,
+    facility's hover card and `elementFromPoint` would all need to be re-created and kept in step.
+  - **`clip-path` or `pointer-events` on the `<img>` itself:** its box is in the picture's natural
+    px under a scale, and a plot's tile must sit above its own crop for the swipe.
+  - **A mask image (`mask-image`):** it hides pixels but doesn't stop them taking the pointer.
+  - **Reading a pixel on each pointer move** (`getImageData` at the point): work on every move, and
+    no answer for `elementFromPoint`.
+
 ## 2. Accessibility bar: WCAG for the interface, the genre for the map
 
 **Decision (admin, 22 Nov, after Dannie's advice to follow the genre).** BASE-03 is narrowed:
@@ -82,9 +158,14 @@ coordinates in a lot table. WONT-02 stands for M4.
 - **WCAG 2.2 AA applies to the interface:** the HUD, buttons, popovers, dialogs, the order board and
   all text. The axe gate and the review row in `CONSTRAINTS.md` stay.
 - **The map scene follows the genre's conventions.** Ambient animation (swaying wheat, pecking
-  chickens) is allowed and runs by default, stilled only under `prefers-reduced-motion`: a recorded
-  exception to 2.2.2 (Pause, Stop, Hide) for the map scene. Attention cues pulse a few times, then
-  rest.
+  chickens) is allowed and runs for every player: a recorded exception to 2.2.2 (Pause, Stop, Hide)
+  for the map scene. _Changed 14 Dec 2026 (admin, #1054):_ the map's motion is always on, with no
+  reduced-motion version: the goods' wave loops while goods wait, and the collect flight, the "Barn
+  full!" line, the coin fountain and the count-up play under `prefers-reduced-motion` too. What the
+  motion shows is also in words: the token's name and the announcements. Until then the map stilled
+  under `prefers-reduced-motion` and attention cues rested after a few pulses. _Changed 22 Dec 2026
+  (admin, #1439):_ the camera's glides to a lot run under `prefers-reduced-motion` too. _Changed 23
+  Dec 2026 (#1486):_ so does the level-up's crate, which plays once and says the Level in words.
 - **Reference for the map:** the Game Accessibility Guidelines' basic tier (no time pressure,
   alternative inputs for pan and zoom, no information by colour alone).
 - **No orientation lock in M4.** iOS Safari can't lock orientation (`screen.orientation.lock()`
@@ -181,7 +262,9 @@ that changes with every UI ticket); deriving in render (today's three sims and r
 - `api/`: `loadFarm()` and `sendAction(...)` over native `fetch`, resolving to a result union keyed
   on ADR-0007's `ErrorCode`, never throwing on an HTTP error. A 401 refreshes the token and retries
   once; `busy`, `internal` and network failures retry with the same idempotency key, bounded; a
-  `refused` (422) rolls the prediction back and shows the sim's message.
+  `refused` (422) rolls the prediction back and shows why: the rolled-back prediction's own refusal,
+  phrased by `components/words/`, or that the farm had changed when it still takes the action (the
+  server's sentence names content ids; #1052).
 - **Shared contract types:** `ErrorCode`, `ErrorBody`, `FarmEnvelope` and `Answer` move to
   `apps/web/src/contract/` (types only), imported by both `server/http` and the client, so the
   client never imports server code.
@@ -253,6 +336,39 @@ arbitrary values, a `Meter` built again outside `ui`, and `tv()` on 5 of 12 styl
   component build migrates its own feature. _Pattern:_ strangler. _Rejected:_ a big-bang refactor;
   the new structure for new code only.
 
+## 6c. The pen animals' walk: a route as data, played by CSS
+
+**Decision (#1321, 22 Dec 2026).** Each animal on a pen's stage has a **route**: a closed loop, a
+minute or more long, of rests and walks between points in its own patch of the pen. A pure, seeded
+function makes it (`map/route.ts`), and the `Walker` atom plays it as CSS keyframes: `translate` for
+the place, `z-index` for the feet's depth, and custom properties that tell the SheetSprite inside
+which sheet shows and which way it faces.
+
+- **Pattern:** precomputed (baked) animation: a pure generator makes the path as data, and a
+  declarative player, CSS, runs it. The browser owns the clock, so no tick reaches React or the
+  store, and the tests check every point of a route without a layout.
+- **One timeline.** Place, depth, sheet and facing play on one element, and the picture inherits the
+  last two. It can remount (the squash as feed lands does that) and still match the walk.
+- **Depth.** The herd draws at its lot's depth, so every patch stays in the band of `col + row`
+  between the props under the herd and those over it (#1320), but where the admin's layout of 25 Dec
+  2026 says otherwise (#1241): cow 2 walks behind the band, and some animals draw over a prop they
+  stand behind. `z-index` orders the animals among themselves. A patch is convex, so a straight walk
+  never leaves it.
+- **Room.** Each animal has a patch of its own, and a pen's patches keep a body's width between
+  them, so no two animals ever cover each other (admin, 22 Dec 2026: they stood too close). Since
+  #1241 (admin, 25 Dec 2026) two pairs may, the nearer in front: chickens 2 and 5 by about a fifth
+  of their height, and cows 2 and 3 by about a third. The cost is shorter walks. Rejected: one area
+  shared by the pen's animals, as first built (nothing keeps two apart); routes planned together on
+  one clock so that they avoid each other (longer walks, but a planner with dead ends, for a pen
+  with room for three cows side by side).
+- **Speed.** A walk is timed by its stride, the px walked while the walk sheet plays once, so the
+  feet keep to the ground when the sheets' one speed is tuned (#1364).
+- **Rejected:** a `requestAnimationFrame` loop that moves each animal every frame (needs an
+  exception to "CSS for motion", and runs script on every frame); a Web Animations API timeline (the
+  same keyframes behind an effect and a ref, for a seek or pause nothing needs); fixed hand-drawn
+  paths (each new spot, animal or pen needs drawing again, and nothing proves they stay clear of the
+  parts).
+
 ## 7. Assets: placeholders in git, sprites from a bucket
 
 **Decision (admin, 22 Nov).** The art packs may be used in a game but their files may not be shared,
@@ -265,15 +381,24 @@ and the repo is public.
 - An entry may also carry a `scale`, the factor the map draws its real art at; it defaults to 1/6,
   which fits LeviArt's packs to the grid. The WebP exports are the same pixel size as the pack
   exports, only converted, so the default is unchanged by the format (#1067). A pack with its own
-  pixel scale sets it per sprite, as the dairy from Arti's Miscellaneous Icons Pack does (#951).
-  Pattern: a table-driven default with a per-entry override. Rejected: a separate table of scales by
-  id (a sprite's facts in two places); an anchor offset per entry, since every sprite so far stands
-  bottom centre on its footprint's front corner.
+  pixel scale sets it per sprite (#951); none does since the dairy is built from LeviArt's props,
+  its picture the storehouse among them (#1497). Pattern: a table-driven default with a per-entry
+  override. Rejected: a separate table of scales by id (a sprite's facts in two places); an anchor
+  offset per entry, since every sprite so far stands bottom centre on its footprint's front corner.
 - **Placeholders** are simple hand-written SVGs in the palette, committed. CI and the factory always
   run on them, so no ticket waits on the art and no secret enters the build.
 - **The real sprites** are exported by the admin from the packs and uploaded, those files only, to a
   public Supabase Storage bucket. Players download them as from any deployed game; the pack files
   and PSDs never leave the admin's machine. Every pack that ships is credited in `CREDITS.md`.
+- **Decorations** (#1179, admin 16 Dec 2026): the map's roads, trees, stones and props are scenery,
+  not sprites, so they skip the manifest and have no placeholder. `findArtUrl(path)` serves a file
+  from the bucket's `roads/` and `props/` folders by its own path, and a decoration whose art is
+  unset or fails to load draws nothing, so CI and the factory, on placeholders, see the map as it
+  was. Road pieces are named from their same-surface neighbours by one pure function
+  (`map/decorations.ts`), so no file name is typed. Pattern: a table of placements with a derived
+  file name. Rejected: a manifest entry per piece and prop (forty ids for pictures that change no
+  rule, and a placeholder for each that would clutter every test screenshot); a placeholder drawn
+  for missing art (the map would look broken wherever the admin hasn't uploaded a piece yet).
 - **Rejected:** a build-time download from a private store (a secret, a build step, and a build that
   breaks when the store is down); a private repo as a git submodule (fights the factory's sandbox,
   and a second repo to look after).

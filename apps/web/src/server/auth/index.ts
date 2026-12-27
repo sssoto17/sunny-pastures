@@ -26,6 +26,13 @@ export interface Auth {
 	 * unverifiable token, and never rejects.
 	 */
 	readPlayer: (request: Request) => Promise<PlayerResult>;
+	/**
+	 * Tells whether the request's token passes every check `readPlayer` makes and its verified
+	 * `app_metadata.role` is `"admin"` (MUST-16.5; #339). Only `scripts/grant-admin.sh` sets that
+	 * role. A token carries the role it was issued with, so a grant or a revocation shows once the
+	 * token refreshes (up to 1 h). Never rejects: a bad or missing token isn't an admin.
+	 */
+	isAdmin: (request: Request) => Promise<boolean>;
 }
 
 /**
@@ -39,28 +46,36 @@ export function createAuth(config: AuthConfig): Auth {
 		global: { fetch: fetchJwksOnly(`${issuer}/.well-known/jwks.json`) },
 	});
 
+	// The one path from a request to its verified claims, so both readers trust the same token.
+	async function readClaims(request: Request): Promise<Claims | null> {
+		const token = readBearerToken(request.headers.get("authorization"));
+		if (token === null) {
+			return null;
+		}
+
+		try {
+			const { data, error } = await client.auth.getClaims(token);
+			return error === null && data !== null ? data.claims : null;
+		} catch {
+			// getClaims returns auth errors, but rethrows anything else: a segment that isn't JSON,
+			// an `alg` it can't verify. Those are bad tokens too, and the reason stays here.
+			return null;
+		}
+	}
+
 	return {
 		async readPlayer(request) {
-			const token = readBearerToken(request.headers.get("authorization"));
-			if (token === null) {
-				return refused;
-			}
-
-			try {
-				const { data, error } = await client.auth.getClaims(token);
-				if (error !== null || data === null) {
-					return refused;
-				}
-
-				return readPlayerId(data.claims, issuer);
-			} catch {
-				// getClaims returns auth errors, but rethrows anything else: a segment that isn't JSON,
-				// an `alg` it can't verify. Those are bad tokens too, and the reason stays here.
-				return refused;
-			}
+			const claims = await readClaims(request);
+			return claims === null ? refused : readPlayerId(claims, issuer);
+		},
+		async isAdmin(request) {
+			const claims = await readClaims(request);
+			return claims !== null && readPlayerId(claims, issuer).ok && hasAdminRole(claims);
 		},
 	};
 }
+
+type Claims = Readonly<Record<string, unknown>>;
 
 const refused: PlayerResult = Object.freeze({ ok: false });
 
@@ -95,7 +110,7 @@ function readBearerToken(header: string | null): string | null {
 
 // getClaims checks only the signature and `exp` (#328), so the claims that make the token one of
 // ours, for a signed-in player, are checked here (#332, decision 2).
-function readPlayerId(claims: Readonly<Record<string, unknown>>, issuer: string): PlayerResult {
+function readPlayerId(claims: Claims, issuer: string): PlayerResult {
 	const { sub } = claims;
 	if (
 		claims["role"] !== "authenticated" ||
@@ -108,4 +123,16 @@ function readPlayerId(claims: Readonly<Record<string, unknown>>, issuer: string)
 	}
 
 	return { ok: true, playerId: sub as PlayerId };
+}
+
+// `app_metadata` only (#339): players can write their own `user_metadata` through Auth's API, and
+// the top-level `role` is Postgres's, "authenticated" for everyone.
+function hasAdminRole(claims: Claims): boolean {
+	const metadata = claims["app_metadata"];
+	return (
+		typeof metadata === "object" &&
+		metadata !== null &&
+		"role" in metadata &&
+		metadata.role === "admin"
+	);
 }

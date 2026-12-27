@@ -33,6 +33,12 @@ declare -A fill=(
   ['<file>']=/tmp/factory/reason.md
   ['<message-file>']=/tmp/factory/commit-msg.txt
   ['<body-file>']=/tmp/factory/pr-body.md
+  ['<body-p1>']=/tmp/factory/pr-body-1.md
+  ['<body-p2>...']=/tmp/factory/pr-body-2.md
+  ['<body-top>']=/tmp/factory/pr-body-top.md
+  ['[--label <branch>=review:admin]']='--label 771-guard-imports-p1=review:admin'
+  ['<the part below>']=771-guard-imports-p1
+  ['<the part>']=771-guard-imports-p2
   ['<labels>']='area:tools,bug'
   ['<r>']=1
   ['<folder>']=/tmp/factory/round-1

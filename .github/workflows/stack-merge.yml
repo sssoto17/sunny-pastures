@@ -1,0 +1,129 @@
+# Merges a native stack into main once every open part is out of draft, approved, green and signed off
+# (#1381; ADR-0002, area 2, "Stacks"). .github/scripts/stack-merge.mjs holds the rules and says what
+# each job does. The reviewer leaves auto-merge off on every stack part (#404, #695), so nothing else
+# merges a stack. No job bypasses a rule: GitHub applies main's rulesets when it merges.
+#
+# Every trigger is only a wake: `decide` reads every open stack afresh, so no event's content picks
+# one, and nothing from an event reaches a shell.
+# - `workflow_run`: a workflow that reports a required check, the review or the sign-off finished.
+#   A new workflow with a required check joins the list.
+# - `schedule`, hourly: a wake that was dropped, or a check that was re-run.
+# - `workflow_dispatch`: by hand. Without `merge` ticked it only logs the decisions:
+#   `gh workflow run stack-merge.yml --repo sssoto17/sunny-pastures`.
+# All of them run the default branch's copy of this file, so a PR can't change how it merges.
+#
+# Off switch: the repo variable STACK_MERGE set to `false`. Unset, it is on.
+#
+# Three jobs, so no token does more than its job (as review.yml and sweep.yml):
+# - decide: the run's own read-only token.
+# - merge: only when a stack is ready. Environment `review`, for the reviewer App's key: the App that
+#   approves and auto-merges single PRs merges stacks too.
+# - close: only when parts merged. Environment `factory`, for the App's token with issues: write: the
+#   reviewer App has none, which is why GitHub can leave an issue open after its merge (#746). An
+#   App's close, unlike GITHUB_TOKEN's, starts issue-closed.yml, which comments unticked boxes.
+# Actions are GitHub-owned and pinned to a full SHA, main's pins (ADR-0002, area 8).
+# Tests: .github/scripts/tests/stack-merge.test.mjs.
+name: stack-merge
+
+on:
+  workflow_run:
+    workflows: [ci, security, pr-body, acceptance-guard, review, code-owned]
+    types: [completed]
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+    inputs:
+      merge:
+        description: Merge the stacks that are ready (unticked, only log the decisions)
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One run at a time. A newer pending run replaces an older one, which loses nothing: each reads
+# every stack.
+concurrency:
+  group: stack-merge
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: stack-merge / decide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      checks: read # each part's check runs
+      contents: read # main's checkout of the scripts, and whether the top part holds the others
+      pull-requests: read # the stacks, the parts and their reviews
+      statuses: read # each part's commit statuses
+    outputs:
+      ready: ${{ steps.decide.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: decide
+        name: Judge every open stack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STACK_MERGE: ${{ vars.STACK_MERGE }}
+        run: node .github/scripts/stack-merge.mjs decide
+
+  merge:
+    name: stack-merge / merge
+    needs: decide
+    if: needs.decide.outputs.ready != '[]' && (github.event_name != 'workflow_dispatch' || inputs.merge)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: review
+    permissions:
+      contents: read # main's checkout of the scripts; the merge goes through the App's token
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.REVIEWER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - id: merge
+        name: Merge the ready stacks as sunny-reviewer
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          READY: ${{ needs.decide.outputs.ready }}
+        run: node .github/scripts/stack-merge.mjs merge
+
+  close:
+    name: stack-merge / close issues
+    needs: merge
+    # Also after a failed merge job: another stack may have merged before the one that didn't.
+    if: ${{ !cancelled() && needs.merge.outputs.merged != '' && needs.merge.outputs.merged != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: factory
+    permissions:
+      contents: read # main's checkout of the scripts; every write goes through the App's token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: read
+      - name: Close the issues GitHub left open
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          MERGED: ${{ needs.merge.outputs.merged }}
+        run: node .github/scripts/stack-merge.mjs close

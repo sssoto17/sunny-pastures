@@ -30,6 +30,7 @@ Nov, and each resolution comment was written to become one section here:
 | [5. Schema](#5-schema-and-migrations) | [Schema and migrations for the B100 store](https://github.com/sssoto17/sunny-pastures/issues/331) | 17–18 Nov (Q1–Q11) |
 | [6. Tests](#6-test-architecture) | [Test architecture for the game API](https://github.com/sssoto17/sunny-pastures/issues/333) | 18–19 Nov |
 | [5. The per-farm rate limit](#the-per-farm-rate-limit-t7-871) (amendment) | [Decide the T7 action rate limit: number and counter](https://github.com/sssoto17/sunny-pastures/issues/340), built in [#871](https://github.com/sssoto17/sunny-pastures/issues/871) | 4 Dec 2026 |
+| [4. Account linking](#account-linking-must-20-1229) (amendment) | [Account linking: how a player keeps their farm across browsers (MUST-20)](https://github.com/sssoto17/sunny-pastures/issues/1229) | 18 Dec 2026 |
 
 The research the grills started from:
 [Research: Supabase anonymous sign-in verified in Next.js route handlers](https://github.com/sssoto17/sunny-pastures/issues/328)
@@ -57,12 +58,13 @@ stack; the first page is M4's.
   error shapes.
 - **The threat model** is the spec's T1–T10 table in MUST-16 (MUST-16.1). There is no separate
   document.
-- **Later:** the display name (MUST-08.1), the unlock-curve metrics table (MUST-19.3) and
+- **Later:** the display name (MUST-09.5), the unlock-curve metrics table (MUST-19.3) and
   reconciliation telemetry (MUST-19.2) (M4); the
   [Rules-version registry and the rules-version check](https://github.com/sssoto17/sunny-pastures/issues/154)
-  (M4, before the first persistent deploy); gifts, the inbox and friends (MUST-08, MUST-11.4,
-  MUST-13.4, MUST-13.5), the audit route and the admin role (MUST-16.2–16.5), the T7 rate limit and
-  the attack tests T6, T7, T9 and T10 (M6); the OWASP 2025 mapping check (M8).
+  (M4, before the first persistent deploy); gifts, the inbox and friends (SHOULD-09, which took
+  MUST-08, MUST-11.4, MUST-13.4 and MUST-13.5 to the Shoulds in #1218), the audit route and the
+  admin role (MUST-16.2–16.5), the T7 rate limit and the attack tests T6, T7, T9 and T10 (M6); the
+  OWASP 2025 mapping check (M8).
 
 **Rejected:** a stub identity for M3 (throwaway work that leaves T5 unproven until M4); a minimal
 page that sends an action (the prediction UI is M4's, and a page now would be rebuilt); a separate
@@ -92,7 +94,7 @@ threat-model document (the spec's table already is one).
 | `db/` | `createDb(config)`: the Drizzle client over postgres.js (section 5) |
 | `rules/` | `createRules(registry)` → `{ sim, newFarm, replay, rulesVersion }` over ADR-0006's registry, read from the sim's server-only subpath `@sunny-pastures/sim/versions`. `rulesVersion` is the registry's current version, and `sim` and `newFarm` are its. `replay(farmId, snapshot, rows)` reads the snapshot's and each row's version, delegates to the registry's versioned replay (which throws on a refusal, ADR-0001, and on an unknown or decreasing version) and ends with the version upgrade to the current version, unadvanced. M3 had one version and folded `apply` itself; the M4 registry replaced the implementation behind the same interface the routes see (#535) |
 | `store/` | the `GameStore` type and `createStore({ db, newFarm, replay, rulesVersion })`: B100. The layout grill wrote `sql`; section 5, Q9 hands the store the Drizzle client instead. `rulesVersion` is `Rules.rulesVersion`, wired in `api/`, so the version stamped on each row is the rules' own (#443) |
-| `auth/` | `createAuth(config)` → `{ readPlayer(request) }` (section 4) |
+| `auth/` | `createAuth(config)` → `{ readPlayer(request), isAdmin(request) }` (section 4) |
 | `timing/` | `createTiming(clock?)` → `{ withTiming(phase, fn), renderServerTiming() }`: one recorder per request; phases `load`, `sim`, `commit`, `total`, summed across retries; the header value, or `null` when no phase ran (#394) |
 | `http/` | the HTTP contract (section 3), added by #395: `readActionRequest` and `readFarmRequest` (the 415 → 413 → 400 checks and the action guards), `buildErrorResponse` and `buildJsonResponse` (the one error builder and the headers on every response). Builds `Response`s, so it isn't `game/` |
 | `game/` | `submitAction(deps, playerId, body)` and `loadFarm(deps, playerId)`: ADR-0001's loop and the 422 re-check. Returns results, never `Response`s |
@@ -189,12 +191,30 @@ tests assume on every 500).
 | --- | --- |
 | `GET /api/farm` | Reads the caller's own farm. Never writes (MUST-11.5). |
 | `POST /api/farm/actions` | Runs one action on the caller's own farm (ADR-0001's loop). |
+| `GET /api/audit` | The admin's only (MUST-16.5; #877): 403 for every other caller (section 4, "The admin role"). `?farm=<id>&t=<ms>` rebuilds that farm at server time `t` from its log, checks MUST-14's bounds on it and answers 200 `{ audit: { farm, t, seq, rulesVersion, hash, faults, mismatches } }` ("The audit", below). Never writes. |
+| `PUT /api/player` | Sets the caller's own display name, `{ name }` → 200 `{ player: { name } }` (MUST-09.5; #872). The 415 → 413 → 400 checks, then exactly `{ name }`: 1 to 24 characters once trimmed, no control or bidi override character, else 400. No `Idempotency-Key`: setting a name twice is the same as once. |
 
-No farm id travels in the path, the query or the body: the farm is the verified token's `sub`. A
-player has one farm, and the farm's id is the player's id. Another player's farm can't be named, so
-T5 holds by construction, and a request that tries (`?farm=`, a body `farmId`) is refused with 400
-and reads or changes nothing. The spec's T5 row is updated to say so. M6's visit adds its own
-read-only `GET /api/farms/:id` with a friend check.
+On the players' routes, no farm id travels in the path, the query or the body: the farm is the
+verified token's `sub`. A player has one farm, and the farm's id is the player's id. Another
+player's farm can't be named, so T5 holds by construction, and a request that tries (`?farm=`, a
+body `farmId`) is refused with 400 and reads or changes nothing. The spec's T5 row is updated to say
+so. M6's visit adds its own read-only `GET /api/farms/:id` with a friend check.
+
+**The audit** (MUST-16.2; #878, admin, 22 Dec 2026). It is the one route that names a farm, so the
+role is checked before the query is read. The query holds exactly `farm`, a UUID, and `t`, whole ms,
+once each; anything else is 400, and so is a `t` after server time (ADR-0001). `faults` lists each
+invariant the farm breaks, and is empty for an honest one. The answer holds the farm's hash, never
+the farm: no more of a player's data than the check needs. An id no player has reads as a new farm
+at `seq` 0. Rejected: the whole farm in the answer, and a POST with a body, which would keep the
+farm's id out of request logs but make a read a POST.
+
+`mismatches` lists where the farm's log contradicts its stored answers and snapshots (MUST-16.3,
+T10; #879; ADR-0006, section 9). It covers the whole log, whatever `t` is, so no edit hides behind
+an early `t`. A farm is flagged when `faults` or `mismatches` holds anything, still with a 200. When
+the edit also keeps the farm from being rebuilt at `t`, `seq`, `rulesVersion` and `hash` are null.
+Otherwise a farm that can't be rebuilt answers 503, with the reason in the server's log only.
+Rejected: the mismatches among the `faults`, which would mix a farm over its limits with an edited
+row; and a route of their own, which would take two calls to audit one farm.
 
 There is no create-farm route: a farm with no accepted action loads as `newFarm` at `seq` 0, and its
 first action writes its first row.
@@ -237,6 +257,7 @@ type FarmEnvelope = { seq: number; at: number; state: FarmState; rulesVersion: n
 // GET /api/farm → 200
 {
 	farm: FarmEnvelope;
+	player: PlayerProfile; // { name: string | null }: null until picked on first play (#872)
 }
 
 // POST /api/farm/actions → 200
@@ -262,6 +283,7 @@ M4 client to switch on exhaustively. One builder makes every error, so no stack 
 | --- | --- | --- | --- |
 | 400 | `bad_request` | bad JSON, bad shape, extra keys, a bad or missing key, a query on GET, another farm named | don't retry |
 | 401 | `unauthorized` | a missing, expired or invalid token | refresh the session, then retry |
+| 403 | `forbidden` | anyone but the admin on `GET /api/audit`, a missing or invalid token included (#877) | don't retry |
 | 413 | `too_large` | a body over 4 KiB | don't retry |
 | 415 | `unsupported_media_type` | not `application/json` | don't retry |
 | 422 | `refused` | the sim (or, from M6, the inbox) refused; `message` is the sim's reason word for word, a sentence a player reads (ADR-0003 section 4, MUST-12.3) | undo the prediction, show `message` |
@@ -270,7 +292,7 @@ M4 client to switch on exhaustively. One builder makes every error, so no stack 
 | 500 | `internal` | a bug, or a config error on a deploy with a missing variable (#470); a generic message | retry with the same key |
 
 There are no 403 or 404 responses in M3: with no ids in the path, there is nothing to forbid and
-nothing to not find.
+nothing to not find. M6's audit route adds the one 403 (#877).
 
 ### Headers on every game API response, errors included
 
@@ -319,10 +341,10 @@ there too. `getClaims` checks only `exp` and the signature, so `readPlayer` also
 - `iss === ${SUPABASE_URL}/auth/v1`;
 - `sub` to be a UUID.
 
-Anonymous and email-linked players are both accepted; `is_anonymous` isn't read. Every failure gives
-the same 401, which never says which check failed. **Accepted trade-off:** a token stays valid until
-it expires (`jwt_expiry`, 1 h), even after sign-out. M3 has no admin role and no sign-out route, and
-a stale token reaches only its own farm.
+Anonymous and Google-linked players are both accepted; `is_anonymous` isn't read. Every failure
+gives the same 401, which never says which check failed. **Accepted trade-off:** a token stays valid
+until it expires (`jwt_expiry`, 1 h), even after sign-out. M3 has no admin role and no server
+sign-out route, and a stale token reaches only its own farm.
 
 **Q3. Test identity: real anonymous sign-ups.** Acceptance tests and Locust sign up against the
 local stack (`POST /auth/v1/signup` with the publishable key) and get a fresh player, token and farm
@@ -357,6 +379,93 @@ database call, "checks before any query" still holds. Fallow gains `game` → ty
 - **Next middleware for auth:** it runs on every route, can't reach `getApi()`'s graph, and hides
   the check from the route. **A `withPlayer(handler)` wrapper:** an extra layer over a thin adapter,
   for two routes.
+
+### Account linking (MUST-20; #1229)
+
+Amendment, from #1229's decisions (admin, 18 Dec 2026, grilling session), for MUST-20. The facts
+come from Supabase's docs for `@supabase/supabase-js` 2.119.2, checked against the `supabase/auth`
+source where the docs say nothing. Nothing here changes `server/auth/`: the farm stays keyed on the
+token's `sub`, and Q1 (bearer only, no cookie) and Q2 (`getClaims` plus our own claim checks) stand
+as they are.
+
+- **Google is the only way to link.** An anonymous player links a Google account to their player
+  with `linkIdentity({ provider: 'google' })`, and signs in with Google in another browser with
+  `signInWithOAuth`. The `sub` stays the same and `is_anonymous` turns false, so the farm, its log
+  and its snapshots are unchanged. Only the openid, email and profile scopes are used, which need no
+  Google verification. Both Supabase projects (staging and prod) switch manual linking on
+  (`enable_manual_linking = true`), which `linkIdentity` needs.
+- **PKCE in the browser.** The browser client sets `flowType: 'pkce'`, so the code verifier never
+  leaves the browser that started the flow, and a stolen callback code is no use in another browser
+  (T11).
+- **Farms are never merged.** One farm per identity: there is no mapping table, and a farm is never
+  re-keyed to another `sub`. Linking a Google account that already has a farm fails with
+  `identity_already_exists`, and signing in with it in a browser that has its own anonymous farm
+  gives that farm up. Either way the player is warned first, with this browser's Level, unless this
+  farm has no actions yet. A farm that is given up isn't deleted: its rows stay, unreachable.
+- **Sign-out is `scope: 'local'`.** A linked player's "Sign out of this browser" calls
+  `signOut({ scope: 'local' })`, so their other browsers stay signed in. It never creates an
+  anonymous farm silently. An anonymous player has no sign-out, since it would lose the farm. The Q2
+  trade-off holds: an access token lives up to `jwt_expiry` (1 h) after sign-out, and reaches only
+  its own farm (T16).
+- **An exact redirect allow-list.** Site URL and the redirect allow-list are exact app URLs, with no
+  wildcards, and the client sends a fixed `redirectTo` (T14).
+- **Setup.** One Google OAuth client (Web) for all environments, its redirect URIs the Auth
+  callbacks of staging, prod and the local stack. Local `supabase/config.toml` enables Google
+  through `env(...)`, so no secret enters git. CI keeps Google off: its tests use anonymous users,
+  forged tokens and an email account linked through Auth (section 6). The Google and Supabase
+  settings are the admin's manual work.
+
+**Pattern:** account linking (one user, several identities), with the Authorization Code flow and
+PKCE (RFC 7636). The player is still the Auth user, and the Google identity is one more way to prove
+it, so identity stays a key, never a mapping.
+
+**Rejected (#1229):**
+
+- **A one-time email code:** the hosted built-in sender delivers only to the org's team addresses,
+  at 2 emails an hour, so playtesters would need custom SMTP (a provider, a secret, DNS). Codes also
+  have no per-code attempt counter: the only guard is the per-IP verify limit (30 per 5 min).
+- **A magic link:** it needs redirect URLs, and a PKCE link fails in a different browser from the
+  one that asked for it.
+- **A password:** a reset flow, plus a credential-stuffing threat.
+- **GitHub:** one callback URL per OAuth app, and playtesters may have no account. **Google and
+  GitHub both:** double the setup and checks before the freeze.
+- **Merging farms, or letting the player choose which farm to keep:** that means re-keying a farm to
+  another `sub`, which breaks the rule of no mapping table, and merging is exactly the farm-raising
+  a cheater wants. **Blocking the link outright** when the Google account already has a farm: it
+  strands players who really do own both farms.
+- **Global sign-out:** it ends every browser's session for a "this browser" intent. **No sign-out
+  yet:** the playtest is remote, so a tester on a shared device couldn't sign out.
+
+### The admin role (MUST-16.5; #339, #877)
+
+Amendment, from #339's decision (admin, 4 Dec 2026). M3 had no admin role; the audit route needs
+one, and since every player has an Auth user, only the admin may be able to set it.
+
+- **Where it lives:** the user's `app_metadata`, as `{ "role": "admin" }`. Auth copies it into every
+  access token it issues. Players can write their own `user_metadata` through Auth's API, so that is
+  never read for it.
+- **Who sets it:** the admin, with `scripts/grant-admin.sh <user-id>`, which calls the Supabase Auth
+  admin API with the project's secret key from `SUPABASE_SECRET_KEY`. It never prints the key. No
+  other path sets the role, and the app itself never holds that key.
+- **Who checks it:** `auth/` exports `isAdmin(request)` beside `readPlayer`. It makes every check
+  `readPlayer` makes (Q2), on the same verified claims, then requires `app_metadata.role` to be
+  exactly `"admin"`. The route handler asks it before anything else.
+- **403 for every other caller,** one with no valid session included, as MUST-16.5 says. The player
+  routes keep their 401: there it tells the client to refresh its session, and no game client calls
+  the audit route.
+- **No latency sample.** MUST-19.1 measures the players' routes, and `latency_samples` lists its
+  routes in a check, so this adds no migration.
+- **Accepted trade-off:** a grant or a revocation shows when the token refreshes, up to 1 h.
+
+**Pattern:** claims-based authorisation (role-based, with one role): the role travels in the
+verified token, so the check makes no database call.
+
+**Rejected (#339):**
+
+- **An `admins` table:** a migration and a store read per call. It would revoke at once, which a
+  project with one admin doesn't need.
+- **A custom access-token hook:** a Postgres function plus dashboard and `config.toml` setup, the
+  most moving parts.
 
 ## 5. Schema and migrations
 
@@ -399,7 +508,10 @@ expose it. Only the server reaches it, over `DATABASE_URL`.
 **Q3. No farms table.** `farm_id` is a `uuid` referencing `auth.users(id)` with `on delete cascade`,
 through `authUsers` from `drizzle-orm/supabase`, so drizzle-kit doesn't manage `auth`. A farm with
 no actions has no row and loads as `newFarm` at seq 0. M4's display name adds a players table when
-it needs one.
+it needs one: `game.players` (#872), `player_id` → `auth.users` with `on delete cascade` and
+`display_name text` checked to 1–24 characters, the same rule `http/` applies. A profile, not farm
+history, so `game_api` may `select`, `insert` and `update` it (never `delete`), and a player with no
+row has no name yet. Its `ProfileStore` sits beside `GameStore` in `store/`, as `MetricsStore` does.
 
 **Q4, Q4b. Columns.** Every column is `not null`.
 
@@ -606,10 +718,12 @@ still offering refused ones. At every snapshot seq, after the 8-hour gap and at 
 must strictly deep-equal the in-memory farm (types included), and the final state hash must equal
 `determinismScript.hash`. It reads both files and never writes them. If `ci / determinism` is green
 and this test is red, the store is at fault, which keeps ADR-0001's "where does the failure lie"
-property. The `stateAt` checks at random times move to M6 with the audit route. The gate is the one
-store test that runs `rules` and the sim's code, so its file is a Fallow zone of its own
-(`storeGate`: the store tests' rule plus `rules` and `sim`), and the store's other tests keep the
-sim type-only (#383).
+property. (Amended 22 Dec 2026, #878: at the end it also rebuilds the farm with the audit store's
+`stateAt` at 10 random times and in the middle of the gap. #879: it then checks that the farm's
+answers and snapshots match its log, and the file also holds T10's edits straight in the database.)
+The gate is the one store test that runs `rules` and the sim's code, so its file is a Fallow zone of
+its own (`storeGate`: the store tests' rule plus `rules` and `sim`), and the store's other tests
+keep the sim type-only (#383).
 
 ### Action-handler tests: an in-memory store held to a contract
 
@@ -655,6 +769,13 @@ sim type-only (#383).
   `[bot]`-authored PR touches `tests/acceptance/**`. The App's token sets the author, so an agent
   can't fake it. The check runs the default branch's copy, as `guard / floor` does. The spec's
   MUST-15.2 is reworded from "an agent branch" to the PR's author.
+- **A bot PR may carry the admin's commits** (#1085; ADR-0002, area 2, "Admin-authored pins on a bot
+  PR"). It passes when every commit in it that touches the folder has the admin, as GitHub maps the
+  commit's author and committer, on both sides, so a rules version's pin no longer needs the admin
+  to reopen the bot's PR. The rule is unchanged, only the admin authors a change to the acceptance
+  tests, but `guard / acceptance` no longer holds it alone: an unsigned commit can name any email,
+  so a lane that writes the admin's passes this check, and the guarantee then rests on the admin's
+  sign-off in `guard / code-owned` (the folder is code-owned), as the limit below does.
 - **The release PR passes** (#989; ADR-0002, "Release gate", decision 7.2). The bot opens it, base
   `release` and head this repository's `main`, and its range is only PRs that already merged into
   `main`, each judged by this guard on its own PR. Both the event and GitHub's current answer must
@@ -680,6 +801,19 @@ sim type-only (#383).
   imports from `apps/` or `packages/`** (a Fallow zone `acceptance` with no allowances), and
   expected values are written out literally, so a refactor can't reshape the contract.
   `pnpm test:acceptance` builds, starts, waits on `/api/health`, runs and stops.
+- **The database, for what has no route** (22 Dec 2026, #877). The audit's tests need an admin, and
+  T10 edits stored rows; neither has a route, by design. For those only, the harness opens
+  `ADMIN_DATABASE_URL`, and refuses a host that isn't this machine. Its client is `postgres` as
+  `apps/web` resolves it, as the load run's seeder does, so there is no new dependency. Rejected:
+  `scripts/grant-admin.sh`, which needs the secret key that `.env` never holds.
+- **A linked player, with no Google** (#1250). The harness adds an email and a password to an
+  anonymous player through Auth's own `PUT /user`, with that player's token: `is_anonymous` turns
+  false and the `sub` stays, as when Google is linked. Rejected: the Auth admin API, which needs the
+  secret key.
+- **A second Auth for T15** (#1250). Auth counts requests per IP only when it is told which header
+  holds the IP, and the Supabase CLI doesn't tell it, so the local stack never answers 429. T15 runs
+  the stack's Auth image once more, with the stack's settings and that header, and removes it after.
+  Rejected: turning the limit on for the whole stack, where every test comes from one IP.
 
 ### Attack tests
 
@@ -695,10 +829,18 @@ underneath them but don't count as the evidence.
 | T3 | resend the same `Idempotency-Key` | the identical answer; `seq` advanced once |
 | T4 | 20 concurrent harvests of one ripe plot, each with its own key | exactly one lands; the rest get 422 or 503; `seq` is gap-free |
 | T5 | A's token with `?farm=B` or a body `farmId` | 400; B's farm is byte-identical |
+| T5 | a player calls the audit route for any farm, also after giving themselves the role in `user_metadata`; so does a caller with no session (#877) | 403, with nothing about a farm |
 | T7 | 11 accepted-in-a-row actions on one farm within a second (#871): 5 harvests and 5 replants of ripe wheat, then a 6th harvest | the 11th gets 429 with `Retry-After: 1`; the farm reads as the 10th left it; the same key commits a second later |
 | T8 | bad JSON, extra keys, a 5 KiB body, a wrong content type, a chunked oversize body | 400, 413 or 415, never 500, no write |
+| T10 | a logged action changed to another the rules accept; a snapshot given 500 coins more (#879) | the admin's audit answers `mismatches`, with `faults` empty; before the edit both are empty |
+| T11 | a linked player names another by `playerId`, `farmId`, `sub` or `email`, in the query or the body of every game route (#1250) | 400; both farms are byte-identical |
+| T12 | send an `email` to a game route, for a real account and for none; read every route's answers and errors as a linked player (#1250) | 400, the same for both; no body holds an `@` |
+| T14 | read `supabase/config.toml`'s redirect settings; ask Auth to return to another site (#1250) | exact URLs with no wildcard; back to the Site URL |
+| T15 | one more sign-up, password sign-in or token refresh from one IP than its limit (#1250) | 429; another IP is still answered |
+| T16 | refresh after `logout?scope=local`; use the access token still held (#1250) | 4xx; it reaches only its own farm |
 
-T7 came with #871; T6, T9 and T10 come with M6.
+T7 came with #871, T10 with #879 and T11 to T16 with #1250; T13 has no test, because it doesn't
+apply, and T6 and T9 come with gifting (SHOULD-09, #1218).
 
 ### Load and concurrency
 
@@ -719,7 +861,7 @@ Actions minutes are tight.
   the run.
 - **M3's stand-in for MUST-13.5:** the spike's concurrency script with 1,000 harvest-and-harvest
   pairs at one farm, and no lost update (seqs rebuilt from the log). The gift-and-harvest version is
-  still MUST-13.5 itself, in M6.
+  SHOULD-09.9 (was MUST-13.5), with gifting.
 - Results go in `docs/load/m3/`. They feed
   [Spec: response-time criteria for M3 from the load matrix](https://github.com/sssoto17/sunny-pastures/issues/33)
   and close the stress criterion of
@@ -778,7 +920,10 @@ Actions minutes are tight.
 | Factory with a closed message catalogue | `http/`'s `buildErrorResponse` | One function makes every error body and its headers; only the sim's refusal reason is free text, so no stack trace or SQL can reach a body | each route building its own `Response`, Next middleware |
 | Envelope | `{ answer, farm }` | The stored answer stays small; the farm is a fresh read | the farm inside the answer, the answer alone |
 | Version negotiation by tag (ADR-0006) | `Rules-Version`, `farm.rulesVersion` | The client reloads on a mismatch | — |
+| Account linking: one user, several identities (#1229) | `linkIdentity` with Google; the farm keyed on `sub` | Linking keeps the player's id, so the farm stays without a mapping table, and farms are never merged | a mapping table, merging farms, email code, magic link, password, GitHub |
+| Authorization Code flow with PKCE (RFC 7636) (#1229) | the browser client's `flowType: 'pkce'` | The code verifier never leaves the browser that started the flow, so a stolen callback code is useless elsewhere (T11) | the implicit flow |
 | Bearer token (RFC 6750) | `Authorization` header | Stateless, no CSRF, the same for the browser, tests and Locust | the `@supabase/ssr` cookie |
+| Claims-based authorisation (#877) | `isAdmin` reads `app_metadata.role` from the verified token | No database call, and only the secret key can set the claim | an `admins` table, a custom access-token hook (#339) |
 | Result type instead of exceptions | `readPlayer` | A bad token is an expected outcome; the route maps it to 401 | — |
 | Cache-aside (inside supabase-js) | the JWKS behind `getClaims` | Local verification at near-zero cost per request | `getUser` per request |
 | Event Sourcing with Snapshots (ADR-0001, ADR-0006) | `game.actions`, `game.snapshots` | The log is the truth; snapshots are a cache keyed by version | — (ADR-0001) |

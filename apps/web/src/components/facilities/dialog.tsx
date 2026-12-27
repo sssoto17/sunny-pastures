@@ -1,159 +1,189 @@
 "use client";
 
-import { currentContent, type Action, type AddOn, type Recipe } from "@sunny-pastures/sim";
+import { useEffect, useRef, useState, type RefObject } from "react";
+
+import { currentContent, type Action, type Refusal } from "@sunny-pastures/sim";
 
 import { checkAction } from "@/client/sim";
-import { listNeeds, selectFacility, selectStorage, type FarmStorage } from "@/client/store";
+import { isSpriteId, Sprite } from "@/client/sprites";
+import { selectFacility, selectLevel, selectStorage } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Dialog, Reason } from "@/components/ui";
-import { capitalise, formatTimeLeft, nameGood } from "@/components/words";
+import { Dialog, GoodPicture, PhoneSheet, RecipeTile } from "@/components/ui";
+import { capitalise, nameGood, phraseRefusal } from "@/components/words";
 
 import { FacilityAddOnSection } from "./addOns";
 import { FacilityQueue } from "./queue";
-import { FacilityTierSection, findTierStats } from "./tier";
+import { FacilityTierSection } from "./tier";
+import { findPanelLine, listAddOns, listRecipeCards } from "./view";
 
 export interface FacilityDialogProps {
 	/** The facility's index, in content order. */
 	readonly index: number;
 	/** The dialog's title: the facility's name. */
 	readonly label: string;
+	/** The lot's box, which the panel stands beside on a desktop (#1359). */
+	readonly anchor: RefObject<HTMLElement | null>;
 	readonly isOpen: boolean;
 	readonly onOpenChange: (isOpen: boolean) => void;
+	/** A recipe started: the lot shows "+1 queued" by the building. */
+	readonly onQueued: (good: string) => void;
+	/** A press the sim refused: the lot shows why beside the building, so the panel stays put. */
+	readonly onRefused: (refusal: Refusal) => void;
 }
 
 /**
- * The facility's dialog: its recipes with what they need, take and make, a "Start" for each, the
- * queue with "Collect", its tier with a "Buy" for the next (#941), and its add-ons with a "Buy" each
- * (#942). Whether a recipe can start, the oldest job be collected, or the next tier or an add-on be
- * bought is asked of the shared sim by a dry run of the same action, so a disabled button shows the
- * sim's own sentence and the client never restates a rule (MUST-12). Rejected: re-deriving the
- * tier, add-on, queue and storage checks here, which would drift from the sim.
+ * The facility's panel, beside its building (#1359), with no tabs (#1144, admin 14 Dec 2026, decided
+ * in #1055): the queue, which only reads (the map's token collects, #1054), the recipes as tiles three
+ * across with a press to start, its add-ons (#942), and last its tier with the next one's upgrade
+ * (#941). Whether a recipe can start, or the next tier or an add-on be bought is asked of the
+ * shared sim by a dry run of the same action, so a tile that can't start shows the sim's own
+ * refusal, phrased by `words/` (#1052), and the client never restates a rule (MUST-12). Rejected:
+ * re-deriving the tier, add-on, queue and storage checks here, which would drift from the sim; tabs
+ * for recipes, add-ons and upgrade (#1055), which hid two of the three.
  */
-export function FacilityDialog({ index, label, isOpen, onOpenChange }: FacilityDialogProps) {
+export function FacilityDialog({ anchor, isOpen, onOpenChange, ...body }: FacilityDialogProps) {
+	const facility = useFarm(selectFacility(body.index));
+	const id = currentContent.facilities[body.index]?.id ?? "";
 	return (
-		<Dialog title={label} isOpen={isOpen} onOpenChange={onOpenChange}>
-			<FacilityBody index={index} />
+		<Dialog
+			title={body.label}
+			placement="beside"
+			anchor={anchor}
+			{...(isSpriteId(id) ? { picture: <Sprite id={id} alt="" /> } : {})}
+			{...(facility === null ? {} : { subtitle: findPanelLine(body.index, facility.tier) })}
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+		>
+			<FacilityBody {...body} />
 		</Dialog>
 	);
 }
 
 /** Mounted only while the dialog is open. */
-function FacilityBody({ index }: Pick<FacilityDialogProps, "index">) {
+function FacilityBody({
+	index,
+	label,
+	onQueued,
+	onRefused,
+}: Omit<FacilityDialogProps, "anchor" | "isOpen" | "onOpenChange">) {
 	const facility = useFarm(selectFacility(index));
-	const { farm, now, isReconnecting, act } = useFarmPlay();
+	const { farm, isReconnecting, act } = useFarmPlay();
 	const storage = useFarm(selectStorage);
-	const content = currentContent.facilities[index];
-	const recipes: Readonly<Record<string, Recipe>> = content?.recipes ?? {};
-	if (facility === null || farm === null || storage === null || content === undefined) return null;
+	const level = useFarm(selectLevel) ?? 1;
+	const sheet = useRecipeSheet();
+	if (facility === null || farm === null || storage === null) return null;
 
 	const handleAct = (action: Action) => {
 		act(action);
 	};
-	const collected = checkAction(farm, { type: "collect", facility: index });
 	const tierAction: Action = { type: "buyTier", facility: index, tier: facility.tier + 1 };
 	const tierBought = checkAction(farm, tierAction);
-	const perMille = findTierStats(index, facility.tier)?.timePerMille ?? 1000;
 	return (
-		<>
-			<h3 className="text-lg">Recipes</h3>
-			<ul aria-label="Recipes" className="-mt-2 divide-y divide-edge">
-				{/* Rows are ruled, not boxed: a well holding oatmeal buttons would hide them. */}
-				{Object.entries(recipes).map(([id, recipe]) => {
-					const action: Action = { type: "startJob", facility: index, recipe: id };
-					const tried = checkAction(farm, action);
-					return (
-						<RecipeRow
-							key={id}
-							recipe={recipe}
-							storage={storage}
-							seconds={Math.floor((recipe.seconds * perMille) / 1000)}
-							reason={tried.ok ? null : tried.reason}
-							isReconnecting={isReconnecting}
-							onStart={() => {
-								handleAct(action);
-							}}
-						/>
-					);
-				})}
-			</ul>
-			<h3 className="text-lg">Queue</h3>
-			<FacilityQueue
-				facility={facility}
-				index={index}
-				now={now}
-				onCollect={handleAct}
+		// An open sheet needs room for a row of recipes: the panel grows for it on a phone.
+		<div className={`relative grid content-start gap-3.5 ${sheet.isOpen ? "max-sm:min-h-96" : ""}`}>
+			{/* On a phone only: on a desktop the hover has the queue (the prototype, admin 14 Dec 2026). */}
+			<div ref={sheet.queueBox} className="sm:hidden">
+				<FacilityQueue index={index} onAdd={sheet.show} onChange={sheet.show} />
+			</div>
+			<PhoneSheet label="Recipes" isOpen={sheet.isOpen} top={sheet.top} onClose={sheet.close}>
+				{/* Three across, each row as tall as its tallest card, so the cards line up (#1055). */}
+				<ul
+					ref={sheet.recipes}
+					aria-label="Recipes"
+					className="grid auto-rows-fr grid-cols-3 gap-2"
+				>
+					{listRecipeCards(farm, storage, index, level).map((card) => (
+						<li key={card.recipe}>
+							<RecipeTile
+								label={`Start ${nameGood(card.good, 2)}`}
+								name={card.name}
+								time={card.time}
+								picture={<GoodPicture id={card.good} />}
+								needs={card.needs.map((need) => ({
+									id: need.good,
+									label: `${capitalise(nameGood(need.good, need.amount))}: have ${String(need.have)}, need ${String(need.amount)}`,
+									picture: <GoodPicture id={need.good} size="xs" />,
+									have: need.have,
+									amount: need.amount,
+								}))}
+								state={card.state}
+								lock={card.lock}
+								reason={card.reason}
+								isLooped={card.isLooped}
+								isDisabled={isReconnecting}
+								onStart={() => {
+									const tried = checkAction(farm, card.action);
+									if (!tried.ok) {
+										onRefused(tried.refusal);
+										return false;
+									}
+
+									handleAct(card.action);
+									onQueued(card.good);
+									// A pick, or a start from a "+", is done with the sheet (#1055).
+									sheet.close();
+									return true;
+								}}
+							/>
+						</li>
+					))}
+				</ul>
+			</PhoneSheet>
+			<FacilityAddOnSection
+				addOns={listAddOns(farm, index, level)}
 				isReconnecting={isReconnecting}
-				collectReason={collected.ok ? null : collected.reason}
+				onBuy={(addOn) => {
+					handleAct({ type: "buyAddOn", facility: index, addOn });
+				}}
+				onSwitch={(addOn, isOn) => {
+					handleAct({ type: "setAddOn", facility: index, addOn, on: isOn });
+				}}
 			/>
 			<FacilityTierSection
 				index={index}
+				label={label}
 				tier={facility.tier}
-				reason={tierBought.ok ? null : tierBought.reason}
+				coins={farm.coins}
+				reason={tierBought.ok ? null : phraseRefusal(tierBought.refusal)}
 				isReconnecting={isReconnecting}
 				onBuy={() => {
 					handleAct(tierAction);
 				}}
 			/>
-			<FacilityAddOnSection
-				owned={facility.addOns}
-				findReason={(addOn) => {
-					const tried = checkAction(farm, addOnAction(index, addOn));
-					return tried.ok ? null : tried.reason;
-				}}
-				isReconnecting={isReconnecting}
-				onBuy={(addOn) => {
-					handleAct(addOnAction(index, addOn));
-				}}
-			/>
-		</>
+		</div>
 	);
 }
 
-/** The `buyAddOn` the add-on section's dry run tries and its "Buy" sends, so the two never differ. */
-function addOnAction(facility: number, addOn: AddOn): Action {
-	return { type: "buyAddOn", facility, addOn };
-}
+/**
+ * The recipes' sheet on a phone (#1144, decided in #1055): a free slot's "+" or the Loop card's
+ * "Change" slides it up to just under the queue, and the first tile takes focus; on a desktop the
+ * recipes are right below, so only the focus moves.
+ */
+function useRecipeSheet() {
+	// `shown` counts the shows, so a second "+" on a desktop, where the sheet never closes, still
+	// moves the focus.
+	const [sheet, setSheet] = useState({ isOpen: false, top: 0, shown: 0 });
+	const queueBox = useRef<HTMLDivElement>(null);
+	const recipes = useRef<HTMLUListElement>(null);
+	useEffect(() => {
+		if (sheet.shown > 0) recipes.current?.querySelector("button")?.focus();
+	}, [sheet.shown]);
 
-interface RecipeRowProps {
-	readonly recipe: Recipe;
-	readonly storage: FarmStorage;
-	/** The job's time at the facility's tier now, in whole seconds (D16). */
-	readonly seconds: number;
-	/** The sim's reason "Start" is off, or null when it works. */
-	readonly reason: string | null;
-	readonly isReconnecting: boolean;
-	readonly onStart: () => void;
-}
-
-/** One recipe: inputs (have / need), duration, output, and "Start" with the reason it is off. */
-function RecipeRow({ recipe, storage, seconds, reason, isReconnecting, onStart }: RecipeRowProps) {
-	const output = nameGood(recipe.output.good, recipe.output.amount);
-	const needs = listNeeds({ goods: recipe.inputs }, storage);
-	return (
-		<li className="grid items-start gap-x-3 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-			<div className="grid gap-1">
-				<h4 className="text-base">{capitalise(output)}</h4>
-				<ul aria-label={`${output} needs`} className="text-sm tabular-nums">
-					{needs.map((need) => (
-						<li key={need.good}>
-							{capitalise(nameGood(need.good, need.amount))}: have {String(need.have)}, need{" "}
-							{String(need.amount)}
-						</li>
-					))}
-				</ul>
-				<p className="flex flex-wrap gap-x-2 text-sm text-muted tabular-nums">
-					<span>Takes {formatTimeLeft(seconds * 1000)}</span>
-					<span aria-hidden="true">·</span>
-					<span>
-						Makes {String(recipe.output.amount)} {output}
-					</span>
-				</p>
-			</div>
-			{/* A choice among recipes, so oatmeal; the dialog's one red is Collect (One Red Rule). */}
-			<Button isDisabled={reason !== null || isReconnecting} onPress={onStart}>
-				Start {output}
-			</Button>
-			{reason !== null && <Reason>{reason}</Reason>}
-		</li>
-	);
+	return {
+		isOpen: sheet.isOpen,
+		top: sheet.top,
+		queueBox,
+		recipes,
+		show: () => {
+			const box = queueBox.current;
+			setSheet((now) => ({
+				isOpen: true,
+				top: box === null ? 0 : box.offsetTop + box.offsetHeight + 8,
+				shown: now.shown + 1,
+			}));
+		},
+		close: () => {
+			setSheet((now) => ({ ...now, isOpen: false }));
+		},
+	};
 }

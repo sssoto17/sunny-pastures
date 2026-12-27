@@ -32,8 +32,8 @@ type ApplyResult = { ok: true; state: FarmState } | { ok: false; reason: string 
 function createSim(content: Content): {
 	newFarm(farmId: string): FarmState;
 	apply(state: FarmState, action: Action, at: number): ApplyResult;
+	attempt(state: FarmState, action: Action, at: number): Attempt; // section 20
 	advance(state: FarmState, to: number): FarmState;
-	summarize(state: FarmState, to: number): { state: FarmState; summary: AwaySummary }; // section 19
 };
 
 function stateHash(value: unknown): string; // 64 lowercase hex digits; the same for every content
@@ -352,6 +352,42 @@ rule shared by every upgrade); each feature owns its unlock Levels, read through
 - **`Math.pow(growth, n)` for the curve.** Its float result can differ between engines (section 10).
 - **`buyPlot` with no plot.** A resent action would buy a second plot.
 
+### Amended 22 Dec 2026: quick wheat at Level 1 (#1439)
+
+Decided by the admin on 22 Dec 2026, after playing the onboarding hints.
+
+- **Rule.** A crop may carry `firstLevelGrowSeconds`: its grow time when it is planted while the
+  farm is at Level 1. Wheat's is 12 s from rules version 5 (`v5Content`), against 120 s after.
+  Versions 1 to 4 don't carry it, so they replay as before (ADR-0006, section 8). R2 holds it to 10
+  s or more.
+- **Why the Level.** One round of the six start plots and the orders it fills reaches Level 2, so
+  the quick wheat covers exactly the first round. The Level comes from XP, which never falls, so it
+  can't be had again, and no new fact is stored. The state's shape and `upgrade` don't change.
+- **One reading.** `growMsOf(crop, level)` is the rule, and the client's bubble, meter and crop
+  stage read it too. A planted crop keeps its stored `readyAt` (ADR-0006, section 7).
+
+**Pattern:** feature switch in content (ADR-0006, section 8).
+
+**Rejected:** quick only before the first harvest (harvesting one plot early leaves the other five
+at 2 minutes); a stored count of plantings (a new fact in the state for one rule); a shorter time
+shown only in the client (the server would refuse the harvest).
+
+### Amended 22 Dec 2026: a quick first job (#1439)
+
+Decided by the admin on 22 Dec 2026, with the hints for the first chicken feed.
+
+- **Rule.** A recipe may carry `firstJobSeconds`: the time of the first job its facility ever
+  starts, at any tier. Chicken feed's is 15 s from rules version 6 (`v6Content`), against 60 s
+  after. Versions 1 to 5 don't carry it, so they replay as before. R2 holds it to 10 s or more.
+- **What says "first".** `lastRecipe`, which is null until a facility's first job starts and never
+  again, so it can't be had twice. A mill bought before version 6 that never ran has it too.
+- **`isFirst` on the job.** The running job keeps it, so the client's ring can measure the 15 s;
+  nothing in the rules reads it. No older farm has it, so `upgrade` changes nothing.
+
+**Rejected:** quick feed at a Level, as the wheat has it (the mill opens at Level 2, and a player
+can stay there for many batches); a new version 5 content (farms may act under it once it is on
+`main`, ADR-0006, section 2).
+
 ## 12. Facilities, jobs and storage (#84)
 
 Decided by #84's lane on 11 Nov, under the admin's brief (content values and these shapes are the
@@ -627,13 +663,53 @@ function of section 11 for buying; one rule reused by the player's action and th
   still have a step due at its own time: `advance(farm, farm.time)` would change it, breaking
   idempotent `advance` and MUST-14.2's replay from a snapshot.
 - **One Loop step that fills every free slot.** One job a step, keyed by the slot it fills, keeps
-  the keys unique, and each restart is its own entry in the away summary (MUST-07.3).
+  the keys unique, and each restart is its own step (MUST-10.6).
 - **Add-ons as a list of ids.** A list has an order to keep canonical; a flag per add-on is one fact
   each.
 - **A price per facility.** One price per add-on is enough for the slice; a field in `Facility` can
   add it later without changing the state.
 - **A top-level `addOns/` module.** Nothing outside facilities has add-ons yet (ADR-0005, section
   1).
+
+### Amended 14 Dec 2026: the add-on switches (#1144)
+
+Decided in #1055 (admin, 14 Dec 2026) and built in #1144; the lane's calls are marked.
+
+- **Content switch.** `addOnSwitches: true` turns the new rules on, from rules version 4
+  (`v4Content`). Versions 1 to 3 don't carry it, so they replay as before (ADR-0006, section 8).
+- **State.** An owned facility gains two optional facts, written only under the switch:
+  `enabled: { loop, collector }`, whether each bought add-on is on (absent: every bought add-on is
+  on), and `loopRecipe`, the recipe the Loop loops once picked (absent: `lastRecipe`). Absent rather
+  than defaulted, so a farm under versions 1 to 3 keeps its shape and its hash, as `siloCapacity`
+  does (#866).
+- **Actions.** `setAddOn { facility, addOn, on }` switches a bought add-on;
+  `setLoop { facility, recipe }` picks the Loop's recipe, and needs the Loop on (refusal `off`).
+  With the Loop on, a hand `startJob` is a pick. Buying an add-on switches it on, and a Loop starts
+  looping the recipe started last.
+- **The pick.** Jobs queued but not started (a running job behind another running job) leave and
+  their inputs go back to storage, refused as a whole if they don't fit; the running job and the
+  done ones stay; the Loop then fills the free slots with the picked recipe behind the running job,
+  at the action's time, as any restart (section 16).
+- **Off.** A Loop that is off starts nothing; an Auto Collect that is off moves nothing, so its
+  facility's jobs finish through `finishJob` and their goods wait, as without it.
+- **The loop counts (the lane's call).** The view adds back what unstarted jobs of the looped recipe
+  hold while another recipe runs; the sim still takes inputs when a job is queued.
+- **Migration.** Version 4's `upgrade` (`switchAddOnsOn`) writes `enabled` from the bought add-ons,
+  which were always on, and `loopRecipe` from `lastRecipe` where a Loop is bought, so a saved farm
+  keeps what it did. It declares `facilities` as changed.
+- **Name.** Players read "Auto Collect" (`GLOSSARY.md`); the id stays `collector`.
+
+**Patterns:** feature switch in content (ADR-0006, section 8); store facts, optional until written
+(section 5).
+
+**Rejected:**
+
+- **The Loop takes inputs only when a job starts.** It would keep the loop counts in the sim, but
+  changes when every Loop job takes its inputs, a larger rule change with the same view.
+- **Editing version 3 in place.** It may already be released (ADR-0006, amended 6 Dec 2026), and the
+  build can't run the staging query; a new version is the change that can't rewrite a farm's past.
+- **Removing jobs and refunding what fits.** A part refund would lose goods without a word; a
+  refusal says what is short ("Full!").
 
 ## 17. The content check (#89)
 
@@ -716,7 +792,11 @@ Alternatives considered:
 - One `Catalogue` type shared by `FacilityRules` and `PenRules`: couples their rule shapes, which
   share only an `id`.
 
-## 19. The away summary (#863)
+## 19. The away summary (#863), dropped (#1053)
+
+Dropped (admin, 13 Dec 2026, #1053; removed in #1107): the game shows no away summary, since the
+farm itself shows what changed, so `summarize` and `summary/` are gone. `advanceFarm` keeps its
+optional `StepObserver`. The design below is kept as the record of the decision.
 
 `summarize(state, to)` advances as `advance` does and returns the farm with an `AwaySummary`
 (MUST-07.3): counts per good made (finished jobs' outputs and animals' products; a ripened crop's
@@ -735,6 +815,88 @@ Alternatives considered:
 - Diffing the farm before and after the whole advance: it loses times and order, and a Collector's
   moves are gone once a Loop refills the slot.
 
+## 20. Refusals as data (#1052)
+
+A refusal carries a `Refusal` beside its sentence: a kind and the numbers and ids that explain it,
+with no words, such as `{ kind: "goods", good: "chickenFeed", short: 1 }`. A number is what's short,
+not what's held. `attempt(state, action, at)` returns `apply`'s result with the `Refusal` added;
+`apply` keeps `{ ok: false, reason }`, which the 422 body and replay read (MUST-12.3, section 4).
+The client asks `attempt`, and `components/words/` phrases each kind in one short line with player
+names and, for a short good, where to get it (ADR-0010; #1015). The rules still decide: the client
+never restates one (MUST-12).
+
+Pattern: error codes as data, phrased at the edge (a message catalogue keyed by kind), checked
+exhaustively by a table over `Refusal["kind"]`.
+
+Alternatives considered:
+
+- Player names in the sim's content, so its sentences read well: names are copy, and #1002 (Q4) put
+  them in `components/words/`, not the rules package.
+- The `Refusal` on `apply`'s result itself: one function instead of two, but every refusal test and
+  the 422 body change shape for data only the client reads.
+- Rewording the sim's sentence in the web: parsing a sentence breaks when it changes.
+
+## 21. Level 1 wheat ripens together (#1514)
+
+Decided by the admin on 26 Dec 2026, after playing the onboarding hints: a new player should harvest
+the whole field in one swipe. It extends section 11's quick wheat (#1439).
+
+- **Rule.** A crop may carry `firstLevelRipensTogether`. Planting it at Level 1 then gives every
+  plot of that crop still growing the new plot's `readyAt`, so all of them are ripe a grow time
+  after the last planting. Wheat has it from rules version 8 (`v8Content`). Versions 1 to 7 don't
+  carry it, so they replay as before (ADR-0006, section 8).
+- **What stays.** A ripe plot stays ripe, another crop keeps its time, and from Level 2 on every
+  plot keeps its own. The planted plot still ripens exactly its grow time after planting
+  (MUST-01.2), and `upgrade` changes nothing.
+- **The cost.** A player who plants slowly sees the time left start again at 12 s with each plot. A
+  pause of 12 s or more still ripens the plots planted before it first.
+
+**Pattern:** feature switch in content (ADR-0006, section 8).
+
+**Rejected:** the new plot taking the time of the first one planted (a player who taps the plots one
+by one can need more than 12 s for six, so the first would ripen before the last is in); one
+ripening time rounded to a clock mark (two plantings either side of a mark still split); a client
+that hides ripe crops until all are ripe (the field would show something the farm's state doesn't
+say).
+
+## 22. The first delivery reaches Level 2 (#1526)
+
+Decided by the admin on 27 Dec 2026, after playing the introduction, which goes on from the first
+level-up.
+
+- **Rule.** Level 2 is at 8 XP from rules version 9 (`v9Content`), in place of 10. One harvest of
+  the six start plots gives 6 XP and the smallest wheat order 2, so whichever order goes first
+  reaches it. Before, about 40% of the first orders were too small.
+- **Saved farms.** A version 8 farm at 8 or 9 XP is at Level 2 once upgraded. `gainXp` pays a
+  Level's coins only as XP rises past it, so version 9's `upgrade` pays them (ADR-0006, section 6).
+- **The cost.** A player who replants and harvests without delivering reaches Level 2 two harvests
+  sooner. A delivery after only part of the field can still fall short.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** larger wheat orders at Level 1 (a new rule, and boards already drawn would keep the
+small ones); more XP for wheat (it would speed up every later Level too).
+
+## 23. A larger trough stores whole rounds (#1527)
+
+Decided by the admin on 27 Dec 2026, before the playtest: a larger trough should spare the player
+some feeding, up to what it holds.
+
+- **Rule.** From rules version 10 (`v10Content`) the chicken pen's trough steps hold 5 and 10
+  portions in place of 2 and 3, and the cow pen's 3 and 6: one meal, then two, for every animal of a
+  full pen. The rules stay: a feed fills the trough while the animals eat (section 13), so a full
+  pen runs for 2 rounds after the first step and 3 after the second.
+- **On the map.** A trough stores feed only once it is upgraded, so a new farm has no automation
+  (MUST-06.8). That is the interface's choice; the rules accept the feed.
+- **Saved farms.** Version 10's `upgrade` gives each upgraded trough its step's new capacity.
+  Without it a trough of 3 would count as no step bought, and the farm would pay again.
+- **The cost.** A pen makes more while the player is away, and uses more feed.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** keeping 2 and 3 with the trough filled ahead (4 or 5 chickens still have a hungry one
+after every round); a capacity counted per animal (a new rule for the same result).
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no
@@ -750,6 +912,7 @@ action behind it. Code and tickets say _automated step_, never "event", "tick" o
 | Discrete-event simulation, next-event time advance | `advance` | Work scales with automated steps, not elapsed time, and time-splitting holds by construction. |
 | Total ordering by a single tie key | MUST-10.6's key | Simultaneous automated steps run in one order on every machine. |
 | Result-typed refusals | `apply` | A refusal is an expected outcome, returned as data; throws are for programmer errors. |
+| Error codes as data, phrased at the edge | `Refusal`, `attempt` | The client words a refusal with player names, and the rules package holds no copy (section 20). |
 | Functional core, imperative shell | the sim and its callers | The sim is pure; the handler (ADR-0001) does I/O and supplies time. |
 | Plain immutable data, discriminated unions | `FarmState` | It survives JSON for snapshots and hashing, and statuses can't be half-set. |
 | Single source of truth for derived values | Level, unlocks, producibility | Computed from content, so they can't disagree with the stored facts. |
@@ -768,7 +931,7 @@ action behind it. Code and tickets say _automated step_, never "event", "tick" o
 | Discriminated union per slot, stored end time | the order board | Each slot is open or refilling at a time fixed when it emptied (section 15). |
 | Seeded draw from a pool filtered first | drawing an order | MUST-04.3 holds at every draw in a fixed number of draws (section 15). |
 | Notification, table-driven validation | `checkContent` | Every broken rule comes back as data in one run, and each rule is one function a test can break alone (section 17). |
-| Observer on the step loop | `advanceFarm`'s `StepObserver`, `summary/` | The away summary is read from the steps `advance` runs, in their order, without changing any step source (section 19). |
+| Observer on the step loop | `advanceFarm`'s `StepObserver` | A read-only view of the steps `advance` runs, in their order, without changing any step source; its one reader, the away summary, was dropped (section 19, #1053). |
 
 ## Consequences
 

@@ -8,7 +8,8 @@ import { defineConfig } from "vitest/config";
 // The target comes from the environment, so M4 can point the same suite at a preview: the app's
 // base URL, and the Supabase project the app trusts, whose Auth signs up each test's player. The
 // values reach the tests through provide/inject (./context.d.ts) and no message holds one: the
-// publishable key is public by design, but still never printed (CLAUDE.md, secrets).
+// publishable key is public by design, but still never printed, and the admin database URL is a
+// secret (CLAUDE.md, secrets).
 // The repo has no @types/node, hence the declaration (as in the root vitest.config.mts).
 declare const process: { env: Record<string, string | undefined> };
 
@@ -16,6 +17,8 @@ const target = {
 	baseUrl: readUrl("ACCEPTANCE_BASE_URL"),
 	supabaseUrl: readUrl("SUPABASE_URL"),
 	supabasePublishableKey: readVariable("SUPABASE_PUBLISHABLE_KEY"),
+	// Optional, since only a local stack has one: the tests that need it fail and name it (#877).
+	adminDatabaseUrl: readOptional("ADMIN_DATABASE_URL"),
 };
 
 export default defineConfig({
@@ -29,6 +32,11 @@ export default defineConfig({
 		coverage: { enabled: false },
 	},
 });
+
+function readOptional(name: string): string | null {
+	const value = process.env[name];
+	return value === undefined || value === "" ? null : value;
+}
 
 function readVariable(name: string): string {
 	const value = process.env[name];

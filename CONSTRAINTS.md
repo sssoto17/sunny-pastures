@@ -123,7 +123,7 @@ thresholds).
 | Determinism (MUST-17.1) | The same recorded action script gives the same state hash in two separate runs | The research question's core claim | ADR-0001's step-0 gate, run in CI | task end, CI | `ci / determinism` | #48 |
 | Assertion strength _(warn)_ | Mutation score ≥ 60% on changed `packages/sim` files | Typical for a suite never mutated before (80% is mature). It answers "the agent wrote the tests too" | Stryker `--mutate <changed files>`; the weekly `retro` reads the warnings | CI, when `packages/sim` changes | `ci / mutation` (not required) | #41 |
 | Acceptance (MUST-15.3) | All acceptance tests pass over HTTP against a fresh stack, including `tests/acceptance/attack/`: T1–T5 and T8 each have a passing attack test (MUST-16.1; the rest in M6); T7 has one too, since #871 | The black-box contract agents can't change (MUST-15) | `tests/acceptance/**` against a throwaway Supabase stack | CI | `ci / acceptance` | #49 (M3); #387 (attack tests) |
-| Protected acceptance tests (MUST-15.2) | No `[bot]`-authored PR touches `tests/acceptance/**`: 0 files added, changed, deleted or renamed into or out of it by a PR whose author's login ends in `[bot]` (or whose user type is `Bot`); the admin's PRs pass | The factory can't change the contract it's judged by; the App's token sets the author, so an agent can't fake it (ADR-0007, section 6) | `.github/scripts/acceptance-guard.mjs`, the default branch's copy, over the PR's file list | CI | `guard / acceptance` | #384 |
+| Protected acceptance tests (MUST-15.2) | No `[bot]`-authored PR touches `tests/acceptance/**`: 0 files added, changed, deleted or renamed into or out of it by a PR whose author's login ends in `[bot]` (or whose user type is `Bot`); the admin's PRs pass; a file there counts only when a commit that touches it isn't the admin's (#1085): its author or committer, by the GitHub user each maps to and never the git name, is someone else, or maps to no user; the release PR passes too (base `release`, head this repository's `main`), as its range holds only PRs this guard already judged on `main` | The factory can't change the contract it's judged by; the App's token sets the author, so an agent can't fake it (ADR-0007, section 6); only the admin authors a commit under the folder, so a bot PR can carry the admin's pin for a rules version without the admin reopening it (#1085; ADR-0002, "Admin-authored pins on a bot PR") | `.github/scripts/acceptance-guard.mjs`, the default branch's copy, over the PR's file list, then its commits and each non-admin commit's files | CI | `guard / acceptance` | #384, #1085 |
 | Secrets | 0 findings | Any finding is a leak | `gitleaks git --redact --no-banner` over the PR's commit range, with full history fetched (v8.30.1; `detect` is deprecated since v8.19) | CI | `guard / secrets` | #42 |
 | Dependencies | Nothing at high or above | Below high is mostly noise | `pnpm audit --audit-level=high` (reads pnpm's lockfile natively) | CI | `ci / audit` | #42 |
 | Code security | 0 findings at severity ERROR | ERROR is Semgrep's highest severity. The rule packs cover the OWASP Top 10, though `p/owasp-top-ten` may follow the 2021 list rather than MUST-16's 2025 mapping (spec Open question 3) | `semgrep scan --config p/default --config p/owasp-top-ten --severity ERROR --error --baseline-commit <merge base>` | CI | `guard / code-scan` | #42 |
@@ -203,7 +203,7 @@ gate", decision 2; appendix A3).
 | Requirement | What is checked |
 |---|---|
 | BASE-01 | The UI is in English. |
-| BASE-03 | The WCAG 2.2 AA criteria axe can't see (it covers roughly a third) on the interface: keyboard order, focus visible, meaningful labels, target size. On the map scene: ambient animation stills under `prefers-reduced-motion`, attention cues rest after a few pulses, pan and zoom work by keys and buttons (ADR-0010, section 2). |
+| BASE-03 | The WCAG 2.2 AA criteria axe can't see (it covers roughly a third) on the interface: keyboard order, focus visible, meaningful labels, target size. On the map scene: its animation runs for every player (no reduced-motion version, admin 14 Dec 2026, #1054), what it shows is also in words (names and announcements), pan and zoom work by keys and buttons on desktop, and by pinch and double tap on a phone, which has no map buttons (ADR-0010, section 2 and "Map"; #1177). |
 | Migrations: expand/contract (#64 decision 6) | Every new migration works with the previous release's code: a release only adds (tables, nullable or defaulted columns, indexes, grants), and a drop or a rename takes two releases, the first stopping the code's use of it and the second removing it. That keeps the old code safe on a schema migrated ahead of it (staging's `db push` runs beside Vercel's deploy of `main`) or part way (a failed `db push` keeps the files before the failing one), and keeps Vercel's Instant Rollback safe. A mechanical check follows if a miss happens twice (`AGENTS.md`, "Rules"). |
 
 ## Stages
@@ -243,17 +243,18 @@ are pinned by commit SHA. `vitest bench` is built into Vitest, so the benchmark 
 ADR-0002 (area 2) owns the mechanism: the reviewer bot approves a PR, which then auto-merges, or
 requests changes, and the label `review:admin` holds a PR for the admin. Since the release gate
 (admin, 10 Dec 2026; ADR-0002, area 2, "Release gate"), the label holds only a PR that touches a
-code-owned path and one that is Not converging, besides the two cases this section keeps: a PR that
-[can't be split](#split-size) and one the bot escalates on its own judgement. The other six rows
-below are the **release checklist**: the bot posts `release-review: <rows>`, adds no label, and
-doesn't hold the PR; the admin reviews them in the release review, on the release PR from `main`
-into `release`. The bot reviews and approves on the code alone, label or not (#566): the label and
-`guard / code-owned` are the hold, never a withheld approval, and only the admin removes the label.
-Removing it on the PR's current head is the admin's sign-off: `guard / code-owned` holds a PR that
-is code-owned or has ever carried the label until the admin's own account removes it on the head,
-and a push or a removal by anyone else puts it back (ADR-0002, area 2, "Solo-admin approvals";
-#565). This file owns when a PR gets the label, which rows the release checklist collects, and when
-the bot asks for a split.
+code-owned path, one that is Not converging and, since 22 Dec 2026, a UI build from a prototype,
+besides the two cases this section keeps: a PR that [can't be split](#split-size) and one the bot
+escalates on its own judgement. The other six rows below are the **release checklist**: the bot
+posts `release-review: <rows>`, adds no label, and doesn't hold the PR; the admin reviews them in
+the release review, on the release PR from `main` into `release`. The bot reviews and approves on
+the code alone, label or not (#566): the label and `guard / code-owned` are the hold, never a
+withheld approval, and only the admin removes the label. Removing it on the PR's current head is the
+admin's sign-off: `guard / code-owned` holds a PR that is code-owned or has ever carried the label
+until the admin's own account removes it on the head, and a push or a removal by anyone else puts it
+back. A push that only rebases the PR, its own diff identical, keeps the sign-off (ADR-0002, area 2,
+"Solo-admin approvals"; #565). This file owns when a PR gets the label, which rows the release
+checklist collects, and when the bot asks for a split.
 
 ### Escalation criteria
 
@@ -262,16 +263,18 @@ knows it adds the label at `scripts/open-pr.sh --label review:admin` (never
 `gh pr create --label review:admin`). A row marked **no** is a release-checklist row: it adds no
 label and doesn't hold the PR, and an agent adds nothing for it. The reviewer bot checks every row
 on each review. For a held row it adds the label when it's missing, before it posts its review, with
-one plain PR comment that names the held rows, for example "escalated: Code-owned path" (#566). For
-a release-checklist row it posts one plain PR comment, `release-review: <rows>`, for example
-"release-review: Feature slice, Interface change", which the release PR collects (ADR-0002, area 2,
-"Release gate", decisions 6 and 7). That is all a missed row does: it is never a finding, never a
-review thread, never a Request changes and never a withheld approval. For the Code-owned path row,
-the check `guard / code-owned` adds the label from the diff as well, with a comment of the same
-shape, on the PR's first run: it runs when the PR opens, on each push and on each label change
-(#337, #565). A lane that adds the label when it opens the PR writes no comment; the bot's review
-names the rows. Those comments and reviews are the tuning data (below). The bot checks these rows
-before the [split size](#split-size), so on a PR it escalates, the size is only a note.
+one plain PR comment that names the held rows, for example "escalated: Code-owned path" (#566). It
+leaves the label off when Code-owned path is the only held row and `guard / code-owned` already
+passes on that head, since the admin has signed it off. For a release-checklist row it posts one
+plain PR comment, `release-review: <rows>`, for example "release-review: Feature slice, Interface
+change", which the release PR collects (ADR-0002, area 2, "Release gate", decisions 6 and 7). That
+is all a missed row does: it is never a finding, never a review thread, never a Request changes and
+never a withheld approval. For the Code-owned path row, the check `guard / code-owned` adds the
+label from the diff as well, with a comment of the same shape, on the PR's first run: it runs when
+the PR opens, on each push and on each label change (#337, #565). A lane that adds the label when it
+opens the PR writes no comment; the bot's review names the rows. Those comments and reviews are the
+tuning data (below). The bot checks these rows before the [split size](#split-size), so on a PR it
+escalates, the size is only a note.
 
 <!-- prettier-ignore -->
 | Criterion | Held per PR? | Applies when | Who flags it | Why |
@@ -284,6 +287,7 @@ before the [split size](#split-size), so on a PR it escalates, the size is only 
 | PR doesn't match its issue | no: release checklist | The diff does work outside the linked issue's scope. A `Closes #N` PR also escalates when it leaves one of the issue's acceptance criteria undone; a `Part of #N` PR is checked for scope only | the bot | Scope creep and silent gaps are what the admin would catch in the issue, not in the code. The criteria are checked once, on the PR that completes the issue, so a split isn't escalated part by part |
 | No linked issue | no: release checklist | The PR links no issue: neither `Closes #N` nor `Part of #N`. Each part of a split says `Part of #N`, and the last part says `Closes #N` | the bot | The board moves an issue to In review only when its PR says `Closes #N` (`docs/agents/issue-tracker.md`). Without a link, the bot can't check scope and the board loses the PR |
 | Not converging | **yes**: `review:admin` | The bot has requested changes **3** times on the PR and its blocking findings still aren't fixed. It escalates instead of requesting changes a 4th time. A Request changes that only asks for a split doesn't count as a round | the bot | A fix-and-review loop costs a Claude run on every push (ADR-0002, Consequences). Three rounds is enough for a fix that's going to land |
+| UI build from a prototype | **yes**: `review:admin` | The PR builds a UI from a prototype the admin approved: the PR itself, or the top part of its stack, which holds the whole stack. Its body lists what to try on the preview (`docs/agents/ui-builds.md`) | the agent, as it opens the PR; the bot, when the linked issue or the body names a prototype | How a UI feels and moves can't be judged from the diff or from screenshots, so the admin plays it before it merges |
 
 The bot may still escalate on its own judgement beyond these rows (ADR-0002). It names its reason
 the same way.
@@ -323,15 +327,18 @@ ask for a split, suggests where to cut, and doesn't review the lines.
   A fix for a part that merged early can ride in a later part's fix commit. After a part merges,
   `scripts/stack.sh refresh` rebases the open parts onto `main` and force-pushes them with a lease
   (GitHub retargets the next part but doesn't rebase it), and an edit to a lower part reaches the
-  parts above with `scripts/stack.sh update`, the same way. Only the stack's own part branches are
-  force-pushed, never `main`. GitHub records `Closes #N` only while the base is `main`, so the
-  closing part's `closingIssuesReferences` is checked once its base is `main`; if it's empty, the
-  admin re-links the issue in the UI.
+  parts above with `scripts/stack.sh update`, the same way. A fix for an open part goes into the
+  part that breaks, and `scripts/stack.sh update` carries it up; never a new part on top. A stack
+  merges only when every part is green at its own head (retro 2026-12-13, #1005 on #991/#995). Only
+  the stack's own part branches are force-pushed, never `main`. GitHub records `Closes #N` only
+  while the base is `main`, so the closing part's `closingIssuesReferences` is checked once its base
+  is `main`; if it's empty, the admin re-links the issue in the UI.
 - **The one entry point:** every lane and the coordinator opens, extends, updates and reads a stack
   with `scripts/stack.sh` (`open`, `add`, `update`, `refresh`, `status`), local or cloud. Never
   hand-chain bases: `guard / stack-base` fails a PR on another PR's branch outside a native stack. A
-  stack merges whole; `ci` on `push` to `main` shows a partial merge that broke it (ADR-0002, area
-  2, "Stacks").
+  stack merges whole, through `stack-merge.yml` once every part is approved, green and signed off
+  (#1381); `ci` on `push` to `main` shows a partial merge that broke it (ADR-0002, area 2,
+  "Stacks").
 - **What counts:** added plus deleted lines across all files, tests and Markdown included. Tests
   count at full weight: the bot has to read them (the risk the mutation row exists for), and the
   coverage rows stop an agent from trimming tests below the floor to fit. If retros show tests
@@ -429,8 +436,8 @@ read as a removed item.
 
 An exception lets one weakened bar through on one path for a limited time. The row is added in the
 same PR as the weakening. It needs an owner, a reason and an expiry no more than 30 days out, and
-never past the feature freeze on 20 Dec 2026 (90 days, the usual default, would outlive the
-project). The admin approves the PR, because it changes this file.
+never past the hand-in on 5 Jan 2027 (90 days, the usual default, would outlive the project). The
+admin approves the PR, because it changes this file.
 
 IDs run `E1`, `E2`, …, and are never reused. The floor guard reads rows matching `| E<n> |` and
 fails every PR once a row's expiry date has passed, until the row is removed or the admin renews it.
@@ -480,7 +487,6 @@ paragraph. A level-2 Exceptions heading inside a block quote or a list item coun
 <!-- prettier-ignore -->
 | ID | Rule | Path | Reason | Owner | Expires |
 |---|---|---|---|---|---|
-| E33 | config-loosened | .prettierignore | #848: Prettier skips Impeccable's local hook cache (`.impeccable/hook.cache.json`) and critique snapshots (`.impeccable/critique/`), because it reads neither `.git/info/exclude` nor a nested `.gitignore`. #892 retires these two entries. Remove this row once the PR has merged | Soto | 2026-12-20 |
 
 ## Interview record
 
@@ -562,8 +568,8 @@ merged PRs needed the admin:
   ruleset requires `guard / floor`, and the Exceptions row it needs is code-owned.
 - **Kept as they are:** Code-owned path, Feature slice, Interface change (every 12 Nov hit was a
   persisted-format change), Security-sensitive code, the three process rows and the split size.
-- **Same rows for every author:** a factory PR meets the same rows. The only difference stays #37's:
-  on a factory PR, the bot also requests the admin's review when it escalates.
+- **Same rows for every author:** a factory PR meets the same rows. #37's one difference, a review
+  request to the admin on an escalated factory PR, went on 22 Dec 2026: the label is the queue.
 - **The signal:** as #37 planned, the review workflow adds `review:admin` and posts the escalation
   thread. (**Amended 26 Nov 2026, #566:** the label stays for good as the admin's gate, as ADR-0002
   records #495's decision ("Solo-admin approvals"), and the bot posts a plain `escalated: <rows>`

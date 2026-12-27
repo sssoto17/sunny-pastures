@@ -6,7 +6,7 @@
 # gate is `guard / code-owned` plus review:admin, never a withheld approval ("Solo-admin approvals",
 # #495). A finding about the PR body alone (path `PR body`) is never Required (#825). Escalation
 # is a label for the held rows only (#987; ADR-0002, "Release gate", D6): Code-owned path, Not
-# converging and any reason of its own. When one applies and the PR doesn't carry review:admin, it
+# converging, UI build from a prototype (#1451) and any reason of its own. When one applies and the PR doesn't carry review:admin, it
 # adds the label, then one plain PR comment `escalated: <rows>`, before it posts any review. The
 # six release-checklist rows get one plain comment `release-review: <rows>` instead, once per
 # distinct set of rows, which the release PR collects: no label and no hold. No review thread, no
@@ -20,8 +20,8 @@
 # part of a native stack below its top open part, it never leaves auto-merge on (auto_merge=stacked):
 # a part based on anything but DEFAULT_BRANCH (#404) would merge into the part below, and part 1 on
 # DEFAULT_BRANCH would merge alone, untested, since only the top part runs typecheck, lint and test
-# (#695). The live GET pulls/<n> names the stack, and GET stacks/<n> its open parts; a stack it
-# can't read, or one that doesn't list the PR, counts as one with a part above. A stack merges
+# (#695). The stacks API names the stack and its parts (the guard's --stack-of, #1167); a stack it
+# can't read, or one with no number, counts as one with a part above. A stack merges
 # whole. A credential-shaped string in the verdict is posted as [redacted], and the review says how
 # many (#655); only one it can't redact safely stops the post.
 # Tests: .github/scripts/tests/post-review.test.mjs.
@@ -32,10 +32,10 @@
 # token, and the full run checks them again.
 #
 # Env: GH_TOKEN (the App's token), GITHUB_REPOSITORY, PR, HEAD (the reviewed head SHA), BOT (the
-# App's slug), ADMIN, FACTORY_APP (the factory App's slug), CTX (holds files.json), VERDICT,
+# App's slug), ADMIN, CTX (holds files.json), VERDICT,
 # THREADS_QUERY, RUNNER_TEMP, DEFAULT_BRANCH, BASE and BASE_SHA (the base gather judged), RESTORED
 # (the commit origin/<base> pointed at after claude-code-action's fetch, or "none"); CODEOWNERS
-# (default .github/CODEOWNERS, main's copy).
+# (default .github/CODEOWNERS, main's copy); GUARD_STATUS (`guard / code-owned` on HEAD, optional).
 # shellcheck disable=SC2016 # single-quoted jq programs, by design
 set -euo pipefail
 
@@ -137,11 +137,11 @@ if [[ ${1-} == --check ]]; then
   exit 0
 fi
 r="repos/$GITHUB_REPOSITORY" t="$RUNNER_TEMP/threads.json"
-# The live read, as review-gate.sh's (gather's) and `guard / stack-base`'s: its `stack` names the
-# native stack the PR is in, part 1 on main included, or is null outside one (#695).
-now=$(gh api "$r/pulls/$PR" --jq '[.head.sha, .user.login, .node_id, (.auto_merge != null), .base.ref,
-  (if .stack == null then "none" else (.stack.number // "unknown") end)] | @tsv')
-IFS=$'\t' read -r head_now author node auto_on base_ref stack <<<"$now"
+# The live read, as review-gate.sh's (gather's). The stack isn't on it: GitHub stopped serving
+# `stack` on GET pulls/<n> (#1167), so part_above reads it from the stacks API, on an approval only.
+now=$(gh api "$r/pulls/$PR" --jq '[.head.sha, .node_id, (.auto_merge != null), .base.ref] | @tsv')
+IFS=$'\t' read -r head_now node auto_on base_ref <<<"$now"
+stack=unread
 # Retargeted to release after its review: still the admin's, whichever head (#987).
 [[ $base_ref != "$RELEASE_BRANCH" ]] || release_pr "$node" "$auto_on"
 if [[ $head_now != "$HEAD" ]]; then
@@ -167,15 +167,23 @@ defs='def own: ((.comments.nodes[0].author.login // "") | sub("\\[bot\\]$"; ""))
   def fixed: .id as $i | ($v[0].resolve_threads // []) | index($i) != null;
   def open_finding: own and (esc | not) and (.isResolved | not);'
 pick() { jq -r --arg bot "$BOT" --slurpfile v "$v" "$defs $1" "$t"; }
-part_above() { # true when another open part sits above this PR in its stack, else false (#695).
-  # GET stacks/<n> lists the parts bottom to top, closed and merged ones included (stack #693).
-  # In doubt, true: a stack it can't read, or one that doesn't list this PR, keeps auto-merge off.
-  local n
-  [[ $stack =~ ^[0-9]+$ && $PR =~ ^[0-9]+$ ]] || { echo true; return; }
-  n=$(gh api "$r/stacks/$stack" 2>/dev/null | jq --argjson pr "$PR" '.pull_requests
+part_above() { # sets stack (its number, none or unknown) and held: true when another open part
+  # sits above this PR in its stack, else false (#695). The stack and its parts, bottom to top,
+  # closed and merged ones included, come from the guard's --stack-of (#1167). In doubt, true: a
+  # stack it can't read, or one with no number, keeps auto-merge off.
+  local s n=-1
+  s=$(node "$(dirname "${BASH_SOURCE[0]}")/stack-base-guard.mjs" --stack-of "$GITHUB_REPOSITORY" "$PR" 2>/dev/null) || {
+    echo "::warning::can't read the stacks API for #$PR: auto-merge stays off (stack=unknown)"
+    s=""
+  }
+  stack=$(jq -r 'if . == null then "none" else (.number // "unknown") end' <<<"$s" 2>/dev/null) || stack=""
+  [[ -n $stack ]] || stack=unknown
+  if [[ $stack == none ]]; then held=false; return; fi
+
+  [[ $stack =~ ^[0-9]+$ ]] && n=$(jq --argjson pr "$PR" '.parts
     | (map(.number) | index($pr)) as $i
-    | if $i == null then -1 else [.[$i + 1:][] | select(.state == "open")] | length end') || n=-1
-  if [[ $n == 0 ]]; then echo false; else echo true; fi
+    | if $i == null then -1 else [.[$i + 1:][] | select(.state == "open")] | length end' <<<"$s") || n=-1
+  if [[ $n == 0 ]]; then held=false; else held=true; fi
 }
 
 labelled=$(gh api "$r/issues/$PR/labels" --jq 'any(.[]; .name == "review:admin")')
@@ -212,6 +220,15 @@ list() { # held|release: that kind's rows, once each, comma-separated
     paste -sd, - | sed 's/,/, /g'
 }
 rows=$(list held) release_rows=$(list release)
+# A code-owned path the admin already signed off: `guard / code-owned` passes on this head with the
+# label off, by a sign-off made here or carried over an unchanged rebase (ADR-0002, area 2,
+# "Solo-admin approvals", decision 3). Labelling it again would undo that, on each rebase's review.
+# Only when it's the sole held row: any other is news the sign-off didn't cover. review.yml reads
+# the status with its own token; one it couldn't read, or not yet written, holds as before.
+if [[ $rows == "Code-owned path" && $labelled != true && ${GUARD_STATUS:-} == success ]]; then
+  echo "review:admin not added: guard / code-owned already passes on $HEAD"
+  rows=""
+fi
 # A finding whose path is `PR body` is fixed by a body edit alone, which starts no new review
 # (review.yml has no `edited`), so it never blocks (#825): listed in the body, never a thread.
 body_only='(.path | ascii_downcase | gsub("^\\s+|\\s+$"; "")) == "pr body"'
@@ -242,10 +259,6 @@ if [[ -n $rows && $labelled != true ]]; then
   body+=" removes the label on its head. The review itself is on the code alone."
   gh api -X POST "$r/issues/$PR/comments" --silent -f body="$body" ||
     echo "::warning::review:admin added, but the escalation comment wasn't posted: $rows"
-fi
-# The admin's queue on a factory PR (#37): GitHub requests no review of a PR's own author.
-if [[ -n $rows && $author == "${FACTORY_APP}[bot]" ]]; then
-  gh api -X POST "$r/pulls/$PR/requested_reviewers" --silent -f "reviewers[]=$ADMIN"
 fi
 escalated=false
 [[ -z $rows && $labelled != true ]] || escalated=true
@@ -318,15 +331,27 @@ body=$(jq -r .summary "$v")
 [[ -z $body_notes ]] || body+=$'\n\nOptional, PR body only (fix the body; no new review needed):\n'"$body_notes"
 ((still_open == 0)) || body+=$'\n\n'"$still_open earlier finding thread(s) still open."
 [[ -z $rows ]] || body+=$'\n\n'"Escalation rows (CONSTRAINTS.md): $rows. \`review:admin\` holds the PR."
+[[ $escalated != true || $event != APPROVE ]] ||
+  body+=$'\n\n'"For the admin: removing \`review:admin\` is the whole sign-off. No approval from you is needed."
 [[ -z $release_rows ]] || body+=$'\n\n'"Release checklist (CONSTRAINTS.md): $release_rows. Named in \`release-review:\` for the release; it holds nothing here."
 ((redacted == 0)) || body+=$'\n\n'"$redacted credential-shaped string(s) redacted from this review: each reads $MARK (#655)."
 gh api -X POST "$r/pulls/$PR/reviews" --silent -f commit_id="$HEAD" -f event="$event" -f body="$body"
+# The sign-off is removing review:admin, and this approval meets main's count, so nothing may still
+# ask the admin to approve: GitHub requests a code owner by itself, and a session may too. A failed
+# read or withdrawal only warns, since a request holds nothing.
+if [[ $event == APPROVE ]]; then
+  asked=$(gh api "$r/pulls/$PR/requested_reviewers" --jq "any(.users[]; .login == \"$ADMIN\")") || asked=unread
+  if [[ $asked == unread ]] || { [[ $asked == true ]] &&
+    ! gh api -X DELETE "$r/pulls/$PR/requested_reviewers" --silent -f "reviewers[]=$ADMIN"; }; then
+    echo "::warning::the review request to $ADMIN may still show: no approval of theirs is needed"
+  fi
+fi
 auto=off
 held=false # a part of a native stack below its top open part, on main or not (#695)
 if [[ $event == APPROVE && $base_ref != "$DEFAULT_BRANCH" ]]; then
   held=true
-elif [[ $event == APPROVE && $stack != none ]]; then
-  held=$(part_above)
+elif [[ $event == APPROVE ]]; then
+  part_above
 fi
 if [[ $event == APPROVE && ($held == true || $added == true) ]]; then
   # A stacked part never auto-merges: above part 1 it would merge into the part below, and part 1

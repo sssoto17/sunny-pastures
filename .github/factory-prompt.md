@@ -22,15 +22,17 @@ This file holds the rules `/factory` names: "Rules that hold for this run", "Adm
   and note it under "Concerns".
 - **One branch: `<N>-<slug>`**, created from `main` with `git switch -c <N>-<slug>` (the slug is two
   to five words of the issue's title in kebab case, lowercase letters, digits and hyphens only).
-  Never commit to `main`.
+  Work over the split size adds one branch for each lower part, `<N>-<slug>-p<k>` (`/factory`, "A
+  stack"). Never commit to `main`.
 - **Never** merge a PR, turn on auto-merge, submit a PR review, reply on or resolve a review thread,
   close or edit an issue, change a label or a Project field (outside `/factory`'s own scripts), push
-  a tag, force-push, edit `tests/acceptance/**` (ADR-0007, MUST-15.2; `finish.sh` refuses a branch
-  that touches it) or `.github/workflows/**`, or allow a package's install or build script. The
-  session holds the admin's write access, so these are rules the deny rules and hooks back
-  (ADR-0012, section 6), not a token's limits. If the issue needs one of these, stop (below). Every
-  other code-owned path is allowed and held for the admin ("Admin decisions"), except what
-  `/factory` never edits (its command, `scripts/factory/`, `.claude/hooks/` and the like).
+  a tag, force-push (only `finish.sh` updates a stack's own parts, with a lease), edit
+  `tests/acceptance/**` (ADR-0007, MUST-15.2; `finish.sh` refuses a branch that touches it) or
+  `.github/workflows/**`, or allow a package's install or build script. The session holds the
+  admin's write access, so these are rules the deny rules and hooks back (ADR-0012, section 6), not
+  a token's limits. If the issue needs one of these, stop (below). Every other code-owned path is
+  allowed and held for the admin ("Admin decisions"), except what `/factory` never edits (its
+  command, `scripts/factory/`, `.claude/hooks/` and the like).
 - **Never print a secret.** Don't run `env` or `printenv`, read `/proc/*/environ`, or anything else
   that would echo a token.
 - **Dependencies.** When the issue or a trusted comment names a package at an exact version, add

@@ -14,12 +14,15 @@ const goodActions = {
 	startJob: { type: "startJob", facility: 0, recipe: "bread" },
 	collect: { type: "collect", facility: 2 },
 	buyAddOn: { type: "buyAddOn", facility: 0, addOn: "loop" },
+	setAddOn: { type: "setAddOn", facility: 1, addOn: "collector", on: false },
+	setLoop: { type: "setLoop", facility: 0, recipe: "chickenFeed" },
 	buyTier: { type: "buyTier", facility: 0, tier: 2 },
 	buyPen: { type: "buyPen", pen: 0 },
 	feed: { type: "feed", pen: 1 },
 	collectProducts: { type: "collectProducts", pen: 1 },
 	upgradeTrough: { type: "upgradeTrough", pen: 0 },
 	addAnimal: { type: "addAnimal", pen: 2 },
+	upgradeStorage: { type: "upgradeStorage", store: "barn" },
 	deliver: { type: "deliver", slot: 4 },
 	discard: { type: "discard", slot: 0 },
 } as const satisfies {
@@ -30,6 +33,12 @@ const variants = Object.values(goodActions).map((action: Action) => [action.type
 
 // Each variant's fields with a wrong value of every kind the guards refuse.
 const badValues: readonly unknown[] = [-1, -0, 1.5, 2 ** 53, "1", null, true, [], {}];
+// A flag is a JSON boolean only: its words and numbers are refused (#1144).
+const badFlags: readonly unknown[] = ["false", "true", 0, 1, null, [], {}];
+const badByType: Readonly<Partial<Record<string, readonly unknown[]>>> = {
+	number: badValues,
+	boolean: badFlags,
+};
 const badStrings: readonly unknown[] = [
 	7,
 	null,
@@ -52,7 +61,7 @@ describe("readAction", () => {
 
 	it.each(variants)("refuses a %s action with a wrong value in any field", (_, action) => {
 		for (const [key, value] of fieldsOf(action)) {
-			const bad = typeof value === "number" ? badValues : badStrings;
+			const bad = badByType[typeof value] ?? badStrings;
 			for (const wrong of bad) {
 				expect(readAction({ ...action, [key]: wrong }), `${key}: ${String(wrong)}`).toBeNull();
 			}

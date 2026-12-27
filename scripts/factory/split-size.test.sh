@@ -143,6 +143,24 @@ seq 15 >"$repo/base"
 run
 check 'uncommitted: staged and unstaged changes count' counted 55
 
+# --- one part of a stack: against the part below, committed work only (#1113) --------------------
+reset
+lines src/a.ts 300
+git -C "$repo" branch 1-work-p1
+lines src/b.ts 250
+seq 99 >"$repo/base"
+run 1-work-p1 1-work
+check 'a part: exits 0' test "$code" -eq 0
+check 'a part: its own commits alone' grep -q '^250 counted lines against 1-work-p1 (cap 400' <<<"$out"
+run origin/main 1-work-p1
+check 'the lowest part: against origin/main' counted 300
+git -C "$repo" checkout -q base
+lines src/c.ts 151
+run 1-work-p1 1-work
+check 'a part over the cap: exits 1' test "$code" -eq 1
+run 1-work-p1 1-none
+check 'no such part: exits 2' test "$code" -eq 2
+
 # --- refusals ------------------------------------------------------------------------------------
 reset
 git -C "$repo" remote remove origin

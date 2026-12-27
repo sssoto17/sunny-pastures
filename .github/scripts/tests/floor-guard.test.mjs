@@ -2246,12 +2246,16 @@ describe("floor guard, end to end", () => {
 		expect(guard().code).toBe(1);
 	});
 
-	it("blocks an exception that runs too long or past the freeze, or has no date", () => {
+	it("blocks an exception that runs too long or past the hand-in, or has no date", () => {
 		setup();
 		repo.write({ "CONSTRAINTS.md": withException(row("E1", "x", "2026-12-15")) });
 		expect(guard().out).toContain("[exception-too-long]"); // more than 30 days after 10 Nov
-		repo.write({ "CONSTRAINTS.md": withException(row("E1", "x", "2026-12-21")) });
-		expect(guard({ FLOOR_GUARD_TODAY: "2026-12-01" }).out).toContain("[exception-too-long]");
+		// The hand-in, 5 Jan 2027, is the last day a row can name, though 30 days would reach further.
+		const LATE = { FLOOR_GUARD_TODAY: "2026-12-22" };
+		repo.write({ "CONSTRAINTS.md": withException(row("E1", "x", "2027-01-06")) });
+		expect(guard(LATE).out).toContain("[exception-too-long]");
+		repo.write({ "CONSTRAINTS.md": withException(row("E1", "x", "2027-01-05")) });
+		expect(guard(LATE).code).toBe(0);
 		repo.write({ "CONSTRAINTS.md": withException(row("E1", "x", "soon")) });
 		expect(guard().out).toContain("[exception-invalid]");
 	});

@@ -5,7 +5,8 @@
 # .claude/worktrees/<name>/ or elsewhere, `git worktree add ../x`):
 # - .claude/commands/factory.md, .claude/commands/factory/**, scripts/factory/**;
 # - any file named factory-route.mjs, and what the run's code loads from .github/scripts:
-#   diff.mjs (the route CLI's import) and factory-review.mjs (review-merge.sh's parser; #771);
+#   diff.mjs (the route CLI's import), factory-review.mjs (review-merge.sh's parser; #771) and
+#   stack-base-guard.mjs (the stack reader of finish.sh and revise-findings.sh; #1113);
 # - .claude/commands/plan.md and build.md, the vendored /plan and /build /factory runs (#771);
 # - .claude/hooks/**, .claude/agents/**, .claude/settings.json, .claude/settings.local.json;
 # - the rules a run reads (#829): .github/factory-prompt.md, and what /factory and it name as rules,
@@ -17,8 +18,9 @@
 #   file /factory or factory-prompt.md names that is in neither list): AGENTS.md, CONSTRAINTS.md,
 #   REVIEW.md and docs/agents/code-style.md, lane rules an issue may change, which code-owner
 #   review holds for the admin; package.json, pnpm-lock.yaml, pnpm-workspace.yaml and
-#   .fallowrc.jsonc, which a run's work changes; scripts/open-pr.sh, code finish.sh runs, not
-#   rules. Skills no run names stay writable (impeccable, whose scripts write next to it, fallow);
+#   .fallowrc.jsonc, which a run's work changes; scripts/open-pr.sh and scripts/stack.sh, code
+#   finish.sh runs, not rules. Skills no run names stay writable (impeccable, whose scripts write
+#   next to it, fallow);
 # - a folder that holds any of these (the repo root, .claude, .claude/commands, scripts, .github,
 #   .github/scripts; #748; docs, docs/adr, .claude/skills, .agents, .agents/skills; #829).
 # It also keeps a run out of tests/acceptance/** (#773; ADR-0012, D14), by the same path rules
@@ -29,7 +31,7 @@
 # 2. A Bash command whose text names .claude/hooks, .claude/settings, .claude/agents,
 #    .claude/commands/factory, .claude/commands/plan.md or build.md, scripts/factory (but not in
 #    .github/scripts/factory-sweep.mjs and its siblings), factory-route.mjs, factory-review.mjs,
-#    .github/scripts/diff.mjs, or a rule file above (.github/factory-prompt.md,
+#    .github/scripts/diff.mjs, stack-base-guard.mjs, or a rule file above (.github/factory-prompt.md,
 #    .github/pull_request_template.md, .github/CODEOWNERS, docs/adr/0012-, a run skill under
 #    .claude/skills/ or .agents/skills/, .agents/references), anywhere in it (quoted, in a
 #    message, in a script string), unless every simple command in it is a pure read: cat, head,
@@ -174,9 +176,11 @@ protected() {
     .claude/hooks | .claude/hooks/* | .claude/agents | .claude/agents/*) return 0 ;;
     .claude/settings.json | .claude/settings.local.json) return 0 ;;
     factory-route.mjs | */factory-route.mjs) return 0 ;;
-    # What the route CLI and review-merge.sh load, and the vendored /plan and /build /factory runs
+    # What the route CLI and the scripts in scripts/factory load, and the vendored /plan and /build
+    # /factory runs
     # (#771). The test walks the import graph and fails on a module this list misses.
     .github/scripts/diff.mjs | .github/scripts/factory-review.mjs) return 0 ;;
+    .github/scripts/stack-base-guard.mjs) return 0 ;; # (#1113)
     .claude/commands/plan.md | .claude/commands/build.md) return 0 ;;
     # The rules a run reads (#829): factory-prompt.md, what /factory and it name as rules, and the
     # folders that hold them and the run's skills (run_skills_re).
@@ -449,7 +453,7 @@ mask_github_factory() {
 
 # The protected paths as text: any command whose text names one must be a pure read (#742 review).
 named_re='\.claude/(hooks|settings|agents|commands/factory|commands/plan\.md|commands/build\.md)'
-named_re+='|scripts/factory|\.github/scripts/diff\.mjs'
+named_re+='|scripts/factory|\.github/scripts/diff\.mjs|stack-base-guard\.mjs'
 # The rules a run reads (#829).
 named_re+='|\.github/(factory-prompt\.md|pull_request_template\.md|CODEOWNERS)|docs/adr/0012-'
 named_re+="|\\.(claude|agents)/skills/($run_skills)([^a-z0-9-]|\$)|\\.agents/references"

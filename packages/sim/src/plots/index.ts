@@ -1,12 +1,12 @@
 // Plots: buying, planting, ripening and harvesting crops (MUST-01, MUST-06.1).
 import { assertTime } from "../advance/index.js";
 import type { AutomatedStep, StepSource } from "../advance/index.js";
-import type { Content } from "../content/index.js";
-import { firstListedLevels, gainXp, lockedReason, purchase } from "../progress/index.js";
+import type { Content, Crop } from "../content/index.js";
+import { firstListedLevels, gainXp, levelOf, lockedReason, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { mulberry32 } from "../random/index.js";
 import { refuse } from "../state/index.js";
-import type { ApplyResult, FarmState } from "../state/index.js";
+import type { Attempt, FarmState } from "../state/index.js";
 import { put } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
@@ -51,7 +51,9 @@ export function preparePlotRules(
 			id,
 			level: levels.get(id) ?? null,
 			seedPrice: crop.seedPrice,
-			growMs: crop.growSeconds * 1000,
+			firstLevelGrowMs: growMsOf(crop, 1),
+			growMs: growMsOf(crop, 2),
+			firstLevelRipensTogether: crop.firstLevelRipensTogether === true,
 			baseYield: crop.baseYield,
 			// A draw is a uniform uint32, so it falls under this with odds bonusPerMille / 1000.
 			bonusBelow: Math.floor((crop.bonusPerMille * uint32End) / 1000),
@@ -69,18 +71,35 @@ export function preparePlotRules(
 }
 
 /**
+ * How long `crop` grows, in ms, when it is planted at `level` (MUST-01.2; #1439). The client reads it
+ * too, for the time it shows.
+ */
+export function growMsOf(
+	{ growSeconds, firstLevelGrowSeconds = growSeconds }: Crop,
+	level: number,
+): number {
+	return (level === 1 ? firstLevelGrowSeconds : growSeconds) * 1000;
+}
+
+/**
  * Buys the next plot for its price, once the farm's Level unlocks it, through the purchase rule
  * (MUST-06.1, spec decision 1). The plot is added empty, at the end.
  */
-export function buyPlot(farm: FarmState, index: number, rules: PlotRules): ApplyResult {
+export function buyPlot(farm: FarmState, index: number, rules: PlotRules): Attempt {
 	const count = farm.plots.length;
 	const extra = rules.extraPlots[count - rules.startPlots];
 	if (extra === undefined) {
 		const most = rules.startPlots + rules.extraPlots.length;
-		return refuse(`The farm can't have more than ${String(most)} plots.`);
+		return refuse(`The farm can't have more than ${String(most)} plots.`, { kind: "maxed" });
 	}
 
-	if (index !== count) return refuse(`The next plot to buy is plot ${formatPlotNumber(count)}.`);
+	if (index !== count) {
+		return refuse(`The next plot to buy is plot ${formatPlotNumber(count)}.`, {
+			kind: "order",
+			what: "plot",
+			next: count + 1,
+		});
+	}
 
 	const bought = purchase(
 		farm,
@@ -94,36 +113,40 @@ export function buyPlot(farm: FarmState, index: number, rules: PlotRules): Apply
 
 /**
  * Plants an unlocked crop on an empty plot at the farm's time, for its seed price (MUST-01.1,
- * 01.2).
+ * 01.2). At Level 1 the plots of a crop that ripens together take the new plot's time (#1514).
  */
-export function plant(
-	farm: FarmState,
-	index: number,
-	cropId: string,
-	rules: PlotRules,
-): ApplyResult {
+export function plant(farm: FarmState, index: number, cropId: string, rules: PlotRules): Attempt {
 	const plot = findPlot(farm, index);
-	if (plot === null) return refuse(`There is no plot ${formatPlotNumber(index)}.`);
+	if (plot === null) {
+		return refuse(`There is no plot ${formatPlotNumber(index)}.`, { kind: "unknown" });
+	}
 
 	const crop = rules.crops.get(cropId);
-	if (crop === undefined) return refuse(`There is no crop ${cropId}.`);
+	if (crop === undefined) return refuse(`There is no crop ${cropId}.`, { kind: "unknown" });
 	const locked = lockedReason(`The crop ${crop.id}`, crop.level, farm.xp, rules.progress);
-	if (locked !== null) return refuse(locked);
+	if (locked !== null) return refuse(locked, { kind: "locked", level: crop.level });
 
-	if (plot.status !== "empty") return refuse(`Plot ${formatPlotNumber(index)} isn't empty.`);
+	if (plot.status !== "empty") {
+		return refuse(`Plot ${formatPlotNumber(index)} isn't empty.`, { kind: "notEmpty" });
+	}
 	if (farm.coins < crop.seedPrice) {
 		return refuse(
 			`Planting ${crop.id} costs ${String(crop.seedPrice)} coins, and the farm has ${String(farm.coins)}.`,
+			{ kind: "coins", short: crop.seedPrice - farm.coins },
 		);
 	}
 
-	const readyAt = farm.time + crop.growMs;
+	const isFirstLevel = levelOf(farm.xp, rules.progress) === 1;
+	const readyAt = farm.time + (isFirstLevel ? crop.firstLevelGrowMs : crop.growMs);
 	assertTime(readyAt);
 	const growing = { status: "growing", crop: crop.id, readyAt } as const;
-	return {
-		ok: true,
-		state: { ...replacePlot(farm, index, growing), coins: farm.coins - crop.seedPrice },
-	};
+	const joins = (other: Plot): boolean =>
+		isFirstLevel &&
+		crop.firstLevelRipensTogether &&
+		other.status === "growing" &&
+		other.crop === crop.id;
+	const plots = farm.plots.map((other, i) => (i === index || joins(other) ? growing : other));
+	return { ok: true, state: { ...farm, plots, coins: farm.coins - crop.seedPrice } };
 }
 
 /**
@@ -131,15 +154,17 @@ export function plant(
  * silo, and the harvest gives XP, with the level-up coins of any Level it reaches (MUST-01.3, 01.4,
  * 05.4). Refused if the silo can't hold it all.
  */
-export function harvest(farm: FarmState, index: number, rules: PlotRules): ApplyResult {
+export function harvest(farm: FarmState, index: number, rules: PlotRules): Attempt {
 	const plot = findPlot(farm, index);
-	if (plot === null) return refuse(`There is no plot ${formatPlotNumber(index)}.`);
+	if (plot === null) {
+		return refuse(`There is no plot ${formatPlotNumber(index)}.`, { kind: "unknown" });
+	}
 	if (plot.status !== "ready") {
-		return refuse(`Plot ${formatPlotNumber(index)} isn't ready to harvest.`);
+		return refuse(`Plot ${formatPlotNumber(index)} isn't ready to harvest.`, { kind: "notReady" });
 	}
 
 	const crop = rules.crops.get(plot.crop);
-	if (crop === undefined) return refuse(`There is no crop ${plot.crop}.`);
+	if (crop === undefined) return refuse(`There is no crop ${plot.crop}.`, { kind: "unknown" });
 
 	const draw = mulberry32(farm.streams.yields);
 	const amount = crop.baseYield + (draw.value < crop.bonusBelow ? crop.bonusYield : 0);
@@ -195,7 +220,11 @@ interface CropRules {
 	/** The Level that unlocks the crop, or null if no Level lists it: then it is never planted. */
 	readonly level: number | null;
 	readonly seedPrice: number;
+	/** Its grow time when planted at Level 1, then at any later one (#1439). */
+	readonly firstLevelGrowMs: number;
 	readonly growMs: number;
+	/** Whether planting it at Level 1 moves its growing plots to the new one's time (#1514). */
+	readonly firstLevelRipensTogether: boolean;
 	readonly baseYield: number;
 	readonly bonusBelow: number;
 	readonly bonusYield: number;

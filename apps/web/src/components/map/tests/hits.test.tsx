@@ -9,11 +9,12 @@ import { FarmMap } from "../index";
 import { lotPosition, lots, tileSize, type LotPlace } from "../lots";
 
 // #699: a lot's sprite is a square over a shorter tile, so it reaches over the lots behind it.
-// jsdom has no layout, so these tests hit-test the map the way a browser would from what it
+// jsdom draws no picture, so no picture's shape is read and each lot keeps its tile alone, as when a
+// picture can't be read (#1207; its shapes are in pictures.test.tsx). jsdom has no layout, so these tests hit-test the map the way a browser would from what it
 // renders: every element that takes pointer events, with its box from its inline styles, the
 // topmost (by the lot's z-index) containing the point winning.
 
-const farm = sim.newFarm("farm-hits");
+const farm = { ...sim.newFarm("farm-hits"), xp: 60 };
 
 interface Box {
 	readonly x: number;
@@ -30,8 +31,9 @@ interface Hittable {
 	readonly isDiamond: boolean;
 }
 
+/** At Level 4, every lot for sale can be bought, so each has its tag and opens its offer (#1288). */
 function renderMap(onOpen = vi.fn()) {
-	renderWithStore(<FarmMap level={1} onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
+	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	const map = screen.getByRole("group", { name: "Farm map" });
 	return { map, onOpen };
 }
@@ -45,13 +47,17 @@ function readPointerEvents(element: HTMLElement): string {
 	return "auto";
 }
 
-/** Every element on the lots that takes pointer events, with its box in the content's px. */
+/**
+ * Every element on the lots' tiles that takes pointer events, with its box in the content's px. A
+ * lot for sale's price tag, sized by its text, is left out: jsdom can't place it.
+ */
 function findHittables(map: HTMLElement): Hittable[] {
 	const content = map.firstElementChild as HTMLElement;
 	const wrappers = [...content.children] as HTMLElement[];
 	return wrappers.flatMap((wrapper) =>
 		[wrapper, ...wrapper.querySelectorAll<HTMLElement>("*")]
 			.filter((element) => readPointerEvents(element) !== "none")
+			.filter((element) => element.closest("[data-price-tag]") === null)
 			.map((element) => ({
 				element,
 				depth: Number(wrapper.style.zIndex),
@@ -96,8 +102,12 @@ function hitTest(map: HTMLElement, point: { x: number; y: number }): HTMLElement
 }
 
 describe("FarmMap hit areas", () => {
-	it("takes pointer events only on each lot's footprint diamond, never on its sprite", () => {
+	it("with no picture read, takes pointer events on each lot's footprint diamond, never on its sprite", () => {
 		const { map } = renderMap();
+		const tags = [...map.querySelectorAll<HTMLElement>("[data-price-tag]")];
+		expect(tags.length).toBeGreaterThan(0);
+		// Over every lot, in their layer, so no lot in front covers them (#1288).
+		for (const tag of tags) expect(tag.closest("[data-lot-labels]")).not.toBeNull();
 
 		const hittables = findHittables(map);
 		expect(hittables).toHaveLength(lots.length);
@@ -114,7 +124,7 @@ describe("FarmMap hit areas", () => {
 		const { map } = renderMap();
 		const bakery = lots.find((lot) => lot.label === "Bakery");
 		if (bakery?.footprint !== 2) throw new Error("The bakery's footprint is 2 (#950).");
-		const button = screen.getByRole("button", { name: /^Bakery/ });
+		const button = screen.getByRole("button", { name: /^Buy Bakery, / });
 		const zIndex = (name: RegExp) =>
 			Number(screen.getByRole("button", { name }).parentElement?.style.zIndex);
 
@@ -122,9 +132,9 @@ describe("FarmMap hit areas", () => {
 		for (const tile of [bakery, { col: col + 1, row }, { col, row: row + 1 }]) {
 			expect(hitTest(map, findTileCentre(tile)).closest("button")).toBe(button);
 		}
-		expect(zIndex(/^Bakery/)).toBe(col + 1 + (row + 1));
-		// The feed mill stands in front of the chicken pen's front tile, so it stacks over it.
-		expect(zIndex(/^Chicken pen/)).toBeLessThan(zIndex(/^Feed mill/));
+		expect(zIndex(/^Buy Bakery, /)).toBe(col + 1 + (row + 1));
+		// Plot 4 stands in front of the barn's front tile, so it stacks over it (#1040).
+		expect(zIndex(/^Barn/)).toBeLessThan(zIndex(/^Plot 4/));
 		await userEvent.click(hitTest(map, findTileCentre({ col: col + 1, row: row + 1 })));
 		expect(screen.getByRole("dialog", { name: "Bakery" })).toBeTruthy();
 	});

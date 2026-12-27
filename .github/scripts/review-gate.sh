@@ -7,10 +7,11 @@
 # Env: ACTION (github.event.action: the log, and the #641 exception's `labeled`), BOT (the App's
 # slug), ADMIN (the admin's login), DEFAULT_BRANCH, EVENT_BASE (github.event.pull_request.base.ref,
 # the base claude-code-action restores config from), PR_JSON and REVIEWS (the PR and its reviews as
-# gather writes them: head_sha, base, stack and labels; author, state, body, commit_id), BASE_FILES
+# gather writes them: number, head_sha, base and labels; author, state, body, commit_id), BASE_FILES
 # (read only when the base isn't DEFAULT_BRANCH: the paths the base branch's live tip, from
-# git/ref, changes since DEFAULT_BRANCH, REST compare; #473), GITHUB_OUTPUT. An unreadable file
-# fails the step rather than guess.
+# git/ref, changes since DEFAULT_BRANCH, REST compare; #473), GITHUB_REPOSITORY, GITHUB_OUTPUT, and
+# gh's token for GET stacks. An unreadable file, or stacks it can't read, fail the step rather than
+# guess.
 set -euo pipefail
 : "${EVENT_BASE:?}" # unset is a broken workflow, not a retarget: fail rather than skip every PR
 
@@ -42,14 +43,16 @@ labelled=$(jq '.labels | index("review:admin") != null' "$PR_JSON")
 
 # Stacked parts (#404; admin, 21 Nov 2026). The trigger takes every base, so a part of a native
 # stack is reviewed on its own base. A PR on another base outside a stack is hand-chained, which
-# `guard / stack-base` refuses, so it gets no review either. `stack` comes from GET pulls/<n>, not
-# the event: the event's is null on `opened` (ADR-0002, "Stacks"). Parts open as drafts and are
-# marked ready once linked (#358), so a ready part already has its stack.
+# `guard / stack-base` refuses, so it gets no review either. The stack comes from the stacks API
+# (the guard's --stack-of), never `stack` on the event or on GET pulls/<n>, which GitHub stopped
+# serving (#1167). Parts open as drafts and are marked ready once linked (#358), so a ready part
+# already has its stack.
 if [[ $base != "$DEFAULT_BRANCH" ]]; then
   # A name only git's plainest characters make up: post-review.sh reads origin/<base> by name.
   [[ $base =~ ^[A-Za-z0-9._/-]+$ ]] || skip "odd base name: ${base//[^A-Za-z0-9._\/-]/%}"
-  stacked=$(jq -e 'has("stack") and .stack != null' "$PR_JSON") || [[ $stacked == false ]]
-  [[ $stacked == true ]] || skip "hand-chained: based on $base, not $DEFAULT_BRANCH, and in no native stack"
+  pr=$(jq -er '.number | select(type == "number")' "$PR_JSON")
+  stack=$(node "$(dirname "${BASH_SOURCE[0]}")/stack-base-guard.mjs" --stack-of "$GITHUB_REPOSITORY" "$pr")
+  [[ -n $(jq -r '.number // empty' <<<"$stack") ]] || skip "hand-chained: based on $base, not $DEFAULT_BRANCH, and in no native stack"
   # claude-code-action restores these paths from origin/<base.ref> before Claude starts
   # (SENSITIVE_PATHS in src/github/operations/restore-config.ts at the pinned SHA). Above part 1
   # that ref is the part below's branch, not yet merged, so a review there would run with config

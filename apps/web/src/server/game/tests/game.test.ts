@@ -88,7 +88,7 @@ describe("submitAction", () => {
 
 		const stored = await store.load(playerId);
 		expect(stored).toMatchObject({ seq: 1, at: 1_000 });
-		expect(stored.state.plots[0]).toEqual({ status: "growing", crop: "wheat", readyAt: 121_000 });
+		expect(stored.state.plots[0]).toEqual({ status: "growing", crop: "wheat", readyAt: 13_000 });
 		expect(result).toStrictEqual({
 			kind: "answered",
 			answer: { seq: 1, hash: stateHash(stored.state), rebased: false, retries: 0 },

@@ -3,7 +3,7 @@
 # scripts/open-pr.sh beside a copy of the factory scripts (so finish.sh runs the stub, never the
 # real one), and the REST fake gh (scripts/lib/gh-rest-fake.sh) on PATH, which refuses every
 # subcommand but `gh api`, so a `gh pr create` would fail the suite. factory-done.sh runs for real
-# against the fake, which counts the dispatches.
+# against the fake, which counts the dispatches. A stack's endings are finish-stack.test.sh's.
 # Run: bash scripts/factory/finish.test.sh
 set -uo pipefail
 
@@ -16,6 +16,8 @@ mkdir -p "$work/bin" "$work/tree/scripts/factory"
 cp "$here/../lib/gh-rest-fake.sh" "$work/bin/gh"
 cp "$here/finish.sh" "$here/factory-done.sh" "$here/split-size.sh" "$here/plan-comment.sh" "$work/tree/scripts/factory/"
 chmod +x "$work/bin/gh" "$work/tree/scripts/factory/"*
+mkdir -p "$work/tree/.github/scripts"
+cp "$here/../../.github/scripts/"{stack-base-guard,diff}.mjs "$work/tree/.github/scripts/"
 script=$work/tree/scripts/factory/finish.sh
 st=$work/gh
 R=repos/sssoto17/sunny-pastures
@@ -270,6 +272,7 @@ reset_pr() { # -> $BR pushed as PR #801's head, the fake answering for the PR an
   git -C "$repo" push -q origin "$BR" 2>/dev/null
   old=$(git -C "$repo" rev-parse HEAD)
   mkdir -p "$st/get/$R/pulls"
+  echo '[]' >"$st/get/$R/stacks" # in no stack
   printf '{"state":"open","head":{"ref":"%s"},"user":{"login":"sunny-factory[bot]"}}\n' "$BR" >"$st/get/$R/pulls/$PR"
   cat >"$st/hook" <<H
 case "\$method \$path" in

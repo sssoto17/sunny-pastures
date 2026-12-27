@@ -2,7 +2,7 @@
 // derived from XP through the Level table, never stored (D12).
 import type { Content, LevelRow } from "../content/index.js";
 import { refuse } from "../state/index.js";
-import type { ApplyResult, FarmState } from "../state/index.js";
+import type { Attempt, FarmState } from "../state/index.js";
 
 /**
  * The progress rules for one content, prepared once in createSim: the Level table only. What each
@@ -42,13 +42,14 @@ export interface Offer {
  * offer is locked or the farm has too few coins (MUST-05.1); otherwise the farm pays the price.
  * The caller then adds what was bought, so it exists on the farm only once bought.
  */
-export function purchase(farm: FarmState, offer: Offer, rules: ProgressRules): ApplyResult {
+export function purchase(farm: FarmState, offer: Offer, rules: ProgressRules): Attempt {
 	const locked = lockedReason(offer.what, offer.level, farm.xp, rules);
-	if (locked !== null) return refuse(locked);
+	if (locked !== null) return refuse(locked, { kind: "locked", level: offer.level });
 
 	if (farm.coins < offer.price) {
 		return refuse(
 			`${offer.what} costs ${String(offer.price)} coins, and the farm has ${String(farm.coins)}.`,
+			{ kind: "coins", short: offer.price - farm.coins },
 		);
 	}
 

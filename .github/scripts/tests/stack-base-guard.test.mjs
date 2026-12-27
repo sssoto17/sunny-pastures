@@ -5,45 +5,58 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { checkStackBase, isTopPart } from "../stack-base-guard.mjs";
+import { checkStackBase, isTopPart, stackOf } from "../stack-base-guard.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../stack-base-guard.mjs", import.meta.url));
-const STACK = { number: 305, position: 2, size: 2, base: { ref: "main" } };
+// Where #296 sits in stack #305: part `position` of `size`.
+const STACK = { position: 2, size: 2 };
 
 const REPO = "sssoto17/sunny-pastures";
+// The event carries no `stack`: GitHub stopped serving it (#1167). `stack` puts one there anyway,
+// to show the guard never reads it.
 const event = (base, stack = null, head = "296-stack-guard", headRepo = REPO) => ({
 	repository: { full_name: REPO, default_branch: "main" },
 	pull_request: {
 		number: 296,
 		head: { sha: "own", ref: head, repo: headRepo && { full_name: headRepo } },
 		base: { ref: base },
-		stack,
+		...(stack && { stack: { number: 305, ...stack, base: { ref: "main" } } }),
 	},
 });
 
-// A getPull that answers from a list, one entry per call, and counts its calls.
-const answers = (...stacks) => {
+// Stack #305 as GET stacks lists it: #296 at `position`, its top part #400+ (head `top`) in `top`'s
+// state, every part below open.
+const listed = ({ position, size }, top = "open") => ({
+	number: 305,
+	base: { ref: "main" },
+	open: true,
+	pull_requests: Array.from({ length: size }, (_, i) => {
+		if (i + 1 === position) return { number: 296, state: "open", head: { sha: "own" } };
+		const last = i === size - 1;
+		return { number: 400 + i, state: last ? top : "open", head: { sha: last ? "top" : `p${i}` } };
+	}),
+});
+
+// A listStacks that answers one GET stacks page a round, from a list (null: no stack lists #296),
+// and counts the pages it was asked for.
+const answers = (...rounds) => {
 	const calls = [];
-	const getPull = async (n) => {
-		calls.push(n);
-		return { number: n, stack: stacks[Math.min(calls.length - 1, stacks.length - 1)] };
+	const listStacks = async (page) => {
+		calls.push(page);
+		const r = rounds[Math.min(calls.length - 1, rounds.length - 1)];
+		return r ? [listed(r)] : [];
 	};
-	return { calls, getPull };
+	return { calls, listStacks };
 };
 const noSleep = () => Promise.resolve();
 
-// The stack as GET stacks/<n> lists it (#296 below #297), and the compare endpoint's status for
+// A lower part's stack (#296 below the top part) and the compare endpoint's status for
 // own...<top part's head>: "ahead" or "identical" means the top part contains this part's head.
-const stackOf = (status = "ahead", topState = "open") => {
+const covering = (status = "ahead", topState = "open") => {
 	const compared = [];
 	return {
 		compared,
-		getStack: async () => ({
-			pull_requests: [
-				{ number: 296, state: "open", head: { sha: "own" } },
-				{ number: 297, state: topState, head: { sha: "top" } },
-			],
-		}),
+		listStacks: async () => [listed({ position: 1, size: 2 }, topState)],
 		compare: async (base, head) => {
 			compared.push([base, head]);
 			return status;
@@ -51,42 +64,90 @@ const stackOf = (status = "ahead", topState = "open") => {
 	};
 };
 
+describe("stackOf", () => {
+	const page = (from, count) =>
+		Array.from({ length: count }, (_, i) => ({
+			number: from + i,
+			open: true,
+			pull_requests: [{ number: 10_000 + from + i }, { number: 20_000 + from + i }],
+		}));
+
+	it("finds a PR's stack, its place and its parts, from GET stacks", async () => {
+		const s = await stackOf(296, { listStacks: async () => [listed({ position: 2, size: 3 })] });
+		expect(s).toMatchObject({ number: 305, base: { ref: "main" }, position: 2, size: 3 });
+		expect(s.parts.map((p) => p.number)).toEqual([400, 296, 402]);
+	});
+
+	it("reads the next page while a page is full, and stops at a short one", async () => {
+		const pages = [];
+		const listStacks = async (n) => {
+			pages.push(n);
+			return n === 1 ? page(1, 100) : [...page(101, 3), listed({ position: 1, size: 2 })];
+		};
+		expect((await stackOf(296, { listStacks }))?.number).toBe(305);
+		expect(pages).toEqual([1, 2]);
+		pages.length = 0;
+		expect(await stackOf(297, { listStacks })).toBeNull();
+		expect(pages).toEqual([1, 2]);
+	});
+
+	it("prefers an open stack to a closed one that still lists the PR", async () => {
+		const closed = { ...listed({ position: 1, size: 2 }), number: 300, open: false };
+		const listStacks = async () => [closed, listed({ position: 1, size: 2 })];
+		expect((await stackOf(296, { listStacks })).number).toBe(305);
+		expect((await stackOf(296, { listStacks: async () => [closed] })).number).toBe(300);
+	});
+});
+
 describe("checkStackBase", () => {
 	it("passes a PR on the default branch without asking GitHub", async () => {
-		const { calls, getPull } = answers(null);
-		const r = await checkStackBase(event("main"), { getPull, sleep: noSleep });
+		const { calls, listStacks } = answers(null);
+		const r = await checkStackBase(event("main"), { listStacks, sleep: noSleep });
 		expect(r.ok).toBe(true);
 		expect(calls).toEqual([]);
 	});
 
-	it("passes a part of a native stack, from the event", async () => {
-		const { calls, getPull } = answers(null);
-		const r = await checkStackBase(event("270-closing-links", STACK), { getPull, sleep: noSleep });
+	it("passes a part of a native stack, from the stacks API", async () => {
+		const { calls, listStacks } = answers(STACK);
+		const r = await checkStackBase(event("270-closing-links"), { listStacks, sleep: noSleep });
 		expect(r.ok).toBe(true);
 		expect(r.message).toContain("part 2 of 2 of stack #305");
-		expect(calls).toEqual([]);
+		expect(calls).toEqual([1]);
+	});
+
+	// #1167: GET pulls/<n> stopped serving `stack`. A field that comes back is never read: the
+	// stacks API alone says whether the PR is a part.
+	it("ignores a stack field on the event", async () => {
+		const { calls, listStacks } = answers(null);
+		const r = await checkStackBase(event("270-closing-links", STACK), {
+			listStacks,
+			sleep: noSleep,
+			tries: 1,
+		});
+		expect(r.ok).toBe(false);
+		expect(calls).toEqual([1]);
 	});
 
 	it("fails a hand-chained PR: a base that isn't main, and no stack", async () => {
-		const { calls, getPull } = answers(null);
+		const { calls, listStacks } = answers(null);
 		const r = await checkStackBase(event("270-closing-links"), {
-			getPull,
+			listStacks,
 			sleep: noSleep,
 			tries: 3,
 		});
 		expect(r.ok).toBe(false);
 		expect(r.message).toContain("270-closing-links");
 		expect(r.message).toContain("scripts/stack.sh");
-		expect(calls).toEqual([296, 296, 296]);
+		expect(calls).toEqual([1, 1, 1]);
 	});
 
 	// scripts/stack.sh opens the PRs first and links the stack after, so the `opened` run can start
 	// before the stack exists: it asks again before failing.
 	it("passes once the stack appears while it waits", async () => {
-		const { calls, getPull } = answers(null, null, STACK);
+		const { calls, listStacks } = answers(null, null, STACK);
 		const waits = [];
 		const r = await checkStackBase(event("270-closing-links"), {
-			getPull,
+			listStacks,
 			sleep: async (ms) => waits.push(ms),
 			tries: 5,
 		});
@@ -100,13 +161,16 @@ describe("checkStackBase", () => {
 		const flaky = async () => {
 			n += 1;
 			if (n === 1) throw new Error("HTTP 502");
-			return { stack: STACK };
+			return [listed(STACK)];
 		};
-		const r = await checkStackBase(event("270-closing-links"), { getPull: flaky, sleep: noSleep });
+		const r = await checkStackBase(event("270-closing-links"), {
+			listStacks: flaky,
+			sleep: noSleep,
+		});
 		expect(r.ok).toBe(true);
 		const down = () => Promise.reject(new Error("HTTP 502"));
 		await expect(
-			checkStackBase(event("270-closing-links"), { getPull: down, sleep: noSleep, tries: 2 }),
+			checkStackBase(event("270-closing-links"), { listStacks: down, sleep: noSleep, tries: 2 }),
 		).rejects.toThrow("HTTP 502");
 	});
 
@@ -114,16 +178,16 @@ describe("checkStackBase", () => {
 	// `release`, and a fix during a playtest is a cherry-pick PR from a lane branch into `release`.
 	// Neither is in a stack, so the guard passes them by name, without asking GitHub.
 	it("passes the release PR, main into release, without asking GitHub", async () => {
-		const { calls, getPull } = answers(null);
-		const r = await checkStackBase(event("release", null, "main"), { getPull, sleep: noSleep });
+		const { calls, listStacks } = answers(null);
+		const r = await checkStackBase(event("release", null, "main"), { listStacks, sleep: noSleep });
 		expect(r).toEqual({ ok: true, message: "main into release: the release PR" });
 		expect(calls).toEqual([]);
 	});
 
 	it("passes a cherry-pick PR from a lane branch into release", async () => {
-		const { calls, getPull } = answers(null);
+		const { calls, listStacks } = answers(null);
 		for (const head of ["984-fix-crash", "7-x", "1203-hotfix-v0-5-1"]) {
-			const r = await checkStackBase(event("release", null, head), { getPull, sleep: noSleep });
+			const r = await checkStackBase(event("release", null, head), { listStacks, sleep: noSleep });
 			expect(r.ok).toBe(true);
 			expect(r.message).toBe(`${head} into release: a cherry-pick PR from a lane branch`);
 		}
@@ -140,15 +204,15 @@ describe("checkStackBase", () => {
 			"release",
 			"main-2",
 		]) {
-			const { calls, getPull } = answers(null);
+			const { calls, listStacks } = answers(null);
 			const r = await checkStackBase(event("release", null, head), {
-				getPull,
+				listStacks,
 				sleep: noSleep,
 				tries: 2,
 			});
 			expect(r.ok, head).toBe(false);
 			expect(r.message).toContain("based on release, not main");
-			expect(calls).toEqual([296, 296]);
+			expect(calls).toEqual([1, 1]);
 		}
 	});
 
@@ -159,9 +223,9 @@ describe("checkStackBase", () => {
 			["984-fix-crash", "someone/sunny-pastures"],
 			["main", null],
 		]) {
-			const { getPull } = answers(null);
+			const { listStacks } = answers(null);
 			const r = await checkStackBase(event("release", null, head, repo), {
-				getPull,
+				listStacks,
 				sleep: noSleep,
 				tries: 1,
 			});
@@ -170,18 +234,18 @@ describe("checkStackBase", () => {
 	});
 
 	it("still passes a native stack part into release, whatever its head", async () => {
-		const { getPull } = answers(null);
-		const r = await checkStackBase(event("release", STACK, "claude/x"), {
-			getPull,
+		const { listStacks } = answers(STACK);
+		const r = await checkStackBase(event("release", null, "claude/x"), {
+			listStacks,
 			sleep: noSleep,
 		});
 		expect(r.ok).toBe(true);
 	});
 
 	it("still fails a lane head on another lane's base", async () => {
-		const { getPull } = answers(null);
+		const { listStacks } = answers(null);
 		const r = await checkStackBase(event("270-closing-links", null, "984-fix-crash"), {
-			getPull,
+			listStacks,
 			sleep: noSleep,
 			tries: 1,
 		});
@@ -191,7 +255,7 @@ describe("checkStackBase", () => {
 	it("reads the default branch from the event, not a fixed name", async () => {
 		const e = event("trunk");
 		e.repository.default_branch = "trunk";
-		const r = await checkStackBase(e, { getPull: answers(null).getPull, sleep: noSleep });
+		const r = await checkStackBase(e, { listStacks: answers(null).listStacks, sleep: noSleep });
 		expect(r.ok).toBe(true);
 	});
 });
@@ -202,41 +266,37 @@ describe("isTopPart", () => {
 	const lower = { ...STACK, position: 1, size: 2 };
 
 	it("is true on a push to main, without asking GitHub", async () => {
-		const { calls, getPull } = answers(lower);
-		expect(await isTopPart({ ref: "refs/heads/main" }, { getPull, sleep: noSleep })).toBe(true);
+		const { calls, listStacks } = answers(lower);
+		expect(await isTopPart({ ref: "refs/heads/main" }, { listStacks, sleep: noSleep })).toBe(true);
 		expect(calls).toEqual([]);
 	});
 
-	it("reads the position from the event's stack", async () => {
-		const { calls, getPull } = answers(null);
-		expect(await isTopPart(event("main", lower), { getPull, sleep: noSleep, ...stackOf() })).toBe(
-			false,
-		);
-		expect(await isTopPart(event("270-closing-links", top), { getPull, sleep: noSleep })).toBe(
-			true,
-		);
-		expect(calls).toEqual([]);
+	it("reads the position from the stacks API", async () => {
+		expect(await isTopPart(event("main"), { sleep: noSleep, ...covering() })).toBe(false);
+		const { calls, listStacks } = answers(top);
+		expect(await isTopPart(event("270-closing-links"), { listStacks, sleep: noSleep })).toBe(true);
+		expect(calls).toEqual([1]);
 	});
 
-	// On `opened` the event has no stack yet: scripts/stack.sh links it after opening the PRs.
+	// On `opened` the stack may not exist yet: scripts/stack.sh links it after opening the PRs.
 	it("waits for the stack of a part on another part", async () => {
-		const { calls, getPull } = answers(null, top);
-		expect(await isTopPart(event("270-closing-links"), { getPull, sleep: noSleep })).toBe(true);
+		const { calls, listStacks } = answers(null, top);
+		expect(await isTopPart(event("270-closing-links"), { listStacks, sleep: noSleep })).toBe(true);
 		expect(calls).toHaveLength(2);
 		const second = answers(null, lower);
 		const r = await isTopPart(event("270-closing-links"), {
-			getPull: second.getPull,
+			listStacks: second.listStacks,
 			sleep: noSleep,
-			...stackOf(),
+			...covering(),
 		});
 		expect(r).toBe(false);
 	});
 
 	it("asks once, without waiting, for a PR on main", async () => {
-		const { calls, getPull } = answers(null, lower);
-		expect(await isTopPart(event("main"), { getPull, sleep: noSleep })).toBe(true);
-		expect(calls).toEqual([296]);
-		const deps = { ...answers(lower), sleep: noSleep, ...stackOf() };
+		const { calls, listStacks } = answers(null, lower);
+		expect(await isTopPart(event("main"), { listStacks, sleep: noSleep })).toBe(true);
+		expect(calls).toEqual([1]);
+		const deps = { ...answers(lower), sleep: noSleep, ...covering() };
 		expect(await isTopPart(event("main"), deps)).toBe(false);
 	});
 
@@ -244,12 +304,12 @@ describe("isTopPart", () => {
 	// to a lower part without `scripts/stack.sh update`, or a top part that left the stack, would
 	// otherwise let a stack merge land code no test ran on.
 	it("skips a lower part only when the top part's head contains its own", async () => {
-		const ok = stackOf("identical");
-		expect(await isTopPart(event("main", lower), { sleep: noSleep, ...ok })).toBe(false);
+		const ok = covering("identical");
+		expect(await isTopPart(event("main"), { sleep: noSleep, ...ok })).toBe(false);
 		expect(ok.compared).toEqual([["own", "top"]]);
 		for (const status of ["behind", "diverged"]) {
-			const stale = stackOf(status);
-			expect(await isTopPart(event("main", lower), { sleep: noSleep, ...stale })).toBe(true);
+			const stale = covering(status);
+			expect(await isTopPart(event("main"), { sleep: noSleep, ...stale })).toBe(true);
 		}
 	});
 
@@ -257,15 +317,17 @@ describe("isTopPart", () => {
 	// and test always run on it, and it doesn't wait a minute for a stack that never comes.
 	it("is true for a PR into release, without asking GitHub", async () => {
 		for (const head of ["main", "984-fix-crash", "claude/x"]) {
-			const { calls, getPull } = answers(null, { ...STACK, position: 1 });
-			expect(await isTopPart(event("release", null, head), { getPull, sleep: noSleep })).toBe(true);
+			const { calls, listStacks } = answers(null, { ...STACK, position: 1 });
+			expect(await isTopPart(event("release", null, head), { listStacks, sleep: noSleep })).toBe(
+				true,
+			);
 			expect(calls).toEqual([]);
 		}
 	});
 
 	it("runs a lower part when no open part is left above it", async () => {
-		const left = stackOf("ahead", "closed");
-		expect(await isTopPart(event("main", lower), { sleep: noSleep, ...left })).toBe(true);
+		const left = covering("ahead", "closed");
+		expect(await isTopPart(event("main"), { sleep: noSleep, ...left })).toBe(true);
 		expect(left.compared).toEqual([]);
 	});
 });
@@ -290,23 +352,43 @@ describe("stack-base-guard.mjs", () => {
 		expect(r.stdout).toContain("stack-base: pass");
 	});
 
-	it("exits 0 for a stacked part and logs the stack it saw", () => {
-		const r = run(event("270-closing-links", STACK));
+	// --stack-of: the shell scripts' stack reader (#1167), through a fake gh that answers GET stacks.
+	const stackOfCli = (...args) => {
+		dir = mkdtempSync(join(tmpdir(), "stack-base-"));
+		const gh = join(dir, "gh");
+		const pages = { 1: [listed(STACK)] };
+		writeFileSync(join(dir, "pages.json"), JSON.stringify(pages));
+		writeFileSync(
+			gh,
+			`#!/usr/bin/env node
+const [, , api, path] = process.argv;
+if (api !== "api" || !path.startsWith("repos/${REPO}/stacks?per_page=100&page=")) process.exit(9);
+const pages = JSON.parse(require("node:fs").readFileSync(${JSON.stringify(join(dir, "pages.json"))}, "utf8"));
+console.log(JSON.stringify(pages[path.split("page=").pop()] ?? []));
+`,
+			{ mode: 0o755 },
+		);
+		return spawnSync(process.execPath, [SCRIPT, "--stack-of", ...args], {
+			encoding: "utf8",
+			env: { PATH: `${dir}:${process.env.PATH}` },
+		});
+	};
+
+	it("--stack-of prints a PR's stack from GET stacks, or null", () => {
+		const r = stackOfCli(REPO, "296");
 		expect(r.status).toBe(0);
-		expect(r.stdout).toContain('"position":2');
+		expect(JSON.parse(r.stdout)).toMatchObject({ number: 305, position: 2, size: 2 });
+		const none = stackOfCli(REPO, "297");
+		expect(none.status).toBe(0);
+		expect(none.stdout).toBe("null\n");
 	});
 
-	it("--top writes top=true to $GITHUB_OUTPUT for a stack's top part, and exits 0", () => {
-		dir = mkdtempSync(join(tmpdir(), "stack-base-"));
-		const path = join(dir, "event.json");
-		const out = join(dir, "output");
-		writeFileSync(path, JSON.stringify(event("main", { ...STACK, position: 2, size: 2 })));
-		const r = spawnSync(process.execPath, [SCRIPT, "--top"], {
-			encoding: "utf8",
-			env: { PATH: process.env.PATH, GITHUB_EVENT_PATH: path, GITHUB_OUTPUT: out },
-		});
-		expect(r.status).toBe(0);
-		expect(readFileSync(out, "utf8")).toBe("top=true\n");
+	it("--stack-of exits 2 on a bad argument, without asking GitHub", () => {
+		for (const args of [[REPO], ["not a repo", "296"], [REPO, "29x"], [REPO, "0"]]) {
+			const r = stackOfCli(...args);
+			expect(r.status, args.join(" ")).toBe(2);
+			expect(r.stderr).toContain("usage: --stack-of");
+		}
 	});
 
 	// ci.yml runs typecheck, lint and test unless top is exactly "false": a lookup that can't run

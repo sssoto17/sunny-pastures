@@ -1,34 +1,17 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { buildStorage } from "@/client/mark/tests/storage";
+
 import { createSession } from "../index";
+import { authUrl, buildStoredSession, respondJson, storageKey } from "./authServer";
+import { fakeMarks } from "./marks";
 
 // #882 against the installed auth-js, not a fake: a stored session whose access token has expired
 // and whose refresh fails makes `getSession()` return `{ session: null, error }` while the session
 // stays in storage (`GoTrueClient.__loadSession`). Only `fetch` and the storage are fakes.
 
-const url = "http://supabase.test";
-const storageKey = "sb-test-auth-token";
 const start = 1_800_000_000_000;
-
-/** A session as auth-js stores it, for `player`, expiring at `expiresAt` (ms). */
-function buildStoredSession(player: string, expiresAt: number) {
-	return {
-		access_token: `${player}-access`,
-		refresh_token: `${player}-refresh`,
-		token_type: "bearer",
-		expires_in: 3600,
-		expires_at: Math.floor(expiresAt / 1000),
-		user: { id: player, aud: "authenticated", role: "authenticated", is_anonymous: true },
-	};
-}
-
-function respondJson(status: number, body: unknown): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json" },
-	});
-}
 
 /**
  * The real client over a fake Auth server, with the old player's session stored, expiring at
@@ -52,25 +35,23 @@ function setup(refresh: (() => Response) | null, expiresAt = start - 60_000) {
 		return Promise.resolve(respondJson(404, { msg: "Not found" }));
 	};
 
-	const client = createClient(url, "fake-publishable-key", {
+	const client = createClient(authUrl, "fake-publishable-key", {
 		auth: {
 			storageKey,
-			storage: {
-				getItem: (key) => storage.get(key) ?? null,
-				setItem: (key, value) => {
-					storage.set(key, value);
-				},
-				removeItem: (key) => {
-					storage.delete(key);
-				},
-			},
+			storage: buildStorage(storage),
 			persistSession: true,
 			autoRefreshToken: false,
 			detectSessionInUrl: false,
 		},
 		global: { fetch },
 	});
-	return { session: createSession(client.auth), signUps };
+	return {
+		session: createSession(client.auth, {
+			redirectTo: authUrl,
+			marks: fakeMarks(),
+		}),
+		signUps,
+	};
 }
 
 describe("the session over auth-js (#882)", () => {

@@ -63,7 +63,7 @@ describe("buying an add-on", () => {
 			"with too few coins",
 			workshop(4, 59),
 			buy(bakery, "collector"),
-			"The bakery's Collector costs 60 coins, and the farm has 59.",
+			"The bakery's Auto Collect costs 60 coins, and the farm has 59.",
 		],
 		[
 			"for a facility not bought",
@@ -102,7 +102,7 @@ describe("buying an add-on", () => {
 
 		expect(locked.apply(farm, buy(feedMill, "collector"), 0)).toEqual({
 			ok: false,
-			reason: "The feedMill's Collector isn't unlocked at any Level.",
+			reason: "The feedMill's Auto Collect isn't unlocked at any Level.",
 		});
 	});
 });

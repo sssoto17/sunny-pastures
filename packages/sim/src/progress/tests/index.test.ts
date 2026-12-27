@@ -79,15 +79,17 @@ describe("purchase", () => {
 			{ ...level2, xp: 9 },
 			offer,
 			"Plot 7 isn't unlocked: it unlocks at Level 2, and you're at Level 1.",
+			{ kind: "locked", level: 2 },
 		],
 		[
 			"with too few coins (MUST-05.1)",
 			{ ...level2, coins: 19 },
 			offer,
 			"Plot 7 costs 20 coins, and the farm has 19.",
+			{ kind: "coins", short: 1 },
 		],
-	])("is refused %s", (_name, farm, wanted, reason) => {
-		expect(purchase(farm, wanted, rules)).toEqual({ ok: false, reason });
+	])("is refused %s", (_name, farm, wanted, reason, refusal) => {
+		expect(purchase(farm, wanted, rules)).toEqual({ ok: false, reason, refusal });
 	});
 });
 

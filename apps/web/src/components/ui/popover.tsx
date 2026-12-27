@@ -13,18 +13,50 @@ import { raised } from "./shared";
 export interface PopoverProps {
 	/** The element that opens it: a `Button` or an `IconButton`. */
 	trigger: ReactElement;
-	/** Shown in the shared header (#1051), as its heading and accessible name. */
+	/**
+	 * Shown in the shared header (#1051), as its heading and accessible name; only the accessible
+	 * name when `isHeadingHidden`.
+	 */
 	title: string;
 	/** Content, or a function of `close`, for a button inside that closes the popover. */
 	children: ReactNode | ((close: () => void) => ReactNode);
+	/**
+	 * Where it opens; it flips to the other side where that one has no room, and always stays
+	 * inside the screen. `top` keeps a strip over the map piece it acts on (#1091). @default "bottom"
+	 */
+	placement?: "top" | "bottom";
+	/**
+	 * Drops the whole header, heading and × both, for a strip of choices over the piece it acts on,
+	 * whose trigger already says what it is (#1139). It still closes on a press outside it and on
+	 * Escape. @default false
+	 */
+	isHeadingHidden?: boolean;
+	/**
+	 * Whether it shows, for an owner that draws something else by it (#1345); the owner then answers
+	 * `onOpenChange`. Without it, the popover keeps its own state.
+	 */
+	open?: boolean;
+	/** Called as its trigger, its ×, Escape or a press outside opens or closes it. */
+	onOpenChange?: (isOpen: boolean) => void;
 }
 
-export function Popover({ trigger, title, children }: PopoverProps) {
+export function Popover({
+	trigger,
+	title,
+	children,
+	placement = "bottom",
+	isHeadingHidden = false,
+	open: isOpen,
+	onOpenChange,
+}: PopoverProps) {
 	const styles = popover();
 	return (
-		<DialogTrigger>
+		<DialogTrigger
+			{...(isOpen === undefined ? {} : { isOpen })}
+			{...(onOpenChange === undefined ? {} : { onOpenChange })}
+		>
 			{trigger}
-			<AriaPopover offset={12} className={styles.root()}>
+			<AriaPopover offset={12} placement={placement} className={styles.root()}>
 				<OverlayArrow className="group">
 					<svg
 						width={16}
@@ -41,7 +73,7 @@ export function Popover({ trigger, title, children }: PopoverProps) {
 				<AriaDialog aria-label={title} className={styles.dialog()}>
 					{({ close }) => (
 						<>
-							<ModalHeader title={title} />
+							{!isHeadingHidden && <ModalHeader title={title} />}
 							{typeof children === "function" ? children(close) : children}
 						</>
 					)}
@@ -51,9 +83,12 @@ export function Popover({ trigger, title, children }: PopoverProps) {
 	);
 }
 
-/** Overlays fade in; they only slide or scale when motion is allowed (DESIGN.md, Motion). */
+/**
+ * Overlays fade in; they only slide or scale when motion is allowed (DESIGN.md, Motion). A fading
+ * popover takes no pointer, so a gesture that closed it hits what lies under it (#1134).
+ */
 const enterExit =
-	"transition-[opacity,translate,scale] duration-(--duration-base) ease-out data-entering:opacity-0 data-exiting:opacity-0";
+	"transition-[opacity,translate,scale] duration-(--duration-base) ease-out data-entering:opacity-0 data-exiting:pointer-events-none data-exiting:opacity-0";
 
 const popover = tv({
 	slots: {

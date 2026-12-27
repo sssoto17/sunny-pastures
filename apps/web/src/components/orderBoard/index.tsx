@@ -1,157 +1,211 @@
 "use client";
 
-import { useCallback, useState } from "react";
-
-import type { OrderSlot } from "@sunny-pastures/sim";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { Sprite } from "@/client/sprites";
 import {
+	selectHintStep,
 	selectIsReconnecting,
+	selectLevel,
 	selectOrders,
 	selectStorage,
-	type FarmStorage,
 } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import {
-	Button,
-	Dialog,
+	CoinFountain,
+	HintTag,
 	SheetDialog,
 	TileButton,
 	useOpenState,
 	type OpenState,
+	type ScreenPoint,
 } from "@/components/ui";
+import { phraseHint, phraseOrderWait, phraseReadyOrders } from "@/components/words";
 
-import { OrderDetail } from "./detail";
-import { countDeliverable } from "./goods";
-import { OrderTile } from "./tile";
+import { BoardSlip } from "./slip";
+import { findDiscardWait, findSummary, listSlips, type BoardSummary } from "./view";
 
 /**
- * The order board (MUST-04; ADR-0010): an "Orders" HUD tile (#911), its badge counting the orders
- * the farm can deliver, that opens the board (#914). The board is a sheet dialog with a grid of
- * slot tiles, each showing only the goods its order asks for, and a side panel with the picked
- * order's counts, pay, Deliver and Discard. Discarding, from the panel or a tile's ×, asks first.
- * It reads the predicted farm through the store's selectors and sends `deliver` and `discard`
- * through `act`, so the board changes at once and rolls back if the server refuses (MUST-12).
- * Pattern: master and detail in one modal, as a game's order board is; rejected: a list with every
- * order's detail inline (#606), which the admin found too busy for a grid of more slots.
+ * The order board (MUST-04; #1217, decided in #1147): the HUD's Orders tile shows the crate, its
+ * badge counting the orders ready to deliver, and opens the board, a dialog over the map, which
+ * never moves. Each slot is a slip in its own place, with its goods' have and need, its pay, a bin
+ * and Deliver, so a ready order goes in one tap; the bin turns the slip into the discard question.
+ * It reads the predicted farm through the store's
+ * selectors and sends `deliver` and `discard` through `act`, so the board changes at once and rolls
+ * back if the server refuses (MUST-12). Pattern: a grid of equal slips, every order and its action
+ * in view at once. Rejected: master and detail (#914), where a player opened each order to learn
+ * whether it could go.
  */
 export interface OrderBoardProps {
 	/** Shared with the map's order stall, which opens the same board (#950); its own if left out. */
 	readonly open?: OpenState;
+	/** Whether the onboarding tag may show at the tile, while an order can go (#1439). @default false */
+	readonly isHinted?: boolean;
 }
 
-export function OrderBoard({ open }: OrderBoardProps) {
+export function OrderBoard({ open, isHinted = false }: OrderBoardProps) {
 	const { isOpen, onOpenChange } = useOpenState(open);
-	// The slot the player picked; null until they pick, so the board opens on the next order.
-	const [picked, setPicked] = useState<number | null>(null);
-	// The slot whose discard waits for the player's answer.
-	const [discarding, setDiscarding] = useState<number | null>(null);
-	// The confirm's number outlives `discarding`, so its title holds while the dialog fades out.
-	const [asked, setAsked] = useState(0);
-	const [isFocusDue, setIsFocusDue] = useState(false);
+	// The slip whose discard waits for the player's answer.
+	const [asking, setAsking] = useState<number | null>(null);
+	// The slips, so focus can move to the slip the board acted on: the pressed button is gone once
+	// it changes (#612 audit).
+	const listRef = useRef<HTMLUListElement>(null);
+	// Each delivery springs a fountain of coins from its button (#1054); they fall in 850 ms.
+	const [fountains, setFountains] = useState<readonly { id: number; at: ScreenPoint }[]>([]);
 	const board = useFarm(selectOrders);
 	const storage = useFarm(selectStorage);
+	const level = useFarm(selectLevel);
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
-	const deliverable = countDeliverable(board, storage);
-	const selected = picked ?? pickFirst(board, storage);
-	const slot = board[selected];
+	const slips = useMemo(() => listSlips(board, storage), [board, storage]);
+	const summary = findSummary(slips);
 
+	const handleOpenChange = (isNowOpen: boolean) => {
+		setAsking(null);
+		onOpenChange(isNowOpen);
+	};
 	const handleOpen = () => {
-		onOpenChange(true);
+		handleOpenChange(true);
 	};
-	const handleFocused = useCallback(() => {
-		setIsFocusDue(false);
+	// Runs `change` and draws it at once, then focuses slot `index`'s slip as it now stands.
+	const changeAndFocus = (index: number, change: () => void) => {
+		flushSync(change);
+		focusSlip(listRef.current, index);
+	};
+	const handleDeliver = (index: number, at: ScreenPoint) => {
+		changeAndFocus(index, () => {
+			act({ type: "deliver", slot: index });
+		});
+		setFountains((current) => [...current, { id: (current.at(-1)?.id ?? 0) + 1, at }]);
+	};
+	const handleFountainDone = useCallback((id: number) => {
+		setFountains((current) => current.filter((fountain) => fountain.id !== id));
 	}, []);
-	const handleDeliver = (index: number) => {
-		setPicked(index);
-		setIsFocusDue(true);
-		act({ type: "deliver", slot: index });
-	};
-	const handleAskDiscard = (index: number) => {
-		setAsked(index);
-		setDiscarding(index);
+	const handleAsk = (index: number) => {
+		changeAndFocus(index, () => {
+			setAsking(index);
+		});
 	};
 	const handleKeep = () => {
-		setDiscarding(null);
-	};
-	const handleConfirm = () => {
-		if (discarding === null) return;
+		if (asking === null) return;
 
-		// The discarded slot is picked, so its refill time shows in the panel, and its heading takes
-		// focus, since the button that held it is gone.
-		setPicked(discarding);
-		setIsFocusDue(true);
-		setDiscarding(null);
-		act({ type: "discard", slot: discarding });
+		changeAndFocus(asking, () => {
+			setAsking(null);
+		});
+	};
+	const handleDiscard = (index: number) => {
+		changeAndFocus(index, () => {
+			setAsking(null);
+			act({ type: "discard", slot: index });
+		});
+	};
+	// Escape answers the question first, as Keep it, and only then closes the board (#1147).
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || asking === null) return;
+
+		event.stopPropagation();
+		handleKeep();
 	};
 
 	return (
 		<>
-			<TileButton
-				label="Orders"
-				icon={<Sprite id="orderBoard" alt="" className="size-11" />}
-				attention={deliverable > 0 ? { count: deliverable, words: "to deliver" } : null}
-				onPress={handleOpen}
-			/>
-			<SheetDialog title="Orders" isOpen={isOpen} onOpenChange={onOpenChange}>
-				<div className="grid min-h-full content-start sm:grid-cols-[minmax(0,1fr)_15rem] sm:content-stretch">
+			<div className="relative">
+				<TileButton
+					label="Orders"
+					icon={<Sprite id="veggieCrate" alt="" className="size-11 object-contain" />}
+					attention={findAttention(summary)}
+					onPress={handleOpen}
+				/>
+				{isHinted && <DeliverHint />}
+			</div>
+			{fountains.map(({ id, at }) => (
+				<CoinFountain
+					key={id}
+					at={at}
+					onDone={() => {
+						handleFountainDone(id);
+					}}
+				/>
+			))}
+			<SheetDialog
+				title="Orders"
+				subtitle={<Summary summary={summary} />}
+				picture={<Sprite id="veggieCrate" alt="" />}
+				isOpen={isOpen}
+				onOpenChange={handleOpenChange}
+			>
+				{/* Slips by the well's width: one where two can't hold three 44 px goods each, as at 320 px
+				    (#1217), two on a phone and three once the well is 36 rem, as on desktop. Escape on the
+				    question keeps the order before it closes the board. */}
+				<div className="@container" onKeyDown={handleKeyDown}>
 					<ul
-						aria-label="Order slots"
-						className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] content-start gap-3 p-4 sm:p-5"
+						ref={listRef}
+						aria-label="Orders"
+						className="grid grid-cols-1 gap-2 @2xs:grid-cols-2 @xl:grid-cols-3"
 					>
-						{board.map((each, index) => (
+						{slips.map((slip) => (
 							// A slot's place on the board is its identity: slots never move (MUST-04.1).
-							<li key={index}>
-								<OrderTile
-									slot={each}
-									index={index}
-									isSelected={index === selected}
-									onPick={setPicked}
-									onDiscard={handleAskDiscard}
+							<li key={slip.index}>
+								<BoardSlip
+									slip={slip}
+									isAsking={asking === slip.index}
+									discardWait={findDiscardWait(level ?? 1)}
+									isReconnecting={isReconnecting}
+									onDeliver={handleDeliver}
+									onAsk={handleAsk}
+									onDiscard={handleDiscard}
+									onKeep={handleKeep}
 								/>
 							</li>
 						))}
 					</ul>
-					{slot !== undefined && (
-						<OrderDetail
-							slot={slot}
-							index={selected}
-							isFocusDue={isFocusDue}
-							onFocused={handleFocused}
-							onDeliver={handleDeliver}
-							onDiscard={handleAskDiscard}
-						/>
-					)}
 				</div>
-				<Dialog
-					title={`Discard order ${String(asked + 1)}?`}
-					isOpen={discarding !== null}
-					onOpenChange={handleKeep}
-				>
-					<p>A new order takes its place after a wait.</p>
-					<div className="flex flex-wrap justify-end gap-2">
-						<Button onPress={handleKeep}>Keep it</Button>
-						<Button variant="danger" isDisabled={isReconnecting} onPress={handleConfirm}>
-							Discard order
-						</Button>
-					</div>
-				</Dialog>
 			</SheetDialog>
 		</>
 	);
 }
 
 /**
- * The slot the board opens on: the first order the farm can deliver, else the first open order,
- * else the first slot.
+ * The onboarding tag at the Orders tile while its step is to deliver (#1439): over the tile on a
+ * desktop, starting level with its left edge, and left of it on a phone.
  */
-function pickFirst(board: readonly OrderSlot[], storage: FarmStorage | null): number {
-	const next = board.findIndex((slot) => countDeliverable([slot], storage) > 0);
-	if (next !== -1) return next;
+function DeliverHint() {
+	const step = useFarm(selectHintStep);
+	if (step !== "deliver") return null;
 
-	return Math.max(
-		0,
-		board.findIndex((slot) => slot.status === "open"),
+	return (
+		<span className="pointer-events-none absolute -top-3.5 left-1/2 phone:top-1/2 phone:-left-3">
+			<HintTag side="tile" edges={tileEdges}>
+				{phraseHint("deliver")}
+			</HintTag>
+		</span>
 	);
+}
+
+/** Half the 56 px tile and the 8 px the tag keeps from an edge, so its card starts at the tile's. */
+const tileEdges = { left: "36px", right: "100vw" };
+
+/** Focuses slot `index`'s slip in `list`: the slip is the first element of the slot's item. */
+function focusSlip(list: HTMLUListElement | null, index: number) {
+	const slip = list?.children.item(index)?.firstElementChild;
+	if (slip instanceof HTMLElement) slip.focus();
+}
+
+/** The Orders tile's badge: the orders ready to deliver, or none. */
+function findAttention(summary: BoardSummary) {
+	return summary.kind === "ready" ? { count: summary.count, words: "to deliver" } : null;
+}
+
+/** The header's summary; only "Next order in" reads the clock, so only it redraws each second. */
+function Summary({ summary }: { readonly summary: BoardSummary }) {
+	if (summary.kind === "next") return <NextOrder refillAt={summary.refillAt} />;
+
+	return phraseReadyOrders(summary.kind === "ready" ? summary.count : 0);
+}
+
+/** A clock leaf (ADR-0010, section 4): the time to the soonest refill when every slot waits. */
+function NextOrder({ refillAt }: { readonly refillAt: number }) {
+	const now = useFarm((s) => s.now);
+	return phraseOrderWait("next", refillAt - now);
 }

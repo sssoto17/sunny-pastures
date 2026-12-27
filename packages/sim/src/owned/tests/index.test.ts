@@ -20,9 +20,17 @@ describe("findOwned", () => {
 		expect(findOwned(["x", null], rules, 0, describeNone)).toEqual({ rule: rules[0], owned: "x" });
 	});
 
-	it("words an unbought one and a missing rule as sentences", () => {
-		expect(findOwned(["x", null], rules, 1, describeNone)).toBe("The b isn't bought.");
-		expect(findOwned(["x", null], rules, 5, describeNone)).toBe("none 5");
+	it("refuses an unbought one and a missing rule", () => {
+		expect(findOwned(["x", null], rules, 1, describeNone)).toEqual({
+			ok: false,
+			reason: "The b isn't bought.",
+			refusal: { kind: "notBought" },
+		});
+		expect(findOwned(["x", null], rules, 5, describeNone)).toEqual({
+			ok: false,
+			reason: "none 5",
+			refusal: { kind: "unknown" },
+		});
 	});
 
 	it("throws on a farm with no entry for a content item", () => {
@@ -36,8 +44,16 @@ describe("findUnowned", () => {
 	});
 
 	it("refuses a bought one and a missing rule", () => {
-		expect(findUnowned(["x", null], rules, 0, describeNone)).toBe("The a is already bought.");
-		expect(findUnowned(["x", null], rules, 2, describeNone)).toBe("none 2");
+		expect(findUnowned(["x", null], rules, 0, describeNone)).toEqual({
+			ok: false,
+			reason: "The a is already bought.",
+			refusal: { kind: "bought" },
+		});
+		expect(findUnowned(["x", null], rules, 2, describeNone)).toEqual({
+			ok: false,
+			reason: "none 2",
+			refusal: { kind: "unknown" },
+		});
 	});
 
 	it("throws on a farm with no entry for a content item", () => {

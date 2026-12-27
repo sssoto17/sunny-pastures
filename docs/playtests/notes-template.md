@@ -1,49 +1,48 @@
 # Playtest notes: P\_
 
-One copy per participant, filled in by the facilitator ([protocol](playtest.md)). Use the
-participant ID only: no name, email, school class or anything else that identifies them.
+One copy per participant, filled in by the admin after the deadline from the exports and the forms
+([protocol](playtest.md)). Use the code only: no name, email, school class or anything else that
+identifies them.
 
-- **Participant ID:** P\_
-- **Consent signed:** yes / no (session 1 doesn't start without it)
-- **Device and browser:** (for example "phone, Safari"; the same in both sessions?)
-- **Staging commit at session 1 / session 2:**
+- **Code:** P\_
+- **Consent given (form 1):** yes / no (without it, nothing of theirs is used)
+- **Farms under this code:** (more than one means they started over)
+- **Production commit at the first / second visit:**
 
-## Session times
-
-Write them to the minute, with the offset, for example `2026-12-16 10:05 +01:00`.
-
-<!-- prettier-ignore -->
-| Session | Start | End | Notes |
-| --- | --- | --- | --- |
-| 1 (in person) | | | |
-| 2 (remote) | | | at least 8 h after session 1's end? played in between? |
-
-## Session 1: tasks
-
-For each task: done / done with help / skipped / not done, the time it took, and what happened.
+## Visits, from the log
 
 <!-- prettier-ignore -->
-| # | Goal | Outcome | Time | Observations and quotes |
+| Visit | First action | Last action | Minutes | Actions | Hours away before |
+| --- | --- | --- | --- | --- | --- |
+| 1 | | | | | |
+| 2 | | | | | |
+
+## Goals, from the log
+
+For each goal: done / not done, the minutes from their first action, and any long pause before it.
+
+<!-- prettier-ignore -->
+| # | Goal | Done? | Minutes in | What the log shows |
 | --- | --- | --- | --- | --- |
-| 1 | Start a farm, look around | | | |
-| 2 | Plant and harvest a crop | | | |
-| 3 | Feed an animal, collect | | | |
-| 4 | Make something in a facility | | | |
-| 5 | Fill an order | | | |
-| 6 | Reach the next level | | | |
-| 7 | Start production for the time away | | | what they started: |
+| 1 | Plant and harvest a crop | | | |
+| 2 | Feed an animal, collect | | | |
+| 3 | Make something in a facility | | | |
+| 4 | Fill an order | | | |
+| 5 | Reach the next level | | | |
+| 6 | Start production for the time away | | | what they started: |
 
-## Session 2: the return
+## The return
 
 - **A1, in their words:**
-- **The farm's state at return:** (what was ripe, what goods waited beside which building or pen)
-- **Rating of A1 against the farm's state at return:** right / partly / wrong or don't know
+- **What the log shows:** (what they started before leaving, what they collected first on return)
+- **Rating of A1:** right / partly / wrong or don't know
 - **A2:**
-- **What they did in the 5 minutes of play:**
-- **Questionnaire:** U1–U2, F1–F2, SUS 1–10 and C1–C4 answers, and C5 (or attach the form)
+- **Scales:** U1–U2, F1–F2, SUS 1–10 and C1–C4
+- **C5–C8:**
+- **Another browser (MUST-20):** linked Google yes / no, browsers used, and D1–D4. No email address.
 
 ## Issues seen
 
-One line per issue; give it a severity in the results.
+One line per issue, from their answers or the log; give it a severity in the results.
 
 -

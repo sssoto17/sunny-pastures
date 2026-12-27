@@ -2,15 +2,16 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
+import { currentContent, currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
 import { accept, createFakeApi, failure, type FakeApi } from "@/client/store/tests/fakeApi";
 import { renderWithStore } from "@/client/store/tests/held";
+import { readLevelUnlocks } from "@/client/unlocks";
 import type { FarmEnvelope } from "@/contract";
 
-import { LevelUp } from "../index";
+import { LevelUp, type LevelUpProps } from "../index";
 
 const start = 1_000_000;
 const shownKey = "sunny-pastures:level-shown";
@@ -41,11 +42,11 @@ afterEach(() => {
 });
 
 /** Renders the dialog over a store that loads `farm`, with the Level last shown already stored. */
-async function setup(farm: FarmEnvelope, shown: string | null) {
+async function setup(farm: FarmEnvelope, shown: string | null, props: LevelUpProps = {}) {
 	if (shown !== null) localStorage.setItem(shownKey, shown);
 	fake = createFakeApi();
 	store = createFarmStore({ api: fake.api });
-	renderWithStore(<LevelUp />, store);
+	renderWithStore(<LevelUp {...props} />, store);
 	const loading = state().load();
 	await act(() => fake.loads[0]?.answer({ ok: true, farm }));
 	await act(() => loading);
@@ -59,40 +60,87 @@ async function harvestConfirmed(farm: FarmEnvelope) {
 	await act(() => fake.sends[0]?.answer(accept(farm, harvest, start)));
 }
 
+/** Harvests to a predicted Level 2, which the server hasn't answered yet. */
+function harvestToLevel2() {
+	act(() => {
+		state().act(harvest);
+	});
+	expect(selectLevel(state())).toBe(2);
+}
+
+/** Delivers the first order from a farm 1 XP short of Level 2. */
+async function setupDelivery() {
+	const farm = farmAt(7);
+	await setup({ ...farm, state: { ...farm.state, silo: { wheat: 40 } } }, "1");
+	deliver();
+}
+
+function deliver() {
+	act(() => {
+		state().act({ type: "deliver", slot: 0 });
+	});
+}
+
+/** The server refuses the first action sent: the Level rolls back and isn't marked as shown. */
+async function refuseFirst() {
+	await act(() => fake.sends[0]?.answer(failure("refused")));
+	expect(selectLevel(state())).toBe(1);
+	expect(localStorage.getItem(shownKey)).toBe("1");
+}
+
 describe("LevelUp", () => {
 	it("opens once a harvest that crosses Level 2 is confirmed, naming the feed mill", async () => {
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1");
 
-		act(() => {
-			state().act(harvest);
-		});
-
-		expect(selectLevel(state())).toBe(2);
+		harvestToLevel2();
 		expect(screen.queryByRole("dialog")).toBeNull();
 
 		await act(() => fake.sends[0]?.answer(accept(farm, harvest, start)));
 
 		const dialog = screen.getByRole("dialog", { name: "You reached Level 2" });
-		expect(within(dialog).getByText("Feed mill, unlocked to buy")).toBeTruthy();
-		expect(within(dialog).getByText("20 level-up coins")).toBeTruthy();
+		expect(within(dialog).getByRole("button", { name: /^Feed mill\. Turns wheat/ })).toBeTruthy();
+		expect(within(dialog).getByText("+20 coins")).toBeTruthy();
 		expect(localStorage.getItem(shownKey)).toBe("1");
 	});
 
 	it("never opens for a refused harvest, whose predicted Level rolls back", async () => {
-		await setup(farmAt(9), "1");
+		await setup(farmAt(7), "1");
 
 		act(() => {
 			state().act(harvest);
 		});
-		await act(() => fake.sends[0]?.answer(failure("refused")));
-
-		expect(selectLevel(state())).toBe(1);
+		await refuseFirst();
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	it("opens at once for a delivery, and closes again if the server refuses it", async () => {
+		await setupDelivery();
+		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
+
+		await refuseFirst();
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("waits for the server on a harvest that crosses the Level after a refused delivery", async () => {
+		await setupDelivery();
+		await refuseFirst();
+
+		harvestToLevel2();
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("shows the Level again if the delivery is refused after Continue and a later one goes", async () => {
+		await setupDelivery();
+		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await refuseFirst();
+
+		deliver();
+		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
+	});
+
 	it("closes on Continue and stores the Level shown, so a reload doesn't open it again", async () => {
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1");
 		await harvestConfirmed(farm);
 
@@ -103,7 +151,7 @@ describe("LevelUp", () => {
 	});
 
 	it("closes on Escape and stores the Level shown, as Continue does", async () => {
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, "1");
 		await harvestConfirmed(farm);
 
@@ -113,16 +161,70 @@ describe("LevelUp", () => {
 		expect(localStorage.getItem(shownKey)).toBe("2");
 	});
 
-	it("opens on load when the Level is higher than the one last shown, listing each Level", async () => {
+	it("opens on load when the Level is higher than the one last shown, as one level-up of each Level", async () => {
 		await setup(farmAt(35), "1");
 
 		const dialog = screen.getByRole("dialog", { name: "You reached Level 3" });
-		const level2 = within(dialog).getByRole("region", { name: "Level 2" });
-		const level3 = within(dialog).getByRole("region", { name: "Level 3" });
-		expect(within(level2).getByText("Feed mill, unlocked to buy")).toBeTruthy();
-		expect(within(level2).getByText("20 level-up coins")).toBeTruthy();
-		expect(within(level3).getByText("Bakery, unlocked to buy")).toBeTruthy();
-		expect(within(level3).getByText("30 level-up coins")).toBeTruthy();
+		expect(within(dialog).getByText("+50 coins")).toBeTruthy();
+		const [big, small] = within(dialog).getAllByRole("list");
+		if (big === undefined || small === undefined) throw new Error("A list of pictures is missing.");
+		expect(within(big).getByRole("button", { name: /^Bakery\./ })).toBeTruthy();
+		expect(within(small).getByRole("button", { name: /^Feed mill\./ })).toBeTruthy();
+	});
+
+	it("says what a picture is on a tap, and does nothing else (#1293)", async () => {
+		const farm = farmAt(7);
+		await setup(farm, "1");
+		await harvestConfirmed(farm);
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole("button", { name: /^Feed mill\./ }));
+		// The modal hides what React Aria adds outside it, which the picture still describes itself by.
+		const tip = screen.getByRole("tooltip", { hidden: true });
+		expect(tip.textContent).toBe("Feed millTurns wheat into feed for your chickens.");
+		expect(tip.querySelectorAll("img")).toHaveLength(2); // wheat → chicken feed
+		expect(screen.getByRole("dialog")).toBeTruthy();
+	});
+
+	it.each([
+		{ level: 2, names: ["Feed mill", "Chicken pen", "Bigger barn"] },
+		{ level: 3, names: ["Corn", "Bakery", "Feed mill upgrade", "Bigger chicken trough"] },
+		{ level: 4, names: ["Dairy", "Cow pen", "Auto Collect", "One more chicken", "Bigger barn"] },
+		{ level: 5, names: ["Cheese", "Loop", "Bigger chicken trough", "Bigger silo"] },
+	])("shows a picture for each unlock of Level $level (#1425)", async ({ level, names }) => {
+		const xp = currentContent.levels[level - 1]?.xp ?? 0;
+		await setup(farmAt(xp), String(level - 1));
+
+		const pictures = within(screen.getByRole("dialog")).getAllByRole("listitem");
+		expect(pictures).toHaveLength(readLevelUnlocks(level)?.unlocks.length ?? 0);
+		for (const name of names) {
+			expect(screen.getByRole("button", { name: new RegExp(`^${name}\\.`) })).toBeTruthy();
+		}
+	});
+
+	it("tells its owner the top Level it closed at, for the account's nudge (#1249)", async () => {
+		const onClose = vi.fn();
+		await setup(farmAt(35), "1", { onClose });
+		expect(onClose).not.toHaveBeenCalled();
+
+		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+		expect(onClose).toHaveBeenCalledWith(3);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("says it is closed once it has checked the Level, and as it opens and closes (#1439)", async () => {
+		const onLevelChange = vi.fn();
+		const farm = farmAt(7);
+		await setup(farm, "1", { onLevelChange });
+		expect(onLevelChange.mock.calls).toEqual([[null, 1]]);
+
+		await harvestConfirmed(farm);
+		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+		expect(onLevelChange.mock.calls).toEqual([
+			[null, 1],
+			[2, 1],
+			[null, 2],
+		]);
 	});
 
 	it("stays closed on a first visit, and remembers the Level it found", async () => {
@@ -145,7 +247,7 @@ describe("LevelUp", () => {
 		};
 		vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
-		const farm = farmAt(9);
+		const farm = farmAt(7);
 		await setup(farm, null);
 		await harvestConfirmed(farm);
 

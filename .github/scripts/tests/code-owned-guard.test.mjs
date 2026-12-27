@@ -28,6 +28,9 @@ const HEAD = "b".repeat(40);
 const OLD = "a".repeat(40);
 // The id of the record the fake `writeRecord` writes.
 const WRITTEN = 900;
+// The merge bases of the signed-off head (OLD) and of the head pushed after it (HEAD).
+const OLD_BASE = "c".repeat(40);
+const NEW_BASE = "d".repeat(40);
 
 const ADMIN = { login: "sssoto17", type: "User" };
 const FACTORY = { login: "sunny-factory[bot]", type: "Bot" };
@@ -67,6 +70,7 @@ const mainClaims = (head = HEAD, more = {}) => ({
 	workflow_ref: `${REPO}/.github/workflows/code-owned.yml@refs/heads/main`,
 	event_name: "pull_request_target",
 	ref: "refs/heads/main",
+	iat: Date.parse("2026-11-23T12:00:09Z") / 1000, // the label events' time, and a moment more
 	...more,
 });
 // A `code-owned / sign-off` check run on `sha` carrying `token`, by Actions' App unless `app`.
@@ -101,6 +105,7 @@ const github = ({
 	labelLag = 0,
 	recordLag = 0,
 	keyLag = 0,
+	changedDiff = null,
 }) => {
 	const log = [];
 	const state = { labels: [...labels], records: [...records], slept: 0, keyReads: [], waits: [] };
@@ -113,6 +118,7 @@ const github = ({
 		// The first `labelLag` reads still list review:admin, as REST can just after a removal.
 		getPull: async () => ({
 			head: { sha: head },
+			base: { ref: "main" },
 			changed_files: changed,
 			labels: [...state.labels, ...(pulls++ < labelLag ? ["review:admin"] : [])].map((name) => ({
 				name,
@@ -146,6 +152,12 @@ const github = ({
 			state.records.push(written);
 			log.push(`record on ${sha.slice(0, 7)}: ${output.summary}`);
 			return written;
+		},
+		mergeBase: async (ref, sha) => (sha === OLD ? OLD_BASE : NEW_BASE),
+		// unchanged-rebase.mjs's answer: null when the push only rebased the change.
+		whyChanged: async (then, now) => {
+			state.compared = { then, now };
+			return changedDiff;
 		},
 		sleep: async (ms) => {
 			state.slept += 1;
@@ -387,6 +399,105 @@ describe("checkCodeOwned", () => {
 		});
 		const r = await rearmed(gh, event());
 		expect(r.message).toContain("pushed after the sign-off");
+	});
+
+	describe("on a push over a signed-off head", () => {
+		// The record the sign-off on OLD left, naming the base its diff starts from.
+		const signedOld = (more = {}) =>
+			record(1, {
+				sha: OLD,
+				token: jwt(mainClaims(OLD, { aud: audienceOf(REPO, PR, OLD, OLD_BASE), ...more })),
+			});
+		const push = (more = {}) => event({ before: OLD, ...more });
+		const signedOff = (more = {}) =>
+			github({ events: [added(), removed(ADMIN)], records: [signedOld()], ...more });
+
+		it("carries the sign-off over when the push only rebased the change", async () => {
+			const gh = signedOff();
+			const r = await check(gh, push());
+			expect(r.ok).toBe(true);
+			expect(r.message).toContain(
+				"signed off: code-owned / sign-off 900, carried over from aaaaaaa",
+			);
+			expect(gh.state.labels).toEqual([]);
+			expect(gh.state.compared).toEqual({
+				then: { base: OLD_BASE, head: OLD },
+				now: { base: NEW_BASE, head: HEAD },
+			});
+			expect(gh.log).toEqual([expect.stringMatching(/^record on bbbbbbb: Carried over: /)]);
+		});
+
+		it("writes a record that passes later runs, and that the next rebase carries on", async () => {
+			const gh = signedOff();
+			await check(gh, push());
+			expect((await check(gh, event({ action: "reopened" }))).ok).toBe(true);
+
+			const next = "e".repeat(40);
+			const later = signedOff({ head: next, records: gh.state.records });
+			later.deps.writeRecord = async (sha, _, audience) => {
+				const written = record(901, { sha, token: jwt(mainClaims(sha, { aud: audience })) });
+				later.state.records.push(written);
+				return written;
+			};
+			expect((await check(later, event({ before: HEAD }, next))).ok).toBe(true);
+			expect(later.state.compared.then).toEqual({ base: NEW_BASE, head: HEAD });
+		});
+
+		it("puts the label back, and says why, when the diff changed", async () => {
+			const gh = signedOff({ changedDiff: "the PR's diff adds or removes other lines" });
+			const r = await rearmed(gh, push());
+			expect(r.message).toContain(
+				"the sign-off on aaaaaaa didn't carry over to bbbbbbb: the PR's diff adds or removes other lines",
+			);
+			expect(gh.state.records).toHaveLength(1);
+		});
+
+		it.each(["mergeBase", "whyChanged"])("puts the label back when %s fails", async (name) => {
+			const gh = signedOff();
+			gh.deps[name] = async () => {
+				throw new Error("git fetch failed");
+			};
+			expect((await rearmed(gh, push())).message).toContain("couldn't be compared");
+		});
+
+		it.each([
+			["names no base", { aud: audienceOf(REPO, PR, OLD) }],
+			[
+				"a branch's workflow wrote",
+				{ workflow_ref: `${REPO}/.github/workflows/x.yml@refs/heads/x` },
+			],
+			["is another PR's", { aud: audienceOf(REPO, 338, OLD, OLD_BASE) }],
+			// Signed before the label came back and the admin removed it again, elsewhere.
+			[
+				"is older than the admin's last removal",
+				{ iat: Date.parse("2026-11-23T11:59:59Z") / 1000 },
+			],
+			["has no signing time", { iat: undefined }],
+		])("carries nothing from a record that %s", async (_, more) => {
+			const gh = signedOff({ records: [signedOld(more)] });
+			await rearmed(gh, push());
+			expect(gh.state.compared).toBeUndefined();
+		});
+
+		it("carries nothing after someone else removed the label", async () => {
+			const gh = signedOff({ events: [added(), removed(ADMIN), added(), removed(FACTORY)] });
+			expect((await rearmed(gh, push())).message).toContain("removed by sunny-factory[bot]");
+			expect(gh.state.compared).toBeUndefined();
+		});
+
+		it("carries nothing while the label is on", async () => {
+			const gh = signedOff({ labels: ["review:admin"] });
+			expect((await check(gh, push())).ok).toBe(false);
+			expect(gh.state.compared).toBeUndefined();
+		});
+	});
+
+	it("still signs off, without a base to carry over, when the merge base can't be read", async () => {
+		const gh = github({ events: [added(), removed(ADMIN)] });
+		gh.deps.mergeBase = async () => {
+			throw new Error("compare answered 500");
+		};
+		expect((await check(gh, unlabeled())).ok).toBe(true);
 	});
 
 	it("keeps a PR that once carried the label held after a push, though no path is code-owned", async () => {
@@ -646,12 +757,14 @@ describe("code-owned-guard.mjs", () => {
 	const routes = (files, { labels = [], events = [], records = [] } = {}) => ({
 		[`GET ${P}/pulls/337`]: {
 			head: { sha: HEAD },
+			base: { ref: "lane/part-1" },
 			changed_files: files.length,
 			labels: labels.map((name) => ({ name })),
 		},
 		[`GET ${P}/pulls/337/files`]: files.map((filename) => ({ filename })),
 		[`GET ${P}/issues/337/events`]: events,
 		[`GET ${P}/commits/${HEAD}/check-runs`]: { total_count: records.length, check_runs: records },
+		[`GET ${P}/compare/lane%2Fpart-1...${HEAD}`]: { merge_base_commit: { sha: NEW_BASE } },
 		[`POST ${P}/issues/337/labels`]: [],
 		[`POST ${P}/issues/337/comments`]: {},
 		[`POST ${P}/check-runs`]: { id: 1 },
@@ -670,6 +783,7 @@ describe("code-owned-guard.mjs", () => {
 				PATH: process.env.PATH,
 				GITHUB_EVENT_PATH: path,
 				GITHUB_API_URL: api,
+				GITHUB_SERVER_URL: api,
 				GITHUB_TOKEN: "test",
 				CODE_OWNED_JWKS_URL: `${api}/jwks`,
 				ACTIONS_ID_TOKEN_REQUEST_URL: `${api}/token?x=1`,
@@ -725,9 +839,22 @@ describe("code-owned-guard.mjs", () => {
 		expect(posts[0]).toContain('"conclusion":"success"');
 		expect(posts[0]).toContain("token: ey");
 		expect(api.seen).toContain(
-			`GET /token?x=1&audience=${encodeURIComponent(audienceOf(REPO, PR, HEAD))}`,
+			`GET /token?x=1&audience=${encodeURIComponent(audienceOf(REPO, PR, HEAD, NEW_BASE))}`,
 		);
 		expect(r.out).toContain("code-owned: pass (signed off: code-owned / sign-off 1");
+	});
+
+	// The repo's URL answers nothing here, so the heads can't be compared and nothing carries.
+	it("puts the label back when a push's old and new heads can't be fetched", async () => {
+		const token = jwt(mainClaims(OLD, { aud: audienceOf(REPO, PR, OLD, OLD_BASE) }));
+		const api = await serve({
+			...routes(["CONSTRAINTS.md"], { events: [added(), removed(ADMIN)] }),
+			[`GET ${P}/commits/${OLD}/check-runs`]: { check_runs: [record(1, { sha: OLD, token })] },
+		});
+		const r = await run(event({ before: OLD }), api.url);
+		expect(r.status).toBe(0);
+		expect(r.out).toContain("couldn't be compared (git fetch failed");
+		expect(api.seen).toContain(`POST ${P}/issues/337/labels {"labels":["review:admin"]}`);
 	});
 
 	// #638: a failed token request fails the run loudly and names the record it couldn't write,

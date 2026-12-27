@@ -381,13 +381,14 @@ jobs:
             changed=$(git diff --name-only "$SINCE...HEAD" -- apps packages supabase \
               apps/web/playwright.config.mts package.json pnpm-lock.yaml pnpm-workspace.yaml \
               'tsconfig*.json' .github/workflows/ci.yml scripts/build-for-stack.sh \
-              .github/actions/setup .github/actions/supabase-stack .github/actions/supabase-cli)
+              .github/actions/setup .github/actions/supabase-stack .github/actions/supabase-cli \
+              .github/scripts/apt-retry.sh)
             if [[ -n $changed ]]; then
               run=true
               why="the change touches what the browser tests cover"
             else
               run=false
-              why="the change touches none of apps/ (the Playwright config included), packages/, supabase/, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, the root tsconfig*.json, ci.yml, scripts/build-for-stack.sh or the setup, supabase-stack and supabase-cli actions"
+              why="the change touches none of apps/ (the Playwright config included), packages/, supabase/, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, the root tsconfig*.json, ci.yml, scripts/build-for-stack.sh, .github/scripts/apt-retry.sh or the setup, supabase-stack and supabase-cli actions"
             fi
           fi
           if [[ $run == true ]]; then
@@ -428,11 +429,15 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      # Only the three engines BASE-02 names. --with-deps installs their system libraries, which the
-      # cache doesn't hold, so it runs on a cache hit too; the downloads are then skipped.
+      # Only the three engines BASE-02 names. Their system libraries come from apt, not the cache, so
+      # they install on a cache hit too: apart from the browsers, through apt-retry.sh, which says why.
+      # They take 30 to 50 s on a good day; both limits together still fit the job's 20 minutes.
       - name: Install the browsers
         if: steps.paths.outputs.run == 'true'
-        run: pnpm --filter @sunny-pastures/web exec playwright install --with-deps chromium firefox webkit
+        run: |
+          sudo env "PATH=$PATH" bash .github/scripts/apt-retry.sh 180 420 \
+            apps/web/node_modules/.bin/playwright install-deps chromium firefox webkit
+          pnpm --filter @sunny-pastures/web exec playwright install chromium firefox webkit
       - name: Run the browser tests
         if: steps.paths.outputs.run == 'true'
         run: pnpm --filter @sunny-pastures/web exec playwright test
@@ -561,13 +566,10 @@ jobs:
       # or GIT_CONFIG_GLOBAL), which wins over this. bash, jq, git 2.36+ and GNU date are on the
       # image: the versions print below.
       - name: Set up the runner for the suites
-        env:
-          DEBIAN_FRONTEND: noninteractive
         run: |
-          command -v zsh >/dev/null || {
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq --no-install-recommends zsh >/dev/null
-          }
+          command -v zsh >/dev/null ||
+            sudo bash .github/scripts/apt-retry.sh 60 120 bash -c \
+              'apt-get update -qq && apt-get install -y -qq --no-install-recommends zsh >/dev/null'
           git config --global user.name "ci / scripts"
           git config --global user.email "ci-scripts@example.invalid"
           bash --version | head -n1; jq --version; git --version; date --version | head -n1

@@ -1,15 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { checkContent, v2Content, v3Content } from "../../content/index.js";
+import {
+	checkContent,
+	v2Content,
+	v3Content,
+	v4Content,
+	v5Content,
+	v6Content,
+	v7Content,
+	v8Content,
+	v9Content,
+	v10Content,
+} from "../../content/index.js";
 import {
 	createSim,
 	currentContent,
 	currentRulesVersion,
+	levelOf,
 	sliceContent,
 	stateHash,
 } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
-import { createVersions, fillFromContent, listVersions, registry } from "../index.js";
+import {
+	createVersions,
+	fillFromContent,
+	listVersions,
+	registry,
+	switchAddOnsOn,
+} from "../index.js";
 import type { LoggedRow } from "../index.js";
 import { tunedContent, twoVersions } from "./twoVersions.js";
 
@@ -27,7 +45,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3] = registry.later;
+	const [v2, v3, v4, v5, v6, v7, v8, v9, v10] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -42,11 +60,312 @@ describe("registry", () => {
 		expect(v2?.changes).toEqual([]);
 	});
 
-	it("holds version 3 open, after version 2, with no change to version 2's facts (#861)", () => {
-		expect(registry.later).toHaveLength(2);
+	it("holds version 3 released, at its recorded hash, with no change to version 2's facts (#861, #1191)", () => {
 		expect(v3?.content).toBe(v3Content);
-		expect(v3?.contentHash).toBeNull();
+		expect(v3?.contentHash).toBe(stateHash(v3Content));
 		expect(v3?.changes).toEqual([]);
+	});
+
+	it("holds version 4 released, at its recorded hash: version 3's content with the add-on switches on (#1144, #1191)", () => {
+		expect(v4?.content).toEqual({ ...v3Content, addOnSwitches: true });
+		expect(v4?.content).toBe(v4Content);
+		expect(v4?.contentHash).toBe(stateHash(v4Content));
+		expect(v4?.changes).toEqual(["facilities"]);
+	});
+
+	it("holds version 5 released, at its recorded hash: version 4's content with quick wheat at Level 1 (#1439)", () => {
+		const { wheat } = v4Content.crops;
+		expect(v5?.content).toBe(v5Content);
+		expect(v5?.content).toEqual({
+			...v4Content,
+			crops: { ...v4Content.crops, wheat: { ...wheat, firstLevelGrowSeconds: 12 } },
+		});
+		expect(v5?.contentHash).toBe(stateHash(v5Content));
+		expect(v5?.changes).toEqual([]);
+	});
+
+	it("holds version 6 released, at its recorded hash: version 5's content with a quick first chicken feed (#1439)", () => {
+		expect(v6?.content).toBe(v6Content);
+		expect(v6?.contentHash).toBe(stateHash(v6Content));
+		expect(v6?.changes).toEqual([]);
+		// Without the first job's time, it is version 5's content.
+		const { firstJobSeconds, ...chickenFeed } = v6Content.facilities[0].recipes.chickenFeed;
+		expect(firstJobSeconds).toBe(15);
+		const [mill, ...others] = v6Content.facilities;
+		const recipes = { ...mill.recipes, chickenFeed };
+		expect({ ...v6Content, facilities: [{ ...mill, recipes }, ...others] }).toEqual(v5Content);
+	});
+
+	it("holds version 7 released, at its recorded hash: version 6's content with the cow pen's upgrades (#1502)", () => {
+		expect(v7?.content).toBe(v7Content);
+		expect(v7?.contentHash).toBe(stateHash(v7Content));
+		expect(v7?.changes).toEqual([]);
+		// Without the cow pen's steps, it is version 6's content.
+		const { upgrades, ...cowPen } = v7Content.pens[1];
+		expect(upgrades).toEqual({
+			trough: [
+				{ price: 100, capacity: 2 },
+				{ price: 200, capacity: 3 },
+			],
+			animals: [{ price: 130 }],
+		});
+		const levels = v7Content.levels.map((row) =>
+			"penUpgrades" in row
+				? { ...row, penUpgrades: row.penUpgrades.filter(({ pen }) => pen !== "cowPen") }
+				: row,
+		);
+		expect({ ...v7Content, pens: [v7Content.pens[0], cowPen], levels }).toEqual(v6Content);
+	});
+
+	it("holds version 8 released, at its recorded hash: version 7's content with the wheat of Level 1 ripening together (#1514)", () => {
+		const { wheat } = v7Content.crops;
+		expect(v8?.content).toBe(v8Content);
+		expect(v8?.content).toEqual({
+			...v7Content,
+			crops: { ...v7Content.crops, wheat: { ...wheat, firstLevelRipensTogether: true } },
+		});
+		expect(v8?.contentHash).toBe(stateHash(v8Content));
+		expect(v8?.changes).toEqual([]);
+	});
+
+	it("holds version 9 released, at its recorded hash: version 8's content with Level 2 at 8 XP (#1526)", () => {
+		expect(v9?.content).toBe(v9Content);
+		expect(v9?.contentHash).toBe(stateHash(v9Content));
+		expect(v9?.changes).toEqual(["coins"]);
+		const levels = v9Content.levels.map((level, i) => (i === 1 ? { ...level, xp: 10 } : level));
+		expect(v9Content.levels[1].xp).toBe(8);
+		expect({ ...v9Content, levels }).toEqual(v8Content);
+	});
+
+	it.each([
+		{ xp: 7, coins: 50 },
+		{ xp: 8, coins: 70 },
+		{ xp: 9, coins: 70 },
+		{ xp: 10, coins: 50 },
+		{ xp: 30, coins: 50 },
+	])(
+		"upgrades a version 8 farm at $xp XP and 50 coins to $coins coins (#1526)",
+		({ xp, coins }) => {
+			const versions = createVersions(registry);
+			const state: FarmState = { ...versions.getSim(8).newFarm(farmId), xp, coins: 50 };
+
+			expect(versions.upgradeTo({ state, rulesVersion: 8 }, 9)).toEqual({
+				state: { ...state, coins },
+				rulesVersion: 9,
+			});
+		},
+	);
+
+	it("holds version 10 released and current, at its recorded hash: version 9's content with larger trough steps (#1527)", () => {
+		expect(registry.later).toHaveLength(9);
+		expect(v10?.content).toBe(v10Content);
+		expect(v10?.contentHash).toBe(stateHash(v10Content));
+		expect(v10?.changes).toEqual(["pens"]);
+		const capacities = v10Content.pens.map((pen) => pen.upgrades.trough.map((s) => s.capacity));
+		expect(capacities).toEqual([
+			[5, 10],
+			[3, 6],
+		]);
+		const pens = v10Content.pens.map((pen, i) => ({
+			...pen,
+			upgrades: { ...pen.upgrades, trough: v9Content.pens[i]?.upgrades.trough },
+		}));
+		expect({ ...v10Content, pens }).toEqual(v9Content);
+	});
+
+	it("keeps each trough step a version 9 farm bought, at its new size (#1527)", () => {
+		const versions = createVersions(registry);
+		const pen = { trough: 1, animals: [{ status: "producing", readyAt: 5_000 }], products: 2 };
+		const upgrade = (pens: unknown) =>
+			versions.upgradeTo(
+				{
+					state: { ...versions.getSim(9).newFarm(farmId), pens: pens as FarmState["pens"] },
+					rulesVersion: 9,
+				},
+				10,
+			).state.pens;
+
+		expect(upgrade([pen, null])).toEqual([pen, null]);
+		expect(
+			upgrade([
+				{ ...pen, troughCapacity: 2 },
+				{ ...pen, troughCapacity: 2 },
+			]),
+		).toEqual([
+			{ ...pen, troughCapacity: 5 },
+			{ ...pen, troughCapacity: 3 },
+		]);
+		expect(
+			upgrade([
+				{ ...pen, troughCapacity: 3 },
+				{ ...pen, troughCapacity: 3 },
+			]),
+		).toEqual([
+			{ ...pen, troughCapacity: 10 },
+			{ ...pen, troughCapacity: 6 },
+		]);
+	});
+
+	it.each(v10Content.pens.map((pen, index) => ({ id: pen.id, index })))(
+		"feeds a full $id for one more round with each trough step (#1527)",
+		({ index }) => {
+			const sim = createSim(v10Content);
+			const { feed, seconds, animals, upgrades } = v10Content.pens[index as 0 | 1];
+			const full = animals + upgrades.animals.length;
+			const rounds = [0, ...upgrades.trough.map((step) => step.capacity)].map((capacity) => {
+				const pen = {
+					trough: 0,
+					...(capacity === 0 ? {} : { troughCapacity: capacity }),
+					animals: Array.from({ length: full }, () => ({ status: "idle" }) as const),
+					products: 0,
+				};
+				let farm: FarmState = {
+					...sim.newFarm(farmId),
+					barn: { [feed]: 50 },
+					pens: v10Content.pens.map((_, i) => (i === index ? pen : null)),
+				};
+				// Fed until the trough is full; the first trough only until every animal eats.
+				const isFed = () => {
+					const now = farm.pens[index];
+					const isEating = now?.animals.every(({ status }) => status === "producing") === true;
+					return isEating && now.trough === capacity;
+				};
+				while (!isFed()) farm = applied(sim, farm, { type: "feed", pen: index }, 0);
+				return (sim.advance(farm, seconds * 10_000).pens[index]?.products ?? 0) / full;
+			});
+			expect(rounds).toEqual([1, 2, 3]);
+		},
+	);
+
+	it("reaches Level 2 with any first order after one harvest of the start plots (#1526)", () => {
+		const sim = createSim(v9Content);
+		const plots = Array.from({ length: v9Content.start.plots }, (_, plot) => plot);
+		for (let seed = 0; seed < 200; seed++) {
+			const planted = plots.reduce(
+				(farm, plot) => applied(sim, farm, { ...plant, plot }, 1_000),
+				sim.newFarm(`farm-${String(seed)}`),
+			);
+			const harvested = plots.reduce(
+				(farm, plot) => applied(sim, farm, { ...harvest, plot }, 13_000),
+				planted,
+			);
+			expect(levelOf(harvested.xp, v9Content)).toBe(1);
+			for (const slot of harvested.board.keys()) {
+				const delivered = applied(sim, harvested, { type: "deliver", slot }, 13_000);
+				expect(levelOf(delivered.xp, v9Content)).toBe(2);
+			}
+		}
+	});
+
+	it("leaves a version 7 farm's wheat at its own times until the next is planted (#1514)", () => {
+		const versions = createVersions(registry);
+		const v7Sim = versions.getSim(7);
+		const first = applied(v7Sim, v7Sim.newFarm(farmId), plant, 1_000);
+		const state = applied(v7Sim, first, { ...plant, plot: 1 }, 3_000);
+		expect(state.plots.slice(0, 2)).toMatchObject([{ readyAt: 13_000 }, { readyAt: 15_000 }]);
+		const farm = versions.upgradeTo({ state, rulesVersion: 7 }, 8);
+		expect(farm).toEqual({ state, rulesVersion: 8 });
+
+		const next = applied(versions.getSim(8), farm.state, { ...plant, plot: 2 }, 5_000);
+		const ripe = { status: "growing", crop: "wheat", readyAt: 17_000 };
+		expect(next.plots.slice(0, 3)).toEqual([ripe, ripe, ripe]);
+	});
+
+	it("leaves a version 6 farm's cow pen as it is, and sells it the steps (#1502)", () => {
+		const versions = createVersions(registry);
+		const v6Sim = versions.getSim(6);
+		const rich: FarmState = {
+			...v6Sim.newFarm(farmId),
+			xp: 100,
+			coins: 510,
+			barn: { cowFeed: 2 },
+		};
+		const buyAndFeed: readonly Action[] = [
+			{ type: "buyPen", pen: 1 },
+			{ type: "feed", pen: 1 },
+		];
+		const state = buyAndFeed.reduce((farm, action) => applied(v6Sim, farm, action, 1_000), rich);
+		const farm = versions.upgradeTo({ state, rulesVersion: 6 }, 7);
+		expect(farm).toEqual({ state, rulesVersion: 7 });
+
+		const steps: readonly Action[] = [
+			{ type: "upgradeTrough", pen: 1 },
+			{ type: "upgradeTrough", pen: 1 },
+			{ type: "addAnimal", pen: 1 },
+		];
+		const bought = steps.reduce(
+			(current, action) => applied(versions.getSim(7), current, action, 2_000),
+			farm.state,
+		);
+		expect(bought.coins).toBe(0);
+		// The cow that was eating keeps its finish time (MUST-06.7); the new one is idle.
+		expect(bought.pens[1]).toEqual({
+			trough: 0,
+			troughCapacity: 3,
+			animals: [{ status: "producing", readyAt: 301_000 }, { status: "idle" }, { status: "idle" }],
+			products: 0,
+		});
+	});
+
+	it("leaves the wheat a version 4 farm planted at its own time, and quickens the next (#1439)", () => {
+		const versions = createVersions(registry);
+		const v4Farm = applied(versions.getSim(4), versions.getSim(4).newFarm(farmId), plant, 1_000);
+		const farm = versions.upgradeTo({ state: v4Farm, rulesVersion: 4 }, 5);
+		expect(farm.state.plots[0]).toMatchObject({ status: "growing", readyAt: 121_000 });
+
+		const next = applied(versions.getSim(5), farm.state, { ...plant, plot: 1 }, 2_000);
+		expect(next.plots[1]).toMatchObject({ status: "growing", readyAt: 14_000 });
+	});
+
+	it("migrates a saved farm to version 4 with its add-ons on and its Loop on its last recipe (#1144)", () => {
+		const farm = createSim(v3Content).newFarm(farmId);
+		const looping = { tier: 1, jobs: [], lastRecipe: "chickenFeed" };
+		const saved: FarmState = {
+			...farm,
+			facilities: [
+				{ ...looping, addOns: { loop: true, collector: false } },
+				{ ...looping, lastRecipe: null, addOns: { loop: true, collector: true } },
+				{ ...looping, lastRecipe: "cream", addOns: { loop: false, collector: true } },
+			],
+		};
+
+		expect(switchAddOnsOn(v4Content)(saved).facilities).toEqual([
+			{
+				...looping,
+				addOns: { loop: true, collector: false },
+				enabled: { loop: true, collector: false },
+				loopRecipe: "chickenFeed",
+			},
+			{
+				...looping,
+				lastRecipe: null,
+				addOns: { loop: true, collector: true },
+				enabled: { loop: true, collector: true },
+			},
+			{
+				...looping,
+				lastRecipe: "cream",
+				addOns: { loop: false, collector: true },
+				enabled: { loop: false, collector: true },
+			},
+		]);
+		// A Loop not bought has nothing to loop: a later purchase picks from the recipe started last.
+		expect(switchAddOnsOn(v4Content)(saved).facilities[2]).not.toHaveProperty("loopRecipe");
+	});
+
+	it("migrates a farm with no add-ons to both switches off and no Loop recipe (#1144)", () => {
+		const farm = createSim(v3Content).newFarm(farmId);
+		const plain = {
+			tier: 1,
+			jobs: [],
+			lastRecipe: "bread",
+			addOns: { loop: false, collector: false },
+		};
+		const saved: FarmState = { ...farm, facilities: [null, plain, null] };
+
+		const [, bakery] = switchAddOnsOn(v4Content)(saved).facilities;
+		expect(bakery).toEqual({ ...plain, enabled: { loop: false, collector: false } });
+		expect(bakery).not.toHaveProperty("loopRecipe");
 	});
 
 	it("gives version 2 version 1's content with corn, cow feed, cows, the dairy, butter, cheese and the chicken pen's upgrades added (#862)", () => {
@@ -82,15 +401,17 @@ describe("registry", () => {
 	});
 
 	// The values themselves are written out in sim/tests/strawberries.test.ts.
-	it("gives version 3 version 2's content with strawberries, strawberry cake and two order slots at Levels 4 and 5 (#861)", () => {
+	it("gives version 3 version 2's content with strawberries, strawberry cake, two order slots at Levels 4 and 5 (#861) and storage upgrades (#866)", () => {
 		const omitKey = (record: object, id: string) =>
 			Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 		const withoutAdditions = {
 			...v3Content,
 			crops: omitKey(v3Content.crops, "strawberries"),
+			silo: v2Content.silo,
+			barn: v2Content.barn,
 			levels: v3Content.levels.map((level, i) => {
 				const { crops, orderSlots } = v2Content.levels[i] ?? level;
-				return { ...level, crops, orderSlots };
+				return { ...omitKey(level, "storageUpgrades"), crops, orderSlots };
 			}),
 			facilities: v3Content.facilities.map((facility) => ({
 				...facility,
@@ -103,6 +424,10 @@ describe("registry", () => {
 		expect(v3Content.facilities[1].recipes.strawberryCake.tier).toBe(3);
 		expect(v3Content.levels[3].crops).toEqual(["strawberries"]);
 		expect(v3Content.levels.map(({ orderSlots }) => orderSlots)).toEqual([3, 1, 1, 2, 2]);
+		expect(v3Content.barn.upgrades).toEqual([
+			{ price: 60, capacity: 75 },
+			{ price: 150, capacity: 100 },
+		]);
 	});
 
 	it("gives version 1 no pen upgrades, as it was played (#856)", () => {
@@ -117,8 +442,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(3);
-		expect(currentContent).toBe(v3Content);
+		expect(currentRulesVersion).toBe(10);
+		expect(currentContent).toBe(v10Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 
@@ -387,3 +712,26 @@ function applied(
 
 	return result.state;
 }
+
+describe("listFaults (MUST-16.2, #878)", () => {
+	const versions = createVersions(registry);
+	/** Version 3 added the barn's upgrades (#866), so only its content knows this capacity. */
+	const [step] = v3Content.barn.upgrades;
+	const upgraded: FarmState = {
+		...createSim(v3Content).newFarm(farmId),
+		barnCapacity: step.capacity,
+	};
+
+	it("checks a farm under its own version's content", () => {
+		expect(versions.listFaults({ state: upgraded, rulesVersion: 3 })).toEqual([]);
+		expect(versions.listFaults({ state: upgraded, rulesVersion: 2 })).toEqual([
+			"the barn has a capacity no upgrade gives",
+		]);
+	});
+
+	it("throws for a version the registry doesn't hold (ADR-0006, section 8)", () => {
+		expect(() => versions.listFaults({ state: upgraded, rulesVersion: 99 })).toThrow(
+			"rules version 99 is unknown here",
+		);
+	});
+});

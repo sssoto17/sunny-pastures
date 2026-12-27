@@ -261,7 +261,7 @@ Target: the default branch. Enforcement: active.
 | ↳ Require branches to be up to date | off for now | With parallel factory PRs and no merge queue (area 3), strict mode means updating and rerunning CI after every merge. Auto-merge of bot-approved PRs makes two green PRs that break `main` together more likely. **Ratchets too:** two PRs can each pass the bundle or coverage ratchet and together go past it. Accepted: the next PR's ratchet run measures `main` as it is and fails, which shows the drift a PR later. Turn on if either happens twice (the self-improving rule). |
 | Require linear history | **off** | Area 3 keeps merge commits for evidence PRs. |
 | Require signed commits | off | Cloud-session commits are signed, but local commits aren't. Checked 7 Nov (`verification.verified` on every commit of `main`, `prototype/persistence` and this PR's branch): all 54 cloud-session commits (author Claude, `Claude-Session:` trailer) and all 14 merges made on github.com are verified. All 43 local commits, the admin's and local sessions', are unsigned. The rule would block every local push until the admin sets up signing, for little gain in a solo repo. |
-| Require deployments to succeed | off; revisit at M4 | Could require the Vercel preview to deploy before merge. Decided together with the `preview / …` checks, which need a preview to measure (below). |
+| Require deployments to succeed | off; revisit at M4 | Could require the Vercel preview to deploy before merge. Decided together with the `preview / …` checks, which need a preview to measure (below). Since 14 Dec 2026 (#1110) PR branches get no Vercel deployment, so this would block every PR: keep it off ("Preview checks", below). |
 | Bypass list | Repository admin, mode **"For pull requests only"** | The admin can merge a PR past a rule (an admin-review PR the factory opened as the admin, or a red check during an outage) but can't push straight to `main`. **Until the reviewer App exists (checklist step 12), nobody can give the required approval, so every merge is a bypass merge, and any session can make one.** Decided (Q15): the ruleset starts with 0 required approvals and goes to 1 at step 12; code-owner review stays on throughout (Consequences). Rulesets accept "Repository admins" as bypass actors with no organization condition; the "organization only" limit in the docs is for classic branch protection ([creating rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#granting-bypass-permissions-for-your-branch-or-tag-ruleset), checked 7 Nov). |
 
 **Decided 22 Nov 2026, #495:** "Require review from Code Owners" and "Require conversation
@@ -302,10 +302,11 @@ and the JSON are in A8.
 The bundle ratchet has no row in that table yet; it reports as `preview / bundle`.
 `guard / pr-title`, `guard / protected-paths` and `guard / no-prototype` are this ADR's own. The
 CI/CD step builds the checks (#40, #42). (Amended 19 Nov: `guard / protected-paths` is built as
-`guard / acceptance`, which fails a `[bot]`-authored PR that touches `tests/acceptance/**`;
-[ADR-0007](0007-apps-web-and-game-api.md), section 6.) (Amended 22 Nov, #308: `guard / floor` reads
-this table's first column as the list of required checks, so every check in ruleset `main checks`
-has a row here, `guard / code-owned` and `guard / acceptance` included; ADR-0004 has the note.)
+`guard / acceptance`, which fails a `[bot]`-authored PR that touches `tests/acceptance/**`, unless
+each commit there is the admin's (#1085); [ADR-0007](0007-apps-web-and-game-api.md), section 6.)
+(Amended 22 Nov, #308: `guard / floor` reads this table's first column as the list of required
+checks, so every check in ruleset `main checks` has a row here, `guard / code-owned` and
+`guard / acceptance` included; ADR-0004 has the note.)
 
 <!-- prettier-ignore -->
 | Check | Covers |
@@ -324,7 +325,7 @@ has a row here, `guard / code-owned` and `guard / acceptance` included; ADR-0004
 | `guard / pr-body` | a body that says `Part of #N` and also links #N with a closing keyword (#270), or a closing keyword that names an issue other than the PR's own `<N>` outside an `Also closes #M` line (#512); required since 16 Nov (`main checks`, 10 checks) |
 | `guard / stack-base` | a PR whose base isn't `main` and isn't in a native stack: a hand-chained PR (#264); required once the admin adds it after #264 merges |
 | `guard / code-owned` | a held PR (it touches a code-owned path in `.github/CODEOWNERS`, or has ever carried `review:admin`) needs the admin to remove `review:admin` on its head (#337, #565; "Solo-admin approvals"); required in `main checks` |
-| `guard / acceptance` | `guard / protected-paths` as built: fails a `[bot]`-authored PR that touches `tests/acceptance/**` (MUST-15.2; #384, [ADR-0007](0007-apps-web-and-game-api.md), section 6), except the release PR, base `release` and head this repository's `main` (#989; "Release gate", decision 7.2); required in `main checks` |
+| `guard / acceptance` | `guard / protected-paths` as built: fails a `[bot]`-authored PR that touches `tests/acceptance/**` (MUST-15.2; #384, [ADR-0007](0007-apps-web-and-game-api.md), section 6), unless every commit in it that touches the folder has the admin as author and committer (#1085; "Admin-authored pins on a bot PR"), and except the release PR, base `release` and head this repository's `main` (#989; "Release gate", decision 7.2); required in `main checks` |
 | `guard / secrets` | the gitleaks CLI over the PR's commits (area 8) |
 | `guard / code-scan` | Semgrep (area 8) |
 | `preview / lighthouse`, `preview / axe`, `preview / bundle`, `preview / latency` | page performance, BASE-03 (axe), the bundle ratchet and BASE-04 (latency smoke), measured on the Vercel preview (below; #43) |
@@ -353,6 +354,18 @@ header
 ([Protection Bypass for Automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation),
 checked 7 Nov). It's an Actions secret, set without echoing it (area 4). The preview checks become
 required together with "Require deployments to succeed", at M4 (ruleset table above).
+
+**Amended 14 Dec 2026 (#1110): no PR has a Vercel preview.** Vercel's Git integration deploys `main`
+only (area 4, "Git deploys: `main` only"), so a PR branch gets no Vercel deployment. _Not verified:_
+that it then gets no GitHub `Preview` deployment and no `Vercel` commit status either; #63 saw only
+what a skipped build posts, and the admin checks it on the first PR after #1110 merges. A
+`preview / …` check built as above would report "no preview, nothing to measure" on every PR, which
+keeps the merge unblocked but measures nothing. The checks are not built yet (#43). Neither "Require
+deployments to succeed" nor the `Vercel` status is required (checked 14 Dec: `gh api` of rulesets
+`main`, 26810726, and `main checks`, 26816327, which require only `ci / …` and `guard / …` checks).
+Keep it that way: either one made required would wait on every PR forever (#63, Resolution 2), so
+"become required together … at M4" above no longer holds for them. What #43 measures instead,
+`main`'s deployment after the merge or a preview the check deploys itself, is #43's to decide.
 
 Every required check must report on **every** PR, so none of them may use a path filter: a check
 that doesn't apply reports success and says why. A required check is matched by its **job name**,
@@ -406,9 +419,9 @@ The flow:
    **Amended 26 Nov 2026 (admin; #566):** the escalation is the label plus one plain PR comment
    naming the rows, never a review thread. **Amended 10 Dec 2026 (release gate):** the escalated PRs
    no longer wait on the admin, except Not converging: only a code-owned path (now the control
-   paths) and Not converging keep `review:admin`; the other rows go to the release checklist as a
-   `release-review: <rows>` comment, and the admin reviews each release ("Release gate", below,
-   decisions 2 and 6).
+   paths) and Not converging keep `review:admin` (and, since 22 Dec 2026, a UI build from a
+   prototype, #1451); the other rows go to the release checklist as a `release-review: <rows>`
+   comment, and the admin reviews each release ("Release gate", below, decisions 2 and 6).
 
 <!-- prettier-ignore -->
 | Need | Native GitHub feature |
@@ -467,9 +480,10 @@ PR_ means either kind.
     the thread. #68's test (e) was rewritten to match. The bot also adds `review:admin` when it
     escalates, and the label held its approval until #566 ("The label stays"), so the approval shows
     only once the label is gone. Code-owner review is separate and stays on (Q15). On a factory PR
-    the bot also requests the admin's review, so `review-requested:@me` is the admin's queue. The
-    admin's own open PRs show under `author:@me`. **#495 (22 Nov 2026), once #565 and #566 land:**
-    the thread stops being the gate. It stays as the bot's explanation, the bot approves a clean
+    the bot also requests the admin's review, so `review-requested:@me` is the admin's queue (until
+    22 Dec 2026: the queue is `label:review:admin`; "Solo-admin approvals", decision 2). The admin's
+    own open PRs show under `author:@me`. **#495 (22 Nov 2026), once #565 and #566 land:** the
+    thread stops being the gate. It stays as the bot's explanation, the bot approves a clean
     escalated PR whoever opened it, and the label, removed by the admin on the head, is the gate
     ("Solo-admin approvals", below). **Amended 26 Nov 2026 (admin; built in #566): the label
     replaces the thread.** When a row applies and `review:admin` isn't on the PR, `post-review.sh`
@@ -675,8 +689,8 @@ which secret", below).
   it approves unless a Required finding or an earlier finding of its own is open; neither
   `review:admin` nor an escalation withholds it, whoever opened the PR, and it no longer reopens
   escalation threads or reads them. It adds the label, before any review, and one plain
-  `escalated: <rows>` comment, no thread (amended 26 Nov 2026), and still requests the admin's
-  review on factory PRs it escalates ("Solo-admin approvals", below).
+  `escalated: <rows>` comment, no thread (amended 26 Nov 2026), and requests no review of the admin
+  (amended 22 Dec 2026; "Solo-admin approvals", decision 2, below).
 - **Rows from paths (12 Nov, #240's review).** The script also works out the rows that depend only
   on paths, and merges them with the verdict's, so a prompt-injected verdict can't drop them:
   Code-owned path (`.github/CODEOWNERS`, gitignore rules, a rename's old path too) and Content
@@ -739,26 +753,28 @@ which secret", below).
     on throwaway stack #693 its review run (45912745173) logged `auto_merge=refused`, so only the
     repo setting stopped part 1 merging alone, with its own `ci / typecheck`, `ci / lint` and
     `ci / test` skipped for the top part's run ("One test run per stack") and without the stack's
-    one merge. So the script reads the PR's live `stack` from the same `GET pulls/<n>` it already
-    makes for the head (the read `review-gate.sh` and `guard / stack-base` use), and for a PR on
-    `main` in a stack asks `GET stacks/<n>` whether an open part sits above it. If one does, it
-    treats the PR as a stacked part: no auto-merge, one already on turned off, `auto_merge=stacked`.
-    A stack it can't read, or one that doesn't list the PR, counts as having a part above: in doubt,
-    auto-merge stays off. The `RESULT` line also names the stack (`stack=<n>`, `none` outside one).
-    A PR on `main` in no stack, or the last open part of one whose parts above were closed, behaves
-    as before (`on`, or `refused` while `allow_auto_merge` is off). The admin merges a stack in one
-    action ("Stacks", below). _Alternatives:_ reading `ci / stack`'s `top` answer (rejected: it
-    exists only after CI has run, the review's `post` job may finish first, and a failed lookup
-    there writes no answer, so the suite runs and a reader would have to guess, the unsafe direction
-    for auto-merge); leaving part 1 to auto-merge and relying on the top part's run (rejected: part
-    1 alone is never tested, and it would merge before that run finished or passed); treating any PR
-    with a `stack` as held, whatever is above it (rejected: `size` counts closed parts, as #693
-    shows, so a lone open part left in a stack would never auto-merge). **A known gap, older than
-    #695 (found in #718's review, 28 Nov 2026):** the script decides only when it posts a review. A
-    PR approved with auto-merge on that later becomes a lower part keeps auto-merge on, since
-    `scripts/stack.sh open` (reusing it as part 1) and `add` push only the new part, so no new head
-    and no review run reach it; it would merge alone. A stack is normally opened before any
-    approval, so the window is narrow. Its fix is #720.
+    one merge. So the script reads the PR's stack and its parts from the stacks API (`GET stacks`,
+    through the `stackOf` reader in `stack-base-guard.mjs` that `review-gate.sh` and
+    `guard / stack-base` use too; until #1167 it was the live `stack` on `GET pulls/<n>`, which
+    GitHub stopped serving on 14 Dec 2026), and for a PR on `main` in a stack checks whether an open
+    part sits above it. If one does, it treats the PR as a stacked part: no auto-merge, one already
+    on turned off, `auto_merge=stacked`. A stack it can't read, or one that doesn't list the PR,
+    counts as having a part above: in doubt, auto-merge stays off. The `RESULT` line also names the
+    stack (`stack=<n>`, `none` outside one). A PR on `main` in no stack, or the last open part of
+    one whose parts above were closed, behaves as before (`on`, or `refused` while
+    `allow_auto_merge` is off). `stack-merge.yml` merges a stack whole ("Stacks", below).
+    _Alternatives:_ reading `ci / stack`'s `top` answer (rejected: it exists only after CI has run,
+    the review's `post` job may finish first, and a failed lookup there writes no answer, so the
+    suite runs and a reader would have to guess, the unsafe direction for auto-merge); leaving part
+    1 to auto-merge and relying on the top part's run (rejected: part 1 alone is never tested, and
+    it would merge before that run finished or passed); treating any PR with a `stack` as held,
+    whatever is above it (rejected: `size` counts closed parts, as #693 shows, so a lone open part
+    left in a stack would never auto-merge). **A known gap, older than #695 (found in #718's review,
+    28 Nov 2026):** the script decides only when it posts a review. A PR approved with auto-merge on
+    that later becomes a lower part keeps auto-merge on, since `scripts/stack.sh open` (reusing it
+    as part 1) and `add` push only the new part, so no new head and no review run reach it; it would
+    merge alone. A stack is normally opened before any approval, so the window is narrow. Its fix is
+    #720.
   - **Linking refuses a lower part with auto-merge on (#720; coordinator with the admin's go-ahead,
     29 Nov 2026).** `scripts/stack.sh open` refuses when a PR it would reuse below the top part has
     `auto_merge` set, and `add` refuses when any open part of the stack has it set, before anything
@@ -856,6 +872,11 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    What it costs: a bug in the guard would let a code-owned PR through. The guard runs `main`'s
    script, CODEOWNERS and (decision 7) workflow, and all three are code-owned. CODEOWNERS still
    requests the admin's review. Rejected: keeping it on, which makes #494's bypass merges permanent.
+   **Amended 22 Dec 2026 (admin):** the bot withdraws that request when it approves, and no longer
+   makes one of its own on a PR it escalates. A pending request read as a second step, though the
+   ruleset asks for one approval, the bot's. The admin's queue is `label:review:admin`. Rejected:
+   moving CODEOWNERS where GitHub doesn't read it, since `release` still requires a code owner's
+   review.
 3. **The admin's sign-off is removing `review:admin`**, read from the PR's events. Removing a label
    fires `pull_request_target` `unlabeled`, so the guard runs on the admin's act, and the timeline
    shows it unambiguously. The run that removal fires checks that the event's head is still the PR's
@@ -867,11 +888,11 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    came from `main`'s `code-owned.yml` on `pull_request_target` (read through the record's check
    suite and workflow run), which #565 proves on a throwaway PR. The record is not a required check.
    Every guard run passes a held PR only when the label is off and such a record exists for the
-   current head. A push re-arms it: the guard runs on `synchronize`, puts the label back on any PR
-   that has ever carried it, and fails; even without that run, the new head has no record, so it
-   can't pass. A held PR is a code-owned one (the guard adds the label from the diff, as today) or
-   one the bot escalated (the bot adds it); from then on the guard reads the label, not the reason.
-   #494's Comment-review rule goes, and
+   current head. A push re-arms it (but see the unchanged rebase, below): the guard runs on
+   `synchronize`, puts the label back on any PR that has ever carried it, and fails; even without
+   that run, the new head has no record, so it can't pass. A held PR is a code-owned one (the guard
+   adds the label from the diff, as today) or one the bot escalated (the bot adds it); from then on
+   the guard reads the label, not the reason. #494's Comment-review rule goes, and
    [#104](https://github.com/sssoto17/sunny-pastures/issues/104), "Retire review:admin", is
    superseded: the label is the gate, and the escalation thread is the bot's explanation (**amended
    26 Nov 2026, #566:** a plain `escalated: <rows>` comment is, not a thread). Rejected: a Comment
@@ -885,7 +906,23 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    failed token request or record write stops the run with a failing verdict that names it, and a
    record that never shows or never verifies re-arms with a message that says which. Rejected:
    counting the write's answer (a second path to a pass, not read from the live state), and one
-   longer fixed wait (slower on every sign-off, and still a guess).
+   longer fixed wait (slower on every sign-off, and still a guess). **Carried over an unchanged
+   rebase (#1395, 22 Dec 2026; admin to approve in #1395's PR):** the record's token also names the
+   merge base the signed diff starts from. When a push replaces a signed head, the guard's
+   `synchronize` run fetches both heads and both merge bases into a bare repo, without a checkout,
+   and carries the sign-off over when (a) git makes exactly the new head's tree by moving the signed
+   change onto the new base with no conflict, and (b) the diff adds and removes the same lines
+   (`.github/scripts/unchanged-rebase.mjs`). It then writes a record on the new head, so the next
+   rebase can carry it on. Any other push, a resolved conflict, or anything it can't read or compare
+   puts the label back as before. Only a record signed since the admin's last removal of the label
+   carries, so a withdrawn sign-off stays withdrawn. The bot no longer adds the label for a
+   Code-owned path alone when `guard / code-owned` passes on the head it reviewed, or its review of
+   the rebased head would undo the carry. What it costs: code the admin signed lands on a `main`
+   they haven't seen it against, which already happens when a PR merges while behind; CI and the
+   bot's review still run on the new head. Rejected: comparing GitHub's patches (cut short for large
+   and binary files, and the same lines moved to a twin block look unchanged), `git patch-id` (the
+   same twin block), and `git range-diff` (compares commit by commit, so a squashed part never
+   matches).
 4. **One writer per head.** The job gets a name of its own (`code-owned (run)`), neither of the two
    check-run names, and the script creates or updates one `guard / code-owned` check run on the head
    through the Checks API, re-reading the live state (label, the `code-owned / sign-off` record,
@@ -922,7 +959,16 @@ same as a plain comment in the timeline (admin, 22 Nov, while merging #487), and
    session on the admin's account as the admin, so one that gets past the deny rules signs off as
    the admin; it could already bypass-merge, so this adds no power, and the events don't record
    whether a removal came from the UI or the API. Rejected: a separate sign-off identity (a second
-   account or an App only the admin holds), one more credential and more clicks per PR.
+   account or an App only the admin holds), one more credential and more clicks per PR. **Built 22
+   Dec 2026 (#1388):** the deny rules above, plus the other REST writes that drop the label
+   (deleting all of an issue's labels, or replacing the list with `PUT` or `PATCH`) and the GraphQL
+   ones. `scripts/approve-stack.sh <pr>` (`pnpm stack:approve <pr>`) is the admin's sign-off on a
+   whole stack: it lists each open part, asks once, removes the label from the held parts the bot
+   approved whose heads haven't moved since, and waits for the guard. It is a _batch command_ over
+   the same act, so the guard and its record don't change. It refuses an agent session, a CI job, a
+   shell without a terminal and any other account, and a deny rule names it. The honest limit still
+   holds: these stop mistakes, not a session set on getting past them. Rejected: a workflow the
+   admin dispatches, since the removal would then be an App's, which the guard doesn't count.
 6. **Thread resolution is no longer required** (`required_review_thread_resolution` off in `main`).
    The bot still posts the escalation thread, `escalated: <rows>`, mentioning the admin, and adds
    the label, but it stops reopening threads and stops reading its escalation threads as memory: the
@@ -1154,19 +1200,30 @@ review.
   `gh stack` and `gh pr` reach GraphQL, which the cloud GitHub proxy refuses, while `/stacks` passes
   it (checked from a cloud session, 16 Nov). The stack stays **linear**: after an edit to a lower
   part, `update` rebases each part above it onto the new head below; after a lower part merges,
-  `refresh` rebases the rest onto the base, dropping the commits the squash holds. Both push the
+  `refresh` rebases the rest onto the base, dropping the commits the squash holds (since 22 Dec 2026
+  it also moves a stack with no merged part onto a moved base, for a conflict). Both push the
   stack's own part branches with `--force-with-lease`, never `main`. The first design merged upward
   instead, and the throwaway stack showed why it can't: GitHub's "Rebase stack" failed twice on
   #313, and replaying #313 here showed the merge commit `update` had made coming out empty after
-  #312's squash, which stops a replay. It never merges and never unstacks; merging stays with the
-  admin, and `.claude/settings.json` asks before every REST, MCP and `gh stack` merge path.
-  _Alternatives:_ `gh stack` (GraphQL, so it fails in the cloud); a skill that calls the REST
-  endpoints itself (the same calls with no tests); the GitHub MCP server (it has no stack tools).
+  #312's squash, which stops a replay. It never merges and never unstacks; merging is
+  `stack-merge.yml`'s ("Merging a stack", below) or the admin's, and `.claude/settings.json` asks
+  before every REST, MCP and `gh stack` merge path. _Alternatives:_ `gh stack` (GraphQL, so it fails
+  in the cloud); a skill that calls the REST endpoints itself (the same calls with no tests); the
+  GitHub MCP server (it has no stack tools).
+- **Labels per part (22 Dec 2026).** `stack.sh open --label <branch>=<name>` labels one part, and
+  `--label <name>` still labels every part. Before, `--label review:admin` could only go on every
+  part, so parts that met no held row waited for the admin too. _Alternatives:_ `--label` applying
+  to the part it precedes (a label meant for one part, written first, would silently land on
+  another); labels in the body file (its first line is the title and the rest the PR's body).
 - **`guard / stack-base`** fails a PR whose base isn't `main` unless it's in a native stack, so a
   hand-chained PR can't slip in. On `opened` the event's `pull_request.stack` is `null`, because
   `stack.sh` links the stack after opening the PRs (seen on throwaway stack #315), so the guard asks
   GitHub again for up to 60 s before it fails. Since #358 its run comes from `ready_for_review`,
-  after the stack is linked, so the retry is a fallback.
+  after the stack is linked, so the retry is a fallback. (**#1167, 16 Dec 2026:** `GET pulls/<n>`
+  stopped serving `stack` on 14 Dec 2026, so the guard, and every other reader, finds the stack only
+  through `stackOf`, which pages `GET stacks`, prefers an open stack over a closed one that still
+  lists the PR, and never reads the `stack` field on the event or on `GET pulls/<n>`: GitHub serving
+  the field again changes nothing.)
 - **Approvals.** The reviewer approves each clean part, escalated ones included when the admin's
   account opened them; the escalation thread alone holds the merge ("Approvals", above). (**#495, 22
   Nov 2026, built in #565 and #566:** it approves every clean part, whoever opened it, and
@@ -1184,6 +1241,43 @@ review.
   branch"): `scripts/stack.sh refresh` does. Whether approvals survive that restack, or
   `stack.sh refresh`, is a criterion on #68, checked on the first stack after `main` goes to 1
   approval.
+- **Merging a stack (#1381; admin, 22 Dec 2026).** `stack-merge.yml` merges a stack into `main` once
+  every open part is out of draft, approved by the reviewer or the admin on its current head, green
+  and without `review:admin`. Until then an approved, green stack waited for the admin to press
+  "Merge stack", because the reviewer leaves auto-merge off on every part (#404, #695).
+  - **When.** Each end of a workflow that reports a required check, the review or the sign-off wakes
+    it, and an hourly run covers a dropped event. A wake carries no decision: every run reads every
+    open stack afresh. _Pattern:_ a level-triggered reconciler, as `merge-closes.yml` and the sweep.
+  - **How.** `PUT pulls/<n>/merge-async` on the top open part, pinned to the head the run judged,
+    squash. GitHub merges that part and every open part below it, all or none, and applies `main`'s
+    rulesets as it does
+    ([REST reference](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request-asynchronously)).
+    `bypass_rules` is never sent. It doesn't need the stack rebased first: `main` doesn't require
+    up-to-date branches, and `ci` on `push` to `main` still tests what landed. A stack in conflict
+    with `main` waits until it is rebased: a factory run does it for a factory stack, and the sweep
+    comments on any other (ADR-0012, section 9).
+  - **Stricter than the rulesets in one place.** A skipped required check passes a ruleset, so the
+    script asks for a real success of each one, and for no failed or cancelled run beside it. Only
+    `ci / typecheck`, `ci / lint` and `ci / test` may be skipped on a lower part, and then the top
+    part's head must contain that part's head. Anything it can't read keeps the stack waiting.
+  - **Tokens.** Three jobs: `decide` reads with a read-only `GITHUB_TOKEN`; `merge` runs only when a
+    stack is ready, in environment `review`, with the reviewer App's token, so no App gains a
+    permission; `close` runs only after a merge, in environment `factory`, with a token that writes
+    issues. The rule that agents never merge a PR stands: this is a fixed script from `main`, and no
+    model runs in it.
+  - **Closing issues.** The reviewer App can't write issues (#746), and `merge-closes.yml` skips a
+    part whose base isn't `main`. So `close` closes what the merged parts' closing keywords name, if
+    GitHub left it open. It reads the body, which #746 rejected for single PRs, because GitHub
+    records no closing reference on a PR based on another branch; `guard / pr-body` has already
+    checked that body's keywords, with the same parser.
+  - **Off switch.** The repo variable `STACK_MERGE` set to `false`. A run by hand
+    (`workflow_dispatch`) only logs its decisions unless `merge` is ticked.
+  - _Alternatives:_ the reviewer turning on auto-merge for the whole stack (rejected: it decides
+    only when it posts a review, so a sign-off or a check that comes later is missed, and a skipped
+    check would count as passed); a job in `merge-closes.yml` or `review.yml` (rejected: each has
+    its own trigger and token, and neither sees every event a stack waits for); a merge queue (not
+    available on this repo, below); the admin pressing "Merge stack" (still works; it is the wait
+    this removes).
 - **The reviewer covers every part (#404; admin, 21 Nov 2026).** `review.yml` has no `branches:`
   filter any more. GitHub matches that filter against the PR's base (events-that-trigger-workflows,
   "Running your `pull_request_target` workflow based on the head or base branch"), so
@@ -1193,10 +1287,11 @@ review.
   "Default branch" and `GITHUB_SHA` "Last commit on default branch", and the workflow "is taken from
   the base repository's default branch" (the same page, and securely-using-pull_request_target; read
   from `github/docs` `main`, 21 Nov 2026). The `gather` step stops on any other `GITHUB_REF`, so a
-  change there fails loudly. The gate (`review-gate.sh`) then decides by base, from `GET pulls/<n>`,
-  never the event:
+  change there fails loudly. The gate (`review-gate.sh`) then decides by base, from `GET pulls/<n>`
+  and, for the stack, the stacks API (`GET stacks`, through `stack-base-guard.mjs --stack-of`;
+  #1167: `GET pulls/<n>` stopped serving `stack` on 14 Dec 2026), never the event:
   - a PR on `main` is reviewed as before;
-  - a PR on another base is reviewed only when its live `stack` is set, the same test as
+  - a PR on another base is reviewed only when the stacks API lists it in a stack, the same test as
     `guard / stack-base`, so a hand-chained PR the guard refuses gets no review. The event's `stack`
     is `null` on `opened`, but parts open as drafts and are marked ready once linked (#358), so the
     run that reviews a part already sees its stack. There is no retry: a part that isn't linked yet
@@ -1243,8 +1338,9 @@ review.
   keeping `branches: [main]` and listing each stack's base (bases are lane branches, unknown ahead
   of time); a `branches-ignore` list (the same problem); calling `stack-base-guard.mjs` from the
   gate (its one-minute retry exists for `opened`, which the draft flow no longer needs, and it would
-  add a Node step ahead of every review); reading the event's `pull_request.stack` (`null` on
-  `opened`).
+  add a Node step ahead of every review; **#1167 reversed this in part:** the gate now runs its
+  `--stack-of` reader, without the retry, since `GET pulls/<n>` no longer names the stack); reading
+  the event's `pull_request.stack` (`null` on `opened`).
 
 - **Code-owner review on stacks: a finding, not a decision** (the admin took the decision out of
   #264, 16 Nov 2026). On a PR the admin's account opened, code-owner review showed no gate of its
@@ -1287,7 +1383,8 @@ review.
   `stack.sh` or `gh stack` avoids them. So they land on drafts:
   - `scripts/open-pr.sh` opens every PR as a draft (`draft: true` on REST create). The `open-pr` run
     links a stack part into the stack, then marks it ready; `stack.sh` keeps part 1 a draft until
-    the stack exists, then marks it ready. So `ready_for_review` carries `pull_request.stack`.
+    the stack exists, then marks it ready. So the stack exists when the `ready_for_review` runs
+    start.
   - `stack.sh update` and `refresh` turn the parts they move into drafts, push, and wait until
     `GET pulls/<n>` shows each part's pushed head and, above part 1, the part below's new head as
     its base. Then they mark those parts ready. A wait that times out fails loudly and leaves the
@@ -1746,10 +1843,11 @@ dispatches (it would hold the Project token and `actions: write` together).
   considered: counting by branch name (`<n>-` versus `claude/…`; a local lane pushes a `<n>-`
   branch, and the commits are what the factory alone writes as its bot user); "every commit" as for
   fix rounds (a lane's or the admin's fix commit would drop a factory PR out of the queue it still
-  waits in). Then the eligible issues (admin, 23 Nov 2026, #619: `factory:ready` is the only gate):
-  open, at `factory:ready` after the reconcile (below), opened by the owner or a collaborator, with
-  no `blocked:*` label, no open native blocker (`GET …/issues/{n}/dependencies/blocked_by`), no open
-  PR from a `<n>-` branch and no `<n>-` branch (the gate's rules, so the sweep doesn't dispatch what
+  waits in). Since #1113 an issue's PRs count once, so a factory stack is one PR (ADR-0012, section
+  9). Then the eligible issues (admin, 23 Nov 2026, #619: `factory:ready` is the only gate): open,
+  at `factory:ready` after the reconcile (below), opened by the owner or a collaborator, with no
+  `blocked:*` label, no open native blocker (`GET …/issues/{n}/dependencies/blocked_by`), no open PR
+  from a `<n>-` branch and no `<n>-` branch (the gate's rules, so the sweep doesn't dispatch what
   the gate would refuse). Status, Mode and Track aren't read: Backlog, Ready, In progress or In
   review all qualify, so the admin can label a whole chain at once and the factory walks it in
   blocker order.
@@ -2003,7 +2101,9 @@ bypass too. **The interim rule (decided 8 Nov): no unattended factory runs until
   App, it checks the author. (Amended 19 Nov: the App opens agent PRs, so the check, built as
   `guard / acceptance`, reads only the PR's author: a `[bot]` author fails it, and trailers aren't
   read, because they would also catch the admin's own commissioned runs;
-  [ADR-0007](0007-apps-web-and-game-api.md), section 6.)
+  [ADR-0007](0007-apps-web-and-game-api.md), section 6. Amended 14 Dec, #1085: on a bot PR that
+  touches the folder it also reads each commit's GitHub author and committer, and passes when every
+  commit there is the admin's; "Admin-authored pins on a bot PR".)
 
 **No merge guard for unattended sessions (decided 8 Nov).** On 7 Nov the admin allowed one only
 "once #37 shows how to detect them", and map #59 kept it open in case the factory got no App of its
@@ -2239,6 +2339,57 @@ environment, where an issue number covers one issue. Detecting the admin's runs 
 branch: ADR-0007 rejects it, it's easy to fake. `gh pr create`: GraphQL, which the cloud proxy
 refuses, and an `ask` rule already.
 
+### Admin-authored pins on a bot PR (#1085)
+
+**Decided 14 Dec 2026** (weekly retro #1012, decision 2; #1085). A product PR that opens a rules
+version needs the admin's pin under `tests/acceptance/` (ADR-0006), and the factory opens that PR.
+The admin pushed the pin onto the bot's branch, `guard / acceptance` failed the PR for its author,
+and the admin had to close it and reopen it as their own: #906 for #856, #982 for #946, and on 14
+Dec #1094 for #1082 and #1105 for #1090. Every new rules version repeats it. #989 fixed the same
+block for the release PR only.
+
+- **The rule.** A `[bot]`-authored PR whose file list touches `tests/acceptance/**` passes when
+  every commit in the PR that touches the folder has the admin as both author and committer; one by
+  the bot, a lane or anyone else fails it. "The admin" is the GitHub user REST maps the commit's
+  author and committer to (`author.login`, `committer.login`, a `User`), checked by `isAdmin`
+  against `ADMIN`, the one copy, both in `.github/scripts/diff.mjs`, which `guard / code-owned` also
+  uses for the sign-off; the free-text git name is never read, and a commit that maps to no GitHub
+  user on either side fails. MUST-15.2's contract is unchanged: only the admin authors a change to
+  the acceptance tests.
+- **How it reads.** Only a bot PR that touches the folder costs more requests: the PR's commits
+  (`GET pulls/{n}/commits`, paged 100 at a time, at most 250, so a PR with more exits 2), then, for
+  each commit that isn't wholly the admin's, its files (`GET commits/{sha}`, paged 100 at a time; a
+  list of 3000, REST's most, exits 2). A merge's files are REST's diff from its first parent
+  (checked on #946's merge 43fe3739: 13 files, as a compare from its first parent lists, not 18 from
+  its second), so a lane's merge that brings a change under the folder in fails, the safe reading.
+  The cost: a lane that merges `main` into such a PR after `main` gained an acceptance change fails
+  it again, and the admin merges `main` in (or rebases) as their own commit instead. The workflow,
+  its token and its read-only scopes are unchanged; the release PR and the admin's PRs still pass
+  without these requests.
+- **Pattern: an allowlist of verified identities per change unit** (a guard clause per commit). The
+  PR-author rule stays the coarse filter; the commit check only narrows what a bot PR may carry.
+- **The honest limit.** GitHub maps an unsigned commit to a user by its email, which a commit can
+  name freely, so a lane that writes the admin's email as author and committer passes this check. It
+  can't pass the next one: the folder is code-owned, so `guard / code-owned` holds the PR until the
+  admin removes `review:admin` on its head, and any later push puts the label back (#565). The check
+  moves the reopen out of the admin's way; the admin's read of the PR is still the boundary, as for
+  the accepted limit in ADR-0007, section 6 (#425).
+
+**Alternatives considered.**
+
+- **A label** (`acceptance:admin`, say) that lets the PR pass: any lane can add a label, so it would
+  turn the guard off for a PR by request.
+- **Only an admin-opened PR** (today's rule): it stays safe, but it is the reopen this decision
+  removes, once per rules version.
+- **A signed-commit check** (the admin's commits must carry a verified signature): the admin's pin
+  0f1f253 on #946 isn't signed, and lane commits made in a cloud session are signed by GitHub
+  (`verification.verified` is true on them), so a signature says who signed, not who wrote it. It
+  would make the admin set up commit signing first; it stays the way to close the honest limit above
+  if the admin wants it.
+- **Trailers or the git name:** free text an agent writes, rejected since #384 (ADR-0007, section
+  6).
+- **Reading the commits only by the PR's pushers:** REST doesn't say who pushed a commit.
+
 ## 3. Merge methods
 
 **Current state.** All three methods are enabled. Merge commits were used for #3, #26 and #30. #13,
@@ -2331,7 +2482,9 @@ pushes to PR branches, as a preview, and deploys the production branch (usually 
 production. It keeps its own environment variables per environment (Production, Preview,
 Development), and a Preview variable can be limited to one branch
 ([Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github),
-[environment variables](https://vercel.com/docs/environment-variables), checked 7 Nov). So:
+[environment variables](https://vercel.com/docs/environment-variables), checked 7 Nov). So (amended
+14 Dec 2026, #1110: PR branches no longer deploy, so MUST-17.3 is unmet; "Git deploys: `main` only",
+below):
 
 - **MUST-17.3** (each PR gets a preview on the staging Supabase project) stays a Vercel setting:
   preview variables point at staging.
@@ -2341,6 +2494,59 @@ Development), and a Preview variable can be limited to one branch
   ([Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github), checked 7 Nov). The docs
   don't give the names of the GitHub environments those deployments use. Check them once Vercel is
   connected (Q10).
+
+### Git deploys: `main` only (admin, 14 Dec 2026, #1110)
+
+**The decision.** Vercel's Git integration deploys `main` and no other branch.
+`apps/web/vercel.json` (the project's Root Directory is `apps/web`, #63) sets
+`"git": { "deploymentEnabled": { "**": false, "main": true } }`, with `$schema` set to
+`https://openapi.vercel.sh/vercel.json`. "If a branch matches multiple rules and at least one rule
+is `true`, a deployment will occur"
+([Git configuration, `git.deploymentEnabled`](https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled),
+quoted in #1110 on 14 Dec), so `main` matches both keys and still deploys. A push to any other
+branch, every PR branch and every stack part included, starts no Vercel deployment.
+
+- **Why.** Vercel Hobby allows 100 deployments a day ([Limits](https://vercel.com/docs/limits), read
+  14 Dec). On 14 Dec the project hit it: of 91 deployments in the 24 hours before, 77 were PR
+  previews, mostly stack parts and their rebases, and 13 were `main`. From then on staging (`main`,
+  the playtest URL) missed every merge, with playtests on 15–17 and 21–23 Dec.
+- **A one-off preview** is the admin's `vercel deploy` from the CLI, or local dev. There is no
+  opt-in branch pattern. (Amended 22 Dec 2026: one shared preview on demand, below.)
+- **The Ignored Build Step stays as it is.** A build it skips is `CANCELED` and still counts toward
+  the deployment quota
+  ([Project settings, Ignored Build Step](https://vercel.com/docs/project-configuration/project-settings#ignored-build-step),
+  quoted in #1110), so no ignore rule can save quota; only `deploymentEnabled` does. The rule
+  (`git diff --quiet HEAD^ HEAD -- ../../apps ../../packages`, #63) now runs on `main` alone, where
+  `HEAD^` of a merge commit is the previous `main`. It still skips a docs-only merge, and it still
+  misses a change to the root `package.json` or `pnpm-lock.yaml` (#63). Deciding it stays with #562.
+- **`release` is not in the list.** Vercel still tracks `main` as its production branch (#1110:
+  "staging (`main`, Vercel's Production, the playtest URL)"). When it moves to `release` (area 2,
+  "Release gate", decision 1), the same change adds `"release": true` to this file, or the release
+  doesn't deploy. _Inference:_ Vercel reads `vercel.json` from the commit it builds, so the entry
+  has to be on `main` before the release PR merges. **Amended 22 Dec 2026 (#1354):**
+  `"release": true` is in the file now, ahead of the move. It changes no deployment by itself:
+  Vercel's production branch is a dashboard setting, still `main`, and `release` gets a push only
+  when a release PR merges. If one merged before the move, `release` would build as a preview and
+  the playtest URL would stay on `main`'s build. The move has an order: the production branch first,
+  then the Production variables. The other way round, the next merge to `main` would put the
+  playtest URL on the production database.
+- **One preview on demand (admin, 22 Dec 2026).** `"preview": true` is in the list too, for one
+  fixed branch, `preview`. `scripts/preview.sh <PR>` puts one PR, merged with `main`, on it when a
+  UI build is ready for the admin to play (`docs/agents/ui-builds.md`), so a try costs one
+  deployment, whatever the number of pushes or stack parts. The script only ever fast-forwards that
+  branch. The build runs in Vercel's Preview scope, which holds staging's variables, so it can't
+  reach the production project; until the production branch moves to `release`, staging's database
+  is also the playtest URL's. A PR with a migration `main` lacks is refused, as in "Hosted Supabase
+  migrations". Pattern: a deploy branch as a single slot. _Rejected:_ `vercel deploy` from a lane (a
+  Vercel token in every session), force-pushing the PR's head (denied, and it may predate this
+  entry).
+- **What it costs.** No PR has a Vercel preview, so MUST-17.3 ("each PR gets a Vercel preview")
+  isn't met by Git deploys while this holds, and the `preview / …` checks (#43) have nothing to
+  measure on a PR ("Preview checks", area 2). PRs no longer get a `Vercel` commit status;
+  `main checks` doesn't require it, nor any deployment.
+- **Rejected:** Vercel Pro for December (admin, 14 Dec); a stricter Ignored Build Step (skipped
+  builds still count); an opt-in branch pattern for previews (a stack would still deploy every
+  part).
 
 ### Only a release tag ships to production (decided 7 Nov)
 
@@ -2358,7 +2564,7 @@ decisions 1 and 5, Consequence 8).
 <!-- prettier-ignore -->
 | Where | Deployed by | Data |
 |---|---|---|
-| Each PR | Vercel's Git integration, as a preview (MUST-17.3) | staging Supabase |
+| Each PR | Vercel's Git integration, as a preview (MUST-17.3); none since 14 Dec 2026 (#1110) | staging Supabase |
 | `main` | Vercel's Git integration, as a preview branch with its own fixed staging domain | staging Supabase |
 | A `v*` tag on `main` | The `deploy` workflow in Actions | production Supabase |
 
@@ -2367,7 +2573,11 @@ integration deploys `main` as Vercel's **Production**, and the Production scope 
 **staging** variables, `DATABASE_URL` included (#591). That URL is the playtest URL. The
 `staging / migrate` workflow migrates staging on each push to `main` (below). The plan in this
 section, `main` as a preview phase and production from a tag, is M7's, with #562's full answer and
-#590; the Preview-scope wording under "Hosted Supabase migrations" is that plan too.
+#590; the Preview-scope wording under "Hosted Supabase migrations" is that plan too. (Amended 14 Dec
+2026, #1110: Vercel's Git deploys are now `main` only, through `git.deploymentEnabled` in
+`apps/web/vercel.json`, "Git deploys: `main` only" above. Every option #562 weighs starts from that
+file: one that turns off `main`'s Git deploys, or moves Vercel's production branch, edits its
+`deploymentEnabled` keys.)
 
 - **`main` becomes staging.** Vercel lets a branch be a "preview phase" with its own domain and its
   own variables ([Git deployments, "Multiple preview phases"](https://vercel.com/docs/git), checked

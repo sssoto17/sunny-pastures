@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Sunny Pastures: a sun over two green hills, hand-written in the palette's colours (#1289). -->
+  <clipPath id="tile"><rect width="32" height="32" rx="7"/></clipPath>
+  <g clip-path="url(#tile)">
+    <rect width="32" height="32" fill="#f7f2e7"/>
+    <path d="M16 3.5v3M6.5 7.5l2.1 2.1M25.5 7.5l-2.1 2.1M3 16.5h3M29 16.5h-3" stroke="#d9a93a" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="16" cy="16.5" r="6.5" fill="#d9a93a"/>
+    <path d="M0 22.5Q16 15 32 22.5V32H0Z" fill="#86985f"/>
+    <path d="M0 27.5Q16 22 32 27.5V32H0Z" fill="#4f6b2e"/>
+  </g>
+</svg>

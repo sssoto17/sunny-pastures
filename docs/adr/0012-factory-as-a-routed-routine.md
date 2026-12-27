@@ -141,11 +141,11 @@ the runtime and go ahead either way, as the build tickets under #58.
   while the round ran), and reads the D7 count from the plan comment's line
   `CI fix rounds: <k> of 2`, which the run sets; at 2 the run stops through `finish.sh cap`. The
   sweep selects it on the admin's Request changes too (`HANDOFF_REVIEWERS` in `factory-rules.mjs`).
-- **Conflict mode (D12):** merge `origin/main` in (no rebase, no force-push), resolve, push. No
-  in-run review or tests, unless a code hunk's resolution is neither side verbatim: then
-  `check:fast` and the related unit tests. A lockfile is regenerated. A conflict plus changes
-  requested is one revise run. Built (#711): `finish.sh conflict` and `finish.sh revise` refuse a
-  branch that no longer holds the PR's head, or a new commit without
+- **Conflict mode (D12):** merge `origin/main` in (no rebase, no force-push; a stack is rebased
+  instead, section 9), resolve, push. No in-run review or tests, unless a code hunk's resolution is
+  neither side verbatim: then `check:fast` and the related unit tests. A lockfile is regenerated. A
+  conflict plus changes requested is one revise run. Built (#711): `finish.sh conflict` and
+  `finish.sh revise` refuse a branch that no longer holds the PR's head, or a new commit without
   `Factory-Run: revise|conflict <N>`, and push plainly. A conflict run ends
   `FACTORY merged: <N>-<slug>`, which the Stop hook doesn't check (section 7): its route's steps
   would void the "no tests" rule above.
@@ -201,6 +201,15 @@ the runtime and go ahead either way, as the build tickets under #58.
   PR's newest stop comment for the line (one more read per PR on every sweep, and an author check on
   a public repo's comments, for text the admin reaches from the PR anyway); a label per stop (a
   label carries no reason).
+- **An issue run's stop is said on the issue (#1383).** When the reconcile ends a run at
+  `factory:failed`, the App's comment quotes the run's stop reason, since the plan comment is only
+  edited, which notifies nobody. `factory-label.sh` reads the issue's comments as it writes that
+  one, and `factory-stop-reason.mjs` takes the `Report` block's stop line, or triage's question. It
+  reads only a trusted author's comment, written since the run's claim, and says so when it finds
+  none. Pattern: a tolerant reader over the comments the run already writes. Alternatives
+  considered: `finish.sh stop` posting a comment of its own (a second comment for each stop, beside
+  the App's); the gather reading the comments (a read on every sweep, for text only a failed move
+  needs).
 - The sweep appends stops, caps, timeouts and failures to the Retro inbox (#55), and flags a class
   seen twice (`AGENTS.md`, "A mistake that happens twice").
 - The factory never edits its own command, rules, routes, hooks or personas during a run. A
@@ -209,22 +218,23 @@ the runtime and go ahead either way, as the build tickets under #58.
   paths, in the repo and in any worktree of it: `.claude/commands/factory.md`,
   `.claude/commands/factory/**`, `scripts/factory/**`, any `factory-route.mjs`, what the run's code
   loads from `.github/scripts/` (`diff.mjs`, the route CLI's import, and `factory-review.mjs`,
-  `review-merge.sh`'s parser; a test walks the import graph and fails on a module the list misses;
-  #771), the vendored `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`,
-  `.claude/agents/**`, `.claude/settings.json`, `.claude/settings.local.json`, the rules a run reads
-  (#829: `.github/factory-prompt.md`, which `/factory` reads as rules, and what `/factory` and it
-  name as rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; the skills
-  the run invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those they
-  name in turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`, and the checklists they
-  share in `.agents/references/`; a test walks the names and fails on a file or skill that is
-  neither protected nor listed as left writable), and a folder that holds any of them (`.github` and
+  `review-merge.sh`'s parser, and `stack-base-guard.mjs`, the stack reader of `finish.sh` and
+  `revise-findings.sh`; a test walks the import graph and fails on a module the list misses; #771),
+  the vendored `.claude/commands/plan.md` and `build.md`, `.claude/hooks/**`, `.claude/agents/**`,
+  `.claude/settings.json`, `.claude/settings.local.json`, the rules a run reads (#829:
+  `.github/factory-prompt.md`, which `/factory` reads as rules, and what `/factory` and it name as
+  rules, `.github/pull_request_template.md`, `.github/CODEOWNERS` and this ADR; the skills the run
+  invokes, those `/factory`, `factory-prompt.md`, `/plan` and `/build` name and those they name in
+  turn, under `.claude/skills/<name>/` and `.agents/skills/<name>/`, and the checklists they share
+  in `.agents/references/`; a test walks the names and fails on a file or skill that is neither
+  protected nor listed as left writable), and a folder that holds any of them (`.github` and
   `.github/scripts` too, which hold `factory-route.mjs`; #748; `docs`, `docs/adr`, `.claude/skills`,
   `.agents` and `.agents/skills`; #829). Left writable: `AGENTS.md`, `CONSTRAINTS.md`, `REVIEW.md`
   and `docs/agents/code-style.md`, the lane rules a run's issue may change (a retro's new standard),
   which code-owner review holds for the admin; the files a run's work changes (`package.json`,
-  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.fallowrc.jsonc`); `scripts/open-pr.sh`, code
-  `finish.sh` runs, not rules; and the skills no run names (Impeccable's scripts write next to it).
-  It refuses exactly (the hook's header is the full list):
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.fallowrc.jsonc`); `scripts/open-pr.sh` and
+  `scripts/stack.sh`, code `finish.sh` runs, not rules; and the skills no run names (Impeccable's
+  scripts write next to it). It refuses exactly (the hook's header is the full list):
   1. the file tools on a protected path, after symlinks and `..`;
   2. a Bash command whose text names `.claude/hooks`, `.claude/settings`, `.claude/agents`,
      `.claude/commands/factory`, `scripts/factory` (but not in `.github/scripts/factory-sweep.mjs`
@@ -408,6 +418,58 @@ Alternatives rejected:
 - **Q5, classifying in the gather (jq), page by page.** That is the copy that already drifted, and
   it judges each page alone; the gather becomes a plain reader of every page and the sweep
   classifies them in one list, so a lane commit on page 2 makes a PR `mixed`, not `own`.
+
+## 9. Stacks (#1113)
+
+A run over the split size used to stop and leave its branch for an attended split (#783). That
+happened on at least 14 issues by 22 Dec 2026, though most of those runs had already made one commit
+for each planned part. The run now opens the stack itself (admin, 22 Dec 2026):
+
+- **The same run cuts, checks and opens it.** The top part is the run's branch, `<N>-<slug>`, so the
+  `FACTORY ready` line, the Stop hook and the sweep's `<N>-` reading hold unchanged; the parts below
+  are `<N>-<slug>-p1`, `-p2` and so on. `finish.sh stack` refuses before anything is pushed unless
+  each part is built on the one below, is under the cap and has its own route's steps recorded at
+  its own tip (`factory-route.mjs missing`), and then `scripts/stack.sh open` does the rest.
+- **`finish.sh` holds the lower parts' steps, not the Stop hook.** CI runs typecheck, lint and test
+  on the top part only (ADR-0002, area 2, "Stacks"), so this is where a part that can't pass alone
+  is caught, and it has to be before the push. The hook still checks the whole diff at the top.
+- **A stack is one PR to the sweep:** once against the open-PR cap, by the issue number in its
+  branches, and one revise run for the findings of all its parts, counted as one round (D7). A run
+  that changes one part leaves the heads below it alone, so on a stack a verdict given after the
+  last claim starts a run even when the head is older; a lone PR keeps "never twice on one head".
+- **A revision goes into the part that breaks** and is carried up with a rebase, then
+  `finish.sh revise` pushes through `scripts/stack.sh update`. This is the one exception to "a PR
+  run never rewrites history": a stack stays linear, since GitHub's restack stops on a merge commit
+  (#315), and each push carries a lease on the head the run fetched.
+- **Still a stop:** a part over the cap or one that can't pass alone, with the reason on the issue
+  (section 5). A stack with a part that a lane or the admin pushed to gets no run.
+- **A stack in conflict with `main` is found and fixed by itself (22 Dec 2026).** GitHub's
+  `mergeable` compares a part with the one below, so it misses a conflict above the lowest part. The
+  sweep's gather therefore moves each part's own change onto `main` in turn with `git merge-tree`,
+  in a bare repo with no checkout (`stack-conflicts.mjs`), and the first part that doesn't apply is
+  the one that caused it. The sweep reads every open stack on each wake, a push to `main` included.
+  - _A factory stack_ gets one `conflict` run. It rebases the whole stack onto `main`, resolving in
+    the part where the rebase stops, and `finish.sh conflict` pushes through
+    `scripts/stack.sh update`. A part sent back gets the revise run instead, which resolves the
+    conflict first (D12). A run claimed after every part's head holds the next one, so a stack whose
+    run failed isn't tried again until a part moves; the run's stop is on its PR.
+  - _Any other stack_ gets one comment, on the part that caused it, with the files and the commands.
+    The same part, head and files never get a second one. It comes from the factory's App in a job
+    of its own, with `pull-requests: write` alone. With the kill switch off the sweep reads nothing,
+    so it posts nothing either.
+
+Pattern: the **facade** `finish.sh` already is, over `scripts/stack.sh`, with the checks as
+**preconditions** on the push. Alternatives considered: a `/factory stack <N>` mode fired by a later
+sweep (#1113's first idea; another claim, dispatch and fresh checkout for work the run has in front
+of it); reading each PR's stack from GitHub in the sweep's gather (another read a sweep, for what
+the branch names say; since the conflict check the gather does read the stacks, for that alone); one
+revise run for each part (each moves the parts above, so their reviews start over, and four parts
+would spend the two rounds at once); one PR over the cap under `review:admin` (the review the cap
+exists to prevent); and stopping, as before. For conflicts: rebasing every stack each time `main`
+moves (each rebase starts CI and the review over, and most stacks merge while behind); `mergeable`
+on each part (blind above the lowest one); a workflow of its own for the comments (a second reader
+of the same stacks, with its own triggers); and a run that fixes lanes' stacks too (it would rewrite
+branches a session may have checked out).
 
 ## Consequences
 

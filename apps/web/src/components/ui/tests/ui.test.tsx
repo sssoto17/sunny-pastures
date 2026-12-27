@@ -1,5 +1,6 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef, useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,14 +8,18 @@ import {
 	Button,
 	Coin,
 	Dialog,
+	Flyout,
 	IconButton,
+	LoopPill,
 	Meter,
 	Panel,
-	PickTile,
+	PictureList,
 	Popover,
+	ProfileButton,
 	Reason,
 	SheetDialog,
 	showToast,
+	SlotDisc,
 	TabbedDialog,
 	Tally,
 	TileButton,
@@ -189,6 +194,40 @@ describe("Badge", () => {
 	});
 });
 
+describe("SlotDisc", () => {
+	it("draws the running job plain, with a slim bar its name already says and the time under it (#1203)", () => {
+		const { container } = render(
+			<SlotDisc
+				label="Bread, running, 2 min left"
+				state="running"
+				progress={0.25}
+				caption="2 min"
+			/>,
+		);
+
+		const disc = screen.getByRole("img", { name: "Bread, running, 2 min left" });
+		expect(disc.className).not.toContain("conic-gradient");
+		const bar = container.querySelector<HTMLElement>("[data-slot-bar]");
+		expect(bar?.getAttribute("aria-hidden")).toBe("true");
+		expect(bar?.querySelector<HTMLElement>("span")?.style.width).toBe("25%");
+		expect(container.textContent).toBe("2 min");
+	});
+
+	it("gives only the running job a bar, and the other slots their word (#1203)", () => {
+		const { container } = render(
+			<>
+				<SlotDisc label="Bread, waiting" state="waiting" caption="Next" />
+				<SlotDisc label="Bread, done" state="done" caption="Ready" />
+				<SlotDisc label="Free slot" state="free" caption="Add" onAdd={vi.fn()} />
+			</>,
+		);
+
+		expect(container.querySelector("[data-slot-bar]")).toBeNull();
+		expect(container.textContent).toBe("NextReadyAdd");
+		expect(screen.getByRole("button", { name: "Free slot" })).toBeTruthy();
+	});
+});
+
 describe("Panel", () => {
 	it("is a region named by its label", () => {
 		render(<Panel label="Orders">Nothing yet.</Panel>);
@@ -223,42 +262,390 @@ describe("Meter", () => {
 		expect(meter.textContent).toContain("30 of 50 goods");
 	});
 
-	describe("the hud variant (#1016)", () => {
-		function renderHud() {
+	describe("the warn tone (#1264)", () => {
+		function renderFill(value: number, isWarning?: boolean) {
+			render(<Meter label="Barn" value={value} max={100} {...(isWarning ? { warn: true } : {})} />);
+			const fill = screen
+				.getByRole("meter", { name: "Barn" })
+				.querySelector<HTMLElement>("[data-meter-fill]");
+			return fill?.className.split(" ") ?? [];
+		}
+
+		it.each([
+			[0, "bg-success"],
+			[79, "bg-success"],
+			[80, "bg-warning"],
+			[99, "bg-warning"],
+			[100, "bg-danger"],
+		])("at %i%% fills in %s", (value, colour) => {
+			const classes = renderFill(value, true);
+
+			expect(classes).toContain(colour);
+			expect(
+				["bg-success", "bg-warning", "bg-danger"].filter((tone) => classes.includes(tone)),
+			).toEqual([colour]);
+		});
+
+		it("changes its fill's colour in 240 ms, eased out", () => {
+			const classes = renderFill(80, true);
+
+			expect(classes).toEqual(
+				expect.arrayContaining(["transition-colors", "duration-(--duration-base)", "ease-out"]),
+			);
+		});
+
+		it("also moves its fill to a new share in 400 ms, eased out, when it grows (#1265)", () => {
+			render(<Meter label="Barn" value={50} max={75} warn grows />);
+			const fill = screen
+				.getByRole("meter", { name: "Barn" })
+				.querySelector<HTMLElement>("[data-meter-fill]");
+
+			expect(fill?.className.split(" ")).toEqual(
+				expect.arrayContaining([
+					"transition-[width,background-color]",
+					"duration-[var(--duration-slow),var(--duration-base)]",
+					"ease-out",
+				]),
+			);
+			expect(fill?.className.split(" ")).not.toContain("transition-colors");
+		});
+
+		it("keeps the fill Highlight in forced colours", () => {
+			expect(renderFill(100, true)).toEqual(
+				expect.arrayContaining([
+					"forced-colors:bg-[Highlight]",
+					"forced-colors:forced-color-adjust-none",
+				]),
+			);
+		});
+
+		it("is off by default: a full meter stays hedge green, with no transition", () => {
+			const classes = renderFill(100);
+
+			expect(classes).toContain("bg-success");
+			expect(classes).not.toContain("bg-danger");
+			expect(classes).not.toContain("transition-colors");
+		});
+	});
+
+	it("has an oatmeal track by default and a linen one on an oatmeal surface (#1264)", () => {
+		render(
+			<>
+				<Meter label="Barn" value={30} max={50} />
+				<Meter label="Silo" value={30} max={50} surface="inset" />
+			</>,
+		);
+		const track = (name: string) =>
+			screen
+				.getByRole("meter", { name })
+				.querySelector<HTMLElement>("[data-meter-track]")
+				?.className.split(" ") ?? [];
+
+		expect(track("Barn")).toContain("bg-inset");
+		expect(track("Barn")).not.toContain("bg-card");
+		expect(track("Silo")).toContain("bg-card");
+		expect(track("Silo")).not.toContain("bg-inset");
+	});
+
+	describe("the inline variant (#1177)", () => {
+		function renderInline() {
 			render(
 				<Meter
-					variant="hud"
-					label="Level 2"
-					value={3}
-					max={12}
-					valueLabel="3 of 12 XP to Level 3"
-					token={2}
-					shortValue="3 / 12 XP"
+					variant="inline"
+					label="Level 3"
+					value={18}
+					max={30}
+					valueLabel="18 of 30 XP to Level 4"
+					shortValue="18 / 30 XP"
 				/>,
 			);
-			return screen.getByRole("meter", { name: "Level 2" });
+			return screen.getByRole("meter", { name: "Level 3" });
 		}
 
 		it("is named by its label, with its valueLabel announced", () => {
-			const meter = renderHud();
+			const meter = renderInline();
 
-			expect(meter.getAttribute("aria-valuetext")).toBe("3 of 12 XP to Level 3");
-			expect(meter.getAttribute("aria-valuemax")).toBe("12");
+			expect(meter.getAttribute("aria-valuetext")).toBe("18 of 30 XP to Level 4");
+			expect(meter.getAttribute("aria-valuemax")).toBe("30");
 		});
 
-		it("shows the token and the short value, hidden from assistive tech, not the label", () => {
-			const meter = renderHud();
+		it("shows the short value twice, over the track and over the fill, hidden from assistive tech", () => {
+			const meter = renderInline();
 
-			expect(screen.getByText("2").getAttribute("aria-hidden")).toBe("true");
-			expect(screen.getByText("3 / 12 XP").getAttribute("aria-hidden")).toBe("true");
-			expect(meter.textContent).not.toContain("Level 2");
+			const values = screen.getAllByText("18 / 30 XP");
+			expect(values).toHaveLength(2);
+			expect(values.every((value) => value.getAttribute("aria-hidden") === "true")).toBe(true);
+			expect(meter.textContent).not.toContain("Level 3");
 		});
 
-		it("fills its track to the value's share of the maximum", () => {
-			const fill = renderHud().querySelector<HTMLElement>("[data-meter-fill]");
+		it("clips the fill's layer to the value's share of the maximum", () => {
+			const fill = renderInline().querySelector<HTMLElement>("[data-meter-fill]");
 
-			expect(fill?.style.width).toBe("25%");
+			expect(fill?.style.clipPath).toBe("inset(0px 40% 0px 0px)");
 		});
+	});
+});
+
+describe("Flyout", () => {
+	function FlyoutUnder({
+		isPinned,
+		onOpenChange = vi.fn(),
+	}: {
+		isPinned: boolean;
+		onOpenChange?: (isOpen: boolean) => void;
+	}) {
+		const ref = useRef<HTMLButtonElement>(null);
+		return (
+			<>
+				<button ref={ref} type="button">
+					Robin
+				</button>
+				<Flyout
+					triggerRef={ref}
+					isOpen
+					isPinned={isPinned}
+					onOpenChange={onOpenChange}
+					label="Level and XP"
+				>
+					<p>Earn 12 XP</p>
+				</Flyout>
+			</>
+		);
+	}
+
+	it("is a dialog named by its label once pinned, and Escape closes it (#1177)", async () => {
+		const onOpenChange = vi.fn();
+		render(<FlyoutUnder isPinned onOpenChange={onOpenChange} />);
+
+		expect(screen.getByRole("dialog", { name: "Level and XP" }).textContent).toBe("Earn 12 XP");
+		await userEvent.keyboard("{Escape}");
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("is a card that takes no focus while a pointer holds it open", () => {
+		render(<FlyoutUnder isPinned={false} />);
+
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(
+			screen.getByRole("group", { name: "Level and XP" }).contains(document.activeElement),
+		).toBe(false);
+	});
+
+	describe("lined up with a piece inside its trigger (#1245)", () => {
+		const boxes = new Map<Element, { left: number; width: number }>();
+
+		function FlyoutAligned({ isAligned }: { isAligned: boolean }) {
+			const ref = useRef<HTMLButtonElement>(null);
+			const meterRef = useRef<HTMLSpanElement>(null);
+			return (
+				<>
+					<button ref={ref} type="button">
+						Robin
+						<span ref={meterRef} data-testid="meter" />
+					</button>
+					<Flyout
+						triggerRef={ref}
+						{...(isAligned ? { alignRef: meterRef } : {})}
+						isOpen
+						isPinned={false}
+						onOpenChange={vi.fn()}
+						label="Level and XP"
+					>
+						<p>Earn 12 XP</p>
+					</Flyout>
+				</>
+			);
+		}
+
+		function placeBoxes(button: { left: number; width: number }, meter: typeof button) {
+			boxes.set(screen.getByRole("button", { name: "Robin" }), button);
+			boxes.set(screen.getByTestId("meter"), meter);
+		}
+
+		function findCard() {
+			const card = screen.getByRole("group", { name: "Level and XP" }).parentElement;
+			if (card === null) throw new Error("The flyout has no card.");
+			return card;
+		}
+
+		afterEach(() => {
+			boxes.clear();
+			vi.restoreAllMocks();
+		});
+
+		/** Renders the card lined up with the meter, the two boxes placed before it measures. */
+		function renderAligned(button: { left: number; width: number }, meter: typeof button) {
+			vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+				this: HTMLElement,
+			) {
+				const box = boxes.get(this) ?? { left: 0, width: 0 };
+				return DOMRect.fromRect({ x: box.left, y: 0, width: box.width, height: 10 });
+			});
+			const { rerender } = render(<FlyoutAligned isAligned={false} />);
+			placeBoxes(button, meter);
+			rerender(<FlyoutAligned isAligned />);
+			return findCard();
+		}
+
+		/** How the card is sized: by the variables when lined up, or by its own 18 rem. */
+		function readSizing(card: HTMLElement) {
+			return {
+				width: card.style.getPropertyValue("--flyout-width"),
+				isOwnWidth: card.className.split(" ").includes("w-72"),
+				usesVariables: card.className.includes("--flyout"),
+			};
+		}
+
+		it("starts where the piece starts and is as wide as it, and follows a resize", () => {
+			const card = renderAligned({ left: 16, width: 380 }, { left: 88, width: 298 });
+
+			expect(card.style.getPropertyValue("--flyout-start")).toBe("72px");
+			expect(card.style.getPropertyValue("--flyout-width")).toBe("298px");
+			expect(card.className).toContain("w-(--flyout-width) translate-x-(--flyout-start)");
+
+			placeBoxes({ left: 16, width: 400 }, { left: 88, width: 310 });
+			act(() => {
+				window.dispatchEvent(new Event("resize"));
+			});
+			expect(card.style.getPropertyValue("--flyout-width")).toBe("310px");
+		});
+
+		it("keeps its 18 rem width at the trigger's start while the piece is narrower, so it stays readable (WCAG 1.4.10)", () => {
+			const card = renderAligned({ left: 16, width: 200 }, { left: 88, width: 200 });
+
+			expect(readSizing(card)).toEqual({ width: "", isOwnWidth: true, usesVariables: false });
+		});
+
+		it("keeps the 18 rem width and no shift on a phone, and without a piece to line up with", () => {
+			const card = renderAligned({ left: 16, width: 380 }, { left: 88, width: 298 });
+			expect(card.className).toContain("phone:w-72 phone:translate-x-0");
+			cleanup();
+
+			render(<FlyoutAligned isAligned={false} />);
+			expect(readSizing(findCard())).toEqual({ width: "", isOwnWidth: true, usesVariables: false });
+		});
+	});
+});
+
+describe("PictureList", () => {
+	it("lists each picture's name, the picture hidden from assistive tech (#1177)", () => {
+		render(
+			<PictureList
+				items={[
+					{ key: "a", picture: <svg data-testid="a" />, name: "Strawberries" },
+					{ key: "b", picture: <svg data-testid="b" />, name: "Dairy" },
+				]}
+			/>,
+		);
+
+		const items = screen.getAllByRole("listitem");
+		expect(items.map((item) => item.textContent)).toEqual(["Strawberries", "Dairy"]);
+		expect(screen.getByTestId("a").parentElement?.getAttribute("aria-hidden")).toBe("true");
+	});
+});
+
+describe("ProfileButton", () => {
+	function renderPanel(onPress = vi.fn()) {
+		render(
+			<ProfileButton
+				label="Robin, Level 3, 12 XP to Level 4"
+				initial="R"
+				badge="3"
+				title="Robin"
+				value="18 / 30 XP"
+				progress={0.6}
+				onPress={onPress}
+			/>,
+		);
+		return screen.getByRole("button", { name: "Robin, Level 3, 12 XP to Level 4" });
+	}
+
+	it("is one button named by its label, and calls onPress (#1177)", async () => {
+		const onPress = vi.fn();
+		const button = renderPanel(onPress);
+
+		await userEvent.click(button);
+
+		expect(onPress).toHaveBeenCalledTimes(1);
+		expect(screen.getAllByRole("button")).toHaveLength(1);
+	});
+
+	it("shows the initial, the badge, the name and the value, hidden from assistive tech", () => {
+		const button = renderPanel();
+		const panel = button.closest<HTMLElement>("[data-player-panel]");
+		if (panel === null) throw new Error("The panel isn't drawn.");
+
+		for (const text of ["R", "3", "Robin", "18 / 30 XP"]) {
+			expect(within(panel).getByText(text).closest("[aria-hidden]")).not.toBeNull();
+		}
+		expect(panel.textContent).toBe("R3Robin18 / 30 XP");
+		expect(button.textContent).toBe("Robin18 / 30 XP");
+	});
+
+	it("makes the avatar a second button, named apart, that opens its own thing (#1249)", async () => {
+		const onPress = vi.fn();
+		const onAvatarPress = vi.fn();
+		render(
+			<ProfileButton
+				label="Robin, Level 3, 12 XP to Level 4"
+				initial="R"
+				badge="3"
+				title="Robin"
+				value="18 / 30 XP"
+				progress={0.6}
+				onPress={onPress}
+				avatar={{ label: "Your account", onPress: onAvatarPress }}
+			/>,
+		);
+
+		const avatar = screen.getByRole("button", { name: "Your account" });
+		expect(avatar.textContent).toBe("R3");
+		await userEvent.click(avatar);
+		expect(onAvatarPress).toHaveBeenCalledTimes(1);
+		expect(onPress).not.toHaveBeenCalled();
+
+		await userEvent.click(screen.getByRole("button", { name: "Robin, Level 3, 12 XP to Level 4" }));
+		expect(onPress).toHaveBeenCalledTimes(1);
+		expect(onAvatarPress).toHaveBeenCalledTimes(1);
+		expect(screen.getAllByRole("button")).toHaveLength(2);
+	});
+
+	it("fills its bar to the progress, and never past either end", () => {
+		const fill = (progress: number) => {
+			cleanup();
+			render(
+				<ProfileButton label="P" initial="P" badge="1" title="P" value="" progress={progress} />,
+			);
+			return screen.getByRole("button").querySelector<HTMLElement>("[style]")?.style.width;
+		};
+
+		expect(fill(0.6)).toBe("60%");
+		expect(fill(1.5)).toBe("100%");
+		expect(fill(-1)).toBe("0%");
+	});
+
+	it("hands its bar's track to meterRef, for a card lined up with it (#1245)", () => {
+		const meterRef = createRef<HTMLSpanElement>();
+		render(
+			<ProfileButton
+				label="P"
+				initial="P"
+				badge="1"
+				title="P"
+				value=""
+				progress={0.6}
+				meterRef={meterRef}
+			/>,
+		);
+
+		expect(meterRef.current?.querySelector<HTMLElement>("[style]")?.style.width).toBe("60%");
+	});
+
+	it("cuts a long name and never the value (#1132's Resolution)", () => {
+		const button = renderPanel();
+
+		expect(within(button).getByText("Robin").className).toContain("truncate");
+		expect(within(button).getByText("18 / 30 XP").className).toContain("shrink-0");
 	});
 });
 
@@ -289,6 +676,69 @@ describe("Tally", () => {
 		expect(screen.getByText("1,234 coins").className).toContain("sr-only");
 		expect(screen.getByText("1,234").getAttribute("aria-hidden")).toBe("true");
 		expect(screen.getByTestId("coin").parentElement?.getAttribute("aria-hidden")).toBe("true");
+	});
+
+	it("shows its count on a slim 36 px pill in the large size, with no minimum width (#1176)", () => {
+		render(<Tally label="128,450 coins" value="128,450" icon={null} />);
+
+		const classes = screen.getByText("128,450").parentElement?.className.split(" ") ?? [];
+		expect(classes).toEqual(expect.arrayContaining(["h-9", "pr-3", "pl-7", "text-lg"]));
+		expect(classes).not.toEqual(expect.arrayContaining(["h-11"]));
+		expect(classes.filter((name) => name.includes("min-w-") && name !== "min-w-0")).toEqual([]);
+	});
+});
+
+describe("LoopPill", () => {
+	const needs = [{ id: "wheat", label: "Wheat: 1 of 3", picture: null, have: 1, amount: 3 }];
+
+	it("stands raised in the panel, its Change chip on the inset so it stays readable (#1173)", () => {
+		render(
+			<LoopPill
+				label="Bread, looped"
+				picture={null}
+				needs={needs}
+				isStopped={false}
+				onChange={vi.fn()}
+			/>,
+		);
+
+		const pill = screen.getByRole("group", { name: "Bread, looped" }).className;
+		expect(pill).toContain("shadow-raised");
+		expect(pill).toContain("bg-card");
+		expect(pill).not.toContain("bg-inset");
+		const chip = screen.getByRole("button", { name: "Change the looped recipe" }).className;
+		expect(chip).toContain("bg-inset");
+		expect(chip).not.toContain("bg-card");
+	});
+
+	it("stays a flat oatmeal pill in the hover, where it has no chip", () => {
+		render(<LoopPill label="Bread, looped" picture={null} needs={needs} isStopped={false} />);
+
+		const pill = screen.getByRole("group", { name: "Bread, looped" }).className;
+		expect(pill).toContain("bg-inset");
+		expect(pill).not.toContain("shadow-raised");
+	});
+
+	it("keeps each of three counts on one line and wraps whole needs, evenly spaced (#1292)", () => {
+		const three = ["flour", "egg", "butter"].map((id) => ({
+			id,
+			label: `${id}: 2 of 3`,
+			picture: null,
+			have: 2,
+			amount: 3,
+		}));
+		render(<LoopPill label="Cake, looped" picture={null} needs={three} isStopped={false} />);
+
+		const items = screen.getAllByRole("listitem");
+		expect(items).toHaveLength(3);
+		for (const item of items) {
+			expect(item.className).toContain("whitespace-nowrap");
+			expect(item.className).toContain("shrink-0");
+		}
+		const list = screen.getByRole("list").className.split(" ");
+		expect(list).toContain("flex-wrap");
+		expect(list).toContain("gap-3");
+		expect(list.filter((name) => /^gap-[xy]-/.test(name))).toEqual([]);
 	});
 });
 
@@ -377,22 +827,36 @@ describe("Dialog", () => {
 describe("SheetDialog", () => {
 	it("is a modal named by its title, in the shared header", () => {
 		render(
-			<SheetDialog title="Orders" isOpen onOpenChange={vi.fn()}>
+			<SheetDialog
+				title="Orders"
+				subtitle="2 ready to deliver"
+				picture={<img alt="" />}
+				isOpen
+				onOpenChange={vi.fn()}
+			>
 				<p>Wheat</p>
 			</SheetDialog>,
 		);
 
 		const dialog = screen.getByRole("dialog", { name: "Orders" });
-		expectHeader("Orders");
+		expect(screen.getByRole("heading", { name: "Orders" }).tagName).toBe("H3");
+		expect(screen.getByRole("button", { name: "Close Orders" })).toBeTruthy();
 		expect(screen.queryByRole("tab")).toBeNull();
 		expect(dialog.textContent).toContain("Wheat");
+		expect(dialog.textContent).toContain("2 ready to deliver");
 	});
 
 	it("asks to close from its close button", async () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();
 		render(
-			<SheetDialog title="Orders" isOpen onOpenChange={onOpenChange}>
+			<SheetDialog
+				title="Orders"
+				subtitle="2 ready to deliver"
+				picture={<img alt="" />}
+				isOpen
+				onOpenChange={onOpenChange}
+			>
 				<p>Wheat</p>
 			</SheetDialog>,
 		);
@@ -400,47 +864,6 @@ describe("SheetDialog", () => {
 		await user.click(screen.getByRole("button", { name: "Close Orders" }));
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
-	});
-});
-
-describe("PickTile", () => {
-	it("is a button named by its label that says whether it is picked", async () => {
-		const user = userEvent.setup();
-		const onPress = vi.fn();
-		render(
-			<PickTile label="Order 1: wheat" isSelected={false} onPress={onPress}>
-				<svg />
-			</PickTile>,
-		);
-
-		const tile = screen.getByRole("button", { name: "Order 1: wheat" });
-		expect(tile.getAttribute("aria-pressed")).toBe("false");
-		await user.click(tile);
-		expect(onPress).toHaveBeenCalledOnce();
-	});
-
-	it("acts from its corner × without picking the tile", async () => {
-		const user = userEvent.setup();
-		const onPress = vi.fn();
-		const onDismiss = vi.fn();
-		render(
-			<PickTile
-				label="Order 1: wheat"
-				isSelected
-				onPress={onPress}
-				dismiss={{ label: "Discard order 1", onPress: onDismiss }}
-			>
-				<svg />
-			</PickTile>,
-		);
-
-		await user.click(screen.getByRole("button", { name: "Discard order 1" }));
-
-		expect(onDismiss).toHaveBeenCalledOnce();
-		expect(onPress).not.toHaveBeenCalled();
-		expect(
-			screen.getByRole("button", { name: "Order 1: wheat" }).getAttribute("aria-pressed"),
-		).toBe("true");
 	});
 });
 
@@ -535,6 +958,53 @@ describe("Popover", () => {
 	});
 });
 
+describe("Popover controlled by its owner (#1345)", () => {
+	it("shows only while its owner says so, and asks to open and close", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		const renderAt = (isOpen: boolean) => (
+			<Popover
+				trigger={<Button>Info</Button>}
+				title="Details"
+				open={isOpen}
+				onOpenChange={onOpenChange}
+			>
+				<p>Ripens in two minutes.</p>
+			</Popover>
+		);
+		const { rerender } = render(renderAt(false));
+
+		await user.click(screen.getByRole("button", { name: "Info" }));
+		expect(onOpenChange).toHaveBeenLastCalledWith(true);
+		expect(screen.queryByRole("dialog")).toBeNull();
+
+		rerender(renderAt(true));
+		await user.click(screen.getByRole("button", { name: "Close Details" }));
+		expect(onOpenChange).toHaveBeenLastCalledWith(false);
+		expect(screen.getByRole("dialog", { name: "Details" })).toBeTruthy();
+
+		rerender(renderAt(false));
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("tells its owner as it opens and closes when it keeps its own state", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<Popover trigger={<Button>Info</Button>} title="Details" onOpenChange={onOpenChange}>
+				<p>Ripens in two minutes.</p>
+			</Popover>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Info" }));
+		expect(screen.getByRole("dialog", { name: "Details" })).toBeTruthy();
+		await user.keyboard("{Escape}");
+
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+	});
+});
+
 describe("Popover's close", () => {
 	it("closes the popover from its × (#1051)", async () => {
 		const user = userEvent.setup();
@@ -548,6 +1018,40 @@ describe("Popover's close", () => {
 		await user.click(screen.getByRole("button", { name: "Close Details" }));
 
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("Popover with its heading hidden (#1139)", () => {
+	it("drops the whole header but keeps its name, and closes on Escape and an outside click", async () => {
+		const user = userEvent.setup();
+		render(
+			<>
+				<Popover trigger={<Button>Info</Button>} title="Plant on plot 1" isHeadingHidden>
+					<p>Wheat</p>
+				</Popover>
+				<p>Outside</p>
+			</>,
+		);
+		const trigger = screen.getByRole("button", { name: "Info" });
+
+		await user.click(trigger);
+		const dialog = screen.getByRole("dialog", { name: "Plant on plot 1" });
+		expect(dialog.textContent).toBe("Wheat");
+		expect(screen.queryByRole("heading")).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
+
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await waitFor(() => {
+			expect(document.activeElement).toBe(trigger);
+		});
+
+		await user.click(trigger);
+		expect(screen.getByRole("dialog")).toBeTruthy();
+		await user.click(screen.getByText("Outside"));
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
 	});
 });
 
@@ -631,7 +1135,7 @@ describe("showToast", () => {
 		}
 	});
 
-	it("sits above the map controls and the home bar's inset (#847)", () => {
+	it("sits above the bottom row and the home bar's inset, and under the top row on a phone (#847, #1177)", () => {
 		render(<ToastRegion />);
 		act(() => {
 			showToast("Wheat planted.");
@@ -639,7 +1143,10 @@ describe("showToast", () => {
 
 		const region = screen.getByRole("region", { name: "Notifications" });
 		expect(region.className).toContain(
-			"bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)]",
+			"bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)]",
+		);
+		expect(region.className).toContain(
+			"phone:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)]",
 		);
 	});
 });

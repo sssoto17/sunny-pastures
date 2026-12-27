@@ -1,6 +1,7 @@
 import { type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
 import { showToast } from "@/components/ui";
+import { phraseRefusal } from "@/components/words";
 
 /**
  * Shows each `lastRefusal` as a danger toast (#847), then clears it, so the same refusal given
@@ -15,6 +16,7 @@ export function useRefusalToasts(): void {
 function showRefusal({ lastRefusal, clearRefusal }: FarmStore): void {
 	if (lastRefusal === null) return;
 
-	showToast(lastRefusal, { tone: "danger" });
+	const message = typeof lastRefusal === "string" ? lastRefusal : phraseRefusal(lastRefusal);
+	showToast(message, { tone: "danger" });
 	clearRefusal();
 }

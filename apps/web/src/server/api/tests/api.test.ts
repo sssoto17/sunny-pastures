@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlayerId } from "@/server/auth";
 import type { Rules } from "@/server/rules";
 
-import { createMemoryStore } from "../../store/tests/memoryStore";
+import { createMemoryProfiles } from "../../store/tests/memoryProfiles";
+import {
+	createMemoryAuditStore,
+	createMemoryFarms,
+	createMemoryStore,
+} from "../../store/tests/memoryStore";
 import { createApi, type Connector } from "../index";
 import { buildGetRequest, buildPlantRequest, spyOnLog } from "./helpers";
 
@@ -89,15 +94,19 @@ function connectMemory(options: MemoryOptions = {}): { connect: Connector; build
 	const builds: Rules[] = [];
 	const connect: Connector = (rules) => {
 		builds.push(rules);
-		const { newFarm, replay, rulesVersion } = rules;
-		const store = createMemoryStore({ newFarm, replay, rulesVersion });
+		const { newFarm, replay, rebuildAt, rulesVersion } = rules;
+		const farms = createMemoryFarms();
+		const store = createMemoryStore({ newFarm, replay, rulesVersion, farms });
 		if (options.storeError !== undefined) {
 			vi.spyOn(store, "load").mockRejectedValue(options.storeError);
 		}
 		return {
 			store,
 			readPlayer: () => Promise.resolve({ ok: true, playerId }),
+			isAdmin: () => Promise.resolve(false),
 			metrics: null,
+			profiles: createMemoryProfiles(),
+			audits: createMemoryAuditStore({ farms, rebuildAt }),
 		};
 	};
 	return { connect, builds };

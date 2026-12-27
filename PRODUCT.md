@@ -12,8 +12,8 @@ Adults who like calm idle and farm games. They drop in for a few minutes on a ph
 between other things, set the farm working, and leave it to run. They play one farm in one browser,
 with no sign-up form (Supabase anonymous sign-in).
 
-Secondary audiences: the participants of the playtest (a think-aloud session on the vertical slice,
-then an offline return) and the examiners of the bachelor project the game is built for.
+Secondary audiences: the participants of the playtest (an unattended first visit to the vertical
+slice, then an offline return) and the examiners of the bachelor project the game is built for.
 
 ## Product Purpose
 
@@ -33,8 +33,8 @@ not a pop-up: attention cues on the map show what is ready.
 ## Operating Context
 
 - Short sessions, repeated over days: check in, collect, queue the next jobs, leave.
-- The return after time away is a core moment (MUST-07); the away summary sits behind a banner, not
-  in the player's way.
+- The return after time away is a core moment (MUST-07); the farm itself shows what changed, with no
+  pop-up in the player's way (#1053).
 - Played on phone and desktop browsers, in either orientation; no native app (WONT-01).
 
 ## Capabilities and Constraints
@@ -81,5 +81,6 @@ not a pop-up: attention cues on the map show what is ready.
 
 ADR-0010, section 2: WCAG 2.2 AA for the interface (the HUD, buttons, popovers, dialogs, the order
 board and all text). The map scene follows the Game Accessibility Guidelines' basic tier: no time
-pressure, alternative inputs for pan and zoom, and no information by colour alone. Ambient map
-animation runs by default and is stilled under `prefers-reduced-motion`. No orientation lock.
+pressure, alternative inputs for pan and zoom, and no information by colour alone. The map's
+animation runs for every player, under `prefers-reduced-motion` too (admin, 14 Dec 2026, #1054), and
+what it shows is also in words. No orientation lock.

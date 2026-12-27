@@ -6,7 +6,12 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { findEarlyClosings, findForeignClosings, ownIssue } from "../pr-body-guard.mjs";
+import {
+	closingIssues,
+	findEarlyClosings,
+	findForeignClosings,
+	ownIssue,
+} from "../pr-body-guard.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../pr-body-guard.mjs", import.meta.url));
 const REPO = "sssoto17/sunny-pastures";
@@ -338,5 +343,12 @@ describe("pr-body-guard.mjs", () => {
 		expect(r.out).toContain("`closes #48`");
 		expect(r.out).not.toContain("::warning::");
 		expect(r.out).not.toContain("add-mask");
+	});
+});
+
+describe("closingIssues", () => {
+	it("lists each of this repository's issues a body closes once, in order", () => {
+		const body = `Closes #9\n\nPart of #7\n\nAlso closes ${REPO}#8 and fixes #9; closes other/repo#5`;
+		expect(closingIssues(body, REPO)).toEqual([9, 8]);
 	});
 });

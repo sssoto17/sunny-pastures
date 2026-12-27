@@ -2,10 +2,10 @@ import "server-only";
 
 import { stateHash, type Action, type FarmState } from "@sunny-pastures/sim";
 
-import type { Answer, BatchReport, FarmEnvelope } from "@/contract";
+import type { Answer, AuditReport, BatchReport, FarmEnvelope } from "@/contract";
 import type { PlayerId } from "@/server/auth";
 import type { Rules } from "@/server/rules";
-import type { FarmRecord, GameStore, MetricsStore } from "@/server/store";
+import type { AuditStore, FarmAt, FarmRecord, GameStore, MetricsStore } from "@/server/store";
 import type { Timing } from "@/server/timing";
 
 import { findUnlocks } from "./unlocks";
@@ -155,6 +155,66 @@ export async function loadFarm(deps: GameDeps, playerId: PlayerId): Promise<Load
 	return { kind: "loaded", farm: buildEnvelope(deps, loaded.value) };
 }
 
+/** What an audit runs on: its own store and the rules' check, and none of the loop's deps. */
+export interface AuditDeps {
+	readonly audits: AuditStore;
+	readonly rules: Pick<Rules, "listFaults" | "listMismatches">;
+	readonly timing: Timing;
+}
+
+/** What `auditFarm` found. */
+export type AuditResult = { readonly kind: "audited"; readonly audit: AuditReport } | Busy;
+
+/**
+ * Rebuilds a farm at server time `t` from its log and checks it against MUST-14's invariants, and
+ * compares its whole log with its answers and snapshots (`GET /api/audit`, MUST-16.2, 16.3; #878,
+ * #879). Never writes. A farm whose log was edited is flagged even when the edit keeps it from being
+ * rebuilt; one that can't be rebuilt with nothing to explain it is the store's error, as on a load,
+ * so it is `busy` with the reason for the server's log.
+ */
+export async function auditFarm(deps: AuditDeps, farmId: string, t: number): Promise<AuditResult> {
+	const { audits, rules, timing } = deps;
+	const log = await callStore(deps, "load", () => audits.readLog(farmId));
+	if (!log.ok) return log.busy;
+
+	const mismatches = timing.withTiming("sim", () => rules.listMismatches(farmId, log.value));
+	const isFlagged = mismatches.length > 0;
+	const rebuilt = await callStore(deps, "load", () => audits.stateAt(farmId, t));
+	if (!rebuilt.ok && !isFlagged) return rebuilt.busy;
+
+	const farm = rebuilt.ok ? checkFarm(deps, rebuilt.value, isFlagged) : unbuilt;
+	return { kind: "audited", audit: { farm: farmId, t, ...farm, mismatches } };
+}
+
+/** What an audit says of the farm at `t`. */
+type RebuiltFarm = Pick<AuditReport, "seq" | "rulesVersion" | "hash" | "faults">;
+
+/** A flagged farm that can't be rebuilt at `t`. */
+const unbuilt: RebuiltFarm = { seq: null, rulesVersion: null, hash: null, faults: [] };
+
+/**
+ * The rebuilt farm, checked. A flagged farm's snapshot may hold no farm at all, so there a throw
+ * means it can't be rebuilt; for any other farm it is a bug, and reaches the route as a 500.
+ */
+function checkFarm(
+	{ rules, timing }: AuditDeps,
+	{ state, seq, rulesVersion }: FarmAt,
+	isFlagged: boolean,
+): RebuiltFarm {
+	try {
+		return timing.withTiming("sim", () => ({
+			seq,
+			rulesVersion,
+			hash: stateHash(state),
+			faults: rules.listFaults({ state, rulesVersion }),
+		}));
+	} catch (error) {
+		if (!isFlagged) throw error;
+
+		return unbuilt;
+	}
+}
+
 /** One attempt's sim work: the farm after the action, and the answer to commit with it. */
 type Step =
 	| { readonly ok: true; readonly next: FarmState; readonly answer: Answer }
@@ -248,7 +308,7 @@ type Stored<T> =
  * a 500.
  */
 async function callStore<T>(
-	{ timing }: GameDeps,
+	{ timing }: Pick<GameDeps, "timing">,
 	phase: "load" | "commit",
 	call: () => Promise<T>,
 ): Promise<Stored<T>> {

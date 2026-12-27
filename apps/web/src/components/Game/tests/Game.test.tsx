@@ -1,6 +1,6 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { currentRulesVersion } from "@sunny-pastures/sim";
 
@@ -12,15 +12,18 @@ import {
 	type LoadResult,
 } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
+import { listSpriteUrls, pictureWaitCap } from "@/client/sprites";
+import { stubDecode, type DecodeStub } from "@/client/sprites/pictures/tests/decode";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore, setFarmFields } from "@/client/store/tests/held";
 
 import { getLotTile } from "../../map/tests/press";
 import Game from "../index";
 
-const farm: LoadResult = {
+const farm: Extract<LoadResult, { ok: true }> = {
 	ok: true,
 	farm: { seq: 0, at: 1_000, state: sim.newFarm("farm-game"), rulesVersion: currentRulesVersion },
+	name: "Clover",
 };
 const failed: LoadResult = {
 	ok: false,
@@ -38,6 +41,7 @@ function setup(...results: LoadResult[]) {
 			return Promise.resolve(results[calls.length - 1] ?? failed);
 		},
 		sendAction: () => Promise.reject(new Error("The game sends nothing yet.")),
+		setName: () => Promise.reject(new Error("The game names no one here.")),
 	};
 	renderWithStore(<Game />, createFarmStore({ api }));
 	return calls;
@@ -46,6 +50,7 @@ function setup(...results: LoadResult[]) {
 describe("Game", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	it("tells the player, in a status message, that their farm is loading", async () => {
@@ -98,7 +103,8 @@ describe("Game", () => {
 			api: createApi({
 				fetch: (path) => {
 					requests.push(path);
-					return Promise.resolve(Response.json(farm));
+					// The body as the server sends it, the name in `player` (#872).
+					return Promise.resolve(Response.json({ ...farm, player: { name: "Clover" } }));
 				},
 				session: {
 					getAccessToken: () => Promise.resolve(token),
@@ -130,6 +136,22 @@ describe("Game", () => {
 		expect(calls).toHaveLength(2);
 	});
 
+	it("reloads the page, instead of loading the farm again, when the rules version differs", async () => {
+		const reload = vi.fn();
+		vi.stubGlobal("location", { reload });
+		const newer = { ...farm.farm, rulesVersion: currentRulesVersion + 1 };
+		const calls = setup({ ...farm, farm: newer });
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"The game has been updated. Please reload to update.",
+		);
+		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+
+		expect(reload).toHaveBeenCalledOnce();
+		expect(calls).toHaveLength(1);
+	});
+
 	it("shows the farm map, and an empty status, once the farm is ready", async () => {
 		setup(farm);
 
@@ -142,6 +164,7 @@ describe("Game", () => {
 		const api: Api = {
 			loadFarm: () => Promise.resolve(farm),
 			sendAction: () => Promise.reject(new Error("The game sends nothing yet.")),
+			setName: () => Promise.reject(new Error("The game names no one here.")),
 		};
 		const store = createFarmStore({ api });
 		renderWithStore(<Game />, store);
@@ -167,7 +190,9 @@ describe("Game", () => {
 				Promise.resolve({
 					ok: true,
 					farm: { seq: 0, at: 1_000, state: ready, rulesVersion: currentRulesVersion },
+					name: "Clover",
 				}),
+			setName: () => Promise.reject(new Error("The game names no one here.")),
 			sendAction: (request) => {
 				sent.push(request);
 				// Left unanswered: the predicted farm shows the buy before the server confirms it.
@@ -179,23 +204,27 @@ describe("Game", () => {
 		renderWithStore(<Game />, createFarmStore({ api }));
 
 		await screen.findByRole("group", { name: "Farm map" });
-		await userEvent.click(getLotTile(/^Chicken pen: for sale/));
-		await userEvent.click(screen.getByRole("button", { name: "Buy" }));
+		await userEvent.click(getLotTile(/^Buy Chicken pen, /));
+		await userEvent.click(screen.getByRole("button", { name: /^Buy for/ }));
 
 		expect(sent.map((request) => request.action)).toEqual([{ type: "buyPen", pen: 0 }]);
 		expect(screen.getByRole("button", { name: "Chicken pen" })).toBeTruthy();
 		expect(unanswered).toHaveLength(1);
 	});
 
-	it("opens the HUD's storage dialog on the Barn tab from the map's barn (#950)", async () => {
+	it("opens the HUD's storage dialog, both stores in it, from the map's barn (#950, #1265)", async () => {
 		localStorage.clear();
 		setup(farm);
 		await screen.findByRole("group", { name: "Farm map" });
 
 		await userEvent.click(getLotTile("Barn"));
 		const dialog = screen.getByRole("dialog", { name: "Storage" });
-		const tab = within(dialog).getByRole("tab", { name: "Barn" });
-		expect(tab.getAttribute("aria-selected")).toBe("true");
+		const stores = within(dialog).getByRole("list", { name: "Stores" });
+		expect(
+			within(stores)
+				.getAllByRole("button")
+				.map((card) => card.textContent),
+		).toEqual([expect.stringContaining("Barn"), expect.stringContaining("Silo")]);
 		// The one dialog: it is the HUD's own, so closing it leaves no second copy behind.
 		expect(screen.getAllByRole("dialog")).toHaveLength(1);
 		await userEvent.click(within(dialog).getByRole("button", { name: "Close Storage" }));
@@ -237,5 +266,90 @@ describe("Game", () => {
 		setup(farm);
 
 		expect(await screen.findByRole("button", { name: /^Orders/ })).toBeTruthy();
+	});
+});
+
+describe("Game with the art set (#1295)", () => {
+	const art = "https://art.example.test/sprites";
+	let decode: DecodeStub;
+	beforeEach(() => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", art);
+		decode = stubDecode();
+	});
+	afterEach(() => {
+		decode.restore();
+		vi.unstubAllEnvs();
+		vi.useRealTimers();
+	});
+
+	/** Whether "Loading your farm…" still covers the screen. */
+	function isLoading(): boolean {
+		return screen.queryByText("Loading your farm…") !== null;
+	}
+
+	it("keeps the loading screen over the map until its pictures have decoded, then preloads the rest", async () => {
+		setup(farm);
+		const map = await screen.findByRole("group", { name: "Farm map", hidden: true });
+		await waitFor(() => {
+			expect(decode.requested.length).toBeGreaterThan(0);
+		});
+		expect(isLoading()).toBe(true);
+		// Laid out under the cover, but out of reach of the keyboard and screen readers.
+		expect(map.closest("[inert]")).not.toBeNull();
+
+		const drawn = new Set(decode.requested.map((image) => image.src));
+		await act(async () => {
+			for (const url of drawn) decode.settle(url, true);
+			await Promise.resolve();
+		});
+		await waitFor(() => {
+			expect(isLoading()).toBe(false);
+		});
+
+		// In idle time, every other sprite once, at low priority, none of those already drawn.
+		await waitFor(() => {
+			expect(decode.requested.some((image) => image.fetchPriority === "low")).toBe(true);
+		});
+		const preloaded = decode.requested.filter((image) => image.fetchPriority === "low");
+		expect(new Set(preloaded.map((image) => image.src))).toEqual(
+			new Set(listSpriteUrls().filter((url) => !drawn.has(url))),
+		);
+		expect(new Set(preloaded.map((image) => image.src)).size).toBe(preloaded.length);
+		expect(map.closest("[inert]")).toBeNull();
+	});
+
+	it("shows the map anyway at the cap when a picture never loads", async () => {
+		vi.useFakeTimers();
+		setup(farm);
+		await act(() => vi.advanceTimersByTimeAsync(100));
+		expect(isLoading()).toBe(true);
+
+		await act(() => vi.advanceTimersByTimeAsync(pictureWaitCap));
+		expect(isLoading()).toBe(false);
+		expect(screen.getByRole("group", { name: "Farm map" })).toBeTruthy();
+	});
+
+	it("opens the level-up dialog only once the cover lifts, so it never takes focus behind it", async () => {
+		vi.useFakeTimers();
+		localStorage.setItem("sunny-pastures:level-shown", "1");
+		const levelled: LoadResult = {
+			ok: true,
+			farm: {
+				seq: 0,
+				at: 1_000,
+				state: { ...sim.newFarm("farm-level"), xp: 100_000 },
+				rulesVersion: currentRulesVersion,
+			},
+			name: "Clover",
+		};
+		setup(levelled);
+		await act(() => vi.advanceTimersByTimeAsync(100));
+		expect(isLoading()).toBe(true);
+		expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+
+		await act(() => vi.advanceTimersByTimeAsync(pictureWaitCap));
+		expect(isLoading()).toBe(false);
+		expect(screen.getByRole("dialog", { name: /^You reached Level/ })).toBeTruthy();
+		localStorage.clear();
 	});
 });

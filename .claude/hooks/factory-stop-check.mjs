@@ -152,7 +152,8 @@ function mergedReasonFor(problems) {
 	return [
 		"Your last message ends with `FACTORY merged`, but the claim doesn't hold:",
 		...problems.map((p) => `- ${p}.`),
-		"Fix what it names (merge origin/main in, commit or remove what is left), then run",
+		"Fix what it names (merge origin/main in, or rebase a stack onto it; commit or remove what is",
+		"left), then run",
 		"`scripts/factory/finish.sh conflict <N> <n>-<slug>` once more, which pushes the branch, and end",
 		"with the line it prints. If you can't, end with `FACTORY stopped: <reason>` instead.",
 	].join("\n");

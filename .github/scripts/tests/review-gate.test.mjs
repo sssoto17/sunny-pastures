@@ -25,27 +25,60 @@ afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
 // ADMIN marks a PR that carries review:admin, as gather's pr.json lists its labels.
 const ADMIN = { labels: ["review:admin"] };
-// Part 2 of a native stack: based on part 1's branch, with the live `stack` GET pulls/<n> gives.
-const PART2 = {
-	base: "lane-part1",
-	stack: { number: 9, position: 2, size: 2, base: { ref: "main" } },
-};
+// Part 2 of a native stack: based on part 1's branch, and listed by GET stacks as #9's part 2.
+const PART2 = { base: "lane-part1", stack: { number: 9, position: 2, size: 2 } };
+
+// A fake gh: GET stacks answers with stacks.json, every page; anything else fails the call.
+const FAKE_GH = `#!/usr/bin/env bash
+[[ $1 == api && $2 == "repos/o/r/stacks?per_page=100&page="* ]] || exit 9
+cat "$(dirname "$0")/stacks.json"
+`;
+
+// GET stacks as GitHub lists it: PR #7 as part `position` of `size` of stack `number`, or no stack.
+const listed = (stack) =>
+	stack
+		? [
+				{
+					number: stack.number,
+					open: true,
+					pull_requests: Array.from({ length: stack.size }, (_, i) => ({
+						number: i + 1 === stack.position ? 7 : 100 + i,
+					})),
+				},
+			]
+		: [];
 
 function gate(
 	action,
 	reviews,
-	{ labels = [], files = {}, base = "main", stack = null, baseFiles, eventBase = base } = {},
+	{
+		labels = [],
+		files = {},
+		base = "main",
+		stack = null,
+		field = null,
+		stacksAnswer = null,
+		baseFiles,
+		eventBase = base,
+	} = {},
 ) {
 	dir = mkdtempSync(join(tmpdir(), "review-gate-"));
 	writeFileSync(join(dir, "reviews.json"), JSON.stringify(reviews));
-	writeFileSync(join(dir, "pr.json"), JSON.stringify({ head_sha: "abc", base, stack, labels }));
+	// `field` is the `stack` GitHub stopped serving on GET pulls/<n> (#1167): the gate never reads it.
+	writeFileSync(
+		join(dir, "pr.json"),
+		JSON.stringify({ number: 7, head_sha: "abc", base, labels, ...(field && { stack: field }) }),
+	);
+	writeFileSync(join(dir, "gh"), FAKE_GH, { mode: 0o755 });
+	writeFileSync(join(dir, "stacks.json"), stacksAnswer ?? JSON.stringify(listed(stack)));
 	if (baseFiles) writeFileSync(join(dir, "base-files.json"), JSON.stringify(baseFiles));
 	writeFileSync(join(dir, "out"), "");
 	const res = spawnSync("bash", [SCRIPT], {
 		cwd: dir,
 		encoding: "utf8",
 		env: {
-			PATH: process.env.PATH,
+			PATH: `${dir}:${process.env.PATH}`,
+			GITHUB_REPOSITORY: "o/r",
 			ACTION: action,
 			BOT: "sunny-reviewer",
 			ADMIN: "sssoto17",
@@ -277,6 +310,21 @@ describe("review-gate.sh", () => {
 			expect(g.out).toContain("GATE skip: hand-chained");
 		});
 
+		// #1167: the stacks API alone says a PR is a part, so a `stack` field coming back is
+		// ignored either way.
+		it("reads the stack from GET stacks, never from the PR's stack field", () => {
+			const field = { number: 9, position: 2, size: 2 };
+			const hand = gate("synchronize", [], { base: "lane-part1", field, baseFiles: [] });
+			expect(hand.out).toContain("GATE skip: hand-chained");
+			expect(gate("synchronize", [], { ...PART2, baseFiles: [] }).run).toBe("true");
+		});
+
+		it("fails, rather than guess, when it can't read the stacks", () => {
+			const g = gate("synchronize", [], { ...PART2, baseFiles: [], stacksAnswer: "gh: HTTP 502" });
+			expect(g.code).not.toBe(0);
+			expect(g.run).toBeUndefined();
+		});
+
 		// claude-code-action restores .claude/, CLAUDE.md, .mcp.json and the like from
 		// origin/<base.ref> before Claude starts (restore-config.ts at the pinned SHA). On a part
 		// above 1 that's the part below's branch, which nobody has merged yet.
@@ -340,7 +388,7 @@ describe("review-gate.sh", () => {
 			const g = gate("labeled", [review("APPROVED")], {
 				...ADMIN,
 				base: "release",
-				stack: { number: 9, position: 1, size: 2, base: { ref: "release" } },
+				stack: { number: 9, position: 1, size: 2 },
 				baseFiles: [],
 			});
 			expect(g.run).toBe("false");

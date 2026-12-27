@@ -49,6 +49,14 @@ describe("connectFromEnv", () => {
 		}
 	});
 
+	it("wires the audit route so a request without a token is 403, not 401 (MUST-16.5)", async () => {
+		const api = createApi(connectFromEnv(makeEnv("postgresql://db.test/farm")));
+
+		const response = await api.getAudit(new Request("http://app.test/api/audit"));
+
+		expect(response.status).toBe(403);
+	});
+
 	it("builds without reading the environment, and its health check throws the config error (#470)", async () => {
 		const logged = spyOnLog();
 		const api = createApi(connectFromEnv({}));

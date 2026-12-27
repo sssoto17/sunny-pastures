@@ -139,6 +139,7 @@ file_tool deny Edit "$R/.claude/commands/plan.md"
 file_tool deny Write "$R/.claude/commands/build.md"
 file_tool deny Edit "$R/.github/scripts/diff.mjs"
 file_tool deny Write "$R/.github/scripts/factory-review.mjs"
+file_tool deny Edit "$R/.github/scripts/stack-base-guard.mjs"
 file_tool deny Edit "$R/.claude/worktrees/707-x/.github/scripts/diff.mjs"
 
 # The rules a run reads (#829; admin, 1 and 5 Dec 2026): .github/factory-prompt.md, which /factory
@@ -337,6 +338,11 @@ bash_tool deny 'x=TMP; declare "${x}DIR=.claude"; echo x > $TMPDIR/hooks/a' 'beh
 bash_tool deny 'read -r TMP"DIR" < /tmp/x; echo x > $TMPDIR/hooks/a' 'behind a variable'
 bash_tool deny 'printf -v "TMP""DIR" .claude; echo x > $TMPDIR/hooks/a' 'behind a variable'
 bash_tool allow 'printf x > "$TMPDIR/plan-605.md"'
+# A stack's commands, as /factory writes them (#1113): the label's `=` is no assignment.
+bash_tool allow 'scripts/factory/finish.sh stack 7 7-map /tmp/1.md /tmp/2.md --label 7-map-p1=review:admin'
+bash_tool allow 'scripts/factory/split-size.sh 7-map-p1 7-map'
+bash_tool allow 'node .github/scripts/factory-route.mjs route --base 7-map-p1'
+bash_tool allow 'git rebase --update-refs 7-map-p1 7-map'
 # Nor in a command with anything else built at run time (another `$`, a backtick, a brace), or a
 # builtin that sets variables or runs code by name, child shells' text included, wherever it
 # stands (a loop runs a later statement first; #748 security reviews).
@@ -563,6 +569,7 @@ bash_tool deny 'sed -i s/a/b/ .github/scripts/factory-route.mjs' '`sed -i`'
 # Shell writes and commands that name them, as for factory-route.mjs; reads pass.
 bash_tool deny 'echo x > .github/scripts/diff.mjs' 'a redirect'
 bash_tool deny 'sed -i s/a/b/ .github/scripts/factory-review.mjs' '`sed -i`'
+bash_tool deny "cd .github/scripts && python3 -c \"open('stack-base-guard.mjs','w')\"" 'stack-base-guard.mjs'
 bash_tool deny 'rm .claude/commands/build.md' '`rm`'
 bash_tool deny 'mv /tmp/x .claude/commands/plan.md' '`mv`'
 bash_tool deny "node -e 'require(\"fs\").writeFileSync(\".github/scripts/diff.mjs\", \"\")'" '`node`'
@@ -621,7 +628,8 @@ write_real() { # path -> run the Write tool on $top/path, in a factory run on th
 }
 mapfile -t loaded < <(loaded_modules "$top")
 graph=" ${loaded[*]} "
-for m in .github/scripts/factory-route.mjs .github/scripts/diff.mjs .github/scripts/factory-review.mjs; do
+for m in .github/scripts/factory-route.mjs .github/scripts/diff.mjs .github/scripts/factory-review.mjs \
+  .github/scripts/stack-base-guard.mjs; do
   [[ $graph == *" $m "* ]] && record "import graph: reaches $m" ok || record "import graph: reaches $m ($graph)" no
 done
 for m in "${loaded[@]}"; do
@@ -740,9 +748,10 @@ bash_tool allow 'echo x > .github/factory-prompt.md' '' "$R" FACTORY_RUN=0
 # Left writable: the lane rules an issue may change, which code-owner review holds for the admin,
 # and the CI reviewer reads REVIEW.md from main (AGENTS.md, CONSTRAINTS.md, REVIEW.md,
 # docs/agents/code-style.md); the files a run's work changes (package.json, pnpm-lock.yaml,
-# pnpm-workspace.yaml, .fallowrc.jsonc); and scripts/open-pr.sh, code finish.sh runs, not rules.
+# pnpm-workspace.yaml, .fallowrc.jsonc); and scripts/open-pr.sh and scripts/stack.sh, code
+# finish.sh runs, not rules.
 left_writable=' AGENTS.md CONSTRAINTS.md REVIEW.md docs/agents/code-style.md package.json pnpm-lock.yaml '
-left_writable+='pnpm-workspace.yaml .fallowrc.jsonc scripts/open-pr.sh '
+left_writable+='pnpm-workspace.yaml .fallowrc.jsonc scripts/open-pr.sh scripts/stack.sh '
 rule_files() { # top -> each existing file named in a code span of factory.md or factory-prompt.md
   local f p
   for f in "$1/.claude/commands/factory.md" "$1/.github/factory-prompt.md"; do

@@ -3,7 +3,8 @@
 # transition code of the sweep. An issue carries at most one of factory:ready, factory:working,
 # factory:review and factory:failed; this sets it to TO (or to none) by removing every other
 # factory:* label first and then adding TO, so no moment has two. Moving into factory:failed also
-# posts one comment on the issue: WHY, DETAIL's text when given, and how to retry. sweep.yml's
+# posts one comment on the issue: WHY, the stop reason the run recorded when SINCE is given
+# (factory-stop-reason.mjs reads it from the issue's comments), and how to retry. sweep.yml's
 # `labels` job runs it for each move the sweep planned (the reconcile, and factory:working on what
 # it fires), with the App's token, minted with issues: write in that job only.
 #
@@ -11,9 +12,10 @@
 # #781): a state is a label's name after `factory:`.
 # Env: GH_TOKEN (the App's token), GITHUB_REPOSITORY, ISSUE (a number), TO (a state, or none), WHY
 # (one line: the log and the comment), FROM (optional: space-separated states; then the move
-# happens only when the issue carries one of them), DETAIL (optional: a Markdown file
-# appended to the failed comment). Logs one `LABEL` line. Exit codes: 0 moved or nothing to do, 1 a
-# bad input or a failed write (the step fails rather than leave a half-made move unsaid).
+# happens only when the issue carries one of them), SINCE (optional: when the run that ended was
+# claimed; a reason that can't be read is said in the comment, and never stops the move). Logs
+# one `LABEL` line. Exit codes: 0 moved or nothing to do, 1 a bad input or a failed write (the step
+# fails rather than leave a half-made move unsaid).
 # Tests: .github/scripts/tests/factory-label.test.mjs
 set -euo pipefail
 
@@ -58,11 +60,20 @@ if [[ $to != none ]] && ! carries "$to"; then
 fi
 echo "LABEL #$issue: $was -> $to ($why)"
 
+stop_reason() { # the Markdown that says why the run claimed at SINCE stopped
+  gh api --paginate "$r/issues/$issue/comments?per_page=100" \
+    --jq '.[] | {body, author_association, updated_at, html_url}' |
+    jq -s . | node "$here/factory-stop-reason.mjs"
+}
+
 if [[ $to == failed ]] && ! carries failed; then
   body=$(mktemp)
   {
     printf '`factory:failed`: %s\n\n' "$why"
-    if [[ -n ${DETAIL-} && -s $DETAIL ]]; then cat "$DETAIL"; printf '\n'; fi
+    if [[ -n ${SINCE-} ]]; then
+      reason=$(stop_reason) || reason="The run's stop reason couldn't be read from this issue's comments."
+      printf '%s\n\n' "$reason"
+    fi
     printf 'To retry, add `factory:ready`: the next sweep removes `factory:failed`.\n'
   } >"$body"
   gh api -X POST "$r/issues/$issue/comments" -F "body=@$body" --silent

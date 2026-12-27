@@ -1,11 +1,18 @@
 // What the Level table lists and what content defines, per unlock list (MUST-05.5): the content
 // check's shared reads (ADR-0003, section 17). Built from arrays in content order; object keys only
 // name ids and never decide an order that matters (MUST-10.6).
-import type { Content, LevelRow, PenUpgrade } from "./index.js";
+import type { Content, LevelRow, PenUpgrade, StoreId } from "./index.js";
 
 /** The unlock lists of a Level-table row (`LevelRow`). */
 export type UnlockKind =
-	"crops" | "facilities" | "pens" | "tiers" | "addOns" | "orderGoods" | "penUpgrades";
+	| "crops"
+	| "facilities"
+	| "pens"
+	| "tiers"
+	| "addOns"
+	| "orderGoods"
+	| "penUpgrades"
+	| "storageUpgrades";
 
 export const unlockKinds: readonly UnlockKind[] = [
 	"crops",
@@ -15,6 +22,7 @@ export const unlockKinds: readonly UnlockKind[] = [
 	"addOns",
 	"orderGoods",
 	"penUpgrades",
+	"storageUpgrades",
 ];
 
 /** One place an id appears: a Level's listing, or the content entry that defines it. */
@@ -109,7 +117,20 @@ export function listDefined(content: Content, kind: UnlockKind): readonly Entry[
 					})),
 				),
 			);
+		case "storageUpgrades":
+			return (["silo", "barn"] as const).flatMap((store) =>
+				(content[store].upgrades ?? []).map((_step, j) => ({
+					id: formatStorageUpgradeId(store, j + 1),
+					path: `${store}.upgrades[${String(j)}]`,
+					value: { store, step: j + 1 },
+				})),
+			);
 	}
+}
+
+/** One id per storage upgrade step, quoted as `formatTierId` quotes a tier's. */
+function formatStorageUpgradeId(store: StoreId, step: number): string {
+	return JSON.stringify([store, step]);
 }
 
 /** Both pen upgrades, trough first: the order the check lists their steps in. */
@@ -137,6 +158,14 @@ function listEntries(row: LevelRow, kind: UnlockKind): readonly Omit<Entry, "pat
 		// Absent in rules version 1, which has no pen upgrades (ADR-0006, section 8).
 		return (row.penUpgrades ?? []).map((unlock) => ({
 			id: formatPenUpgradeId(unlock.pen, unlock.upgrade, unlock.step),
+			value: unlock,
+		}));
+	}
+
+	if (kind === "storageUpgrades") {
+		// Absent before rules version 3, which has no storage upgrades (ADR-0006, section 8).
+		return (row.storageUpgrades ?? []).map((unlock) => ({
+			id: formatStorageUpgradeId(unlock.store, unlock.step),
 			value: unlock,
 		}));
 	}

@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { currentRulesVersion, type Action } from "@sunny-pastures/sim";
+import { currentRulesVersion, type Action, type OrderSlot, type Sim } from "@sunny-pastures/sim";
 
 import type { FarmEnvelope } from "@/contract";
 
+import { clientSim } from "../../sim";
 import {
 	createFarmStore,
+	isOrderReady,
+	listNeeds,
 	selectCoins,
 	selectFacility,
 	selectLevel,
@@ -13,10 +16,11 @@ import {
 	selectOrders,
 	selectPen,
 	selectPlot,
+	selectReadyOrders,
 	selectStorage,
 	type FarmStore,
 } from "../index";
-import { accept, createFakeApi, failure, newEnvelope, type FakeApi } from "./fakeApi";
+import { accept, createFakeApi, failure, fakeName, newEnvelope, type FakeApi } from "./fakeApi";
 
 const start = 1_000_000;
 const plant0: Action = { type: "plant", plot: 0, crop: "wheat" };
@@ -74,24 +78,16 @@ describe("load", () => {
 		expect(fake.sends).toHaveLength(0);
 	});
 
-	it("holds the away summary of a farm loaded after time away (MUST-07.3)", async () => {
-		const plantedAt = start - 600_000;
-		const planted = accept(newEnvelope(plantedAt), plant0, plantedAt);
+	it("runs the sim once to load a farm after time away: one advance, nothing else (#909)", async () => {
+		const planted = accept(newEnvelope(start - 600_000), plant0, start - 600_000);
 		if (!planted.ok) throw new Error("unreachable");
+		const spies = (Object.keys(clientSim) as (keyof Sim)[]).map(
+			(name) => [name, vi.spyOn(clientSim, name)] as const,
+		);
 
 		await loadReady(planted.farm);
-		expect(state().awaySummary).toEqual({
-			produced: {},
-			timeline: [{ at: plantedAt + 120_000, kind: "ripen", plot: 0, crop: "wheat" }],
-		});
-	});
-
-	it("holds no away summary when nothing happened since the last action", async () => {
-		const planted = accept(newEnvelope(start - 60_000), plant0, start - 60_000);
-		if (!planted.ok) throw new Error("unreachable");
-
-		await loadReady(planted.farm);
-		expect(state().awaySummary).toBeNull();
+		const ran = spies.flatMap(([name, spy]) => spy.mock.calls.map(() => name));
+		expect(ran).toEqual(["advance"]);
 	});
 
 	it("never sets now before the farm's time (MUST-11.3)", async () => {
@@ -158,11 +154,51 @@ describe("load", () => {
 
 	it("asks for a reload when the rules version differs", async () => {
 		await loadReady(newEnvelope(start, currentRulesVersion + 1));
-		expect(state().status).toBe("error");
+		expect(state().status).toBe("outdated");
 		expect(state().error).toMatch(/reload to update/i);
 		expect(state().predicted).toBeNull();
 		vi.advanceTimersByTime(5_000);
 		expect(state().now).toBe(0);
+	});
+});
+
+describe("the display name (MUST-09.5, MUST-09.1; #872)", () => {
+	it("holds no name until the farm loads, then the name the server answered", async () => {
+		expect(state().name).toBeNull();
+
+		await loadReady();
+
+		expect(state().name).toBe(fakeName);
+	});
+
+	it("holds null for a first visit, then the name the server kept once it is set", async () => {
+		const loading = state().load();
+		await fake.loads[0]?.answer({ ok: true, farm: newEnvelope(start), name: null });
+		await loading;
+		expect(state().name).toBeNull();
+
+		const setting = state().setName(" Clover ");
+		expect(fake.names[0]?.request).toBe(" Clover ");
+		await fake.names[0]?.answer({ ok: true, name: "Clover" });
+
+		expect(await setting).toBeNull();
+		expect(state().name).toBe("Clover");
+	});
+
+	it("returns the server's reason, and keeps no name, when the name is refused", async () => {
+		const setting = state().setName("");
+		await fake.names[0]?.answer(failure("bad_request"));
+
+		expect(await setting).toBe("The server said bad_request.");
+		expect(state().name).toBeNull();
+	});
+
+	it("returns a sentence, not a rejection, when the call throws", async () => {
+		const logged = catchErrorLogs();
+		vi.spyOn(fake.api, "setName").mockRejectedValue(new Error("A fake sign-in error."));
+
+		expect(await state().setName("Sam")).toBe("Your name could not be saved. Please try again.");
+		expect(logged).toHaveLength(1);
 	});
 });
 
@@ -193,11 +229,11 @@ describe("act", () => {
 		expect(selectPlot(0)(state())).toEqual({
 			status: "growing",
 			crop: "wheat",
-			readyAt: start + 40 + 120_000,
+			readyAt: start + 40 + 12_000,
 		});
 	});
 
-	it("rolls a 422 back and shows the sim's message", async () => {
+	it("rolls a 422 back and says the farm had changed when the prediction still takes it (#1052)", async () => {
 		await loadReady();
 		state().act(plant0);
 		await fake.sends[0]?.answer({
@@ -209,7 +245,21 @@ describe("act", () => {
 		expect(state().pending).toEqual([]);
 		expect(selectPlot(0)(state())).toEqual({ status: "empty" });
 		expect(selectCoins(state())).toBe(50);
-		expect(state().lastRefusal).toBe("Plot 1 is not empty.");
+		expect(state().lastRefusal).toBe("The farm had changed, so that action was undone.");
+	});
+
+	it("rolls a 422 back and says why when the rolled-back prediction refuses it too (#1052)", async () => {
+		const envelope = await loadReady();
+		state().act(plant0);
+		state().act(plant1);
+		// The server's farm already has plot 2 planted, from another device, so it refuses plant1.
+		const elsewhere = accept(envelope, plant1, start);
+		if (!elsewhere.ok) throw new Error("unreachable");
+		await fake.sends[0]?.answer(accept(elsewhere.farm, plant0, start + 40));
+		await fake.sends[1]?.answer(failure("refused"));
+
+		expect(state().pending).toEqual([]);
+		expect(state().lastRefusal).toEqual({ kind: "notEmpty" });
 	});
 
 	it("never sends an action the local sim refuses", async () => {
@@ -217,7 +267,7 @@ describe("act", () => {
 		state().act({ type: "harvest", plot: 0 });
 		expect(fake.sends).toHaveLength(0);
 		expect(state().pending).toEqual([]);
-		expect(state().lastRefusal).toMatch(/\.$/);
+		expect(state().lastRefusal).toEqual({ kind: "notReady" });
 	});
 
 	it("refuses an action before the farm has loaded", () => {
@@ -373,7 +423,7 @@ describe("act", () => {
 		state().act(plant0);
 		const answer = accept(newEnvelope(start, currentRulesVersion + 1), plant0, start);
 		await fake.sends[0]?.answer(answer);
-		expect(state().status).toBe("error");
+		expect(state().status).toBe("outdated");
 		expect(state().error).toMatch(/reload to update/i);
 		state().act(plant1);
 		expect(fake.sends).toHaveLength(1);
@@ -430,7 +480,7 @@ describe("the clock", () => {
 		const envelope = await loadReady();
 		state().act(plant0);
 		await fake.sends[0]?.answer(accept(envelope, plant0, start));
-		vi.advanceTimersByTime(119_000);
+		vi.advanceTimersByTime(11_000);
 		expect(selectPlot(0)(state())).toMatchObject({ status: "growing" });
 		vi.advanceTimersByTime(1_000);
 		expect(selectPlot(0)(state())).toEqual({ status: "ready", crop: "wheat" });
@@ -448,6 +498,7 @@ describe("selectors", () => {
 		expect(selectFacility(0)(loading)).toBeNull();
 		expect(selectPen(0)(loading)).toBeNull();
 		expect(selectOrders(loading)).toEqual([]);
+		expect(selectReadyOrders(loading)).toBe(0);
 	});
 
 	it("read the predicted farm", async () => {
@@ -502,11 +553,11 @@ describe("selectors", () => {
 	it("read the XP toward the next Level, and give the same object while XP stays", async () => {
 		const envelope = newEnvelope(start);
 		await loadReady({ ...envelope, state: { ...envelope.state, xp: 15 } });
-		// The slice's Level table: Level 2 at 10 XP, Level 3 at 30.
+		// The current Level table: Level 2 at 8 XP, Level 3 at 30.
 		expect(selectLevelProgress(state())).toEqual({
 			level: 2,
 			xp: 15,
-			levelXp: 10,
+			levelXp: 8,
 			nextLevelXp: 30,
 		});
 		expect(selectLevelProgress(state())).toBe(selectLevelProgress({ ...state() }));
@@ -561,5 +612,71 @@ describe("stop", () => {
 		state().stop();
 		vi.advanceTimersByTime(5_000);
 		expect(state().now).toBe(start);
+	});
+});
+
+describe("listNeeds", () => {
+	it("counts a crop in the silo and any other good in the barn, as the sim takes them", () => {
+		const order = {
+			goods: [
+				{ good: "wheat", amount: 2 },
+				{ good: "egg", amount: 1 },
+			],
+		};
+		const storage = {
+			silo: { goods: { wheat: 3, egg: 9 }, used: 12, capacity: 50 },
+			barn: { goods: { wheat: 9 }, used: 9, capacity: 50 },
+		};
+
+		expect(listNeeds(order, storage)).toEqual([
+			{ good: "wheat", amount: 2, have: 3 },
+			{ good: "egg", amount: 1, have: 0 },
+		]);
+	});
+});
+
+describe("isOrderReady (#1275)", () => {
+	const storage = {
+		silo: { goods: { wheat: 3 }, used: 3, capacity: 50 },
+		barn: { goods: { egg: 1 }, used: 1, capacity: 50 },
+	};
+
+	it("is true only when the farm holds every good, as the sim's deliver takes them", () => {
+		expect(isOrderReady({ goods: [{ good: "wheat", amount: 3 }] }, storage)).toBe(true);
+		expect(
+			isOrderReady(
+				{
+					goods: [
+						{ good: "wheat", amount: 2 },
+						{ good: "egg", amount: 2 },
+					],
+				},
+				storage,
+			),
+		).toBe(false);
+	});
+});
+
+describe("selectReadyOrders (#1275)", () => {
+	it("counts the open slots whose every good the farm holds", async () => {
+		const envelope = newEnvelope(start);
+		const [first, ...rest] = envelope.state.board;
+		if (first?.status !== "open") throw new Error("The new farm's first slot is open.");
+
+		// Exactly the first order's goods, in the barn and the silo alike, and the rest of the board
+		// emptied, so one slot can go and the others wait.
+		const goods = Object.fromEntries(first.order.goods.map(({ good, amount }) => [good, amount]));
+		const empty: OrderSlot = { status: "empty", refillAt: start + 60_000 };
+		await loadReady({
+			...envelope,
+			state: {
+				...envelope.state,
+				silo: goods,
+				barn: goods,
+				board: [first, ...rest.map(() => empty)],
+			},
+		});
+
+		expect(selectReadyOrders(state())).toBe(1);
 	});
 });

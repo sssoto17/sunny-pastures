@@ -1,9 +1,21 @@
-// The steered farm (steer.ts) and the steered recording it makes for version 2 (#948): it reaches
-// version 2's features, so the rules-version check replays them.
+// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 10 (#948, #1191,
+// #1439, #1502, #1514, #1526, #1527): they reach those versions' crops, recipes, pens and pen upgrades, and the
+// quick first wheat and feed, so the rules-version check replays them.
+// The policy buys no storage upgrade and no add-on, so no recording reaches those yet.
 import { describe, expect, it } from "vitest";
 
-import { v2Content } from "../../content/index.js";
-import { createSim, stateHash } from "../../index.js";
+import {
+	v2Content,
+	v3Content,
+	v4Content,
+	v5Content,
+	v6Content,
+	v7Content,
+	v8Content,
+	v9Content,
+	v10Content,
+} from "../../content/index.js";
+import { createSim, levelOf, stateHash } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
 import { registry } from "../index.js";
 import { listReplayFaults } from "./check.js";
@@ -83,7 +95,7 @@ describe("steerFarm", () => {
 });
 
 describe("recordSteered", () => {
-	it.each([1, 2])(
+	it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])(
 		"records one steered log of version %i that replays to its hashes",
 		(rulesVersion) => {
 			const recording = recordSteered(registry, rulesVersion);
@@ -96,13 +108,86 @@ describe("recordSteered", () => {
 	);
 });
 
-describe("version 2's steered recording", () => {
-	const steered = recordings.filter(({ logs }) =>
-		logs.some((log) => log.farmId.endsWith("-steered")),
-	);
-	// Its rows applied under version 2's content, so a test can read the farm each one met.
-	const sim = createSim(v2Content);
-	const steps = steered.flatMap(({ logs }) =>
+/** The features version 3 added that its steered farm reaches (#861), on top of version 2's. */
+const v3Features: typeof features = [
+	...features,
+	["plant strawberries", (a) => a.type === "plant" && a.crop === "strawberries"],
+	[
+		"harvest strawberries",
+		(a, before) => {
+			const plot = a.type === "harvest" ? before.plots[a.plot] : undefined;
+			return plot !== undefined && plot.status !== "empty" && plot.crop === "strawberries";
+		},
+	],
+	["buy bakery tier 3", (a) => a.type === "buyTier" && a.facility === 1 && a.tier === 3],
+	["start strawberry cake", (a) => a.type === "startJob" && a.recipe === "strawberryCake"],
+	[
+		"collect strawberry cake",
+		(a, before) =>
+			a.type === "collect" && before.facilities[a.facility]?.jobs[0]?.recipe === "strawberryCake",
+	],
+];
+
+/** Version 5's wheat time (#1439), on both sides of Level 2, where it ends. */
+const v5Features: typeof features = [
+	...v3Features,
+	["plant wheat at Level 1", (a, before) => isWheat(a) && levelOf(before.xp, v5Content) === 1],
+	["plant wheat past Level 1", (a, before) => isWheat(a) && levelOf(before.xp, v5Content) > 1],
+];
+
+/** Version 6's first job (#1439): the feed mill's first chicken feed, and a later one. */
+const v6Features: typeof features = [
+	...v5Features,
+	["start the mill's first chicken feed", (a, before) => isFeedJob(a, before, true)],
+	["start a later chicken feed", (a, before) => isFeedJob(a, before, false)],
+];
+
+/** Version 7's cow pen steps (#1502): both trough steps, the second on a trough of 2, and a third cow. */
+const v7Features: typeof features = [
+	...v6Features,
+	["buy the cow pen's first trough step", (a, before) => isCowTrough(a, before, undefined)],
+	["buy the cow pen's second trough step", (a, before) => isCowTrough(a, before, 2)],
+	["add a third cow", (a) => a.type === "addAnimal" && a.pen === 1],
+];
+
+/** Version 8's wheat (#1514): one planted at Level 1 beside wheat that grows, which takes its time. */
+const v8Features: typeof features = [
+	...v7Features,
+	["plant wheat beside growing wheat at Level 1", (a, before) => isJoiningWheat(a, before)],
+];
+
+/** Version 10's troughs (#1527): the cow pen's second step is bought on one of 3, not 2. */
+const v10Features = v8Features.map((feature): (typeof features)[number] =>
+	feature[0] === "buy the cow pen's second trough step"
+		? [feature[0], (a, before) => isCowTrough(a, before, 3)]
+		: feature,
+);
+
+const steeredRecordings = recordings.filter(({ logs }) =>
+	logs.some((log) => log.farmId.endsWith("-steered")),
+);
+
+it("has one steered recording for each version from 2 to 10 (#948, #1191, #1439, #1502, #1514, #1526, #1527)", () => {
+	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([
+		2, 3, 4, 5, 6, 7, 8, 9, 10,
+	]);
+});
+
+describe.each([
+	{ version: 2, content: v2Content, reached: features },
+	{ version: 3, content: v3Content, reached: v3Features },
+	{ version: 4, content: v4Content, reached: v3Features },
+	{ version: 5, content: v5Content, reached: v5Features },
+	{ version: 6, content: v6Content, reached: v6Features },
+	{ version: 7, content: v7Content, reached: v7Features },
+	{ version: 8, content: v8Content, reached: v8Features },
+	{ version: 9, content: v9Content, reached: v8Features },
+	{ version: 10, content: v10Content, reached: v10Features },
+])("version $version's steered recording", ({ version, content, reached }) => {
+	// Its rows applied under its version's content, so a test can read the farm each one met.
+	const sim = createSim(content);
+	const recorded = steeredRecordings.filter(({ rulesVersion }) => rulesVersion === version);
+	const steps = recorded.flatMap(({ logs }) =>
 		logs.flatMap(({ farmId, rows }) => {
 			let farm = sim.newFarm(farmId);
 			return rows.map(({ action, at }): Step => {
@@ -114,11 +199,7 @@ describe("version 2's steered recording", () => {
 		}),
 	);
 
-	it("is recorded under version 2", () => {
-		expect(steered.map(({ rulesVersion }) => rulesVersion)).toEqual([2]);
-	});
-
-	it.each(features)("reaches %s", (_name, isFeature) => {
+	it.each(reached)("reaches %s", (_name, isFeature) => {
 		expect(steps.some(({ action, before }) => isFeature(action, before))).toBe(true);
 	});
 
@@ -127,3 +208,28 @@ describe("version 2's steered recording", () => {
 		expect(countBought(steps, "addAnimal")).toBe(2);
 	});
 });
+
+/** Whether `action` buys a cow pen trough step on a trough that stores `capacity` (none at first). */
+function isCowTrough(action: Action, before: FarmState, capacity: number | undefined): boolean {
+	return (
+		action.type === "upgradeTrough" &&
+		action.pen === 1 &&
+		before.pens[1]?.troughCapacity === capacity
+	);
+}
+
+function isWheat(action: Action): boolean {
+	return action.type === "plant" && action.crop === "wheat";
+}
+
+function isJoiningWheat(action: Action, before: FarmState): boolean {
+	const isGrowing = before.plots.some(({ status }) => status === "growing");
+	return isWheat(action) && isGrowing && levelOf(before.xp, v8Content) === 1;
+}
+
+/** Whether `action` starts a chicken feed job, as its facility's first job or as a later one. */
+function isFeedJob(action: Action, before: FarmState, isFirst: boolean): boolean {
+	if (action.type !== "startJob" || action.recipe !== "chickenFeed") return false;
+
+	return (before.facilities[action.facility]?.lastRecipe === null) === isFirst;
+}

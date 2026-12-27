@@ -125,6 +125,7 @@ packages/sim/src/
   advance/      the next-event loop and MUST-10.6's tie key
   content/      Content types and the slice data   ("Content change" row path)
   state/        FarmState, Action, ApplyResult; the safe-integer invariant
+  invariants/   #878: MUST-14's bounds on one farm, for the audit and the rules-version check
   hash/         stateHash (canonicalJson, sha256 private)
   random/       mulberry32, streamSeed
   plots/        #82        progress/   #83 (Level, unlocks, buying)

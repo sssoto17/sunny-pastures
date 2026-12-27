@@ -7,7 +7,7 @@ import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
 import { setFarmFields } from "@/client/store/tests/held";
 
-// The board's pieces on a loaded farm (#914), for the tile's and the panel's tests.
+// The board's pieces on a loaded farm (#914), for the tests of its parts.
 
 const start = 1_000_000;
 
@@ -25,8 +25,10 @@ export async function loadStore() {
 			Promise.resolve({
 				ok: true,
 				farm: { seq: 0, at: start, state: seeded, rulesVersion: currentRulesVersion },
+				name: "Clover",
 			}),
 		sendAction: () => Promise.reject(new Error("The pieces send nothing.")),
+		setName: () => Promise.reject(new Error("The pieces name no one.")),
 	};
 	const store = createFarmStore({ api });
 	await act(() => store.getState().load());

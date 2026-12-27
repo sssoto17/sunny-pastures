@@ -1,8 +1,8 @@
 // The rules-version check's assertions (ADR-0006, section 10), each as a list of faults, so the
 // check (rulesVersionCheck.test.ts) expects none and check.test.ts shows each one finds its fault.
-import { stateHash, troughCapacityOf } from "../../index.js";
-import type { Content, FarmState } from "../../index.js";
-import { assertSafeIntegers } from "../../state/index.js";
+import { stateHash } from "../../index.js";
+import type { FarmState } from "../../index.js";
+import { listInvariantFaults } from "../../invariants/index.js";
 import type { TimedAction } from "../../state/tests/farms.js";
 import { createVersions, listVersions } from "../index.js";
 import type { LoggedRow, Registry, VersionedFarm, Versions } from "../index.js";
@@ -211,69 +211,6 @@ function crossBoundary(
 		farm,
 		load: (from) => stateHash(versions.upgradeTo(from, current).state),
 	};
-}
-
-/** MUST-14.4's bounds for a farm of any content, and the state's shape that content fixes. */
-export function listInvariantFaults(farm: FarmState, content: Content): string[] {
-	const faults: string[] = [];
-	try {
-		assertSafeIntegers(farm);
-	} catch (error) {
-		faults.push(readMessage(error));
-	}
-	const sum = (pick: (row: Content["levels"][number]) => number): number =>
-		content.levels.reduce((total, row) => total + pick(row), 0);
-	if (farm.coins < 0 || farm.xp < 0) faults.push("coins or XP below 0");
-	for (const [name, goods, capacity] of [
-		["silo", farm.silo, content.silo.capacity],
-		["barn", farm.barn, content.barn.capacity],
-	] as const) {
-		const counts = Object.values(goods);
-		if (counts.some((count) => count <= 0)) faults.push(`the ${name} keeps a count of 0 or less`);
-		if (counts.reduce((total, count) => total + count, 0) > capacity) {
-			faults.push(`the ${name} holds more than its capacity`);
-		}
-	}
-	if (farm.plots.length > content.start.plots + sum((row) => row.plots)) {
-		faults.push("more plots than content allows");
-	}
-	if (farm.board.length > sum((row) => row.orderSlots)) {
-		faults.push("more order slots than content gives");
-	}
-	if (farm.facilities.length !== content.facilities.length) {
-		faults.push("a facility entry per content facility");
-	}
-	if (farm.pens.length !== content.pens.length) faults.push("a pen entry per content pen");
-	farm.facilities.forEach((owned, i) => {
-		const facility = content.facilities[i];
-		if (owned === null || facility === undefined) return;
-
-		const slots = owned.tier === 1 ? facility.slots : facility.tiers[owned.tier - 2]?.slots;
-		if (slots === undefined || owned.jobs.length > slots) {
-			faults.push(`facility ${String(i)}'s queue is over its tier's slots`);
-		}
-	});
-	farm.pens.forEach((owned, i) => {
-		const pen = content.pens[i];
-		if (owned === null || pen === undefined) return;
-
-		// A pen's upgrades (#862) raise its trough to one of their capacities and add one animal a
-		// step, so the bounds are the pen's own, read as the rules read them (`troughCapacityOf`).
-		const capacity = troughCapacityOf(owned, pen);
-		const capacities = [pen.troughCapacity, ...(pen.upgrades?.trough ?? []).map((s) => s.capacity)];
-		const maxAnimals = pen.animals + (pen.upgrades?.animals.length ?? 0);
-		const isBounded =
-			capacities.includes(capacity) &&
-			owned.trough >= 0 &&
-			owned.trough <= capacity &&
-			owned.products >= 0 &&
-			owned.animals.length >= pen.animals &&
-			owned.animals.length <= maxAnimals;
-		if (!isBounded) {
-			faults.push(`pen ${String(i)} is out of its bounds`);
-		}
-	});
-	return faults;
 }
 
 /** The facts of `before` that `after` changed, other than the `declared` ones (section 6). */

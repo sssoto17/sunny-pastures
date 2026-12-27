@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createSim, sliceContent } from "../../index.js";
+import { createSim, currentContent, sliceContent } from "../../index.js";
 import type { Content, FarmState } from "../../index.js";
 import { applyAll } from "./applyAll.js";
 import { farmAt, xpOfLevel } from "./farmAt.js";
@@ -42,6 +42,37 @@ describe("starting a job", () => {
 			{ status: "running", recipe: "chickenFeed", readyAt: feedMs },
 			{ status: "running", recipe: "chickenFeed", readyAt: 2 * feedMs },
 		]);
+	});
+
+	it("takes the shorter time for a facility's first job only, at any tier, and marks it (#1439)", () => {
+		const quick = createSim(currentContent);
+		const mill = { ...ownedFacility(), tier: 2 };
+		const farm = applyAll(
+			{ ...workshop(6), facilities: [mill, ownedFacility(), null] },
+			[
+				[startFeed, 0],
+				[startFeed, 1_000],
+			],
+			quick,
+		);
+
+		const job = { status: "running", recipe: "chickenFeed" };
+		expect(farm.facilities[feedMill]?.jobs).toEqual([
+			{ ...job, readyAt: 15_000, isFirst: true },
+			// Behind it, at tier 2: 20% faster than a minute.
+			{ ...job, readyAt: 15_000 + 48_000 },
+		]);
+
+		const later = applyAll(
+			farm,
+			[
+				[collectFeed, 100_000],
+				[collectFeed, 100_000],
+				[startFeed, 100_000],
+			],
+			quick,
+		);
+		expect(later.facilities[feedMill]?.jobs).toEqual([{ ...job, readyAt: 148_000 }]);
 	});
 
 	it("runs from its start when the job before it has finished (MUST-03.3)", () => {
