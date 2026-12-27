@@ -49,7 +49,10 @@ export interface FarmStore {
 	readonly storage: FarmStorage | null;
 	/** What the Level selector reads, derived from `predicted`'s XP; null until it loads. */
 	readonly levelProgress: LevelProgress | null;
-	/** The Level the last delivery reached in the prediction; null until the player delivers one. */
+	/**
+	 * The Level the last delivery reached in the prediction, never above the predicted Level; null
+	 * until the player delivers one.
+	 */
 	readonly deliveredLevel: number | null;
 	/** The farm's clock, in ms: never before `confirmed.at` and never backwards (MUST-11.3). */
 	readonly now: number;
@@ -122,8 +125,18 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			tick = null;
 		};
 
-		/** `next` as the predicted farm, sharing the last prediction's equal slices (`deriveView`). */
-		const withPredicted = (next: FarmState) => deriveView(get(), next);
+		/**
+		 * `next` as the predicted farm, sharing the last prediction's equal slices (`deriveView`). A
+		 * prediction below the delivered Level, as after a refusal, takes that Level back for good.
+		 */
+		const withPredicted = (next: FarmState) => {
+			const { deliveredLevel } = get();
+			const level = levelOf(next.xp, currentContent);
+			return {
+				...deriveView(get(), next),
+				deliveredLevel: deliveredLevel === null ? null : Math.min(deliveredLevel, level),
+			};
+		};
 
 		/**
 		 * Takes the server's farm, or reports a rules version this client doesn't run. The client runs
@@ -316,16 +329,13 @@ const selectConfirmedLevel = (store: FarmStore): number | null =>
 
 /**
  * The Level the level-up dialog may show: the confirmed one, or the one a delivery just reached,
- * without waiting for the server, so the order board can't take a second order meanwhile. It never
- * passes the predicted Level, so a refused delivery takes it back. Other actions wait for the
- * answer: a harvest's Level-up would cut a swipe across the field short. Null until the farm loads.
+ * without waiting for the server, so the order board can't take a second order meanwhile. A refused
+ * delivery takes it back. Other actions wait for the answer: a harvest's Level-up would cut a swipe
+ * across the field short. Null until the farm loads.
  */
 export function selectReachedLevel(store: FarmStore): number | null {
 	const confirmed = selectConfirmedLevel(store);
-	const predicted = selectLevel(store);
-	if (confirmed === null || predicted === null) return null;
-
-	return Math.max(confirmed, Math.min(store.deliveredLevel ?? confirmed, predicted));
+	return confirmed === null ? null : Math.max(confirmed, store.deliveredLevel ?? confirmed);
 }
 
 /**

@@ -60,6 +60,14 @@ async function harvestConfirmed(farm: FarmEnvelope) {
 	await act(() => fake.sends[0]?.answer(accept(farm, harvest, start)));
 }
 
+/** Harvests to a predicted Level 2, which the server hasn't answered yet. */
+function harvestToLevel2() {
+	act(() => {
+		state().act(harvest);
+	});
+	expect(selectLevel(state())).toBe(2);
+}
+
 /** Delivers the first order from a farm 1 XP short of Level 2. */
 async function setupDelivery() {
 	const farm = farmAt(9);
@@ -85,11 +93,7 @@ describe("LevelUp", () => {
 		const farm = farmAt(9);
 		await setup(farm, "1");
 
-		act(() => {
-			state().act(harvest);
-		});
-
-		expect(selectLevel(state())).toBe(2);
+		harvestToLevel2();
 		expect(screen.queryByRole("dialog")).toBeNull();
 
 		await act(() => fake.sends[0]?.answer(accept(farm, harvest, start)));
@@ -115,6 +119,14 @@ describe("LevelUp", () => {
 		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
 
 		await refuseFirst();
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("waits for the server on a harvest that crosses the Level after a refused delivery", async () => {
+		await setupDelivery();
+		await refuseFirst();
+
+		harvestToLevel2();
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 

@@ -26,9 +26,10 @@ export interface LevelUpProps {
  * the Level reached rises above the one last shown, after an action or on load, it shows that Level,
  * its level-up coins and what it unlocks as pictures (MUST-05.3, 05.4; #1486). Several Levels gained
  * at once make one dialog. A delivery opens it at once, from the prediction, and it closes again if
- * the server refuses it; any other action opens it once confirmed (`selectReachedLevel`). A Level the farm reaches by itself (Auto Collect's goods) shows
- * with the next answer or load. The stored Level is the browser's, not the farm's: the client knows
- * no farm id, and a player plays one farm in one browser (PRODUCT.md, "Users").
+ * the server refuses it; any other action opens it once confirmed (`selectReachedLevel`). A Level
+ * the farm reaches by itself (Auto Collect's goods) shows with the next answer or load. The stored
+ * Level is the browser's, not the farm's: the client knows no farm id, and a player plays one farm in
+ * one browser (PRODUCT.md, "Users").
  */
 export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
 	const smallId = useId();
