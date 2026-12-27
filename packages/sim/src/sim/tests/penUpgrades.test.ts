@@ -47,7 +47,7 @@ describe("upgrading a pen's trough (MUST-06.3)", () => {
 		expect(farm.coins).toBe(0);
 		expect(farm.pens[0]).toEqual({
 			trough: 0,
-			troughCapacity: 2,
+			troughCapacity: 5,
 			animals: [idle, idle, idle],
 			products: 0,
 		});
@@ -56,8 +56,8 @@ describe("upgrading a pen's trough (MUST-06.3)", () => {
 	it("lets one feeding feed several products (MUST-02.3)", () => {
 		const farm = applyAll(withPen(level[3], 40, 6), [upgradeTrough, feed], 1_000);
 
-		expect(farm.barn).toEqual({ chickenFeed: 4 });
-		expect(sim.advance(farm, 1_000 + layMs).pens[0]?.products).toBe(2);
+		expect(farm.barn).toEqual({ chickenFeed: 1 });
+		expect(sim.advance(farm, 1_000 + 2 * layMs).pens[0]?.products).toBe(5);
 	});
 });
 

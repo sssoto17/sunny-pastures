@@ -813,12 +813,49 @@ export const v9Content = {
 	levels: [v8Level1, { ...v8Level2, xp: 8 }, ...v8LaterLevels],
 } as const satisfies Content;
 
+const [v9ChickenPen, v9CowPen] = v9Content.pens;
+const [chickenTrough1, chickenTrough2] = v9ChickenPen.upgrades.trough;
+const [cowTrough1, cowTrough2] = v9CowPen.upgrades.trough;
+
+/**
+ * Rules version 10's content (#1527): version 9's, with larger trough steps (admin, 27 Dec 2026). A
+ * trough of 2 or 3 left some of a full pen hungry after every round, so the player came back as
+ * often as before. Now the first step stores a meal for every animal a full pen has, 5 chickens or 3
+ * cows, and the second two meals. Prices and Levels stay. Frozen before a farm plays it: the next
+ * tuning adds version 11.
+ */
+export const v10Content = {
+	...v9Content,
+	pens: [
+		{
+			...v9ChickenPen,
+			upgrades: {
+				...v9ChickenPen.upgrades,
+				trough: [
+					{ ...chickenTrough1, capacity: 5 },
+					{ ...chickenTrough2, capacity: 10 },
+				],
+			},
+		},
+		{
+			...v9CowPen,
+			upgrades: {
+				...v9CowPen.upgrades,
+				trough: [
+					{ ...cowTrough1, capacity: 3 },
+					{ ...cowTrough2, capacity: 6 },
+				],
+			},
+		},
+	],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 9;
+export const currentRulesVersion = 10;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v9Content;
+export const currentContent = v10Content;

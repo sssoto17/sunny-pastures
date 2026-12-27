@@ -177,8 +177,8 @@ describe("FarmMap lot parts", () => {
 		]);
 		cleanup();
 
-		const large = { ...cowPen, troughCapacity: 3 };
-		const { onOpen } = renderMap(vi.fn(), { ...farm, pens: [large, large] });
+		const large = (troughCapacity: number) => ({ ...cowPen, troughCapacity });
+		const { onOpen } = renderMap(vi.fn(), { ...farm, pens: [large(10), large(6)] });
 		const chickenParts = await findParts("Chicken pen");
 		const cowParts = await findParts("Cow pen");
 

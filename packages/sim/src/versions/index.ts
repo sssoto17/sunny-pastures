@@ -15,6 +15,7 @@ import {
 	v7Content,
 	v8Content,
 	v9Content,
+	v10Content,
 } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
@@ -134,9 +135,9 @@ export interface Versions {
  * script (`.github/scripts/record-rules-version.mjs`).
  * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439), both
  * released before the testers' farms play them. Version 7 gives the cow pen its upgrades (#1502),
- * version 8 lets the wheat of Level 1 ripen together (#1514), and version 9 puts Level 2 at 8 XP
- * (#1526), all released the same way. The next tuning adds version 10: a released version's content
- * is never edited (ADR-0006, section 2).
+ * version 8 lets the wheat of Level 1 ripen together (#1514), version 9 puts Level 2 at 8 XP (#1526),
+ * and version 10 makes the trough steps larger (#1527), all released the same way. The next tuning
+ * adds version 11: a released version's content is never edited (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -192,6 +193,12 @@ export const registry: Registry = {
 			upgrade: payPassedLevels(v8Content, v9Content),
 			changes: ["coins"],
 		},
+		{
+			content: v10Content,
+			contentHash: "bd6d6956a1e0c339139564f120338c1053324f63fd2dfbfe23ac25a5c7af75a6",
+			upgrade: enlargeTroughs(v9Content, v10Content),
+			changes: ["pens"],
+		},
 	],
 };
 
@@ -245,6 +252,25 @@ export function payPassedLevels(from: Content, to: Content): (farm: FarmState) =
 	return (farm) => {
 		const passed = to.levels.slice(levelOf(farm.xp, from), levelOf(farm.xp, to));
 		return { ...fill(farm), coins: passed.reduce((sum, { coins }) => sum + coins, farm.coins) };
+	};
+}
+
+/**
+ * Version 10's upgrade (#1527): the default fill, then each upgraded trough at the capacity `to`
+ * gives the step it was bought at, so a farm keeps what it paid for. It changes `pens` on purpose,
+ * so version 10 declares it. Total: a capacity that is no step of `from` stays.
+ */
+export function enlargeTroughs(from: Content, to: Content): (farm: FarmState) => FarmState {
+	const fill = fillFromContent(to);
+	return (farm) => {
+		const filled = fill(farm);
+		const pens = filled.pens.map((owned, i) => {
+			const steps = from.pens[i]?.upgrades?.trough ?? [];
+			const step = steps.findIndex(({ capacity }) => capacity === owned?.troughCapacity);
+			const troughCapacity = to.pens[i]?.upgrades?.trough[step]?.capacity;
+			return owned === null || troughCapacity === undefined ? owned : { ...owned, troughCapacity };
+		});
+		return { ...filled, pens };
 	};
 }
 

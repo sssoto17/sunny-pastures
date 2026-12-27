@@ -369,7 +369,7 @@ describe("PenPopover", () => {
 		await user.click(within(popover).getByRole("button", { name: "Larger trough, 40 coins" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "upgradeTrough", pen: 0 });
-		expect(harness.store.getState().predicted?.pens[0]?.troughCapacity).toBe(2);
+		expect(harness.store.getState().predicted?.pens[0]?.troughCapacity).toBe(5);
 		expect(isOff(popover, "Larger trough, 80 coins")).toBe(false);
 	});
 
@@ -388,7 +388,7 @@ describe("PenPopover", () => {
 		const idle = { status: "idle" } as const;
 		const maxed: OwnedPen = {
 			trough: 0,
-			troughCapacity: 3,
+			troughCapacity: 10,
 			animals: [idle, idle, idle, idle, idle],
 			products: 0,
 		};
@@ -445,7 +445,7 @@ describe("PenPopover, the cow pen (#859)", () => {
 		await user.click(within(popover).getByRole("button", { name: "Larger trough, 100 coins" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "upgradeTrough", pen: 1 });
-		expect(harness.store.getState().predicted?.pens[1]?.troughCapacity).toBe(2);
+		expect(harness.store.getState().predicted?.pens[1]?.troughCapacity).toBe(3);
 	});
 
 	it("adds a third cow at Level 5, the pen's last (#1502)", async () => {
