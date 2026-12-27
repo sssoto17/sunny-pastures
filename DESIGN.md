@@ -916,7 +916,8 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   introduction. Keep playing to take care of your farm.", and the browser remembers it, so they stay
   away once the eggs are sold; a new farm starts them over.
 - **Pens (#1263, decided in #1056):** a pen is fed on the map, never in a panel. Its animals stand
-  in it as MapAnimals, each on its own patch, so none covers another; each hungry one thinks of its
+  in it as MapAnimals, each on its own patch, so none covers another, but for two pairs that overlap
+  a little, chickens 2 and 5 and cows 2 and 3 (#1241, ADR-0010 6c); each hungry one thinks of its
   feed, and the feed bubble (a ThoughtBubble) waits over the trough with the barn's count. A tap on
   the bubble or a hungry animal feeds one, which the feed flies to; a drag from either across the
   animals feeds each one it passes, and holding it over the pen feeds one at once and then one every
