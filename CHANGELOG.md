@@ -12,7 +12,8 @@ grouped by hand.
   there is more to build towards. A farm that was already further along moves up to the Level that
   holds what it had, and nothing bought is lost.
 - **Orders** ask for cookies from Level 8 and strawberry cake from Level 12.
-- **A larger trough** drops into its pen as you buy it.
+- **Pen upgrades** drop into the pen with a burst of leaves as you buy them.
+- **A trough's feed count** shows in the pen's hover card and panel, no longer on the map.
 
 ### Fixed
 
