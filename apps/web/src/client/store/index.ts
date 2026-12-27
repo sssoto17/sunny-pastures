@@ -49,6 +49,11 @@ export interface FarmStore {
 	readonly storage: FarmStorage | null;
 	/** What the Level selector reads, derived from `predicted`'s XP; null until it loads. */
 	readonly levelProgress: LevelProgress | null;
+	/**
+	 * The Level the last delivery reached in the prediction, never above the predicted Level; null
+	 * until the player delivers one.
+	 */
+	readonly deliveredLevel: number | null;
 	/** The farm's clock, in ms: never before `confirmed.at` and never backwards (MUST-11.3). */
 	readonly now: number;
 	/**
@@ -120,8 +125,18 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			tick = null;
 		};
 
-		/** `next` as the predicted farm, sharing the last prediction's equal slices (`deriveView`). */
-		const withPredicted = (next: FarmState) => deriveView(get(), next);
+		/**
+		 * `next` as the predicted farm, sharing the last prediction's equal slices (`deriveView`). A
+		 * prediction below the delivered Level, as after a refusal, takes that Level back for good.
+		 */
+		const withPredicted = (next: FarmState) => {
+			const { deliveredLevel } = get();
+			const level = levelOf(next.xp, currentContent);
+			return {
+				...deriveView(get(), next),
+				deliveredLevel: deliveredLevel === null ? null : Math.min(deliveredLevel, level),
+			};
+		};
 
 		/**
 		 * Takes the server's farm, or reports a rules version this client doesn't run. The client runs
@@ -228,6 +243,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 			predicted: null,
 			storage: null,
 			levelProgress: null,
+			deliveredLevel: null,
 			now: 0,
 			status: "loading",
 			error: null,
@@ -262,6 +278,9 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 				set({
 					pending: [...get().pending, entry],
 					...withPredicted(result.state),
+					...(action.type === "deliver" && {
+						deliveredLevel: levelOf(result.state.xp, currentContent),
+					}),
 					now: at,
 					lastRefusal: null,
 				});
@@ -305,8 +324,19 @@ export const selectLevel = (store: FarmStore): number | null =>
  * The Level of the last confirmed farm (MUST-05.3): what the server accepted, so a prediction that
  * rolls back never raises it (#607). Null until the farm loads.
  */
-export const selectConfirmedLevel = (store: FarmStore): number | null =>
+const selectConfirmedLevel = (store: FarmStore): number | null =>
 	store.confirmed === null ? null : levelOf(store.confirmed.state.xp, currentContent);
+
+/**
+ * The Level the level-up dialog may show: the confirmed one, or the one a delivery just reached,
+ * without waiting for the server, so the order board can't take a second order meanwhile. A refused
+ * delivery takes it back. Other actions wait for the answer: a harvest's Level-up would cut a swipe
+ * across the field short. Null until the farm loads.
+ */
+export function selectReachedLevel(store: FarmStore): number | null {
+	const confirmed = selectConfirmedLevel(store);
+	return confirmed === null ? null : Math.max(confirmed, store.deliveredLevel ?? confirmed);
+}
 
 /**
  * The Level with the XP toward the next one, from the Level table (MUST-05.3). The same object
