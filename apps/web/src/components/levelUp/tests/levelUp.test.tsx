@@ -73,11 +73,10 @@ function deliver() {
 	});
 }
 
-/** The server refuses the first action sent, and the predicted Level rolls back. */
+/** The server refuses the first action sent: the Level rolls back and isn't marked as shown. */
 async function refuseFirst() {
 	await act(() => fake.sends[0]?.answer(failure("refused")));
 	expect(selectLevel(state())).toBe(1);
-	expect(screen.queryByRole("dialog")).toBeNull();
 	expect(localStorage.getItem(shownKey)).toBe("1");
 }
 
@@ -108,6 +107,7 @@ describe("LevelUp", () => {
 			state().act(harvest);
 		});
 		await refuseFirst();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("opens at once for a delivery, and closes again if the server refuses it", async () => {
@@ -115,6 +115,7 @@ describe("LevelUp", () => {
 		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
 
 		await refuseFirst();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("shows the Level again if the delivery is refused after Continue and a later one goes", async () => {
