@@ -399,6 +399,14 @@ export function phraseStoredFeed(
 	return `The trough holds ${formatCount(portions)} of ${formatPortions(capacity)} for the ${nameAnimal(pen, 2)}.`;
 }
 
+/** The same in short, beside the feed's picture: "Trough 2/3". */
+export function phraseStoredShort(stored: {
+	readonly portions: number;
+	readonly capacity: number;
+}): string {
+	return `Trough ${formatCount(stored.portions)}/${formatCount(stored.capacity)}`;
+}
+
 /** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
 export function phraseFeedHint(pen: string, hungry: number): string {
 	const verb = hungry === 1 ? "is" : "are";
