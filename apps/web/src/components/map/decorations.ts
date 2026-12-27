@@ -428,6 +428,11 @@ export function listShownParts(lot: Lot, sizes: OwnerSizes): readonly Decoration
 	return listLotParts(lot).filter((part) => isShown(part, sizes));
 }
 
+/** The parts `lot` shows as soon as it is bought, before any trough upgrade: its ghost (#1241). */
+export function listFirstParts(lot: Lot): readonly Decoration[] {
+	return listLotParts(lot).filter((part) => part.fromSize === 1);
+}
+
 /**
  * The part that is `lot`'s own picture, as the dairy's storehouse is (#1497): the one drawn from the
  * file its sprite names. Null for a lot whose sprite is none of its parts.
