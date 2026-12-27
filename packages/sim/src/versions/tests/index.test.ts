@@ -228,7 +228,7 @@ describe("registry", () => {
 				const isFed = () => {
 					const now = farm.pens[index];
 					const isEating = now?.animals.every(({ status }) => status === "producing") === true;
-					return isEating && now?.trough === capacity;
+					return isEating && now.trough === capacity;
 				};
 				while (!isFed()) farm = applied(sim, farm, { type: "feed", pen: index }, 0);
 				return (sim.advance(farm, seconds * 10_000).pens[index]?.products ?? 0) / full;
