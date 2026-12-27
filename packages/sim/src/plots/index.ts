@@ -53,6 +53,7 @@ export function preparePlotRules(
 			seedPrice: crop.seedPrice,
 			firstLevelGrowMs: growMsOf(crop, 1),
 			growMs: growMsOf(crop, 2),
+			firstLevelRipensTogether: crop.firstLevelRipensTogether === true,
 			baseYield: crop.baseYield,
 			// A draw is a uniform uint32, so it falls under this with odds bonusPerMille / 1000.
 			bonusBelow: Math.floor((crop.bonusPerMille * uint32End) / 1000),
@@ -112,7 +113,7 @@ export function buyPlot(farm: FarmState, index: number, rules: PlotRules): Attem
 
 /**
  * Plants an unlocked crop on an empty plot at the farm's time, for its seed price (MUST-01.1,
- * 01.2).
+ * 01.2). At Level 1 the plots of a crop that ripens together take the new plot's time (#1514).
  */
 export function plant(farm: FarmState, index: number, cropId: string, rules: PlotRules): Attempt {
 	const plot = findPlot(farm, index);
@@ -139,10 +140,13 @@ export function plant(farm: FarmState, index: number, cropId: string, rules: Plo
 	const readyAt = farm.time + (isFirstLevel ? crop.firstLevelGrowMs : crop.growMs);
 	assertTime(readyAt);
 	const growing = { status: "growing", crop: crop.id, readyAt } as const;
-	return {
-		ok: true,
-		state: { ...replacePlot(farm, index, growing), coins: farm.coins - crop.seedPrice },
-	};
+	const joins = (other: Plot): boolean =>
+		isFirstLevel &&
+		crop.firstLevelRipensTogether &&
+		other.status === "growing" &&
+		other.crop === crop.id;
+	const plots = farm.plots.map((other, i) => (i === index || joins(other) ? growing : other));
+	return { ok: true, state: { ...farm, plots, coins: farm.coins - crop.seedPrice } };
 }
 
 /**
@@ -219,6 +223,8 @@ interface CropRules {
 	/** Its grow time when planted at Level 1, then at any later one (#1439). */
 	readonly firstLevelGrowMs: number;
 	readonly growMs: number;
+	/** Whether planting it at Level 1 moves its growing plots to the new one's time (#1514). */
+	readonly firstLevelRipensTogether: boolean;
 	readonly baseYield: number;
 	readonly bonusBelow: number;
 	readonly bonusYield: number;

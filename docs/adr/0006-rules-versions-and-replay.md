@@ -84,7 +84,8 @@ both, so they were frozen at `main`'s content, and the next tuning opens version
 2026, #1439: version 5 makes wheat quick at Level 1, and version 6 a feed mill's first chicken feed.
 Taken 23 Dec 2026 for both, before the testers' farms play them, and the next tuning opens
 version 7. Opened 24 Dec 2026, #1502: version 7 gives the cow pen its upgrades, frozen in the same
-PR, so the next tuning opens version 8.)
+PR. Opened 26 Dec 2026, #1514: version 8 lets the wheat of Level 1 ripen together, frozen in the
+same PR, so the next tuning opens version 9.)
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.
