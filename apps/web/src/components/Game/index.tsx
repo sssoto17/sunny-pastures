@@ -10,9 +10,9 @@ import { getBrowserSession } from "@/client/session";
 import { preloadAllSprites, waitForFirstView } from "@/client/sprites";
 import {
 	createFarmStore,
-	selectConfirmedLevel,
 	selectIsReconnecting,
 	selectLevel,
+	selectReachedLevel,
 	type FarmStore,
 } from "@/client/store";
 import { FarmProvider, useFarm, useProvidedFarm } from "@/client/store/context";
@@ -434,9 +434,9 @@ interface LevelUpShown {
 function useSelfOpening(hasNote: boolean): SelfOpening {
 	const [isNoteOpen, setIsNoteOpen] = useState<boolean | null>(null);
 	const [levelUp, setLevelUp] = useState<LevelUpShown | null>(null);
-	// Until the server confirms a Level the prediction reached, its dialog is still to come.
-	const isConfirmed = useFarm((store) => selectLevel(store) === selectConfirmedLevel(store));
-	const isLevelShown = levelUp !== null && levelUp.shown === null && isConfirmed;
+	// A Level predicted by anything but a delivery waits for the server, so its dialog is to come.
+	const isReached = useFarm((store) => selectLevel(store) === selectReachedLevel(store));
+	const isLevelShown = levelUp !== null && levelUp.shown === null && isReached;
 	return {
 		isAway: (!hasNote || isNoteOpen === false) && isLevelShown,
 		heldLevel: isLevelShown ? null : (levelUp?.last ?? null),

@@ -119,13 +119,18 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).toBeNull();
 		const [deliver] = screen.getAllByRole("button", { name: /^Deliver/ });
 		if (deliver !== undefined) await user.click(deliver);
-		await confirmFirst(farm);
-		// One dialog to close, not two.
+		// At once, before the server answers, so no second order can go; one dialog to close, not two.
+		expect(harness.fake.sends).toHaveLength(1);
+		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
 		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
 		expect(readTag()).toBeNull();
 		await user.click(screen.getByRole("button", { name: "Continue" }));
 		expect(readTag()).toBe("Buy your first building");
 		expect(readStatus()).toBe("Buy your first building.");
+
+		await confirmFirst(farm);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(readTag()).toBe("Buy your first building");
 	});
 
 	it("says nothing between reaching Level 2 and its dialog, which waits for the server", async () => {

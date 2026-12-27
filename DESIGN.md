@@ -838,6 +838,10 @@ spot, and 30 leaves in the scene colours fly up and fall. The ribbon rises in wi
 cloth last, all in place about 1.1 s after the crate opens. Each flight starts at the crate, so its
 length follows the layout.
 
+A delivery opens it at once, before the server answers, so a new player can't deliver a second order
+first; if the server refuses the delivery, it closes again. Any other action's level-up waits for
+the answer.
+
 While the level-up is open, the farm behind it waits: the lots the Level opens keep their locked
 look, and the coin meter its old number. Both change as it closes, so the player sees the Buy tags
 appear and the coins count up.
