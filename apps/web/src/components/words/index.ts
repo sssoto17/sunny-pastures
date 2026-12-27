@@ -429,9 +429,42 @@ export function phrasePenUpgrade(pen: string, upgrade: "trough" | "animals"): st
 	return upgrade === "trough" ? "Larger trough" : `Add a ${nameAnimal(pen, 1)}`;
 }
 
+/**
+ * What a pen upgrade does, before it is bought (#1527), from how many portions or animals there are
+ * `now` and `after` it: "Holds 2 portions of feed instead of 1, …". At the most (`after` null), only
+ * what the pen has.
+ */
+export function phrasePenUpgradeEffect(
+	pen: string,
+	upgrade: "trough" | "animals",
+	now: number,
+	after: number | null,
+): string {
+	const animals = nameAnimal(pen, 2);
+	if (upgrade === "trough") {
+		return after === null
+			? `Holds ${formatPortions(now)} of feed, the most it can.`
+			: `Holds ${formatPortions(after)} of feed instead of ${formatCount(now)}. One tap can feed more ${animals}, and leftovers wait for the next hungry one.`;
+	}
+
+	return after === null
+		? `${formatCount(now)} ${nameAnimal(pen, now)}, the most the pen can hold.`
+		: `${formatCount(after)} ${nameAnimal(pen, after)} instead of ${formatCount(now)}, so the pen makes more ${nameGood(findPenProduct(pen), 2)} at once. Each ${nameAnimal(pen, 1)} eats its own portion of feed.`;
+}
+
+/** What rises off the pen as an upgrade lands (#1527): "Holds 2 portions" or "+1 chicken". */
+export function phrasePenUpgraded(pen: string, upgrade: "trough" | "animals", now: number): string {
+	return upgrade === "trough" ? `Holds ${formatPortions(now)}` : `+1 ${nameAnimal(pen, 1)}`;
+}
+
+/** How many animals a pen has, read aloud in its panel (#1527): "The pen has 4 chickens." */
+export function phrasePenSize(pen: string, animals: number): string {
+	return `The pen has ${formatCount(animals)} ${nameAnimal(pen, animals)}.`;
+}
+
 /** A trough's size, read aloud in the pen's panel (#1241): "The trough holds 2 portions of feed." */
 export function phraseTroughSize(portions: number): string {
-	return `The trough holds ${formatCount(portions)} ${portions === 1 ? "portion" : "portions"} of feed.`;
+	return `The trough holds ${formatPortions(portions)} of feed.`;
 }
 
 /** The line under a pen upgrade's name (#1056): its price, "Level 3" while locked, or "Maxed". */
@@ -617,6 +650,10 @@ function findPenProduct(pen: string): string {
 
 function findPenFeed(pen: string): string {
 	return currentContent.pens.find((each) => each.id === pen)?.feed ?? "feed";
+}
+
+function formatPortions(count: number): string {
+	return `${formatCount(count)} ${count === 1 ? "portion" : "portions"}`;
 }
 
 function formatCount(count: number): string {

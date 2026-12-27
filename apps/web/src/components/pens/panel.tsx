@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Lock } from "lucide-react";
+import { Check, Info, Lock } from "lucide-react";
 import { useState, type ReactNode, type RefObject } from "react";
 
 import {
@@ -9,6 +9,7 @@ import {
 	troughCapacityOf,
 	type Action,
 	type OwnedPen,
+	type Pen,
 	type PenUpgrade,
 	type Refusal,
 } from "@sunny-pastures/sim";
@@ -17,13 +18,24 @@ import { checkAction } from "@/client/sim";
 import { findTroughArt } from "@/client/sprites";
 import { selectPen } from "@/client/store";
 import { useFarm, useFarmPlay } from "@/client/store/context";
-import { Button, Chain, Coin, Dialog, GoodPicture, Reason, Tooltip } from "@/components/ui";
+import {
+	Button,
+	Chain,
+	Coin,
+	Dialog,
+	GoodPicture,
+	IconButton,
+	Reason,
+	Tooltip,
+} from "@/components/ui";
 import {
 	phraseChainName,
 	phraseChainTitle,
 	phraseFeedHint,
 	phraseNoneLeft,
+	phrasePenSize,
 	phrasePenUpgrade,
+	phrasePenUpgradeEffect,
 	phraseRefusal,
 	phraseTroughSize,
 	phraseUpgradeTag,
@@ -42,6 +54,8 @@ export interface PenDialogProps {
 	readonly onOpenChange: (isOpen: boolean) => void;
 	/** Opens the panel of the facility with index `facility`, the one that makes the pen's feed. */
 	readonly onGoTo: (facility: number) => void;
+	/** Called as an upgrade is bought, for its moment on the map (#1527). */
+	readonly onUpgrade: (upgrade: PenUpgrade) => void;
 }
 
 /**
@@ -54,7 +68,15 @@ export interface PenDialogProps {
  * the sim's own sentence and the client never restates a rule (MUST-12). Rejected: the popover with
  * the Feed button (#862), which the map's feed bubble replaces.
  */
-export function PenDialog({ index, label, anchor, isOpen, onOpenChange, onGoTo }: PenDialogProps) {
+export function PenDialog({
+	index,
+	label,
+	anchor,
+	isOpen,
+	onOpenChange,
+	onGoTo,
+	onUpgrade,
+}: PenDialogProps) {
 	const pen = useFarm(selectPen(index));
 	const now = useFarm((s) => s.now);
 	return (
@@ -67,13 +89,17 @@ export function PenDialog({ index, label, anchor, isOpen, onOpenChange, onGoTo }
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}
 		>
-			<PenBody index={index} onGoTo={onGoTo} />
+			<PenBody index={index} onGoTo={onGoTo} onUpgrade={onUpgrade} />
 		</Dialog>
 	);
 }
 
 /** Mounted only while the dialog is open. */
-function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
+function PenBody({
+	index,
+	onGoTo,
+	onUpgrade,
+}: Pick<PenDialogProps, "index" | "onGoTo" | "onUpgrade">) {
 	const pen = useFarm(selectPen(index));
 	const { farm, now } = useFarmPlay();
 	const rule = currentContent.pens[index];
@@ -107,7 +133,7 @@ function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
 					</Button>
 				</>
 			)}
-			<PenUpgrades index={index} pen={pen} />
+			<PenUpgrades index={index} pen={pen} onUpgrade={onUpgrade} />
 		</div>
 	);
 }
@@ -150,10 +176,11 @@ const upgrades = [
 interface PenUpgradesProps {
 	readonly index: number;
 	readonly pen: OwnedPen;
+	readonly onUpgrade: (upgrade: PenUpgrade) => void;
 }
 
 /** The two upgrades with their pictures and next prices, and the sim's reason under any that's off. */
-function PenUpgrades({ index, pen }: PenUpgradesProps) {
+function PenUpgrades({ index, pen, onUpgrade }: PenUpgradesProps) {
 	const { farm, isReconnecting, act } = useFarmPlay();
 	const rule = currentContent.pens[index];
 	if (farm === null || rule === undefined) return null;
@@ -163,6 +190,7 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 		const action: Action = { type, pen: index };
 		const next = findNextUpgrade(rule, pen, upgrade);
 		const offer = phrasePenUpgrade(rule.id, upgrade);
+		const effect = phrasePenUpgradeEffect(rule.id, upgrade, ...findUpgradeStep(rule, pen, upgrade));
 		const picture =
 			upgrade === "animals" || trough === null ? (
 				<GoodPicture id={upgrade === "animals" ? findAnimalSprite(index) : rule.feed} size="xs" />
@@ -171,7 +199,9 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 			);
 		return {
 			action,
+			upgrade,
 			offer,
+			effect,
 			picture,
 			price: next?.price ?? null,
 			result: checkAction(farm, action),
@@ -180,15 +210,19 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 	return (
 		<section aria-label="Upgrades" className="grid grid-cols-2 gap-2 border-t border-edge pt-3">
 			{/* The map shows the size as props that assistive technology can't read (#1241, BASE-03). */}
-			<p className="sr-only">{phraseTroughSize(troughCapacityOf(pen, rule))}</p>
-			{tried.map(({ action, result, ...upgrade }) => (
+			<div aria-live="polite" className="sr-only">
+				<p>{phraseTroughSize(troughCapacityOf(pen, rule))}</p>
+				<p>{phrasePenSize(rule.id, pen.animals.length)}</p>
+			</div>
+			{tried.map(({ action, upgrade, result, ...words }) => (
 				<UpgradeButton
 					key={action.type}
-					{...upgrade}
+					{...words}
 					refusal={result.ok ? null : result.refusal}
 					isReconnecting={isReconnecting}
 					onBuy={() => {
 						act(action);
+						onUpgrade(upgrade);
 					}}
 				/>
 			))}
@@ -198,6 +232,8 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 
 interface UpgradeButtonProps {
 	readonly offer: string;
+	/** What it does, from content's numbers (#1527). */
+	readonly effect: string;
 	readonly picture: ReactNode;
 	readonly price: number | null;
 	/** The sim's refusal of the upgrade, or null when it can be bought. */
@@ -208,11 +244,13 @@ interface UpgradeButtonProps {
 
 /**
  * One upgrade as the prototype draws it (#1056): its picture, its name and, under it, its price,
- * the Level that unlocks it or "Maxed". Off, it stays focusable, and a press, hover or focus says
- * the sim's reason in the Tooltip, as the facility's upgrade does (#1144).
+ * the Level that unlocks it or "Maxed". Hover or keyboard focus says what it does in the Tooltip
+ * (#1527), with the sim's reason while it is off, which it says on a press too (#1144). A finger has
+ * neither, and its tap buys, so the ⓘ on the corner says the same on a tap and never buys.
  */
 function UpgradeButton({
 	offer,
+	effect,
 	picture,
 	price,
 	refusal,
@@ -220,7 +258,10 @@ function UpgradeButton({
 	onBuy,
 }: UpgradeButtonProps) {
 	const [isTipOpen, setIsTipOpen] = useState(false);
+	const [isInfoOpen, setIsInfoOpen] = useState(false);
 	const reason = refusal === null ? null : phraseRefusal(refusal);
+	// At the most, the effect already says so.
+	const help = reason === null || refusal?.kind === "maxed" ? effect : `${effect} ${reason}`;
 	const button = (
 		<Button
 			variant="secondary"
@@ -244,13 +285,48 @@ function UpgradeButton({
 			</span>
 		</Button>
 	);
-	return reason === null ? (
-		button
-	) : (
-		<Tooltip trigger={button} isOpen={isTipOpen} onOpenChange={setIsTipOpen}>
-			{reason}
-		</Tooltip>
+	return (
+		<div className="relative grid">
+			<Tooltip trigger={button} isOpen={isTipOpen} onOpenChange={setIsTipOpen}>
+				{help}
+			</Tooltip>
+			<span className="absolute -right-1 -bottom-2">
+				<Tooltip
+					trigger={
+						<IconButton
+							label={`About: ${offer}`}
+							variant="raised"
+							size="sm"
+							onPress={() => {
+								setIsInfoOpen(true);
+							}}
+						>
+							<Info aria-hidden size={16} />
+						</IconButton>
+					}
+					isOpen={isInfoOpen}
+					onOpenChange={setIsInfoOpen}
+				>
+					{help}
+				</Tooltip>
+			</span>
+		</div>
 	);
+}
+
+/** How many portions or animals the pen has now, and after its next `upgrade`; null at the most. */
+function findUpgradeStep(
+	rule: Pen,
+	pen: OwnedPen,
+	upgrade: PenUpgrade,
+): [now: number, after: number | null] {
+	const next = findNextUpgrade(rule, pen, upgrade);
+	if (upgrade === "trough") {
+		const capacity = next === null ? null : rule.upgrades?.trough[next.step - 1]?.capacity;
+		return [troughCapacityOf(pen, rule), capacity ?? null];
+	}
+
+	return [pen.animals.length, next === null ? null : pen.animals.length + 1];
 }
 
 /** The mark before the tag: a lock while locked, a check at the most, else a coin. */
