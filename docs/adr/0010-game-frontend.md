@@ -349,13 +349,17 @@ which sheet shows and which way it faces.
 - **One timeline.** Place, depth, sheet and facing play on one element, and the picture inherits the
   last two. It can remount (the squash as feed lands does that) and still match the walk.
 - **Depth.** The herd draws at its lot's depth, so every patch stays in the band of `col + row`
-  between the props under the herd and those over it (#1320); `z-index` orders the animals among
-  themselves. A patch is convex, so a straight walk never leaves it.
+  between the props under the herd and those over it (#1320), but where the admin's layout of 25 Dec
+  2026 says otherwise (#1241): cow 2 walks behind the band, and some animals draw over a prop they
+  stand behind. `z-index` orders the animals among themselves. A patch is convex, so a straight walk
+  never leaves it.
 - **Room.** Each animal has a patch of its own, and a pen's patches keep a body's width between
-  them, so no two animals ever cover each other (admin, 22 Dec 2026: they stood too close). The cost
-  is shorter walks. Rejected: one area shared by the pen's animals, as first built (nothing keeps
-  two apart); routes planned together on one clock so that they avoid each other (longer walks, but
-  a planner with dead ends, for a pen with room for three cows side by side).
+  them, so no two animals ever cover each other (admin, 22 Dec 2026: they stood too close). Since
+  #1241 (admin, 25 Dec 2026) two pairs may, the nearer in front: chickens 2 and 5 by about a fifth
+  of their height, and cows 2 and 3 by about a third. The cost is shorter walks. Rejected: one area
+  shared by the pen's animals, as first built (nothing keeps two apart); routes planned together on
+  one clock so that they avoid each other (longer walks, but a planner with dead ends, for a pen
+  with room for three cows side by side).
 - **Speed.** A walk is timed by its stride, the px walked while the walk sheet plays once, so the
   feet keep to the ground when the sheets' one speed is tuned (#1364).
 - **Rejected:** a `requestAnimationFrame` loop that moves each animal every frame (needs an
