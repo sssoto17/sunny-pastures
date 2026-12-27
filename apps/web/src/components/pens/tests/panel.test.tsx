@@ -29,7 +29,7 @@ function renderPanel(changes: Partial<FarmState>, index = 0) {
 	const farm = newEnvelope(start).state;
 	const store = createHeldStore({
 		...farm,
-		xp: 100,
+		xp: 1700,
 		pens: [pen, null],
 		facilities: [mill(), null, null],
 		silo: { wheat: 8 },

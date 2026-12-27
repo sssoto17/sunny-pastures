@@ -20,7 +20,7 @@ export async function renderLoadedFarm(
 ) {
 	const user = userEvent.setup();
 	const envelope = newEnvelope(start);
-	const changed = { ...envelope.state, xp: 100, ...changes };
+	const changed = { ...envelope.state, xp: 1700, ...changes };
 	// One entry per content item, as the sim requires: a test names only those it bought (#1346).
 	const { pens, facilities } = envelope.state;
 	const state = {

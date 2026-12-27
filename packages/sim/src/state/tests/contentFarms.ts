@@ -13,8 +13,10 @@ import type { TimedAction } from "./farms.js";
 const mostStarts = 4;
 /** The goods in one gift that `trade` claims: few, so a nearly full store still takes some. */
 const shareSize = 2;
-/** The most rounds of trading a run opens with: enough for the last Level and its purchases. */
-const mostRounds = 12;
+/** The most visits a run opens with, each some rounds of trading and then purchases. */
+const mostVisits = 8;
+/** The rounds a long visit trades before it buys: enough visits reach every kind of unlock (#1533). */
+const longVisitRounds = 4;
 
 /** `action` at the farm's time, or `wait` ms after it. */
 const act = (action: Action, wait = 0): TimedAction => ({ action, delay: wait });
@@ -86,8 +88,14 @@ function buildActions(content: Content): ActionArbitraries {
 	};
 }
 
-/** Every action type, as the generator's table names them. */
-export const listActionTypes = (content: Content): string[] => Object.keys(buildActions(content));
+/**
+ * Every action type the content accepts, as the generator's table names them: a plot can be bought
+ * only where a Level unlocks one, which version 11's don't (#1533).
+ */
+export const listActionTypes = (content: Content): string[] =>
+	Object.keys(buildActions(content)).filter(
+		(type) => type !== "buyPlot" || countPlots(content) > content.start.plots,
+	);
 
 /** The plots a farm of the last Level can have. */
 const countPlots = ({ start, levels }: Content): number =>
@@ -169,7 +177,7 @@ function listPurchases(content: Content): TimedAction[] {
  */
 function trade(content: Content): TimedAction[] {
 	const slots = content.levels.reduce((total, row) => total + row.orderSlots, 0);
-	const shares = content.orderGoods.map(({ good, max }) => ({ good, amount: max }));
+	const shares = listShares(content);
 	const refillMs = Math.max(...content.levels.map((row) => row.refillSeconds.delivered)) * 1000;
 	return [
 		...Array.from({ length: Math.ceil(shares.length / shareSize) }, (_gift, i) =>
@@ -181,6 +189,46 @@ function trade(content: Content): TimedAction[] {
 		...Array.from({ length: slots }, (_slot, slot) => act({ type: "deliver", slot })),
 	];
 }
+
+/** The most an order asks of each good. */
+const listShares = ({ orderGoods }: Content) =>
+	orderGoods.map(({ good, max }) => ({ good, amount: max }));
+
+/**
+ * `rounds` of trading, after which the farm sends on the goods no order took: left in the stores,
+ * they would leave no room for the next claims after a few rounds (#1533).
+ */
+function tradeRounds(content: Content, rounds: number): TimedAction[] {
+	return [
+		...Array.from({ length: rounds }, () => trade(content)).flat(),
+		...listShares(content).map((share) => act({ type: "sendGift", goods: [share] })),
+	];
+}
+
+/**
+ * A plot of each crop sown, each pen fed once and each facility's first recipe started, after
+ * gathering what the visit before left there.
+ */
+const tend = ({ crops, pens, facilities }: Content): TimedAction[] => [
+	...Object.keys(crops).flatMap((crop, plot) => [
+		act({ type: "harvest", plot }),
+		act({ type: "plant", plot, crop }),
+	]),
+	...pens.flatMap(({ feed }, pen) => [
+		act({ type: "collectProducts", pen }),
+		act({ type: "claimGift", goods: [{ good: feed, amount: 1 }] }),
+		act({ type: "feed", pen }),
+	]),
+	...facilities.flatMap(({ recipes }, facility) => [
+		act({ type: "collect", facility }),
+		...Object.entries(recipes)
+			.slice(0, 1)
+			.flatMap(([recipe, { inputs }]) => [
+				act({ type: "claimGift", goods: inputs }),
+				act({ type: "startJob", facility, recipe }),
+			]),
+	]),
+];
 
 /**
  * Switching one facility's add-ons (#1144): buy both, queue jobs, pick each recipe for its Loop in
@@ -250,11 +298,11 @@ export function buildTyingActions(content: Content): fc.Arbitrary<TimedAction[]>
 			.map((short) => [long, short] as const),
 	);
 	const filler = content.pens[0]?.product ?? "";
-	const rounds = fc.integer({ min: mostRounds / 2, max: mostRounds });
+	const visits = fc.integer({ min: mostVisits / 2, max: mostVisits });
 	return fc
-		.tuple(rounds, fc.constantFrom(...pairs))
+		.tuple(visits, fc.constantFrom(...pairs))
 		.map(([count, [long, short]]) => [
-			...Array.from({ length: count }, () => trade(content)).flat(),
+			...Array.from({ length: count }, () => tradeRounds(content, longVisitRounds)).flat(),
 			...[long, short].flatMap(({ facility, inputs }) => [
 				act({ type: "buyFacility", facility }),
 				act({ type: "buyAddOn", facility, addOn: "collector" }),
@@ -290,7 +338,7 @@ export function buildTimedActions(content: Content): fc.Arbitrary<TimedAction[]>
 			weight: 2,
 			arbitrary: fc.tuple(facility, wait).map(([i, ms]) => switchAddOns(content, i, ms)),
 		},
-		{ weight: 1, arbitrary: fc.constant([...trade(content), act({ type: "discard", slot: 0 })]) },
+		{ weight: 2, arbitrary: fc.constant([...trade(content), act({ type: "discard", slot: 0 })]) },
 		// A claim passed on, so a send is accepted whenever its claim was (SHOULD-09.2, 09.3).
 		{
 			weight: 1,
@@ -300,9 +348,18 @@ export function buildTimedActions(content: Content): fc.Arbitrary<TimedAction[]>
 			]),
 		},
 	);
-	const opening = fc
-		.array(purchases, { maxLength: mostRounds, size: "max" })
-		.map((rounds) => rounds.flatMap((bought) => [...trade(content), ...bought]));
+	// Most runs stay short and buy as soon as they can; one in eight trades on to the later Levels, whose unlocks it
+	// takes, since every run doing so would take the properties past their time limit.
+	const visits = (minLength: number, maxLength: number, rounds: number) =>
+		fc
+			.array(purchases, { minLength, maxLength, size: "max" })
+			.map((bought) =>
+				bought.flatMap((buys) => [...tradeRounds(content, rounds), ...buys, ...tend(content)]),
+			);
+	const opening = fc.oneof(
+		{ weight: 7, arbitrary: visits(0, mostVisits / 2, 1) },
+		{ weight: 1, arbitrary: visits(mostVisits - 1, mostVisits, longVisitRounds) },
+	);
 	return fc
 		.tuple(opening, fc.array(chunk, { maxLength: 8 }))
 		.map(([first, chunks]) => [...first, ...chunks.flat()]);

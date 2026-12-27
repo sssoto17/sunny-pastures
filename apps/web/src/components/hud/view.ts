@@ -2,7 +2,7 @@ import type { AddOn, LevelRow } from "@sunny-pastures/sim";
 
 import { findPenAnimal, isSpriteId, type SpriteId } from "@/client/sprites";
 import type { LevelProgress } from "@/client/store";
-import { readLevelUnlocks, type Unlock } from "@/client/unlocks";
+import { listHighlights, readLevelUnlocks, type Highlight, type Unlock } from "@/client/unlocks";
 import {
 	capitalise,
 	nameAddOn,
@@ -11,6 +11,7 @@ import {
 	phraseMoreUnlocks,
 	phrasePlayer,
 } from "@/components/words";
+import { phraseUnlock } from "@/components/words/unlocks";
 
 // The HUD's presentation model (ADR-0010, section 4a; #1002): what the player panel shows, derived
 // from the farm's Level progress and the display name. Pure, so a test reads it without a render.
@@ -65,80 +66,79 @@ export function viewPlayer(name: string | null, progress: LevelProgress): Player
 	};
 }
 
-/** One unlock the XP card pictures: a crop's, facility's or pen animal's sprite, or an add-on's icon. */
+/**
+ * One unlock the XP card pictures: a crop's, facility's, pen animal's or new good's sprite, or an
+ * add-on's icon.
+ */
 export type UnlockPicture =
 	| { readonly kind: "sprite"; readonly id: SpriteId; readonly name: string }
 	| { readonly kind: "addOn"; readonly id: AddOn; readonly name: string };
 
 /** What the XP card (#1177) says the next Level brings, read from the Level table (MUST-12). */
 export interface NextLevelView {
-	/** Each crop, facility and pen it unlocks; its add-ons when it unlocks none of those. */
+	/** The unlocks that stand for the Level, as its level-up will show them big (`listHighlights`). */
 	readonly pictures: readonly UnlockPicture[];
 	/** The rest, in a small line: its coins, plots, order slots, order goods and upgrades; null for nothing. */
 	readonly more: string | null;
 }
 
-/**
- * What Level `level` of `levels` brings, for the XP card; null past the top Level. A Level with no
- * crop, facility or pen to show pictures its add-ons instead, and names its tiers in the line.
- */
+/** What Level `level` of `levels` brings, for the XP card; null past the top Level. */
 export function viewNextLevel(level: number, levels?: readonly LevelRow[]): NextLevelView | null {
 	const next = readLevelUnlocks(level, levels);
 	if (next === null) return null;
 
 	const { coins, unlocks } = next;
-	const pictures = unlocks.flatMap(pictureUnlock);
-	const addOns = unlocks.flatMap(pictureAddOn);
-	const isAddOns = pictures.length === 0;
+	const highlights = listHighlights(unlocks);
+	const rest = unlocks.filter((unlock) => highlights.every((shown) => shown.unlock !== unlock));
 	const count = (kind: "plots" | "orderSlots") =>
-		unlocks.reduce((sum, unlock) => (unlock.kind === kind ? sum + unlock.count : sum), 0);
-	const has = (...kinds: readonly Unlock["kind"][]) =>
-		unlocks.some((unlock) => kinds.includes(unlock.kind));
+		rest.reduce((sum, unlock) => (unlock.kind === kind ? sum + unlock.count : sum), 0);
 	return {
-		pictures: isAddOns ? addOns : pictures,
+		pictures: highlights.flatMap((highlight) => pictureHighlight(highlight, level)),
 		more: phraseMoreUnlocks({
 			coins,
 			plots: count("plots"),
 			orderSlots: count("orderSlots"),
-			hasOrderGoods: has("orderGoods"),
-			hasTiers: isAddOns && has("tier"),
-			// What the pictures and the tiers leave.
-			hasUpgrades: has(
-				"penUpgrade",
-				"storageUpgrade",
-				...(isAddOns ? [] : (["tier", "addOn"] as const)),
-			),
+			hasOrderGoods: rest.some(({ kind }) => kind === "orderGoods"),
+			upgrades: rest.filter(({ kind }) => upgradeKinds.has(kind)).length,
 		}),
 	};
 }
 
-/** A sprite's picture, a pen's being its animal, or none for an id with no sprite (content ahead of the art). */
-function pictureSprite(id: string, name: string): readonly UnlockPicture[] {
-	const sprite = findPenAnimal(id) ?? id;
-	return isSpriteId(sprite) ? [{ kind: "sprite", id: sprite, name }] : [];
-}
+const upgradeKinds: ReadonlySet<Unlock["kind"]> = new Set([
+	"tier",
+	"addOn",
+	"penUpgrade",
+	"storageUpgrade",
+]);
 
-/** The picture of a crop, facility or pen; none for a kind the card's line sums up. */
-function pictureUnlock(unlock: Unlock): readonly UnlockPicture[] {
+/** A highlight's picture; none for an id with no sprite (content ahead of the art). */
+function pictureHighlight({ unlock, recipe }: Highlight, level: number): readonly UnlockPicture[] {
+	if (recipe !== null) {
+		const { good } = recipe.output;
+		return pictureSprite(good, capitalise(nameGood(good, 1)));
+	}
+
 	switch (unlock.kind) {
 		case "crop":
 			return pictureSprite(unlock.id, capitalise(nameGood(unlock.id, 2)));
 		case "facility":
 		case "pen":
 			return pictureSprite(unlock.id, nameFacilityOrPen(unlock.id));
-		case "tier":
 		case "addOn":
+			return [{ kind: "addOn", id: unlock.id, name: nameAddOn(unlock.id) }];
 		case "penUpgrade":
+			return pictureSprite(unlock.pen, phraseUnlock(unlock, level).name);
+		case "tier":
 		case "storageUpgrade":
 		case "plots":
 		case "orderSlots":
 		case "orderGoods":
-			return [];
+			return []; // the card's line sums them up
 	}
 }
 
-function pictureAddOn(unlock: Unlock): readonly UnlockPicture[] {
-	return unlock.kind === "addOn"
-		? [{ kind: "addOn", id: unlock.id, name: nameAddOn(unlock.id) }]
-		: [];
+/** A sprite's picture, a pen's being its animal. */
+function pictureSprite(id: string, name: string): readonly UnlockPicture[] {
+	const sprite = findPenAnimal(id) ?? id;
+	return isSpriteId(sprite) ? [{ kind: "sprite", id: sprite, name }] : [];
 }

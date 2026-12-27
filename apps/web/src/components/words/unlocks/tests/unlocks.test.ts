@@ -13,59 +13,82 @@ function phraseLevel(level: number): readonly string[] {
 }
 
 describe("phraseUnlock (#1486, decided in #1293)", () => {
-	it("says what Level 2 brings", () => {
-		expect(phraseLevel(2)).toEqual([
+	it.each([
+		[
+			2,
 			"Feed mill: Turns wheat into feed for your chickens.",
 			"Chicken pen: Three chickens that lay eggs when you feed them.",
-			"Bigger barn: Holds 75 goods instead of 50.",
-			"2 more plots: Buy them to grow more crops at once.",
 			"One more order: The order board holds one more at a time.",
 			"New in orders: Orders can now ask for chicken feed and eggs.",
-		]);
-	});
-
-	it("says what Level 3 brings", () => {
-		expect(phraseLevel(3)).toEqual([
-			"Corn: A new crop. It becomes feed for cows.",
-			"Bakery: Bakes bread from your wheat.",
-			"Feed mill upgrade: Makes cow feed, works faster and queues 3 jobs.",
+		],
+		[
+			4,
+			"Corn: A new crop, and later feed for cows.",
 			"Bigger chicken trough: Holds 5 portions, so your chickens keep laying while you're away.",
-			"Bigger silo: Holds 75 crops instead of 50.",
-			"2 more plots: Buy them to grow more crops at once.",
+			"New in orders: Orders can now ask for corn.",
+		],
+		[
+			5,
+			"Feed mill upgrade: Makes cow feed, works faster and queues 3 jobs.",
+			"Bigger barn: Holds 75 goods instead of 50.",
 			"One more order: The order board holds one more at a time.",
-			"New in orders: Orders can now ask for bread, corn and cow feed.",
-		]);
-	});
-
-	it("says what Level 4 brings", () => {
-		expect(phraseLevel(4)).toEqual([
-			"Strawberries: A new crop, and later the best part of a strawberry cake.",
-			"Dairy: Turns milk into cream.",
-			"Cow pen: Two cows that give milk when you feed them.",
-			"Bakery upgrade: Bakes cookies, works faster and queues 3 jobs.",
+			"New in orders: Orders can now ask for cow feed.",
+		],
+		[
+			6,
 			"Auto Collect: An add-on that moves a building's finished goods to storage for you.",
 			"One more chicken: Room for a fourth chicken, so more eggs each time.",
+		],
+		[
+			7,
+			"Cow pen: Two cows that give milk when you feed them.",
+			"New in orders: Orders can now ask for milk.",
+		],
+		[
+			8,
+			"Bakery upgrade: Bakes cookies, works faster and queues 3 jobs.",
+			"Bigger silo: Holds 75 crops instead of 50.",
+			"New in orders: Orders can now ask for cookies.",
+		],
+		[
+			9,
+			"Dairy: Turns milk into cream.",
 			"Bigger cow trough: Holds 3 portions, so your cows keep giving milk while you're away.",
+			"One more order: The order board holds one more at a time.",
+			"New in orders: Orders can now ask for cream.",
+		],
+		[
+			10,
+			"Loop: An add-on that starts a building's recipe again by itself.",
+			"Bigger chicken trough: Holds 10 portions, so your chickens lay eggs for longer on their own.",
+		],
+		[
+			11,
+			"Strawberries: A new crop, and later the best part of a strawberry cake.",
 			"Bigger barn: Holds 100 goods instead of 75.",
-			"2 more plots: Buy them to grow more crops at once.",
-			"2 more orders: The order board holds 2 more at a time.",
-			"New in orders: Orders can now ask for milk and cream.",
-		]);
+			"One more order: The order board holds one more at a time.",
+		],
+		[
+			14,
+			"Feed mill upgrade: Makes chicken feed and cow feed even faster.",
+			"One more cow: Room for a third cow, so more milk each time.",
+			"One more order: The order board holds one more at a time.",
+		],
+	] as const)("says what Level %i brings", (level, ...lines) => {
+		expect(phraseLevel(level)).toEqual(lines);
 	});
 
-	it("says what Level 5 brings", () => {
-		expect(phraseLevel(5)).toEqual(
-			expect.arrayContaining([
-				"Feed mill upgrade: Makes chicken feed and cow feed even faster.",
-				"Dairy upgrade: Makes butter, works faster and queues 3 jobs.",
-				"Loop: An add-on that starts a building's recipe again by itself.",
-				"Bigger chicken trough: Holds 10 portions, so your chickens lay eggs for longer on their own.",
-				"One more chicken: Room for a fifth chicken, so more eggs each time.",
-				"Bigger cow trough: Holds 6 portions, so your cows give milk for longer on their own.",
-				"One more cow: Room for a third cow, so more milk each time.",
-				"Bigger silo: Holds 100 crops instead of 75.",
-			]),
+	it("says what a crop becomes once its recipe is unlocked, and counts plots (#1533)", () => {
+		expect(phraseUnlock({ kind: "crop", id: "corn" }, 5).line).toBe(
+			"A new crop. It becomes feed for cows.",
 		);
+		expect(phraseUnlock({ kind: "crop", id: "strawberries" }, 12).line).toBe(
+			"A new crop. It goes into strawberry cakes.",
+		);
+		expect(phraseUnlock({ kind: "plots", count: 2 }, 2)).toEqual({
+			name: "2 more plots",
+			line: "Buy them to grow more crops at once.",
+		});
 	});
 });
 

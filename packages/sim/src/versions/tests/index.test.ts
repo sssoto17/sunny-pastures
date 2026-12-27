@@ -11,6 +11,7 @@ import {
 	v8Content,
 	v9Content,
 	v10Content,
+	v11Content,
 } from "../../content/index.js";
 import {
 	createSim,
@@ -45,7 +46,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3, v4, v5, v6, v7, v8, v9, v10] = registry.later;
+	const [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -156,8 +157,7 @@ describe("registry", () => {
 		},
 	);
 
-	it("holds version 10 released and current, at its recorded hash: version 9's content with larger trough steps (#1527)", () => {
-		expect(registry.later).toHaveLength(9);
+	it("holds version 10 released, at its recorded hash: version 9's content with larger trough steps (#1527)", () => {
 		expect(v10?.content).toBe(v10Content);
 		expect(v10?.contentHash).toBe(stateHash(v10Content));
 		expect(v10?.changes).toEqual(["pens"]);
@@ -236,6 +236,92 @@ describe("registry", () => {
 			expect(rounds).toEqual([1, 2, 3]);
 		},
 	);
+
+	it("holds version 11 released and current, at its recorded hash: version 10's content with 15 Levels, and cookies and strawberry cake in orders (#1533)", () => {
+		expect(registry.later).toHaveLength(10);
+		expect(v11?.content).toBe(v11Content);
+		expect(v11?.contentHash).toBe(stateHash(v11Content));
+		expect(v11?.changes).toEqual(["xp", "coins", "plots"]);
+		expect(v11Content.levels.map(({ xp }) => xp)).toEqual([
+			0, 8, 30, 50, 75, 105, 145, 200, 270, 380, 520, 700, 950, 1300, 1700,
+		]);
+		const { levels } = v10Content;
+		const orderGoods = v11Content.orderGoods.slice(0, v10Content.orderGoods.length);
+		expect({ ...v11Content, levels, orderGoods }).toEqual(v10Content);
+	});
+
+	it("unlocks in version 11 everything version 10 does but the plots, and cookies and strawberry cake in orders (#1533)", () => {
+		const listUnlocks = ({ levels }: Content) =>
+			levels
+				.flatMap((row) => [
+					...[row.crops, row.facilities, row.pens, row.addOns, row.orderGoods].flat(),
+					...[row.tiers, row.penUpgrades ?? [], row.storageUpgrades ?? []].flat(),
+				])
+				.map((unlock) => JSON.stringify(unlock));
+		const added = ["cookies", "strawberryCake"].map((good) => JSON.stringify(good));
+
+		expect([...listUnlocks(v11Content)].sort()).toEqual(
+			[...listUnlocks(v10Content), ...added].sort(),
+		);
+		expect(new Set(v11Content.levels.map(({ plots }) => plots))).toEqual(new Set([0]));
+	});
+
+	it.each([
+		{ xp: 7, level: 1, upgraded: { xp: 7, level: 1, coins: 50 } },
+		{ xp: 29, level: 2, upgraded: { xp: 29, level: 2, coins: 50 } },
+		{ xp: 30, level: 3, upgraded: { xp: 75, level: 5, coins: 120 } },
+		{ xp: 60, level: 4, upgraded: { xp: 520, level: 11, coins: 440 } },
+		{ xp: 100, level: 5, upgraded: { xp: 1700, level: 15, coins: 860 } },
+		{ xp: 5000, level: 5, upgraded: { xp: 5000, level: 15, coins: 860 } },
+	])(
+		"brings a version 10 farm at Level $level with $xp XP to Level $upgraded.level, paid for each it passes (#1533)",
+		({ xp, level, upgraded }) => {
+			const versions = createVersions(registry);
+			const state: FarmState = { ...versions.getSim(10).newFarm(farmId), xp, coins: 50 };
+			const farm = versions.upgradeTo({ state, rulesVersion: 10 }, 11);
+
+			expect(levelOf(xp, v10Content)).toBe(level);
+			expect(levelOf(farm.state.xp, v11Content)).toBe(upgraded.level);
+			expect(farm).toEqual({
+				state: { ...state, xp: upgraded.xp, coins: upgraded.coins },
+				rulesVersion: 11,
+			});
+		},
+	);
+
+	it("locks no crop, building, pen, add-on or tier again for a version 10 farm of any Level (#1533)", () => {
+		const versions = createVersions(registry);
+		const listUnlocked = ({ levels }: Content, xp: number) =>
+			levels
+				.filter((row) => row.xp <= xp)
+				.flatMap((row) => [row.crops, row.facilities, row.pens, row.addOns, row.tiers].flat())
+				.map((unlock) => JSON.stringify(unlock));
+		for (const { xp } of v10Content.levels) {
+			const state: FarmState = { ...versions.getSim(10).newFarm(farmId), xp };
+			const upgraded = versions.upgradeTo({ state, rulesVersion: 10 }, 11).state;
+			expect(listUnlocked(v11Content, upgraded.xp)).toEqual(
+				expect.arrayContaining(listUnlocked(v10Content, xp)),
+			);
+		}
+	});
+
+	it("sells back a plot bought through the API, at its price and with its seed (#1533)", () => {
+		const versions = createVersions(registry);
+		const farm = versions.getSim(10).newFarm(farmId);
+		const extra = [
+			{ status: "empty" },
+			{ status: "growing", crop: "corn", readyAt: 9_000 },
+		] as const;
+		const state: FarmState = { ...farm, coins: 0, plots: [...farm.plots, ...extra] };
+		const upgraded = versions.upgradeTo({ state, rulesVersion: 10 }, 11).state;
+
+		// Plots 7 and 8 cost 20 and 30 coins, and the corn's seed comes back too.
+		expect(upgraded).toEqual({
+			...state,
+			coins: 50 + v10Content.crops.corn.seedPrice,
+			plots: farm.plots,
+		});
+	});
 
 	it("reaches Level 2 with any first order after one harvest of the start plots (#1526)", () => {
 		const sim = createSim(v9Content);
@@ -442,8 +528,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(10);
-		expect(currentContent).toBe(v10Content);
+		expect(currentRulesVersion).toBe(11);
+		expect(currentContent).toBe(v11Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 

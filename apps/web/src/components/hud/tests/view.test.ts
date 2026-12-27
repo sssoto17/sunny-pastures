@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentContent, type LevelRow } from "@sunny-pastures/sim";
+import { currentContent } from "@sunny-pastures/sim";
 
 import { nameAddOn } from "@/components/words";
 
@@ -40,38 +40,38 @@ describe("viewPlayer", () => {
 });
 
 describe("viewNextLevel", () => {
-	const row = (level: number): LevelRow => currentContent.levels[level - 1] as LevelRow;
+	const read = (level: number) => {
+		const next = viewNextLevel(level);
+		return { pictures: next?.pictures.map((p) => [p.id, p.name]), more: next?.more };
+	};
 
-	it("pictures the Level's crops, facilities and pens and puts its coins in the line (#1177)", () => {
-		const next = viewNextLevel(4);
-		const level4 = row(4);
-
-		expect(next?.pictures).toHaveLength(
-			level4.crops.length + level4.facilities.length + level4.pens.length,
-		);
-		expect(next?.pictures.map((p) => p.name)).toEqual(["Strawberries", "Dairy", "Cow pen"]);
-		// The art has no picture of a whole pen, so its animal stands for it.
-		expect(next?.pictures.map((p) => p.id)).toEqual(["strawberries", "dairy", "cow"]);
-		expect(next?.more).toContain(`Plus ${String(level4.coins)} coins`);
-		expect(next?.more).toContain("new orders"); // Level 4's orders may ask for new goods (#1425)
+	it("pictures the Level's crops, facilities and pens and puts the rest in the line (#1177)", () => {
+		expect(read(2)).toEqual({
+			// The art has no picture of a whole pen, so its animal stands for it.
+			pictures: [
+				["feedMill", "Feed mill"],
+				["chicken", "Chicken pen"],
+			],
+			more: "Plus 20 coins, an order slot and new orders.",
+		});
 		expect(viewNextLevel(currentContent.levels.length + 1)).toBeNull();
 	});
 
-	it("pictures a Level's add-ons when it has no crop, facility or pen, and names its tiers", () => {
-		const addOnsOnly: LevelRow = {
-			...row(2),
-			crops: [],
-			facilities: [],
-			pens: [],
-			addOns: ["loop"],
-			tiers: [{ facility: "feedMill", tier: 2 }],
-			penUpgrades: [],
-			storageUpgrades: [],
-		};
-		const next = viewNextLevel(2, [row(1), addOnsOnly]);
+	it("pictures the add-on, the new good or the extra animal of a Level with nothing new to build (#1533)", () => {
+		expect(read(6)).toEqual({
+			pictures: [["collector", nameAddOn("collector")]],
+			more: "Plus 40 coins and an upgrade.",
+		});
+		expect(read(12).pictures).toEqual([["strawberryCake", "Strawberry cake"]]);
+		expect(read(14)).toEqual({
+			pictures: [["cow", "One more cow"]],
+			more: "Plus 120 coins, an order slot and an upgrade.",
+		});
+	});
 
-		expect(next?.pictures).toEqual([{ kind: "addOn", id: "loop", name: nameAddOn("loop") }]);
-		expect(next?.more).toContain("new tiers");
-		expect(next?.more).not.toContain("upgrades");
+	it("pictures something at every Level from 2 up", () => {
+		const levels = currentContent.levels.map((_row, i) => i + 1).slice(1);
+
+		expect(levels.filter((level) => viewNextLevel(level)?.pictures.length === 0)).toEqual([]);
 	});
 });

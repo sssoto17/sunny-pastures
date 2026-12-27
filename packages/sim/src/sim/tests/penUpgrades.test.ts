@@ -4,12 +4,12 @@ import { createSim, currentContent, sliceContent } from "../../index.js";
 import type { Action, FarmState } from "../../index.js";
 import { expectAccepted } from "./expectAccepted.js";
 
-// Rules version 2 has the pen upgrades (#862); its chicken pen's values, written out rather than
-// read from content: trough steps of 40 coins (2 portions, Level 3) and 80 (3 portions, Level 5),
-// animal steps of 50 (Level 4) and 100 (Level 5).
+// The current rules version's pen upgrades (#862, #1533), written out rather than read from content:
+// the chicken pen's trough steps cost 40 coins (5 portions, Level 4) and 80 (10, Level 10), and its
+// animal steps 50 (Level 6) and 100 (Level 12).
 const sim = createSim(currentContent);
 const layMs = 180_000;
-const level = { 2: 10, 3: 30, 4: 60, 5: 100 } as const;
+const level = { 3: 30, 4: 50, 6: 105, 9: 270, 12: 700, 14: 1300, 15: 1700 } as const;
 
 const upgradeTrough: Action = { type: "upgradeTrough", pen: 0 };
 const addAnimal: Action = { type: "addAnimal", pen: 0 };
@@ -42,7 +42,7 @@ const producing = (readyAt: number) => ({ status: "producing", readyAt }) as con
 
 describe("upgrading a pen's trough (MUST-06.3)", () => {
 	it("raises its capacity for the step's price", () => {
-		const farm = applyAll(withPen(level[3], 40), [upgradeTrough], 1_000);
+		const farm = applyAll(withPen(level[4], 40), [upgradeTrough], 1_000);
 
 		expect(farm.coins).toBe(0);
 		expect(farm.pens[0]).toEqual({
@@ -54,7 +54,7 @@ describe("upgrading a pen's trough (MUST-06.3)", () => {
 	});
 
 	it("lets one feeding feed several products (MUST-02.3)", () => {
-		const farm = applyAll(withPen(level[3], 40, 6), [upgradeTrough, feed], 1_000);
+		const farm = applyAll(withPen(level[4], 40, 6), [upgradeTrough, feed], 1_000);
 
 		expect(farm.barn).toEqual({ chickenFeed: 1 });
 		expect(sim.advance(farm, 1_000 + 2 * layMs).pens[0]?.products).toBe(5);
@@ -63,14 +63,14 @@ describe("upgrading a pen's trough (MUST-06.3)", () => {
 
 describe("adding an animal to a pen (MUST-06.3)", () => {
 	it("adds an idle animal for the step's price", () => {
-		const farm = applyAll(withPen(level[4], 50), [addAnimal], 1_000);
+		const farm = applyAll(withPen(level[6], 50), [addAnimal], 1_000);
 
 		expect(farm.coins).toBe(0);
 		expect(farm.pens[0]?.animals).toEqual([idle, idle, idle, idle]);
 	});
 
 	it("gives an animal that produces on its own (MUST-02.3)", () => {
-		const busy = applyAll(withPen(level[4], 50, 4), [feed, feed, feed], 0);
+		const busy = applyAll(withPen(level[6], 50, 4), [feed, feed, feed], 0);
 		const farm = applyAll(busy, [addAnimal, feed], 1_000);
 
 		expect(farm.pens[0]?.animals[3]).toEqual(producing(1_000 + layMs));
@@ -80,7 +80,7 @@ describe("adding an animal to a pen (MUST-06.3)", () => {
 
 describe("a pen upgrade and production in progress (MUST-06.7)", () => {
 	it("leaves every product already in progress at its finish time", () => {
-		const busy = applyAll(withPen(level[5], 130, 3), [feed, feed, feed], 0);
+		const busy = applyAll(withPen(level[6], 130, 3), [feed, feed, feed], 0);
 		const farm = applyAll(busy, [upgradeTrough, addAnimal], 5_000);
 
 		expect(farm.pens[0]?.animals.slice(0, 3)).toEqual(busy.pens[0]?.animals);
@@ -89,36 +89,36 @@ describe("a pen upgrade and production in progress (MUST-06.7)", () => {
 
 describe("a refused pen upgrade", () => {
 	const maxed = (): FarmState =>
-		applyAll(withPen(level[5], 270), [upgradeTrough, upgradeTrough, addAnimal, addAnimal], 0);
+		applyAll(withPen(level[12], 270), [upgradeTrough, upgradeTrough, addAnimal, addAnimal], 0);
 
 	it.each([
 		[
 			"before its Level",
-			() => withPen(level[2], 100),
+			() => withPen(level[3], 100),
 			upgradeTrough,
-			"The chickenPen's trough upgrade 1 isn't unlocked: it unlocks at Level 3, and you're at Level 2.",
+			"The chickenPen's trough upgrade 1 isn't unlocked: it unlocks at Level 4, and you're at Level 3.",
 		],
 		[
 			"for an animal before its Level",
-			() => withPen(level[3], 100),
+			() => withPen(level[4], 100),
 			addAnimal,
-			"The chickenPen's animal 4 isn't unlocked: it unlocks at Level 4, and you're at Level 3.",
+			"The chickenPen's animal 4 isn't unlocked: it unlocks at Level 6, and you're at Level 4.",
 		],
 		[
 			"for trough step 2 before its Level",
-			() => applyAll(withPen(level[4], 140), [upgradeTrough], 0),
+			() => applyAll(withPen(level[6], 140), [upgradeTrough], 0),
 			upgradeTrough,
-			"The chickenPen's trough upgrade 2 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
+			"The chickenPen's trough upgrade 2 isn't unlocked: it unlocks at Level 10, and you're at Level 6.",
 		],
 		[
 			"with too few coins",
-			() => withPen(level[4], 49),
+			() => withPen(level[6], 49),
 			addAnimal,
 			"The chickenPen's animal 4 costs 50 coins, and the farm has 49.",
 		],
 		[
 			"for a trough with too few coins",
-			() => withPen(level[3], 39),
+			() => withPen(level[4], 39),
 			upgradeTrough,
 			"The chickenPen's trough upgrade 1 costs 40 coins, and the farm has 39.",
 		],
@@ -131,38 +131,38 @@ describe("a refused pen upgrade", () => {
 		["at its most animals", maxed, addAnimal, "The chickenPen holds as many animals as it can."],
 		[
 			"for a pen not bought",
-			() => ({ ...sim.newFarm("farm-1"), xp: level[5], coins: 500 }),
+			() => ({ ...sim.newFarm("farm-1"), xp: level[15], coins: 500 }),
 			addAnimal,
 			"The chickenPen isn't bought.",
 		],
-		// The cow pen's steps (#1502): one trough step at Level 4, the rest at Level 5, and one cow.
+		// The cow pen's steps (#1502): the trough's at Levels 9 and 15, and one cow at Level 14.
 		[
 			"for the cow pen's trough step 2 before its Level",
-			() => applyAll(withCows(level[4], 300), [upgradeCowTrough], 0),
+			() => applyAll(withCows(level[9], 300), [upgradeCowTrough], 0),
 			upgradeCowTrough,
-			"The cowPen's trough upgrade 2 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
+			"The cowPen's trough upgrade 2 isn't unlocked: it unlocks at Level 15, and you're at Level 9.",
 		],
 		[
 			"for a third cow before its Level",
-			() => withCows(level[4], 130),
+			() => withCows(level[9], 130),
 			addCow,
-			"The cowPen's animal 3 isn't unlocked: it unlocks at Level 5, and you're at Level 4.",
+			"The cowPen's animal 3 isn't unlocked: it unlocks at Level 14, and you're at Level 9.",
 		],
 		[
 			"for the cow pen's trough with too few coins",
-			() => withCows(level[4], 99),
+			() => withCows(level[9], 99),
 			upgradeCowTrough,
 			"The cowPen's trough upgrade 1 costs 100 coins, and the farm has 99.",
 		],
 		[
 			"for a fourth cow",
-			() => applyAll(withCows(level[5], 900), [addCow], 0),
+			() => applyAll(withCows(level[14], 900), [addCow], 0),
 			addCow,
 			"The cowPen holds as many animals as it can.",
 		],
 		[
 			"at the cow pen's largest trough",
-			() => applyAll(withCows(level[5], 300), [upgradeCowTrough, upgradeCowTrough], 0),
+			() => applyAll(withCows(level[15], 300), [upgradeCowTrough, upgradeCowTrough], 0),
 			upgradeCowTrough,
 			"The cowPen's trough is as large as it gets.",
 		],
@@ -177,7 +177,7 @@ describe("a refused pen upgrade", () => {
 	it("is refused under rules version 1, which has no pen upgrades (ADR-0006, section 8)", () => {
 		const v1 = createSim(sliceContent);
 		const farm = expectAccepted(
-			v1.apply({ ...v1.newFarm("farm-1"), xp: level[5], coins: 500 }, buy, 0),
+			v1.apply({ ...v1.newFarm("farm-1"), xp: level[15], coins: 500 }, buy, 0),
 		);
 
 		expect(v1.apply(farm, upgradeTrough, 0)).toEqual({

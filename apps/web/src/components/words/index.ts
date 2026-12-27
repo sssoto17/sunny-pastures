@@ -194,8 +194,7 @@ export interface MoreUnlocks {
 	readonly plots: number;
 	readonly orderSlots: number;
 	readonly hasOrderGoods: boolean; // orders may ask for a new good (#1425)
-	readonly hasTiers: boolean; // named apart when the card's pictures are add-ons
-	readonly hasUpgrades: boolean; // tiers, add-ons, pen and storage steps, when not named apart
+	readonly upgrades: number; // tiers, add-ons, pen and storage steps
 }
 
 /**
@@ -209,8 +208,8 @@ export function phraseMoreUnlocks(more: MoreUnlocks): string | null {
 		...(more.orderSlots === 1 ? ["an order slot"] : []),
 		...(more.orderSlots > 1 ? ["order slots"] : []),
 		...(more.hasOrderGoods ? ["new orders"] : []),
-		...(more.hasTiers ? ["new tiers"] : []),
-		...(more.hasUpgrades ? ["upgrades"] : []),
+		...(more.upgrades === 1 ? ["an upgrade"] : []),
+		...(more.upgrades > 1 ? ["upgrades"] : []),
 	];
 	return parts.length === 0 ? null : `Plus ${joinWords(parts)}.`;
 }
