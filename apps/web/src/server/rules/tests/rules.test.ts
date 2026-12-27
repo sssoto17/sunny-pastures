@@ -50,8 +50,8 @@ const twoVersions: Registry = {
 };
 
 describe("createRules", () => {
-	it("is the registry's current version: 10 for the game's registry (ADR-0006, section 2)", () => {
-		expect(createRules(registry).rulesVersion).toBe(10);
+	it("is the registry's current version: 11 for the game's registry (ADR-0006, section 2)", () => {
+		expect(createRules(registry).rulesVersion).toBe(11);
 		expect(createRules(twoVersions).rulesVersion).toBe(2);
 	});
 
@@ -130,19 +130,19 @@ describe("replay", () => {
 	});
 
 	it("throws a store error for a row or a snapshot under a version it doesn't know (ADR-0006, section 8)", () => {
-		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 11 } : row));
+		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 12 } : row));
 		const state = playLive(log);
 
-		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 11 is unknown here");
-		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 11 }, [])).toThrow(
-			"rules version 11 is unknown here",
+		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 12 is unknown here");
+		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 12 }, [])).toThrow(
+			"rules version 12 is unknown here",
 		);
 	});
 });
 
 describe("replay, as load runs it, of a version 2 farm stored before #923 (#938)", () => {
 	const { replay, sim, newFarm } = createRules(registry);
-	/** Level 4, with coins for both: what the dairy and the cow pen need. */
+	/** Level 4, with coins for both: what the dairy and the cow pen need. Version 11 makes it 11 (#1533). */
 	const atLevel4: FarmState = { ...newFarm(farmId), xp: 60, coins: 200 };
 
 	it("can buy the dairy and the cow pen: the snapshot gets them, unbought", () => {
@@ -156,9 +156,11 @@ describe("replay, as load runs it, of a version 2 farm stored before #923 (#938)
 	});
 
 	it("leaves a well-formed farm's stateHash as it is", () => {
-		const loaded = replay(farmId, { seq: 1, state: atLevel4, rulesVersion: 2 }, []);
+		// Level 1, which no version upgrade moves.
+		const atLevel1: FarmState = { ...newFarm(farmId), coins: 200 };
+		const loaded = replay(farmId, { seq: 1, state: atLevel1, rulesVersion: 2 }, []);
 
-		expect(stateHash(loaded)).toBe(stateHash(atLevel4));
+		expect(stateHash(loaded)).toBe(stateHash(atLevel1));
 	});
 });
 

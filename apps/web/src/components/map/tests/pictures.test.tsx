@@ -30,9 +30,9 @@ vi.mock("../board", async (importOriginal) => ({
 	readPicturePixels: readPixels,
 }));
 
-const farm = { ...sim.newFarm("farm-pictures"), xp: 60 };
+const farm = { ...sim.newFarm("farm-pictures"), xp: 270 };
 
-/** At Level 4, every lot for sale can be bought, so each has its tag and opens its offer (#1288). */
+/** At Level 9, every lot for sale can be bought, so each has its tag and opens its offer (#1288). */
 function renderMap(onOpen = vi.fn()) {
 	renderWithStore(<FarmMap onBuy={vi.fn()} onOpen={onOpen} />, createHeldStore(farm));
 	return { onOpen };

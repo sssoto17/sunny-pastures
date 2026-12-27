@@ -949,7 +949,8 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   themselves: a FillCount on the trough says how much ("2/3"), and once every animal has eaten, the
   feed bubble waits there at rest while the trough has room and the barn holds feed. A tap on it
   fills the trough; a hold over the pen feeds the animals and then fills it. The first trough stores
-  nothing.
+  nothing. A larger trough drops in with its new sack or hay as it is bought: it falls 96 map px,
+  squashes and settles in 640 ms (`dropIn`).
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
@@ -980,10 +981,10 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
 BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the map's glides
 (admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain, the
-count-up and the level-up's crate (#1486) play under `prefers-reduced-motion: reduce` too, with what
-they show also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the
-movement and scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in
-that primitive (#611), not by a global 0.01 ms rule.
+count-up, a pen upgrade's drop (#1527) and the level-up's crate (#1486) play under
+`prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
+(`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
+`reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 

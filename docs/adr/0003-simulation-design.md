@@ -897,6 +897,33 @@ some feeding, up to what it holds.
 **Rejected:** keeping 2 and 3 with the trough filled ahead (4 or 5 chickens still have a hungry one
 after every round); a capacity counted per animal (a new rule for the same result).
 
+## 24. Fifteen Levels (#1533)
+
+Decided by the admin on 27 Dec 2026, before the playtest: with five Levels the last one unlocked
+everything left at once, and the reason to keep playing dropped with it, while the coins for the
+later upgrades still took long to earn.
+
+- **Rule.** From rules version 11 (`v11Content`) the Level table has 15 Levels, up to 1,700 XP. Each
+  brings one thing that stands for it (a building, a crop, a pen, an add-on, a new recipe or the
+  third cow) and at most two smaller upgrades. Prices stay, so coins and Levels run out at about the
+  same time. In simulated play the top Level comes after about two hours of play, and a first visit
+  of 30 minutes reaches Level 7 or 8.
+- **Orders** ask for cookies from Level 8 and strawberry cake from Level 12, which no order took
+  before.
+- **Plots.** No Level unlocks one, since the interface has no way to buy one. The rules keep
+  `buyPlot` (section 11), and a later version can list plots again.
+- **Saved farms.** Version 11's `upgrade` lifts an old Level 3 to 5, an old 4 to 11 and an old 5 to
+  15: the first Level that unlocks every crop, building, pen, add-on and tier the farm could use. It
+  pays the level-up coins of the Levels passed, as version 9's does, and sells back at its price a
+  plot bought through the API. A pen or storage step not bought yet can wait for a later Level
+  again.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** ten Levels (still two or three upgrades at a time at the end); raising the prices (the
+wait grows, with nothing new on the way); leaving saved farms at their XP (an old Level 5 farm would
+be at Level 5 of 15, with the dairy locked).
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no

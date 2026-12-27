@@ -290,7 +290,7 @@ describe("PlotField", () => {
 		expect(wheat.hasAttribute("disabled")).toBe(false);
 	});
 
-	it("fades a locked crop with its lock, and a tap shows Reach Level 3 to unlock", async () => {
+	it("fades a locked crop with its lock, and a tap shows Reach Level 4 to unlock", async () => {
 		const { user } = await renderFarm();
 		const strip = await openPlot(user, 1);
 		const corn = within(strip).getByRole("button", { name: /^Plant corn, 4 coins, .*, locked$/ });
@@ -302,7 +302,7 @@ describe("PlotField", () => {
 		// The open strip hides the rest of the page from assistive tech, the portalled tooltip too;
 		// the bubble's `aria-describedby` still reads it.
 		const tooltip = screen.getByRole("tooltip", { hidden: true });
-		expect(tooltip.textContent).toBe("Reach Level 3 to unlock");
+		expect(tooltip.textContent).toBe("Reach Level 4 to unlock");
 		expect(corn.getAttribute("aria-describedby")).toBe(tooltip.id);
 		expect(harness.fake.sends).toHaveLength(0);
 		// It goes after about 2 s; `setTimeout` is real here (the farm clock fakes only the clock).
@@ -321,20 +321,20 @@ describe("PlotField", () => {
 		const findTooltip = () => screen.findByRole("tooltip", { hidden: true }, { timeout: 2_000 });
 
 		await user.hover(corn);
-		expect((await findTooltip()).textContent).toBe("Reach Level 3 to unlock");
+		expect((await findTooltip()).textContent).toBe("Reach Level 4 to unlock");
 		await user.unhover(corn);
 		await waitFor(() => {
 			expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
 		});
 
 		while (document.activeElement !== corn) await user.tab();
-		expect((await findTooltip()).textContent).toBe("Reach Level 3 to unlock");
+		expect((await findTooltip()).textContent).toBe("Reach Level 4 to unlock");
 		await user.tab();
 		// The next tab stop is strawberries, locked too: corn's tooltip gives way to its own.
 		await waitFor(() => {
 			expect(
 				screen.getAllByRole("tooltip", { hidden: true }).map((tip) => tip.textContent),
-			).toEqual(["Reach Level 4 to unlock"]);
+			).toEqual(["Reach Level 11 to unlock"]);
 		});
 	});
 

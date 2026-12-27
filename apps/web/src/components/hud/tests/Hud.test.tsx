@@ -258,13 +258,13 @@ describe("Hud", () => {
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);
 
-		// The top Level, 5, is reached at 100 XP.
-		await changeFarm(store, { xp: 1240 });
+		// The top Level, 15, is reached at 1,700 XP.
+		await changeFarm(store, { xp: 2140 });
 
-		const panel = screen.getByRole("button", { name: "Clover, Level 5, the top Level" });
-		expect(findPanel(panel).textContent).toBe("C5Clover1,240 XP");
+		const panel = screen.getByRole("button", { name: "Clover, Level 15, the top Level" });
+		expect(findPanel(panel).textContent).toBe("C15Clover2,140 XP");
 		expect(panel.querySelector<HTMLElement>("[style]")?.style.width).toBe("100%");
-		expect(within(panel).getByText("1,240 XP")).toBeTruthy();
+		expect(within(panel).getByText("2,140 XP")).toBeTruthy();
 
 		await user.click(panel);
 		const card = screen.getByRole("dialog", { name: "Level and XP" });
@@ -324,7 +324,7 @@ describe("Hud", () => {
 
 	it.each([
 		["below the top Level", 15, /^Clover, Level 2/],
-		["at the top Level", 1240, /^Clover, Level 5/],
+		["at the top Level", 2140, /^Clover, Level 15/],
 	])("lines the XP card up with the panel's XP bar %s (#1245)", async (_level, xp, name) => {
 		const user = userEvent.setup();
 		const store = await loadStore();
@@ -546,7 +546,7 @@ describe("Storage (#1265, decided in #1146)", () => {
 
 	it("shows both stores and every good at once, the first good held picked (no tabs)", async () => {
 		const { dialog } = await openStorage({
-			xp: 10,
+			xp: 75,
 			coins: 60,
 			silo: { wheat: 12 },
 			barn: { egg: 3, chickenFeed: 4 },
@@ -555,7 +555,14 @@ describe("Storage (#1265, decided in #1146)", () => {
 		expect(within(dialog).queryByRole("tab")).toBeNull();
 		expect(readCard(dialog, "Barn").getAttribute("aria-label")).toBe(`Barn, 7 of 50. ${offerBarn}`);
 		expect(readCard(dialog, "Silo").textContent).toContain("12 / 50");
-		expect(readGrid(dialog)).toEqual(["Wheat: 12", "Chicken feed: 4", "Eggs: 3"]);
+		expect(readGrid(dialog)).toEqual([
+			"Wheat: 12",
+			"Corn: 0",
+			"Chicken feed: 4",
+			"Cow feed: 0",
+			"Eggs: 3",
+			"Bread: 0",
+		]);
 		const wheat = within(dialog).getByRole("button", { name: "Wheat: 12" });
 		expect(wheat.getAttribute("aria-pressed")).toBe("true");
 		const details = within(dialog).getByRole("region", { name: "Wheat" });
@@ -640,19 +647,19 @@ describe("Storage (#1265, decided in #1146)", () => {
 
 	it("turns the ↑ barn red only when the store is full and its upgrade can be bought now (store-full)", async () => {
 		const { dialog } = await openStorage({
-			xp: 10,
+			xp: 75,
 			coins: 60,
 			silo: { wheat: 10 },
 			barn: { egg: 50 },
 		});
 
 		expect(readMark(readCard(dialog, "Barn"))).toBe("hot");
-		// The silo's first step unlocks at Level 3.
+		// The silo's first step unlocks at Level 8.
 		expect(readMark(readCard(dialog, "Silo"))).toBe("faded");
 	});
 
 	it("offers the store's upgrade with its price and the capacity it reaches (state store)", async () => {
-		const { user, dialog } = await openStorage({ xp: 10, coins: 60 });
+		const { user, dialog } = await openStorage({ xp: 75, coins: 60 });
 
 		await user.click(readCard(dialog, "Barn"));
 
@@ -666,19 +673,19 @@ describe("Storage (#1265, decided in #1146)", () => {
 		const locked = await openStorage({ xp: 0, coins: 500 });
 		await locked.user.click(readCard(locked.dialog, "Barn"));
 
-		const name = `${offerBarn}: Reach Level 2 to unlock`;
+		const name = `${offerBarn}: Reach Level 5 to unlock`;
 		expect(within(locked.dialog).getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
-		expect(within(locked.dialog).getByText("Reach Level 2 to unlock")).toBeTruthy();
+		expect(within(locked.dialog).getByText("Reach Level 5 to unlock")).toBeTruthy();
 		expect(readMark(readCard(locked.dialog, "Barn"))).toBe("faded");
 		cleanup();
 
-		const short = await openStorage({ xp: 10, coins: 0 });
+		const short = await openStorage({ xp: 75, coins: 0 });
 		await short.user.click(readCard(short.dialog, "Barn"));
 		expect(within(short.dialog).getByText("Needs 60 more coins.")).toBeTruthy();
 	});
 
 	it("shows a tick and no button once the store is fully upgraded (state max)", async () => {
-		const { user, dialog } = await openStorage({ xp: 100, coins: 500, barnCapacity: 100 });
+		const { user, dialog } = await openStorage({ xp: 520, coins: 500, barnCapacity: 100 });
 
 		expect(readMark(readCard(dialog, "Barn"))).toBe("done");
 		await user.click(readCard(dialog, "Barn"));
@@ -687,7 +694,7 @@ describe("Storage (#1265, decided in #1146)", () => {
 	});
 
 	it("asks in place; Cancel and then Escape keep the store, and Escape only then closes (state confirm)", async () => {
-		const { user, store, dialog } = await openHeld({ xp: 10, coins: 240 });
+		const { user, store, dialog } = await openHeld({ xp: 75, coins: 240 });
 		await user.click(readCard(dialog, "Barn"));
 
 		await user.click(within(dialog).getByRole("button", { name: offerBarn }));
@@ -715,7 +722,7 @@ describe("Storage (#1265, decided in #1146)", () => {
 
 	it("upgrades once through the sim's command on a double tap, and the meter shows the new capacity", async () => {
 		const { user, store, sends, dialog } = await openHeld({
-			xp: 60,
+			xp: 520,
 			coins: 500,
 			barn: { egg: 50 },
 		});
