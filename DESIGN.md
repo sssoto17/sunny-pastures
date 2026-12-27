@@ -862,10 +862,11 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   - **Can be bought at your Level:** a firmer line (`scene-soil-2`, 2.5 px, 8/6 dashes) over a linen
     wash (`card` at 45%). Inside it stands a ghost of the building: its own picture at 32%, greyed
     (grayscale 0.7, sepia 0.2), at 50% on hover and 55% while its offer is open, fading over Base as
-    a SpriteButton's brightening does (`spriteGhostClass`, beside that atom, #1345). A lifted Badge
-    reading **Buy**, the coin and the price hangs with its top centre 4 map px under the front
-    corner. It grows back to its real size when the map is zoomed out, and its hit area reaches 44
-    px. It shows whether or not you have the coins.
+    a SpriteButton's brightening does (`spriteGhostClass`, beside that atom, #1345). A pen has no
+    picture of its own, so its ghost is the parts it shows once bought. A lifted Badge reading
+    **Buy**, the coin and the price hangs with its top centre 4 map px under the front corner. It
+    grows back to its real size when the map is zoomed out, and its hit area reaches 44 px. It shows
+    whether or not you have the coins.
   - **The offer:** a tap on the lot or its tag opens a Popover under the lot, its arrow pointing up
     at the front corner. It shows the name and ×, what the lot makes as two pictures with an arrow
     (the first recipe's input and output, or the pen's feed and product, in words for screen

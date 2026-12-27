@@ -183,6 +183,31 @@ describe("the onboarding tag at the order stall (#1439)", () => {
 	});
 });
 
+describe("the onboarding tag over a pen's ghost", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllEnvs();
+	});
+
+	it("stands over the highest of the ghost's parts", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
+		// The grain bin stands 90 px over the lot's box, every other part 10 px over it.
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		) {
+			const top = this.getAttribute("src")?.includes("grain_bin") === true ? -90 : -10;
+			return new DOMRect(0, this.hasAttribute("data-lot-ghost") ? top : 0, 256, 148);
+		});
+		renderHint(withMill([], { barn: { chickenFeed: 2 } }), { openPlot: null });
+
+		expect(readTag()).toBe("Now buy the chicken pen");
+		const { y } = findFootprintBox(hintLots.buyPen);
+		// 6 map px clear of the picture.
+		expect(findTags()[0]?.parentElement?.style.top).toBe(`${String(y - 90 - 6)}px`);
+	});
+});
+
 describe("the glide to the first building (#1439)", () => {
 	const level2 = { ...farm, xp: 10, coins: 100 };
 	const readMove = () =>

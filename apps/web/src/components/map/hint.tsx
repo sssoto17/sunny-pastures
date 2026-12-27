@@ -147,7 +147,10 @@ function BuyHint({ view, lot, step }: BuyHintProps) {
 	);
 }
 
-/** The top of `lot`'s ghost, in the lot's px; null until it is drawn. */
+/**
+ * The top of `lot`'s ghost, in the lot's px: of its highest picture, since a pen's ghost is its
+ * parts. Null until one is drawn.
+ */
 function useGhostTop({ kind, index }: Lot): number | null {
 	const [top, setTop] = useState<number | null>(null);
 	// Read from the page, as the field finds its plots: the ghost is the lot's, in its own button.
@@ -156,10 +159,19 @@ function useGhostTop({ kind, index }: Lot): number | null {
 			`[data-lot-tile="${kind}"][data-lot-index="${String(index)}"]`,
 		);
 		const box = tile?.parentElement ?? null;
-		const ghost = box?.querySelector<HTMLElement>("[data-lot-ghost]") ?? null;
-		if (box === null || ghost === null) return;
+		if (box === null) return;
 
-		return followArt(box, ghost, findArtTop, setTop);
+		const tops = new Map<HTMLElement, number>();
+		const stops = [...box.querySelectorAll<HTMLElement>("[data-lot-ghost]")].map((ghost) =>
+			followArt(box, ghost, findArtTop, (found) => {
+				if (found === null) tops.delete(ghost);
+				else tops.set(ghost, found);
+				setTop(tops.size === 0 ? null : Math.min(...tops.values()));
+			}),
+		);
+		return () => {
+			for (const stop of stops) stop();
+		};
 	}, [kind, index]);
 	return top;
 }

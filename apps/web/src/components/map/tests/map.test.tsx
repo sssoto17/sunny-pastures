@@ -258,6 +258,52 @@ describe("FarmMap lots", () => {
 		expect([ghost?.style.left, ghost?.style.bottom]).toEqual(["50%", "0px"]);
 	});
 
+	it.each([
+		{ name: "Chicken pen", xp: 10, owner: "chickenPen", count: 5 },
+		{ name: "Cow pen", xp: 60, owner: "cowPen", count: 7 },
+	])(
+		"draws the $name's ghost as the parts it shows once bought, each where it will stand (#1522)",
+		({ name, xp, owner, count }) => {
+			vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+			renderMap({ ...farm, xp });
+
+			const lot = screen.getByRole("button", { name: new RegExp(`^Buy ${name}, `) });
+			const ghosts = [...lot.querySelectorAll<HTMLImageElement>("[data-lot-ghost]")];
+			const parts = decorations.filter(
+				(each) => each.owner === owner && each.isPart && each.fromSize === 1,
+			);
+			expect(parts).toHaveLength(count);
+			expect(ghosts.map(({ src, style }) => [src, style.left, style.top])).toEqual(
+				parts.map(({ path, x, y }) => [
+					`https://art.example.test/sprites/${path}`,
+					// jsdom keeps a length to 6 digits.
+					`${String(Number(x.toPrecision(6)))}px`,
+					`${String(Number(y.toPrecision(6)))}px`,
+				]),
+			);
+			// The group fades as one picture, from the map's origin, which the parts are placed from.
+			const group = ghosts[0]?.parentElement;
+			const box = findFootprintBox(findLot(name));
+			expect(group?.className).toContain("opacity-32");
+			expect([group?.style.left, group?.style.top]).toEqual([
+				`${String(-box.x)}px`,
+				`${String(-box.y)}px`,
+			]);
+			// It is no scenery yet: nothing finds it as the bought pen's part.
+			expect(lot.querySelector("[data-decoration]")).toBeNull();
+		},
+	);
+
+	it("draws a pen's ghost as its placeholder while the art is unset", () => {
+		renderMap({ ...farm, xp: 10 });
+
+		const lot = screen.getByRole("button", { name: /^Buy Chicken pen, / });
+		const ghosts = [...lot.querySelectorAll<HTMLImageElement>("[data-lot-ghost]")];
+		expect(ghosts.map((ghost) => ghost.getAttribute("src"))).toEqual([
+			"/sprites/placeholder/chicken-pen.svg",
+		]);
+	});
+
 	it("draws the dairy's placeholder in the same fixed box as every other lot's when the art is unset", () => {
 		renderMap(farmWithDairy);
 
