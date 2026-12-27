@@ -54,6 +54,12 @@ describe("viewNextLevel", () => {
 			],
 			more: "Plus 20 coins, an order slot and new orders.",
 		});
+		expect(read(4)).toEqual({
+			pictures: [["corn", "Corn"]],
+			more: "Plus 30 coins, new orders and an upgrade.",
+		});
+		expect(read(7).pictures).toEqual([["cow", "Cow pen"]]);
+		expect(read(11).pictures).toEqual([["strawberries", "Strawberries"]]);
 		expect(viewNextLevel(currentContent.levels.length + 1)).toBeNull();
 	});
 
@@ -62,7 +68,14 @@ describe("viewNextLevel", () => {
 			pictures: [["collector", nameAddOn("collector")]],
 			more: "Plus 40 coins and an upgrade.",
 		});
-		expect(read(12).pictures).toEqual([["strawberryCake", "Strawberry cake"]]);
+		expect(read(8)).toEqual({
+			pictures: [["cookies", "Cookies"]],
+			more: "Plus 50 coins, new orders and an upgrade.",
+		});
+		expect(read(12)).toEqual({
+			pictures: [["strawberryCake", "Strawberry cake"]],
+			more: "Plus 90 coins, new orders and an upgrade.",
+		});
 		expect(read(14)).toEqual({
 			pictures: [["cow", "One more cow"]],
 			more: "Plus 120 coins, an order slot and an upgrade.",

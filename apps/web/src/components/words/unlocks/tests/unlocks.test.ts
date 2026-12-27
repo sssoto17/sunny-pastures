@@ -13,69 +13,116 @@ function phraseLevel(level: number): readonly string[] {
 }
 
 describe("phraseUnlock (#1486, decided in #1293)", () => {
-	it.each([
-		[
-			2,
+	it("says what Level 2 brings", () => {
+		expect(phraseLevel(2)).toEqual([
 			"Feed mill: Turns wheat into feed for your chickens.",
 			"Chicken pen: Three chickens that lay eggs when you feed them.",
 			"One more order: The order board holds one more at a time.",
 			"New in orders: Orders can now ask for chicken feed and eggs.",
-		],
-		[
-			4,
+		]);
+	});
+
+	it("says what Level 3 brings", () => {
+		expect(phraseLevel(3)).toEqual([
+			"Bakery: Bakes bread from your wheat.",
+			"One more order: The order board holds one more at a time.",
+			"New in orders: Orders can now ask for bread.",
+		]);
+	});
+
+	it("says what Level 4 brings", () => {
+		expect(phraseLevel(4)).toEqual([
 			"Corn: A new crop, and later feed for cows.",
 			"Bigger chicken trough: Holds 5 portions, so your chickens keep laying while you're away.",
 			"New in orders: Orders can now ask for corn.",
-		],
-		[
-			5,
+		]);
+	});
+
+	it("says what Level 5 brings", () => {
+		expect(phraseLevel(5)).toEqual([
 			"Feed mill upgrade: Makes cow feed, works faster and queues 3 jobs.",
 			"Bigger barn: Holds 75 goods instead of 50.",
 			"One more order: The order board holds one more at a time.",
 			"New in orders: Orders can now ask for cow feed.",
-		],
-		[
-			6,
+		]);
+	});
+
+	it("says what Level 6 brings", () => {
+		expect(phraseLevel(6)).toEqual([
 			"Auto Collect: An add-on that moves a building's finished goods to storage for you.",
 			"One more chicken: Room for a fourth chicken, so more eggs each time.",
-		],
-		[
-			7,
+		]);
+	});
+
+	it("says what Level 7 brings", () => {
+		expect(phraseLevel(7)).toEqual([
 			"Cow pen: Two cows that give milk when you feed them.",
 			"New in orders: Orders can now ask for milk.",
-		],
-		[
-			8,
+		]);
+	});
+
+	it("says what Level 8 brings", () => {
+		expect(phraseLevel(8)).toEqual([
 			"Bakery upgrade: Bakes cookies, works faster and queues 3 jobs.",
 			"Bigger silo: Holds 75 crops instead of 50.",
 			"New in orders: Orders can now ask for cookies.",
-		],
-		[
-			9,
+		]);
+	});
+
+	it("says what Level 9 brings", () => {
+		expect(phraseLevel(9)).toEqual([
 			"Dairy: Turns milk into cream.",
 			"Bigger cow trough: Holds 3 portions, so your cows keep giving milk while you're away.",
 			"One more order: The order board holds one more at a time.",
 			"New in orders: Orders can now ask for cream.",
-		],
-		[
-			10,
+		]);
+	});
+
+	it("says what Level 10 brings", () => {
+		expect(phraseLevel(10)).toEqual([
 			"Loop: An add-on that starts a building's recipe again by itself.",
 			"Bigger chicken trough: Holds 10 portions, so your chickens lay eggs for longer on their own.",
-		],
-		[
-			11,
+		]);
+	});
+
+	it("says what Level 11 brings", () => {
+		expect(phraseLevel(11)).toEqual([
 			"Strawberries: A new crop, and later the best part of a strawberry cake.",
 			"Bigger barn: Holds 100 goods instead of 75.",
 			"One more order: The order board holds one more at a time.",
-		],
-		[
-			14,
+		]);
+	});
+
+	it("says what Level 12 brings", () => {
+		expect(phraseLevel(12)).toEqual([
+			"Bakery upgrade: Bakes strawberry cakes and works faster.",
+			"One more chicken: Room for a fifth chicken, so more eggs each time.",
+			"New in orders: Orders can now ask for strawberry cakes.",
+		]);
+	});
+
+	it("says what Level 13 brings", () => {
+		expect(phraseLevel(13)).toEqual([
+			"Dairy upgrade: Makes butter, works faster and queues 3 jobs.",
+			"Bigger silo: Holds 100 crops instead of 75.",
+			"New in orders: Orders can now ask for butter.",
+		]);
+	});
+
+	it("says what Level 14 brings", () => {
+		expect(phraseLevel(14)).toEqual([
 			"Feed mill upgrade: Makes chicken feed and cow feed even faster.",
 			"One more cow: Room for a third cow, so more milk each time.",
 			"One more order: The order board holds one more at a time.",
-		],
-	] as const)("says what Level %i brings", (level, ...lines) => {
-		expect(phraseLevel(level)).toEqual(lines);
+		]);
+	});
+
+	it("says what Level 15 brings", () => {
+		expect(phraseLevel(15)).toEqual([
+			"Dairy upgrade: Makes cheese and works faster.",
+			"Bigger cow trough: Holds 6 portions, so your cows give milk for longer on their own.",
+			"New in orders: Orders can now ask for cheese.",
+		]);
 	});
 
 	it("says what a crop becomes once its recipe is unlocked, and counts plots (#1533)", () => {
