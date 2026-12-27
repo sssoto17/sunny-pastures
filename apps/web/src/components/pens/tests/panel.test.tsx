@@ -107,6 +107,16 @@ describe("the pen's panel (#1263)", () => {
 		);
 	});
 
+	it.each([
+		[{}, "The trough holds 1 portion of feed."],
+		[{ troughCapacity: 2 }, "The trough holds 2 portions of feed."],
+		[{ troughCapacity: 3 }, "The trough holds 3 portions of feed."],
+	])("says how much the trough holds, as the map shows it (#1241): %o", (size, words) => {
+		const { dialog } = renderPanel({ pens: [{ ...pen, ...size }, null] });
+
+		expect(within(dialog).getByText(words)).toBeTruthy();
+	});
+
 	it("does the same for the cow pen, with its own feed", () => {
 		const cows: OwnedPen = { trough: 0, animals: [hungry], products: 0 };
 		const { dialog } = renderPanel({ pens: [null, cows], silo: { corn: 0 } }, 1);

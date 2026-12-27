@@ -429,6 +429,11 @@ export function phrasePenUpgrade(pen: string, upgrade: "trough" | "animals"): st
 	return upgrade === "trough" ? "Larger trough" : `Add a ${nameAnimal(pen, 1)}`;
 }
 
+/** A trough's size, read aloud in the pen's panel (#1241): "The trough holds 2 portions of feed." */
+export function phraseTroughSize(portions: number): string {
+	return `The trough holds ${formatCount(portions)} ${portions === 1 ? "portion" : "portions"} of feed.`;
+}
+
 /** The line under a pen upgrade's name (#1056): its price, "Level 3" while locked, or "Maxed". */
 export function phraseUpgradeTag(refusal: Refusal | null, price: number | null): string {
 	if (refusal?.kind === "locked" && refusal.level !== null) return `Level ${String(refusal.level)}`;
