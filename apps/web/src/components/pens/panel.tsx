@@ -36,12 +36,12 @@ import {
 	phrasePenUpgrade,
 	phrasePenUpgradeEffect,
 	phraseRefusal,
-	phraseStoredFeed,
 	phraseTroughSize,
 	phraseUpgradeTag,
 } from "@/components/words";
 
-import { countHungry, findAnimalSprite, findFeedChain, findPenHead, findStoredFeed } from "./view";
+import { StoredFeed } from "./stored";
+import { countHungry, findAnimalSprite, findFeedChain, findPenHead } from "./view";
 import type { FeedChain } from "./view";
 
 export interface PenDialogProps {
@@ -94,7 +94,6 @@ function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
 	if (pen === null || rule === undefined) return null;
 
 	const hungry = countHungry(pen);
-	const stored = findStoredFeed(pen, index);
 	const title = phraseChainTitle(rule.feed);
 	return (
 		<div className="grid content-start gap-3.5">
@@ -121,7 +120,7 @@ function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
 					</Button>
 				</>
 			)}
-			{stored !== null && <p className="text-sm text-muted">{phraseStoredFeed(rule.id, stored)}</p>}
+			<StoredFeed index={index} pen={pen} />
 			<PenUpgrades index={index} pen={pen} />
 		</div>
 	);

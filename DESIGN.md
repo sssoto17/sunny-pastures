@@ -678,11 +678,6 @@ settles in about 0.9 s) while the bubble stays still. Short of feed, the picture
 with nothing on its corner (#1371). Both loops run under reduced motion too: the bell is the one
 sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
 
-### FillCount
-
-How full a store on the map is (#1527): "2/3" in bold 12 px ink on a small, fully round linen pill,
-the same size on screen at every zoom. Its owner says the count to assistive tech.
-
 ### Chain
 
 Where a good comes from (#1263, decided in #1056): a row of stops on the oatmeal inset joined by
@@ -946,11 +941,12 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   Tooltip, in content's numbers ("Holds 5 portions of feed instead of 1. …"), then the sim's reason
   while it is off. A finger's tap buys, so a small raised ⓘ on the button's lower right corner says
   the same on a tap and never buys. A larger trough stores feed, which the animals eat by
-  themselves: a FillCount on the trough says how much ("2/3"), and once every animal has eaten, the
-  feed bubble waits there at rest while the trough has room and the barn holds feed. A tap on it
-  fills the trough; a hold over the pen feeds the animals and then fills it. The first trough stores
-  nothing. A larger trough drops in with its new sack or hay as it is bought: it falls 96 map px,
-  squashes and settles in 640 ms (`dropIn`).
+  themselves: the pen's hover card and its panel say how much, the feed's picture and "Trough 2/5",
+  never the map (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest
+  while the trough has room and the barn holds feed. A tap on it fills the trough; a hold over the
+  pen feeds the animals and then fills it. The first trough stores nothing. A larger trough drops in
+  with its new sack or hay as it is bought: it falls 96 map px, squashes and settles in 640 ms
+  (`dropIn`).
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
