@@ -201,8 +201,9 @@ interface ExtraPlot {
 }
 
 /**
- * The extra plots in the order they are bought. Each Level unlocks its `plots` after the ones before it, and each plot costs growthPerMille /
- * 1000 times the one before, rounded down: integer steps, never Math.pow (D16).
+ * The extra plots in the order they are bought. Each Level unlocks its `plots` after the ones
+ * before it, and each plot costs growthPerMille / 1000 times the one before, rounded down: integer
+ * steps, never Math.pow (D16).
  */
 export function listExtraPlots(content: Content): ExtraPlot[] {
 	const { first, growthPerMille } = content.plotPrice;

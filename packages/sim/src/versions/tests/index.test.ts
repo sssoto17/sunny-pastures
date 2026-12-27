@@ -305,6 +305,23 @@ describe("registry", () => {
 		}
 	});
 
+	it("keeps the pen and storage steps an old Level 3 farm bought, though later Levels unlock them now (#1533)", () => {
+		const versions = createVersions(registry);
+		const sim = versions.getSim(10);
+		const start: FarmState = { ...sim.newFarm(farmId), xp: 30, coins: 5_000 };
+		const steps: readonly Action[] = [
+			{ type: "buyPen", pen: 0 },
+			{ type: "upgradeTrough", pen: 0 },
+			{ type: "upgradeStorage", store: "barn" },
+			{ type: "upgradeStorage", store: "silo" },
+		];
+		const bought = steps.reduce((farm, action) => applied(sim, farm, action, 1_000), start);
+		const upgraded = versions.upgradeTo({ state: bought, rulesVersion: 10 }, 11).state;
+
+		expect(bought.siloCapacity).toBe(75);
+		expect(upgraded).toEqual({ ...bought, xp: 75, coins: bought.coins + 70 });
+	});
+
 	it("sells back a plot bought through the API, at its price and with its seed (#1533)", () => {
 		const versions = createVersions(registry);
 		const farm = versions.getSim(10).newFarm(farmId);
