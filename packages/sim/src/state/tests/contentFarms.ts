@@ -348,17 +348,26 @@ export function buildTimedActions(content: Content): fc.Arbitrary<TimedAction[]>
 			]),
 		},
 	);
-	// Most runs stay short and buy as soon as they can; one in eight trades on to the later Levels, whose unlocks it
-	// takes, since every run doing so would take the properties past their time limit.
-	const visits = (minLength: number, maxLength: number, rounds: number) =>
+	// Most runs stay short and buy as soon as they can. One in eight trades on to the later Levels
+	// and uses what it buys, since every run doing so would take the properties past their time limit.
+	const visits = (
+		minLength: number,
+		maxLength: number,
+		visit: (buys: TimedAction[]) => TimedAction[],
+	) =>
 		fc
 			.array(purchases, { minLength, maxLength, size: "max" })
-			.map((bought) =>
-				bought.flatMap((buys) => [...tradeRounds(content, rounds), ...buys, ...tend(content)]),
-			);
+			.map((bought) => bought.flatMap(visit));
 	const opening = fc.oneof(
-		{ weight: 7, arbitrary: visits(0, mostVisits / 2, 1) },
-		{ weight: 1, arbitrary: visits(mostVisits - 1, mostVisits, longVisitRounds) },
+		{ weight: 7, arbitrary: visits(0, mostVisits / 2, (buys) => [...trade(content), ...buys]) },
+		{
+			weight: 1,
+			arbitrary: visits(mostVisits - 1, mostVisits, (buys) => [
+				...tradeRounds(content, longVisitRounds),
+				...buys,
+				...tend(content),
+			]),
+		},
 	);
 	return fc
 		.tuple(opening, fc.array(chunk, { maxLength: 8 }))
