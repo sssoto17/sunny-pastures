@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Sprite } from "@/client/sprites";
-import { selectConfirmedLevel, type FarmStore } from "@/client/store";
+import { selectReachedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
 import { Button, Coin, StageDialog } from "@/components/ui";
 
@@ -23,10 +23,10 @@ export interface LevelUpProps {
 
 /**
  * The level-up dialog (#607; ADR-0010: "levelling up is the one dialog that opens by itself"): when
- * the confirmed Level rises above the one last shown, after an action or on load, it shows the Level
- * reached, its level-up coins and what it unlocks as pictures (MUST-05.3, 05.4; #1486). Several
- * Levels gained at once make one dialog. It reads the confirmed farm, not the prediction, so a
- * refused action never opens it; a Level the farm reaches by itself (Auto Collect's goods) shows
+ * the Level reached rises above the one last shown, after an action or on load, it shows that Level,
+ * its level-up coins and what it unlocks as pictures (MUST-05.3, 05.4; #1486). Several Levels gained
+ * at once make one dialog. A delivery opens it at once, from the prediction, and it closes again if
+ * the server refuses it; any other action opens it once confirmed (`selectReachedLevel`). A Level the farm reaches by itself (Auto Collect's goods) shows
  * with the next answer or load. The stored Level is the browser's, not the farm's: the client knows
  * no farm id, and a player plays one farm in one browser (PRODUCT.md, "Users").
  */
@@ -74,9 +74,9 @@ export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
 }
 
 /**
- * The Levels to show, from the one after the Level last shown to the confirmed Level, and how to
+ * The Levels to show, from the one after the Level last shown to the Level reached, and how to
  * mark them shown. It listens to the store rather than to a render, as the HUD's refusals do, and
- * acts only when the confirmed Level changes, so the clock tick costs nothing. A first visit, or a
+ * acts only when that Level changes, so the clock tick costs nothing. A first visit, or a
  * stored Level above the farm's (another farm in this browser), starts from the farm's Level.
  */
 function useLevelUps(
@@ -88,7 +88,7 @@ function useLevelUps(
 	const [isOpen, setIsOpen] = useState(false);
 	// The Level last shown, in memory too, so a browser that blocks storage shows each once a visit.
 	const shown = useRef<number | null>(null);
-	// The confirmed Level last checked, so a change elsewhere in the store costs nothing.
+	// The Level reached, as last checked, so a change elsewhere in the store costs nothing.
 	const seen = useRef<number | null>(null);
 
 	// Before the listener's effect, which runs after this one: it reads the Level last shown.
@@ -99,7 +99,7 @@ function useLevelUps(
 
 	const check = useCallback(
 		(state: FarmStore) => {
-			const level = selectConfirmedLevel(state);
+			const level = selectReachedLevel(state);
 			if (level === null || level === seen.current) return;
 
 			seen.current = level;

@@ -60,6 +60,27 @@ async function harvestConfirmed(farm: FarmEnvelope) {
 	await act(() => fake.sends[0]?.answer(accept(farm, harvest, start)));
 }
 
+/** Delivers the first order from a farm 1 XP short of Level 2. */
+async function setupDelivery() {
+	const farm = farmAt(9);
+	await setup({ ...farm, state: { ...farm.state, silo: { wheat: 40 } } }, "1");
+	deliver();
+}
+
+function deliver() {
+	act(() => {
+		state().act({ type: "deliver", slot: 0 });
+	});
+}
+
+/** The server refuses the first action sent, and the predicted Level rolls back. */
+async function refuseFirst() {
+	await act(() => fake.sends[0]?.answer(failure("refused")));
+	expect(selectLevel(state())).toBe(1);
+	expect(screen.queryByRole("dialog")).toBeNull();
+	expect(localStorage.getItem(shownKey)).toBe("1");
+}
+
 describe("LevelUp", () => {
 	it("opens once a harvest that crosses Level 2 is confirmed, naming the feed mill", async () => {
 		const farm = farmAt(9);
@@ -86,10 +107,23 @@ describe("LevelUp", () => {
 		act(() => {
 			state().act(harvest);
 		});
-		await act(() => fake.sends[0]?.answer(failure("refused")));
+		await refuseFirst();
+	});
 
-		expect(selectLevel(state())).toBe(1);
-		expect(screen.queryByRole("dialog")).toBeNull();
+	it("opens at once for a delivery, and closes again if the server refuses it", async () => {
+		await setupDelivery();
+		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
+
+		await refuseFirst();
+	});
+
+	it("shows the Level again if the delivery is refused after Continue and a later one goes", async () => {
+		await setupDelivery();
+		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await refuseFirst();
+
+		deliver();
+		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
 	});
 
 	it("closes on Continue and stores the Level shown, so a reload doesn't open it again", async () => {
