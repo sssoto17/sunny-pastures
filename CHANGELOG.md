@@ -4,6 +4,20 @@ What each released build changed for players, newest first. The entries come fro
 of each pull request (ADR-0002, "Versioning, tags, releases and the changelog"), shortened and
 grouped by hand.
 
+## v0.6.0 (unreleased)
+
+### Changed
+
+- **15 Levels instead of 5**, with the unlocks spread out, so each Level brings something new and
+  there is more to build towards. A farm that was already further along moves up to the Level that
+  holds what it had, and nothing bought is lost.
+- **Orders** ask for cookies from Level 8 and strawberry cake from Level 12.
+- **A larger trough** drops into its pen as you buy it.
+
+### Fixed
+
+- The introduction's tips no longer show a thin line between the bubble and its arrow.
+
 ## v0.5.0 (27 December 2026)
 
 The first build released to production. It is compared with the build of 14 December, which only ran
