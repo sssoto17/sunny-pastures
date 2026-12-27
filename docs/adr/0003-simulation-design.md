@@ -877,6 +877,26 @@ level-up.
 **Rejected:** larger wheat orders at Level 1 (a new rule, and boards already drawn would keep the
 small ones); more XP for wheat (it would speed up every later Level too).
 
+## 23. A larger trough stores whole rounds (#1527)
+
+Decided by the admin on 27 Dec 2026, before the playtest: a larger trough should spare the player
+some feeding, up to what it holds.
+
+- **Rule.** From rules version 10 (`v10Content`) the chicken pen's trough steps hold 5 and 10
+  portions in place of 2 and 3, and the cow pen's 3 and 6: one meal, then two, for every animal of a
+  full pen. The rules stay: a feed fills the trough while the animals eat (section 13), so a full
+  pen runs for 2 rounds after the first step and 3 after the second.
+- **On the map.** A trough stores feed only once it is upgraded, so a new farm has no automation
+  (MUST-06.8). That is the interface's choice; the rules accept the feed.
+- **Saved farms.** Version 10's `upgrade` gives each upgraded trough its step's new capacity.
+  Without it a trough of 3 would count as no step bought, and the farm would pay again.
+- **The cost.** A pen makes more while the player is away, and uses more feed.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** keeping 2 and 3 with the trough filled ahead (4 or 5 chickens still have a hungry one
+after every round); a capacity counted per animal (a new rule for the same result).
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no

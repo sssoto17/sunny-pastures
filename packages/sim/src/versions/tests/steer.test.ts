@@ -1,5 +1,5 @@
-// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 9 (#948, #1191,
-// #1439, #1502, #1514, #1526): they reach those versions' crops, recipes, pens and pen upgrades, and the
+// The steered farm (steer.ts) and the steered recordings it makes for versions 2 to 10 (#948, #1191,
+// #1439, #1502, #1514, #1526, #1527): they reach those versions' crops, recipes, pens and pen upgrades, and the
 // quick first wheat and feed, so the rules-version check replays them.
 // The policy buys no storage upgrade and no add-on, so no recording reaches those yet.
 import { describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import {
 	v7Content,
 	v8Content,
 	v9Content,
+	v10Content,
 } from "../../content/index.js";
 import { createSim, levelOf, stateHash } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
@@ -94,7 +95,7 @@ describe("steerFarm", () => {
 });
 
 describe("recordSteered", () => {
-	it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
+	it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])(
 		"records one steered log of version %i that replays to its hashes",
 		(rulesVersion) => {
 			const recording = recordSteered(registry, rulesVersion);
@@ -155,13 +156,20 @@ const v8Features: typeof features = [
 	["plant wheat beside growing wheat at Level 1", (a, before) => isJoiningWheat(a, before)],
 ];
 
+/** Version 10's troughs (#1527): the cow pen's second step is bought on one of 3, not 2. */
+const v10Features = v8Features.map((feature): (typeof features)[number] =>
+	feature[0] === "buy the cow pen's second trough step"
+		? [feature[0], (a, before) => isCowTrough(a, before, 3)]
+		: feature,
+);
+
 const steeredRecordings = recordings.filter(({ logs }) =>
 	logs.some((log) => log.farmId.endsWith("-steered")),
 );
 
-it("has one steered recording for each version from 2 to 9 (#948, #1191, #1439, #1502, #1514, #1526)", () => {
+it("has one steered recording for each version from 2 to 10 (#948, #1191, #1439, #1502, #1514, #1526, #1527)", () => {
 	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([
-		2, 3, 4, 5, 6, 7, 8, 9,
+		2, 3, 4, 5, 6, 7, 8, 9, 10,
 	]);
 });
 
@@ -174,6 +182,7 @@ describe.each([
 	{ version: 7, content: v7Content, reached: v7Features },
 	{ version: 8, content: v8Content, reached: v8Features },
 	{ version: 9, content: v9Content, reached: v8Features },
+	{ version: 10, content: v10Content, reached: v10Features },
 ])("version $version's steered recording", ({ version, content, reached }) => {
 	// Its rows applied under its version's content, so a test can read the farm each one met.
 	const sim = createSim(content);

@@ -10,6 +10,7 @@ import {
 	v7Content,
 	v8Content,
 	v9Content,
+	v10Content,
 } from "../../content/index.js";
 import {
 	createSim,
@@ -44,7 +45,7 @@ const row = (seq: number, at: number, action: Action, rulesVersion = 1): LoggedR
 });
 
 describe("registry", () => {
-	const [v2, v3, v4, v5, v6, v7, v8, v9] = registry.later;
+	const [v2, v3, v4, v5, v6, v7, v8, v9, v10] = registry.later;
 
 	it("holds version 1 released: the slice content, at its recorded hash (#856)", () => {
 		expect(registry.first).toEqual({
@@ -127,8 +128,7 @@ describe("registry", () => {
 		expect(v8?.changes).toEqual([]);
 	});
 
-	it("holds version 9 released and current, at its recorded hash: version 8's content with Level 2 at 8 XP (#1526)", () => {
-		expect(registry.later).toHaveLength(8);
+	it("holds version 9 released, at its recorded hash: version 8's content with Level 2 at 8 XP (#1526)", () => {
 		expect(v9?.content).toBe(v9Content);
 		expect(v9?.contentHash).toBe(stateHash(v9Content));
 		expect(v9?.changes).toEqual(["coins"]);
@@ -153,6 +153,87 @@ describe("registry", () => {
 				state: { ...state, coins },
 				rulesVersion: 9,
 			});
+		},
+	);
+
+	it("holds version 10 released and current, at its recorded hash: version 9's content with larger trough steps (#1527)", () => {
+		expect(registry.later).toHaveLength(9);
+		expect(v10?.content).toBe(v10Content);
+		expect(v10?.contentHash).toBe(stateHash(v10Content));
+		expect(v10?.changes).toEqual(["pens"]);
+		const capacities = v10Content.pens.map((pen) => pen.upgrades.trough.map((s) => s.capacity));
+		expect(capacities).toEqual([
+			[5, 10],
+			[3, 6],
+		]);
+		const pens = v10Content.pens.map((pen, i) => ({
+			...pen,
+			upgrades: { ...pen.upgrades, trough: v9Content.pens[i]?.upgrades.trough },
+		}));
+		expect({ ...v10Content, pens }).toEqual(v9Content);
+	});
+
+	it("keeps each trough step a version 9 farm bought, at its new size (#1527)", () => {
+		const versions = createVersions(registry);
+		const pen = { trough: 1, animals: [{ status: "producing", readyAt: 5_000 }], products: 2 };
+		const upgrade = (pens: unknown) =>
+			versions.upgradeTo(
+				{
+					state: { ...versions.getSim(9).newFarm(farmId), pens: pens as FarmState["pens"] },
+					rulesVersion: 9,
+				},
+				10,
+			).state.pens;
+
+		expect(upgrade([pen, null])).toEqual([pen, null]);
+		expect(
+			upgrade([
+				{ ...pen, troughCapacity: 2 },
+				{ ...pen, troughCapacity: 2 },
+			]),
+		).toEqual([
+			{ ...pen, troughCapacity: 5 },
+			{ ...pen, troughCapacity: 3 },
+		]);
+		expect(
+			upgrade([
+				{ ...pen, troughCapacity: 3 },
+				{ ...pen, troughCapacity: 3 },
+			]),
+		).toEqual([
+			{ ...pen, troughCapacity: 10 },
+			{ ...pen, troughCapacity: 6 },
+		]);
+	});
+
+	it.each(v10Content.pens.map((pen, index) => ({ id: pen.id, index })))(
+		"feeds a full $id for one more round with each trough step (#1527)",
+		({ index }) => {
+			const sim = createSim(v10Content);
+			const { feed, seconds, animals, upgrades } = v10Content.pens[index as 0 | 1];
+			const full = animals + upgrades.animals.length;
+			const rounds = [0, ...upgrades.trough.map((step) => step.capacity)].map((capacity) => {
+				const pen = {
+					trough: 0,
+					...(capacity === 0 ? {} : { troughCapacity: capacity }),
+					animals: Array.from({ length: full }, () => ({ status: "idle" }) as const),
+					products: 0,
+				};
+				let farm: FarmState = {
+					...sim.newFarm(farmId),
+					barn: { [feed]: 50 },
+					pens: v10Content.pens.map((_, i) => (i === index ? pen : null)),
+				};
+				// Fed until the trough is full; the first trough only until every animal eats.
+				const isFed = () => {
+					const now = farm.pens[index];
+					const isEating = now?.animals.every(({ status }) => status === "producing") === true;
+					return isEating && now?.trough === capacity;
+				};
+				while (!isFed()) farm = applied(sim, farm, { type: "feed", pen: index }, 0);
+				return (sim.advance(farm, seconds * 10_000).pens[index]?.products ?? 0) / full;
+			});
+			expect(rounds).toEqual([1, 2, 3]);
 		},
 	);
 
@@ -361,8 +442,8 @@ describe("registry", () => {
 
 	it("has the current version and content the package entry exports for the client (#667)", () => {
 		expect(createVersions(registry).current).toBe(currentRulesVersion);
-		expect(currentRulesVersion).toBe(9);
-		expect(currentContent).toBe(v9Content);
+		expect(currentRulesVersion).toBe(10);
+		expect(currentContent).toBe(v10Content);
 		expect(listVersions(registry).at(-1)?.content).toBe(currentContent);
 	});
 
