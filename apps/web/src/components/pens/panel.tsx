@@ -33,6 +33,7 @@ import {
 	phraseChainTitle,
 	phraseFeedHint,
 	phraseNoneLeft,
+	phrasePenSize,
 	phrasePenUpgrade,
 	phrasePenUpgradeEffect,
 	phraseRefusal,
@@ -55,6 +56,8 @@ export interface PenDialogProps {
 	readonly onOpenChange: (isOpen: boolean) => void;
 	/** Opens the panel of the facility with index `facility`, the one that makes the pen's feed. */
 	readonly onGoTo: (facility: number) => void;
+	/** Called as an upgrade is bought, for its moment on the map (#1527). */
+	readonly onUpgrade: (upgrade: PenUpgrade) => void;
 }
 
 /**
@@ -67,7 +70,15 @@ export interface PenDialogProps {
  * the sim's own sentence and the client never restates a rule (MUST-12). Rejected: the popover with
  * the Feed button (#862), which the map's feed bubble replaces.
  */
-export function PenDialog({ index, label, anchor, isOpen, onOpenChange, onGoTo }: PenDialogProps) {
+export function PenDialog({
+	index,
+	label,
+	anchor,
+	isOpen,
+	onOpenChange,
+	onGoTo,
+	onUpgrade,
+}: PenDialogProps) {
 	const pen = useFarm(selectPen(index));
 	const now = useFarm((s) => s.now);
 	return (
@@ -80,13 +91,17 @@ export function PenDialog({ index, label, anchor, isOpen, onOpenChange, onGoTo }
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}
 		>
-			<PenBody index={index} onGoTo={onGoTo} />
+			<PenBody index={index} onGoTo={onGoTo} onUpgrade={onUpgrade} />
 		</Dialog>
 	);
 }
 
 /** Mounted only while the dialog is open. */
-function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
+function PenBody({
+	index,
+	onGoTo,
+	onUpgrade,
+}: Pick<PenDialogProps, "index" | "onGoTo" | "onUpgrade">) {
 	const pen = useFarm(selectPen(index));
 	const { farm, now } = useFarmPlay();
 	const rule = currentContent.pens[index];
@@ -121,7 +136,7 @@ function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
 				</>
 			)}
 			<StoredFeed index={index} pen={pen} />
-			<PenUpgrades index={index} pen={pen} />
+			<PenUpgrades index={index} pen={pen} onUpgrade={onUpgrade} />
 		</div>
 	);
 }
@@ -164,10 +179,11 @@ const upgrades = [
 interface PenUpgradesProps {
 	readonly index: number;
 	readonly pen: OwnedPen;
+	readonly onUpgrade: (upgrade: PenUpgrade) => void;
 }
 
 /** The two upgrades with their pictures and next prices, and the sim's reason under any that's off. */
-function PenUpgrades({ index, pen }: PenUpgradesProps) {
+function PenUpgrades({ index, pen, onUpgrade }: PenUpgradesProps) {
 	const { farm, isReconnecting, act } = useFarmPlay();
 	const rule = currentContent.pens[index];
 	if (farm === null || rule === undefined) return null;
@@ -186,6 +202,7 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 			);
 		return {
 			action,
+			upgrade,
 			offer,
 			effect,
 			picture,
@@ -196,10 +213,11 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 	return (
 		<section aria-label="Upgrades" className="grid grid-cols-2 gap-2 border-t border-edge pt-3">
 			{/* The map shows the size as props that assistive technology can't read (#1241, BASE-03). */}
-			<p aria-live="polite" className="sr-only">
-				{phraseTroughSize(troughCapacityOf(pen, rule))}
-			</p>
-			{tried.map(({ action, result, ...words }) => (
+			<div aria-live="polite" className="sr-only">
+				<p>{phraseTroughSize(troughCapacityOf(pen, rule))}</p>
+				<p>{phrasePenSize(rule.id, pen.animals.length)}</p>
+			</div>
+			{tried.map(({ action, upgrade, result, ...words }) => (
 				<UpgradeButton
 					key={action.type}
 					{...words}
@@ -207,6 +225,7 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 					isReconnecting={isReconnecting}
 					onBuy={() => {
 						act(action);
+						onUpgrade(upgrade);
 					}}
 				/>
 			))}
