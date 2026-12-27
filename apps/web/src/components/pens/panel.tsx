@@ -33,15 +33,16 @@ import {
 	phraseChainTitle,
 	phraseFeedHint,
 	phraseNoneLeft,
-	phrasePenSize,
 	phrasePenUpgrade,
 	phrasePenUpgradeEffect,
 	phraseRefusal,
+	phraseStoredFeed,
 	phraseTroughSize,
 	phraseUpgradeTag,
 } from "@/components/words";
 
-import { countHungry, findAnimalSprite, findFeedChain, findPenHead, type FeedChain } from "./view";
+import { countHungry, findAnimalSprite, findFeedChain, findPenHead, findStoredFeed } from "./view";
+import type { FeedChain } from "./view";
 
 export interface PenDialogProps {
 	/** The pen's index, in content order. */
@@ -93,6 +94,7 @@ function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
 	if (pen === null || rule === undefined) return null;
 
 	const hungry = countHungry(pen);
+	const stored = findStoredFeed(pen, index);
 	const title = phraseChainTitle(rule.feed);
 	return (
 		<div className="grid content-start gap-3.5">
@@ -119,6 +121,7 @@ function PenBody({ index, onGoTo }: Pick<PenDialogProps, "index" | "onGoTo">) {
 					</Button>
 				</>
 			)}
+			{stored !== null && <p className="text-sm text-muted">{phraseStoredFeed(rule.id, stored)}</p>}
 			<PenUpgrades index={index} pen={pen} />
 		</div>
 	);
@@ -194,10 +197,9 @@ function PenUpgrades({ index, pen }: PenUpgradesProps) {
 	return (
 		<section aria-label="Upgrades" className="grid grid-cols-2 gap-2 border-t border-edge pt-3">
 			{/* The map shows the size as props that assistive technology can't read (#1241, BASE-03). */}
-			<div aria-live="polite" className="sr-only">
-				<p>{phraseTroughSize(troughCapacityOf(pen, rule))}</p>
-				<p>{phrasePenSize(rule.id, pen.animals.length)}</p>
-			</div>
+			<p aria-live="polite" className="sr-only">
+				{phraseTroughSize(troughCapacityOf(pen, rule))}
+			</p>
 			{tried.map(({ action, result, ...words }) => (
 				<UpgradeButton
 					key={action.type}

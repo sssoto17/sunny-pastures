@@ -317,6 +317,66 @@ describe("dragging feed across the pen's animals (#1263)", () => {
 	});
 });
 
+describe("filling a larger trough while the animals eat (#1527)", () => {
+	const laying = { status: "producing", readyAt: start + 90_000 } as const;
+	const fedPen: OwnedPen = {
+		trough: 0,
+		troughCapacity: 3,
+		animals: [laying, laying, laying],
+		products: 0,
+	};
+	const readStored = () => document.querySelector("[data-stored-feed]")?.textContent;
+	const readTrough = () => harness.store.getState().predicted?.pens[0]?.trough;
+
+	it("fills it with a tap on the bubble, which goes once it is full", async () => {
+		const user = await renderFarm({ pens: [fedPen], barn: { chickenFeed: 4 } });
+
+		expect(readStored()).toBe("0/3");
+		const bubble = screen.getByRole("button", { name: /^Fill the trough: 4 chicken feed/ });
+		expect(bubble.querySelector("[class*=feed-ring]")).toBeNull();
+		await user.click(bubble);
+		land();
+
+		expect(readStored()).toBe("3/3");
+		expect(readFeedLeft().inBarn).toBe(1);
+		expect(screen.getByText("The trough holds 3 of 3 portions for the chickens.")).toBeTruthy();
+		expect(document.querySelector("[data-feed-bubble]")).toBeNull();
+	});
+
+	it("feeds the flock and then fills it in one hold over the pen, with no refusal", async () => {
+		const hungry: OwnedPen = { ...hungryPen, troughCapacity: 3 };
+		await renderFarm({ pens: [hungry], barn: { chickenFeed: 9 } });
+		const pen = document.querySelector("[data-pen='0']")?.firstElementChild ?? null;
+
+		const drag = press(screen.getByRole("button", { name: /^Feed the chickens/ }));
+		drag.move(pen);
+		expect(readFeedLeft()).toEqual({ inBarn: 6, hungry: 0 });
+		act(() => {
+			vi.advanceTimersByTime(1800);
+		});
+		drag.end();
+
+		expect(readTrough()).toBe(3);
+		expect(readFeedLeft().inBarn).toBe(3);
+		expect(screen.queryByText(/trough is full/)).toBeNull();
+	});
+
+	it("stops quietly when the barn runs out with the trough part full", async () => {
+		await renderFarm({ pens: [fedPen], barn: { chickenFeed: 2 } });
+		const pen = document.querySelector("[data-pen='0']")?.firstElementChild ?? null;
+
+		const drag = press(screen.getByRole("button", { name: /^Fill the trough/ }));
+		drag.move(pen);
+		act(() => {
+			vi.advanceTimersByTime(1800);
+		});
+		drag.end();
+
+		expect(readTrough()).toBe(2);
+		expect(screen.queryByText(/Needs 1 chicken feed/)).toBeNull();
+	});
+});
+
 describe("a tap on the pen short of feed (#1371)", () => {
 	const mill: OwnedFacility = {
 		tier: 2,

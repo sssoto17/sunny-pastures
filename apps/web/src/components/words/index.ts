@@ -382,6 +382,24 @@ export function phraseFeedCue(pen: string, inBarn: number | null): string {
 	return `Feed the ${animals}: ${formatCount(inBarn)} ${feed} in the barn. Tap to feed, or drag it across the ${animals}.`;
 }
 
+/**
+ * The feed bubble once every animal has eaten and a larger trough has room (#1527): "Fill the
+ * trough: 4 chicken feed in the barn. Tap to fill, or hold it over the pen."
+ */
+export function phraseFillCue(pen: string, inBarn: number): string {
+	const feed = nameGood(findPenFeed(pen), 2);
+	return `Fill the trough: ${formatCount(inBarn)} ${feed} in the barn. Tap to fill, or hold it over the pen.`;
+}
+
+/** What a larger trough stores (#1527): "The trough holds 2 of 3 portions for the chickens." */
+export function phraseStoredFeed(
+	pen: string,
+	stored: { readonly portions: number; readonly capacity: number },
+): string {
+	const { portions, capacity } = stored;
+	return `The trough holds ${formatCount(portions)} of ${formatPortions(capacity)} for the ${nameAnimal(pen, 2)}.`;
+}
+
 /** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
 export function phraseFeedHint(pen: string, hungry: number): string {
 	const verb = hungry === 1 ? "is" : "are";
@@ -440,21 +458,16 @@ export function phrasePenUpgradeEffect(
 	now: number,
 	after: number | null,
 ): string {
-	const animals = nameAnimal(pen, 2);
 	if (upgrade === "trough") {
+		const help = `Fill it while the ${nameAnimal(pen, 2)} eat, and they feed themselves from it, even while you're away.`;
 		return after === null
-			? `Holds ${formatPortions(now)} of feed, the most it can.`
-			: `Holds ${formatPortions(after)} of feed instead of ${formatCount(now)}. One tap can feed more ${animals}, and leftovers wait for the next hungry one.`;
+			? `Holds ${formatPortions(now)} of feed, the most it can. ${help}`
+			: `Holds ${formatPortions(after)} of feed instead of ${formatCount(now)}. ${help}`;
 	}
 
 	return after === null
 		? `${formatCount(now)} ${nameAnimal(pen, now)}, the most the pen can hold.`
 		: `${formatCount(after)} ${nameAnimal(pen, after)} instead of ${formatCount(now)}, so the pen makes more ${nameGood(findPenProduct(pen), 2)} at once. Each ${nameAnimal(pen, 1)} eats its own portion of feed.`;
-}
-
-/** How many animals a pen has, read aloud in its panel (#1527): "The pen has 4 chickens." */
-export function phrasePenSize(pen: string, animals: number): string {
-	return `The pen has ${formatCount(animals)} ${nameAnimal(pen, animals)}.`;
 }
 
 /** A trough's size, read aloud in the pen's panel (#1241): "The trough holds 2 portions of feed." */

@@ -110,9 +110,12 @@ describe("the pen's panel (#1263)", () => {
 	it.each([
 		[
 			1,
-			"Holds 2 portions of feed instead of 1. One tap can feed more chickens, and leftovers wait for the next hungry one.",
+			"Holds 2 portions of feed instead of 1. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
 		],
-		[3, "Holds 3 portions of feed, the most it can."],
+		[
+			3,
+			"Holds 3 portions of feed, the most it can. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
+		],
 	])("a tap on the ⓘ explains a trough of %i and buys nothing (#1527)", async (size, words) => {
 		const user = userEvent.setup();
 		const pens = [{ ...pen, troughCapacity: size }, null];

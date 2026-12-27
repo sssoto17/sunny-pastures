@@ -4,10 +4,12 @@ import type { FarmState } from "@sunny-pastures/sim";
 
 import type { ScreenPoint } from "@/components/ui";
 
+import { canTakeFeed } from "./view";
+
 // The pen's drag (#1263, decided in #1056; the field's sweep, #1091, is its model): from the feed
 // bubble or a hungry animal, the feed follows the pointer, and each hungry animal it passes eats
 // one. Held over the pen, it feeds at once and then every 450 ms, so a 1-portion trough feeds a
-// flock in one hold, with no sim change. Each feed is one `feed`, checked on the farm the last left;
+// flock in one hold, with no sim change; once all have eaten, it fills a larger trough (#1527). Each feed is one `feed`, checked on the farm the last left;
 // the first refusal stops it, so it says so once. A tap feeds one, so nothing needs the drag
 // (WCAG 2.5.7).
 
@@ -74,25 +76,25 @@ export function startFeedDrag(event: PointerEvent<HTMLElement>, drag: FeedDrag):
 		drag.onRefused();
 		return false;
 	};
-	// A hold feeds until every animal has eaten: a feed past that would only fill the trough.
-	const hasHungry = () =>
-		farm?.pens[drag.pen]?.animals.some((animal) => animal.status === "idle") ?? false;
+	// Until every animal has eaten and a larger trough is full: the sim would refuse a feed past that.
+	const isWanted = () => farm !== null && canTakeFeed(farm, drag.pen);
 	const hold = (isOver: boolean) => {
 		if (isOver === (timer !== null)) return;
 
 		if (timer !== null) clearInterval(timer);
 		timer = null;
-		if (!isOver || !hasHungry()) return;
+		if (!isOver || !isWanted()) return;
 
 		if (!feed(null)) return;
 
 		timer = setInterval(() => {
-			if (hasHungry()) feed(null);
+			if (isWanted()) feed(null);
 			else hold(false);
 		}, holdEveryMs);
 	};
 	const visit = (spot: string, target: FeedTarget) => {
-		if (visited.has(spot)) return;
+		// One drawn hungry may have eaten by now: a larger trough feeds several at once.
+		if (visited.has(spot) || !isWanted()) return;
 
 		visited.add(spot);
 		feed(target);
