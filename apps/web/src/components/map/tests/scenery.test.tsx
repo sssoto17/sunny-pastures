@@ -62,6 +62,30 @@ function readKeys(map: HTMLElement): string[] {
 }
 
 describe("Scenery", () => {
+	it("drops a pen's larger trough and its new hay in as it is bought, never as it loads (#1527)", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.test");
+		vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+		const animate = vi.fn();
+		HTMLElement.prototype.animate = animate;
+		const grow = (troughCapacity: number) => ({
+			...buyBuildings(true),
+			pens: [null, { ...cowPen, troughCapacity }],
+		});
+		const store = createHeldStore(buyBuildings(false));
+		renderWithStore(<Scenery layer="props" />, store);
+
+		holdFarm(store, grow(1));
+		expect(animate).not.toHaveBeenCalled();
+		holdFarm(store, grow(3));
+		const dropped = animate.mock.contexts.map((each) =>
+			each instanceof HTMLElement ? each.dataset["decoration"]?.split("@")[0] : null,
+		);
+		expect(dropped.toSorted()).toEqual(["props/feed_trough_1.webp", "props/haystack_1.webp"]);
+
+		Reflect.deleteProperty(HTMLElement.prototype, "animate");
+		vi.restoreAllMocks();
+	});
+
 	it("draws no decoration, and no placeholder for one, while the art is unset (#1179)", () => {
 		const map = renderMap(buyBuildings(true));
 
