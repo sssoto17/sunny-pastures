@@ -61,7 +61,8 @@ export function PenHover({ index, label, ...card }: PenHoverProps) {
 			disc={<RingBadge picture={<GoodPicture id={picture} size="xs" />} progress={head.progress} />}
 			{...card}
 		>
-			{stored !== null && <StoredFeed index={index} pen={pen} />}
+			{/* `undefined`, not `false`: the card draws a body for anything else. */}
+			{stored === null ? undefined : <StoredFeed index={index} pen={pen} />}
 		</HoverCard>
 	);
 }

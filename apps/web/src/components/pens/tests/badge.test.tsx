@@ -77,6 +77,8 @@ describe("the pen's badge and hover card (#1263)", () => {
 
 		expect(within(card).queryByText(/trough holds/)?.textContent ?? null).toBe(words);
 		expect(within(card).queryAllByText("Trough 2/5")).toHaveLength(words === null ? 0 : 1);
+		// Its head alone, with no empty body under it, for the first trough.
+		expect(card.children).toHaveLength(words === null ? 1 : 2);
 	});
 
 	it("lights the pen's drawn parts on hover, and puts them out on leave (#1291)", async () => {
