@@ -110,7 +110,7 @@ describe("the onboarding hints in the game (#1439)", () => {
 		drawPictures();
 		// The Level last shown (`levelUp/shown.ts`), so reaching Level 2 opens the dialog.
 		localStorage.setItem("sunny-pastures:level-shown", "1");
-		const farm = { xp: 9, silo: { wheat: 40 } };
+		const farm = { xp: 7, silo: { wheat: 40 } };
 		const user = await load(farm);
 		expect(readTag()).toBe("You can deliver an order");
 		expect(readStatus()).toBe("Deliver an order. Open Orders and pick a ready one.");
@@ -119,20 +119,25 @@ describe("the onboarding hints in the game (#1439)", () => {
 		expect(readTag()).toBeNull();
 		const [deliver] = screen.getAllByRole("button", { name: /^Deliver/ });
 		if (deliver !== undefined) await user.click(deliver);
-		await confirmFirst(farm);
-		// One dialog to close, not two.
+		// At once, before the server answers, so no second order can go; one dialog to close, not two.
+		expect(harness.fake.sends).toHaveLength(1);
+		expect(screen.getByRole("dialog", { name: "You reached Level 2" })).toBeTruthy();
 		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
 		expect(readTag()).toBeNull();
 		await user.click(screen.getByRole("button", { name: "Continue" }));
 		expect(readTag()).toBe("Buy your first building");
 		expect(readStatus()).toBe("Buy your first building.");
+
+		await confirmFirst(farm);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(readTag()).toBe("Buy your first building");
 	});
 
 	it("says nothing between reaching Level 2 and its dialog, which waits for the server", async () => {
 		drawPictures();
 		localStorage.setItem("sunny-pastures:level-shown", "1");
 		const ripe = { status: "ready", crop: "wheat" } as const;
-		const farm = { xp: 9, plots: Array.from({ length: 6 }, () => ripe) };
+		const farm = { xp: 7, plots: Array.from({ length: 6 }, () => ripe) };
 		const user = await load(farm);
 		expect(readTag()).toBe("Ripe! Tap it, or swipe across the field");
 

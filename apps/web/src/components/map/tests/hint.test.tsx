@@ -141,6 +141,73 @@ describe("the onboarding tag at a building (#1439)", () => {
 	});
 });
 
+describe("the onboarding tag at the order stall (#1439)", () => {
+	const canDeliver = { ...farm, silo: { wheat: 40 } };
+	const press = (key: string, times: number) => {
+		const group = screen.getByRole("group", { name: "Farm map" });
+		for (let i = 0; i < times; i += 1) fireEvent.keyDown(group, { key });
+	};
+
+	it("hangs under the stall while it is on screen, and goes with it past the edge", () => {
+		renderHint(canDeliver, { openPlot: null });
+		// The map starts with the stall past the left edge.
+		expect(findTags()).toHaveLength(0);
+
+		press("ArrowLeft", 10);
+		expect(findTags()).toHaveLength(1);
+		expect(readTag()).toBe("You can deliver an order");
+		const box = findFootprintBox(hintLots.deliver);
+		expect(findTags()[0]?.parentElement?.style.left).toBe(`${String(box.x + box.width / 2)}px`);
+
+		press("ArrowRight", 10);
+		expect(findTags()).toHaveLength(0);
+	});
+
+	it("goes with the stall past a phone's right edge, where a zoomed-in map can take it", () => {
+		vi.stubGlobal("innerWidth", 360);
+		renderHint(canDeliver, { openPlot: null });
+		press("ArrowLeft", 10);
+		expect(findTags()).toHaveLength(1);
+
+		press("+", 8);
+		press("ArrowLeft", 40);
+		expect(findTags()).toHaveLength(0);
+		vi.unstubAllGlobals();
+	});
+
+	it("gives way to the open crop bubbles' tag", () => {
+		renderHint(canDeliver, { openPlot: first });
+		press("ArrowLeft", 10);
+		expect(findTags()).toHaveLength(1);
+		expect(readTag()).toBe("Tap the wheat to plant it, or drag it across the field");
+	});
+});
+
+describe("the onboarding tag over a pen's ghost", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllEnvs();
+	});
+
+	it("stands over the highest of the ghost's parts", () => {
+		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
+		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(256);
+		// The grain bin stands 90 px over the lot's box, every other part 10 px over it.
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		) {
+			const top = this.getAttribute("src")?.includes("grain_bin") === true ? -90 : -10;
+			return new DOMRect(0, this.hasAttribute("data-lot-ghost") ? top : 0, 256, 148);
+		});
+		renderHint(withMill([], { barn: { chickenFeed: 2 } }), { openPlot: null });
+
+		expect(readTag()).toBe("Now buy the chicken pen");
+		const { y } = findFootprintBox(hintLots.buyPen);
+		// 6 map px clear of the picture.
+		expect(findTags()[0]?.parentElement?.style.top).toBe(`${String(y - 90 - 6)}px`);
+	});
+});
+
 describe("the glide to the first building (#1439)", () => {
 	const level2 = { ...farm, xp: 10, coins: 100 };
 	const readMove = () =>

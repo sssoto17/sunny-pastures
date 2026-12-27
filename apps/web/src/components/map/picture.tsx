@@ -22,12 +22,14 @@ import {
 import {
 	findPicturePart,
 	isComposed,
+	listFirstParts,
 	listShownParts,
 	selectOwnerSizes,
 	type Decoration,
 } from "./decorations";
 import { findTileMask, mirrorMask, placePicture, traceMask, type HitShape } from "./hits";
 import { findFootprintBox, lots, type Lot } from "./lots";
+import { DecorationPicture } from "./scenery";
 import type { Rect } from "./world";
 
 // A lot's picture and its hit areas (#1207; ADR-0010, "Hit areas"): the picture's visible pixels
@@ -125,9 +127,11 @@ export interface LotGhostProps {
  * The building to come on a lot you can buy at your Level (#1240's Resolution): its own picture,
  * drawn where it will stand, which for the dairy is its storehouse's place (#1497), in the
  * SpriteButton's ghost look, which follows the lot's hover and its offer (#1345). It takes no press:
- * the lot's tile and its tag do.
+ * the lot's tile and its tag do. A pen has no picture of its own, so its ghost is its parts.
  */
 export function LotGhost({ lot }: LotGhostProps) {
+	if (lot.kind === "pen" && isArtSet()) return <PenGhost lot={lot} />;
+
 	return (
 		<Sprite
 			id={lot.sprite}
@@ -138,6 +142,26 @@ export function LotGhost({ lot }: LotGhostProps) {
 			className={spriteGhostClass}
 			sizeFor={(isArt) => findGhostSize(lot, isArt)}
 		/>
+	);
+}
+
+/**
+ * A pen's ghost: the parts it shows once bought (#952), each where it will stand. The look is on
+ * the group, not on each part, so parts that overlap fade as one picture. Its origin is the map's,
+ * which the parts are placed from.
+ */
+function PenGhost({ lot }: LotGhostProps) {
+	const { x, y } = findFootprintBox(lot);
+	return (
+		<span
+			aria-hidden
+			className={spriteGhostClass}
+			style={{ position: "absolute", left: -x, top: -y }}
+		>
+			{listFirstParts(lot).map((part) => (
+				<DecorationPicture key={part.key} decoration={part} data-lot-ghost="" />
+			))}
+		</span>
 	);
 }
 

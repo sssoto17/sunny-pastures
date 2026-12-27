@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type ComponentProps, type CSSProperties } from "react";
 
 import { findArtUrl } from "@/client/art";
 import { defaultArtScale } from "@/client/sprites";
@@ -48,6 +48,25 @@ interface DecorationArtProps {
 	readonly isWorking: boolean;
 }
 
+/** One decoration among the scenery, which lights up and breathes with its lot. */
+function DecorationArt({ decoration, isLit, isWorking }: DecorationArtProps) {
+	const partClass = isWorking ? `${spritePartClass} ${spriteBreatheClass}` : spritePartClass;
+	return (
+		<DecorationPicture
+			decoration={decoration}
+			data-decoration={decoration.key}
+			// A part fades as its lot's button does (#1291); scenery never brightens.
+			{...(decoration.isPart ? { className: partClass } : {})}
+			{...(isLit ? { "data-lit": "" } : {})}
+		/>
+	);
+}
+
+export interface DecorationPictureProps extends Pick<ComponentProps<"img">, "className"> {
+	readonly decoration: Decoration;
+	readonly [data: `data-${string}`]: string;
+}
+
 /**
  * One decoration's real art, at its natural size × its scale, bottom centre where it stands; the
  * browser reads the size as the picture loads, so only a flat piece's least size is typed. Unlike a
@@ -56,8 +75,9 @@ interface DecorationArtProps {
  * It loads after the lots' pictures, lazily and at low priority, so the farm is playable before
  * its trees arrive (#1256, option 2), and with `crossOrigin`, as the hit board reads a lot part's
  * mask: one CORS mode is one cache entry, so a part's file is requested once, not twice (#1256).
+ * A pen's ghost draws its parts through it too (`picture.tsx`), so they stand where they will.
  */
-function DecorationArt({ decoration, isLit, isWorking }: DecorationArtProps) {
+export function DecorationPicture({ decoration, ...props }: DecorationPictureProps) {
 	const [failedUrl, setFailedUrl] = useState<string | null>(null);
 	const url = findArtUrl(decoration.path);
 	if (url === null || url === failedUrl) return null;
@@ -65,16 +85,12 @@ function DecorationArt({ decoration, isLit, isWorking }: DecorationArtProps) {
 	const handleError = () => {
 		setFailedUrl(url);
 	};
-	const partClass = isWorking ? `${spritePartClass} ${spriteBreatheClass}` : spritePartClass;
 	return (
 		<img
 			alt=""
 			aria-hidden
 			draggable={false}
-			data-decoration={decoration.key}
-			// A part fades as its lot's button does (#1291); scenery never brightens.
-			{...(decoration.isPart ? { className: partClass } : {})}
-			{...(isLit ? { "data-lit": "" } : {})}
+			{...props}
 			src={url}
 			crossOrigin="anonymous"
 			loading="lazy"

@@ -370,8 +370,19 @@ const oracle: Oracle = {
 	plant: ({ before, after, at, terms }, { plot, crop }) => {
 		const price = terms.crops[crop]?.seedPrice ?? NaN;
 		expect(before.plots[plot]).toEqual({ status: "empty" });
-		const readyAt = at + growMsAt(terms.crops[crop], terms.levelAt(before.xp) === 1);
+		const isFirstLevel = terms.levelAt(before.xp) === 1;
+		const readyAt = at + growMsAt(terms.crops[crop], isFirstLevel);
 		expect(after.plots[plot]).toEqual({ status: "growing", crop, readyAt });
+		// At Level 1 the plots of a crop that ripens together take the new plot's time (#1514).
+		const isTogether = isFirstLevel && terms.crops[crop]?.firstLevelRipensTogether === true;
+		const others = before.plots.map((other) =>
+			isTogether && other.status === "growing" && other.crop === crop
+				? { ...other, readyAt }
+				: other,
+		);
+		expect(after.plots.filter((_plot, i) => i !== plot)).toEqual(
+			others.filter((_plot, i) => i !== plot),
+		);
 		expect(after).toEqual({ ...before, coins: before.coins - price, plots: after.plots });
 	},
 	// A harvest gives its crop's yield, with or without the bonus, and its XP, with the level-up coins

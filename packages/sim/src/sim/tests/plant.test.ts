@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createSim, sliceContent } from "../../index.js";
-import type { Content } from "../../index.js";
+import { createSim, currentContent, sliceContent } from "../../index.js";
+import type { Content, FarmState } from "../../index.js";
 import { expectAccepted } from "./expectAccepted.js";
 
 const sim = createSim(sliceContent);
@@ -32,6 +32,40 @@ describe("planting", () => {
 		expect(readyAtXp(0)).toMatchObject({ readyAt: 17_000 });
 		expect(readyAtXp(9)).toMatchObject({ readyAt: 17_000 });
 		expect(readyAtXp(10)).toMatchObject({ readyAt: 125_000 });
+	});
+
+	describe("a crop that ripens together at Level 1 (#1514)", () => {
+		const together = createSim(currentContent);
+		const grow = (crop: string, readyAt: number) => ({ status: "growing", crop, readyAt }) as const;
+		const empty = { status: "empty" } as const;
+		const plantAt = (farm: FarmState, plot: number, at: number) =>
+			expectAccepted(together.apply(farm, { type: "plant", plot, crop: "wheat" }, at));
+
+		it("has the whole field ripe at one moment, a grow time after the last planting", () => {
+			const farm = [0, 1, 2, 3, 4, 5].reduce(
+				(planted, plot) => plantAt(planted, plot, 1_000 + plot * 2_000),
+				together.newFarm("farm-1"),
+			);
+
+			const statusesAt = (to: number) =>
+				new Set(together.advance(farm, to).plots.map(({ status }) => status));
+			expect(statusesAt(22_999)).toEqual(new Set(["growing"]));
+			expect(statusesAt(23_000)).toEqual(new Set(["ready"]));
+		});
+
+		it("leaves a ripe plot ripe, and another crop at its own time", () => {
+			const plots = [{ status: "ready", crop: "wheat" } as const, grow("corn", 90_000), empty];
+			const farm = plantAt({ ...together.newFarm("farm-1"), plots }, 2, 5_000);
+
+			expect(farm.plots).toEqual([plots[0], plots[1], grow("wheat", 17_000)]);
+		});
+
+		it("keeps every plot's own time from Level 2", () => {
+			const plots = [grow("wheat", 90_000), empty];
+			const farm = plantAt({ ...together.newFarm("farm-1"), xp: 10, plots }, 1, 5_000);
+
+			expect(farm.plots).toEqual([plots[0], grow("wheat", 125_000)]);
+		});
 	});
 
 	it.each([

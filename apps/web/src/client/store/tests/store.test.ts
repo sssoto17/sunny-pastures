@@ -553,11 +553,11 @@ describe("selectors", () => {
 	it("read the XP toward the next Level, and give the same object while XP stays", async () => {
 		const envelope = newEnvelope(start);
 		await loadReady({ ...envelope, state: { ...envelope.state, xp: 15 } });
-		// The slice's Level table: Level 2 at 10 XP, Level 3 at 30.
+		// The current Level table: Level 2 at 8 XP, Level 3 at 30.
 		expect(selectLevelProgress(state())).toEqual({
 			level: 2,
 			xp: 15,
-			levelXp: 10,
+			levelXp: 8,
 			nextLevelXp: 30,
 		});
 		expect(selectLevelProgress(state())).toBe(selectLevelProgress({ ...state() }));

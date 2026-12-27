@@ -12,6 +12,7 @@ export { Coin } from "./coin";
 export { CoinFountain } from "./coinFountain";
 export { Details } from "./details";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
+export { FillCount } from "./fillCount";
 export { Flight, type ScreenPoint } from "./flight";
 export { Flyout } from "./flyout";
 export { focusFrameClass } from "./focus";

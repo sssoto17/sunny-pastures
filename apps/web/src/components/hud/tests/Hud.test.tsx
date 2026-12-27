@@ -241,15 +241,15 @@ describe("Hud", () => {
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);
 
-		const panel = screen.getByRole("button", { name: "Clover, Level 1, 10 XP to Level 2" });
-		expect(findPanel(panel).textContent).toBe("C1Clover0 / 10 XP");
+		const panel = screen.getByRole("button", { name: "Clover, Level 1, 8 XP to Level 2" });
+		expect(findPanel(panel).textContent).toBe("C1Clover0 / 8 XP");
 
-		// The Level table: Level 2 at 10 XP, Level 3 at 30.
-		await changeFarm(store, { xp: 15 });
+		// The Level table: Level 2 at 8 XP, Level 3 at 30.
+		await changeFarm(store, { xp: 19 });
 
-		const next = screen.getByRole("button", { name: "Clover, Level 2, 15 XP to Level 3" });
-		expect(findPanel(next).textContent).toBe("C2Clover5 / 20 XP");
-		expect(next.querySelector<HTMLElement>("[style]")?.style.width).toBe("25%");
+		const next = screen.getByRole("button", { name: "Clover, Level 2, 11 XP to Level 3" });
+		expect(findPanel(next).textContent).toBe("C2Clover11 / 22 XP");
+		expect(next.querySelector<HTMLElement>("[style]")?.style.width).toBe("50%");
 		expect(screen.queryByRole("meter")).toBeNull();
 	});
 
@@ -276,13 +276,15 @@ describe("Hud", () => {
 		const user = userEvent.setup();
 		const store = await loadStore();
 		renderWithStore(<Hud />, store);
-		await changeFarm(store, { xp: 15 });
+		await changeFarm(store, { xp: 19 });
 
 		await user.click(screen.getByRole("button", { name: /^Clover, Level 2/ }));
 
 		const card = screen.getByRole("dialog", { name: "Level and XP" });
-		expect(within(card).getByRole("meter", { name: "Level 2" }).textContent).toContain("5 / 20 XP");
-		expect(within(card).getByText("Earn 15 XP more to reach Level 3!")).toBeTruthy();
+		expect(within(card).getByRole("meter", { name: "Level 2" }).textContent).toContain(
+			"11 / 22 XP",
+		);
+		expect(within(card).getByText("Earn 11 XP more to reach Level 3!")).toBeTruthy();
 		expect(within(card).getByText("Next level unlocks")).toBeTruthy();
 		expect(within(card).getByText("Harvest crops")).toBeTruthy();
 
@@ -356,7 +358,7 @@ describe("Hud", () => {
 		localStorage.setItem("sunny-pastures:save-note-shown", "1");
 
 		const avatar = screen.getByRole("button", { name: "Your account" });
-		const meter = screen.getByRole("button", { name: "Clover, Level 1, 10 XP to Level 2" });
+		const meter = screen.getByRole("button", { name: "Clover, Level 1, 8 XP to Level 2" });
 		await user.click(avatar);
 		expect(onOpen).toHaveBeenCalledTimes(1);
 		expect(screen.queryByRole("dialog", { name: "Level and XP" })).toBeNull();

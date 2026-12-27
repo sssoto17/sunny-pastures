@@ -836,6 +836,47 @@ Alternatives considered:
   the 422 body change shape for data only the client reads.
 - Rewording the sim's sentence in the web: parsing a sentence breaks when it changes.
 
+## 21. Level 1 wheat ripens together (#1514)
+
+Decided by the admin on 26 Dec 2026, after playing the onboarding hints: a new player should harvest
+the whole field in one swipe. It extends section 11's quick wheat (#1439).
+
+- **Rule.** A crop may carry `firstLevelRipensTogether`. Planting it at Level 1 then gives every
+  plot of that crop still growing the new plot's `readyAt`, so all of them are ripe a grow time
+  after the last planting. Wheat has it from rules version 8 (`v8Content`). Versions 1 to 7 don't
+  carry it, so they replay as before (ADR-0006, section 8).
+- **What stays.** A ripe plot stays ripe, another crop keeps its time, and from Level 2 on every
+  plot keeps its own. The planted plot still ripens exactly its grow time after planting
+  (MUST-01.2), and `upgrade` changes nothing.
+- **The cost.** A player who plants slowly sees the time left start again at 12 s with each plot. A
+  pause of 12 s or more still ripens the plots planted before it first.
+
+**Pattern:** feature switch in content (ADR-0006, section 8).
+
+**Rejected:** the new plot taking the time of the first one planted (a player who taps the plots one
+by one can need more than 12 s for six, so the first would ripen before the last is in); one
+ripening time rounded to a clock mark (two plantings either side of a mark still split); a client
+that hides ripe crops until all are ripe (the field would show something the farm's state doesn't
+say).
+
+## 22. The first delivery reaches Level 2 (#1526)
+
+Decided by the admin on 27 Dec 2026, after playing the introduction, which goes on from the first
+level-up.
+
+- **Rule.** Level 2 is at 8 XP from rules version 9 (`v9Content`), in place of 10. One harvest of
+  the six start plots gives 6 XP and the smallest wheat order 2, so whichever order goes first
+  reaches it. Before, about 40% of the first orders were too small.
+- **Saved farms.** A version 8 farm at 8 or 9 XP is at Level 2 once upgraded. `gainXp` pays a
+  Level's coins only as XP rises past it, so version 9's `upgrade` pays them (ADR-0006, section 6).
+- **The cost.** A player who replants and harvests without delivering reaches Level 2 two harvests
+  sooner. A delivery after only part of the field can still fall short.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** larger wheat orders at Level 1 (a new rule, and boards already drawn would keep the
+small ones); more XP for wheat (it would speed up every later Level too).
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no
