@@ -7,17 +7,18 @@ import { currentContent, type FarmState, type Refusal } from "@sunny-pastures/si
 import { checkAction } from "@/client/sim";
 import { useFarm } from "@/client/store/context";
 import { CarriedGood, Flight, GoodPicture, RisingWords, type ScreenPoint } from "@/components/ui";
-import { phraseAnimalFed, phraseRefusal } from "@/components/words";
+import { phraseAnimalFed, phraseRefusal, phraseStoredFeed } from "@/components/words";
 
 import { startFeedDrag, type DragPointer, type DragTarget, type FeedTarget } from "./drag";
-import { findFedSlot, placeFed } from "./view";
+import { findFedSlot, findStoredFeed, placeFed } from "./view";
 
-/** One feed on its way, from the press to the animal that eats it. */
+/** One feed on its way, from the press to the animal that eats it, or to the trough it fills. */
 interface FeedFlight {
 	readonly key: number;
 	readonly from: ScreenPoint;
 	readonly to: ScreenPoint;
-	readonly slot: number;
+	/** The animal's slot; null for the trough. */
+	readonly slot: number | null;
 }
 
 interface Notice {
@@ -34,7 +35,7 @@ export interface Feeding {
 	/**
 	 * One `feed` on `farm`, dry-run first (MUST-12): the farm it leaves, or null once the sim
 	 * refuses, which rises over `from` and the live region says. `target` is the animal pressed or
-	 * passed; without one, the feed flies to whichever animal the sim fed.
+	 * passed; without one, the feed flies to whichever animal the sim fed, or to the trough if none ate.
 	 */
 	readonly feed: (
 		farm: FarmState,
@@ -68,13 +69,13 @@ interface Carried {
  * animal or the bubble, a drag across the animals and a hold over the pen each send the sim's own
  * `feed` through here. The sim feeds the first idle animal; the one meant swaps spots with it, so
  * the player sees the animal they pressed eat. Pattern: a hook over the store's `act`, as the
- * field's provider is for the plots; `findSpot` reads an animal's place on screen, which only the
- * herd's layout knows, and `onDragChange` hears a drag start and end.
+ * field's provider is for the plots; `findSpot` reads an animal's place on screen, or the trough's
+ * for null, which only the herd's layout knows, and `onDragChange` hears a drag start and end.
  */
 export function useFeeding(
 	index: number,
 	size: number,
-	findSpot: (spot: number) => ScreenPoint | null,
+	findSpot: (spot: number | null) => ScreenPoint | null,
 	onDragChange: (isDragging: boolean) => void,
 ): Feeding {
 	const act = useFarm((s) => s.act);
@@ -98,6 +99,13 @@ export function useFeeding(
 		setNotice({ key: nextKey(), text, at });
 		setAnnouncement(text);
 	};
+	/** Says what the trough holds after a feed no animal ate, and flies it there (#1527). */
+	const fillTrough = (farm: FarmState, from: ScreenPoint) => {
+		const stored = findStoredFeed(farm.pens[index] ?? emptyPen, index);
+		if (stored !== null) setAnnouncement(phraseStoredFeed(rule?.id ?? "", stored));
+		const to = findSpot(null);
+		if (to !== null) setFlights((all) => [...all, { key: nextKey(), from, to, slot: null }]);
+	};
 	const feed: Feeding["feed"] = (farm, from, target) => {
 		const action = { type: "feed", pen: index } as const;
 		const tried = checkAction(farm, action);
@@ -106,7 +114,10 @@ export function useFeeding(
 
 		act(action);
 		const fed = findFedSlot(farm.pens[index] ?? emptyPen, tried.state.pens[index] ?? emptyPen);
-		if (fed === null) return tried.state;
+		if (fed === null) {
+			fillTrough(tried.state, from);
+			return tried.state;
+		}
 
 		placed.current = target === null ? placed.current : placeFed(placed.current, target.slot, fed);
 		setSpots(placed.current);
@@ -117,6 +128,8 @@ export function useFeeding(
 	};
 	const land = (flight: FeedFlight) => {
 		setFlights((all) => all.filter((each) => each !== flight));
+		if (flight.slot === null) return;
+
 		// Its animal stands where the swap put it: a fed one never swaps again before it has eaten.
 		const spot = placed.current[flight.slot] ?? flight.slot;
 		setLanded((all) => ({ ...all, [spot]: (all[spot] ?? 0) + 1 }));

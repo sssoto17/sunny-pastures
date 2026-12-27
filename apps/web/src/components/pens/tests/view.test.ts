@@ -54,6 +54,16 @@ describe("findFeedCue", () => {
 		expect(findFeedCue(farmWith(penOf([hungry])), 0)).toEqual({ state: "short" });
 	});
 
+	it("fills a larger trough once every animal has eaten, until it is full or the barn is empty", () => {
+		const trough = (stored: number, barn = 4) =>
+			farmWith(penOf([laying(start + 1000)], { trough: stored, troughCapacity: 2 }), {
+				barn: { chickenFeed: barn },
+			});
+		expect(findFeedCue(trough(1), 0)).toEqual({ state: "fill", inBarn: 4 });
+		expect(findFeedCue(trough(2), 0)).toEqual({ state: "none" });
+		expect(findFeedCue(trough(1, 0), 0)).toEqual({ state: "none" });
+	});
+
 	it("shows nothing when every animal is fed, or before the pen is bought", () => {
 		const fed = farmWith(penOf([laying(start + 1000)]), { barn: { chickenFeed: 4 } });
 		expect(findFeedCue(fed, 0)).toEqual({ state: "none" });

@@ -382,6 +382,24 @@ export function phraseFeedCue(pen: string, inBarn: number | null): string {
 	return `Feed the ${animals}: ${formatCount(inBarn)} ${feed} in the barn. Tap to feed, or drag it across the ${animals}.`;
 }
 
+/**
+ * The feed bubble once every animal has eaten and a larger trough has room (#1527): "Fill the
+ * trough: 4 chicken feed in the barn. Tap to fill, or hold it over the pen."
+ */
+export function phraseFillCue(pen: string, inBarn: number): string {
+	const feed = nameGood(findPenFeed(pen), 2);
+	return `Fill the trough: ${formatCount(inBarn)} ${feed} in the barn. Tap to fill, or hold it over the pen.`;
+}
+
+/** What a larger trough stores (#1527): "The trough holds 2 of 3 portions for the chickens." */
+export function phraseStoredFeed(
+	pen: string,
+	stored: { readonly portions: number; readonly capacity: number },
+): string {
+	const { portions, capacity } = stored;
+	return `The trough holds ${formatCount(portions)} of ${formatPortions(capacity)} for the ${nameAnimal(pen, 2)}.`;
+}
+
 /** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
 export function phraseFeedHint(pen: string, hungry: number): string {
 	const verb = hungry === 1 ? "is" : "are";
@@ -429,9 +447,32 @@ export function phrasePenUpgrade(pen: string, upgrade: "trough" | "animals"): st
 	return upgrade === "trough" ? "Larger trough" : `Add a ${nameAnimal(pen, 1)}`;
 }
 
+/**
+ * What a pen upgrade does, before it is bought (#1527), from how many portions or animals there are
+ * `now` and `after` it: "Holds 2 portions of feed instead of 1, …". At the most (`after` null), only
+ * what the pen has.
+ */
+export function phrasePenUpgradeEffect(
+	pen: string,
+	upgrade: "trough" | "animals",
+	now: number,
+	after: number | null,
+): string {
+	if (upgrade === "trough") {
+		const help = `Fill it while the ${nameAnimal(pen, 2)} eat, and they feed themselves from it, even while you're away.`;
+		return after === null
+			? `Holds ${formatPortions(now)} of feed, the most it can. ${help}`
+			: `Holds ${formatPortions(after)} of feed instead of ${formatCount(now)}. ${help}`;
+	}
+
+	return after === null
+		? `${formatCount(now)} ${nameAnimal(pen, now)}, the most the pen can hold.`
+		: `${formatCount(after)} ${nameAnimal(pen, after)} instead of ${formatCount(now)}, so the pen makes more ${nameGood(findPenProduct(pen), 2)} at once. Each ${nameAnimal(pen, 1)} eats its own portion of feed.`;
+}
+
 /** A trough's size, read aloud in the pen's panel (#1241): "The trough holds 2 portions of feed." */
 export function phraseTroughSize(portions: number): string {
-	return `The trough holds ${formatCount(portions)} ${portions === 1 ? "portion" : "portions"} of feed.`;
+	return `The trough holds ${formatPortions(portions)} of feed.`;
 }
 
 /** The line under a pen upgrade's name (#1056): its price, "Level 3" while locked, or "Maxed". */
@@ -617,6 +658,10 @@ function findPenProduct(pen: string): string {
 
 function findPenFeed(pen: string): string {
 	return currentContent.pens.find((each) => each.id === pen)?.feed ?? "feed";
+}
+
+function formatPortions(count: number): string {
+	return `${formatCount(count)} ${count === 1 ? "portion" : "portions"}`;
 }
 
 function formatCount(count: number): string {

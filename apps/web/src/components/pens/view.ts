@@ -1,5 +1,6 @@
 import {
 	currentContent,
+	troughCapacityOf,
 	type Action,
 	type Animal,
 	type FarmState,
@@ -29,19 +30,49 @@ export type FeedCue =
 	| { readonly state: "feed"; readonly inBarn: number }
 	/** An animal is hungry and the barn holds none: a tap opens the pen's panel (#1371). */
 	| { readonly state: "short" }
-	/** No animal is hungry, or the sim refuses the feed for another reason: no bubble. */
+	/** Every animal has eaten and a larger trough has room: a tap or a drag fills it (#1527). */
+	| { readonly state: "fill"; readonly inBarn: number }
+	/** No animal is hungry and there is nothing to fill, or the sim refuses the feed for another reason: no bubble. */
 	| { readonly state: "none" };
 
 /** Pen `index`'s feed cue in `farm`. */
 export function findFeedCue(farm: FarmState, index: number): FeedCue {
 	const pen = farm.pens[index] ?? null;
 	const rule = currentContent.pens[index];
-	if (pen === null || rule === undefined || !pen.animals.some(isHungry)) return noCue;
+	if (pen === null || rule === undefined) return noCue;
+
+	const hasHungry = pen.animals.some(isHungry);
+	if (!hasHungry && findStoredFeed(pen, index) === null) return noCue;
 
 	const tried = checkAction(farm, { type: "feed", pen: index });
-	if (tried.ok) return { state: "feed", inBarn: farm.barn[rule.feed] ?? 0 };
+	if (tried.ok) return { state: hasHungry ? "feed" : "fill", inBarn: farm.barn[rule.feed] ?? 0 };
 
-	return tried.refusal.kind === "goods" ? { state: "short" } : noCue;
+	return hasHungry && tried.refusal.kind === "goods" ? { state: "short" } : noCue;
+}
+
+/** What a larger trough holds for the animals' next meals (#1527). */
+export interface StoredFeed {
+	readonly portions: number;
+	readonly capacity: number;
+}
+
+/**
+ * Pen `index`'s stored feed, once its trough is upgraded; null before. The first trough is fed one
+ * meal at a time, so a new farm's animals never feed themselves (MUST-06.8), and storing feed is
+ * what the first upgrade buys.
+ */
+export function findStoredFeed(pen: OwnedPen, index: number): StoredFeed | null {
+	const rule = currentContent.pens[index];
+	if (rule === undefined) return null;
+
+	const capacity = troughCapacityOf(pen, rule);
+	return capacity > rule.troughCapacity ? { portions: pen.trough, capacity } : null;
+}
+
+/** Whether a drag over pen `index` has something to feed: a hungry animal, or a trough to fill. */
+export function canTakeFeed(farm: FarmState, index: number): boolean {
+	const hasHungry = farm.pens[index]?.animals.some(isHungry) ?? false;
+	return hasHungry || findFeedCue(farm, index).state === "fill";
 }
 
 /** One animal standing in its pen on the map. */

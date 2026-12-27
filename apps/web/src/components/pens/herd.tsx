@@ -7,6 +7,7 @@ import { Sprite, type SpriteId } from "@/client/sprites";
 import { selectPen } from "@/client/store";
 import { useFarm, useProvidedFarm } from "@/client/store/context";
 import {
+	FillCount,
 	GoodPicture,
 	MapAnimal,
 	SheetSprite,
@@ -15,13 +16,14 @@ import {
 	type ScreenPoint,
 	type Walk,
 } from "@/components/ui";
-import { phraseFeedCue } from "@/components/words";
+import { phraseFeedCue, phraseFillCue } from "@/components/words";
 
 import type { DragTarget } from "./drag";
 import { useFeeding } from "./feeding";
 import {
 	findAnimalSheets,
 	findAnimalSprite,
+	findStoredFeed,
 	labelAnimal,
 	listAnimals,
 	selectFeedCue,
@@ -70,7 +72,8 @@ export interface HerdProps {
  * hungry animal thinks of its feed; a tap on it or on the bubble feeds one through
  * `useFeeding`, and the feed flies to the animal, which squashes as it lands. Short of
  * feed, their feed fades and a tap opens the pen's panel, which says where it comes from (#1371;
- * nothing on the map shows the feed mill). Pattern: a container over the store; the
+ * nothing on the map shows the feed mill). A larger trough shows what it stores, and its bubble,
+ * at rest, fills it once every animal has eaten (#1527). Pattern: a container over the store; the
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage. Each animal plays
  * its sheets from the art (`SheetSprite`, #1320), and the herd stacks them by their feet.
  */
@@ -86,7 +89,10 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 	const feeding = useFeeding(
 		index,
 		stage.animals.length,
-		(spot) => readMiddle(box.current?.querySelector(`[data-spot="${String(spot)}"]`) ?? null),
+		(spot) => {
+			const at = spot === null ? "[data-stored-feed]" : `[data-spot="${String(spot)}"]`;
+			return readMiddle(box.current?.querySelector(at) ?? null);
+		},
 		onDragChange,
 	);
 	// Up to one per spot, the most the pen shows (#1320).
@@ -96,6 +102,7 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 	);
 	if (pen === null) return null;
 
+	const stored = findStoredFeed(pen, index);
 	// By spot, not slot: a feed's swap changes who walks a route, and moves no node, which would
 	// start its walk again and drop its focus (#1321).
 	const walking = animals
@@ -140,6 +147,15 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 					/>
 				))}
 			</div>
+			{stored !== null && (
+				<span
+					data-stored-feed
+					className="absolute -translate-x-1/2"
+					style={{ left: stage.trough.x, top: stage.trough.y }}
+				>
+					<FillCount value={stored.portions} max={stored.capacity} />
+				</span>
+			)}
 			<FeedBubble
 				index={index}
 				cue={cue}
@@ -168,34 +184,41 @@ interface FeedBubbleProps {
 	readonly onDragStart: (event: PointerEvent<HTMLElement>) => void;
 }
 
-/** The feed bubble over the trough: a tap feeds, a drag carries; short of feed a tap opens the panel. */
+/**
+ * The feed bubble over the trough: a tap feeds, or fills a larger trough once every animal has
+ * eaten; a drag carries; short of feed a tap opens the panel.
+ */
 function FeedBubble({ index, cue, trough, isCarrying, ...on }: FeedBubbleProps) {
 	if (cue.state === "none") return null;
 
-	const rule = currentContent.pens[index];
+	const id = currentContent.pens[index]?.id ?? "";
+	const hasFeed = cue.state !== "short";
 	return (
 		// It takes presses: the lot's own box takes none, so its sprite never covers the lots behind
 		// it (#1207). A press while there is feed may become a drag: the map doesn't pan under it.
 		<div
 			data-feed-bubble
-			data-keeps-press={cue.state === "feed" ? "" : undefined}
-			onPointerDownCapture={cue.state === "feed" ? on.onDragStart : undefined}
+			data-keeps-press={hasFeed ? "" : undefined}
+			onPointerDownCapture={hasFeed ? on.onDragStart : undefined}
 			className="absolute -translate-x-1/2 -translate-y-full"
 			style={{ pointerEvents: "auto", left: trough.x, top: trough.y }}
 		>
 			<ThoughtBubble
 				size="md"
-				picture={<GoodPicture id={rule?.feed ?? ""} />}
-				{...(cue.state === "feed"
+				picture={<GoodPicture id={currentContent.pens[index]?.feed ?? ""} />}
+				{...(cue.state !== "short"
 					? {
 							count: cue.inBarn,
-							// The bell rests while the feed is carried: it is in hand (#1056).
-							motion: isCarrying ? "rest" : "ring",
-							press: { label: phraseFeedCue(rule?.id ?? "", cue.inBarn), onPress: on.onFeed },
+							// The bell calls for a hungry animal, and rests while the feed is in hand (#1056).
+							motion: isCarrying || cue.state === "fill" ? "rest" : "ring",
+							press: {
+								label: (cue.state === "fill" ? phraseFillCue : phraseFeedCue)(id, cue.inBarn),
+								onPress: on.onFeed,
+							},
 						}
 					: {
 							isShort: true,
-							press: { label: phraseFeedCue(rule?.id ?? "", null), onPress: on.onOpen },
+							press: { label: phraseFeedCue(id, null), onPress: on.onOpen },
 						})}
 			/>
 		</div>

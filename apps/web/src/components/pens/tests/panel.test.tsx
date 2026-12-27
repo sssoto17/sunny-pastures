@@ -103,8 +103,28 @@ describe("the pen's panel (#1263)", () => {
 		expect(add.getAttribute("aria-disabled")).toBe("true");
 		await user.click(add);
 		expect((await screen.findByRole("tooltip", { hidden: true })).textContent).toBe(
-			"Needs 45 more coins.",
+			"4 chickens instead of 3, so the pen makes more eggs at once. Each chicken eats its own portion of feed. Needs 45 more coins.",
 		);
+	});
+
+	it.each([
+		[
+			1,
+			"Holds 2 portions of feed instead of 1. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
+		],
+		[
+			3,
+			"Holds 3 portions of feed, the most it can. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
+		],
+	])("a tap on the ⓘ explains a trough of %i and buys nothing (#1527)", async (size, words) => {
+		const user = userEvent.setup();
+		const pens = [{ ...pen, troughCapacity: size }, null];
+		const { dialog, store } = renderPanel({ coins: 500, pens });
+
+		await user.click(within(dialog).getByRole("button", { name: "About: Larger trough" }));
+
+		expect((await screen.findByRole("tooltip", { hidden: true })).textContent).toBe(words);
+		expect(store.getState().predicted?.coins).toBe(500);
 	});
 
 	it.each([
