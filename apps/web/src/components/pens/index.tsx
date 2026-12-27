@@ -10,7 +10,6 @@ import { useOpenState, type OpenState } from "@/components/ui";
 import { PenBadge, PenHover } from "./badge";
 import { Herd, type HerdStage } from "./herd";
 import { PenDialog } from "./panel";
-import { useUpgradeShow } from "./upgraded";
 import { findFeedMaker } from "./view";
 
 /**
@@ -47,7 +46,6 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 	const { isOpen, onOpenChange } = useOpenState(open);
 	const hover = useHoverCard();
 	const lot = useRef<HTMLSpanElement>(null);
-	const upgraded = useUpgradeShow(index, stage, lot);
 	if (pen === null) return trigger;
 
 	const handleOpen = () => {
@@ -104,9 +102,7 @@ export function PenPopover({ index, label, trigger, stage, onGoTo, open }: PenPo
 				isOpen={isOpen}
 				onOpenChange={onOpenChange}
 				onGoTo={handleGoTo}
-				onUpgrade={upgraded.show}
 			/>
-			{upgraded.overlay}
 		</div>
 	);
 }

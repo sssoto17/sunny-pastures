@@ -452,11 +452,6 @@ export function phrasePenUpgradeEffect(
 		: `${formatCount(after)} ${nameAnimal(pen, after)} instead of ${formatCount(now)}, so the pen makes more ${nameGood(findPenProduct(pen), 2)} at once. Each ${nameAnimal(pen, 1)} eats its own portion of feed.`;
 }
 
-/** What rises off the pen as an upgrade lands (#1527): "Holds 2 portions" or "+1 chicken". */
-export function phrasePenUpgraded(pen: string, upgrade: "trough" | "animals", now: number): string {
-	return upgrade === "trough" ? `Holds ${formatPortions(now)}` : `+1 ${nameAnimal(pen, 1)}`;
-}
-
 /** How many animals a pen has, read aloud in its panel (#1527): "The pen has 4 chickens." */
 export function phrasePenSize(pen: string, animals: number): string {
 	return `The pen has ${formatCount(animals)} ${nameAnimal(pen, animals)}.`;

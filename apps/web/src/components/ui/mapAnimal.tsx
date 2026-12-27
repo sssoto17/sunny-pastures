@@ -43,7 +43,7 @@ export function MapAnimal({
 			className={styles.root()}
 			{...(onPress === undefined ? {} : { onPress })}
 		>
-			<span key={motionKey} data-animal-picture="" className={styles.picture()}>
+			<span key={motionKey} className={styles.picture()}>
 				{picture}
 			</span>
 			{thought !== null && <span className={styles.thought()}>{thought}</span>}

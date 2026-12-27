@@ -41,25 +41,18 @@ const crate = tv({
 	},
 });
 
-interface LeavesProps {
-	readonly at: ScreenPoint;
-	/** @default "md" */
-	readonly size?: "sm" | "md";
-}
-
 /**
  * Leaves and petals thrown once from the open crate, arcing out and falling past it (#1293): 30, in
  * the scene colours, gone in about 2 s. It fills its parent and cuts them off at its edges.
  * Decoration only. Pattern: a fixed table and one keyframes rule fed by custom properties, as
- * `CoinFountain`; distances are in crate widths, so they keep their share of it. `sm` throws them
- * less far, for a piece on the map (#1527).
+ * `CoinFountain`; distances are in crate widths, so they keep their share of it.
  */
-export function Leaves({ at, size = "md" }: LeavesProps) {
+export function Leaves({ at }: { readonly at: ScreenPoint }) {
 	return (
 		<span
 			aria-hidden
 			data-leaves=""
-			className={`pointer-events-none absolute inset-0 overflow-hidden ${size === "sm" ? "[--crate:4rem]" : "[--crate:6.5rem]"}`}
+			className="pointer-events-none absolute inset-0 overflow-hidden [--crate:6.5rem]"
 		>
 			{leaves.map(({ x, y, turn, ms, colour }, index) => {
 				const style: CustomStyle = {
