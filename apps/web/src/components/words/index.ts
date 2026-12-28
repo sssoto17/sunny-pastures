@@ -304,17 +304,9 @@ export function phraseUpgrade(
 	return reason === null ? upgrade : `${upgrade}: ${reason}`;
 }
 
-/**
- * The upgrade's question asked in place (#1146), up to its price, which the caller shows with the
- * coin: "Upgrade the barn to hold 100 for"; `label` is the whole question for a screen reader.
- */
-export function phraseUpgradeQuestion(
-	store: StoreId,
-	capacity: number,
-	price: number,
-): { readonly lead: string; readonly label: string } {
-	const lead = `Upgrade the ${store} to hold ${formatCount(capacity)} for`;
-	return { lead, label: `${lead} ${formatCount(price)} coins?` };
+/** The upgrade's question asked in place (#1146): "Upgrade the barn?". */
+export function phraseUpgradeQuestion(store: StoreId): string {
+	return `Upgrade the ${store}?`;
 }
 
 /** Why a store's upgrade can't be bought, under its Upgrade: "Reach Level 4 to unlock" (#1146). */
@@ -327,11 +319,6 @@ export function phraseUpgradeRefusal(refusal: Refusal): string {
 /** The capacity line under Upgrade, read aloud (#1146): "Holds 75 now, 100 after". */
 export function phraseCapacityStep(now: number, after: number): string {
 	return `Holds ${formatCount(now)} now, ${formatCount(after)} after`;
-}
-
-/** The question's coin line, read aloud: "240 coins now, 90 after". */
-export function phraseCoinStep(now: number, after: number): string {
-	return `${formatCount(now)} ${now === 1 ? "coin" : "coins"} now, ${formatCount(after)} after`;
 }
 
 /**

@@ -698,10 +698,12 @@ describe("Storage (#1265, decided in #1146)", () => {
 		await user.click(readCard(dialog, "Barn"));
 
 		await user.click(within(dialog).getByRole("button", { name: offerBarn }));
-		const question = within(dialog).getByRole("group", { name: `${offerBarn}?` });
-		expect(question.textContent).toContain("Upgrade the barn to hold 75 for");
-		expect(within(question).getByText("Holds 50 now, 75 after")).toBeTruthy();
-		expect(within(question).getByText("240 coins now, 180 after")).toBeTruthy();
+		const question = within(dialog).getByRole("group", { name: "Upgrade the barn?" });
+		// The capacity stands once, and neither the price nor the coins left (admin, 28 Dec 2026).
+		const barn = within(dialog).getByRole("region", { name: "Barn" });
+		expect(within(barn).getAllByText("50 → 75")).toHaveLength(1);
+		expect(within(barn).getByText("Holds 50 now, 75 after")).toBeTruthy();
+		expect(barn.textContent).not.toMatch(/60|180|240/);
 		expect(document.activeElement?.textContent).toBe("Upgrade");
 
 		await user.click(within(question).getByRole("button", { name: "Cancel" }));

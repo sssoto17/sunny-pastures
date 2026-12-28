@@ -237,10 +237,11 @@ The map fills the viewport and the interface floats over it (#612):
   "Increase capacity" over "75 → 100". An upgrade that can't be bought has a quiet, faded Upgrade
   and its Reason under it ("Reach Level 4 to unlock", "Needs 112 more coins."); a full one says
   "Fully upgraded: it holds as much as it can." with no button. Upgrade asks in place: "Upgrade the
-  barn to hold 100 for 150?", Cancel and Upgrade, then the capacity and coin StepLines. Escape or
-  Cancel puts the button back; Escape again closes the sheet. Confirming sends the sim's
-  `upgradeStorage`, and the store's meter moves to its new share in 400 ms. The sheet opens on the
-  first good the farm holds, and a pick swaps at once.
+  barn?", centred over Cancel and Upgrade, above the same StepLine. It repeats neither the price,
+  which the button it replaces showed, nor the coins left (admin, 28 Dec 2026). Escape or Cancel
+  puts the button back; Escape again closes the sheet. Confirming sends the sim's `upgradeStorage`,
+  and the store's meter moves to its new share in 400 ms. The sheet opens on the first good the farm
+  holds, and a pick swaps at once.
 - **Order board (#1147):** the Orders tile shows the veggie crate, with a badge counting the orders
   ready to deliver, and opens a SheetDialog over the map, which never moves: "Orders" in its header
   with a summary ("2 ready to deliver", "None ready yet" or "Next order in 34 s"), and the crate
