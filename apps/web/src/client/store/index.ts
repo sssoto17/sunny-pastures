@@ -89,6 +89,11 @@ export interface FarmStore {
 	readonly retry: () => Promise<void>;
 	/** Stops the clock tick, when the game unmounts. */
 	readonly stop: () => void;
+	/**
+	 * Lets go of the farm, the name and the waiting actions, back to the store's first state, when
+	 * the player signs out (#1537). `retry` loads the next farm.
+	 */
+	readonly clear: () => void;
 	/** Drops the last refusal: the player has been shown it. */
 	readonly clearRefusal: () => void;
 	/**
@@ -109,6 +114,22 @@ const nameFailedMessage = "Your name could not be saved. Please try again.";
 const reconnectingMessage = "The game is reconnecting to the server. Please wait a moment.";
 const serverRefusedMessage = "The farm had changed, so that action was undone.";
 const tickMs = 1000;
+
+/** The state before a farm loads, and again once the player signs out. */
+const noFarm = {
+	confirmed: null,
+	pending: [],
+	predicted: null,
+	storage: null,
+	levelProgress: null,
+	deliveredLevel: null,
+	now: 0,
+	status: "loading",
+	error: null,
+	lastRefusal: null,
+	isReconnecting: false,
+	name: null,
+} as const satisfies Partial<FarmStore>;
 
 export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 	let tick: ReturnType<typeof setInterval> | null = null;
@@ -238,18 +259,7 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 		};
 
 		return {
-			confirmed: null,
-			pending: [],
-			predicted: null,
-			storage: null,
-			levelProgress: null,
-			deliveredLevel: null,
-			now: 0,
-			status: "loading",
-			error: null,
-			lastRefusal: null,
-			isReconnecting: false,
-			name: null,
+			...noFarm,
 			load,
 			retry: () => {
 				set({ status: "loading", error: null });
@@ -287,6 +297,10 @@ export function createFarmStore(deps: FarmStoreDeps): StoreApi<FarmStore> {
 				void drain();
 			},
 			stop,
+			clear: () => {
+				stop();
+				set(noFarm);
+			},
 			clearRefusal: () => {
 				set({ lastRefusal: null });
 			},
