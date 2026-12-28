@@ -271,11 +271,16 @@ describe("FarmMap lots for sale", () => {
 	});
 
 	it.each([
-		["Cow pen", "pen", 1],
-		["Dairy", "facility", 2],
-	] as const)("buys the %s at Level 4 (#859)", async (name, kind, index) => {
+		["Cow pen", "pen", 1, 7],
+		["Dairy", "facility", 2, 9],
+	] as const)("buys the %s once a Level unlocks it (#859)", async (name, kind, index, level) => {
 		const onOpen = vi.fn();
-		render(<SaleMap start={{ ...newFarm(500), xp: 60 }} onOpen={onOpen} />);
+		render(
+			<SaleMap
+				start={{ ...newFarm(500), xp: currentContent.levels[level - 1]?.xp ?? 0 }}
+				onOpen={onOpen}
+			/>,
+		);
 
 		await userEvent.click(getLotTile(new RegExp(`^Buy ${name}, `)));
 		expect(screen.getByRole("dialog", { name }).textContent).not.toContain("Level");

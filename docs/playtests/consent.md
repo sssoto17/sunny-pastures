@@ -1,42 +1,36 @@
-# Playtest consent (form 1)
+# Playtest consent (first page of form 1)
 
-The text of the online form each participant answers before they open the game
-([protocol](playtest.md)). It asks for no name, email address or signature.
+The text each participant reads and agrees to before they answer form 1, after their first visit
+([protocol](playtest.md)). It asks for no name, email address or signature. The game itself is open
+to anyone under its privacy policy; this consent covers using one farm's log and answers in the
+project.
 
-**What this is.** You'll test Sunny Pastures, a farm game built for a bachelor project at EK (PBA
-Webudvikling). You play twice in your own time: about 20–30 minutes, then about 20 minutes at least
-8 hours later, when you come back to your farm and answer a questionnaire. We are testing the game,
-not you.
+**What this is.** Sunny Pastures is a farm game built for a bachelor project at EK (PBA
+Webudvikling). We are testing the game, not you.
 
-**What is recorded.**
+**What is used, if you agree.**
 
-- Your answers in this form and the questionnaire, stored in Google Forms under your code.
-- What the game itself stores: the display name you type, which should be your code, every action
-  you take on your farm and when, how far you get, and timing measurements from the server. This
-  shows when you played and for how long.
-- Your IP address and browser type, which the services that run the game receive when you play.
-- Only if you choose to link a Google account: your email address, name, Google account id and the
-  address of your profile picture, which Google sends to the game. The link lets you open your farm
-  in another browser. It is optional, and you can skip it and still take part.
-- No video, audio or screen recording.
+- Your answers here and in the second form, stored in Google Forms with the farm name you give.
+- What the game stored for that farm: every action and when you took it, how far you got, whether
+  you linked a Google account, and in how many browsers you played.
 
-The game's privacy policy (<https://sunny-pastures.vercel.app/privacy>) says what is stored and
-where.
-
-**Your code.** You have a code, such as P2. Your answers and what you did in the game are stored and
-reported under that code only. Only the admin has the list that links codes to people, and it is
-deleted once the project is graded. The report may quote what you wrote, but never in a way that
-names or identifies you. Your email address and Google account never go into the notes or the
-report.
-
-**Taking part is voluntary.** You can stop at any time without giving a reason. You can also
-withdraw afterwards, until Monday 4 January 2027 at 18:00, before the report is handed in: tell the
-admin your code, and your answers and your farm, with any Google link, are deleted and left out of
+The forms don't ask for your name or email address. If you linked a Google account, the game stores
+the email address, name and profile picture address that Google sends, but they are never used in
 the results.
 
-**Contact:** the person who sent you the link.
+The report may quote what you write, but never in a way that identifies you, so please leave out
+names. The answers are deleted once the project is graded. The game's privacy policy
+(<https://sunny-pastures.vercel.app/privacy>) says what the game itself stores and where.
+
+**Taking part is voluntary.** You can stop at any time. To withdraw, write to the contact below with
+your farm name by Monday 4 January 2027 at 18:00. Your answers and your farm are then deleted.
+
+**Contact:** (filled in on the form, not here)
 
 ## Questions
 
-1. Your code (short answer, required)
-2. "I have read this and agree to take part." (one checkbox, required)
+1. Your farm name: the name you typed when the game started (short answer, required)
+2. "I am 15 or older, I have read this, and I agree to take part." (one checkbox, required)
+
+15 is Denmark's age for consenting to an online service (databeskyttelsesloven § 6). The game
+doesn't check a player's age; the forms only accept answers from those who say they are old enough.

@@ -1,12 +1,13 @@
-# Playtest notes: P\_
+# Playtest notes: (farm name)
 
-One copy per participant, filled in by the admin after the deadline from the exports and the forms
-([protocol](playtest.md)). Use the code only: no name, email, school class or anything else that
-identifies them.
+One copy per farm whose player agreed in form 1, filled in by the admin after the deadline from the
+exports and the forms ([protocol](playtest.md)). Use the farm name only, or a number if the name
+could identify them: no name, email, school class or anything else that does.
 
-- **Code:** P\_
+- **Farm name:**
+- **Knows the admin (V2) / played on (V1):**
 - **Consent given (form 1):** yes / no (without it, nothing of theirs is used)
-- **Farms under this code:** (more than one means they started over)
+- **Farms under this name:** (more than one: see "Matching" in the protocol)
 - **Production commit at the first / second visit:**
 
 ## Visits, from the log
@@ -28,7 +29,7 @@ For each goal: done / not done, the minutes from their first action, and any lon
 | 2 | Feed an animal, collect | | | |
 | 3 | Make something in a facility | | | |
 | 4 | Fill an order | | | |
-| 5 | Reach the next level | | | |
+| 5 | Level up twice | | | |
 | 6 | Start production for the time away | | | what they started: |
 
 ## The return

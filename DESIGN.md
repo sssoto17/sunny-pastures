@@ -678,11 +678,6 @@ settles in about 0.9 s) while the bubble stays still. Short of feed, the picture
 with nothing on its corner (#1371). Both loops run under reduced motion too: the bell is the one
 sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
 
-### FillCount
-
-How full a store on the map is (#1527): "2/3" in bold 12 px ink on a small, fully round linen pill,
-the same size on screen at every zoom. Its owner says the count to assistive tech.
-
 ### Chain
 
 Where a good comes from (#1263, decided in #1056): a row of stops on the oatmeal inset joined by
@@ -797,6 +792,14 @@ tumble, turning as they fly. Both sit in a portal over the HUD and are hidden fr
 The Storage tile (a TileButton's `bump`) bumps once to 110% and back in 240 ms, eased out, as the
 last piece lands (the prototype's bump, #1164); the coin meter (a Tally's `bumpKey`) bumps to 112%
 when a number passes.
+
+### LeafBurst
+
+What an upgrade adds, landing on the map (#1527). The new piece falls 96 map px, squashes and
+settles in 640 ms (`dropIn`); as it lands, half way through, the level-up's leaves burst out at a
+smaller size and what was gained rises in RisingWords ("Holds 2 portions", "+1 chicken"). It stands
+over the dialogs' scrim, so it shows above a phone's sheet. Motion always on (The Still Stall Rule).
+Decoration: the panel's live region says the same.
 
 ### Tray
 
@@ -946,10 +949,12 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   Tooltip, in content's numbers ("Holds 5 portions of feed instead of 1. …"), then the sim's reason
   while it is off. A finger's tap buys, so a small raised ⓘ on the button's lower right corner says
   the same on a tap and never buys. A larger trough stores feed, which the animals eat by
-  themselves: a FillCount on the trough says how much ("2/3"), and once every animal has eaten, the
-  feed bubble waits there at rest while the trough has room and the barn holds feed. A tap on it
-  fills the trough; a hold over the pen feeds the animals and then fills it. The first trough stores
-  nothing.
+  themselves: the pen's hover card and its panel say how much, the feed's picture and "Trough 2/5",
+  never the map (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest
+  while the trough has room and the barn holds feed. A tap on it fills the trough; a hold over the
+  pen feeds the animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst
+  in the pen: a larger trough drops in with its new sack or hay (it falls 96 map px, squashes and
+  settles in 640 ms, `dropIn`), and a new animal drops onto its spot.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
@@ -980,10 +985,10 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
 BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the map's glides
 (admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain, the
-count-up and the level-up's crate (#1486) play under `prefers-reduced-motion: reduce` too, with what
-they show also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the
-movement and scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in
-that primitive (#611), not by a global 0.01 ms rule.
+count-up, a pen upgrade's drop and leaves (#1527) and the level-up's crate (#1486) play under
+`prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
+(`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
+`reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 

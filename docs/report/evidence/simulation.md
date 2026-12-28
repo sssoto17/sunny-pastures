@@ -93,6 +93,7 @@ Dec 2026, refreshed 23 Dec 2026 from `main` at 16e0c39.
 | Level 1 wheat ripens together, a grow time after the last planting: `firstLevelRipensTogether`, from rules version 8 (26 Dec 2026, #1514) | the same switch | the new plot taking the first one's time; a time rounded to a clock mark; a client that hides ripe crops | ADR-0003, section 21 |
 | Level 2 at 8 XP in place of 10, so any first order reaches it, from rules version 9 (27 Dec 2026, #1526) | content as data, with a declared version upgrade that pays the Level's coins | larger wheat orders at Level 1; more XP for wheat | ADR-0003, section 22 |
 | Trough steps of 5 and 10 portions for chickens, 3 and 6 for cows, in place of 2 and 3, from rules version 10 (27 Dec 2026, #1527) | content as data, with a declared version upgrade that keeps the steps a farm bought | keeping 2 and 3; a capacity counted per animal | ADR-0003, section 23 |
+| 15 Levels in place of 5, each with one thing that stands for it, from rules version 11 (27 Dec 2026, #1533) | content as data, with a declared version upgrade that lifts a saved farm to the Level that keeps its unlocks | ten Levels; higher prices; leaving saved farms at their XP | ADR-0003, section 24 |
 | A refusal carries a `Refusal` (kind + numbers, no words) via `attempt`; client phrases it | Error codes as data, phrased at the edge | player names in sim content; `Refusal` on `apply`'s result; rewording the sim's sentence | ADR-0003, section 20 (#1052) |
 
 - Why integers: `Math.pow`/`exp`/`log` results "can differ between V8 and JavaScriptCore, which
@@ -230,30 +231,31 @@ Dec 2026, refreshed 23 Dec 2026 from `main` at 16e0c39.
 | One sim reproduces every kept version; behaviour changes are content switches; versions only go forward; rollback is a new version | Feature switch in content; monotonic version with fix-forward | old sim builds side by side; code changes altering old outcomes; DB row naming the live version | ADR-0006, section 8 |
 | Rules-version check: frozen content, old logs replay, upgrades total, boundary replay | Golden-file tests plus property-based tests | generated logs only; real logs only | ADR-0006, section 10 |
 
-- Registry (`packages/sim/src/versions/index.ts:142-203`): v1 `sliceContent`, contentHash
+- Registry (`packages/sim/src/versions/index.ts:145-212`): v1 `sliceContent`, contentHash
   `4977eba6…ffcaef`; v2 `v2Content`, contentHash `c65f0f3c…fcdf9e`; v3 `v3Content`, contentHash
   `2ce9520e…495a36`; v4 `v4Content`, contentHash `bc1856a6…2fd518`, `upgrade: switchAddOnsOn`,
   `changes: ["facilities"]`; v5 `v5Content`, contentHash `afc69a6a…fddfd1`; v6 `v6Content`,
   contentHash `9ebedea8…d449fe`; v7 `v7Content`, contentHash `7b4c42fd…59e50b`; v8 `v8Content`,
   contentHash `ebcc16a1…1d905d`; v9 `v9Content`, contentHash `690cceb5…bb1e7b`,
   `upgrade: payPassedLevels`, `changes: ["coins"]`; v10 `v10Content`, contentHash `bd6d6956…af75a6`,
-  `upgrade: enlargeTroughs`, `changes: ["pens"]`.
+  `upgrade: enlargeTroughs`, `changes: ["pens"]`; v11 `v11Content`, contentHash `7b7650fc…4d5568`,
+  `upgrade: spreadLevels`, `changes: ["xp", "coins", "plots"]`.
 - Comment: v1 released for playtest 1; v2 adds corn, cows, dairy, pen upgrades; v3 adds strawberries
   and strawberry cake (#861); v4 turns on the add-on switches (#1144); v3 and v4 released once
   staging farms had played them (#1191); v5 makes wheat quick at Level 1 and v6 the feed mill's
   first job (#1439), both released before the testers' farms play them; v7 gives the cow pen its
   upgrades (#1502), v8 lets the wheat of Level 1 ripen together (#1514), v9 puts Level 2 at 8 XP
-  (#1526) and v10 makes the trough steps larger (#1527), all released the same way
-  (`packages/sim/src/versions/index.ts:129-141`).
-- `currentRulesVersion = 10` (`packages/sim/src/content/index.ts:858`);
-  `currentContent = v10Content` (`packages/sim/src/content/index.ts:861`);
+  (#1526), v10 makes the trough steps larger (#1527) and v11 spreads the unlocks over 15 Levels
+  (#1533), all released the same way (`packages/sim/src/versions/index.ts:131-144`).
+- `currentRulesVersion = 11` (`packages/sim/src/content/index.ts:1029`);
+  `currentContent = v11Content` (`packages/sim/src/content/index.ts:1032`);
   `v4Content = { ...v3Content, addOnSwitches: true }` (`packages/sim/src/content/index.ts:709`).
-- Recorded logs: `rulesVersion1`, and a generated and a steered one each for versions 2 to 10
-  (`packages/sim/src/versions/tests/recordings.ts:26-46`).
+- Recorded logs: `rulesVersion1`, and a generated and a steered one each for versions 2 to 11
+  (`packages/sim/src/versions/tests/recordings.ts:28-50`).
 - "Released" amended 6 Dec 2026 (#926): when a farm first persists an action row or snapshot under
   it; v2 released 7 Dec 2026, v3 and v4 frozen 22 Dec 2026 (#1191), v5 and v6 frozen 23 Dec 2026
   (#1439), v7 frozen 24 Dec 2026 (#1502), v8 frozen 26 Dec 2026 (#1514), v9 frozen 27 Dec 2026
-  (#1526), v10 frozen 27 Dec 2026 (#1527) (ADR-0006, section 2).
+  (#1526), v10 frozen 27 Dec 2026 (#1527), v11 frozen 27 Dec 2026 (#1533) (ADR-0006, section 2).
 - Accepted trade-offs: rules code frozen only by sampled logs; versions and content switches
   accumulate; offline time across a release follows the new rules; nothing fails when `main` serves
   an open version (ADR-0006, Consequences). A CI check that freezes a version when it merges is

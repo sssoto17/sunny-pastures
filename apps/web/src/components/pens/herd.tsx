@@ -7,7 +7,6 @@ import { Sprite, type SpriteId } from "@/client/sprites";
 import { selectPen } from "@/client/store";
 import { useFarm, useProvidedFarm } from "@/client/store/context";
 import {
-	FillCount,
 	GoodPicture,
 	MapAnimal,
 	SheetSprite,
@@ -72,7 +71,7 @@ export interface HerdProps {
  * hungry animal thinks of its feed; a tap on it or on the bubble feeds one through
  * `useFeeding`, and the feed flies to the animal, which squashes as it lands. Short of
  * feed, their feed fades and a tap opens the pen's panel, which says where it comes from (#1371;
- * nothing on the map shows the feed mill). A larger trough shows what it stores, and its bubble,
+ * nothing on the map shows the feed mill). A larger trough's bubble,
  * at rest, fills it once every animal has eaten (#1527). Pattern: a container over the store; the
  * looks are the `MapAnimal` and `ThoughtBubble` atoms, placed by the map's stage. Each animal plays
  * its sheets from the art (`SheetSprite`, #1320), and the herd stacks them by their feet.
@@ -148,13 +147,12 @@ export function Herd({ index, stage, onOpen, onDragChange }: HerdProps) {
 				))}
 			</div>
 			{stored !== null && (
+				// Where the feed that fills it lands; how much it holds is in the hover and the panel.
 				<span
 					data-stored-feed
-					className="absolute -translate-x-1/2"
+					className="absolute"
 					style={{ left: stage.trough.x, top: stage.trough.y }}
-				>
-					<FillCount value={stored.portions} max={stored.capacity} />
-				</span>
+				/>
 			)}
 			<FeedBubble
 				index={index}

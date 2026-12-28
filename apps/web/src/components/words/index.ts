@@ -194,8 +194,7 @@ export interface MoreUnlocks {
 	readonly plots: number;
 	readonly orderSlots: number;
 	readonly hasOrderGoods: boolean; // orders may ask for a new good (#1425)
-	readonly hasTiers: boolean; // named apart when the card's pictures are add-ons
-	readonly hasUpgrades: boolean; // tiers, add-ons, pen and storage steps, when not named apart
+	readonly upgrades: number; // tiers, add-ons, pen and storage steps
 }
 
 /**
@@ -209,8 +208,8 @@ export function phraseMoreUnlocks(more: MoreUnlocks): string | null {
 		...(more.orderSlots === 1 ? ["an order slot"] : []),
 		...(more.orderSlots > 1 ? ["order slots"] : []),
 		...(more.hasOrderGoods ? ["new orders"] : []),
-		...(more.hasTiers ? ["new tiers"] : []),
-		...(more.hasUpgrades ? ["upgrades"] : []),
+		...(more.upgrades === 1 ? ["an upgrade"] : []),
+		...(more.upgrades > 1 ? ["upgrades"] : []),
 	];
 	return parts.length === 0 ? null : `Plus ${joinWords(parts)}.`;
 }
@@ -400,6 +399,14 @@ export function phraseStoredFeed(
 	return `The trough holds ${formatCount(portions)} of ${formatPortions(capacity)} for the ${nameAnimal(pen, 2)}.`;
 }
 
+/** The same in short, beside the feed's picture: "Trough 2/3". */
+export function phraseStoredShort(stored: {
+	readonly portions: number;
+	readonly capacity: number;
+}): string {
+	return `Trough ${formatCount(stored.portions)}/${formatCount(stored.capacity)}`;
+}
+
 /** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
 export function phraseFeedHint(pen: string, hungry: number): string {
 	const verb = hungry === 1 ? "is" : "are";
@@ -468,6 +475,16 @@ export function phrasePenUpgradeEffect(
 	return after === null
 		? `${formatCount(now)} ${nameAnimal(pen, now)}, the most the pen can hold.`
 		: `${formatCount(after)} ${nameAnimal(pen, after)} instead of ${formatCount(now)}, so the pen makes more ${nameGood(findPenProduct(pen), 2)} at once. Each ${nameAnimal(pen, 1)} eats its own portion of feed.`;
+}
+
+/** What rises off the pen as an upgrade lands (#1527): "Holds 5 portions" or "+1 chicken". */
+export function phrasePenUpgraded(pen: string, upgrade: "trough" | "animals", now: number): string {
+	return upgrade === "trough" ? `Holds ${formatPortions(now)}` : `+1 ${nameAnimal(pen, 1)}`;
+}
+
+/** How many animals a pen has, read aloud in its panel (#1527): "The pen has 4 chickens." */
+export function phrasePenSize(pen: string, animals: number): string {
+	return `The pen has ${formatCount(animals)} ${nameAnimal(pen, animals)}.`;
 }
 
 /** A trough's size, read aloud in the pen's panel (#1241): "The trough holds 2 portions of feed." */

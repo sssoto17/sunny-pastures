@@ -325,19 +325,18 @@ describe("filling a larger trough while the animals eat (#1527)", () => {
 		animals: [laying, laying, laying],
 		products: 0,
 	};
-	const readStored = () => document.querySelector("[data-stored-feed]")?.textContent;
 	const readTrough = () => harness.store.getState().predicted?.pens[0]?.trough;
 
 	it("fills it with a tap on the bubble, which goes once it is full", async () => {
 		const user = await renderFarm({ pens: [fedPen], barn: { chickenFeed: 4 } });
 
-		expect(readStored()).toBe("0/3");
+		expect(document.querySelector("[data-stored-feed]")?.textContent).toBe("");
 		const bubble = screen.getByRole("button", { name: /^Fill the trough: 4 chicken feed/ });
 		expect(bubble.querySelector("[class*=feed-ring]")).toBeNull();
 		await user.click(bubble);
 		land();
 
-		expect(readStored()).toBe("3/3");
+		expect(readTrough()).toBe(3);
 		expect(readFeedLeft().inBarn).toBe(1);
 		expect(screen.getByText("The trough holds 3 of 3 portions for the chickens.")).toBeTruthy();
 		expect(document.querySelector("[data-feed-bubble]")).toBeNull();

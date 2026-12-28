@@ -79,6 +79,48 @@ export function findCropUse(
 	return null;
 }
 
+/** An unlock that stands for its Level, with the recipe a tier brings, whose good is its picture. */
+export interface Highlight {
+	readonly unlock: Unlock;
+	readonly recipe: Recipe | null;
+}
+
+/**
+ * The unlocks that stand for a Level, best first, on the level-up and the XP card: its buildings,
+ * animals and crops; without any, its add-ons and what its new tiers make; without those, the
+ * animals it adds to a pen, as Level 14's third cow (#1533).
+ */
+export function listHighlights(unlocks: readonly Unlock[]): readonly Highlight[] {
+	const of = (...kinds: readonly Unlock["kind"][]): readonly Highlight[] =>
+		kinds.flatMap((kind) =>
+			unlocks.filter((unlock) => unlock.kind === kind).map((unlock) => ({ unlock, recipe: null })),
+		);
+	const tiers = [...of("addOn"), ...listTierRecipes(unlocks)];
+	const animals = of("penUpgrade").filter(
+		({ unlock }) => unlock.kind === "penUpgrade" && unlock.upgrade === "animals",
+	);
+	return [of("facility", "pen", "crop"), tiers, animals].find((list) => list.length > 0) ?? [];
+}
+
+/** Each facility's highest new tier, when that tier brings a recipe. */
+function listTierRecipes(unlocks: readonly Unlock[]): readonly Highlight[] {
+	const tiers = unlocks.filter((unlock) => unlock.kind === "tier");
+	return tiers.flatMap((unlock) => {
+		const isHighest = tiers.every(
+			({ facility, tier }) => facility !== unlock.facility || tier <= unlock.tier,
+		);
+		const recipe = findRecipe(unlock.facility, unlock.tier);
+		return isHighest && recipe !== null ? [{ unlock, recipe }] : [];
+	});
+}
+
+/** The recipe `facility` makes from `tier` on; null for a tier that only works faster. */
+export function findRecipe(facility: string, tier: number): Recipe | null {
+	const { facilities }: { facilities: readonly Facility[] } = currentContent;
+	const recipes = facilities.find(({ id }) => id === facility)?.recipes ?? {};
+	return Object.values(recipes).find((recipe) => recipe.tier === tier) ?? null;
+}
+
 /** The fields of a row that unlock something: all but its threshold, coins and refill delays. */
 type UnlockField = Exclude<keyof LevelRow, "xp" | "coins" | "refillSeconds">;
 

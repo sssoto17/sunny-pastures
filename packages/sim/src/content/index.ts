@@ -850,12 +850,183 @@ export const v10Content = {
 	],
 } as const satisfies Content;
 
+/** A Level that unlocks nothing: each row of version 11's table names only what it adds. */
+const noUnlocks = {
+	crops: [],
+	plots: 0,
+	facilities: [],
+	pens: [],
+	addOns: [],
+	tiers: [],
+	orderSlots: 0,
+	orderGoods: [],
+	penUpgrades: [],
+	storageUpgrades: [],
+} as const;
+const [v10Level1, , v10Level3, , v10Level5] = v10Content.levels;
+const { refillSeconds: firstRefills } = v10Level1;
+const { refillSeconds: middleRefills } = v10Level3;
+const { refillSeconds: lastRefills } = v10Level5;
+
+/**
+ * Rules version 11's content (#1533): version 10's, with 15 Levels in place of 5 (admin, 27 Dec
+ * 2026), so each brings one or two things and a player has something to build towards for about two
+ * hours in place of one. Every unlock of version 10 keeps its price and moves to a Level of its own,
+ * and orders ask for cookies and strawberry cake too. No Level unlocks a plot, since the game has no
+ * way to buy one yet. Frozen before a farm plays it: the next tuning adds version 12.
+ */
+export const v11Content = {
+	...v10Content,
+	levels: [
+		{
+			...noUnlocks,
+			xp: 0,
+			coins: 0,
+			crops: ["wheat"],
+			orderSlots: 3,
+			orderGoods: ["wheat"],
+			refillSeconds: firstRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 8,
+			coins: 20,
+			facilities: ["feedMill"],
+			pens: ["chickenPen"],
+			orderSlots: 1,
+			orderGoods: ["chickenFeed", "egg"],
+			refillSeconds: firstRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 30,
+			coins: 30,
+			facilities: ["bakery"],
+			orderSlots: 1,
+			orderGoods: ["bread"],
+			refillSeconds: middleRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 50,
+			coins: 30,
+			crops: ["corn"],
+			penUpgrades: [{ pen: "chickenPen", upgrade: "trough", step: 1 }],
+			orderGoods: ["corn"],
+			refillSeconds: middleRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 75,
+			coins: 40,
+			tiers: [{ facility: "feedMill", tier: 2 }],
+			storageUpgrades: [{ store: "barn", step: 1 }],
+			orderSlots: 1,
+			orderGoods: ["cowFeed"],
+			refillSeconds: middleRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 105,
+			coins: 40,
+			addOns: ["collector"],
+			penUpgrades: [{ pen: "chickenPen", upgrade: "animals", step: 1 }],
+			refillSeconds: middleRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 145,
+			coins: 50,
+			pens: ["cowPen"],
+			orderGoods: ["milk"],
+			refillSeconds: middleRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 200,
+			coins: 50,
+			tiers: [{ facility: "bakery", tier: 2 }],
+			storageUpgrades: [{ store: "silo", step: 1 }],
+			orderGoods: ["cookies"],
+			refillSeconds: middleRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 270,
+			coins: 60,
+			facilities: ["dairy"],
+			penUpgrades: [{ pen: "cowPen", upgrade: "trough", step: 1 }],
+			orderSlots: 1,
+			orderGoods: ["cream"],
+			refillSeconds: lastRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 380,
+			coins: 70,
+			addOns: ["loop"],
+			penUpgrades: [{ pen: "chickenPen", upgrade: "trough", step: 2 }],
+			refillSeconds: lastRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 520,
+			coins: 80,
+			crops: ["strawberries"],
+			storageUpgrades: [{ store: "barn", step: 2 }],
+			orderSlots: 1,
+			refillSeconds: lastRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 700,
+			coins: 90,
+			tiers: [{ facility: "bakery", tier: 3 }],
+			penUpgrades: [{ pen: "chickenPen", upgrade: "animals", step: 2 }],
+			orderGoods: ["strawberryCake"],
+			refillSeconds: lastRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 950,
+			coins: 100,
+			tiers: [{ facility: "dairy", tier: 2 }],
+			storageUpgrades: [{ store: "silo", step: 2 }],
+			orderGoods: ["butter"],
+			refillSeconds: lastRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 1300,
+			coins: 120,
+			tiers: [{ facility: "feedMill", tier: 3 }],
+			penUpgrades: [{ pen: "cowPen", upgrade: "animals", step: 1 }],
+			orderSlots: 1,
+			refillSeconds: lastRefills,
+		},
+		{
+			...noUnlocks,
+			xp: 1700,
+			coins: 150,
+			tiers: [{ facility: "dairy", tier: 3 }],
+			penUpgrades: [{ pen: "cowPen", upgrade: "trough", step: 2 }],
+			orderGoods: ["cheese"],
+			refillSeconds: lastRefills,
+		},
+	],
+	orderGoods: [
+		...v10Content.orderGoods,
+		{ good: "cookies", min: 1, max: 2, coins: 32, xp: 7 },
+		{ good: "strawberryCake", min: 1, max: 1, coins: 90, xp: 14 },
+	],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 10;
+export const currentRulesVersion = 11;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v10Content;
+export const currentContent = v11Content;

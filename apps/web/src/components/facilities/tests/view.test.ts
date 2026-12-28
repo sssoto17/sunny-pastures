@@ -133,15 +133,15 @@ describe("findLoopCard", () => {
 describe("listRecipeCards", () => {
 	it("shows the tier's recipes, and a higher tier's within 3 Levels with the Level to reach (#1055)", () => {
 		const farm = farmWith(owned([]), { silo: { wheat: 9 } });
-		const cards = listRecipeCards(farm, storageOf(farm), bakery, 1);
+		const cards = listRecipeCards(farm, storageOf(farm), bakery, 5);
 
 		expect(cards.map(({ recipe, state, reason, time }) => [recipe, state, reason, time])).toEqual([
 			["bread", "open", null, "5 min"],
-			["cookies", "locked", "Reach Level 4 to unlock", "8 min 20 s"],
+			["cookies", "locked", "Reach Level 8 to unlock", "8 min 20 s"],
 		]);
-		expect(cards.map(({ lock }) => lock)).toEqual([null, "Level 4"]);
-		expect(listRecipeCards(farm, storageOf(farm), bakery, 4)[1]?.lock).toBe("Tier 2");
-		expect(listRecipeCards(farm, storageOf(farm), bakery, 2).map(({ recipe }) => recipe)).toEqual([
+		expect(cards.map(({ lock }) => lock)).toEqual([null, "Level 8"]);
+		expect(listRecipeCards(farm, storageOf(farm), bakery, 8)[1]?.lock).toBe("Tier 2");
+		expect(listRecipeCards(farm, storageOf(farm), bakery, 9).map(({ recipe }) => recipe)).toEqual([
 			"bread",
 			"cookies",
 			"strawberryCake",
@@ -171,13 +171,13 @@ describe("listAddOns", () => {
 		const farm = farmWith(owned([]), { coins: 500 });
 
 		expect(
-			listAddOns(farm, bakery, 1).map(({ addOn, state, reason }) => [addOn, state, reason]),
-		).toEqual([["collector", "locked", "Reach Level 4 to unlock"]]);
+			listAddOns(farm, bakery, 3).map(({ addOn, state, reason }) => [addOn, state, reason]),
+		).toEqual([["collector", "locked", "Reach Level 6 to unlock"]]);
 		const bought = farmWith(
 			owned([], { addOns: { loop: false, collector: true }, enabled: noAddOns }),
-			{ coins: 0, xp: 60 },
+			{ coins: 0, xp: 145 },
 		);
-		expect(listAddOns(bought, bakery, 4).map(({ addOn, state }) => [addOn, state])).toEqual([
+		expect(listAddOns(bought, bakery, 7).map(({ addOn, state }) => [addOn, state])).toEqual([
 			["collector", "off"],
 			["loop", "locked"],
 		]);
@@ -185,11 +185,11 @@ describe("listAddOns", () => {
 
 	it("stands the add-ons in the order they unlock, not content's, Auto Collect first (#1173)", () => {
 		const farm = farmWith(owned([]), { coins: 500 });
-		const order = listAddOns(farm, bakery, 5).map(({ addOn }) => addOn);
+		const order = listAddOns(farm, bakery, 10).map(({ addOn }) => addOn);
 		const unlocks = order.map((addOn) => findUnlockLevel((row) => row.addOns.includes(addOn)));
 
 		expect(order).toEqual(["collector", "loop"]);
 		expect(Object.keys(currentContent.addOns)).toEqual(["loop", "collector"]);
-		expect(unlocks).toEqual([4, 5]);
+		expect(unlocks).toEqual([6, 10]);
 	});
 });

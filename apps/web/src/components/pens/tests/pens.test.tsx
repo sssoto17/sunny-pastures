@@ -434,12 +434,12 @@ describe("PenPopover, the cow pen (#859)", () => {
 	const cows: OwnedPen = { trough: 0, animals: [idle, idle], products: 0 };
 
 	it("offers a larger trough and a third cow, each with its price or Level (#1502)", async () => {
-		const user = await renderFarm({ pens: [null, cows], xp: 60, coins: 500 });
+		const user = await renderFarm({ pens: [null, cows], xp: 270, coins: 500 });
 		await user.click(getLotTile(/^Cow pen/));
 		const popover = screen.getByRole("dialog", { name: "Cow pen" });
 		expect(isOff(popover, "Larger trough, 100 coins")).toBe(false);
 		expect(isOff(popover, /^Add a cow\. /)).toBe(true);
-		expect(within(popover).getByText("Level 5")).toBeTruthy();
+		expect(within(popover).getByText("Level 14")).toBeTruthy();
 		expect(within(popover).queryByText("Maxed")).toBeNull();
 
 		await user.click(within(popover).getByRole("button", { name: "Larger trough, 100 coins" }));
@@ -448,8 +448,8 @@ describe("PenPopover, the cow pen (#859)", () => {
 		expect(harness.store.getState().predicted?.pens[1]?.troughCapacity).toBe(3);
 	});
 
-	it("adds a third cow at Level 5, the pen's last (#1502)", async () => {
-		const user = await renderFarm({ pens: [null, cows], xp: 100, coins: 200 });
+	it("adds a third cow at Level 14, the pen's last (#1502)", async () => {
+		const user = await renderFarm({ pens: [null, cows], xp: 1300, coins: 200 });
 		await user.click(getLotTile(/^Cow pen/));
 		const popover = screen.getByRole("dialog", { name: "Cow pen" });
 
@@ -473,16 +473,16 @@ function readPictures(element: Element | null): readonly string[] {
 	return pictures.map((picture) => /([\w-]+)\.svg$/.exec(picture.src)?.[1] ?? "");
 }
 
-// Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
+// Last in the file: a farm below the others' top Level would show them the level-up dialog, since the
 // Level last shown is kept in localStorage (#607).
 describe("PenPopover, below the upgrades' Levels (#862)", () => {
 	it("shows both upgrades off while locked, with the Level that unlocks each and the sim's reason (#862)", async () => {
-		const user = await renderFarm({ xp: 10 });
+		const user = await renderFarm({ xp: 30 });
 		const popover = await openPopover(user);
 
-		expect(isOff(popover, "Larger trough. Unlocks at Level 3.")).toBe(true);
-		expect(isOff(popover, "Add a chicken. Unlocks at Level 4.")).toBe(true);
-		expect(within(popover).getByText("Level 3")).toBeTruthy();
+		expect(isOff(popover, "Larger trough. Unlocks at Level 4.")).toBe(true);
+		expect(isOff(popover, "Add a chicken. Unlocks at Level 6.")).toBe(true);
 		expect(within(popover).getByText("Level 4")).toBeTruthy();
+		expect(within(popover).getByText("Level 6")).toBeTruthy();
 	});
 });

@@ -1184,7 +1184,9 @@ describe.each([
 	const levelSim = createSim(content);
 	const terms = readTerms(content);
 
-	it("MUST-05.1, 14.4: coins, goods, plots, queues and pens stay within their bounds, as safe integers", () => {
+	// The bounds are three properties, each with its own time limit: about 50 expect calls a farm took
+	// one property over 15 s on slow CI runners (#1533).
+	it("MUST-05.1, 14.4: coins, goods and plots stay within their bounds, as safe integers", () => {
 		fc.assert(
 			fc.property(farmId, timedActions, (id, played) => {
 				for (const farm of play(levelSim, id, played).farms) {
@@ -1202,6 +1204,16 @@ describe.each([
 						expect(counts.every((count) => count > 0)).toBe(true);
 						expect(sumCounts(goods)).toBeLessThanOrEqual(capacity);
 					}
+				}
+			}),
+			params,
+		);
+	});
+
+	it("MUST-05.1, 14.4: queues stay within their tier's slots, their jobs in order", () => {
+		fc.assert(
+			fc.property(farmId, timedActions, (id, played) => {
+				for (const farm of play(levelSim, id, played).farms) {
 					for (const [i, owned] of farm.facilities.entries()) {
 						const tiers = terms.tiers[i] ?? [];
 						const jobs = owned?.jobs ?? [];
@@ -1220,6 +1232,16 @@ describe.each([
 							true,
 						);
 					}
+				}
+			}),
+			params,
+		);
+	});
+
+	it("MUST-05.1, 14.4: the pens' troughs, animals and products stay within their bounds", () => {
+		fc.assert(
+			fc.property(farmId, timedActions, (id, played) => {
+				for (const farm of play(levelSim, id, played).farms) {
 					expect(farm.pens).toHaveLength(terms.pens.length);
 					for (const [i, rule] of terms.pens.entries()) {
 						const pen = farm.pens[i];

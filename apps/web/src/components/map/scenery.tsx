@@ -1,16 +1,19 @@
-import { useState, type ComponentProps, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 
 import { findArtUrl } from "@/client/art";
 import { defaultArtScale } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
-import { spriteBreatheClass, spritePartClass } from "@/components/ui";
+import { dropIn, spriteBreatheClass, spritePartClass } from "@/components/ui";
 
+import { findDrawnPart } from "./art";
 import {
+	listGrownDecorations,
 	listShownDecorations,
 	selectOwnerSizes,
 	selectWorkingPictures,
 	type Decoration,
 	type DecorationLayer,
+	type OwnerSizes,
 } from "./decorations";
 import { isLit, unlit, type Light } from "./light";
 import { tileSize } from "./lots";
@@ -30,6 +33,7 @@ export interface SceneryProps {
 export function Scenery({ layer, light = unlit }: SceneryProps) {
 	const sizes = useFarmShallow(selectOwnerSizes);
 	const working = useFarmShallow(selectWorkingPictures);
+	useGrown(layer, sizes);
 	return listShownDecorations(layer, sizes).map((each) => (
 		<DecorationArt
 			key={each.key}
@@ -38,6 +42,23 @@ export function Scenery({ layer, light = unlit }: SceneryProps) {
 			isWorking={working.includes(each.key)}
 		/>
 	));
+}
+
+/**
+ * Drops in what an owner's upgrade adds, a pen's sack, haystack or cart, as the map shows it
+ * (#1527), and never as the farm loads. Pattern: `useBought`'s, a hook syncing the DOM with the
+ * sizes in an effect.
+ */
+function useGrown(layer: DecorationLayer, sizes: OwnerSizes) {
+	const before = useRef(sizes);
+	useEffect(() => {
+		const grown = listGrownDecorations(layer, before.current, sizes);
+		before.current = sizes;
+		for (const { key } of grown) {
+			const drawn = findDrawnPart(key);
+			if (drawn !== null) dropIn(drawn);
+		}
+	}, [layer, sizes]);
 }
 
 interface DecorationArtProps {
