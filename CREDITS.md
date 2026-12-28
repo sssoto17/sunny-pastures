@@ -43,8 +43,8 @@ names it, with its source and why.
 - **[Clovercart](https://copperacornaudio.itch.io/clovercart-576-cozy-farming-food-fishing-icons)**
   and
   **[Clovergate Farm](https://copperacornaudio.itch.io/clovergate-farm-60-farm-sim-icons-animal-portraits)**
-  by Copper Acorn Studio, from itch.io ($3.34 each, on sale). Used for the cookies, cream, strawberry
-  cake and butter pictures (#1037).
+  by Copper Acorn Studio, from itch.io ($3.34 each, on sale). Used for the cookies, cream,
+  strawberry cake and butter pictures (#1037).
   - **Licence**, as both itch.io pages state it: use in personal and commercial projects, change the
     files freely, no credit needed; the files may not be redistributed or resold on their own. Like
     the other packs, their files stay out of this repository: only the exported sprites are served
