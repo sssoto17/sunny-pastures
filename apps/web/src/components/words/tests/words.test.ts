@@ -248,7 +248,7 @@ describe("the pen's words (#1056)", () => {
 
 	it("phraseFeedHint counts the hungry animals, one and many", () => {
 		expect(phraseFeedHint("chickenPen", 1)).toBe(
-			"1 chicken is hungry: drag the feed across them on the map.",
+			"1 chicken is hungry: drag the feed across it on the map.",
 		);
 		expect(phraseFeedHint("cowPen", 2)).toBe(
 			"2 cows are hungry: drag the feed across them on the map.",

@@ -30,7 +30,7 @@ export interface LotFloatProps {
 	readonly anchor: RefObject<HTMLElement | null>;
 	/**
 	 * `badge`: the card's disc (9 px in from its corner, its border and padding) on the lot's `LotBadge`,
-	 * as large as the map's zoom draws it (#1369); `below`: centred 8 px under the building (the
+	 * as large as the badge (#1369); `below`: centred 8 px under the building (the
 	 * phone's head); `cue`: words rising a quarter down the building, over an open panel: off its
 	 * right on a phone, and over its middle on a desktop, where the panel stands beside it (#1359).
 	 */
@@ -92,14 +92,16 @@ function placeFloat(
 	at: LotFloatProps["at"],
 	zoom: number,
 ): CSSProperties & Partial<Record<"--cue-right" | "--cue-middle" | "--map-zoom", string>> {
+	// As the badge's own `scale`: it shrinks with the map, and grows no further than 48 px (#1558).
+	const badgeZoom = Math.min(1, zoom);
 	switch (at) {
 		case "badge":
-			// The badge's left edge is 36 map px in from the lot's right, its top 48 over the lot; the
-			// card, off the map, draws its disc at the same zoom, so the picture never jumps (#1369).
+			// The badge's middle is 12 map px in from the lot's right and 24 over the lot; the card, off
+			// the map, draws its disc at the badge's zoom, so the picture never jumps (#1369).
 			return {
-				left: box.right - 36 * zoom - 9,
-				top: box.top - 48 * zoom - 9,
-				"--map-zoom": String(zoom),
+				left: box.right - 12 * zoom - 24 * badgeZoom - 9,
+				top: box.top - 24 * zoom - 24 * badgeZoom - 9,
+				"--map-zoom": String(badgeZoom),
 			};
 		case "below":
 			return { left: box.left + box.width / 2, top: box.bottom + 8, translate: "-50% 0" };
@@ -113,28 +115,51 @@ function placeFloat(
 	}
 }
 
-export interface LotBadgePlaceProps {
+export interface LotOverlayPlaceProps {
 	/** The map's layer over every lot and prop; null until it mounts. */
 	readonly layer: HTMLElement | null;
-	/** The top edge of the lot's box, in the map's px, which the badge stands on. */
+	/** The top edge of the lot's box, in the map's px, which the badge or time pill stands on. */
 	readonly x: number;
 	readonly y: number;
 	readonly width: number;
 	readonly children: ReactNode;
 }
 
-const badgePlaceContext = createContext<Omit<LotBadgePlaceProps, "children"> | null>(null);
+const overlayPlaceContext = createContext<Omit<LotOverlayPlaceProps, "children"> | null>(null);
 
 /**
- * Where the badge of the lot inside it draws: in the map's layer over every lot and prop, on the
- * lot's top edge. In the lot's own box a prop at the lot's depth, or a nearer lot, painted over it
- * (the dairy's milk cans, #1508). Pattern: a provider the map sets round each lot, so the
- * facilities and pens pass nothing on. Rejected: the badge on the page's body, as `LotFloat` is,
- * which would have to follow every move of the camera.
+ * Where the `LotOverlay` of the lot inside it draws: in the map's layer over every lot and prop, on
+ * the lot's top edge. In the lot's own box a prop at the lot's depth, or a nearer lot, painted over
+ * it (the dairy's milk cans, #1508; the crops sign, #1555). Pattern: a provider the map sets round
+ * each lot, so the facilities, pens and plots pass nothing on. Rejected: the badge on the page's
+ * body, as `LotFloat` is, which would have to follow every move of the camera.
  */
-export function LotBadgePlace({ layer, x, y, width, children }: LotBadgePlaceProps) {
+export function LotOverlayPlace({ layer, x, y, width, children }: LotOverlayPlaceProps) {
 	const place = useMemo(() => ({ layer, x, y, width }), [layer, x, y, width]);
-	return <badgePlaceContext.Provider value={place}>{children}</badgePlaceContext.Provider>;
+	return <overlayPlaceContext.Provider value={place}>{children}</overlayPlaceContext.Provider>;
+}
+
+interface LotOverlayProps {
+	/** Names the lot to a hit test, as its own box would. */
+	readonly names?: Readonly<Record<`data-${string}`, number>>;
+	readonly children: ReactNode;
+}
+
+/** A box as wide as the lot, on its top edge, over every lot and prop; it takes no presses. */
+export function LotOverlay({ names, children }: LotOverlayProps) {
+	const place = useContext(overlayPlaceContext);
+	if (!place?.layer) return null;
+
+	return createPortal(
+		<span
+			{...names}
+			className="absolute"
+			style={{ left: place.x, top: place.y, width: place.width }}
+		>
+			{children}
+		</span>,
+		place.layer,
+	);
 }
 
 export interface LotBadgeProps {
@@ -157,26 +182,19 @@ export interface LotBadgeProps {
  * the pointer's leave always closes it. A press opens the panel; it is no button of its own, since
  * the lot's button already opens it by keyboard. Pattern: a presentational component over
  * `useHoverCard`'s state. Rejected: the card opening from the whole lot, which opened and closed it
- * as the pointer crossed a pen. It draws where `LotBadgePlace` says, outside the lot's box, so
+ * as the pointer crossed a pen. It draws in a `LotOverlay`, outside the lot's box, so
  * `data-facility` and `data-pen` name its lot to a hit test (a feed held over it feeds the pen).
  */
 export function LotBadge({ kind, index, good, progress, hover, onPress }: LotBadgeProps) {
-	const place = useContext(badgePlaceContext);
-	if (!place?.layer) return null;
-
 	const handleEnter = (event: PointerEvent) => {
 		if (event.pointerType !== "touch" && event.buttons === 0) hover.keep();
 	};
-	return createPortal(
-		<span
-			{...{ [`data-${kind}`]: index }}
-			className="absolute"
-			style={{ left: place.x, top: place.y, width: place.width }}
-		>
+	return (
+		<LotOverlay names={{ [`data-${kind}`]: index }}>
 			<span
 				{...{ [`data-${kind}-badge`]: "" }}
 				data-takes-press=""
-				className="absolute right-0 bottom-full size-12 translate-x-1/4 cursor-pointer rounded-full"
+				className="absolute right-0 bottom-full size-12 translate-x-1/4 cursor-pointer rounded-full [scale:min(1,calc(1/var(--map-zoom,1)))]"
 				// The map's layer takes no presses; the badge does.
 				style={{ pointerEvents: "auto" }}
 				onClick={onPress}
@@ -187,8 +205,7 @@ export function LotBadge({ kind, index, good, progress, hover, onPress }: LotBad
 					<RingBadge picture={<GoodPicture id={good} size="xs" />} progress={progress} />
 				)}
 			</span>
-		</span>,
-		place.layer,
+		</LotOverlay>
 	);
 }
 

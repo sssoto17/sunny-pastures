@@ -1,8 +1,11 @@
+import { currentContent } from "@sunny-pastures/sim";
+
+import { findTroughArt } from "@/client/sprites";
 import { selectPen } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { LotBadge, type LotBadgeProps } from "@/components/lotFloat";
-import { GoodPicture, HoverCard, Meter, RingBadge } from "@/components/ui";
-import { phraseStoredCount } from "@/components/words";
+import { GoodPicture, HoverCard, RingBadge, SupplyPill } from "@/components/ui";
+import { phraseStoredFeed } from "@/components/words";
 
 import { findAnimalSprite, findPenHead, findStoredFeed } from "./view";
 
@@ -41,10 +44,9 @@ interface PenHoverProps extends PenBadgeProps {
 /**
  * What the pen is doing, grown out of its badge on a desktop hover of it (#1263, #1369; #1056): the
  * egg in its ring, the name and "Laying · next in 1 min 20 s"; with none on its way, its animal
- * and "No eggs on the way". Under that, the meter of what a larger trough stores, as
- * in the pen's panel (#1527). No queue: the animals on
- * the map are the pen's queue. Pattern: a
- * clock leaf over the pen's `view.ts`; the look is the `HoverCard` atom.
+ * and "No eggs on the way". Under it, what a larger trough stores, in the pill a facility's Loop
+ * uses (#1558). No queue: the animals on the map are the pen's queue. Pattern: a clock leaf over the
+ * pen's `view.ts`; the looks are the `HoverCard` and `SupplyPill` atoms.
  */
 export function PenHover({ index, label, ...card }: PenHoverProps) {
 	const pen = useFarm(selectPen(index));
@@ -53,6 +55,8 @@ export function PenHover({ index, label, ...card }: PenHoverProps) {
 
 	const head = findPenHead(pen, index, now);
 	const stored = findStoredFeed(pen, index);
+	const rule = currentContent.pens[index];
+	const trough = findTroughArt();
 	const picture = head.good ?? findAnimalSprite(index);
 	return (
 		<HoverCard
@@ -60,19 +64,24 @@ export function PenHover({ index, label, ...card }: PenHoverProps) {
 			title={label}
 			line={head.line}
 			disc={<RingBadge picture={<GoodPicture id={picture} size="xs" />} progress={head.progress} />}
-			{...(stored === null
-				? {}
-				: {
-						meter: (
-							<Meter
-								label="Trough"
-								value={stored.portions}
-								max={stored.capacity}
-								valueLabel={phraseStoredCount(stored)}
-							/>
-						),
-					})}
 			{...card}
-		/>
+		>
+			{/* `undefined`, not `false`: the card draws a body for anything else. */}
+			{stored === null || rule === undefined ? undefined : (
+				<SupplyPill
+					label={phraseStoredFeed(rule.id, stored)}
+					picture={
+						trough === null ? (
+							<GoodPicture id={rule.feed} size="xs" />
+						) : (
+							<img src={trough} alt="" className="size-8 object-contain" />
+						)
+					}
+					good={<GoodPicture id={rule.feed} size="xs" />}
+					have={stored.portions}
+					capacity={stored.capacity}
+				/>
+			)}
+		</HoverCard>
 	);
 }

@@ -115,13 +115,15 @@ function phraseFacility(id: string): string {
 	return id === "bakery" ? `Bakes ${out} from your ${into}.` : `Turns ${into} into ${out}.`;
 }
 
-/** What a pen gives: "Three chickens that lay eggs when you feed them." */
+/** What a pen gives: "Three chickens that lay eggs when you feed them.", "One cow that gives milk…" */
 function phrasePen(id: string): string {
 	const pen = findPen(id);
 	if (pen === undefined) return "A new pen.";
 
 	const count = numberWords[pen.animals] ?? String(pen.animals);
-	return `${capitalise(count)} ${nameAnimal(id, pen.animals)} that ${findPenVerbs(id).does} ${nameGood(pen.product, 2)} when you feed them.`;
+	const isOne = pen.animals === 1;
+	const does = `${findPenVerbs(id).does}${isOne ? "s" : ""}`;
+	return `${capitalise(count)} ${nameAnimal(id, pen.animals)} that ${does} ${nameGood(pen.product, 2)} when you feed ${isOne ? "it" : "them"}.`;
 }
 
 /** What buying a tier changes: "Bakes cookies, works faster and queues 3 jobs." */

@@ -89,9 +89,10 @@ same PR. Opened 27 Dec 2026, #1526: version 9 puts Level 2 at 8 XP, frozen in th
 upgrade the first that changes `coins`: a farm at 8 or 9 XP is at Level 2 under it, so the upgrade
 pays that Level's coins. Opened 27 Dec 2026, #1527: version 10 makes the trough steps larger, frozen
 in the same PR, its upgrade changing `pens`: each upgraded trough gets its step's new capacity.
-Opened 27 Dec 2026, #1533: version 11 spreads the unlocks over 15 Levels, frozen in the same PR, so
-the next tuning opens version 12. Its upgrade changes `xp`, `coins` and `plots`: a farm moves to the
-Level that keeps what it had unlocked.)
+Opened 27 Dec 2026, #1533: version 11 spreads the unlocks over 15 Levels, frozen in the same PR. Its
+upgrade changes `xp`, `coins` and `plots`: a farm moves to the Level that keeps what it had
+unlocked. Opened 28 Dec 2026, #1553: version 12 starts the cow pen with one cow, frozen in the same
+PR, so the next tuning opens version 13. A farm keeps the cows it has.)
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.

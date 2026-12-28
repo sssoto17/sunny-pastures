@@ -74,12 +74,12 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			await waitForElementToBeRemoved(card);
 		});
 
-		it("stands its disc on the badge, drawn at the map's zoom as the badge is", async () => {
+		it("stands its disc on the badge, and no larger than its 48 px as the map zooms in (#1558)", async () => {
 			const user = await renderLoadedFarm(harness, start, working);
 			await user.click(screen.getByRole("button", { name: "Zoom in" }));
 			const badge = getLotBadge(name);
 			const zoom = Number(getComputedStyle(badge).getPropertyValue("--map-zoom"));
-			expect(zoom).not.toBe(1);
+			expect(zoom).toBeGreaterThan(1);
 			standLot(name, { right: 500, top: 300 });
 			const picture = badge.querySelector("img")?.className;
 
@@ -89,12 +89,13 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 			expect(card.querySelector("[data-progress] img")?.className).toBe(picture);
 			const disc = card.querySelector("[data-progress]")?.parentElement;
 			expect(disc?.className).toContain("*:origin-top-left *:[scale:var(--map-zoom,1)]");
-			// The badge: 48 map px wide, a quarter of it past the lot's right, standing on its top. The
-			// card's border and padding put its disc 9 px in.
+			// The badge: 48 map px wide, a quarter of it past the lot's right, standing on its top, and
+			// drawn at 48 px round its own middle. The card's border and padding put its disc 9 px in.
 			const float = card.parentElement?.style;
-			expect(float?.getPropertyValue("--map-zoom")).toBe(String(zoom));
-			expect(Number.parseFloat(float?.left ?? "") + 9).toBeCloseTo(500 - 36 * zoom);
-			expect(Number.parseFloat(float?.top ?? "") + 9).toBeCloseTo(300 - 48 * zoom);
+			expect(float?.getPropertyValue("--map-zoom")).toBe("1");
+			expect(badge.className).toContain("[scale:min(1,calc(1/var(--map-zoom,1)))]");
+			expect(Number.parseFloat(float?.left ?? "") + 9).toBeCloseTo(500 - 12 * zoom - 24);
+			expect(Number.parseFloat(float?.top ?? "") + 9).toBeCloseTo(300 - 24 * zoom - 24);
 		});
 
 		it("opens on keyboard focus, and closes on Escape or as the focus leaves", async () => {
@@ -146,7 +147,9 @@ describe.each([{ label: "Chicken pen" }, { label: "Bakery" }])(
 
 			fireEvent.keyDown(getLotTile(name), { key: "+" });
 			await waitFor(() => {
-				expect(Number(float?.getPropertyValue("--map-zoom"))).toBeGreaterThan(zoom);
+				// The badge's middle moves with the map; its size stays (#1558).
+				expect(Number.parseFloat(float?.left ?? "") + 9).toBeLessThan(440 - 36 * zoom);
+				expect(float?.getPropertyValue("--map-zoom")).toBe("1");
 			});
 		});
 

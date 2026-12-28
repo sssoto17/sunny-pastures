@@ -56,7 +56,7 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 
 	it("says what Level 7 brings", () => {
 		expect(phraseLevel(7)).toEqual([
-			"Cow pen: Two cows that give milk when you feed them.",
+			"Cow pen: One cow that gives milk when you feed it.",
 			"New in orders: Orders can now ask for milk.",
 		]);
 	});
@@ -82,6 +82,7 @@ describe("phraseUnlock (#1486, decided in #1293)", () => {
 		expect(phraseLevel(10)).toEqual([
 			"Loop: An add-on that starts a building's recipe again by itself.",
 			"Bigger chicken trough: Holds 10 portions, so your chickens lay eggs for longer on their own.",
+			"One more cow: Room for a second cow, so more milk each time.",
 		]);
 	});
 

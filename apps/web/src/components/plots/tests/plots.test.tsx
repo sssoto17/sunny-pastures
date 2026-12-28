@@ -44,6 +44,11 @@ async function openPlot(user: ReturnType<typeof userEvent.setup>, n: number) {
 	return screen.getByRole("dialog", { name: new RegExp(` on plot ${String(n)}$`) });
 }
 
+/** The time left over the plot under the pointer; null while there is none. */
+function queryTimePill(): HTMLElement | null {
+	return document.querySelector<HTMLElement>("[data-time-pill]");
+}
+
 /** A farm whose plots at `indexes` hold ripe wheat. */
 function withRipe(...indexes: number[]) {
 	return (farm: FarmState): FarmState => ({
@@ -221,9 +226,19 @@ describe("PlotField", () => {
 		await waitFor(() => {
 			expect(screen.queryByRole("dialog")).toBeNull();
 		});
-		// The hover pill is there for a pointer to show; the popover says it in words (#1091).
-		const plot = screen.getByRole("button", { name: "Plot 1: wheat, growing" });
-		expect(plot.closest(".group")?.textContent).toContain("1 min 30 s");
+		// A pointer on the plot shows the time pill; the popover says it in words (#1091).
+		expect(queryTimePill()?.textContent).toBe("1 min 30 s");
+		// It draws in the map's layer over every lot and prop, on its plot (#1555).
+		const box = queryTimePill()?.parentElement;
+		const lot = getLotTile("Plot 1: wheat, growing").closest<HTMLElement>("div[style]");
+		expect(box?.parentElement?.hasAttribute("data-lot-labels")).toBe(true);
+		expect([box?.style.left, box?.style.top, box?.style.width]).toEqual([
+			lot?.style.left,
+			lot?.style.top,
+			lot?.style.width,
+		]);
+		await user.hover(document.body);
+		expect(queryTimePill()).toBeNull();
 		// The crop's stages follow the store's clock, as the time left does (#950, decision 6).
 		expect(spriteOf("Plot 1: wheat, growing")).toMatch(/wheat-1/);
 		act(() => {

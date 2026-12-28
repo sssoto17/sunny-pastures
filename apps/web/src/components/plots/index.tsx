@@ -14,7 +14,7 @@ import { useFarm } from "@/client/store/context";
 import { Popover, RisingGoods } from "@/components/ui";
 
 import { FieldProvider, useField, type HarvestFlight } from "./field";
-import { GrowingPopover, TimePill } from "./growing";
+import { GrowingPopover } from "./growing";
 import { CropStrip } from "./strip";
 import { isRipe, startSweep, stopAtField } from "./sweep";
 
@@ -141,7 +141,7 @@ function PlotLot({ index, label, trigger, onOpenChange }: PlotLotProps) {
 	return (
 		<span
 			ref={place}
-			className="group relative block"
+			className="relative block"
 			// What the plot holds, for the e2e probe that times the prediction (BASE-05).
 			data-plot={index}
 			data-status={status}
@@ -198,17 +198,14 @@ function PlotLot({ index, label, trigger, onOpenChange }: PlotLotProps) {
 				</Popover>
 			)}
 			{status === "growing" && (
-				<>
-					<GrowingPopover
-						index={index}
-						label={label}
-						trigger={trigger}
-						onOpenChange={(isOpen) => {
-							onOpenChange("growing", isOpen);
-						}}
-					/>
-					<TimePill index={index} />
-				</>
+				<GrowingPopover
+					index={index}
+					label={label}
+					trigger={trigger}
+					onOpenChange={(isOpen) => {
+						onOpenChange("growing", isOpen);
+					}}
+				/>
 			)}
 			{/* The crop's picture and "+n", as collected goods rise (#1140, admin 14 Dec 2026). */}
 			{rise !== null && (
