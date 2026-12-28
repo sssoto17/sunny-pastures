@@ -139,6 +139,9 @@ function useSheetView() {
 	return { storage, level, board, offers, grid, cards };
 }
 
+/** How long after Upgrade a second tap still belongs to it, in ms: the usual double-click time. */
+const doubleTapMs = 500;
+
 /** The sheet's content once the farm is there: the pick, the question, and what they show. */
 function SheetBody({ view }: { readonly view: SheetView }) {
 	const { storage, level, board, offers, grid, cards } = view;
@@ -149,6 +152,7 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 	const [pick, setPick] = useState<StoragePick>(() => findFirstPick(grid));
 	// The store whose upgrade waits for the player's answer.
 	const [asking, setAsking] = useState<StoreId | null>(null);
+	const askedAt = useRef(0);
 	const cardsRef = useRef<HTMLUListElement>(null);
 	const detailsRef = useRef<HTMLDivElement>(null);
 
@@ -164,6 +168,7 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 		setPick(next);
 	};
 	const handleAsk = (store: StoreId) => {
+		askedAt.current = performance.now();
 		// The question's last button is its Upgrade, after Cancel.
 		changeAndFocus(
 			() => {
@@ -179,6 +184,9 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 	};
 	// The question goes as the upgrade is sent, so a second tap finds no Upgrade to press.
 	const handleConfirm = (store: StoreId) => {
+		// The question's Upgrade lies under the one it replaces, so a double tap there would buy (#1567).
+		if (performance.now() - askedAt.current < doubleTapMs) return;
+
 		changeAndFocus(
 			() => {
 				setAsking(null);

@@ -731,6 +731,12 @@ describe("Storage (#1265, decided in #1146)", () => {
 		await user.click(readCard(dialog, "Barn"));
 		await user.click(within(dialog).getByRole("button", { name: offerBarn }));
 
+		// The second tap of a double tap on the first Upgrade lands here, and buys nothing (#1567).
+		await user.click(within(dialog).getByRole("button", { name: "Upgrade" }));
+		expect(sends).toHaveLength(0);
+		expect(within(dialog).getByRole("group", { name: "Upgrade the barn?" })).toBeTruthy();
+
+		await new Promise((resolve) => setTimeout(resolve, 500));
 		await user.dblClick(within(dialog).getByRole("button", { name: "Upgrade" }));
 
 		expect(sends).toHaveLength(1);

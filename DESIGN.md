@@ -238,7 +238,8 @@ The map fills the viewport and the interface floats over it (#612):
   and its Reason under it ("Reach Level 4 to unlock", "Needs 112 more coins."); a full one says
   "Fully upgraded: it holds as much as it can." with no button. Upgrade asks in place: "Upgrade the
   barn?", centred over Cancel and Upgrade, above the same StepLine. It repeats neither the price,
-  which the button it replaces showed, nor the coins left (admin, 28 Dec 2026). Escape or Cancel
+  which the button it replaces showed, nor the coins left (admin, 28 Dec 2026), and ignores a press
+  on its Upgrade in the first 500 ms, so a double tap on the first one never buys. Escape or Cancel
   puts the button back; Escape again closes the sheet. Confirming sends the sim's `upgradeStorage`,
   and the store's meter moves to its new share in 400 ms. The sheet opens on the first good the farm
   holds, and a pick swaps at once.
