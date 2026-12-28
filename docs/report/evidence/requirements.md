@@ -2,7 +2,8 @@
 
 Sources read: `docs/requirements/moscow.md`, `docs/requirements/spec.md`, `tests/acceptance/`,
 `packages/sim/src/sim/tests/properties.test.ts`, GitHub issues and PRs; gathered 21 Dec 2026,
-refreshed 23 Dec 2026 from `main` at 16e0c39.
+refreshed 23 Dec 2026 from `main` at 16e0c39. Rows MUST-06, MUST-17, MUST-18, SHOULD-05 and
+SHOULD-10 updated 28 Dec 2026.
 
 ## How the status was set
 
@@ -18,8 +19,10 @@ refreshed 23 Dec 2026 from `main` at 16e0c39.
 - **not**: the item's own evidence doesn't exist yet.
 - Criterion tags (`unit`, `prop`, `bench`, `content`, `accept`, `attack`, `ui`, `ci`, `playtest`,
   `metric`, `review`) are defined at `docs/requirements/spec.md:59-71`.
-- Moved items: MUST-08 → SHOULD-09, SHOULD-04 → MUST-20, SHOULD-01 → COULD-10 (#1218, PR #1219
-  merged; `docs/requirements/moscow.md:11-13`); SHOULD-07 → WONT-08 (#1053;
+- Moved items: MUST-06.1 → SHOULD-10 (27 Dec 2026, #1531: the rules support buying plots, but no
+  screen offers it, so players couldn't buy one on 23 December either); MUST-08 → SHOULD-09,
+  SHOULD-04 → MUST-20, SHOULD-01 → COULD-10 (#1218, PR #1219 merged;
+  `docs/requirements/moscow.md:11-13`); SHOULD-07 → WONT-08 (#1053;
   `docs/requirements/moscow.md:129`).
 
 ## Acceptance tests (`tests/acceptance/`)
@@ -48,7 +51,7 @@ Plant and harvest of wheat are the only actions the acceptance tests send (`grep
 | MUST-03 | Facilities with timed queues: feed mill, bakery, dairy (`docs/requirements/moscow.md:25`) | partly | #84 (PR #164), #85 (PR #189), #603 (PR #704), #860 (PR #928), #1439 quick first chicken feed (rules version 6). Spec `docs/requirements/spec.md:121-133`. Prop: `packages/sim/src/sim/tests/properties.test.ts:747`, `packages/sim/src/sim/tests/properties.test.ts:1293`. Accept tests for MUST-03.2, 03.4: none found in `tests/acceptance/` |
 | MUST-04 | NPC order board (`docs/requirements/moscow.md:26`) | partly | #87 (PR #195), #606 (PR #682), #914 (PR #922), #1217 (PR #1227). Spec `docs/requirements/spec.md:135-147`. Prop: `packages/sim/src/sim/tests/properties.test.ts:1369-1432`. Accept test for MUST-04.4: none found in `tests/acceptance/` |
 | MUST-05 | Coins, XP, levels that unlock content (`docs/requirements/moscow.md:27`) | partly | #83 (PR #160), #602 (PR #690), #607 (PR #694). Spec `docs/requirements/spec.md:151-163`. Prop: `packages/sim/src/sim/tests/properties.test.ts:1174`, `packages/sim/src/sim/tests/properties.test.ts:1311`, `packages/sim/src/sim/tests/properties.test.ts:1325`. Accept test for MUST-05.1: none found in `tests/acceptance/` |
-| MUST-06 | Upgrades: fields, tiers 1–3, pens, silo and barn; Loop and Collector (`docs/requirements/moscow.md:28`) | met | #85 (PR #189), #88 (PR #177), #862 (PR #937), #866 silo and barn (PR #1130), #941 (PR #944), #942 (PR #973). Spec `docs/requirements/spec.md:165-179` |
+| MUST-06 | Upgrades: tiers 1–3, pens, silo and barn; Loop and Collector (`docs/requirements/moscow.md:28`) | met | #85 (PR #189), #88 (PR #177), #862 (PR #937), #866 silo and barn (PR #1130), #941 (PR #944), #942 (PR #973). Spec `docs/requirements/spec.md:165-179` |
 | MUST-07 | Offline progress (`docs/requirements/moscow.md:29`) | partly | #863 (PR #902), #867 (PR #908), #1053 (PR #1059, drops the away summary), #864 bench (PR #1004). Spec `docs/requirements/spec.md:188-198`. MUST-07.3 is verified by `ui`, `playtest` (`docs/requirements/spec.md:197`): playtest not run (#1019 open); #613, the admin's own play and return on staging, closed completed 22 Dec |
 | MUST-09 | Play without a sign-up form (`docs/requirements/moscow.md:31`) | met | #596 (PR #652), #869 (PR #897), #872 (PR #1093). Spec `docs/requirements/spec.md:211-222`. Accept: `tests/acceptance/player.test.ts`; MUST-09.4 (T5): `tests/acceptance/attack/t5-other-farm.test.ts` |
 | MUST-20 | Link Google to an anonymous player (`docs/requirements/moscow.md:32`) | partly | #1247 (PR #1266), #1248 (PR #1273), #1249 (PR #1316), #1250 acceptance and attack tests (PR #1480). Spec `docs/requirements/spec.md:224-242`. Accept: `tests/acceptance/linking.test.ts` (with an email and password in place of Google, see [security.md](security.md)). Open: #1251 (end-to-end check with Google on staging and production) |
@@ -59,8 +62,8 @@ Plant and harvest of wheat are the only actions the acceptance tests send (`grep
 | MUST-14 | Property tests for the sim (`docs/requirements/moscow.md:43`) | met | #82–#89 (PRs #156, #160, #164, #189, #168, #195, #177, #222), #678 (PR #680), #213 (PR #224), #1429 the properties over the current rules version's content (PRs #1468, #1469, #1471–#1474). Spec `docs/requirements/spec.md:309-323`. Prop: `packages/sim/src/sim/tests/properties.test.ts` lines 681 (14.1), 696 (14.2), 716 (14.3), 1174 (14.4), 1241 and 1267 (14.5), 728 (14.6), 767 (14.7); `packages/sim/src/sim/tests/ties.test.ts:191`, `:241` (14.8) |
 | MUST-15 | Protected acceptance tests (`docs/requirements/moscow.md:44`) | met | #386 (PRs #426, #488), #384 `guard / acceptance` (PR #424), #49 CI stack (PR #508), #1085 (PR #1109), #989 (PR #1006). Spec `docs/requirements/spec.md:325-334`. `CONSTRAINTS.md:125-126`. Open hardening: #1112 (Tooling backlog) |
 | MUST-16 | Cheat-attack tests, threat model, OWASP (`docs/requirements/moscow.md:45`) | partly | #387 T1–T5, T8 (PR #511), #871 T7 (PR #1094), the audit route: #877 (PRs #1427, #1430, #1464), #878 (PRs #1440, #1441, #1443, #1464), #879 with T10 (PRs #1459, #1460, #1462, #1464), #1250 T11, T12, T14, T15, T16 (PR #1480). Every threat that applies now has a test; T6 and T9 come with SHOULD-09. Spec `docs/requirements/spec.md:344-379`. Open: #1251 (T14's fallback, checked by hand on staging; `docs/requirements/spec.md:375`). Detail: [security.md](security.md) |
-| MUST-17 | CI on every PR; Vercel with Supabase Postgres (`docs/requirements/moscow.md:46`) | partly | #49 (PR #508), #51 staging deploy (PR #663), #984 release CI (PR #996), #42 scans (PR #277). Spec `docs/requirements/spec.md:381-391`. Open: #993 (verify release on the first PR into `release`), #590 (production deploy by `v*` tag), #1354 (the hand-in release, M9). No `v*` tag exists (`git tag`, 23 Dec 2026). #1110 (PR #1111) turned off Vercel previews for PR branches; since #1451 (PR #1452) one shared preview is deployed on demand (`scripts/preview.sh:2-6`; `apps/web/vercel.json:3`). MUST-17.3 asks for a preview per PR (`docs/requirements/spec.md:390`) |
-| MUST-18 | One unattended playtest, 3 participants (`docs/requirements/moscow.md:53`) | not | #968 (PR #1020) delivered the protocol, questionnaire and templates (`docs/playtests/`); PR #1410 made it unattended on production, with a deadline of Sun 3 Jan 2027 at 20:00 (`docs/playtests/playtest.md:3-14`). Spec `docs/requirements/spec.md:395-419`. Not run: #1019 open |
+| MUST-17 | CI on every PR; Vercel with Supabase Postgres (`docs/requirements/moscow.md:46`) | partly | #49 (PR #508), #51 staging deploy (PR #663), #984 release CI (PR #996), #42 scans (PR #277). Spec `docs/requirements/spec.md:381-391`. Production follows the `release` branch (`.github/workflows/release-migrate.yml`): v0.5.0 on 27 Dec 2026 (PR #1535), then v0.6.0 (PR #1544), v0.6.1 (PR #1552) and v0.6.2 (PR #1561) on 28 Dec, and `release / migrate` succeeded for all four; #590 and #993 are closed. The tag only records the release (ADR-0002). Open: #1562 (the hand-in release, M9). #1110 (PR #1111) turned off Vercel previews for PR branches; since #1451 (PR #1452) one shared preview is deployed on demand (`scripts/preview.sh:2-6`; `apps/web/vercel.json:3`). MUST-17.3 asks for a preview per PR (`docs/requirements/spec.md:390`) |
+| MUST-18 | One unattended playtest, open to anyone with the link (`docs/requirements/moscow.md:53`) | not | #968 (PR #1020) delivered the protocol, questionnaire and templates (`docs/playtests/`); PR #1410 made it unattended on production, with a deadline of Sun 3 Jan 2027 at 20:00 (`docs/playtests/playtest.md:3-14`); since 27 Dec it is open to anyone with the link (#1019). Spec `docs/requirements/spec.md:395-419`. Not run: #1019 open |
 | MUST-19 | System metrics: latency, rollbacks, unlock curves (`docs/requirements/moscow.md:54`) | partly | #966 (PRs #978, #979, #981) delivered the tables, the client reports and the export; PR #1410 added `supabase/snippets/playtest-export.sql`. Spec `docs/requirements/spec.md:421-428`. No measured data yet |
 
 ## Should have
@@ -70,10 +73,11 @@ Plant and harvest of wheat are the only actions the acceptance tests send (`grep
 | --- | --- | --- | --- |
 | SHOULD-02 | Free game assets, licences in `CREDITS.md` (`docs/requirements/moscow.md:87`) | partly | #1044 `CREDITS.md` (PR #1071), #1311 disclosed AI-assisted art (PR #1325). Spec `docs/requirements/spec.md:451`. #1238 (animals on the map) closed completed 22 Dec. Open: #1037 (art for 11 missing sprites) |
 | SHOULD-03 | Locust load tests, analysed in `tools/analysis` (`docs/requirements/moscow.md:88`) | partly | #388 (PR #580): Locust in `tools/load/` against `next start` and the local stack on a cloud VM (#388 body). Spec `docs/requirements/spec.md:452` asks for the deployed stack at 200 players. `tools/analysis/` doesn't exist at 16e0c39 (`ls tools/`) |
-| SHOULD-05 | Farmhands and the Foreman (`docs/requirements/moscow.md:90`) | not | No issue found (title and body search, 23 Dec 2026). Spec `docs/requirements/spec.md:454` |
+| SHOULD-05 | Farmhands and the Foreman (`docs/requirements/moscow.md:90`) | not | Open: #1532 (milestone Shoulds), with COULD-06. Spec `docs/requirements/spec.md:454` |
 | SHOULD-06 | Clovers (`docs/requirements/moscow.md:91`) | not | No issue found. Spec `docs/requirements/spec.md:455` |
 | SHOULD-08 | Facility tiers 4–5, Collector for pens (`docs/requirements/moscow.md:93`) | not | No issue found. Spec `docs/requirements/spec.md:457` |
 | SHOULD-09 | Gifting to a friend (`docs/requirements/moscow.md:94`) | partly | #865 gift actions in the sim (PR #884). Spec `docs/requirements/spec.md:458-478`. Open (milestone Shoulds): #341, #870, #873, #874 (T6), #875 (T9), #876 |
+| SHOULD-10 | Buying extra plots (was MUST-06.1) (`docs/requirements/moscow.md:95`) | partly | #83 (PR #160) built the rule. No button and no map places. Open: #1531 (milestone Shoulds) |
 
 SHOULD-01, -04 and -07 are moved items (`docs/requirements/moscow.md:86`,
 `docs/requirements/moscow.md:89`, `docs/requirements/moscow.md:92`).
@@ -94,7 +98,7 @@ SHOULD-01, -04 and -07 are moved items (`docs/requirements/moscow.md:86`,
 - MUST-07.3 (`playtest`): #1019.
 - MUST-20 end-to-end check with Google on staging and production, and T14's fallback on staging
   (MUST-16.1): #1251.
-- MUST-17.2 production release by `v*` tag and its first run: #590, #993, #1354.
+- The hand-in release, the last part of MUST-17.2: #1562.
 - Acceptance tests for MUST-02.2, 02.4, 03.2, 03.4, 04.4, 05.1 (tagged `accept` in
   `docs/requirements/spec.md` lines 116, 118, 129, 131, 145, 158): no issue yet.
 - SHOULD-03 on the deployed stack and `tools/analysis/`: no issue yet.
