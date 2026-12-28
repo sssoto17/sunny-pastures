@@ -515,7 +515,7 @@ fill and shadow vanish there.
 
 ### UpgradeIcon
 
-The picture on the wide Upgrade button of a building and of a store (#1580): the art's, 24 px, in
+The picture on the wide Upgrade button of a building and of a store (#1580): the art's, 32 px, in
 place of the arrow; without it, the chevron or the ↑ they had. The button's words and height stay.
 
 ### UpgradeMark

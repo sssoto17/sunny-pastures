@@ -9,7 +9,7 @@ export interface UpgradeIconProps {
 
 /**
  * The picture on a building's or a store's wide Upgrade button (#1580): the art's once its file has
- * decoded, 24 px, and until then the arrow it had before. Decoration only: the button says Upgrade.
+ * decoded, 32 px, and until then the arrow it had before. Decoration only: the button says Upgrade.
  * Pattern: a presentational atom over `ArtPicture`, so both buttons change together.
  */
 export function UpgradeIcon({ arrow }: UpgradeIconProps) {
@@ -17,7 +17,7 @@ export function UpgradeIcon({ arrow }: UpgradeIconProps) {
 		<ArtPicture
 			name="upgrade.webp"
 			// Its margins keep the line, and so the button, as tall as with an arrow.
-			className="-my-1 size-6 max-w-none shrink-0 object-contain"
+			className="-my-1.5 size-8 max-w-none shrink-0 object-contain"
 			fallback={
 				arrow === "chevron" ? (
 					<ChevronUp aria-hidden size={18} />
