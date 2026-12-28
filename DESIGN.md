@@ -704,25 +704,31 @@ the float shadow. It stands over the building's top right while a job runs, in f
 building and decoration on the map (#1508), and the building breathes meanwhile (SpriteButton's
 `breathe`: a slow swell from its base on the ambient beat, resting under reduced motion). On a
 desktop, a pointer on the badge opens the HoverCard, and one elsewhere on the building or pen opens
-nothing; a press on it opens the panel (#1369). Decoration: the building's name and its hover say it
-in words.
+nothing; a press on it opens the panel (#1369). It shrinks as the map zooms out, and grows no
+further than its 48 px as it zooms in, round its own middle (#1558). Decoration: the building's name
+and its hover say it in words.
 
 ### HoverCard
 
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
-RingBadge), the name in Fredoka at 18 px and one bold muted line, with room for a Meter 6 px under
-it (the pen's trough, #1527); what follows lines up under the name. It covers the badge it opens
-from, its disc drawn at the map's zoom as the badge is, so the good's picture keeps one size and
-place from the badge into the card and back; the words keep their own size (#1369). It grows out of
-its disc as the prototype's does (#1173): a round box 2 px clear of the disc grows to the card's own
-edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from 30% of that time. When
-the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160 ms
-(`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for every
-player (a jump is harder to follow, #1055). Keyboard focus moving onto a building or pen with a
-badge opens it too; it follows its badge as the keys move the map, and Escape closes it (#1369). A
-building's desktop hover stands it with its disc on the badge, its queue under the name: each slot's
-disc and its word, so the card is as tall as the head, the discs and their words (#1203).
+RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
+name. It covers the badge it opens from, its disc drawn as large as the badge, so the good's picture
+keeps one size and place from the badge into the card and back; the words keep their own size
+(#1369). It grows out of its disc as the prototype's does (#1173): a round box 2 px clear of the
+disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its words fade in
+from 30% of that time and the disc stays solid (#1558). When the pointer leaves, after a 300 ms
+wait, it shrinks back into the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while
+it shrinks opens it again. Both run for every player (a jump is harder to follow, #1055). Keyboard
+focus moving onto a building or pen with a badge opens it too; it follows its badge as the keys move
+the map, and Escape closes it (#1369). A building's desktop hover stands it with its disc on the
+badge, its queue under the name: each slot's disc and its word, so the card is as tall as the head,
+the discs and their words (#1203).
+
+**The Opening Badge Rule.** A hover card is its badge, opened (admin, #1055, 28 Dec 2026). It grows
+out of the badge and stays attached to it: the picture never moves, fades or changes size, and the
+card never stands apart from it. Every lot's card is this one shell; only its body differs (a queue,
+the Loop, a trough).
 
 ### SlotDisc
 
@@ -750,6 +756,13 @@ looped recipe is queued, it is stopped: its pictures grey and fade. Its name say
 is a control and stands raised: linen on the raised shadow, its disc in oatmeal, ending in a raised
 oatmeal "Change ˄" chip ("Change the looped recipe") that opens the recipes to pick another (#1173).
 The hover's pill stays flat.
+
+### SupplyPill
+
+What a pen's larger trough stores, in its hover card's body (#1558): the LoopPill's flat pill with
+no loop mark, the trough's picture (32 px) in the 48 px linen disc, then the feed (24 px) and how
+much ("7 / 10"). So a pen's card has the size and the weight of a facility's. Its name says it in a
+sentence.
 
 ### PhoneSheet
 
@@ -959,12 +972,12 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   the animals, ruled by an `edge` divider. Each prints what the pen has and what the next step
   brings, in content's numbers ("Holds 5 → 10 portions", "Feeds them while you're away."), so
   neither has a Tooltip or an ⓘ. A larger trough stores feed, which the animals eat by themselves:
-  the panel's row meters how much, and so does the pen's hover card, "Trough 2 / 5" under its line,
-  never the map (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest
-  while the trough has room and the barn holds feed. A tap on it fills the trough; a hold over the
-  pen feeds the animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst
-  in the pen: a larger trough drops in with its new sack or hay (it falls 96 map px, squashes and
-  settles in 640 ms, `dropIn`), and a new animal drops onto its spot.
+  the panel's row meters how much, and the pen's hover card shows it in a SupplyPill, never the map
+  (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest while the trough
+  has room and the barn holds feed. A tap on it fills the trough; a hold over the pen feeds the
+  animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst in the pen: a
+  larger trough drops in with its new sack or hay (it falls 96 map px, squashes and settles in 640
+  ms, `dropIn`), and a new animal drops onto its spot.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.

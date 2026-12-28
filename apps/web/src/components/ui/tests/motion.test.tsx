@@ -575,7 +575,9 @@ describe("HoverCard", () => {
 
 		const root = screen.getByRole("group", { name: "Bakery" });
 		expect(root.className).toContain("animate-[card-grow_260ms_cubic-bezier(.3,0,.15,1)]");
-		expect(root.className).toContain("*:animate-[card-fade_260ms_linear]");
+		// The words fade in; the disc, which the card opens out of, never does (#1558).
+		expect(screen.getByText("Bakery").parentElement?.className).toContain("card-fade");
+		expect(root.className).not.toContain("card-fade");
 		// From a box 2 px wider all round than the disc, 9 px in, to the whole card. The disc is as
 		// large as the map's zoom draws the badge (#1369).
 		expect(root.className).toContain("[--card-disc:calc(3rem*var(--map-zoom,1))]");
