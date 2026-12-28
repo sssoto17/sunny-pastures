@@ -71,7 +71,8 @@ export function LoopPill({ label, picture, needs, isStopped, onChange }: LoopPil
 	);
 }
 
-const loopPill = tv({
+/** The pill's styles, which `SupplyPill` shares. */
+export const loopPill = tv({
 	slots: {
 		root: "inline-flex items-center gap-3 rounded-full py-1.5 pr-3.5 pl-1.5 transition-[opacity,filter] duration-(--duration-base) ease-out",
 		disc: "relative grid size-12 place-items-center rounded-full",

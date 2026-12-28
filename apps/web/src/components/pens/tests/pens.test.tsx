@@ -121,7 +121,7 @@ describe("PenPopover", () => {
 		expect(
 			within(popover).getByRole("list", { name: "Where chicken feed comes from" }),
 		).toBeTruthy();
-		const hint = "1 chicken is hungry: drag the feed across them on the map.";
+		const hint = "1 chicken is hungry: drag the feed across it on the map.";
 		expect(within(popover).getByText(hint)).toBeTruthy();
 		const feed = within(popover).getByRole("button", { name: "Chicken feed: 2. Feed!" });
 		expect(feed.getAttribute("data-held")).toBe("true");
@@ -360,7 +360,7 @@ describe("PenPopover", () => {
 
 		const popover = await openPopover(user);
 
-		const hint = "1 chicken is hungry: drag the feed across them on the map.";
+		const hint = "1 chicken is hungry: drag the feed across it on the map.";
 		expect(within(popover).getByText(hint)).toBeTruthy();
 		expect(within(popover).getByText("No eggs on the way")).toBeTruthy();
 		// The feed is on the map: the bubble over the trough.

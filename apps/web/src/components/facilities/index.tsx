@@ -184,7 +184,7 @@ function useLongPress() {
 		handlers: {
 			onPointerDownCapture: (event: PointerEvent) => {
 				// A phone's sheet is a child here for React alone: a touch on its scrim is none on the building.
-				// The building's badge is one too, and draws outside its box (`LotBadgePlace`).
+				// The building's badge is one too, and draws outside its box (`LotOverlay`).
 				const target = event.target as Element;
 				const isInside =
 					event.currentTarget.contains(target) || target.closest("[data-facility-badge]") !== null;

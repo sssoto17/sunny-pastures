@@ -1,10 +1,11 @@
 import { Clock } from "lucide-react";
-import type { ReactElement } from "react";
+import { cloneElement, useState, type ReactElement } from "react";
 
 import { currentContent, growMsOf, type Crop } from "@sunny-pastures/sim";
 
 import { selectLevel, selectPlot } from "@/client/store";
 import { useFarm } from "@/client/store/context";
+import { LotOverlay } from "@/components/lotFloat";
 import { Badge, GoodPicture, Meter, Popover } from "@/components/ui";
 import { formatTimeLeft } from "@/components/words";
 
@@ -31,6 +32,11 @@ function useTimeLeft(index: number): { crop: string; left: number; total: number
 	return { crop: plot.crop, left, total: Math.max(total, left) };
 }
 
+/** The props of the map's `SpriteButton` a growing plot sets. */
+interface PlotButtonProps {
+	readonly onHoverChange?: (isHovering: boolean) => void;
+}
+
 interface GrowingPopoverProps extends GrowingProps {
 	/** The lot's label ("Plot 1"). */
 	readonly label: string;
@@ -42,21 +48,28 @@ interface GrowingPopoverProps extends GrowingProps {
 /**
  * A growing plot's popover: only its status, with no heading and no ×, as the crop strip (#1139),
  * since the plot just tapped needs no name on screen; it closes on a press outside it or Escape. Its
- * accessible name says what it shows, "Wheat on plot 1" (#1290, admin 20 Dec 2026).
+ * accessible name says what it shows, "Wheat on plot 1" (#1290, admin 20 Dec 2026). Hovering the plot
+ * shows its time pill.
  */
 export function GrowingPopover({ index, label, trigger, onOpenChange }: GrowingPopoverProps) {
 	const plot = useFarm(selectPlot(index));
+	const [isHovering, setIsHovering] = useState(false);
 	const crop = plot?.status === "growing" ? `${nameCrop(plot.crop)} on ` : "";
 	return (
-		<Popover
-			trigger={trigger}
-			title={`${crop}${label.toLowerCase()}`}
-			placement="top"
-			isHeadingHidden
-			onOpenChange={onOpenChange}
-		>
-			<GrowingStatus index={index} />
-		</Popover>
+		<>
+			<Popover
+				trigger={cloneElement(trigger as ReactElement<PlotButtonProps>, {
+					onHoverChange: setIsHovering,
+				})}
+				title={`${crop}${label.toLowerCase()}`}
+				placement="top"
+				isHeadingHidden
+				onOpenChange={onOpenChange}
+			>
+				<GrowingStatus index={index} />
+			</Popover>
+			{isHovering && <TimePill index={index} />}
+		</>
 	);
 }
 
@@ -86,24 +99,27 @@ function GrowingStatus({ index }: GrowingProps) {
 
 /**
  * The time pill over a growing plot (#1091): the clock and the time left, shown only while the
- * pointer is over the plot; the map shows only the crop's stage. Decoration: the popover says it in
- * words, so it is hidden from assistive tech.
+ * pointer is over the plot; the map shows only the crop's stage. It lies over every lot and prop
+ * (#1555). Decoration: the popover says it in words, so it is hidden from assistive tech.
  */
-export function TimePill({ index }: GrowingProps) {
+function TimePill({ index }: GrowingProps) {
 	const growing = useTimeLeft(index);
 	if (growing === null) return null;
 
 	return (
-		<span
-			aria-hidden
-			className="pointer-events-none absolute top-0 left-1/2 hidden -translate-1/2 whitespace-nowrap group-hover:block"
-		>
-			<Badge isLifted>
-				<span className="inline-flex items-center gap-1">
-					<Clock aria-hidden size={14} />
-					{formatTimeLeft(growing.left)}
-				</span>
-			</Badge>
-		</span>
+		<LotOverlay>
+			<span
+				aria-hidden
+				data-time-pill=""
+				className="pointer-events-none absolute top-0 left-1/2 -translate-1/2 whitespace-nowrap"
+			>
+				<Badge isLifted>
+					<span className="inline-flex items-center gap-1">
+						<Clock aria-hidden size={14} />
+						{formatTimeLeft(growing.left)}
+					</span>
+				</Badge>
+			</span>
+		</LotOverlay>
 	);
 }

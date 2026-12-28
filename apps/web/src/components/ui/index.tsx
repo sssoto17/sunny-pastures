@@ -23,6 +23,7 @@ export { HintTag } from "./hintTag";
 export { HoverCard } from "./hoverCard";
 export { LeafBurst } from "./leafBurst";
 export { LoopPill } from "./loopPill";
+export { SupplyPill } from "./supplyPill";
 export { MapAnimal } from "./mapAnimal";
 export { useMediaQuery } from "./mediaQuery";
 export { Meter } from "./meter";

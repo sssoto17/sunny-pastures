@@ -26,7 +26,7 @@ import { useSprite } from "@/client/sprites";
 import { selectHintStep } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { useHudInset, type HudInset } from "@/components/layout";
-import { LotBadgePlace } from "@/components/lotFloat";
+import { LotOverlayPlace } from "@/components/lotFloat";
 import {
 	Badge,
 	Coin,
@@ -829,9 +829,9 @@ function LotButton({
 		>
 			{placeButton(look, button, {
 				renderBought: () => (
-					<LotBadgePlace layer={labels} x={x} y={y} width={width}>
+					<LotOverlayPlace layer={labels} x={x} y={y} width={width}>
 						{renderLot(lot, button, findPenStage(lot))}
-					</LotBadgePlace>
+					</LotOverlayPlace>
 				),
 				renderSale: () => (
 					<LotSale
