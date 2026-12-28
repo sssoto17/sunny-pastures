@@ -924,6 +924,27 @@ later upgrades still took long to earn.
 wait grows, with nothing new on the way); leaving saved farms at their XP (an old Level 5 farm would
 be at Level 5 of 15, with the dairy locked).
 
+## 25. A cow pen starts with one cow (#1553)
+
+Decided by the admin on 28 Dec 2026: the cow pen started with two cows, so it had nothing smaller to
+grow from, and the reason for 15 Levels (section 24) holds for its cows too: each new thing gets
+some use before the next one unlocks.
+
+- **Rule.** From rules version 12 (`v12Content`) a new cow pen has one cow. The second is the pen's
+  first animal step, at Level 10 for 100 coins, and the third its second step, at Level 14 for 130
+  as before. A pen still holds at most three.
+- **Milk.** One cow gives 1 milk per 5 minutes, half of what a new pen gave, so the dairy (Level 9)
+  makes a cream per 10 minutes until the second cow. In simulated play each Level comes within 3
+  minutes of when it did.
+- **Saved farms** keep every cow. The rules count the steps bought as the pen's animals less its
+  first ones, so a farm with two cows has the first step and is offered the third cow, and one with
+  three has both. Version 12's `upgrade` therefore changes nothing.
+
+**Pattern:** content as data.
+
+**Rejected:** the second cow at Level 8 (about 7 minutes after the pen, before the dairy asks for
+more milk); the third cow at Level 12 too (that Level already brings strawberry cake and a chicken).
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no

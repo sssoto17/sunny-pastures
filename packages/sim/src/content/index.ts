@@ -1021,12 +1021,73 @@ export const v11Content = {
 	],
 } as const satisfies Content;
 
+const [v11ChickenPen, v11CowPen] = v11Content.pens;
+const [
+	v11Level1,
+	v11Level2,
+	v11Level3,
+	v11Level4,
+	v11Level5,
+	v11Level6,
+	v11Level7,
+	v11Level8,
+	v11Level9,
+	v11Level10,
+	v11Level11,
+	v11Level12,
+	v11Level13,
+	v11Level14,
+	...v11LastLevels
+] = v11Content.levels;
+
+/**
+ * Rules version 12's content (#1553): version 11's, with one cow in a new cow pen in place of two
+ * (admin, 28 Dec 2026), so the pen, and then the dairy, get some use before the next cow. The second
+ * cow is now the pen's first animal step, at Level 10, and the third its second step, at the Level
+ * and price it had. A pen still holds three cows. Frozen before a farm plays it: the next tuning adds
+ * version 13.
+ */
+export const v12Content = {
+	...v11Content,
+	pens: [
+		v11ChickenPen,
+		{
+			...v11CowPen,
+			animals: 1,
+			upgrades: {
+				...v11CowPen.upgrades,
+				animals: [{ price: 100 }, ...v11CowPen.upgrades.animals],
+			},
+		},
+	],
+	levels: [
+		v11Level1,
+		v11Level2,
+		v11Level3,
+		v11Level4,
+		v11Level5,
+		v11Level6,
+		v11Level7,
+		v11Level8,
+		v11Level9,
+		{
+			...v11Level10,
+			penUpgrades: [...v11Level10.penUpgrades, { pen: "cowPen", upgrade: "animals", step: 1 }],
+		},
+		v11Level11,
+		v11Level12,
+		v11Level13,
+		{ ...v11Level14, penUpgrades: [{ pen: "cowPen", upgrade: "animals", step: 2 }] },
+		...v11LastLevels,
+	],
+} as const satisfies Content;
+
 /**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 11;
+export const currentRulesVersion = 12;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v11Content;
+export const currentContent = v12Content;
