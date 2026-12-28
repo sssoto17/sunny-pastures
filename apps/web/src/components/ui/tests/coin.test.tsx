@@ -61,7 +61,7 @@ describe("Coin's art", () => {
 	});
 
 	it("can't be dragged, so a pan that starts on a price's coin still moves the map (#1037)", async () => {
-		const url = serveArtFrom("undraggable");
+		const url = serveFrom("undraggable", "coins.webp");
 		const { container } = render(<Coin />);
 		await settle(url, true);
 

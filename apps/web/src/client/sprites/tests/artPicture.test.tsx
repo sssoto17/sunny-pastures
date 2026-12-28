@@ -18,14 +18,14 @@ describe("ArtPicture (#1580)", () => {
 		expect(requested()).toHaveLength(0);
 	});
 
-	it("shows the fallback until the file has decoded, then the art", async () => {
+	it("shows the fallback until the file has decoded, then the art, which can't be dragged", async () => {
 		const url = serveFrom("picture-decoded", "order-list.webp");
 		const { container } = render(picture);
 		expect(container.textContent).toBe("today");
 		expect(container.querySelector("img")).toBeNull();
 
 		await settle(url, true);
-		expect(container.querySelector("img")?.src).toBe(url);
+		expect(container.querySelector("img")).toMatchObject({ src: url, draggable: false });
 		expect(container.textContent).toBe("");
 	});
 

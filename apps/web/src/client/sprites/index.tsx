@@ -343,9 +343,8 @@ export function useDecodedArt(id: SpriteId): DecodedArt | null {
 }
 
 /**
- * The art's pictures for one place each, which stand in for what the place shows without them: no
- * placeholder, so they are no sprites. The order list (the Orders heading, the XP card), the level-up's
- * crate shut and open, and the upgrade picture.
+ * The art's pictures that stand in for what a place shows without them (#1580): no placeholder, so
+ * they are no sprites.
  */
 export const artPictureNames = [
 	"order-list.webp",
@@ -356,7 +355,7 @@ export const artPictureNames = [
 
 export interface ArtPictureProps {
 	readonly name: (typeof artPictureNames)[number];
-	/** What the place shows until the file has decoded, and when there is no such file. */
+	/** What the place shows until the file has decoded, or without one. */
 	readonly fallback: ReactNode;
 	readonly className?: string;
 }
@@ -375,6 +374,7 @@ export function ArtPicture({ name, fallback, className }: ArtPictureProps) {
 			crossOrigin="anonymous"
 			// Drawn in the frame it mounts in, so the swap leaves no gap.
 			decoding="sync"
+			draggable={false} // on a button, an image drag would cancel a press that moves
 			onError={art.onError}
 		/>
 	);
