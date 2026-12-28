@@ -54,6 +54,7 @@ names it, with its source and why.
   - **Licence**, as each itch.io page states it: personal and commercial use; the assets may not be
     redistributed or resold on their own.
   - **AI-assisted:** itch.io's AI disclosure on all four pages reads "AI Assisted, Graphics".
+    Clovergate Farm goes further: its page and its README say "Artwork created using generative AI."
 - **[10000 Cozy Village Icons](https://mallow-mouse.itch.io/10000-cozy-village-icons)** by
   Mallowmouse Studio, from itch.io: two of its packs, both offered as free downloads on that page
   (#1037).
