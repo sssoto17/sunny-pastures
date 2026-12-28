@@ -61,7 +61,7 @@ Each sheet ends with its own `Missing` list. Across the pack:
 | B100 re-measured against A at stress level (ADR-0001's revisit trigger) | consistent | no issue yet | [performance.md](performance.md#missing) |
 | Preview and production latency, Lighthouse | player experience | #43 | [performance.md](performance.md#missing) |
 | Gift-and-harvest concurrency (SHOULD-09.9) | consistent | #876 | [performance.md](performance.md#missing) |
-| The hand-in release (MUST-17.2) | — | #1354 | [requirements.md](requirements.md#missing) |
+| The hand-in release (MUST-17.2) | — | #1562 | [requirements.md](requirements.md#missing) |
 | Acceptance tests for the `accept` criteria of MUST-02 to MUST-05 that have none | — | no issue yet | [requirements.md](requirements.md#missing) |
 | A Vercel preview per PR (MUST-17.3); PR #1111 turned them off (#1110), and one shared preview is deployed on demand (#1451) | — | no issue yet | [requirements.md](requirements.md#must-have) |
 | SHOULD-05, SHOULD-06, SHOULD-08 | — | no issue yet | [requirements.md](requirements.md#missing) |
