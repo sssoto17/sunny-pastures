@@ -615,6 +615,43 @@ describe("stop", () => {
 	});
 });
 
+describe("clear, when the player signs out (#1537)", () => {
+	it("goes back to the state before a farm loaded, and stops the clock", async () => {
+		const before = state();
+		await loadReady();
+		state().act(plant0);
+		state().clear();
+		expect(state()).toEqual(before);
+
+		vi.advanceTimersByTime(5_000);
+		expect(state()).toEqual(before);
+	});
+
+	it("drops the answer to an action it let go of, so the farm doesn't come back", async () => {
+		const envelope = await loadReady();
+		state().act(plant0);
+		state().clear();
+		await fake.sends[0]?.answer(accept(envelope, plant0, start));
+		expect(state()).toMatchObject({ confirmed: null, predicted: null, lastRefusal: null });
+	});
+
+	it("never sends an action it let go of to the next farm, whose own actions go out", async () => {
+		await loadReady();
+		state().act(plant0);
+		await fake.sends[0]?.answer(failure("network"));
+		state().clear();
+
+		const next = state().retry();
+		await fake.loads[1]?.answer({ ok: true, farm: newEnvelope(start), name: null });
+		await next;
+		expect(state()).toMatchObject({ status: "ready", pending: [], name: null });
+
+		state().act(plant1);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(fake.sends.map(({ request }) => request.action)).toEqual([plant0, plant1]);
+	});
+});
+
 describe("listNeeds", () => {
 	it("counts a crop in the silo and any other good in the barn, as the sim takes them", () => {
 		const order = {

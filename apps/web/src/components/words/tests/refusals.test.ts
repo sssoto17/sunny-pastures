@@ -110,10 +110,11 @@ describe("shortenRefusal", () => {
 });
 
 describe("phraseUpgradeTag (#1056)", () => {
-	it("names the price, the Level a locked upgrade waits for, or that it's maxed", () => {
-		expect(phraseUpgradeTag(null, 40)).toBe("40");
-		expect(phraseUpgradeTag({ kind: "coins", short: 5 }, 40)).toBe("40");
-		expect(phraseUpgradeTag({ kind: "locked", level: 3 }, 40)).toBe("Level 3");
-		expect(phraseUpgradeTag({ kind: "maxed" }, null)).toBe("Maxed");
+	it("names the Level a locked upgrade waits for, or that it's at the most; else its price shows", () => {
+		expect(phraseUpgradeTag(null, "trough")).toBeNull();
+		expect(phraseUpgradeTag({ kind: "coins", short: 5 }, "trough")).toBeNull();
+		expect(phraseUpgradeTag({ kind: "locked", level: 3 }, "trough")).toBe("Level 3");
+		expect(phraseUpgradeTag({ kind: "maxed" }, "trough")).toBe("Largest");
+		expect(phraseUpgradeTag({ kind: "maxed" }, "animals")).toBe("Full pen");
 	});
 });

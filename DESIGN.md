@@ -516,6 +516,16 @@ linen with a muted arrow otherwise; that at half opacity when the upgrade is loc
 coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is
 Highlight. The card's name says the same in words.
 
+### UpgradeRow
+
+One upgrade in a panel (admin, 28 Dec 2026), in place of a button that needs a tooltip: a 48 px
+picture, the words, and what it costs at the end. The words are the title (14 px bold), or a Meter
+where the piece holds something ("Trough 2 / 5"), then the step now and after (12.8 px bold,
+tabular) and one muted line of what it brings; short of coins, the reason takes that line's place in
+body colour. At the end stands a secondary Button with ↑ (larger) or + (one more) and the Price;
+locked, no button but a lock and "Level 12" in muted; at the most, a `done` Note ("Largest", "Full
+pen"). When the last step takes the button away, focus moves to the row.
+
 ### Note
 
 A short bold 14 px line whose colour backs up its words (#1265): `ok` in hedge green ("Ask for 3,
@@ -701,18 +711,18 @@ in words.
 
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
-RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It covers the badge it opens from, its disc drawn at the map's zoom as the badge is, so the
-good's picture keeps one size and place from the badge into the card and back; the words keep their
-own size (#1369). It grows out of its disc as the prototype's does (#1173): a round box 2 px clear
-of the disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents
-fade in from 30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into
-the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again.
-Both run for every player (a jump is harder to follow, #1055). Keyboard focus moving onto a building
-or pen with a badge opens it too; it follows its badge as the keys move the map, and Escape closes
-it (#1369). A building's desktop hover stands it with its disc on the badge, its queue under the
-name: each slot's disc and its word, so the card is as tall as the head, the discs and their words
-(#1203).
+RingBadge), the name in Fredoka at 18 px and one bold muted line, with room for a Meter 6 px under
+it (the pen's trough, #1527); what follows lines up under the name. It covers the badge it opens
+from, its disc drawn at the map's zoom as the badge is, so the good's picture keeps one size and
+place from the badge into the card and back; the words keep their own size (#1369). It grows out of
+its disc as the prototype's does (#1173): a round box 2 px clear of the disc grows to the card's own
+edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from 30% of that time. When
+the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160 ms
+(`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for every
+player (a jump is harder to follow, #1055). Keyboard focus moving onto a building or pen with a
+badge opens it too; it follows its badge as the keys move the map, and Escape closes it (#1369). A
+building's desktop hover stands it with its disc on the badge, its queue under the name: each slot's
+disc and its word, so the card is as tall as the head, the discs and their words (#1203).
 
 ### SlotDisc
 
@@ -945,11 +955,11 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   mill's panel as its Chain stop does, while the map glides the mill and its panel into view (400
   ms, `ease-in-out`). On a phone the pen's own panel glides the pen to the top middle, over the
   sheet.
-- **A pen's upgrades (#1527):** hover or keyboard focus on either upgrade says what it does in the
-  Tooltip, in content's numbers ("Holds 5 portions of feed instead of 1. …"), then the sim's reason
-  while it is off. A finger's tap buys, so a small raised ⓘ on the button's lower right corner says
-  the same on a tap and never buys. A larger trough stores feed, which the animals eat by
-  themselves: the pen's hover card and its panel say how much, the feed's picture and "Trough 2/5",
+- **A pen's upgrades (#1527; admin, 28 Dec 2026):** two UpgradeRows under a hairline, the trough and
+  the animals, ruled by an `edge` divider. Each prints what the pen has and what the next step
+  brings, in content's numbers ("Holds 5 → 10 portions", "Feeds them while you're away."), so
+  neither has a Tooltip or an ⓘ. A larger trough stores feed, which the animals eat by themselves:
+  the panel's row meters how much, and so does the pen's hover card, "Trough 2 / 5" under its line,
   never the map (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest
   while the trough has room and the barn holds feed. A tap on it fills the trough; a hold over the
   pen feeds the animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst
