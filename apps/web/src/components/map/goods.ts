@@ -71,8 +71,11 @@ export function findLotGoods(lot: Lot, farm: FarmState): LotGoods | null {
 	const pieces = batches.flat();
 	if (pieces.length === 0) return null;
 
-	const { applied } = checkRun(farm, listCollectActions(lot, batches.length));
-	const collected = batches.slice(0, applied).flat();
+	const { applied, state } = checkRun(farm, listCollectActions(lot, batches.length));
+	// A pen's one collect takes what the barn has room for, so what it leaves is the sim's (#1566).
+	const left = lot.kind === "pen" ? (state.pens[lot.index]?.products ?? 0) : 0;
+	const taken = batches.slice(0, applied).flat();
+	const collected = taken.slice(0, taken.length - left);
 	const place = lot.label.toLowerCase();
 	return {
 		pictures: pieces
@@ -91,7 +94,7 @@ export function findLotGoods(lot: Lot, farm: FarmState): LotGoods | null {
 
 /**
  * The finished goods on `lot`, one batch per collect action and one good id per piece in it: a
- * pen's waiting products, all collected at once; a facility's done jobs, oldest first, one at a time.
+ * pen's waiting products, collected at once as far as they fit; a facility's done jobs, oldest first, one at a time.
  */
 function listBatches(lot: Lot, farm: FarmState): readonly (readonly string[])[] {
 	if (lot.kind === "pen") return listPenBatches(lot.index, farm);
@@ -99,7 +102,7 @@ function listBatches(lot: Lot, farm: FarmState): readonly (readonly string[])[] 
 	return lot.kind === "facility" ? listJobBatches(lot.index, farm) : [];
 }
 
-/** A pen's waiting products: one batch, since one `collectProducts` takes them all. */
+/** A pen's waiting products: one batch, since one `collectProducts` takes all that fit. */
 function listPenBatches(index: number, farm: FarmState): readonly (readonly string[])[] {
 	const waiting = farm.pens[index]?.products ?? 0;
 	const product = currentContent.pens[index]?.product;

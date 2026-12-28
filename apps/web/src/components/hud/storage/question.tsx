@@ -1,75 +1,39 @@
-import { ArrowUp } from "lucide-react";
-
 import type { StoreId } from "@sunny-pastures/sim";
 
-import { Sprite } from "@/client/sprites";
-import { Button, Coin, Note, Price, StepLine } from "@/components/ui";
-import {
-	phraseCapacityStep,
-	phraseCoinStep,
-	phraseUpgradeQuestion,
-	upgradeWords,
-} from "@/components/words";
-
-import type { UpgradeOffer } from "./view";
+import { Button, Note } from "@/components/ui";
+import { phraseUpgradeQuestion } from "@/components/words";
 
 export interface UpgradeQuestionProps {
 	readonly store: StoreId;
-	readonly offer: Extract<UpgradeOffer, { kind: "step" }>;
-	readonly coins: number;
-	readonly isReconnecting: boolean;
+	readonly isDisabled: boolean;
 	readonly onCancel: () => void;
 	readonly onConfirm: (store: StoreId) => void;
 }
 
 /**
- * The upgrade's question, in Upgrade's place (#1146): "Upgrade the barn to hold 100 for 150?", with
- * Cancel and Upgrade, and under them the capacity and the coins, now and after. It swaps in at
- * once; Cancel or Escape puts the button back.
+ * The upgrade's question, in Upgrade's place (#1146): "Upgrade the barn?", with Cancel and Upgrade.
+ * It says no price, no new capacity and no coins left: the button it replaces showed the price, and
+ * the capacity line stays under it (admin, 28 Dec 2026). It swaps in at once; Cancel or Escape puts
+ * the button back.
  */
-export function UpgradeQuestion({
-	store,
-	offer,
-	coins,
-	isReconnecting,
-	onCancel,
-	onConfirm,
-}: UpgradeQuestionProps) {
-	const question = phraseUpgradeQuestion(store, offer.to, offer.price);
+export function UpgradeQuestion({ store, isDisabled, onCancel, onConfirm }: UpgradeQuestionProps) {
+	const question = phraseUpgradeQuestion(store);
 	return (
-		<div role="group" aria-label={question.label} className="grid gap-2">
-			<p aria-hidden>
-				<Note tone="plain">
-					<span>
-						{question.lead} <Price value={offer.price} />?
-					</span>
-				</Note>
+		<div role="group" aria-label={question} className="grid gap-2">
+			<p aria-hidden className="justify-self-center">
+				<Note tone="plain">{question}</Note>
 			</p>
 			<div className="grid grid-cols-2 gap-2">
 				<Button onPress={onCancel}>Cancel</Button>
 				<Button
 					variant="primary"
-					isDisabled={offer.reason !== null || isReconnecting}
+					isDisabled={isDisabled}
 					onPress={() => {
 						onConfirm(store);
 					}}
 				>
-					<ArrowUp aria-hidden className="size-5" />
 					Upgrade
 				</Button>
-			</div>
-			<div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-				<StepLine
-					picture={<Sprite id={store} alt="" />}
-					heading={upgradeWords.capacity}
-					value={`${String(offer.from)} → ${String(offer.to)}`}
-					label={phraseCapacityStep(offer.from, offer.to)}
-				/>
-				<StepLine
-					picture={<Coin size="sm" />}
-					value={`${String(coins)} → ${String(coins - offer.price)}`}
-					label={phraseCoinStep(coins, coins - offer.price)}
-				/>
 			</div>
 		</div>
 	);

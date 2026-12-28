@@ -41,6 +41,13 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 		});
 	});
 
+	it("leaves out a second cow the farm already has (#1566)", () => {
+		expect(readPlaces(viewLevelUp(10, 10, ["cowPen animals 1"]))).toEqual({
+			big: ["Loop"],
+			small: ["Bigger chicken trough"],
+		});
+	});
+
 	it("shows the third cow big at Level 14, which has no recipe of its own (#1533)", () => {
 		expect(readPlaces(viewLevelUp(14, 14))).toEqual({
 			big: ["One more cow"],

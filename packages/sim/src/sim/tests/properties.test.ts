@@ -544,17 +544,21 @@ const oracle: Oracle = {
 		expect(after.xp).toBe(before.xp);
 		expect(after.coins).toBe(before.coins);
 	},
-	// Every product waiting at the action's time goes to the barn, for the content's XP each, with the
-	// level-up coins of the Levels it reaches (MUST-02.4, 05.2, 05.4).
+	// Every product waiting at the action's time goes to the barn, or as many as it has room for in
+	// content that collects what fits (#1566), for the content's XP each, with the level-up coins of
+	// the Levels it reaches (MUST-02.4, 05.2, 05.4).
 	collectProducts: (acted, { pen }) => {
 		const { before, after, terms } = acted;
 		const waiting = before.pens[pen]?.products ?? 0;
 		const rule = terms.pens[pen];
-		expect(waiting).toBeGreaterThan(0);
-		expect(after.barn).toEqual(changeGood(before.barn, rule?.product ?? "", waiting));
+		const held = Object.values(before.barn).reduce((sum, count) => sum + count, 0);
+		const room = (before.barnCapacity ?? terms.stores.barn.capacity) - held;
+		const moved = terms.collectsWhatFits ? Math.min(waiting, room) : waiting;
+		expect(moved).toBeGreaterThan(0);
+		expect(after.barn).toEqual(changeGood(before.barn, rule?.product ?? "", moved));
 		expect(after.silo).toEqual(before.silo);
-		expect(after.pens[pen]).toEqual({ ...before.pens[pen], products: 0 });
-		expectGained(acted, waiting * (rule?.xp ?? NaN));
+		expect(after.pens[pen]).toEqual({ ...before.pens[pen], products: waiting - moved });
+		expectGained(acted, moved * (rule?.xp ?? NaN));
 	},
 	buyPen: (acted, { pen }) => {
 		const rule = acted.terms.pens[pen];

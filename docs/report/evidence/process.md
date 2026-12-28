@@ -202,4 +202,4 @@ Due-date moves recorded in the retros:
 - A retro for Wk 4 (2026-11-29) on `main`: draft #763 closed unmerged.
 - The playtest's outcome: not run; its deadline is Sun 3 Jan 2027 at 20:00
   (`docs/playtests/playtest.md:12-14`; #1019 open).
-- The hand-in release and its tag: #1354 (open, M9).
+- The hand-in release and its tag: #1562 (open, M9).

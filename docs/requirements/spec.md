@@ -115,7 +115,7 @@ Chickens and cows: feed, produce over time, collect.
 | MUST-02.1 | Chickens eat chicken feed and produce eggs. Cows eat cow feed and produce milk. | `content` |
 | MUST-02.2 | Feeding moves feed from the **barn** into a pen's **trough**, up to the trough's capacity. It is refused if the barn holds no feed of that kind or the trough is full. | `unit`, `accept` |
 | MUST-02.3 | While its trough holds feed, each animal eats one portion and produces one product after its production time. It then eats the next portion if there is one. This goes on without the player, including while they are away. | `unit`, `prop` |
-| MUST-02.4 | Products wait in the pen until collected. Collecting moves them to the barn and gives XP. It is refused if the barn can't hold them all. | `unit`, `accept` |
+| MUST-02.4 | Products wait in the pen until collected. Collecting moves as many as the barn has room for to the barn and gives XP for those; the rest wait. It is refused if the barn is full. | `unit`, `accept` |
 | MUST-02.5 | At the start a trough holds one portion, so each product takes one feeding. Larger troughs are an upgrade (MUST-06.3). | `content` |
 
 ### MUST-03 Production facilities
@@ -159,17 +159,17 @@ Coins, XP and Levels that unlock content.
 | MUST-05.2 | Delivering orders earns XP (most of it), and so do harvesting and collecting (a little each), per content. XP never goes down. | `unit`, `prop` |
 | MUST-05.3 | A farm's Level follows from its XP through the Level table in content. Levels never go down. | `unit`, `content` |
 | MUST-05.4 | Reaching a Level unlocks what the Level table lists for it and pays its level-up coins. When one action crosses several Levels, each Level's unlocks and coins apply once. | `unit` |
-| MUST-05.5 | The Level table covers crops, animals, facilities, recipes, tiers, add-ons, plots, storage capacity, troughs and order slots. Everything in the content is reachable through it. | `content` |
+| MUST-05.5 | The Level table covers crops, animals, facilities, recipes, tiers, add-ons, storage capacity, troughs and order slots. Everything in the content is reachable through it. | `content` |
 | MUST-05.6 | **Unlocked** means allowed, not owned. An unlocked upgrade, facility, pen or capacity exists on the farm only after the player buys it. | `unit` |
 
 ### MUST-06 Upgrades
 
-Upgrades for fields, facilities, pens and storage, and the first automation.
+Upgrades for facilities, pens and storage, and the first automation.
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-06.1 | **Fields**: extra plots can be bought. Each plot costs more than the one before, and the maximum number of plots depends on Level. | `unit`, `content` |
+| MUST-06.1 | Moved to SHOULD-10 (admin, 27 Dec 2026, #1531): the rules support buying plots (#83), but the game has no way to do it yet. | |
 | MUST-06.2 | **Facility tiers**: a tier upgrade costs coins and needs a minimum Level. Each tier shortens job times. Every 2nd tier adds a queue slot, up to a maximum. Facilities go up to tier 3 here; tiers 4–5 are SHOULD-08. | `unit`, `content` |
 | MUST-06.3 | **Pens**: trough capacity and the number of animals per pen can be upgraded. | `unit`, `content` |
 | MUST-06.4 | **Storage**: the **silo** (crops) and the **barn** (all other goods) each have a capacity. Larger capacities unlock with Level and are bought with coins. | `unit`, `content` |
@@ -456,6 +456,7 @@ These are Musts that apply to every requirement above (settled in #34). They kee
 | SHOULD-07 | Moved to WONT-08 (admin, 13 Dec 2026, #1053): the game shows no away summary. The ID stays so earlier references still resolve. |
 | SHOULD-08 | Facility **tiers 4–5** (shorter job times and more queue slots only), and the **Collector** add-on for pens, which moves products from a pen into the barn as soon as they're done, if they fit. |
 | SHOULD-09 | **Gifting**: send goods to a friend. Its criteria are below. |
+| SHOULD-10 | The player can buy **extra plots** on the farm map. Each plot costs more than the one before, and the maximum number of plots depends on Level. _Was MUST-06.1 (#1531)._ |
 
 ### SHOULD-09 Gifting
 

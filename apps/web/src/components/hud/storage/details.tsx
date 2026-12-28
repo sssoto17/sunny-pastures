@@ -46,8 +46,6 @@ export function GoodDetailsPanel({ details }: { readonly details: GoodDetails })
 
 export interface StoreDetailsPanelProps {
 	readonly details: StoreDetails;
-	/** The farm's coins now, for the question's coin line. */
-	readonly coins: number;
 	readonly isAsking: boolean;
 	readonly isReconnecting: boolean;
 	readonly onAsk: (store: StoreId) => void;
@@ -58,11 +56,10 @@ export interface StoreDetailsPanelProps {
 /**
  * A store's details (#1146, C1): its fill, what lands there and one wide Upgrade with its price,
  * the capacity it reaches 6 px under it; or why it can't be bought, or that it is fully upgraded.
- * Upgrade asks in place. Whether it can be bought, and why not, is the sim's (MUST-12).
+ * Upgrade asks in place, over the same capacity line. Whether it can be bought, and why not, is the sim's (MUST-12).
  */
 export function StoreDetailsPanel({
 	details,
-	coins,
 	isAsking,
 	isReconnecting,
 	onAsk,
@@ -79,32 +76,31 @@ export function StoreDetailsPanel({
 			subtitle={contents}
 		>
 			{offer.kind === "max" && <Note tone="done">{upgradeWords.doneLine}</Note>}
-			{offer.kind === "step" && isAsking && (
-				<UpgradeQuestion
-					store={id}
-					offer={offer}
-					coins={coins}
-					isReconnecting={isReconnecting}
-					onCancel={onCancel}
-					onConfirm={onConfirm}
-				/>
-			)}
-			{offer.kind === "step" && !isAsking && (
+			{offer.kind === "step" && (
 				<div className="grid gap-1.5">
-					{/* No fill while it can't be bought: a quiet, faded button, the reason under it. */}
-					<Button
-						variant={offer.reason === null ? "primary" : "quiet"}
-						isWide
-						isDisabled={offer.reason !== null || isReconnecting}
-						onPress={() => {
-							onAsk(id);
-						}}
-					>
-						<span className="sr-only">{offer.label}</span>
-						<ArrowUp aria-hidden className="size-5" />
-						<span aria-hidden>Upgrade</span>
-						<Price value={offer.price} isDivided />
-					</Button>
+					{isAsking ? (
+						<UpgradeQuestion
+							store={id}
+							isDisabled={offer.reason !== null || isReconnecting}
+							onCancel={onCancel}
+							onConfirm={onConfirm}
+						/>
+					) : (
+						// No fill while it can't be bought: a quiet, faded button, the reason under it.
+						<Button
+							variant={offer.reason === null ? "primary" : "quiet"}
+							isWide
+							isDisabled={offer.reason !== null || isReconnecting}
+							onPress={() => {
+								onAsk(id);
+							}}
+						>
+							<span className="sr-only">{offer.label}</span>
+							<ArrowUp aria-hidden className="size-5" />
+							<span aria-hidden>Upgrade</span>
+							<Price value={offer.price} isDivided />
+						</Button>
+					)}
 					{offer.reason === null ? (
 						<span className="justify-self-center">
 							<StepLine

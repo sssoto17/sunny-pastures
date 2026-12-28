@@ -143,7 +143,6 @@ function FacilityBody({
 				index={index}
 				label={label}
 				tier={facility.tier}
-				coins={farm.coins}
 				reason={tierBought.ok ? null : phraseRefusal(tierBought.refusal)}
 				isReconnecting={isReconnecting}
 				onBuy={() => {

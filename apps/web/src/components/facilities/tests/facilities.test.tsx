@@ -550,12 +550,18 @@ describe("FacilityPopover, buying the next tier (#941)", () => {
 		).toBe("true");
 
 		await user.click(within(tier).getByRole("button", { name: "Upgrade to tier 2 for 100 coins" }));
-		expect(tier.textContent).toMatch(/Upgrade the bakery to tier 2 for\s*100\?/);
-		expect(within(tier).getByText(/· 150 → 50 coins$/)).toBeTruthy();
-		const ask = within(tier).getByRole("group", { name: "Upgrade to tier 2?" });
+		const ask = within(tier).getByRole("group", { name: "Upgrade the bakery?" });
+		// What the tier brings stays; neither the price nor the coins left (admin, 28 Dec 2026).
+		expect(within(tier).getByText("Tier 2: 3 slots · 20% faster · unlocks cookies")).toBeTruthy();
+		expect(tier.textContent).not.toMatch(/100|150|50 coins/);
 		await user.click(within(ask).getByRole("button", { name: "Cancel" }));
 		expect(harness.fake.sends).toHaveLength(0);
 		await user.click(within(tier).getByRole("button", { name: "Upgrade to tier 2 for 100 coins" }));
+		// The second tap of a double tap on the first Upgrade lands here, and buys nothing (#1567).
+		await user.click(within(tier).getByRole("button", { name: "Upgrade" }));
+		expect(harness.fake.sends).toHaveLength(0);
+
+		await new Promise((resolve) => setTimeout(resolve, 500));
 		await user.click(within(tier).getByRole("button", { name: "Upgrade" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({
