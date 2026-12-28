@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Sprite } from "@/client/sprites";
+import { ArtPicture, Sprite } from "@/client/sprites";
 import { useFarmShallow } from "@/client/store/context";
 import { listOwnedSteps } from "@/client/unlocks";
 import { AddOnSymbol, Flyout, IconButton, Meter, PictureList } from "@/components/ui";
@@ -13,7 +13,11 @@ import { viewNextLevel, type PlayerView, type UnlockPicture } from "./view";
 const ways = [
 	{ key: "harvest", picture: <Sprite id="wheat" alt="" />, name: "Harvest crops" },
 	{ key: "collect", picture: <Sprite id="egg" alt="" />, name: "Collect goods" },
-	{ key: "deliver", picture: <Sprite id="orderBoard" alt="" />, name: "Deliver orders" },
+	{
+		key: "deliver",
+		picture: <ArtPicture name="order-list.webp" fallback={<Sprite id="orderBoard" alt="" />} />,
+		name: "Deliver orders",
+	},
 ] as const;
 
 const restMs = 250; // a mouse rest on the panel opens it

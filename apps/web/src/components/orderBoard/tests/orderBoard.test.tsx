@@ -6,6 +6,7 @@ import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
 import { clientSim as sim } from "@/client/sim";
+import { setUpServedArt } from "@/client/sprites/tests/servedArt";
 import { createFarmStore, selectCoins, type FarmStore } from "@/client/store";
 import { renderWithStore } from "@/client/store/tests/held";
 
@@ -279,5 +280,22 @@ describe("OrderBoard", () => {
 		await user.click(within(board).getByRole("button", { name: "Close Orders" }));
 
 		expect(screen.queryByRole("dialog", { name: "Orders" })).toBeNull();
+	});
+});
+
+describe("the order board's pictures (#1580)", () => {
+	const { serveFrom, settle } = setUpServedArt();
+
+	it("shows the order list beside the heading, and the order board's own picture on its tile", async () => {
+		const url = serveFrom("order-list", "order-list.webp");
+		const user = await setup();
+		const tile = screen.getByRole("button", { name: /^Orders/ }).querySelector("img");
+		await openBoard(user);
+		const findList = () => document.querySelector(`img[src="${url}"]`);
+		expect(findList()).toBeNull();
+
+		await settle(url, true);
+		expect(findList()).not.toBeNull();
+		expect(tile?.getAttribute("src")).toMatch(/order-board\.webp$/);
 	});
 });

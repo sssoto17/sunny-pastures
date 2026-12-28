@@ -245,18 +245,18 @@ The map fills the viewport and the interface floats over it (#612):
   holds, and a pick swaps at once.
 - **Order board (#1147):** the Orders tile shows the veggie crate, with a badge counting the orders
   ready to deliver, and opens a SheetDialog over the map, which never moves: "Orders" in its header
-  with a summary ("2 ready to deliver", "None ready yet" or "Next order in 34 s"), and the crate
-  standing on its top left corner. The slips sit in an oatmeal well, two across on a phone (one in a
-  well under 18 rem, as at 320 px, where two can't hold three goods each) and three on a wider
-  screen, each slot in its own place: orders never move between slots. Every slip is an OrderSlip,
-  one height whatever it holds. An order's goods stand side by side as GoodCounts, its pay is one
-  quiet line (the Coin and the XP sprite with their numbers) under a dashed seam, and its foot is
-  the bin beside a wide Deliver. A ready order is a raised linen slip with a barn red Deliver; a
-  short one is flat and its Deliver is switched off, with no fill. Deliver delivers in one tap, with
-  the coin fountain and count-up (#1054), and the slip turns into the wait for its next order. The
-  bin turns the slip into "Discard order?" and the Level's wait, with a brick Discard on top and
-  Keep it where Deliver was, so a double tap discards nothing; Escape keeps the order first, then
-  closes the board.
+  with a summary ("2 ready to deliver", "None ready yet" or "Next order in 34 s"), and the order
+  list standing on its top left corner (#1580; the crate without its art). The slips sit in an
+  oatmeal well, two across on a phone (one in a well under 18 rem, as at 320 px, where two can't
+  hold three goods each) and three on a wider screen, each slot in its own place: orders never move
+  between slots. Every slip is an OrderSlip, one height whatever it holds. An order's goods stand
+  side by side as GoodCounts, its pay is one quiet line (the Coin and the XP sprite with their
+  numbers) under a dashed seam, and its foot is the bin beside a wide Deliver. A ready order is a
+  raised linen slip with a barn red Deliver; a short one is flat and its Deliver is switched off,
+  with no fill. Deliver delivers in one tap, with the coin fountain and count-up (#1054), and the
+  slip turns into the wait for its next order. The bin turns the slip into "Discard order?" and the
+  Level's wait, with a brick Discard on top and Keep it where Deliver was, so a double tap discards
+  nothing; Escape keeps the order first, then closes the board.
 - **Map controls:** drag to pan everywhere. On desktop, the wheel, the zoom in, zoom out and
   recentre buttons on a small linen tray in the bottom right corner, and the keys (arrows, `+`, `−`,
   `0`; Ctrl or Cmd with `+` and `−` stay the browser's). On a phone, pinch, and double tap on the
@@ -512,6 +512,11 @@ and mutes its count. A small piece sits in its corner: the store's 18 px picture
 left, the UpgradeMark on a store card's top right (on its corner on a phone). A good's count sits
 under its picture, bold and tabular. In forced colours the picked one's edge is Highlight, since its
 fill and shadow vanish there.
+
+### UpgradeIcon
+
+The picture on the wide Upgrade button of a building and of a store (#1580): the art's, 32 px, in
+place of the arrow; without it, the chevron or the ↑ they had. The button's words and height stay.
 
 ### UpgradeMark
 
@@ -856,8 +861,9 @@ on the scrim over the farm, one column in the middle of the screen with 14 px be
 top: a linen ribbon with a 60 px `success` disc holding the Level in Display, the title in Headline
 and a small line under it; one to three big pieces, the middle one of three 14 px higher; the farm's
 veggie crate, 104 px; and a linen cloth, at most 440 px wide, with "Also new", the small pieces and
-Continue, the screen's one barn red. Continue and Escape close it, and a tap beside the pieces
-doesn't. It scrolls only on a screen too short for it.
+Continue, the screen's one barn red. The crate has its own art, shut and open (#1580), and is the
+farm's veggie crate without it. Continue and Escape close it, and a tap beside the pieces doesn't.
+It scrolls only on a screen too short for it.
 
 It starts with the crate alone. The crate pops up shut at about twice its size, wiggles and
 squashes, and after 900 ms opens by itself; a tap anywhere opens it at once. It shrinks to its place
