@@ -29,6 +29,8 @@ export function Coin({ size = "md" }: CoinProps) {
 				crossOrigin="anonymous"
 				// Drawn in the frame it mounts in, so the swap leaves no gap.
 				decoding="sync"
+				// A coin in a map tag can be where a pan starts; an image drag would cancel it.
+				draggable={false}
 				onError={art.onError}
 			/>
 		);

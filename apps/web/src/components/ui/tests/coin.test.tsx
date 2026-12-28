@@ -86,6 +86,14 @@ describe("Coin's art", () => {
 		expect(container.querySelector("img")?.getAttribute("src")).toBe(url);
 	});
 
+	it("can't be dragged, so a pan that starts on a price's coin still moves the map (#1037)", async () => {
+		const url = serveArtFrom("undraggable");
+		const { container } = render(<Coin />);
+		await settle(url, true);
+
+		expect(container.querySelector("img")?.getAttribute("draggable")).toBe("false");
+	});
+
 	it("goes back to the drawn coin if the art's own <img> fails (#1037)", async () => {
 		const url = serveArtFrom("late-failure");
 		const { container } = render(<Coin />);
