@@ -25,8 +25,8 @@ const wheatBubble = "Plant wheat, 2 coins, 12 s";
 
 /** What the injected probe puts on `window`. */
 interface Probe {
-	/** Starts watching: the next trusted tap is the start, `text` inside `selector` the end. */
-	arm(selector: string, text: string): void;
+	/** Starts watching: the next trusted tap is the start, an element matching `selector` the end. */
+	arm(selector: string): void;
 	/** The ms from the armed tap to just after the frame that shows the prediction. */
 	result: Promise<number> | null;
 }
@@ -130,14 +130,14 @@ function installProbe(): void {
 
 	const probe: Probe = {
 		result: null,
-		arm(selector, text) {
+		arm(selector) {
 			isArmed = true;
 			tapAt = null;
 			probe.result = new Promise((resolve) => {
 				const observer = new MutationObserver(() => {
 					const start = tapAt;
 					if (start === null) return;
-					if (document.querySelector(selector)?.textContent.includes(text) !== true) return;
+					if (document.querySelector(selector) === null) return;
 
 					observer.disconnect();
 					isArmed = false;
@@ -229,15 +229,12 @@ async function tapPlant(
 	const dialog = await openPopover(page, label);
 	const answeredBefore = answers.answered();
 
-	await page.evaluate(
-		(index) => {
-			const probe = (window as ProbeWindow).base05Probe;
-			if (probe === undefined) throw new Error("The probe isn't installed.");
-			// The plot's wrapper turns growing, with the time left in its hover pill (#1091).
-			probe.arm(`[data-plot="${String(index)}"][data-status="growing"]`, "12 s");
-		},
-		Number(label.replace("Plot ", "")) - 1,
-	);
+	await page.evaluate((plot) => {
+		const probe = (window as ProbeWindow).base05Probe;
+		if (probe === undefined) throw new Error("The probe isn't installed.");
+		// The plot turns growing, with the wheat's picture on it.
+		probe.arm(`[data-status="growing"] img[alt="${plot}: wheat, growing"]`);
+	}, label);
 	await dialog.getByRole("button", { name: wheatBubble }).tap();
 	// The probe's own limit (#810 review): a prediction that never shows fails here, named, and
 	// not at the test's 180 s timeout.
