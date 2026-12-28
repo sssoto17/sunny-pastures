@@ -56,11 +56,16 @@ const bigPlaces = 3;
 /**
  * The level-up for Levels `from` through `to`, or null when there is none. The newest Level keeps
  * the big places; the earlier Levels' big things come first among the small ones, and the coins,
- * plots, order slots and order goods add up (#1293).
+ * plots, order slots and order goods add up (#1293). The upgrade steps in `owned`
+ * (`listOwnedSteps`) are left out, since the farm has them already (#1566).
  */
-export function viewLevelUp(from: number, to: number): LevelUpView | null {
+export function viewLevelUp(
+	from: number,
+	to: number,
+	owned: readonly string[] = [],
+): LevelUpView | null {
 	const levels = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) =>
-		readLevelUnlocks(from + i),
+		readLevelUnlocks(from + i, owned),
 	).filter((reached) => reached !== null);
 	const top = levels.at(-1);
 	if (top === undefined) return null;

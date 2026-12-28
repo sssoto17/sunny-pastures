@@ -115,7 +115,7 @@ Chickens and cows: feed, produce over time, collect.
 | MUST-02.1 | Chickens eat chicken feed and produce eggs. Cows eat cow feed and produce milk. | `content` |
 | MUST-02.2 | Feeding moves feed from the **barn** into a pen's **trough**, up to the trough's capacity. It is refused if the barn holds no feed of that kind or the trough is full. | `unit`, `accept` |
 | MUST-02.3 | While its trough holds feed, each animal eats one portion and produces one product after its production time. It then eats the next portion if there is one. This goes on without the player, including while they are away. | `unit`, `prop` |
-| MUST-02.4 | Products wait in the pen until collected. Collecting moves them to the barn and gives XP. It is refused if the barn can't hold them all. | `unit`, `accept` |
+| MUST-02.4 | Products wait in the pen until collected. Collecting moves as many as the barn has room for to the barn and gives XP for those; the rest wait. It is refused if the barn is full. | `unit`, `accept` |
 | MUST-02.5 | At the start a trough holds one portion, so each product takes one feeding. Larger troughs are an upgrade (MUST-06.3). | `content` |
 
 ### MUST-03 Production facilities

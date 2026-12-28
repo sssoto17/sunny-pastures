@@ -8,7 +8,7 @@ import { firstListedLevels, gainXp, purchase } from "../progress/index.js";
 import type { ProgressRules } from "../progress/index.js";
 import { refuse } from "../state/index.js";
 import type { Attempt, FarmState, Refused } from "../state/index.js";
-import { countStored, put, take } from "../storage/index.js";
+import { countRoom, countStored, put, take } from "../storage/index.js";
 import type { StorageRules } from "../storage/index.js";
 
 /** A bought pen (ADR-0003, section 5: pens and troughs are stored facts). */
@@ -43,7 +43,7 @@ export type PenAction =
 	| { readonly type: "buyPen"; readonly pen: number }
 	/** Moves feed from the barn into the trough, up to its capacity (MUST-02.2). */
 	| { readonly type: "feed"; readonly pen: number }
-	/** Moves every waiting product to the barn (MUST-02.4). */
+	/** Moves the waiting products the barn has room for to the barn (MUST-02.4). */
 	| { readonly type: "collectProducts"; readonly pen: number }
 	/** Buys the trough's next upgrade step, which raises its capacity (MUST-06.3). */
 	| { readonly type: "upgradeTrough"; readonly pen: number }
@@ -54,6 +54,8 @@ export type PenAction =
 export interface PenRules {
 	/** In content order. */
 	readonly pens: readonly PenRule[];
+	/** Content's `pensCollectWhatFits`: a collect takes what fits, in place of all or nothing. */
+	readonly collectsWhatFits: boolean;
 	readonly progress: ProgressRules;
 	readonly storage: StorageRules;
 }
@@ -94,7 +96,7 @@ export function preparePenRules(
 			},
 		};
 	});
-	return { pens, progress, storage };
+	return { pens, collectsWhatFits: content.pensCollectWhatFits === true, progress, storage };
 }
 
 /** A new farm's pens: none bought, one entry per content pen (MUST-05.6). */
@@ -144,8 +146,9 @@ export function feed(farm: FarmState, index: number, rules: PenRules): Attempt {
 }
 
 /**
- * Moves every waiting product to the barn and gives XP for each, with the level-up coins of any
- * Level it reaches (MUST-02.4, 05.2, 05.4). Refused if there are none or the barn can't hold them.
+ * Moves the waiting products the barn has room for to the barn and gives XP for each, with the
+ * level-up coins of any Level it reaches (MUST-02.4, 05.2, 05.4); the rest wait in the pen. Refused
+ * if there are none or the barn is full. Before rules version 13, refused unless they all fit.
  */
 export function collectProducts(farm: FarmState, index: number, rules: PenRules): Attempt {
 	const found = findPen(farm, index, rules);
@@ -156,12 +159,15 @@ export function collectProducts(farm: FarmState, index: number, rules: PenRules)
 		return refuse(`The ${rule.id} has nothing to collect.`, { kind: "nothingToCollect" });
 	}
 
-	const goods = { good: rule.product, amount: pen.products };
+	// With no room, ask for them all, so put's refusal names what waits.
+	const room = countRoom(farm, rule.product, rules.storage);
+	const amount = rules.collectsWhatFits && room > 0 ? Math.min(room, pen.products) : pen.products;
+	const goods = { good: rule.product, amount };
 	const stored = put(farm, goods, `collecting from the ${rule.id}`, rules.storage);
 	if (!stored.ok) return stored;
 
-	const collected = replacePen(stored.state, index, { ...pen, products: 0 });
-	return { ok: true, state: gainXp(collected, pen.products * rule.xp, rules.progress) };
+	const collected = replacePen(stored.state, index, { ...pen, products: pen.products - amount });
+	return { ok: true, state: gainXp(collected, amount * rule.xp, rules.progress) };
 }
 
 /**
