@@ -12,15 +12,14 @@ describe("UpgradeIcon (#1580)", () => {
 		const url = serveFrom("upgrade", "upgrade.webp");
 		const { container } = render(
 			<>
-				<UpgradeIcon arrow="chevron" />
-				<UpgradeIcon arrow="arrow" />
+				<UpgradeIcon arrow={<b>one</b>} />
+				<UpgradeIcon arrow={<b>two</b>} />
 			</>,
 		);
-		expect(container.querySelector(".lucide-chevron-up")).not.toBeNull();
-		expect(container.querySelector(".lucide-arrow-up")).not.toBeNull();
+		expect(container.textContent).toBe("onetwo");
 
 		await settle(url, true);
 		expect(Array.from(container.querySelectorAll("img"), ({ src }) => src)).toEqual([url, url]);
-		expect(container.querySelector("svg")).toBeNull();
+		expect(container.textContent).toBe("");
 	});
 });

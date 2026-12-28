@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, ChevronUp } from "lucide-react";
 import { useState } from "react";
 
 import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
@@ -152,7 +152,7 @@ function TierUpgrade({
 				setIsAsking(true);
 			}}
 		>
-			<UpgradeIcon arrow="chevron" />
+			<UpgradeIcon arrow={<ChevronUp aria-hidden size={18} />} />
 			Upgrade to tier {next}
 			<span aria-hidden className="h-5 w-px bg-current opacity-35" />
 			<span className="inline-flex items-center gap-1 tabular-nums">

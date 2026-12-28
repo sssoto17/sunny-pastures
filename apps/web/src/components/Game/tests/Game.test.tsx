@@ -307,7 +307,7 @@ describe("Game with the art set (#1295)", () => {
 			expect(isLoading()).toBe(false);
 		});
 
-		// Every other sprite and art picture (#1580) once, at low priority, none of those already drawn.
+		// In idle time, every other sprite once, at low priority, none of those already drawn.
 		await waitFor(() => {
 			expect(decode.requested.some((image) => image.fetchPriority === "low")).toBe(true);
 		});

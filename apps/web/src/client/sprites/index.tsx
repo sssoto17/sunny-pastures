@@ -4,13 +4,8 @@
 // swapping the art needs no code change. The name carries no extension: the placeholders are SVG
 // and the real art is WebP (#1035; PNG before, #943), so `spriteUrl` adds the one its source serves.
 
-import {
-	useEffect,
-	useState,
-	useSyncExternalStore,
-	type ComponentProps,
-	type ReactNode,
-} from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { findArtUrl, isArtSet } from "@/client/art";
 
