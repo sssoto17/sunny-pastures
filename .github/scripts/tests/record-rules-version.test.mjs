@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 const SCRIPT = fileURLToPath(new URL("../record-rules-version.mjs", import.meta.url));
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const SCRIPT_PATH = relative(ROOT, SCRIPT);
+const IMPORTS_PATH = ".github/scripts/ts-imports.mjs";
 const REGISTRY = "packages/sim/src/versions/index.ts";
 const TESTS = "packages/sim/src/versions/tests";
 
@@ -27,7 +28,12 @@ function runIn(root, ...args) {
 function runUnreleased(...args) {
 	const root = mkdtempSync(join(tmpdir(), "record-rules-version-"));
 	try {
-		for (const path of [SCRIPT_PATH, "packages/sim/package.json", "packages/sim/src"]) {
+		for (const path of [
+			SCRIPT_PATH,
+			IMPORTS_PATH,
+			"packages/sim/package.json",
+			"packages/sim/src",
+		]) {
 			cpSync(join(ROOT, path), join(root, path), { recursive: true });
 		}
 		// The recorder's harness imports fast-check, so the copy reads the sim's own install.
@@ -57,6 +63,7 @@ function runWithout(removed, ...args) {
 	try {
 		for (const path of [
 			SCRIPT_PATH,
+			IMPORTS_PATH,
 			"packages/sim/package.json",
 			"packages/sim/src",
 			".prettierrc",

@@ -36,8 +36,8 @@ start from it instead of from the first action. The log is the source of truth; 
 cache of it. _Avoid_: save, checkpoint, backup
 
 **Rules version**: A whole number naming one set of content, and so one version of the rules. Every
-logged action and every snapshot records the rules version it was written under. Once released, a
-rules version's content never changes. _Avoid_: content version, schema version, revision
+logged action and every snapshot records the rules version it was written under. Once it is on
+`main`, a rules version's content never changes. _Avoid_: content version, schema version, revision
 
 **Version upgrade**: Bringing a farm from one rules version's shape to the next, such as adding a
 new good or plot. Not a facility's or pen's upgrade, which the player buys. _Avoid_: migrate,
