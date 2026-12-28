@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
 
-import { Button, Coin, Tooltip } from "@/components/ui";
+import { Button, Coin, Tooltip, useDoubleTapGuard } from "@/components/ui";
 import { joinWords, nameGood } from "@/components/words";
 
 /** A facility's queue slots and job time at one tier, as content sets them (MUST-03.5, 06.2). */
@@ -29,8 +29,6 @@ export interface FacilityTierSectionProps {
 	readonly label: string;
 	/** The facility's tier now, from 1. */
 	readonly tier: number;
-	/** The farm's coins, for the confirm's "500 → 440 coins". */
-	readonly coins: number;
 	/** The sim's reason buying the next tier is refused, or null when it works. */
 	readonly reason: string | null;
 	readonly isReconnecting: boolean;
@@ -41,8 +39,9 @@ export interface FacilityTierSectionProps {
 /**
  * The panel's upgrade, its foot under a hairline (#941; #1144, decided in #1055; the prototype,
  * admin 14 Dec 2026; MUST-06.2): one wide red "Upgrade to tier 2 | 60" button over a muted line of
- * what the tier brings ("Tier 2: 3 slots · 20% faster · unlocks cookies"). A press asks in place:
- * the question, Cancel and Upgrade, and the line with the coins before and after; at the highest
+ * what the tier brings ("Tier 2: 3 slots · 20% faster · unlocks cookies"). A press asks in place,
+ * over the same line: "Upgrade the bakery?", Cancel and Upgrade, as Storage asks. It repeats no
+ * price and no coins left, since the button showed the price (admin, 28 Dec 2026). At the highest
  * tier, a faded "Fully upgraded". When the sim would refuse it, the button is off but focusable,
  * and the light Tooltip says the sim's reason on hover, focus or a press (MUST-12). Every number is
  * content's. Pattern: a presentational component under the dialog's container; the dialog owns the
@@ -88,7 +87,6 @@ interface TierUpgradeProps extends FacilityTierSectionProps {
 function TierUpgrade({
 	label,
 	tier,
-	coins,
 	reason,
 	isReconnecting,
 	onBuy,
@@ -97,27 +95,21 @@ function TierUpgrade({
 }: TierUpgradeProps) {
 	const [isAsking, setIsAsking] = useState(false);
 	const [isTipOpen, setIsTipOpen] = useState(false);
+	const doubleTap = useDoubleTapGuard();
 	const next = String(tier + 1);
 	const shown = price.toLocaleString("en");
 	if (isAsking) {
+		const question = `Upgrade the ${label.toLowerCase()}?`;
 		const answer = (isYes: boolean) => {
 			setIsAsking(false);
 			if (isYes) onBuy();
 		};
 		return (
 			<>
-				<p className="text-center font-display font-semibold tabular-nums">
-					Upgrade the {label.toLowerCase()} to tier {next} for{" "}
-					<span className="inline-flex items-center gap-1 whitespace-nowrap">
-						<Coin size="sm" />
-						{shown}?
-					</span>
+				<p aria-hidden className="text-center font-display font-semibold">
+					{question}
 				</p>
-				<div
-					role="group"
-					aria-label={`Upgrade to tier ${next}?`}
-					className="grid grid-cols-2 gap-2"
-				>
+				<div role="group" aria-label={question} className="grid grid-cols-2 gap-2">
 					<Button
 						isWide
 						onPress={() => {
@@ -131,16 +123,13 @@ function TierUpgrade({
 						isWide
 						isDisabled={isReconnecting}
 						onPress={() => {
-							answer(true);
+							if (!doubleTap.isSecondTap()) answer(true);
 						}}
 					>
-						<ChevronUp aria-hidden size={18} />
 						Upgrade
 					</Button>
 				</div>
-				<p className={lineClass}>
-					{line} · {coins.toLocaleString("en")} → {(coins - price).toLocaleString("en")} coins
-				</p>
+				<p className={lineClass}>{line}</p>
 			</>
 		);
 	}
@@ -154,8 +143,13 @@ function TierUpgrade({
 			isRefused={reason !== null}
 			isDisabled={isReconnecting}
 			onPress={() => {
-				if (reason === null) setIsAsking(true);
-				else setIsTipOpen(true);
+				if (reason !== null) {
+					setIsTipOpen(true);
+					return;
+				}
+
+				doubleTap.start();
+				setIsAsking(true);
 			}}
 		>
 			<ChevronUp aria-hidden size={18} />

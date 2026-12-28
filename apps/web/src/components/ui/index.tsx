@@ -12,6 +12,7 @@ export { Coin } from "./coin";
 export { CoinFountain } from "./coinFountain";
 export { Details } from "./details";
 export { Dialog, useOpenState, type OpenState } from "./dialog";
+export { useDoubleTapGuard } from "./doubleTap";
 export { dropIn } from "./dropIn";
 export { Flight, type ScreenPoint } from "./flight";
 export { Flyout } from "./flyout";

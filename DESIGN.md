@@ -335,7 +335,9 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
   Tooltip on it can say why on hover, focus or a press (the panel's upgrade, #1144).
 - **Wide:** the row's whole width at 52 px tall, its content centred, in place of a size: a panel's
   last action under a hairline, like the facility panel's "Upgrade to tier 2 | 60" with a 1 px
-  divider before the price (#1144).
+  divider before the price (#1144). That one asks in place as Storage does: "Upgrade the bakery?"
+  over Cancel and Upgrade, above the same line of what the tier brings, with no price and no coins
+  left (admin, 28 Dec 2026).
 - **Danger:** brick with white text, for selling or discarding.
 - **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
   action beside the screen's primary, where a brick fill would be a second red. Its confirm then
