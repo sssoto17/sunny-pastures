@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { artUrl } from "@/client/art/tests/artUrl";
+
 import {
 	BellToken,
 	CarriedGood,
@@ -120,7 +122,9 @@ describe("BellToken (#1275)", () => {
 		render(<BellToken label="Orders" />);
 
 		const picture = screen.getByRole("button").querySelector("img");
-		expect(picture?.getAttribute("src")).toBe("https://art.example.test/v3/icons/bell.webp");
+		expect(picture?.getAttribute("src")).toBe(
+			artUrl("icons/bell.webp", "https://art.example.test/v4"),
+		);
 		// Decoration: the button's name is the bell's only name.
 		expect(picture?.getAttribute("alt")).toBe("");
 		if (picture !== null) fireEvent.error(picture);

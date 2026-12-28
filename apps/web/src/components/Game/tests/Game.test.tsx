@@ -11,8 +11,9 @@ import {
 	type Api,
 	type LoadResult,
 } from "@/client/api";
+import { artUrl } from "@/client/art/tests/artUrl";
 import { clientSim as sim } from "@/client/sim";
-import { listSpriteUrls, pictureWaitCap } from "@/client/sprites";
+import { artPictureNames, listSpriteUrls, pictureWaitCap } from "@/client/sprites";
 import { stubDecode, type DecodeStub } from "@/client/sprites/pictures/tests/decode";
 import { createFarmStore } from "@/client/store";
 import { renderWithStore, setFarmFields } from "@/client/store/tests/held";
@@ -312,7 +313,11 @@ describe("Game with the art set (#1295)", () => {
 		});
 		const preloaded = decode.requested.filter((image) => image.fetchPriority === "low");
 		expect(new Set(preloaded.map((image) => image.src))).toEqual(
-			new Set(listSpriteUrls().filter((url) => !drawn.has(url))),
+			new Set(
+				[...listSpriteUrls(), ...artPictureNames.map((name) => artUrl(name))].filter(
+					(url) => !drawn.has(url),
+				),
+			),
 		);
 		expect(new Set(preloaded.map((image) => image.src)).size).toBe(preloaded.length);
 		expect(map.closest("[inert]")).toBeNull();

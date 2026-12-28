@@ -6,6 +6,8 @@ import type { CustomStyle, ScreenPoint } from "./flight";
 export interface CrateProps {
 	/** The crate's picture, square, hidden from assistive tech. */
 	readonly picture: ReactNode;
+	/** The picture it turns into as it opens. */
+	readonly openPicture: ReactNode;
 	/** Shut, it pops up at about twice its size, wiggles and squashes, ready to spring; open, it settles. */
 	readonly isOpen: boolean;
 	readonly ref?: Ref<HTMLSpanElement>;
@@ -20,10 +22,10 @@ export const crateShutMs = 900;
  * Pattern: a presentational atom, its two states two keyframes. Rejected: one long animation, which
  * a tap couldn't cut short.
  */
-export function Crate({ picture, isOpen, ref }: CrateProps) {
+export function Crate({ picture, openPicture, isOpen, ref }: CrateProps) {
 	return (
 		<span ref={ref} aria-hidden data-crate={isOpen ? "open" : "shut"} className={crateBox}>
-			<span className={crate({ isOpen })}>{picture}</span>
+			<span className={crate({ isOpen })}>{isOpen ? openPicture : picture}</span>
 		</span>
 	);
 }

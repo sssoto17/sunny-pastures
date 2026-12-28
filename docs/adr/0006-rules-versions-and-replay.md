@@ -95,6 +95,20 @@ unlocked. Opened 28 Dec 2026, #1553: version 12 starts the cow pen with one cow,
 PR. A farm keeps the cows it has. Opened 28 Dec 2026, #1566: version 13 lets a pen's collect take
 what the barn has room for, frozen in the same PR, so the next tuning opens version 14.)
 
+**Amended 28 Dec 2026 (admin; #1448):** a version's content is **frozen once it is on `main`**, and
+new content opens a new version. This replaces the 6 Dec amendment's open version: `main` deploys to
+staging, whose farms persist, so a farm can act under a version from its first deploy, and nobody
+has to notice that one has. Freezing by hand let two edits through: version 2 while staging served
+it (#926) and version 3 after staging farms had played it (#1127, found by #1191). A third, to
+version 2 (#946), was stopped only because it conflicted with the PR that froze it.
+
+What holds it: the rules-version check compares every version on `main` with the same version in the
+change (section 10, assertion 1), so an edit fails even when the version's hash was never recorded,
+or was edited along with the content. Inside its own PR a new version still changes freely. What
+stays: the PR that adds a version records its `contentHash` and logs, as versions 7 to 12 did, once
+its content is settled. The admin's edit that moves the acceptance tests to the new version number
+changes no content, so the check doesn't touch it.
+
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.
 
@@ -112,6 +126,10 @@ and the snapshot that store the state, not to the state.
   the staging query showed no farm had run it, and the check would fail on every open current
   version, so no version could be current, and deployed, while still open. The manual query in
   [Consequences](#consequences) covers the risk instead.
+- **Frozen when merged** (amended 28 Dec 2026, #1448): not chosen on 6 Dec for version 2, which the
+  admin wanted open while no farm had run it. **Now chosen**, in the amendment above: the manual
+  query it relied on was missed for version 3 (#1127), and since version 5 every version has been
+  frozen before a farm played it anyway, so an open version on `main` has no use left.
 
 ## 3. The base snapshot is written lazily, by the first commit after the release (Q2)
 
@@ -292,6 +310,11 @@ Vitest suite in `packages/sim`, next to the registry, run by `ci / test` (no new
 released version it asserts:
 
 1. **Frozen content:** `stateHash(content)` equals the hash recorded when the version was released.
+   And every version on `main`, recorded or not, has the content it has there (section 2, amended 28
+   Dec 2026; #1448). `.github/scripts/base-versions.mjs` runs `main`'s own sim, taken from git at
+   the merge base, and gives the suite each version's hash. A new version passes; an edited or
+   removed one fails, by name. In a PR into `release` the base is `release`. A base git can't read
+   fails the check; only a copy without git, such as the hand-in's zip, has nothing to compare.
 2. **Old logs replay:** every recorded log of that version replays on today's code to its recorded
    hashes: each row's answer hash and the final farm's (MUST-13.6, section 8).
 3. **Version upgrades are total and keep the farm:** a property over generated farms of that version
@@ -374,10 +397,10 @@ client never replays an old log.
   sections 1 and 2.)
 - **#89's content check runs on every version in the registry**, not only the current one.
 - **Content changes after the first release are new versions.** (Amended 6 Dec 2026, #926: after
-  that version's release. An open version's content is still edited in place, section 2.)
-  `CONSTRAINTS.md`'s "Content change" row waited on this decision. Its reason now cites this ADR,
-  and it still escalates every content change (admin, 11 Nov). Narrowing it once the rules-version
-  check exists is the admin's call.
+  that version's release. An open version's content is still edited in place, section 2. Amended 28
+  Dec 2026, #1448: once the version is on `main`.) `CONSTRAINTS.md`'s "Content change" row waited on
+  this decision. Its reason now cites this ADR, and it still escalates every content change (admin,
+  11 Nov). Narrowing it once the rules-version check exists is the admin's call.
 - **Accepted trade-off: rules code is frozen only by sampled logs.** A refactor can change an edge
   case no recorded log reaches. The rules-version check narrows that, and the production audit
   (MUST-16.3) flags a farm it hits. Fixing an exploit retroactively is not possible without breaking
@@ -394,14 +417,16 @@ client never replays an old log.
 - **A rollback is a new version.** Withdrawing a released version would strand every farm that has
   acted under it.
 - **Accepted trade-off: nothing fails when `main` serves an open version** (section 2, amended 6 Dec
-  2026, #926). The frozen-content check covers only versions with a `contentHash`, so the guard
-  that's missing is one against a farm acting under an open version while its content still changes:
-  that farm's logged rows would then replay under different content, a logged action can be refused,
-  and the farm answers 503 on every load. A manual step covers it: before the admin takes an open
-  version's `contentHash` and logs, and before any edit to an open version's content once it is
-  current on staging, the admin queries staging for rows under that version. Staging is the only
-  environment whose farms persist today; once production is one, the query runs there too. For
-  version N, here version 2:
+  2026, #926). **No longer accepted** (28 Dec 2026, #1448): a version on `main` is frozen and the
+  rules-version check holds it, so the query below isn't needed before an edit. As it stood: the
+  frozen-content check covers only versions with a `contentHash`, so the guard that's missing is one
+  against a farm acting under an open version while its content still changes: that farm's logged
+  rows would then replay under different content, a logged action can be refused, and the farm
+  answers 503 on every load. A manual step covers it: before the admin takes an open version's
+  `contentHash` and logs, and before any edit to an open version's content once it is current on
+  staging, the admin queries staging for rows under that version. Staging is the only environment
+  whose farms persist today; once production is one, the query runs there too. For version N, here
+  version 2:
 
   ```sql
   select (select count(*) from game.actions where rules_version = 2) as actions,

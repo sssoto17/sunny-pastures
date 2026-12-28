@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedFacility } from "@sunny-pastures/sim";
 
+import { artUrl } from "@/client/art/tests/artUrl";
 import { clientSim as sim } from "@/client/sim";
 import { FarmProvider } from "@/client/store/context";
 import { createHeldStore, renderWithStore, setFarmFields } from "@/client/store/tests/held";
@@ -196,7 +197,7 @@ describe("the onboarding tag over a pen's ghost", () => {
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
 			this: HTMLElement,
 		) {
-			const top = this.getAttribute("src")?.includes("grain_bin") === true ? -90 : -10;
+			const top = this.getAttribute("src") === artUrl("props/grain_bin_1.webp") ? -90 : -10;
 			return new DOMRect(0, this.hasAttribute("data-lot-ghost") ? top : 0, 256, 148);
 		});
 		renderHint(withMill([], { barn: { chickenFeed: 2 } }), { openPlot: null });

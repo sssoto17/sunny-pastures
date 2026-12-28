@@ -36,9 +36,9 @@ export type { FarmLog } from "./compareLog.js";
 export interface RulesVersion {
 	readonly content: Content;
 	/**
-	 * `stateHash(content)`, recorded when the version is released (first reaches an environment
-	 * whose farms persist), or null while it is unreleased and its content may still change. Once
-	 * set, the content is frozen: the rules-version check fails if it no longer hashes to this.
+	 * `stateHash(content)`, recorded in the PR that adds the version once its content is settled,
+	 * or null until then. The content is frozen once this is set, and once the version is on `main`
+	 * whether it is set or not (section 2, #1448): the rules-version check fails on an edit.
 	 */
 	readonly contentHash: string | null;
 }

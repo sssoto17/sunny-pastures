@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import type { Api } from "@/client/api";
+import { artUrl } from "@/client/art/tests/artUrl";
 import { stubRefusingStorage } from "@/client/mark/tests/storage";
 import { clientSim as sim } from "@/client/sim";
 import { createFarmStore } from "@/client/store";
@@ -488,7 +489,7 @@ describe("GoodPicture", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const { container } = render(<GoodPicture id="egg" />);
 		const picture = container.querySelector("img");
-		expect(picture?.getAttribute("src")).toBe("https://art.example.test/sprites/icons/egg.webp");
+		expect(picture?.getAttribute("src")).toBe(artUrl("icons/egg.webp"));
 
 		if (picture) fireEvent.error(picture);
 

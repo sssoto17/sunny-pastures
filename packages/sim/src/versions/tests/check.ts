@@ -30,6 +30,26 @@ export function listFrozenFaults(registry: Registry): string[] {
 }
 
 /**
+ * Assertion 1 against `main` (section 2, amended 28 Dec 2026; #1448): each version that `main` has,
+ * given as its content's hash there, version 1 first, still has that content. It holds a version
+ * whose hash was never recorded, and one whose recorded hash was edited along with its content.
+ */
+export function listMergedFaults(registry: Registry, merged: readonly string[]): string[] {
+	const all = listVersions(registry);
+	return merged.flatMap((hash, i) => {
+		const version = String(i + 1);
+		const entry = all[i];
+		if (entry === undefined) return [`version ${version} is on main, but not in the registry`];
+
+		return stateHash(entry.content) === hash
+			? []
+			: [
+					`version ${version} is on main, so its content is frozen, but its content here is different: add a new version instead`,
+				];
+	});
+}
+
+/**
  * Assertion 2, old logs replay: each recorded log replays on today's code to every row's hash,
  * and `replay` ends on the last row's farm, which advanced offline to `to` hashes to the log's.
  */

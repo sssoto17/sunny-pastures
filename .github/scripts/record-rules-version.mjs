@@ -16,13 +16,14 @@
 // everything N's content makes, so the recording reaches the features the generator's runs miss.
 // It writes versions/tests/rulesVersion<N>Steered.ts, refused in the same cases.
 //
-// Node 24 runs the sim's TypeScript as it stands (type stripping); a resolve hook maps the sim's
-// `.js` import paths to their `.ts` files. Exit codes: 0 recorded, 1 refused, 2 could not run.
+// Node 24 runs the sim's TypeScript as it stands (ts-imports.mjs). Exit codes: 0 recorded, 1 refused,
+// 2 could not run.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import "./ts-imports.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const VERSIONS = join(ROOT, "packages/sim/src/versions");
@@ -46,17 +47,6 @@ if (isUsage || !Number.isSafeInteger(version) || version < 1) {
 }
 const name = `rulesVersion${version}${scenario === "steered" ? "Steered" : ""}`;
 
-registerHooks({
-	resolve(specifier, context, next) {
-		try {
-			return next(specifier, context);
-		} catch (error) {
-			const isSimPath = specifier.startsWith(".") && specifier.endsWith(".js");
-			if (!isSimPath || error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
-			return next(`${specifier.slice(0, -3)}.ts`, context);
-		}
-	},
-});
 const { listVersions, registry } = await import(join(VERSIONS, "index.ts"));
 const { stateHash } = await import(join(ROOT, "packages/sim/src/index.ts"));
 const { recordLogs, recordSteered } = await import(join(TESTS, "record.ts"));

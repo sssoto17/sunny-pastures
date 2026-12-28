@@ -4,7 +4,8 @@
 // swapping the art needs no code change. The name carries no extension: the placeholders are SVG
 // and the real art is WebP (#1035; PNG before, #943), so `spriteUrl` adds the one its source serves.
 
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { findArtUrl, isArtSet } from "@/client/art";
 
@@ -140,7 +141,8 @@ export function spriteUrl(id: SpriteId): string {
 export function listSpriteUrls(): string[] {
 	if (!isArtSet()) return [];
 
-	return Object.keys(spriteManifest).filter(isSpriteId).map(spriteUrl);
+	// Two sprites can share a file: the barn's icon and its building (#1037).
+	return [...new Set(Object.keys(spriteManifest).filter(isSpriteId).map(spriteUrl))];
 }
 
 /** The longest the loading screen waits for the first view's pictures, in ms (#1295). */
@@ -157,9 +159,15 @@ export async function waitForFirstView(): Promise<void> {
 
 /**
  * Preloads every sprite in `listSpriteUrls` the page doesn't draw yet, once each, at low priority
- * in idle time, and holds it until the returned cancel (#1295). Nothing while the art is unset.
+ * in idle time, and holds it until the returned cancel (#1295). The pictures that replace another
+ * are asked for too, so a dialog that shows one draws it from its first frame. Nothing while the art
+ * is unset.
  */
 export function preloadAllSprites(): () => void {
+	for (const name of artPictureNames) {
+		const url = findArtUrl(name);
+		if (url !== null) void requestArt(url, "low");
+	}
 	return preloadSprites(listSpriteUrls());
 }
 
@@ -313,6 +321,111 @@ function useDecodedSwap(next: Shown): Shown {
 		};
 	}, [isHeld, src]);
 	return isHeld ? shown : next;
+}
+
+/** Art that is ready to draw: its file, and the handler for an `<img>` that still fails to load it. */
+export interface DecodedArt {
+	readonly src: string;
+	readonly onError: () => void;
+}
+
+/**
+ * `id`'s art once it has decoded; null before that, when it failed to load and while the art is
+ * unset, so the caller keeps its own drawing until the art can replace it in one frame. For a
+ * picture whose fallback isn't a placeholder file: the coin (#1037). Each file is asked for once per
+ * page, however many pictures show it, and a failed one isn't retried until the page loads again.
+ * Pattern: an external store that every picture of the file subscribes to, so they all swap
+ * together and one that mounts later draws the art at once. Rejected: `useSprite`, which draws the
+ * art's `<img>` before it knows that the file is there, so a missing file shows as a gap first.
+ */
+export function useDecodedArt(id: SpriteId): DecodedArt | null {
+	return useDecodedFile(`${spriteManifest[id].name}.webp`);
+}
+
+/**
+ * The art's pictures that stand in for what a place shows without them (#1580): no placeholder, so
+ * they are no sprites.
+ */
+export const artPictureNames = [
+	"order-list.webp",
+	"level-crate.webp",
+	"level-crate-open.webp",
+	"upgrade.webp",
+] as const;
+
+export interface ArtPictureProps {
+	readonly name: (typeof artPictureNames)[number];
+	/** What the place shows until the file has decoded, or without one. */
+	readonly fallback: ReactNode;
+	readonly className?: string;
+}
+
+/** One of `artPictureNames` in place of `fallback`, as `useDecodedArt` swaps it. Decoration only. */
+export function ArtPicture({ name, fallback, className }: ArtPictureProps) {
+	const art = useDecodedFile(name);
+	if (art === null) return fallback;
+
+	return (
+		<img
+			src={art.src}
+			alt=""
+			aria-hidden
+			className={className}
+			crossOrigin="anonymous"
+			// Drawn in the frame it mounts in, so the swap leaves no gap.
+			decoding="sync"
+			draggable={false} // on a button, an image drag would cancel a press that moves
+			onError={art.onError}
+		/>
+	);
+}
+
+/** `useDecodedArt` by the name the game calls the file. */
+function useDecodedFile(name: string): DecodedArt | null {
+	const url = findArtUrl(name);
+	const isReady = useSyncExternalStore(
+		subscribeToArt,
+		() => url !== null && readyArt.has(url),
+		() => false,
+	);
+	useEffect(() => {
+		if (url !== null) void requestArt(url);
+	}, [url]);
+	if (url === null || !isReady) return null;
+
+	return {
+		src: url,
+		onError() {
+			readyArt.delete(url);
+			notifyArtListeners();
+		},
+	};
+}
+
+/** The art files `useDecodedArt` has asked for, and those of them that can be drawn. */
+const requestedArt = new Set<string>();
+const readyArt = new Set<string>();
+const artListeners = new Set<() => void>();
+
+function subscribeToArt(listener: () => void): () => void {
+	artListeners.add(listener);
+	return () => {
+		artListeners.delete(listener);
+	};
+}
+
+function notifyArtListeners(): void {
+	for (const listener of artListeners) listener();
+}
+
+async function requestArt(url: string, priority: "high" | "low" = "high"): Promise<void> {
+	if (requestedArt.has(url)) return;
+
+	requestedArt.add(url);
+	if (!(await decodePicture(url, priority))) return;
+
+	readyArt.add(url);
+	notifyArtListeners();
 }
 
 function placeholderUrl(id: SpriteId): string {

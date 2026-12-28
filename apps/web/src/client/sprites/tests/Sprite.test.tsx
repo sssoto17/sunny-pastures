@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { artUrl } from "@/client/art/tests/artUrl";
+
 import { Sprite } from "../index";
 import { stubDecode } from "../pictures/tests/decode";
 
@@ -29,7 +31,7 @@ describe("Sprite", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		render(<Sprite id="chickenPen" alt="Chicken pen" />);
 		const sprite = screen.getByRole("img", { name: "Chicken pen" });
-		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/chicken-pen.webp");
+		expect(sprite.getAttribute("src")).toBe(artUrl("chicken-pen.webp"));
 
 		fireEvent.error(sprite);
 		expect(sprite.getAttribute("src")).toBe("/sprites/placeholder/chicken-pen.svg");
@@ -47,9 +49,7 @@ describe("Sprite", () => {
 		expect(still.getAttribute("class")).toBe("size-8");
 		const sheet = still.querySelector("image");
 		if (sheet === null) throw new Error("No sheet.");
-		expect(sheet.getAttribute("href")).toBe(
-			"https://art.example.test/sprites/animals/cow/cow-idle-side.webp",
-		);
+		expect(sheet.getAttribute("href")).toBe(artUrl("animals/cow/cow-idle-side.webp"));
 		expect(sheet.getAttribute("width")).toBe("6");
 
 		fireEvent.error(sheet);
@@ -72,7 +72,7 @@ describe("Sprite", () => {
 		// jsdom can't decode, so the next stage is drawn once its decode gives up (#1295).
 		await waitFor(() => {
 			expect(screen.getByRole("img", { name: "Wheat" }).getAttribute("src")).toBe(
-				"https://art.example.test/sprites/wheat-2.webp",
+				artUrl("wheat-2.webp"),
 			);
 		});
 	});
@@ -84,13 +84,13 @@ describe("Sprite", () => {
 		const { rerender } = render(<Sprite id="wheat1" alt="Wheat" />);
 		rerender(<Sprite id="wheat2" alt="Wheat" />);
 		const sprite = screen.getByRole("img", { name: "Wheat" });
-		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/wheat-1.webp");
+		expect(sprite.getAttribute("src")).toBe(artUrl("wheat-1.webp"));
 
 		await act(async () => {
-			decode.settle("https://art.example.test/sprites/wheat-2.webp", true);
+			decode.settle(artUrl("wheat-2.webp"), true);
 			await Promise.resolve();
 		});
-		expect(sprite.getAttribute("src")).toBe("https://art.example.test/sprites/wheat-2.webp");
+		expect(sprite.getAttribute("src")).toBe(artUrl("wheat-2.webp"));
 	});
 
 	it("sizes the drawing by what it shows, so a fallen-back sprite is laid out as a placeholder", () => {
