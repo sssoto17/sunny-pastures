@@ -101,7 +101,7 @@ describe("the pen's panel (#1263)", () => {
 		expect(within(dialog).getByRole("button", { name: "Buy the feed mill" })).toBeTruthy();
 	});
 
-	it("buys an upgrade, and says the sim's reason in the tooltip of one that's off", async () => {
+	it("buys an upgrade, and prints the sim's reason beside one that's off", async () => {
 		const user = userEvent.setup();
 		const { dialog, store, onUpgrade } = renderPanel({ coins: 45 });
 
@@ -110,32 +110,29 @@ describe("the pen's panel (#1263)", () => {
 		expect(onUpgrade.mock.calls).toEqual([["trough"]]);
 		const add = within(dialog).getByRole("button", { name: "Add a chicken. Needs 45 more coins." });
 		expect(add.getAttribute("aria-disabled")).toBe("true");
+		expect(within(dialog).getByText("Needs 45 more coins.")).toBeTruthy();
 		await user.click(add);
-		expect((await screen.findByRole("tooltip", { hidden: true })).textContent).toBe(
-			"4 chickens instead of 3, so the pen makes more eggs at once. Each chicken eats its own portion of feed. Needs 45 more coins.",
-		);
+		expect(store.getState().predicted?.pens[0]?.animals).toHaveLength(3);
 		expect(onUpgrade).toHaveBeenCalledOnce();
 	});
 
+	it("prints what each upgrade brings, with no tooltip to open (#1527)", () => {
+		const { dialog } = renderPanel({ coins: 500 });
+
+		expect(within(dialog).getByText("Holds 1 → 5 portions")).toBeTruthy();
+		expect(within(dialog).getByText("Feeds them while you're away.")).toBeTruthy();
+		expect(within(dialog).getByText("3 → 4 in the pen")).toBeTruthy();
+		expect(within(dialog).queryByRole("button", { name: /^About/ })).toBeNull();
+	});
+
 	it.each([
-		[
-			1,
-			"Holds 5 portions of feed instead of 1. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
-		],
-		[
-			10,
-			"Holds 10 portions of feed, the most it can. Fill it while the chickens eat, and they feed themselves from it, even while you're away.",
-		],
-	])("a tap on the ⓘ explains a trough of %i and buys nothing (#1527)", async (size, words) => {
-		const user = userEvent.setup();
-		const pens = [{ ...pen, troughCapacity: size }, null];
-		const { dialog, store, onUpgrade } = renderPanel({ coins: 500, pens });
+		[{}, null],
+		[{ trough: 2, troughCapacity: 5 }, "2 / 5"],
+	])("meters what a larger trough stores, and not the first one (#1527): %o", (size, words) => {
+		const { dialog } = renderPanel({ pens: [{ ...pen, ...size }, null] });
 
-		await user.click(within(dialog).getByRole("button", { name: "About: Larger trough" }));
-
-		expect((await screen.findByRole("tooltip", { hidden: true })).textContent).toBe(words);
-		expect(store.getState().predicted?.coins).toBe(500);
-		expect(onUpgrade).not.toHaveBeenCalled();
+		const meter = within(dialog).queryByRole("meter", { name: "Trough" });
+		expect(meter?.getAttribute("aria-valuetext") ?? null).toBe(words);
 	});
 
 	it.each([
@@ -149,7 +146,7 @@ describe("the pen's panel (#1263)", () => {
 	});
 
 	it("does the same for the cow pen, with its own feed", () => {
-		const cows: OwnedPen = { trough: 0, animals: [hungry], products: 0 };
+		const cows: OwnedPen = { trough: 0, animals: [hungry, hungry], products: 0 };
 		const { dialog } = renderPanel({ pens: [null, cows], silo: { corn: 0 } }, 1);
 		expect(within(dialog).getByText("No cow feed left.")).toBeTruthy();
 		expect(within(dialog).getByRole("list", { name: "Where cow feed comes from" })).toBeTruthy();

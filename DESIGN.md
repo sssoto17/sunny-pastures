@@ -516,6 +516,16 @@ linen with a muted arrow otherwise; that at half opacity when the upgrade is loc
 coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is
 Highlight. The card's name says the same in words.
 
+### UpgradeRow
+
+One upgrade in a panel (admin, 28 Dec 2026), in place of a button that needs a tooltip: a 48 px
+picture, the words, and what it costs at the end. The words are the title (14 px bold), or a Meter
+where the piece holds something ("Trough 2 / 5"), then the step now and after (12.8 px bold,
+tabular) and one muted line of what it brings; short of coins, the reason takes that line's place in
+body colour. At the end stands a secondary Button with ↑ (larger) or + (one more) and the Price;
+locked, no button but a lock and "Level 12" in muted; at the most, a `done` Note ("Largest", "Full
+pen"). When the last step takes the button away, focus moves to the row.
+
 ### Note
 
 A short bold 14 px line whose colour backs up its words (#1265): `ok` in hedge green ("Ask for 3,
@@ -945,11 +955,11 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   mill's panel as its Chain stop does, while the map glides the mill and its panel into view (400
   ms, `ease-in-out`). On a phone the pen's own panel glides the pen to the top middle, over the
   sheet.
-- **A pen's upgrades (#1527):** hover or keyboard focus on either upgrade says what it does in the
-  Tooltip, in content's numbers ("Holds 5 portions of feed instead of 1. …"), then the sim's reason
-  while it is off. A finger's tap buys, so a small raised ⓘ on the button's lower right corner says
-  the same on a tap and never buys. A larger trough stores feed, which the animals eat by
-  themselves: the pen's hover card and its panel say how much, the feed's picture and "Trough 2/5",
+- **A pen's upgrades (#1527; admin, 28 Dec 2026):** two UpgradeRows under a hairline, the trough and
+  the animals, ruled by an `edge` divider. Each prints what the pen has and what the next step
+  brings, in content's numbers ("Holds 5 → 10 portions", "Feeds them while you're away."), so
+  neither has a Tooltip or an ⓘ. A larger trough stores feed, which the animals eat by themselves:
+  the panel's row meters how much, and the pen's hover card says "Trough 2/5" by the feed's picture,
   never the map (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest
   while the trough has room and the barn holds feed. A tap on it fills the trough; a hold over the
   pen feeds the animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst
