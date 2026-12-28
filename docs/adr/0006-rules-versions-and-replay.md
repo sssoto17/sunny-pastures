@@ -92,7 +92,8 @@ in the same PR, its upgrade changing `pens`: each upgraded trough gets its step'
 Opened 27 Dec 2026, #1533: version 11 spreads the unlocks over 15 Levels, frozen in the same PR. Its
 upgrade changes `xp`, `coins` and `plots`: a farm moves to the Level that keeps what it had
 unlocked. Opened 28 Dec 2026, #1553: version 12 starts the cow pen with one cow, frozen in the same
-PR, so the next tuning opens version 13. A farm keeps the cows it has.)
+PR. A farm keeps the cows it has. Opened 28 Dec 2026, #1566: version 13 lets a pen's collect take
+what the barn has room for, frozen in the same PR, so the next tuning opens version 14.)
 
 The state still carries no version field (ADR-0003, section 1): the version belongs to the log row
 and the snapshot that store the state, not to the state.

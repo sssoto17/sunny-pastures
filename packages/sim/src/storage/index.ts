@@ -100,7 +100,7 @@ export function upgradeStorage(
  */
 export function put(farm: FarmState, goods: GoodCount, what: string, rules: StorageRules): Attempt {
 	const store = findStore(goods.good, rules);
-	const room = capacityOf(farm, store, rules.stores[store]) - sumGoods(farm[store]);
+	const room = countRoom(farm, goods.good, rules);
 	if (goods.amount > room) {
 		const unit = store === "silo" ? "crop" : "good";
 		return refuse(
@@ -144,6 +144,12 @@ export function take(
 /** How many of `good` the farm holds, in the good's store (#86: feeding fills a trough from it). */
 export function countStored(farm: FarmState, good: string, rules: StorageRules): number {
 	return countHeld(farm, findStore(good, rules), good);
+}
+
+/** How many more of `good` its store has room for (#1566: a pen's products move as far as they fit). */
+export function countRoom(farm: FarmState, good: string, rules: StorageRules): number {
+	const store = findStore(good, rules);
+	return capacityOf(farm, store, rules.stores[store]) - sumGoods(farm[store]);
 }
 
 interface StoreRule {

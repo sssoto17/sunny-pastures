@@ -82,6 +82,11 @@ describe("viewNextLevel", () => {
 		});
 	});
 
+	it("counts no upgrade the farm already has (#1566)", () => {
+		expect(viewNextLevel(10)?.more).toBe("Plus 70 coins and upgrades.");
+		expect(viewNextLevel(10, ["cowPen animals 1"])?.more).toBe("Plus 70 coins and an upgrade.");
+	});
+
 	it("pictures something at every Level from 2 up", () => {
 		const levels = currentContent.levels.map((_row, i) => i + 1).slice(1);
 

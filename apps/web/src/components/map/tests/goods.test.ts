@@ -85,6 +85,28 @@ describe("findLotGoods", () => {
 		});
 	});
 
+	it("collects the eggs the barn has room for, and leaves the rest (#1566)", () => {
+		const farm = { ...withHens(5), barn: { bread: capacity - 2 } };
+
+		expect(findLotGoods(chickenPen, farm)).toMatchObject({
+			count: 5,
+			collects: 1,
+			collected: "2 eggs",
+			collectedCount: 2,
+			flying: "egg,egg",
+		});
+	});
+
+	it("collects no eggs into a full barn", () => {
+		const farm = { ...withHens(5), barn: { bread: capacity } };
+
+		expect(findLotGoods(chickenPen, farm)).toMatchObject({
+			count: 5,
+			collects: 0,
+			collectedCount: 0,
+		});
+	});
+
 	it("shows milk pails for milk, and flies the single milk (#1365)", () => {
 		expect(findLotGoods(cowPen, farmWith({ pens: [null, penWith(2)] }))).toMatchObject({
 			pictures: "milkPail,milkPail",
