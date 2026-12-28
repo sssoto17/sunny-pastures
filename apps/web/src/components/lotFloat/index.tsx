@@ -30,7 +30,7 @@ export interface LotFloatProps {
 	readonly anchor: RefObject<HTMLElement | null>;
 	/**
 	 * `badge`: the card's disc (9 px in from its corner, its border and padding) on the lot's `LotBadge`,
-	 * as large as the map's zoom draws it (#1369); `below`: centred 8 px under the building (the
+	 * as large as the badge (#1369); `below`: centred 8 px under the building (the
 	 * phone's head); `cue`: words rising a quarter down the building, over an open panel: off its
 	 * right on a phone, and over its middle on a desktop, where the panel stands beside it (#1359).
 	 */
@@ -92,14 +92,16 @@ function placeFloat(
 	at: LotFloatProps["at"],
 	zoom: number,
 ): CSSProperties & Partial<Record<"--cue-right" | "--cue-middle" | "--map-zoom", string>> {
+	// As the badge's own `scale`: it shrinks with the map, and grows no further than 48 px (#1558).
+	const badgeZoom = Math.min(1, zoom);
 	switch (at) {
 		case "badge":
-			// The badge's left edge is 36 map px in from the lot's right, its top 48 over the lot; the
-			// card, off the map, draws its disc at the same zoom, so the picture never jumps (#1369).
+			// The badge's middle is 12 map px in from the lot's right and 24 over the lot; the card, off
+			// the map, draws its disc at the badge's zoom, so the picture never jumps (#1369).
 			return {
-				left: box.right - 36 * zoom - 9,
-				top: box.top - 48 * zoom - 9,
-				"--map-zoom": String(zoom),
+				left: box.right - 12 * zoom - 24 * badgeZoom - 9,
+				top: box.top - 24 * zoom - 24 * badgeZoom - 9,
+				"--map-zoom": String(badgeZoom),
 			};
 		case "below":
 			return { left: box.left + box.width / 2, top: box.bottom + 8, translate: "-50% 0" };
@@ -176,7 +178,7 @@ export function LotBadge({ kind, index, good, progress, hover, onPress }: LotBad
 			<span
 				{...{ [`data-${kind}-badge`]: "" }}
 				data-takes-press=""
-				className="absolute right-0 bottom-full size-12 translate-x-1/4 cursor-pointer rounded-full"
+				className="absolute right-0 bottom-full size-12 translate-x-1/4 cursor-pointer rounded-full [scale:min(1,calc(1/var(--map-zoom,1)))]"
 				// The map's layer takes no presses; the badge does.
 				style={{ pointerEvents: "auto" }}
 				onClick={onPress}
