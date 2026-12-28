@@ -140,7 +140,8 @@ export function spriteUrl(id: SpriteId): string {
 export function listSpriteUrls(): string[] {
 	if (!isArtSet()) return [];
 
-	return Object.keys(spriteManifest).filter(isSpriteId).map(spriteUrl);
+	// Two sprites can share a file: the barn's icon and its building (#1037).
+	return [...new Set(Object.keys(spriteManifest).filter(isSpriteId).map(spriteUrl))];
 }
 
 /** The longest the loading screen waits for the first view's pictures, in ms (#1295). */

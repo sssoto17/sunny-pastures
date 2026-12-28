@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
+import { artUrl } from "@/client/art/tests/artUrl";
 import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
 import { spritePartClass } from "@/components/ui";
@@ -23,7 +24,10 @@ import { lots } from "../lots";
 
 const { readOpaqueProps } = vi.hoisted(() => ({
 	readOpaqueProps: vi.fn<ReadPixels>((src, toSize) => {
-		if (!src.includes("/props/")) return Promise.resolve(null);
+		const isProp = decorations.some(
+			({ path }) => path.startsWith("props/") && src === artUrl(path),
+		);
+		if (!isProp) return Promise.resolve(null);
 
 		const size = toSize({ width: 40, height: 40 });
 		const data = Array.from({ length: size.width * size.height * 4 }, (_unused, i) =>
@@ -239,7 +243,7 @@ describe("FarmMap lot parts", () => {
 		renderMap();
 
 		const stall = screen.getByRole("img", { name: "Order stall" });
-		expect(stall.getAttribute("src")).toBe("https://art.example.test/sprites/order-stall.webp");
+		expect(stall.getAttribute("src")).toBe(artUrl("order-stall.webp"));
 		expect(stall.getAttribute("fetchpriority")).toBe("high");
 		expect(stall.getAttribute("loading")).toBeNull();
 	});

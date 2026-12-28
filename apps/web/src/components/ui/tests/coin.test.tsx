@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { artUrl } from "@/client/art/tests/artUrl";
 import { stubDecode, type DecodeStub } from "@/client/sprites/pictures/tests/decode";
 
 import { Coin } from "../coin";
@@ -13,7 +14,7 @@ import { Coin } from "../coin";
 function serveArtFrom(name: string): string {
 	const base = `https://art.example.test/${name}`;
 	vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
-	return `${base}/coins.webp`;
+	return artUrl("coins.webp", base);
 }
 
 describe("Coin's art", () => {
