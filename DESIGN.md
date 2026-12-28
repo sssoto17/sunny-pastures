@@ -711,18 +711,18 @@ in words.
 
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
-RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It covers the badge it opens from, its disc drawn at the map's zoom as the badge is, so the
-good's picture keeps one size and place from the badge into the card and back; the words keep their
-own size (#1369). It grows out of its disc as the prototype's does (#1173): a round box 2 px clear
-of the disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents
-fade in from 30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into
-the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again.
-Both run for every player (a jump is harder to follow, #1055). Keyboard focus moving onto a building
-or pen with a badge opens it too; it follows its badge as the keys move the map, and Escape closes
-it (#1369). A building's desktop hover stands it with its disc on the badge, its queue under the
-name: each slot's disc and its word, so the card is as tall as the head, the discs and their words
-(#1203).
+RingBadge), the name in Fredoka at 18 px and one bold muted line, with room for a Meter 6 px under
+it (the pen's trough, #1527); what follows lines up under the name. It covers the badge it opens
+from, its disc drawn at the map's zoom as the badge is, so the good's picture keeps one size and
+place from the badge into the card and back; the words keep their own size (#1369). It grows out of
+its disc as the prototype's does (#1173): a round box 2 px clear of the disc grows to the card's own
+edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from 30% of that time. When
+the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160 ms
+(`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for every
+player (a jump is harder to follow, #1055). Keyboard focus moving onto a building or pen with a
+badge opens it too; it follows its badge as the keys move the map, and Escape closes it (#1369). A
+building's desktop hover stands it with its disc on the badge, its queue under the name: each slot's
+disc and its word, so the card is as tall as the head, the discs and their words (#1203).
 
 ### SlotDisc
 
@@ -959,7 +959,7 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   the animals, ruled by an `edge` divider. Each prints what the pen has and what the next step
   brings, in content's numbers ("Holds 5 → 10 portions", "Feeds them while you're away."), so
   neither has a Tooltip or an ⓘ. A larger trough stores feed, which the animals eat by themselves:
-  the panel's row meters how much, and the pen's hover card says "Trough 2/5" by the feed's picture,
+  the panel's row meters how much, and so does the pen's hover card, "Trough 2 / 5" under its line,
   never the map (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest
   while the trough has room and the barn holds feed. A tap on it fills the trough; a hold over the
   pen feeds the animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst
