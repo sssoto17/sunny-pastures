@@ -1,10 +1,11 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { currentContent, currentRulesVersion, type FarmState } from "@sunny-pastures/sim";
 
 import { clientSim as sim } from "@/client/sim";
+import { setUpServedArt } from "@/client/sprites/tests/servedArt";
 import { createFarmStore, selectLevel, type FarmStore } from "@/client/store";
 import { accept, createFakeApi, failure, type FakeApi } from "@/client/store/tests/fakeApi";
 import { renderWithStore } from "@/client/store/tests/held";
@@ -254,5 +255,34 @@ describe("LevelUp", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("the level-up's crate (#1580)", () => {
+	const { serveFrom, settle } = setUpServedArt();
+	const readCrate = () => document.querySelector("[data-crate] img")?.getAttribute("src");
+
+	it("shows its shut picture, then its open one as it opens", async () => {
+		const open = serveFrom("level-crate", "level-crate-open.webp");
+		const shut = open.replace("-open", "");
+		await setup(farmAt(20), "1");
+		await settle(shut, true);
+		expect(readCrate()).toBe(shut);
+
+		fireEvent.pointerDown(screen.getByRole("dialog"));
+		await settle(open, true);
+		expect(readCrate()).toBe(open);
+	});
+
+	it("keeps the shut picture without an open one, and the farm's crate without either", async () => {
+		const open = serveFrom("level-crate-missing", "level-crate-open.webp");
+		const shut = open.replace("-open", "");
+		await setup(farmAt(20), "1");
+		expect(readCrate()).toMatch(/order-board\.webp$/);
+
+		await settle(shut, true);
+		fireEvent.pointerDown(screen.getByRole("dialog"));
+		await settle(open, false);
+		expect(readCrate()).toBe(shut);
 	});
 });

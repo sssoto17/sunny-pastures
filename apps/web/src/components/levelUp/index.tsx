@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { Sprite } from "@/client/sprites";
+import { ArtPicture, Sprite } from "@/client/sprites";
 import { selectReachedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
 import { listOwnedSteps } from "@/client/unlocks";
@@ -50,7 +50,8 @@ export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
 				key: reward.key,
 				piece: <RewardPicture reward={reward} size="big" />,
 			}))}
-			crate={<Sprite id="veggieCrate" alt="" />}
+			crate={shutCrate}
+			openCrate={<ArtPicture name="level-crate-open.webp" fallback={shutCrate} />}
 			isOpen={isOpen}
 			onClose={dismiss}
 		>
@@ -74,6 +75,11 @@ export function LevelUp({ onClose, onLevelChange }: LevelUpProps) {
 		</StageDialog>
 	);
 }
+
+/** The level-up's own crate (#1580), or the farm's without its art. */
+const shutCrate = (
+	<ArtPicture name="level-crate.webp" fallback={<Sprite id="veggieCrate" alt="" />} />
+);
 
 /**
  * The Levels to show, from the one after the Level last shown to the Level reached, and how to

@@ -1,9 +1,16 @@
-import { ArrowUp } from "lucide-react";
-
 import type { StoreId } from "@sunny-pastures/sim";
 
 import { Sprite } from "@/client/sprites";
-import { Button, Details, GoodPicture, Note, Price, Reason, StepLine } from "@/components/ui";
+import {
+	Button,
+	Details,
+	GoodPicture,
+	Note,
+	Price,
+	Reason,
+	StepLine,
+	UpgradeIcon,
+} from "@/components/ui";
 import { phraseCapacityStep, upgradeWords } from "@/components/words";
 
 import { UpgradeQuestion } from "./question";
@@ -96,7 +103,7 @@ export function StoreDetailsPanel({
 							}}
 						>
 							<span className="sr-only">{offer.label}</span>
-							<ArrowUp aria-hidden className="size-5" />
+							<UpgradeIcon arrow="arrow" />
 							<span aria-hidden>Upgrade</span>
 							<Price value={offer.price} isDivided />
 						</Button>

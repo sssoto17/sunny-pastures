@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 
-import { Sprite } from "@/client/sprites";
+import { ArtPicture, Sprite } from "@/client/sprites";
 import {
 	selectHintStep,
 	selectIsReconnecting,
@@ -131,7 +131,9 @@ export function OrderBoard({ open, isHinted = false }: OrderBoardProps) {
 			<SheetDialog
 				title="Orders"
 				subtitle={<Summary summary={summary} />}
-				picture={<Sprite id="veggieCrate" alt="" />}
+				picture={
+					<ArtPicture name="order-list.webp" fallback={<Sprite id="veggieCrate" alt="" />} />
+				}
 				isOpen={isOpen}
 				onOpenChange={handleOpenChange}
 			>

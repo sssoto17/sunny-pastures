@@ -17,6 +17,8 @@ export interface StageDialogProps {
 	readonly pieces: readonly { readonly key: string; readonly piece: ReactNode }[];
 	/** The crate's picture: it pops up shut, and the pieces spring out of it. */
 	readonly crate: ReactNode;
+	/** The crate's picture from the moment it opens; the shut one again if it has no other. */
+	readonly openCrate: ReactNode;
 	/** What the linen cloth at the bottom holds: the small pieces and the one way on. */
 	readonly children: ReactNode;
 	readonly isOpen: boolean;
@@ -57,6 +59,7 @@ function Stage({
 	subtitle,
 	pieces,
 	crate,
+	openCrate,
 	children,
 }: Omit<StageDialogProps, "isOpen" | "onClose">) {
 	const { crateRef, from, spill } = useCrate();
@@ -88,7 +91,7 @@ function Stage({
 						</li>
 					))}
 				</ul>
-				<Crate ref={crateRef} picture={crate} isOpen={isSpilled} />
+				<Crate ref={crateRef} picture={crate} openPicture={openCrate} isOpen={isSpilled} />
 				<div className={styles.cloth()}>{children}</div>
 			</AriaDialog>
 		</div>

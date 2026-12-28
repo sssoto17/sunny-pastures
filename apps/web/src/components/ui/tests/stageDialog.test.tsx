@@ -16,6 +16,7 @@ function setup() {
 				{ key: "b", piece: "Cow pen" },
 			]}
 			crate="A crate"
+			openCrate="An open crate"
 			isOpen
 			onClose={onClose}
 		>
@@ -73,6 +74,16 @@ describe("StageDialog (#1486)", () => {
 
 		fireEvent.pointerDown(screen.getByRole("dialog"));
 		expect(readCrate()).toBe("open");
+	});
+
+	it("turns the crate into its open picture as it opens (#1580)", () => {
+		vi.useFakeTimers();
+		setup();
+		const crate = document.querySelector("[data-crate]");
+		expect(crate?.textContent).toBe("A crate");
+
+		fireEvent.pointerDown(screen.getByRole("dialog"));
+		expect(crate?.textContent).toBe("An open crate");
 	});
 
 	it("flings its pieces from the crate one after another, each from its own side", () => {
