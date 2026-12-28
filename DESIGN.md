@@ -256,7 +256,7 @@ The map fills the viewport and the interface floats over it (#612):
   the coin fountain and count-up (#1054), and the slip turns into the wait for its next order. The
   bin turns the slip into "Discard order?" and the Level's wait, with a brick Discard on top and
   Keep it where Deliver was, so a double tap discards nothing; Escape keeps the order first, then
-  closes the board.
+  closes the board. With its art, an order list stands in the crate's place on the corner (#1580).
 - **Map controls:** drag to pan everywhere. On desktop, the wheel, the zoom in, zoom out and
   recentre buttons on a small linen tray in the bottom right corner, and the keys (arrows, `+`, `−`,
   `0`; Ctrl or Cmd with `+` and `−` stay the browser's). On a phone, pinch, and double tap on the
@@ -512,6 +512,11 @@ and mutes its count. A small piece sits in its corner: the store's 18 px picture
 left, the UpgradeMark on a store card's top right (on its corner on a phone). A good's count sits
 under its picture, bold and tabular. In forced colours the picked one's edge is Highlight, since its
 fill and shadow vanish there.
+
+### UpgradeIcon
+
+The picture on the wide Upgrade button of a building and of a store (#1580): the art's, 32 px, in
+place of the arrow it has without it. The button's words and height stay.
 
 ### UpgradeMark
 
@@ -857,7 +862,8 @@ top: a linen ribbon with a 60 px `success` disc holding the Level in Display, th
 and a small line under it; one to three big pieces, the middle one of three 14 px higher; the farm's
 veggie crate, 104 px; and a linen cloth, at most 440 px wide, with "Also new", the small pieces and
 Continue, the screen's one barn red. Continue and Escape close it, and a tap beside the pieces
-doesn't. It scrolls only on a screen too short for it.
+doesn't. It scrolls only on a screen too short for it. With its art, a crate of its own, shut and
+then open, takes the veggie crate's place (#1580).
 
 It starts with the crate alone. The crate pops up shut at about twice its size, wiggles and
 squashes, and after 900 ms opens by itself; a tap anywhere opens it at once. It shrinks to its place

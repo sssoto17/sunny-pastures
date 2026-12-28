@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { currentContent, type Recipe, type TierRow } from "@sunny-pastures/sim";
 
-import { Button, Coin, Tooltip, useDoubleTapGuard } from "@/components/ui";
+import { Button, Coin, Tooltip, UpgradeIcon, useDoubleTapGuard } from "@/components/ui";
 import { joinWords, nameGood } from "@/components/words";
 
 /** A facility's queue slots and job time at one tier, as content sets them (MUST-03.5, 06.2). */
@@ -152,7 +152,7 @@ function TierUpgrade({
 				setIsAsking(true);
 			}}
 		>
-			<ChevronUp aria-hidden size={18} />
+			<UpgradeIcon arrow={<ChevronUp aria-hidden size={18} />} />
 			Upgrade to tier {next}
 			<span aria-hidden className="h-5 w-px bg-current opacity-35" />
 			<span className="inline-flex items-center gap-1 tabular-nums">

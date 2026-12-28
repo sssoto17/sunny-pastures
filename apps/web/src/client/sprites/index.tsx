@@ -4,7 +4,8 @@
 // swapping the art needs no code change. The name carries no extension: the placeholders are SVG
 // and the real art is WebP (#1035; PNG before, #943), so `spriteUrl` adds the one its source serves.
 
-import { useEffect, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { findArtUrl, isArtSet } from "@/client/art";
 
@@ -158,9 +159,15 @@ export async function waitForFirstView(): Promise<void> {
 
 /**
  * Preloads every sprite in `listSpriteUrls` the page doesn't draw yet, once each, at low priority
- * in idle time, and holds it until the returned cancel (#1295). Nothing while the art is unset.
+ * in idle time, and holds it until the returned cancel (#1295). The pictures that replace another
+ * are asked for too, so a dialog that shows one draws it from its first frame. Nothing while the art
+ * is unset.
  */
 export function preloadAllSprites(): () => void {
+	for (const name of artPictureNames) {
+		const url = findArtUrl(name);
+		if (url !== null) void requestArt(url, "low");
+	}
 	return preloadSprites(listSpriteUrls());
 }
 
@@ -332,7 +339,50 @@ export interface DecodedArt {
  * art's `<img>` before it knows that the file is there, so a missing file shows as a gap first.
  */
 export function useDecodedArt(id: SpriteId): DecodedArt | null {
-	const url = isArtSet() ? spriteUrl(id) : null;
+	return useDecodedFile(`${spriteManifest[id].name}.webp`);
+}
+
+/**
+ * The art's pictures that stand in for what a place shows without them (#1580): no placeholder, so
+ * they are no sprites.
+ */
+export const artPictureNames = [
+	"order-list.webp",
+	"level-crate.webp",
+	"level-crate-open.webp",
+	"upgrade.webp",
+] as const;
+
+export interface ArtPictureProps {
+	readonly name: (typeof artPictureNames)[number];
+	/** What the place shows until the file has decoded, or without one. */
+	readonly fallback: ReactNode;
+	readonly className?: string;
+}
+
+/** One of `artPictureNames` in place of `fallback`, as `useDecodedArt` swaps it. Decoration only. */
+export function ArtPicture({ name, fallback, className }: ArtPictureProps) {
+	const art = useDecodedFile(name);
+	if (art === null) return fallback;
+
+	return (
+		<img
+			src={art.src}
+			alt=""
+			aria-hidden
+			className={className}
+			crossOrigin="anonymous"
+			// Drawn in the frame it mounts in, so the swap leaves no gap.
+			decoding="sync"
+			draggable={false} // on a button, an image drag would cancel a press that moves
+			onError={art.onError}
+		/>
+	);
+}
+
+/** `useDecodedArt` by the name the game calls the file. */
+function useDecodedFile(name: string): DecodedArt | null {
+	const url = findArtUrl(name);
 	const isReady = useSyncExternalStore(
 		subscribeToArt,
 		() => url !== null && readyArt.has(url),
@@ -368,11 +418,11 @@ function notifyArtListeners(): void {
 	for (const listener of artListeners) listener();
 }
 
-async function requestArt(url: string): Promise<void> {
+async function requestArt(url: string, priority: "high" | "low" = "high"): Promise<void> {
 	if (requestedArt.has(url)) return;
 
 	requestedArt.add(url);
-	if (!(await decodePicture(url))) return;
+	if (!(await decodePicture(url, priority))) return;
 
 	readyArt.add(url);
 	notifyArtListeners();

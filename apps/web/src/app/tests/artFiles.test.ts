@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { findArtUrl } from "@/client/art";
 import { artFiles } from "@/client/art/files";
-import { findTroughArt, spriteManifest } from "@/client/sprites";
+import { artPictureNames, findTroughArt, spriteManifest } from "@/client/sprites";
 import { decorations } from "@/components/map/decorations";
 import { findAnimalSheets } from "@/components/pens/view";
 
@@ -15,6 +15,7 @@ function listNames(): string[] {
 		...Object.values(spriteManifest).map(({ name }) => `${name}.webp`),
 		...decorations.map(({ path }) => path),
 		...["chicken", "cow"].flatMap((kind) => Object.values(findAnimalSheets(kind))),
+		...artPictureNames,
 		"props/feed_trough_1.webp",
 		"icons/favicon-64.png",
 		"icons/favicon-180.png",
