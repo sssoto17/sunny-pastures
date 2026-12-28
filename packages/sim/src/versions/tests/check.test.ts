@@ -5,18 +5,19 @@
 import fc from "fast-check";
 import { describe, expect, inject, it, vi } from "vitest";
 
-import { v2Content } from "../../content/index.js";
+import { v2Content, v3Content } from "../../content/index.js";
 import { createSim, sliceContent, stateHash } from "../../index.js";
 import type { FarmState } from "../../index.js";
 import { listInvariantFaults } from "../../invariants/index.js";
 import { timedActions } from "../../state/tests/farms.js";
 import { requireProvided } from "../../state/tests/provided.js";
-import { createVersions, registry } from "../index.js";
+import { createVersions, listVersions, registry } from "../index.js";
 import type { LaterVersion, Registry } from "../index.js";
 import {
 	listBoundaryFaults,
 	listFirstActionFaults,
 	listFrozenFaults,
+	listMergedFaults,
 	listReplayFaults,
 	listUpgradeFaults,
 } from "./check.js";
@@ -94,6 +95,49 @@ describe("listFrozenFaults", () => {
 		expect(
 			listFrozenFaults({ ...skipped, first: { content: sliceContent, contentHash: null } }),
 		).toEqual(["version 2 is released after an unreleased version"]);
+	});
+});
+
+describe("listMergedFaults", () => {
+	const hashes = listVersions(registry).map(({ content }) => stateHash(content));
+
+	it("finds #1127's change to version 3, made after version 3 was on main", () => {
+		// #1127 gave the silo and the barn their upgrade steps in version 3's content, in place.
+		const before = {
+			...v3Content,
+			silo: v2Content.silo,
+			barn: v2Content.barn,
+			levels: v3Content.levels.map((level) => ({ ...level, storageUpgrades: [] })),
+		};
+		const merged = [...hashes.slice(0, 2), stateHash(before)];
+
+		expect(listMergedFaults(registry, merged)).toEqual([
+			"version 3 is on main, so its content is frozen, but its content here is different: add a new version instead",
+		]);
+	});
+
+	it("finds an edit that records the edited content's hash too, or a version with no hash", () => {
+		const fault = [
+			"version 2 is on main, so its content is frozen, but its content here is different: add a new version instead",
+		];
+		const merged = [sliceContent, tunedContent].map((content) => stateHash(content));
+		const content = { ...tunedContent, silo: { capacity: tunedContent.silo.capacity + 1 } };
+
+		expect(
+			listMergedFaults(withTuned({ content, contentHash: stateHash(content) }), merged),
+		).toEqual(fault);
+		expect(listMergedFaults(withTuned({ content, contentHash: null }), merged)).toEqual(fault);
+	});
+
+	it("accepts a new version, and the versions main has unchanged", () => {
+		expect(listMergedFaults(registry, hashes.slice(0, -1))).toEqual([]);
+		expect(listMergedFaults(registry, hashes)).toEqual([]);
+	});
+
+	it("finds a version main has that was removed", () => {
+		expect(listMergedFaults(twoVersions, [...hashes.slice(0, 1), "", ""]).at(-1)).toBe(
+			"version 3 is on main, but not in the registry",
+		);
 	});
 });
 

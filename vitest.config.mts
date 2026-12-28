@@ -59,6 +59,8 @@ export default defineConfig({
 					name: "unit",
 					include: ["{apps,packages}/*/src/**/*.{test,spec}.ts", ".github/scripts/**/*.test.mjs"],
 					exclude: [...configDefaults.exclude, dbTests],
+					// The rules versions on `main`, for the rules-version check (ADR-0006, section 2; #1448).
+					globalSetup: [".github/scripts/base-versions.mjs"],
 				},
 			},
 			{

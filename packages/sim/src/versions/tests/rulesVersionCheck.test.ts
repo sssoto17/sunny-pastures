@@ -14,6 +14,7 @@ import {
 	listBoundaryFaults,
 	listFirstActionFaults,
 	listFrozenFaults,
+	listMergedFaults,
 	listReplayFaults,
 	listUpgradeFaults,
 } from "./check.js";
@@ -56,6 +57,15 @@ const registries: readonly (readonly [string, Registry, readonly Recording[]])[]
 	["the game's registry", registry, recordings],
 	["a registry with a version upgrade", twoVersions, [recordLogs(twoVersions, 1, params)]],
 ];
+
+describe("the rules-version check, against main", () => {
+	it("1: every version on main has the content it has there (#1448)", () => {
+		const base = requireProvided("baseVersions", inject("baseVersions"));
+		if ("error" in base) throw new Error(`The check ${base.error}`);
+
+		expect(listMergedFaults(registry, base.hashes)).toEqual([]);
+	});
+});
 
 describe.each(registries)("the rules-version check, over %s", (_name, checked, recorded) => {
 	const versions = createVersions(checked);
