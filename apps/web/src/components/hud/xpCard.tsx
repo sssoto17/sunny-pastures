@@ -2,6 +2,8 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Sprite } from "@/client/sprites";
+import { useFarmShallow } from "@/client/store/context";
+import { listOwnedSteps } from "@/client/unlocks";
 import { AddOnSymbol, Flyout, IconButton, Meter, PictureList } from "@/components/ui";
 import { phraseXpToLevel } from "@/components/words";
 
@@ -98,7 +100,8 @@ export interface XpCardProps {
  * unlocks and their coins are the Level table's (MUST-12), read through `viewNextLevel`.
  */
 export function XpCard({ player, card }: XpCardProps) {
-	const next = player.xpLeft === null ? null : viewNextLevel(player.level + 1);
+	const owned = useFarmShallow((store) => listOwnedSteps(store.predicted));
+	const next = player.xpLeft === null ? null : viewNextLevel(player.level + 1, owned);
 	return (
 		<Flyout
 			triggerRef={card.triggerRef}

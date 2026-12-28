@@ -8,8 +8,9 @@ Each item has a stable ID so requirements, issues and the report can refer to it
 requirement specification (acceptance criteria per item) comes out of the requirements grill and
 lands in `spec.md` next to this file; this file only ranks the scope.
 
-Last changed: 2026-12-27 (MUST-18 is open to anyone with the link, #1019). Before that, 2026-12-17
-(M6 refocus, #1218: SHOULD-04 to MUST-20, MUST-08 to SHOULD-09, SHOULD-01 to COULD-10).
+Last changed: 2026-12-27 (MUST-18 is open to anyone with the link, #1019; MUST-06.1 to SHOULD-10,
+#1531). Before that, 2026-12-17 (M6 refocus, #1218: SHOULD-04 to MUST-20, MUST-08 to SHOULD-09,
+SHOULD-01 to COULD-10).
 
 ## Must have
 
@@ -25,7 +26,7 @@ The game is not a valid answer to the research question without these.
 | MUST-03 | Production facilities with timed queues: feed mill, bakery, dairy                       |
 | MUST-04 | NPC order board: deliver goods for coins and XP                                         |
 | MUST-05 | Economy and progression: coins, XP and levels that unlock content                       |
-| MUST-06 | Upgrades for fields, facility tiers 1–3, animal pens, silo and barn; Loop and Collector add-ons for facilities |
+| MUST-06 | Upgrades for facility tiers 1–3, animal pens, silo and barn; Loop and Collector add-ons for facilities |
 | MUST-07 | Offline progress: the farm keeps producing while the player is away                     |
 | MUST-08 | Moved to SHOULD-09 (#1218): gifting waits until a player keeps their farm across browsers |
 | MUST-09 | Play without a sign-up form (Supabase anonymous sign-in)                               |
@@ -92,6 +93,7 @@ Clearly valuable; dropped only if the Musts are at risk.
 | SHOULD-07 | Moved to WONT-08 (#1053)                                                             |
 | SHOULD-08 | Facility tiers 4–5, and the Collector add-on for pens                                |
 | SHOULD-09 | Gifting: send goods to a friend (friend list, invite link) (was MUST-08)             |
+| SHOULD-10 | Buying extra plots on the farm map (was MUST-06.1)                                   |
 
 ## Could have
 

@@ -52,6 +52,12 @@ export interface Content {
 	 */
 	readonly addOnSwitches?: boolean;
 	/**
+	 * Collecting from a pen moves as many products as the barn has room for and leaves the rest
+	 * (#1566). Absent before rules version 13: it is refused unless they all fit, a missing switch
+	 * meaning the old behaviour (ADR-0006, section 8).
+	 */
+	readonly pensCollectWhatFits?: boolean;
+	/**
 	 * What orders may ask for and pay (MUST-04.2), in content order: draws pick from this order,
 	 * never from object keys (MUST-10.6).
 	 */
@@ -1083,11 +1089,18 @@ export const v12Content = {
 } as const satisfies Content;
 
 /**
+ * Rules version 13's content (#1566): version 12's, with collecting from a pen taking what the barn
+ * has room for (admin, 28 Dec 2026). A pen fed often enough held more than the largest barn, and
+ * could then never be emptied. Frozen before a farm plays it: the next tuning adds version 14.
+ */
+export const v13Content = { ...v12Content, pensCollectWhatFits: true } as const satisfies Content;
+
+/**
  * The current rules version (ADR-0006, "The client"): the registry's highest version, whose content
  * is `currentContent`. The client reads both from the package entry, since the registry is
  * server-only; the registry's tests hold them equal to its highest version's (#667).
  */
-export const currentRulesVersion = 12;
+export const currentRulesVersion = 13;
 
 /** The current rules version's content: the rules the client predicts with and shows. */
-export const currentContent = v12Content;
+export const currentContent = v13Content;

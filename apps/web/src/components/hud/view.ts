@@ -1,4 +1,4 @@
-import type { AddOn, LevelRow } from "@sunny-pastures/sim";
+import type { AddOn } from "@sunny-pastures/sim";
 
 import { findPenAnimal, isSpriteId, type SpriteId } from "@/client/sprites";
 import type { LevelProgress } from "@/client/store";
@@ -82,9 +82,12 @@ export interface NextLevelView {
 	readonly more: string | null;
 }
 
-/** What Level `level` of `levels` brings, for the XP card; null past the top Level. */
-export function viewNextLevel(level: number, levels?: readonly LevelRow[]): NextLevelView | null {
-	const next = readLevelUnlocks(level, levels);
+/**
+ * What Level `level` brings, for the XP card, without the upgrade steps in `owned`
+ * (`listOwnedSteps`, #1566); null past the top Level.
+ */
+export function viewNextLevel(level: number, owned?: readonly string[]): NextLevelView | null {
+	const next = readLevelUnlocks(level, owned);
 	if (next === null) return null;
 
 	const { coins, unlocks } = next;

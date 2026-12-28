@@ -237,10 +237,12 @@ The map fills the viewport and the interface floats over it (#612):
   "Increase capacity" over "75 → 100". An upgrade that can't be bought has a quiet, faded Upgrade
   and its Reason under it ("Reach Level 4 to unlock", "Needs 112 more coins."); a full one says
   "Fully upgraded: it holds as much as it can." with no button. Upgrade asks in place: "Upgrade the
-  barn to hold 100 for 150?", Cancel and Upgrade, then the capacity and coin StepLines. Escape or
-  Cancel puts the button back; Escape again closes the sheet. Confirming sends the sim's
-  `upgradeStorage`, and the store's meter moves to its new share in 400 ms. The sheet opens on the
-  first good the farm holds, and a pick swaps at once.
+  barn?", centred over Cancel and Upgrade, above the same StepLine. It repeats neither the price,
+  which the button it replaces showed, nor the coins left (admin, 28 Dec 2026), and ignores a press
+  on its Upgrade in the first 500 ms, so a double tap on the first one never buys. Escape or Cancel
+  puts the button back; Escape again closes the sheet. Confirming sends the sim's `upgradeStorage`,
+  and the store's meter moves to its new share in 400 ms. The sheet opens on the first good the farm
+  holds, and a pick swaps at once.
 - **Order board (#1147):** the Orders tile shows the veggie crate, with a badge counting the orders
   ready to deliver, and opens a SheetDialog over the map, which never moves: "Orders" in its header
   with a summary ("2 ready to deliver", "None ready yet" or "Next order in 34 s"), and the crate
@@ -333,7 +335,9 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
   Tooltip on it can say why on hover, focus or a press (the panel's upgrade, #1144).
 - **Wide:** the row's whole width at 52 px tall, its content centred, in place of a size: a panel's
   last action under a hairline, like the facility panel's "Upgrade to tier 2 | 60" with a 1 px
-  divider before the price (#1144).
+  divider before the price (#1144). That one asks in place as Storage does: "Upgrade the bakery?"
+  over Cancel and Upgrade, above the same line of what the tier brings, with no price and no coins
+  left (admin, 28 Dec 2026).
 - **Danger:** brick with white text, for selling or discarding.
 - **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
   action beside the screen's primary, where a brick fill would be a second red. Its confirm then

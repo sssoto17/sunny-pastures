@@ -50,8 +50,8 @@ const twoVersions: Registry = {
 };
 
 describe("createRules", () => {
-	it("is the registry's current version: 12 for the game's registry (ADR-0006, section 2)", () => {
-		expect(createRules(registry).rulesVersion).toBe(12);
+	it("is the registry's current version: 13 for the game's registry (ADR-0006, section 2)", () => {
+		expect(createRules(registry).rulesVersion).toBe(13);
 		expect(createRules(twoVersions).rulesVersion).toBe(2);
 	});
 
@@ -130,12 +130,12 @@ describe("replay", () => {
 	});
 
 	it("throws a store error for a row or a snapshot under a version it doesn't know (ADR-0006, section 8)", () => {
-		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 13 } : row));
+		const fromNext = log.map((row) => (row.seq === 5 ? { ...row, rulesVersion: 14 } : row));
 		const state = playLive(log);
 
-		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 13 is unknown here");
-		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 13 }, [])).toThrow(
-			"rules version 13 is unknown here",
+		expect(() => replay(farmId, null, fromNext)).toThrow("rules version 14 is unknown here");
+		expect(() => replay(farmId, { seq: 5, state, rulesVersion: 14 }, [])).toThrow(
+			"rules version 14 is unknown here",
 		);
 	});
 });

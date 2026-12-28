@@ -18,6 +18,7 @@ import {
 	v10Content,
 	v11Content,
 	v12Content,
+	v13Content,
 } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
@@ -35,9 +36,9 @@ export type { FarmLog } from "./compareLog.js";
 export interface RulesVersion {
 	readonly content: Content;
 	/**
-	 * `stateHash(content)`, recorded when the version is released (first reaches an environment
-	 * whose farms persist), or null while it is unreleased and its content may still change. Once
-	 * set, the content is frozen: the rules-version check fails if it no longer hashes to this.
+	 * `stateHash(content)`, recorded in the PR that adds the version once its content is settled,
+	 * or null until then. The content is frozen once this is set, and once the version is on `main`
+	 * whether it is set or not (section 2, #1448): the rules-version check fails on an edit.
 	 */
 	readonly contentHash: string | null;
 }
@@ -140,9 +141,11 @@ export interface Versions {
  * released before the testers' farms play them. Version 7 gives the cow pen its upgrades (#1502),
  * version 8 lets the wheat of Level 1 ripen together (#1514), version 9 puts Level 2 at 8 XP (#1526),
  * version 10 makes the trough steps larger (#1527), version 11 spreads the unlocks over 15 Levels
- * (#1533), and version 12 starts the cow pen with one cow (#1553), all released the same way. Version
- * 12 needs no change to a farm: a pen's cows count as its first cow and the steps bought. The next
- * tuning adds version 13: a released version's content is never edited (ADR-0006, section 2).
+ * (#1533), version 12 starts the cow pen with one cow (#1553), and version 13 lets a pen's collect
+ * take what the barn has room for (#1566), all released the same way. Versions 12 and 13 need no
+ * change to a farm: a pen's cows count as its first cow and the steps bought, and its products wait
+ * as they did. The next tuning adds version 14: a released version's content is never edited
+ * (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -214,6 +217,12 @@ export const registry: Registry = {
 			content: v12Content,
 			contentHash: "3dac79dd0c1adcb85a01e353ae529ba5b1aaca0c0505aa84a5be144ff91bc384",
 			upgrade: fillFromContent(v12Content),
+			changes: [],
+		},
+		{
+			content: v13Content,
+			contentHash: "0f60ecaa24a65ace214b717a1f38a8088dc0f1c4d1b96f5134244e5edb813a7d",
+			upgrade: fillFromContent(v13Content),
 			changes: [],
 		},
 	],
