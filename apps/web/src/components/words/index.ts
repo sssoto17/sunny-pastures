@@ -415,11 +415,11 @@ export function phraseStoredShort(stored: {
 	return `Trough ${formatCount(stored.portions)}/${formatCount(stored.capacity)}`;
 }
 
-/** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
+/** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across it on the map." */
 export function phraseFeedHint(pen: string, hungry: number): string {
-	const verb = hungry === 1 ? "is" : "are";
+	const [verb, them] = hungry === 1 ? ["is", "it"] : ["are", "them"];
 	const animals = `${formatCount(hungry)} ${nameAnimal(pen, hungry)} ${verb} hungry`;
-	return `${animals}: drag the feed across them on the map.`;
+	return `${animals}: drag the feed across ${them} on the map.`;
 }
 
 /** The pen panel's reason line while the barn holds no feed (#1056): "No chicken feed left." */

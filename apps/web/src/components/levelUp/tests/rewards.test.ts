@@ -33,7 +33,7 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 	it("shows an add-on, or the new recipe for its tier, at a Level with nothing new to build (#1533)", () => {
 		expect(readPlaces(viewLevelUp(10, 10))).toEqual({
 			big: ["Loop"],
-			small: ["Bigger chicken trough"],
+			small: ["Bigger chicken trough", "One more cow"],
 		});
 		expect(readPlaces(viewLevelUp(12, 12))).toEqual({
 			big: ["Strawberry cake"],

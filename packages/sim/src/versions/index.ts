@@ -17,6 +17,7 @@ import {
 	v9Content,
 	v10Content,
 	v11Content,
+	v12Content,
 } from "../content/index.js";
 import type { Content } from "../content/index.js";
 import { listInvariantFaults } from "../invariants/index.js";
@@ -138,9 +139,10 @@ export interface Versions {
  * Version 5 makes wheat quick at Level 1, and version 6 the feed mill's first job (#1439), both
  * released before the testers' farms play them. Version 7 gives the cow pen its upgrades (#1502),
  * version 8 lets the wheat of Level 1 ripen together (#1514), version 9 puts Level 2 at 8 XP (#1526),
- * version 10 makes the trough steps larger (#1527), and version 11 spreads the unlocks over 15 Levels
- * (#1533), all released the same way. The next tuning adds version 12: a released version's content is
- * never edited (ADR-0006, section 2).
+ * version 10 makes the trough steps larger (#1527), version 11 spreads the unlocks over 15 Levels
+ * (#1533), and version 12 starts the cow pen with one cow (#1553), all released the same way. Version
+ * 12 needs no change to a farm: a pen's cows count as its first cow and the steps bought. The next
+ * tuning adds version 13: a released version's content is never edited (ADR-0006, section 2).
  */
 export const registry: Registry = {
 	first: {
@@ -207,6 +209,12 @@ export const registry: Registry = {
 			contentHash: "7b7650fc5d58b12fedbd5bd4ff9e167d1fc294ca5a3700deb0344fc38d4d5568",
 			upgrade: spreadLevels(v10Content, v11Content, [1, 2, 5, 11, 15]),
 			changes: ["xp", "coins", "plots"],
+		},
+		{
+			content: v12Content,
+			contentHash: "3dac79dd0c1adcb85a01e353ae529ba5b1aaca0c0505aa84a5be144ff91bc384",
+			upgrade: fillFromContent(v12Content),
+			changes: [],
 		},
 	],
 };
