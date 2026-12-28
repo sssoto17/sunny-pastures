@@ -59,13 +59,16 @@ names it, with its source and why.
 - **[10000 Cozy Village Icons](https://mallow-mouse.itch.io/10000-cozy-village-icons)** by
   Mallowmouse Studio, from itch.io: two of its packs, both offered as free downloads on that page
   (#1037).
-  - **Cozy Morning Market**: the XP star, the order stall's bell and the order pictures, and the
-    upgrade picture, which the game doesn't show yet.
-  - **Cozy Forest Guild and Wildlife**: the coin, and the pictures chosen for the level-up crate,
-    which the game doesn't show yet.
+  - **Morning Market & Festivals**: the XP star, the order stall's bell and the order pictures, and
+    the upgrade picture, which the game doesn't show yet.
+  - **Forest Guild & Wildlife**: the coin, and the pictures chosen for the level-up crate, which the
+    game doesn't show yet.
   - **Licence**, as the itch.io page states it: use and modify in personal and commercial projects,
-    credit optional; the assets may not be redistributed on their own.
+    credit optional; the assets may not be redistributed on their own. Forest Guild & Wildlife's
+    licence file also allows a finished game to contain the art in its normal runtime form.
   - **AI-assisted:** itch.io's AI disclosure on the page reads "AI Assisted, Code, Graphics, Text".
+    The art is AI-generated: Forest Guild & Wildlife's own disclosure says "AI-generated
+    illustrations created with OpenAI image generation tools".
 - **[Cozy Kitchen & Tavern: Bakery & Breakfast](https://welledgecreative.itch.io/cozy-kitchen-tavern-free-bakery-breakfast)**
   by Welledge Creative, from itch.io (ten free icons). Used for the butter (#1037).
   - **Licence**, as the itch.io page states it: use in personal and commercial projects; no
