@@ -129,8 +129,8 @@ const overlayPlaceContext = createContext<Omit<LotOverlayPlaceProps, "children">
  * Where the `LotOverlay` of the lot inside it draws: in the map's layer over every lot and prop, on
  * the lot's top edge. In the lot's own box a prop at the lot's depth, or a nearer lot, painted over
  * it (the dairy's milk cans, #1508; the crops sign, #1555). Pattern: a provider the map sets round
- * each lot, so the facilities, pens and plots pass nothing on. Rejected: the badge on the page's body, as `LotFloat` is,
- * which would have to follow every move of the camera.
+ * each lot, so the facilities, pens and plots pass nothing on. Rejected: the badge on the page's
+ * body, as `LotFloat` is, which would have to follow every move of the camera.
  */
 export function LotOverlayPlace({ layer, x, y, width, children }: LotOverlayPlaceProps) {
 	const place = useMemo(() => ({ layer, x, y, width }), [layer, x, y, width]);
