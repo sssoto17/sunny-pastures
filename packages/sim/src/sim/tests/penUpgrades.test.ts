@@ -9,7 +9,7 @@ import { expectAccepted } from "./expectAccepted.js";
 // animal steps 50 (Level 6) and 100 (Level 12).
 const sim = createSim(currentContent);
 const layMs = 180_000;
-const level = { 3: 30, 4: 50, 6: 105, 9: 270, 12: 700, 14: 1300, 15: 1700 } as const;
+const level = { 3: 30, 4: 50, 6: 105, 9: 270, 10: 380, 12: 700, 14: 1300, 15: 1700 } as const;
 
 const upgradeTrough: Action = { type: "upgradeTrough", pen: 0 };
 const addAnimal: Action = { type: "addAnimal", pen: 0 };
@@ -78,6 +78,25 @@ describe("adding an animal to a pen (MUST-06.3)", () => {
 	});
 });
 
+describe("a cow pen's cows (#1553)", () => {
+	it("starts with one, sells a second for 100 coins and a third for 130, each giving milk", () => {
+		const one = withCows(level[14], 230);
+		expect(one.pens[1]?.animals).toEqual([idle]);
+
+		const two = applyAll(one, [addCow], 0);
+		expect(two.coins).toBe(130);
+
+		const feedCows: Action = { type: "feed", pen: 1 };
+		const fed = applyAll(
+			{ ...two, barn: { cowFeed: 3 } },
+			[addCow, feedCows, feedCows, feedCows],
+			0,
+		);
+		expect(fed.coins).toBe(0);
+		expect(sim.advance(fed, 300_000).pens[1]?.products).toBe(3);
+	});
+});
+
 describe("a pen upgrade and production in progress (MUST-06.7)", () => {
 	it("leaves every product already in progress at its finish time", () => {
 		const busy = applyAll(withPen(level[6], 130, 3), [feed, feed, feed], 0);
@@ -135,7 +154,8 @@ describe("a refused pen upgrade", () => {
 			addAnimal,
 			"The chickenPen isn't bought.",
 		],
-		// The cow pen's steps (#1502): the trough's at Levels 9 and 15, and one cow at Level 14.
+		// The cow pen's steps (#1502): the trough's at Levels 9 and 15, a second cow at Level 10 and
+		// a third at Level 14 (#1553).
 		[
 			"for the cow pen's trough step 2 before its Level",
 			() => applyAll(withCows(level[9], 300), [upgradeCowTrough], 0),
@@ -143,10 +163,22 @@ describe("a refused pen upgrade", () => {
 			"The cowPen's trough upgrade 2 isn't unlocked: it unlocks at Level 15, and you're at Level 9.",
 		],
 		[
-			"for a third cow before its Level",
-			() => withCows(level[9], 130),
+			"for a second cow before its Level",
+			() => withCows(level[9], 100),
 			addCow,
-			"The cowPen's animal 3 isn't unlocked: it unlocks at Level 14, and you're at Level 9.",
+			"The cowPen's animal 2 isn't unlocked: it unlocks at Level 10, and you're at Level 9.",
+		],
+		[
+			"for a second cow with too few coins",
+			() => withCows(level[10], 99),
+			addCow,
+			"The cowPen's animal 2 costs 100 coins, and the farm has 99.",
+		],
+		[
+			"for a third cow before its Level",
+			() => applyAll(withCows(level[10], 230), [addCow], 0),
+			addCow,
+			"The cowPen's animal 3 isn't unlocked: it unlocks at Level 14, and you're at Level 10.",
 		],
 		[
 			"for the cow pen's trough with too few coins",
@@ -156,7 +188,7 @@ describe("a refused pen upgrade", () => {
 		],
 		[
 			"for a fourth cow",
-			() => applyAll(withCows(level[14], 900), [addCow], 0),
+			() => applyAll(withCows(level[14], 900), [addCow, addCow], 0),
 			addCow,
 			"The cowPen holds as many animals as it can.",
 		],

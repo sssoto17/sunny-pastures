@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createSim, sliceContent } from "../../index.js";
+import { createSim, currentContent, sliceContent } from "../../index.js";
 import type { Action, Content, FarmState } from "../../index.js";
 import { expectAccepted } from "./expectAccepted.js";
 
@@ -191,7 +191,7 @@ describe("collecting from a pen", () => {
 		expect(farm.coins).toBe(30);
 	});
 
-	it("is refused if the barn can't hold them all", () => {
+	it("is refused if the barn can't hold them all, before rules version 13", () => {
 		const farm = { ...laid(), barn: { chickenFeed: 49 } };
 
 		expect(sim.apply(farm, collect, layMs)).toEqual({
@@ -216,5 +216,42 @@ describe("buyPen on a farm whose pens don't match the content", () => {
 
 		expect(() => sim.apply(broken, buy, 0)).toThrow(RangeError);
 		expect(broken.coins).toBe(30);
+	});
+});
+
+// From rules version 13 (#1566): the slice's pen, in content that collects what fits.
+describe("collecting what the barn has room for", () => {
+	const fitting = createSim({ ...sliceContent, pensCollectWhatFits: true });
+	const pile = (products: number, barn: FarmState["barn"]): FarmState => {
+		const farm = withPen();
+		return { ...farm, barn, pens: [{ trough: 0, animals: [idle, idle, idle], products }] };
+	};
+
+	it("moves what fits, gives XP for those alone and leaves the rest", () => {
+		const before = pile(5, { chickenFeed: 47 });
+		const farm = expectAccepted(fitting.apply(before, collect, 0));
+
+		expect(farm.barn).toEqual({ chickenFeed: 47, egg: 3 });
+		expect(farm.pens[0]).toEqual({ ...before.pens[0], products: 2 });
+		expect(farm.xp).toBe(before.xp + 3);
+	});
+
+	it("moves them all when they fit exactly", () => {
+		const farm = expectAccepted(fitting.apply(pile(3, { chickenFeed: 47 }), collect, 0));
+
+		expect(farm.barn).toEqual({ chickenFeed: 47, egg: 3 });
+		expect(farm.pens[0]?.products).toBe(0);
+	});
+
+	it("is refused when the barn is full", () => {
+		expect(fitting.apply(pile(2, { chickenFeed: 50 }), collect, 0)).toEqual({
+			ok: false,
+			reason:
+				"The barn has room for 0 more goods, and collecting from the chickenPen needs room for 2 egg.",
+		});
+	});
+
+	it("is on in the current rules version", () => {
+		expect(currentContent.pensCollectWhatFits).toBe(true);
 	});
 });

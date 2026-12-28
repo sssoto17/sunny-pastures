@@ -52,6 +52,8 @@ export interface Terms {
 	readonly addOns: Readonly<Record<AddOn, Offer>>;
 	/** Whether add-ons switch on and off, and the Loop's recipe is picked (#1144). */
 	readonly isSwitched: boolean;
+	/** Whether a pen's collect takes what the barn has room for, not all or nothing (#1566). */
+	readonly collectsWhatFits: boolean;
 	readonly recipes: ReadonlyMap<string, RecipeTerms>;
 	readonly pens: readonly PenTerms[];
 	readonly stores: Readonly<
@@ -118,6 +120,7 @@ export function readTerms(content: Content): Terms {
 			collector: readAddOn("collector"),
 		},
 		isSwitched: content.addOnSwitches ?? false,
+		collectsWhatFits: content.pensCollectWhatFits ?? false,
 		recipes,
 		pens: content.pens.map(({ id, seconds, upgrades, ...pen }) => {
 			const stepLevel = (upgrade: "trough" | "animals", i: number): number =>

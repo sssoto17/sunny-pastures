@@ -1,8 +1,12 @@
 import {
 	currentContent,
+	findNextStorageUpgrade,
+	findNextUpgrade,
 	type Facility,
 	type FacilityTier,
+	type FarmState,
 	type LevelRow,
+	type Pen,
 	type PenUpgradeStep,
 	type Recipe,
 } from "@sunny-pastures/sim";
@@ -33,15 +37,61 @@ export interface LevelUnlocks {
 	readonly unlocks: readonly Unlock[];
 }
 
-/** What reaching Level `level` of `levels` brings; null past the top Level. */
+/**
+ * What reaching Level `level` brings, without the upgrade steps in `owned`
+ * (`listOwnedSteps`); null past the top Level.
+ */
 export function readLevelUnlocks(
 	level: number,
-	levels: readonly LevelRow[] = currentContent.levels,
+	owned: readonly string[] = [],
 ): LevelUnlocks | null {
+	const { levels }: { levels: readonly LevelRow[] } = currentContent;
 	const row = levels[level - 1];
 	if (row === undefined) return null;
 
-	return { level, coins: row.coins, unlocks: Object.values(readers).flatMap((read) => read(row)) };
+	const unlocks = Object.values(readers)
+		.flatMap((read) => read(row))
+		.filter((unlock) => !owned.includes(nameStep(unlock) ?? ""));
+	return { level, coins: row.coins, unlocks };
+}
+
+/**
+ * The pen and storage upgrade steps `farm` already has, as `nameStep` names them. A farm from an
+ * older rules version can have one whose Level is still ahead: its cow pen came with two cows, or
+ * the step was sold at a lower Level then (#1566). Strings, so a shallow compare holds the list
+ * across clock ticks.
+ */
+export function listOwnedSteps(farm: FarmState | null): readonly string[] {
+	if (farm === null) return [];
+
+	const { pens }: { pens: readonly Pen[] } = currentContent;
+	const penSteps = pens.flatMap((pen, i) => {
+		const owned = farm.pens[i] ?? null;
+		if (owned === null) return [];
+
+		return (["trough", "animals"] as const).flatMap((upgrade) => {
+			const next = findNextUpgrade(pen, owned, upgrade)?.step ?? Infinity;
+			return (pen.upgrades?.[upgrade] ?? []).flatMap((_step, j) =>
+				j + 1 < next ? [`${pen.id} ${upgrade} ${String(j + 1)}`] : [],
+			);
+		});
+	});
+	const storageSteps = (["silo", "barn"] as const).flatMap((id) => {
+		const next = findNextStorageUpgrade(farm, id, currentContent[id])?.step ?? Infinity;
+		return currentContent[id].upgrades.flatMap((_step, j) =>
+			j + 1 < next ? [`${id} ${String(j + 1)}`] : [],
+		);
+	});
+	return [...penSteps, ...storageSteps];
+}
+
+/** An upgrade step's name in `listOwnedSteps`; null for any other unlock. */
+function nameStep(unlock: Unlock): string | null {
+	if (unlock.kind === "penUpgrade") {
+		return `${unlock.pen} ${unlock.upgrade} ${String(unlock.step)}`;
+	}
+
+	return unlock.kind === "storageUpgrade" ? `${unlock.store} ${String(unlock.step)}` : null;
 }
 
 /**

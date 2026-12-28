@@ -26,7 +26,7 @@ export interface HoverCardProps {
  * A card over the map about one piece (#1144, admin 14 Dec 2026, decided in #1055): a linen card on
  * the float shadow whose head is a disc, a name and one line, with what follows lined up under the
  * name. It grows out of its disc as the prototype's does (#1173): a rounded box round the disc
- * grows to the card's own edges in 260 ms while the contents fade in, so on a desktop hover it
+ * grows to the card's own edges in 260 ms while the words fade in and the disc stays solid (#1558), so on a desktop hover it
  * seems to unfold from the badge it covers; closing, it shrinks back into the disc in 160 ms. Both
  * play for every player, since a jump would be harder to follow (#1055, round 6). The disc is drawn
  * at `--map-zoom`, which its owner sets off the map, so its picture keeps the badge's size (#1369);
@@ -55,7 +55,7 @@ export function HoverCard({
 				<span className={styles.disc()} onClick={onDiscPress}>
 					{disc}
 				</span>
-				<div className="min-w-0">
+				<div className={styles.words()}>
 					<p className={styles.title()}>{title}</p>
 					<p className={styles.line()}>{line}</p>
 				</div>
@@ -77,6 +77,7 @@ const hoverCard = tv({
 		head: "grid grid-cols-[var(--card-disc)_minmax(0,1fr)] items-center gap-2.5",
 		// At the top, not centred: zoomed out, the words are taller than the disc.
 		disc: "block self-start size-(--card-disc) *:origin-top-left *:[scale:var(--map-zoom,1)]",
+		words: "min-w-0",
 		title: "font-display text-lg leading-tight",
 		line: "text-xs leading-snug font-bold text-muted tabular-nums",
 		// Lined up with the name: the disc and the head's 10 px gap.
@@ -89,7 +90,10 @@ const hoverCard = tv({
 		isClosing: {
 			true: { root: "animate-[card-shrink_160ms_cubic-bezier(.4,0,1,1)_forwards]" },
 			false: {
-				root: "animate-[card-grow_260ms_cubic-bezier(.3,0,.15,1)] *:animate-[card-fade_260ms_linear]",
+				root: "animate-[card-grow_260ms_cubic-bezier(.3,0,.15,1)]",
+				// The disc never fades: the badge it covers seems to open (#1558).
+				words: "animate-[card-fade_260ms_linear]",
+				body: "animate-[card-fade_260ms_linear]",
 			},
 		},
 	},

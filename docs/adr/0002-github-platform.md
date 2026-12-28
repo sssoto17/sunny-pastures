@@ -56,7 +56,8 @@ workflow names (area 5) and the Repository admin role's ID (checklist step 3).
   superseded, area 2, "Solo-admin approvals".)
 - **Deploys:** once production is live, only a `v*` release tag ships to production, deployed by
   GitHub Actions; a merge to `main` reaches staging only. Bot-approved PRs keep auto-merging (area
-  4).
+  4). **Amended 10 Dec 2026 (release gate):** a merge into `release` ships to production, through
+  Vercel's Git integration, and the tag records it.
 - **The merge guard** is for unattended sessions only, once #37 shows how to detect them; attended
   sessions are never blocked (area 2). _Dropped 8 Nov in #37:_ the factory runs as its own App,
   which GitHub holds to the rulesets.
@@ -197,7 +198,9 @@ outside the project, there is no consumer, and the skill ties versions to consum
   so the tag says which milestone a build belongs to.
 - **Annotated tags on `main`**, created by the admin at the milestone gate after `/ship` says go
   (`git tag -a v0.4.0 -m "…"`; skill, _Tag the release_). Tags are protected (area 2). **Pushing the
-  tag is what ships it:** the `deploy` workflow sends a `v*` tag to production (area 4).
+  tag is what ships it:** the `deploy` workflow sends a `v*` tag to production (area 4). **Amended
+  10 Dec 2026 (release gate):** the merge into `release` ships it, and the admin tags that merge
+  afterwards.
 - **The tag is the source of truth** (skill, same section). `package.json` stays `private` with no
   hand-edited version. The app shows the version from the deploy's git ref.
 - **A GitHub Release per tag**, with notes generated from `.github/release.yml` (appendix A6) and
@@ -386,13 +389,17 @@ evidence for an ADR (ADR-0001's results), so it must not vanish or be rewritten.
 Target: tags matching `v*`. Rules: restrict creations, restrict updates, restrict deletions, block
 force pushes. Bypass: Repository admin, **always**. Only the admin cuts a release; a tag never moves
 once it exists (skill, _Tag the release_). A `v*` tag deploys to production (area 4), so this
-ruleset guards production too. Until #37, every session holds this bypass (below).
+ruleset guards production too. Until #37, every session holds this bypass (below). **Amended 10 Dec
+2026 (release gate):** a tag deploys nothing. Ruleset `release` guards production, and this one
+keeps the record of releases from moving.
 
 ### Ruleset `production`
 
 Target: `refs/heads/production`, the branch Vercel treats as production so that `main` deploys as
 staging (area 4). Rules: restrict creations, restrict updates, restrict deletions. No bypass: nobody
-pushes it, and production ships only through the `deploy` workflow.
+pushes it, and production ships only through the `deploy` workflow. **Amended 10 Dec 2026 (release
+gate):** no longer planned, and never created. Vercel's production branch is `release`, with a
+ruleset of its own ("Release gate").
 
 ### Approvals: a reviewer bot, and the admin where it counts
 
@@ -2131,7 +2138,8 @@ classifier, never by GitHub:
 - bypass-merging an admin-review PR;
 - resolving an escalation thread, whose `resolvedBy` is then the admin's (and, since #495, removing
   `review:admin`); the resolve-thread hook and `deny` rule back the instruction (#264);
-- pushing a `v*` tag from a local session, which ships to production (area 4);
+- pushing a `v*` tag from a local session, which ships to production (area 4) (**amended 10 Dec
+  2026, release gate:** it only records a release; merging into `release` is what ships);
 - editing a ruleset.
 
 One gap holds for the factory App as well, by the admin's rule of 16 Nov (#264, #322): on an
@@ -2504,7 +2512,8 @@ below):
 is `true`, a deployment will occur"
 ([Git configuration, `git.deploymentEnabled`](https://vercel.com/docs/project-configuration/git-configuration#gitdeploymentenabled),
 quoted in #1110 on 14 Dec), so `main` matches both keys and still deploys. A push to any other
-branch, every PR branch and every stack part included, starts no Vercel deployment.
+branch, every PR branch and every stack part included, starts no Vercel deployment. **Amended 22 Dec
+2026:** `release` and `preview` are in the list too (both below).
 
 - **Why.** Vercel Hobby allows 100 deployments a day ([Limits](https://vercel.com/docs/limits), read
   14 Dec). On 14 Dec the project hit it: of 91 deployments in the 24 hours before, 77 were PR
@@ -2519,6 +2528,7 @@ branch, every PR branch and every stack part included, starts no Vercel deployme
   (`git diff --quiet HEAD^ HEAD -- ../../apps ../../packages`, #63) now runs on `main` alone, where
   `HEAD^` of a merge commit is the previous `main`. It still skips a docs-only merge, and it still
   misses a change to the root `package.json` or `pnpm-lock.yaml` (#63). Deciding it stays with #562.
+  **Amended 27 Dec 2026:** #562 is closed, and the rule stays.
 - **`release` is not in the list.** Vercel still tracks `main` as its production branch (#1110:
   "staging (`main`, Vercel's Production, the playtest URL)"). When it moves to `release` (area 2,
   "Release gate", decision 1), the same change adds `"release": true` to this file, or the release
@@ -2529,7 +2539,10 @@ branch, every PR branch and every stack part included, starts no Vercel deployme
   when a release PR merges. If one merged before the move, `release` would build as a preview and
   the playtest URL would stay on `main`'s build. The move has an order: the production branch first,
   then the Production variables. The other way round, the next merge to `main` would put the
-  playtest URL on the production database.
+  playtest URL on the production database. **Amended 27 Dec 2026 (#1354):** the move is done, in
+  that order. Vercel's production branch is `release`, the Production scope holds the production
+  project's values, and `main` deploys as a preview on staging's. `v0.5.0` (#1535) was the first
+  release deployed this way.
 - **One preview on demand (admin, 22 Dec 2026).** `"preview": true` is in the list too, for one
   fixed branch, `preview`. `scripts/preview.sh <PR>` puts one PR, merged with `main`, on it when a
   UI build is ready for the admin to play (`docs/agents/ui-builds.md`), so a try costs one
@@ -2565,8 +2578,8 @@ decisions 1 and 5, Consequence 8).
 | Where | Deployed by | Data |
 |---|---|---|
 | Each PR | Vercel's Git integration, as a preview (MUST-17.3); none since 14 Dec 2026 (#1110) | staging Supabase |
-| `main` | Vercel's Git integration, as a preview branch with its own fixed staging domain | staging Supabase |
-| A `v*` tag on `main` | The `deploy` workflow in Actions | production Supabase |
+| `main` | Vercel's Git integration, as a preview branch with its own fixed address | staging Supabase |
+| A merge into `release` (planned on 7 Nov as a `v*` tag on `main`, deployed from Actions) | Vercel's Git integration, as production; `release / migrate` runs the migrations | production Supabase |
 
 **For M4 (admin, 23 Nov 2026, #562):** Vercel tracks `main` as its production branch, so its Git
 integration deploys `main` as Vercel's **Production**, and the Production scope holds the
@@ -2577,7 +2590,9 @@ section, `main` as a preview phase and production from a tag, is M7's, with #562
 2026, #1110: Vercel's Git deploys are now `main` only, through `git.deploymentEnabled` in
 `apps/web/vercel.json`, "Git deploys: `main` only" above. Every option #562 weighs starts from that
 file: one that turns off `main`'s Git deploys, or moves Vercel's production branch, edits its
-`deploymentEnabled` keys.)
+`deploymentEnabled` keys.) **Amended 27 Dec 2026 (#1354):** this ended with the move to `release`.
+#562 is closed as answered by the release gate, and #590 as superseded by it. The bullets below keep
+the 7 Nov plan for the record: neither the `production` branch nor the `deploy` workflow was built.
 
 - **`main` becomes staging.** Vercel lets a branch be a "preview phase" with its own domain and its
   own variables ([Git deployments, "Multiple preview phases"](https://vercel.com/docs/git), checked
@@ -2616,7 +2631,9 @@ file: one that turns off `main`'s Git deploys, or moves Vercel's production bran
   Deployment policy: tags `v*` only. It holds `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
   and one Supabase secret, `SUPABASE_DB_URL`, and **no `SUPABASE_ACCESS_TOKEN`** (#64, decision 3:
   that token is account-wide). Vercel's guide stores them as repository secrets; environment secrets
-  are stricter (below).
+  are stricter (below). **Amended 10 Dec 2026 (release gate):** the policy admits the branch
+  `release` only, and the environment holds `SUPABASE_DB_URL` alone, because Vercel deploys without
+  a token in GitHub.
 - **GitHub environment `staging`: adopted** (#64, decision 2), because Actions runs staging
   migrations. Its deployment branch is `main` only, and it holds one secret, `SUPABASE_DB_URL`.
   Created on 26 Nov 2026 (#591); the `staging / migrate` job (#51, PR #663) is its one user. Vercel
@@ -3193,10 +3210,10 @@ Researched on 7 Nov from each vendor's pricing, terms and docs pages, and each a
 | Quality gate | Required checks pinned to Actions (area 2) | A change reaches `main` only through named checks, whoever approved it. |
 | Single writer, capability record | `guard / code-owned` writes one check run per head; the admin's sign-off is a check run only an App can write, bound to one commit (area 2, #495) | Twins and cancelled runs can't decide the result, and no user token can forge the sign-off. |
 | Credential broker | Lanes ask the `open-pr` workflow, by `repository_dispatch`, to open their PRs with the factory App's token (area 2, #336) | The App's key stays in an Actions environment; a session holds only the right to ask, and the workflow checks every request. |
-| Least privilege | Read-only `GITHUB_TOKEN`; `production` environment secrets for `v*` tags only, the reviewer App's key for the review job only; admin bypass for PRs only | Each actor gets only the rights its job needs. |
+| Least privilege | Read-only `GITHUB_TOKEN`; the `production` environment's secret for the `release` branch only, the reviewer App's key for the review job only; admin bypass for PRs only | Each actor gets only the rights its job needs. |
 | Convention over configuration | `<N>-<slug>` branches, Conventional Commit titles | Tools (#17's parser, the PR-title check, release notes) can rely on the shape. |
 | Single source of truth | Tags for versions, `triage-labels.md` for labels, the issue for Status | One place to change; the others read from it. |
-| Release gate | A `v*` tag deploys production; `main` deploys staging (area 4) | Merging and shipping are separate decisions, so auto-merge can't reach the players. |
+| Release gate | A merge into `release` deploys production; `main` deploys staging (area 2, "Release gate") | Merging and shipping are separate decisions, so auto-merge can't reach the players. |
 
 The main alternatives are recorded per area. The ones that shaped the whole proposal:
 
@@ -3233,9 +3250,12 @@ The main alternatives are recorded per area. The ones that shaped the whole prop
 - **The admin is no longer the merge gate for every PR, but is the gate to production.**
   Bot-approved PRs merge without the admin and reach staging only. Production changes only when the
   admin pushes a `v*` tag (area 4). Bad auto-merges are caught on staging and by the tuning loop
-  (area 2), and their reverts are report data.
+  (area 2), and their reverts are report data. **Amended 10 Dec 2026 (release gate):** production
+  changes when the admin merges a release PR into `release`.
 - **Production deploys need a token in GitHub:** `VERCEL_TOKEN` and the production Supabase
-  credentials live in the `production` environment, which only `v*` tags can use (area 4).
+  credentials live in the `production` environment, which only `v*` tags can use (area 4). **Amended
+  10 Dec 2026 (release gate):** no `VERCEL_TOKEN` is needed. The environment holds
+  `SUPABASE_DB_URL`, which only `release` can use.
 - MUST-15.1 is met in mechanism once CODEOWNERS (A3) and the `main` ruleset are in place. **Until
   #37, an admin-review PR from the factory merges by bypass, held by instructions** (area 2, "The
   honest limit"). For any session on the admin's account, bypass merges, clearing an escalation
@@ -3334,7 +3354,9 @@ to go-public (#38), Q10 waits for Vercel and Q11 for #47. Q14–Q16 were decided
     GitHub's Deployments API and posts a commit status per deployment (area 4). Once connected,
     check the names it uses on PRs before deciding on "Require deployments to succeed". Also check
     that Vercel accepts `production` as its production branch with no pushes, so `main` deploys as
-    staging (area 4), and what it reports when it skips a preview build (area 2).
+    staging (area 4), and what it reports when it skips a preview build (area 2). **Answered:** #63
+    recorded what Vercel reports, and that it refuses a production branch that was never pushed. The
+    release gate uses `release` instead.
 11. **Q11, the escalation criteria.** _In #47._ When an agent adds `review:admin` (#495 keeps the
     label; #104's thread is superseded), and the size at which the bot asks for a split, in
     `CONSTRAINTS.md`. The sensitive paths are A3.
@@ -3512,11 +3534,15 @@ outside the sandbox (`docs/agents/sandbox.md`). Q1 and Q2 are decided, so nothin
     No `SUPABASE_ACCESS_TOKEN`: production's one Supabase secret is `SUPABASE_DB_URL`, set in step
     16 with the production project. Then the first tag `v0.4.0`, which deploys; its Release;
     `CHANGELOG.md`. (#562 moved the tag deploy, and so this step and production's project, to M7,
-    with #590: M4 goes live on staging only, area 4.)
+    with #590: M4 goes live on staging only, area 4.) **Amended 27 Dec 2026 (#1354):** don't run
+    this step. The release gate replaced it (area 2), and its setup is done: the production branch
+    is `release`, the variables are split per scope, and the `production` environment admits
+    `release` only.
 16. **Hosted Supabase, per project** (area 4, "Hosted Supabase migrations"; #64). Staging: when
     Vercel is connected, _done 26 Nov 2026 (#591, #662)_. Production: at M7, with step 15 and the
-    first `v*` tag deploy (#562, #590; admin, 26 Nov 2026, on #676), not at M4 as #64 planned. Never
-    paste a value back into a session: names and on/off states only.
+    first `v*` tag deploy (#562, #590; admin, 26 Nov 2026, on #676), not at M4 as #64 planned; _done
+    27 Dec 2026 for `release` (#1354)_. Never paste a value back into a session: names and on/off
+    states only.
     - **Create the project** in the Supabase dashboard, on the free plan.
     - **The GitHub environment and its secret.** `staging`'s deployment branch is `main` only;
       `production`'s policy is step 15's. Unlock Bitwarden into `BW_SESSION` without showing it,

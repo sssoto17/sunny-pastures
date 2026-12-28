@@ -16,6 +16,7 @@ import {
 	RisingGoods,
 	SheetDialog,
 	TileButton,
+	useDoubleTapGuard,
 	useOpenState,
 	type OpenState,
 } from "@/components/ui";
@@ -136,12 +137,12 @@ function useSheetView() {
 	);
 	if (storage === null || level === null || offers === null) return null;
 
-	return { storage, level, coins: coins ?? 0, board, offers, grid, cards };
+	return { storage, level, board, offers, grid, cards };
 }
 
 /** The sheet's content once the farm is there: the pick, the question, and what they show. */
 function SheetBody({ view }: { readonly view: SheetView }) {
-	const { storage, level, coins, board, offers, grid, cards } = view;
+	const { storage, level, board, offers, grid, cards } = view;
 	const isReconnecting = useFarm(selectIsReconnecting);
 	const act = useFarm((s) => s.act);
 	// The first good the farm holds, picked once as the sheet opens, so goods landing while it is
@@ -149,6 +150,7 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 	const [pick, setPick] = useState<StoragePick>(() => findFirstPick(grid));
 	// The store whose upgrade waits for the player's answer.
 	const [asking, setAsking] = useState<StoreId | null>(null);
+	const doubleTap = useDoubleTapGuard();
 	const cardsRef = useRef<HTMLUListElement>(null);
 	const detailsRef = useRef<HTMLDivElement>(null);
 
@@ -164,6 +166,7 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 		setPick(next);
 	};
 	const handleAsk = (store: StoreId) => {
+		doubleTap.start();
 		// The question's last button is its Upgrade, after Cancel.
 		changeAndFocus(
 			() => {
@@ -179,6 +182,9 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 	};
 	// The question goes as the upgrade is sent, so a second tap finds no Upgrade to press.
 	const handleConfirm = (store: StoreId) => {
+		// The question's Upgrade lies under the one it replaces, so a double tap there would buy (#1567).
+		if (doubleTap.isSecondTap()) return;
+
 		changeAndFocus(
 			() => {
 				setAsking(null);
@@ -208,7 +214,6 @@ function SheetBody({ view }: { readonly view: SheetView }) {
 					) : (
 						<StoreDetailsPanel
 							details={findStoreDetails(pick.id, storage, offers[pick.id])}
-							coins={coins}
 							isAsking={asking === pick.id}
 							isReconnecting={isReconnecting}
 							onAsk={handleAsk}

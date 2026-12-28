@@ -237,10 +237,12 @@ The map fills the viewport and the interface floats over it (#612):
   "Increase capacity" over "75 → 100". An upgrade that can't be bought has a quiet, faded Upgrade
   and its Reason under it ("Reach Level 4 to unlock", "Needs 112 more coins."); a full one says
   "Fully upgraded: it holds as much as it can." with no button. Upgrade asks in place: "Upgrade the
-  barn to hold 100 for 150?", Cancel and Upgrade, then the capacity and coin StepLines. Escape or
-  Cancel puts the button back; Escape again closes the sheet. Confirming sends the sim's
-  `upgradeStorage`, and the store's meter moves to its new share in 400 ms. The sheet opens on the
-  first good the farm holds, and a pick swaps at once.
+  barn?", centred over Cancel and Upgrade, above the same StepLine. It repeats neither the price,
+  which the button it replaces showed, nor the coins left (admin, 28 Dec 2026), and ignores a press
+  on its Upgrade in the first 500 ms, so a double tap on the first one never buys. Escape or Cancel
+  puts the button back; Escape again closes the sheet. Confirming sends the sim's `upgradeStorage`,
+  and the store's meter moves to its new share in 400 ms. The sheet opens on the first good the farm
+  holds, and a pick swaps at once.
 - **Order board (#1147):** the Orders tile shows the veggie crate, with a badge counting the orders
   ready to deliver, and opens a SheetDialog over the map, which never moves: "Orders" in its header
   with a summary ("2 ready to deliver", "None ready yet" or "Next order in 34 s"), and the crate
@@ -333,7 +335,9 @@ export-only `index.tsx` (#1016). Each file holds its markup and its styles throu
   Tooltip on it can say why on hover, focus or a press (the panel's upgrade, #1144).
 - **Wide:** the row's whole width at 52 px tall, its content centred, in place of a size: a panel's
   last action under a hairline, like the facility panel's "Upgrade to tier 2 | 60" with a 1 px
-  divider before the price (#1144).
+  divider before the price (#1144). That one asks in place as Storage does: "Upgrade the bakery?"
+  over Cancel and Upgrade, above the same line of what the tier brings, with no price and no coins
+  left (admin, 28 Dec 2026).
 - **Danger:** brick with white text, for selling or discarding.
 - **Danger quiet:** brick text on a brick edge, tinted brick only under the pointer: a destructive
   action beside the screen's primary, where a brick fill would be a second red. Its confirm then
@@ -465,8 +469,9 @@ eggs"); a tap's stays 3 s.
 
 ### Coin
 
-The one picture of money (#1051): a gold coin with a stamped rim and a sprig, drawn in the scene
-colours. Every price and reward shows it beside its number (16 px in text and on the sale badge, 28
+The one picture of money (#1051): the art's gold coin (#1037), and until its file has loaded, or
+when there is none, a gold coin with a stamped rim and a sprig, drawn in the scene colours in the
+same box. Every price and reward shows it beside its number (16 px in text and on the sale badge, 28
 px beside a reward, 48 px on the coin meter), and the words carry the value; Lucide's `Coins` is not
 used.
 
@@ -515,6 +520,16 @@ its own. Barn red with a white arrow only when the store is full and its upgrade
 linen with a muted arrow otherwise; that at half opacity when the upgrade is locked or short of
 coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is
 Highlight. The card's name says the same in words.
+
+### UpgradeRow
+
+One upgrade in a panel (admin, 28 Dec 2026), in place of a button that needs a tooltip: a 48 px
+picture, the words, and what it costs at the end. The words are the title (14 px bold), or a Meter
+where the piece holds something ("Trough 2 / 5"), then the step now and after (12.8 px bold,
+tabular) and one muted line of what it brings; short of coins, the reason takes that line's place in
+body colour. At the end stands a secondary Button with ↑ (larger) or + (one more) and the Price;
+locked, no button but a lock and "Level 12" in muted; at the most, a `done` Note ("Largest", "Full
+pen"). When the last step takes the button away, focus moves to the row.
 
 ### Note
 
@@ -678,11 +693,6 @@ settles in about 0.9 s) while the bubble stays still. Short of feed, the picture
 with nothing on its corner (#1371). Both loops run under reduced motion too: the bell is the one
 sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
 
-### FillCount
-
-How full a store on the map is (#1527): "2/3" in bold 12 px ink on a small, fully round linen pill,
-the same size on screen at every zoom. Its owner says the count to assistive tech.
-
 ### Chain
 
 Where a good comes from (#1263, decided in #1056): a row of stops on the oatmeal inset joined by
@@ -699,25 +709,31 @@ the float shadow. It stands over the building's top right while a job runs, in f
 building and decoration on the map (#1508), and the building breathes meanwhile (SpriteButton's
 `breathe`: a slow swell from its base on the ambient beat, resting under reduced motion). On a
 desktop, a pointer on the badge opens the HoverCard, and one elsewhere on the building or pen opens
-nothing; a press on it opens the panel (#1369). Decoration: the building's name and its hover say it
-in words.
+nothing; a press on it opens the panel (#1369). It shrinks as the map zooms out, and grows no
+further than its 48 px as it zooms in, round its own middle (#1558). Decoration: the building's name
+and its hover say it in words.
 
 ### HoverCard
 
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
 RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It covers the badge it opens from, its disc drawn at the map's zoom as the badge is, so the
-good's picture keeps one size and place from the badge into the card and back; the words keep their
-own size (#1369). It grows out of its disc as the prototype's does (#1173): a round box 2 px clear
-of the disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents
-fade in from 30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into
-the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again.
-Both run for every player (a jump is harder to follow, #1055). Keyboard focus moving onto a building
-or pen with a badge opens it too; it follows its badge as the keys move the map, and Escape closes
-it (#1369). A building's desktop hover stands it with its disc on the badge, its queue under the
-name: each slot's disc and its word, so the card is as tall as the head, the discs and their words
-(#1203).
+name. It covers the badge it opens from, its disc drawn as large as the badge, so the good's picture
+keeps one size and place from the badge into the card and back; the words keep their own size
+(#1369). It grows out of its disc as the prototype's does (#1173): a round box 2 px clear of the
+disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its words fade in
+from 30% of that time and the disc stays solid (#1558). When the pointer leaves, after a 300 ms
+wait, it shrinks back into the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while
+it shrinks opens it again. Both run for every player (a jump is harder to follow, #1055). Keyboard
+focus moving onto a building or pen with a badge opens it too; it follows its badge as the keys move
+the map, and Escape closes it (#1369). A building's desktop hover stands it with its disc on the
+badge, its queue under the name: each slot's disc and its word, so the card is as tall as the head,
+the discs and their words (#1203).
+
+**The Opening Badge Rule.** A hover card is its badge, opened (admin, #1055, 28 Dec 2026). It grows
+out of the badge and stays attached to it: the picture never moves, fades or changes size, and the
+card never stands apart from it. Every lot's card is this one shell; only its body differs (a queue,
+the Loop, a trough).
 
 ### SlotDisc
 
@@ -745,6 +761,13 @@ looped recipe is queued, it is stopped: its pictures grey and fade. Its name say
 is a control and stands raised: linen on the raised shadow, its disc in oatmeal, ending in a raised
 oatmeal "Change ˄" chip ("Change the looped recipe") that opens the recipes to pick another (#1173).
 The hover's pill stays flat.
+
+### SupplyPill
+
+What a pen's larger trough stores, in its hover card's body (#1558): the LoopPill's flat pill with
+no loop mark, the trough's picture (32 px) in the 48 px linen disc, then the feed (24 px) and how
+much ("7 / 10"). So a pen's card has the size and the weight of a facility's. Its name says it in a
+sentence.
 
 ### PhoneSheet
 
@@ -797,6 +820,14 @@ tumble, turning as they fly. Both sit in a portal over the HUD and are hidden fr
 The Storage tile (a TileButton's `bump`) bumps once to 110% and back in 240 ms, eased out, as the
 last piece lands (the prototype's bump, #1164); the coin meter (a Tally's `bumpKey`) bumps to 112%
 when a number passes.
+
+### LeafBurst
+
+What an upgrade adds, landing on the map (#1527). The new piece falls 96 map px, squashes and
+settles in 640 ms (`dropIn`); as it lands, half way through, the level-up's leaves burst out at a
+smaller size and what was gained rises in RisingWords ("Holds 2 portions", "+1 chicken"). It stands
+over the dialogs' scrim, so it shows above a phone's sheet. Motion always on (The Still Stall Rule).
+Decoration: the panel's live region says the same.
 
 ### Tray
 
@@ -942,14 +973,16 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   mill's panel as its Chain stop does, while the map glides the mill and its panel into view (400
   ms, `ease-in-out`). On a phone the pen's own panel glides the pen to the top middle, over the
   sheet.
-- **A pen's upgrades (#1527):** hover or keyboard focus on either upgrade says what it does in the
-  Tooltip, in content's numbers ("Holds 5 portions of feed instead of 1. …"), then the sim's reason
-  while it is off. A finger's tap buys, so a small raised ⓘ on the button's lower right corner says
-  the same on a tap and never buys. A larger trough stores feed, which the animals eat by
-  themselves: a FillCount on the trough says how much ("2/3"), and once every animal has eaten, the
-  feed bubble waits there at rest while the trough has room and the barn holds feed. A tap on it
-  fills the trough; a hold over the pen feeds the animals and then fills it. The first trough stores
-  nothing.
+- **A pen's upgrades (#1527; admin, 28 Dec 2026):** two UpgradeRows under a hairline, the trough and
+  the animals, ruled by an `edge` divider. Each prints what the pen has and what the next step
+  brings, in content's numbers ("Holds 5 → 10 portions", "Feeds them while you're away."), so
+  neither has a Tooltip or an ⓘ. A larger trough stores feed, which the animals eat by themselves:
+  the panel's row meters how much, and the pen's hover card shows it in a SupplyPill, never the map
+  (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest while the trough
+  has room and the barn holds feed. A tap on it fills the trough; a hold over the pen feeds the
+  animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst in the pen: a
+  larger trough drops in with its new sack or hay (it falls 96 map px, squashes and settles in 640
+  ms, `dropIn`), and a new animal drops onto its spot.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
@@ -980,10 +1013,10 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
 BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the map's glides
 (admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain, the
-count-up and the level-up's crate (#1486) play under `prefers-reduced-motion: reduce` too, with what
-they show also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the
-movement and scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in
-that primitive (#611), not by a global 0.01 ms rule.
+count-up, a pen upgrade's drop and leaves (#1527) and the level-up's crate (#1486) play under
+`prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
+(`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
+`reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Sprite } from "@/client/sprites";
 import { selectReachedLevel, type FarmStore } from "@/client/store";
 import { useFarmListener } from "@/client/store/context";
+import { listOwnedSteps } from "@/client/unlocks";
 import { Button, Coin, StageDialog } from "@/components/ui";
 
 import { RewardPicture } from "./picture";
@@ -111,7 +112,7 @@ function useLevelUps(
 				return;
 			}
 
-			const missed = viewLevelUp(shown.current + 1, level);
+			const missed = viewLevelUp(shown.current + 1, level, listOwnedSteps(state.predicted));
 			if (missed !== null) setView(missed);
 			setIsOpen(missed !== null);
 			onLevelChange?.(missed?.level ?? null, shown.current);

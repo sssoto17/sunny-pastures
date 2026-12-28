@@ -37,6 +37,8 @@ export interface RunCheck {
 	readonly applied: number;
 	/** The first refusal as data, which `words/` phrases; null when every action applies. */
 	readonly refusal: Refusal | null;
+	/** The farm the applied actions leave. */
+	readonly state: FarmState;
 }
 
 /**
@@ -48,9 +50,9 @@ export function checkRun(farm: FarmState, actions: readonly Action[]): RunCheck 
 	let state = farm;
 	for (const [applied, action] of actions.entries()) {
 		const result = clientSim.attempt(state, action, state.time);
-		if (!result.ok) return { applied, refusal: result.refusal };
+		if (!result.ok) return { applied, refusal: result.refusal, state };
 
 		({ state } = result);
 	}
-	return { applied: actions.length, refusal: null };
+	return { applied: actions.length, refusal: null, state };
 }

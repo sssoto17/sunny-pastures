@@ -10,6 +10,15 @@ export default defineConfig({
 	...base,
 	test: {
 		...base.test,
-		projects: [{ test: { name: "sim", include: ["packages/sim/src/**/*.test.ts"] } }],
+		projects: [
+			{
+				test: {
+					name: "sim",
+					include: ["packages/sim/src/**/*.test.ts"],
+					// As the root's `unit` project has it (#1448).
+					globalSetup: [".github/scripts/base-versions.mjs"],
+				},
+			},
+		],
 	},
 });

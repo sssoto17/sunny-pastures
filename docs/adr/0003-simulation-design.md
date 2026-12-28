@@ -456,7 +456,7 @@ bought through `purchase` (section 11). Its actions name the pen, so `buyPen` se
   it produced, if the trough holds one (MUST-02.3). When animals produce at the same time and one
   portion is left, the lowest slot eats it (MUST-10.6).
 - **Collecting** puts every waiting product in the barn through `put`, and gives the pen's XP per
-  product through `gainXp` (MUST-02.4, 05.2).
+  product through `gainXp` (MUST-02.4, 05.2). From rules version 13 it puts what fits (section 26).
 - **Each `readyAt` is stored when the animal eats**, read from content once, so a later rules
   version doesn't move it (ADR-0006, section 7). The next portion's time is read from the rules
   running when the animal produces. Across a release, a gap is advanced under the new version
@@ -923,6 +923,47 @@ later upgrades still took long to earn.
 **Rejected:** ten Levels (still two or three upgrades at a time at the end); raising the prices (the
 wait grows, with nothing new on the way); leaving saved farms at their XP (an old Level 5 farm would
 be at Level 5 of 15, with the dairy locked).
+
+## 25. A cow pen starts with one cow (#1553)
+
+Decided by the admin on 28 Dec 2026: the cow pen started with two cows, so it had nothing smaller to
+grow from, and the reason for 15 Levels (section 24) holds for its cows too: each new thing gets
+some use before the next one unlocks.
+
+- **Rule.** From rules version 12 (`v12Content`) a new cow pen has one cow. The second is the pen's
+  first animal step, at Level 10 for 100 coins, and the third its second step, at Level 14 for 130
+  as before. A pen still holds at most three.
+- **Milk.** One cow gives 1 milk per 5 minutes, half of what a new pen gave, so the dairy (Level 9)
+  makes a cream per 10 minutes until the second cow. In simulated play each Level comes within 3
+  minutes of when it did.
+- **Saved farms** keep every cow. The rules count the steps bought as the pen's animals less its
+  first ones, so a farm with two cows has the first step and is offered the third cow, and one with
+  three has both. Version 12's `upgrade` therefore changes nothing.
+
+**Pattern:** content as data.
+
+**Rejected:** the second cow at Level 8 (about 7 minutes after the pen, before the dairy asks for
+more milk); the third cow at Level 12 too (that Level already brings strawberry cake and a chicken).
+
+## 26. Collecting from a pen takes what fits (#1566)
+
+Decided by the admin on 28 Dec 2026, after the release review of v0.6.2: collecting was all or
+nothing (section 13) while feeding had no limit, so a pen fed 11 times without a collect held 110
+eggs, more than the largest barn's 100, and could never be emptied again.
+
+- **Rule.** Content may carry `pensCollectWhatFits`. Collecting then moves as many products as the
+  barn has room for, gives XP for those, and leaves the rest in the pen. It is refused only when the
+  barn is full. It is on from rules version 13 (`v13Content`); versions 1 to 12 don't carry it, so
+  they replay as before (ADR-0006, section 8).
+- **What stays.** Feeding has no limit, a harvest still needs room for the whole of it, and a
+  facility still gives one job a collect (section 12).
+- **Saved farms** keep every product, so `upgrade` changes nothing: a farm that was stuck empties
+  its pen over two collects or more.
+
+**Pattern:** feature switch in content (ADR-0006, section 8).
+
+**Rejected:** refusing to feed a pen whose pile would outgrow the barn (a new limit to explain, and
+pens already over it would lose products); a larger barn (a pen can outgrow any size).
 
 ## Vocabulary (D11)
 

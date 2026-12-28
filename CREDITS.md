@@ -5,7 +5,7 @@ for use in the game, not for sharing, so their files are not in this repository:
 only the sprites the game uses and serves them from a storage bucket (`docs/assets.md`, ADR-0010
 section 7). This file is text only.
 
-Last changed: 2026-12-24.
+Last changed: 2026-12-28.
 
 ## Art packs
 
@@ -40,6 +40,17 @@ names it, with its source and why.
     and this pack blends with the LeviArt art. The project earns nothing, so the admin accepts
     disclosed AI-assisted art for the hand-in (#1311). The admin would not use it in a game
     published for profit.
+- **[Clovergate Farm](https://copperacornaudio.itch.io/clovergate-farm-60-farm-sim-icons-animal-portraits)**
+  by Copper Acorn Studio, from itch.io, bought in the studio's Winter Sale 2026 bundle ($11.99 for
+  19 packs). Used for the coin, with its dark outline softened (#1037).
+  - **Licence**, as the itch.io page states it: personal and commercial use, edit freely, no credit
+    needed; the assets may not be redistributed or resold on their own. Like the other packs, its
+    files stay out of this repository: only the exported sprites are served from the storage bucket.
+  - **AI-assisted:** the page says "Artwork created using generative AI.", and itch.io's AI
+    disclosure on it reads "AI Assisted, Graphics".
+  - **Why:** the packs above have no coin, and this one's cartoon look fits the LeviArt art. The
+    terms are the same as for Farm Animals HD: disclosed AI-assisted art for the hand-in, in a
+    project that earns nothing (#1311).
 
 ## Placeholders
 

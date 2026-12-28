@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
 	nameStore,
 	phraseCapacityStep,
-	phraseCoinStep,
 	phraseFed,
 	phraseGoodOrigin,
 	phraseOrderAsk,
@@ -47,11 +46,9 @@ describe("the Storage dialog's words (#1265)", () => {
 		);
 	});
 
-	it("asks the upgrade's question up to its price, and whole for a screen reader", () => {
-		expect(phraseUpgradeQuestion("barn", 100, 150)).toEqual({
-			lead: "Upgrade the barn to hold 100 for",
-			label: "Upgrade the barn to hold 100 for 150 coins?",
-		});
+	it("asks the upgrade's question without its price or capacity", () => {
+		expect(phraseUpgradeQuestion("barn")).toBe("Upgrade the barn?");
+		expect(phraseUpgradeQuestion("silo")).toBe("Upgrade the silo?");
 	});
 
 	it("names the animals a feed feeds", () => {
@@ -67,9 +64,8 @@ describe("the Storage dialog's words (#1265)", () => {
 		);
 	});
 
-	it("reads the capacity and coin steps aloud as now and after", () => {
+	it("reads the capacity step aloud as now and after", () => {
 		expect(phraseCapacityStep(75, 100)).toBe("Holds 75 now, 100 after");
-		expect(phraseCoinStep(240, 90)).toBe("240 coins now, 90 after");
-		expect(phraseCoinStep(1, 0)).toBe("1 coin now, 0 after");
+		expect(phraseCapacityStep(750, 1000)).toBe("Holds 750 now, 1,000 after");
 	});
 });

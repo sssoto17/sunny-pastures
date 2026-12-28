@@ -115,7 +115,7 @@ Chickens and cows: feed, produce over time, collect.
 | MUST-02.1 | Chickens eat chicken feed and produce eggs. Cows eat cow feed and produce milk. | `content` |
 | MUST-02.2 | Feeding moves feed from the **barn** into a pen's **trough**, up to the trough's capacity. It is refused if the barn holds no feed of that kind or the trough is full. | `unit`, `accept` |
 | MUST-02.3 | While its trough holds feed, each animal eats one portion and produces one product after its production time. It then eats the next portion if there is one. This goes on without the player, including while they are away. | `unit`, `prop` |
-| MUST-02.4 | Products wait in the pen until collected. Collecting moves them to the barn and gives XP. It is refused if the barn can't hold them all. | `unit`, `accept` |
+| MUST-02.4 | Products wait in the pen until collected. Collecting moves as many as the barn has room for to the barn and gives XP for those; the rest wait. It is refused if the barn is full. | `unit`, `accept` |
 | MUST-02.5 | At the start a trough holds one portion, so each product takes one feeding. Larger troughs are an upgrade (MUST-06.3). | `content` |
 
 ### MUST-03 Production facilities
@@ -159,17 +159,17 @@ Coins, XP and Levels that unlock content.
 | MUST-05.2 | Delivering orders earns XP (most of it), and so do harvesting and collecting (a little each), per content. XP never goes down. | `unit`, `prop` |
 | MUST-05.3 | A farm's Level follows from its XP through the Level table in content. Levels never go down. | `unit`, `content` |
 | MUST-05.4 | Reaching a Level unlocks what the Level table lists for it and pays its level-up coins. When one action crosses several Levels, each Level's unlocks and coins apply once. | `unit` |
-| MUST-05.5 | The Level table covers crops, animals, facilities, recipes, tiers, add-ons, plots, storage capacity, troughs and order slots. Everything in the content is reachable through it. | `content` |
+| MUST-05.5 | The Level table covers crops, animals, facilities, recipes, tiers, add-ons, storage capacity, troughs and order slots. Everything in the content is reachable through it. | `content` |
 | MUST-05.6 | **Unlocked** means allowed, not owned. An unlocked upgrade, facility, pen or capacity exists on the farm only after the player buys it. | `unit` |
 
 ### MUST-06 Upgrades
 
-Upgrades for fields, facilities, pens and storage, and the first automation.
+Upgrades for facilities, pens and storage, and the first automation.
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-06.1 | **Fields**: extra plots can be bought. Each plot costs more than the one before, and the maximum number of plots depends on Level. | `unit`, `content` |
+| MUST-06.1 | Moved to SHOULD-10 (admin, 27 Dec 2026, #1531): the rules support buying plots (#83), but the game has no way to do it yet. | |
 | MUST-06.2 | **Facility tiers**: a tier upgrade costs coins and needs a minimum Level. Each tier shortens job times. Every 2nd tier adds a queue slot, up to a maximum. Facilities go up to tier 3 here; tiers 4–5 are SHOULD-08. | `unit`, `content` |
 | MUST-06.3 | **Pens**: trough capacity and the number of animals per pen can be upgraded. | `unit`, `content` |
 | MUST-06.4 | **Storage**: the **silo** (crops) and the **barn** (all other goods) each have a capacity. Larger capacities unlock with Level and are bought with coins. | `unit`, `content` |
@@ -392,31 +392,31 @@ CI runs the checks on every PR. The game is deployed on Vercel with Supabase Pos
 
 ## Must have: evaluation
 
-### MUST-18 One unattended playtest
+### MUST-18 One unattended, open playtest
 
-One playtest replaces the two that were planned (admin, 13 Dec 2026, #968), and it is unattended
-(admin, 22 Dec 2026): the admin can't sit with the participants, so they play in their own time by a
-deadline, and their data is collected remotely. Each participant plays, stays away for at least 8 h
-and returns, so one person tests both the slice and the offline return. This was a think-aloud test:
-unattended, it no longer shows what participants think while they play. The game's action log and
-open questions about where they got stuck take its place. The protocol, questionnaire and templates
-are in [`docs/playtests/`](../playtests/playtest.md).
+One playtest replaces the two that were planned (admin, 13 Dec 2026, #968). It is unattended (admin,
+22 Dec 2026), and open to anyone aged 15 or older with the link (admin, 27 Dec 2026): the admin
+sends it to people they know and posts it publicly, and nobody is held to a second visit. People
+play in their own time by a deadline, and their data is collected remotely. Each is asked to play,
+stay away for at least 8 h and return, so one person can test both the slice and the offline return.
+Unattended, it doesn't show what participants think while they play: the game's action log and open
+questions about where they got stuck take its place. The protocol, questionnaire and templates are
+in [`docs/playtests/`](../playtests/playtest.md).
 
-**Why 3 participants.** The admin recruits them personally. The test is formative: it looks for
-usability problems to fix, not for a score to compare. Nielsen's model ("Why You Only Need to Test
-with 5 Users", Nielsen Norman Group, 2000) puts the share of problems one user finds at about 31 %,
-so 5 users find about 85 % of them and 3 users about 67 % (1 − 0.69³). Three is below Nielsen's 5:
-the problems most players meet should still show, but rarer ones are likely missed, and SUS and the
-scale answers describe these 3 people only, with no confidence interval worth reporting. The 31 % is
-an average over Nielsen and Landauer's projects, and a game with more varied paths can fall below
-it.
+**How many participants.** There is no required number, because the admin can't make anyone take
+part. The aim is 5 first visits. The test is formative: it looks for usability problems to fix, not
+for a score to compare. Nielsen's model ("Why You Only Need to Test with 5 Users", Nielsen Norman
+Group, 2000) puts the share of problems one user finds at about 31 %, so 5 users find about 85 % of
+them and 3 users about 67 % (1 − 0.69³). The 31 % is an average over Nielsen and Landauer's
+projects, and a game with more varied paths can fall below it. What the results may claim at each
+number, down to none, is in the protocol, "What counts as a result".
 
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-18.1 | **Unattended playtest**: 3 participants, two visits each on the production URL, by a deadline. The first visit, 20–30 min, follows a list of goals and ends with starting production that finishes while they are away. The second, at least 8 h later, measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale, then asks SUS and custom questions in an online form. The game's log gives what they did and both visits' times, so the metrics export (MUST-19) covers them. | `playtest` |
+| MUST-18.1 | **Unattended, open playtest**: a public link to the production URL and a deadline. The first visit, about 20 min, follows a short list of goals, ends with starting production that finishes while they are away, and is followed by form 1: consent, SUS and custom questions. The second, at least 8 h later, comes with form 2, which measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale. The game's log gives what they did and both visits' times, so the metrics export (MUST-19) covers them. The results are written for the number of people who took part, and say what stays untested. | `playtest` |
 | MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. Its measure is the second visit of MUST-18.1: whether participants can tell from the farm what happened while they were away, and whether it felt fair (#1053). | — |
-| MUST-18.3 | Participants are not on the project, and consent is recorded. Notes and answers are kept under a code, not a name. | `review` |
+| MUST-18.3 | Participants are not on the project, and consent is recorded. A farm's own log is used only with that consent. Notes and answers are kept under a made-up farm name, not a real one. | `review` |
 
 ### MUST-19 System metrics
 
@@ -456,6 +456,7 @@ These are Musts that apply to every requirement above (settled in #34). They kee
 | SHOULD-07 | Moved to WONT-08 (admin, 13 Dec 2026, #1053): the game shows no away summary. The ID stays so earlier references still resolve. |
 | SHOULD-08 | Facility **tiers 4–5** (shorter job times and more queue slots only), and the **Collector** add-on for pens, which moves products from a pen into the barn as soon as they're done, if they fit. |
 | SHOULD-09 | **Gifting**: send goods to a friend. Its criteria are below. |
+| SHOULD-10 | The player can buy **extra plots** on the farm map. Each plot costs more than the one before, and the maximum number of plots depends on Level. _Was MUST-06.1 (#1531)._ |
 
 ### SHOULD-09 Gifting
 

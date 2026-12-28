@@ -1,10 +1,11 @@
 -- The unattended playtest's data per participant (MUST-18): what the game already stores, read-only.
--- A participant's farm is found by their code, which they type as the display name. Run it as the
--- admin role, with METRICS_DB_URL read as metrics-export.sql says:
+-- A participant's farm is found by the farm name they gave in form 1, which is its display name. Pass
+-- only names whose player agreed there, with no space after a comma. Run it as the admin role, with
+-- METRICS_DB_URL read as metrics-export.sql says:
 --
---   psql "$METRICS_DB_URL" -v codes=P1,P2,P3 -f supabase/snippets/playtest-export.sql
+--   psql "$METRICS_DB_URL" -v codes="BlueCow47,Red Hen 12" -f supabase/snippets/playtest-export.sql
 --
--- It prints no email, name or account id. A code with more than one farm shows as farm 1, 2 and so on.
+-- It prints no email, name or account id. A name with more than one farm shows as farm 1, 2 and so on.
 -- The Level comes from the metrics, so without METRICS_ENABLED it stays 1.
 begin transaction read only;
 

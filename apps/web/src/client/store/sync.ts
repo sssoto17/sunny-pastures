@@ -55,10 +55,16 @@ export async function sendPending(deps: SyncDeps): Promise<void> {
 	}
 }
 
-/** Sends one action until it is answered; false when the store stopped (a rules version change). */
+/**
+ * Sends one action until it is answered; false when the store stopped (a rules version change). An
+ * action the store let go of meanwhile (a sign-out, #1537) is neither retried nor answered: the
+ * next request would carry it to another player's farm, and its answer holds the farm left behind.
+ */
 async function sendWithRetries(deps: SyncDeps, entry: PendingAction): Promise<boolean> {
-	for (let attempt = 0; ; attempt++) {
+	for (let attempt = 0; isWaiting(deps, entry); attempt++) {
 		const result = await send(deps, entry);
+		if (!isWaiting(deps, entry)) return true;
+
 		// MUST-12.5: a lost connection shows "Reconnecting…" while the same key is retried, and any
 		// answer, or giving up, clears it.
 		deps.setReconnecting(!result.ok && result.error === "network" && attempt < maxRetries);
@@ -77,6 +83,11 @@ async function sendWithRetries(deps: SyncDeps, entry: PendingAction): Promise<bo
 
 		await wait(result.retryAfterMs ?? defaultRetryMs);
 	}
+	return true;
+}
+
+function isWaiting(deps: SyncDeps, entry: PendingAction): boolean {
+	return deps.get().pending.some((one) => one.idempotencyKey === entry.idempotencyKey);
 }
 
 async function send(deps: SyncDeps, entry: PendingAction): Promise<ActionResult> {

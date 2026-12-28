@@ -11,9 +11,8 @@ export interface PriceProps {
 
 /**
  * A price as the coin and its number, bold and tabular (#1265): after a divider on Storage's wide
- * Upgrade, inline in its question. Hidden from assistive tech, since the button or the question
- * says it in words. Pattern: a presentational atom; rejected: a coin and number styled in each
- * feature.
+ * Upgrade, alone on a Buy. Hidden from assistive tech, since the button says it in words. Pattern: a
+ * presentational atom; rejected: a coin and number styled in each feature.
  */
 export function Price({ value, isDivided = false }: PriceProps) {
 	const styles = price();

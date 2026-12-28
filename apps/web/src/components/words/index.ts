@@ -304,17 +304,9 @@ export function phraseUpgrade(
 	return reason === null ? upgrade : `${upgrade}: ${reason}`;
 }
 
-/**
- * The upgrade's question asked in place (#1146), up to its price, which the caller shows with the
- * coin: "Upgrade the barn to hold 100 for"; `label` is the whole question for a screen reader.
- */
-export function phraseUpgradeQuestion(
-	store: StoreId,
-	capacity: number,
-	price: number,
-): { readonly lead: string; readonly label: string } {
-	const lead = `Upgrade the ${store} to hold ${formatCount(capacity)} for`;
-	return { lead, label: `${lead} ${formatCount(price)} coins?` };
+/** The upgrade's question asked in place (#1146): "Upgrade the barn?". */
+export function phraseUpgradeQuestion(store: StoreId): string {
+	return `Upgrade the ${store}?`;
 }
 
 /** Why a store's upgrade can't be bought, under its Upgrade: "Reach Level 4 to unlock" (#1146). */
@@ -327,11 +319,6 @@ export function phraseUpgradeRefusal(refusal: Refusal): string {
 /** The capacity line under Upgrade, read aloud (#1146): "Holds 75 now, 100 after". */
 export function phraseCapacityStep(now: number, after: number): string {
 	return `Holds ${formatCount(now)} now, ${formatCount(after)} after`;
-}
-
-/** The question's coin line, read aloud: "240 coins now, 90 after". */
-export function phraseCoinStep(now: number, after: number): string {
-	return `${formatCount(now)} ${now === 1 ? "coin" : "coins"} now, ${formatCount(after)} after`;
 }
 
 /**
@@ -399,11 +386,19 @@ export function phraseStoredFeed(
 	return `The trough holds ${formatCount(portions)} of ${formatPortions(capacity)} for the ${nameAnimal(pen, 2)}.`;
 }
 
-/** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across them on the map." */
+/** The same as the meter in the pen's panel and hover card shows it: "2 / 5". */
+export function phraseStoredCount(stored: {
+	readonly portions: number;
+	readonly capacity: number;
+}): string {
+	return `${formatCount(stored.portions)} / ${formatCount(stored.capacity)}`;
+}
+
+/** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across it on the map." */
 export function phraseFeedHint(pen: string, hungry: number): string {
-	const verb = hungry === 1 ? "is" : "are";
+	const [verb, them] = hungry === 1 ? ["is", "it"] : ["are", "them"];
 	const animals = `${formatCount(hungry)} ${nameAnimal(pen, hungry)} ${verb} hungry`;
-	return `${animals}: drag the feed across them on the map.`;
+	return `${animals}: drag the feed across ${them} on the map.`;
 }
 
 /** The pen panel's reason line while the barn holds no feed (#1056): "No chicken feed left." */
@@ -442,45 +437,81 @@ export function phraseChainTitle(feed: string): string {
 }
 
 /** A pen upgrade's offer (MUST-06.3): "Larger trough", or "Add a chicken" in the chicken pen. */
-export function phrasePenUpgrade(pen: string, upgrade: "trough" | "animals"): string {
+export function phrasePenOffer(pen: string, upgrade: "trough" | "animals"): string {
 	return upgrade === "trough" ? "Larger trough" : `Add a ${nameAnimal(pen, 1)}`;
 }
 
+/** An upgrade's words in the pen's panel. */
+interface PenUpgradeWords {
+	readonly title: string;
+	/** What it is now and after: "Holds 5 → 10 portions". */
+	readonly step: string;
+	/** The step read aloud, without the arrow: "Holds 5 now, 10 after". */
+	readonly stepLabel: string;
+	readonly help: string;
+}
+
 /**
- * What a pen upgrade does, before it is bought (#1527), from how many portions or animals there are
- * `now` and `after` it: "Holds 2 portions of feed instead of 1, …". At the most (`after` null), only
- * what the pen has.
+ * What a pen has and what its next upgrade brings (#1527; admin, 28 Dec 2026), from how many
+ * portions or animals there are `now` and `after` it. At the most (`after` null), what it has.
  */
-export function phrasePenUpgradeEffect(
+export function phrasePenUpgrade(
 	pen: string,
 	upgrade: "trough" | "animals",
 	now: number,
 	after: number | null,
-): string {
+): PenUpgradeWords {
+	const shown = after === null ? formatCount(now) : `${formatCount(now)} → ${formatCount(after)}`;
 	if (upgrade === "trough") {
-		const help = `Fill it while the ${nameAnimal(pen, 2)} eat, and they feed themselves from it, even while you're away.`;
-		return after === null
-			? `Holds ${formatPortions(now)} of feed, the most it can. ${help}`
-			: `Holds ${formatPortions(after)} of feed instead of ${formatCount(now)}. ${help}`;
+		return {
+			title: "Trough",
+			step: `Holds ${shown} ${(after ?? now) === 1 ? "portion" : "portions"}`,
+			stepLabel:
+				after === null ? `Holds ${formatPortions(now)}.` : `${phraseCapacityStep(now, after)}.`,
+			help: "Feeds them while you're away.",
+		};
 	}
 
-	return after === null
-		? `${formatCount(now)} ${nameAnimal(pen, now)}, the most the pen can hold.`
-		: `${formatCount(after)} ${nameAnimal(pen, after)} instead of ${formatCount(now)}, so the pen makes more ${nameGood(findPenProduct(pen), 2)} at once. Each ${nameAnimal(pen, 1)} eats its own portion of feed.`;
+	const product = nameGood(findPenProduct(pen), 2);
+	return {
+		title: capitalise(nameAnimal(pen, 2)),
+		step: `${shown} in the pen`,
+		stepLabel:
+			after === null
+				? `${formatCount(now)} in the pen.`
+				: `${formatCount(now)} in the pen now, ${formatCount(after)} after.`,
+		help: after === null ? `Each makes its own ${product}.` : `More ${product}, one more to feed.`,
+	};
+}
+
+/**
+ * What stands in a pen upgrade's price's place (#1056): "Level 3" while locked, or, with nothing
+ * more to buy, "Largest" for the trough and "Full pen" for the animals; null while it has a price.
+ */
+export function phraseUpgradeTag(
+	refusal: Refusal | null,
+	upgrade: "trough" | "animals",
+): string | null {
+	if (refusal?.kind === "locked" && refusal.level !== null) return `Level ${String(refusal.level)}`;
+
+	if (refusal?.kind === "maxed") return upgrade === "trough" ? "Largest" : "Full pen";
+
+	return null;
+}
+
+/** What rises off the pen as an upgrade lands (#1527): "Holds 5 portions" or "+1 chicken". */
+export function phrasePenUpgraded(pen: string, upgrade: "trough" | "animals", now: number): string {
+	return upgrade === "trough" ? `Holds ${formatPortions(now)}` : `+1 ${nameAnimal(pen, 1)}`;
+}
+
+/** How many animals a pen has, read aloud in its panel (#1527): "The pen has 4 chickens." */
+export function phrasePenSize(pen: string, animals: number): string {
+	return `The pen has ${formatCount(animals)} ${nameAnimal(pen, animals)}.`;
 }
 
 /** A trough's size, read aloud in the pen's panel (#1241): "The trough holds 2 portions of feed." */
 export function phraseTroughSize(portions: number): string {
 	return `The trough holds ${formatPortions(portions)} of feed.`;
-}
-
-/** The line under a pen upgrade's name (#1056): its price, "Level 3" while locked, or "Maxed". */
-export function phraseUpgradeTag(refusal: Refusal | null, price: number | null): string {
-	if (refusal?.kind === "locked" && refusal.level !== null) return `Level ${String(refusal.level)}`;
-
-	if (refusal?.kind === "maxed" || price === null) return "Maxed";
-
-	return String(price);
 }
 
 /**

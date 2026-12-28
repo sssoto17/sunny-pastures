@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { currentContent, type LevelRow } from "@sunny-pastures/sim";
+import { createSim, currentContent, type FarmState, type LevelRow } from "@sunny-pastures/sim";
 
-import { listHighlights, readLevelUnlocks, type Unlock } from "../index";
+import { listHighlights, listOwnedSteps, readLevelUnlocks, type Unlock } from "../index";
 
 describe("readLevelUnlocks", () => {
 	it("lists one unlock per entry of each list the row holds, and its coins (#1425)", () => {
@@ -35,6 +35,49 @@ describe("readLevelUnlocks", () => {
 
 	it("is null past the top Level", () => {
 		expect(readLevelUnlocks(currentContent.levels.length + 1)).toBeNull();
+	});
+});
+
+describe("listOwnedSteps (#1566)", () => {
+	const newFarm = createSim(currentContent).newFarm("farm-test");
+	const idle = { status: "idle" } as const;
+	const withPens = (chickens: number, cows: number): FarmState => ({
+		...newFarm,
+		pens: [chickens, cows].map((count) => ({
+			trough: 0,
+			animals: Array.from({ length: count }, () => idle),
+			products: 0,
+		})),
+	});
+
+	it("is empty for no farm, a new one, and pens as they are bought", () => {
+		expect(listOwnedSteps(null)).toEqual([]);
+		expect(listOwnedSteps(newFarm)).toEqual([]);
+		expect(listOwnedSteps(withPens(3, 1))).toEqual([]);
+	});
+
+	it("names each animal, trough and storage step the farm has, up to a full pen", () => {
+		expect(listOwnedSteps(withPens(3, 2))).toEqual(["cowPen animals 1"]);
+		expect(listOwnedSteps(withPens(3, 3))).toEqual(["cowPen animals 1", "cowPen animals 2"]);
+		const upgraded = { trough: 0, troughCapacity: 5, animals: [idle, idle, idle], products: 0 };
+		expect(listOwnedSteps({ ...newFarm, pens: [upgraded, null], barnCapacity: 75 })).toEqual([
+			"chickenPen trough 1",
+			"barn 1",
+		]);
+	});
+
+	it("takes those steps, and nothing else, out of a Level's unlocks", () => {
+		const read = (level: number, owned?: readonly string[]) =>
+			readLevelUnlocks(level, owned)?.unlocks ?? [];
+		const cow = { kind: "penUpgrade", pen: "cowPen", upgrade: "animals", step: 1 };
+		const barn = { kind: "storageUpgrade", store: "barn", step: 1 };
+
+		expect(read(10)).toContainEqual(cow);
+		expect(read(10, ["cowPen animals 1"])).toEqual(
+			read(10).filter((unlock) => unlock.kind !== "penUpgrade" || unlock.pen !== "cowPen"),
+		);
+		expect(read(5)).toContainEqual(barn);
+		expect(read(5, ["barn 1"])).not.toContainEqual(barn);
 	});
 });
 

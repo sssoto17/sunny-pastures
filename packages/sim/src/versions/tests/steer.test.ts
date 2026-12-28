@@ -167,9 +167,9 @@ const steeredRecordings = recordings.filter(({ logs }) =>
 	logs.some((log) => log.farmId.endsWith("-steered")),
 );
 
-it("has one steered recording for each version from 2 to 11 (#948, #1191, #1439, #1502, #1514, #1526, #1527, #1533)", () => {
+it("has one steered recording for each version from 2 to 13 (#948, #1191, #1439, #1502, #1514, #1526, #1527, #1533, #1553, #1566)", () => {
 	expect(steeredRecordings.map(({ rulesVersion }) => rulesVersion)).toEqual([
-		2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+		2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
 	]);
 });
 
