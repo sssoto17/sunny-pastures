@@ -8,8 +8,8 @@ in the protocol, "What counts as a result".
 
 - **Farms opened while the link was out:**
 - **Form 1 answers:** \_\_ (knew the admin: \_\_; phone / tablet / computer: \_\_ / \_\_ / \_\_)
-- **Form 2 answers:** \_\_, of which away for at least 8 h: \_\_
-- **Farms in form 1 that came back after 8 h, answered or not:**
+- **Form 2 answers:** \_\_, of which away for less than 2 h: \_\_, 2–8 h: \_\_, 8 h or more: \_\_
+- **Farms in form 1 that came back, answered or not:** after 2–8 h: \_\_, after 8 h or more: \_\_
 
 ## Visits and metrics window (MUST-19)
 
