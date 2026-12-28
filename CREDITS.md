@@ -71,10 +71,12 @@ names it, with its source and why.
     with OpenAI image generation tools".
 - **[Cozy Kitchen & Tavern: Bakery & Breakfast](https://welledgecreative.itch.io/cozy-kitchen-tavern-free-bakery-breakfast)**
   by Welledge Creative, from itch.io (ten free icons). Used for the butter (#1037).
-  - **Licence**, as the itch.io page states it: use in personal and commercial projects; no
-    standalone resale of the assets.
-  - **AI-assisted:** the page says "AI-assisted graphics and text", and itch.io's AI disclosure on
-    it reads "AI Assisted, Graphics, Text".
+  - **Licence**, as the pack's licence file states it: use and modify in personal and commercial
+    games, and distribute the assets as an integrated part of them, credit optional; the assets may
+    not be redistributed as standalone files, and reasonable measures must prevent separate
+    redistribution of the source files.
+  - **AI-assisted:** itch.io's AI disclosure on the page reads "AI Assisted, Graphics, Text", and
+    the licence file says "The artwork is AI-generated."
 
 For the Copper Acorn, Mallowmouse and Welledge packs:
 
