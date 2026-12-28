@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { artUrl } from "@/client/art/tests/artUrl";
+
 import RootLayout, { metadata } from "../layout";
 import Home from "../page";
 
@@ -49,12 +51,12 @@ describe("the page's icons (#1366)", () => {
 	it("are the art bucket's two PNGs, and no other, when the art is set", async () => {
 		expect(await readIcons("https://art.example.test/v3")).toEqual({
 			icon: {
-				url: "https://art.example.test/v3/icons/favicon-64.png",
+				url: artUrl("icons/favicon-64.png", "https://art.example.test/v4"),
 				sizes: "64x64",
 				type: "image/png",
 			},
 			apple: {
-				url: "https://art.example.test/v3/icons/favicon-180.png",
+				url: artUrl("icons/favicon-180.png", "https://art.example.test/v4"),
 				sizes: "180x180",
 				type: "image/png",
 			},

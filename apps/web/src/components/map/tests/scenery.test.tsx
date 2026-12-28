@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Action, FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
+import { artUrl } from "@/client/art/tests/artUrl";
 import { checkAction, clientSim as sim } from "@/client/sim";
 import { defaultArtScale } from "@/client/sprites";
 import { createHeldStore, holdFarm, renderWithStore } from "@/client/store/tests/held";
@@ -205,9 +206,7 @@ describe("Scenery", () => {
 		setArt();
 		const [road] = listDrawn(renderMap());
 
-		expect(road?.getAttribute("src")).toBe(
-			"https://art.example.test/sprites/roads/road_dirt_brown_corner_se_ne_1.webp",
-		);
+		expect(road?.getAttribute("src")).toBe(artUrl("roads/road_dirt_brown_corner_se_ne_1.webp"));
 	});
 
 	it("loads after the lots: lazily, at low priority and decoded off the main thread (#1256)", () => {

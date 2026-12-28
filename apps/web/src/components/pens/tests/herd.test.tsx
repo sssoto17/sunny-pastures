@@ -4,12 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FarmState, OwnedFacility, OwnedPen } from "@sunny-pastures/sim";
 
+import { artUrl } from "@/client/art/tests/artUrl";
 import { useFarmHarness } from "@/client/store/tests/clock";
 import { newEnvelope } from "@/client/store/tests/fakeApi";
 import { createHeldStore, renderWithStore, setFarmFields } from "@/client/store/tests/held";
 
 import { renderLoadedFarm } from "../../Game/tests/loaded";
 import { Herd } from "../herd";
+import { findAnimalSheets } from "../view";
 
 const start = 1_000_000;
 
@@ -503,16 +505,23 @@ function renderHerd(animals: number) {
 	return store;
 }
 
-/** Each picture's file under the art base, in the order drawn. */
-function readPictures(within: ParentNode): string[] {
-	return [...within.querySelectorAll("img")].map((each) =>
-		(each.getAttribute("src") ?? "").replace("https://art.example.test/sprites/", ""),
-	);
+/** Where the chicken's idle, eat and walk sheets are served from. */
+const chickenSheets = Object.values(findAnimalSheets("chicken")).map((path) => artUrl(path));
+const animalSheets = [
+	...chickenSheets,
+	...Object.values(findAnimalSheets("cow")).map((path) => artUrl(path)),
+];
+
+/** The animal sheets drawn in `within`, in the order drawn. */
+function readSheets(within: ParentNode): string[] {
+	return [...within.querySelectorAll("img")]
+		.map((each) => each.getAttribute("src") ?? "")
+		.filter((src) => animalSheets.includes(src));
 }
 
-/** The animal sheets drawn in `within`. */
-function readSheets(within: ParentNode): string[] {
-	return readPictures(within).filter((each) => each.startsWith("animals/"));
+function findIdleSheet(): HTMLImageElement | undefined {
+	const idle = artUrl("animals/chicken/chicken-idle-side.webp");
+	return [...document.querySelectorAll("img")].find((each) => each.getAttribute("src") === idle);
 }
 
 describe("the herd's sheets from the art (#1320)", () => {
@@ -522,15 +531,13 @@ describe("the herd's sheets from the art (#1320)", () => {
 
 		const [first] = screen.getAllByRole("button", { name: /^Chicken \d: hungry/ });
 		expect(readSheets(first ?? document)).toEqual([
-			"animals/chicken/chicken-idle-side.webp",
-			"animals/chicken/chicken-eat.webp",
-			"animals/chicken/chicken-walk-side.webp",
+			artUrl("animals/chicken/chicken-idle-side.webp"),
+			artUrl("animals/chicken/chicken-eat.webp"),
+			artUrl("animals/chicken/chicken-walk-side.webp"),
 		]);
 		// The pen's own two and nothing beside them: no rooster, no chicks (admin, 22 Dec 2026).
 		expect(readSheets(document)).toHaveLength(6);
-		expect(readSheets(document).every((each) => each.startsWith("animals/chicken/chicken-"))).toBe(
-			true,
-		);
+		expect(readSheets(document).every((each) => chickenSheets.includes(each))).toBe(true);
 	});
 
 	it("draws no more animals than its spots", () => {
@@ -554,7 +561,8 @@ describe("the herd's sheets from the art (#1320)", () => {
 	it("keeps an animal as it is when the pen gets another", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const store = renderHerd(1);
-		const sheet = document.querySelector("img[src*='chicken-idle']");
+		const sheet = findIdleSheet();
+		expect(sheet).toBeDefined();
 
 		const farm = store.getState().predicted;
 		act(() => {
@@ -562,7 +570,7 @@ describe("the herd's sheets from the art (#1320)", () => {
 		});
 		expect(screen.getAllByRole("button", { name: /^Chicken \d: hungry/ })).toHaveLength(2);
 		// The same node, so its walk doesn't start again.
-		expect(document.querySelector("img[src*='chicken-idle']")).toBe(sheet);
+		expect(findIdleSheet()).toBe(sheet);
 	});
 
 	it("draws its sprite once a sheet fails", () => {
@@ -576,7 +584,7 @@ describe("the herd's sheets from the art (#1320)", () => {
 		expect(readSheets(chicken)).toEqual([]);
 		// Its sprite is the idle sheet's first cell, a still.
 		expect(chicken.querySelector("image")?.getAttribute("href")).toBe(
-			"https://art.example.test/sprites/animals/chicken/chicken-idle-side.webp",
+			artUrl("animals/chicken/chicken-idle-side.webp"),
 		);
 	});
 });
