@@ -19,6 +19,9 @@ themselves. The admin checked it for both packs on 7 Dec 2026 (#653).
 - **Cartoon Farm Items Pack** by LeviArt, from GameDev Market. Used for the corn and chicken sprites
   (#653).
 
+The map's roads, trees, stones and props are from these two packs too (#1179), and so is its milk
+pail, which is the props' milk can (#1037).
+
 The product pages of the two packs are not recorded yet, so they have no link here.
 
 ## AI-assisted art
