@@ -399,20 +399,12 @@ export function phraseStoredFeed(
 	return `The trough holds ${formatCount(portions)} of ${formatPortions(capacity)} for the ${nameAnimal(pen, 2)}.`;
 }
 
-/** The same as the panel's meter shows it: "2 / 5". */
+/** The same as the meter in the pen's panel and hover card shows it: "2 / 5". */
 export function phraseStoredCount(stored: {
 	readonly portions: number;
 	readonly capacity: number;
 }): string {
 	return `${formatCount(stored.portions)} / ${formatCount(stored.capacity)}`;
-}
-
-/** The same in short, beside the feed's picture: "Trough 2/3". */
-export function phraseStoredShort(stored: {
-	readonly portions: number;
-	readonly capacity: number;
-}): string {
-	return `Trough ${formatCount(stored.portions)}/${formatCount(stored.capacity)}`;
 }
 
 /** The pen panel's hint (#1056): "1 chicken is hungry: drag the feed across it on the map." */
