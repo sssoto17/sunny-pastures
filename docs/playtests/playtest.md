@@ -3,12 +3,12 @@
 One unattended, open playtest (MUST-18; admin, 27 Dec 2026). Anyone aged 15 or older with the link
 can take part: the admin sends it to people they know and posts it on social media. Participants
 play on production, <https://sunny-pastures.vercel.app>, in their own time, by a deadline. Nobody
-watches, and nobody has promised to come back. Two visits are asked for, at least 8 h apart, and
+watches, and nobody has promised to come back. Two visits are asked for, at least 2 h apart, and
 each has its own form, so a person who never returns still counts for the first visit.
 
 - **When:** from the day the release is live on production until Sun 3 Jan 2027 at 20:00. The
   results are written on Mon 4 Jan.
-- **Build:** the production release v0.6.0, with the 15 Levels (#1533), built from `release` on the
+- **Build:** the production release v0.6.4, with the 15 Levels (#1533), built from `release` on the
   production Supabase project (#1354). A merge to `main` reaches staging only, so it can't change
   the testers' game.
 - **Files:** [consent](consent.md) and [questionnaire](questionnaire.md) (the text of both forms),
@@ -56,8 +56,8 @@ Hi! My bachelor project, the farm game Sunny Pastures, is ready to test. Would y
 - Before you leave, start as much as you can.
 - Answer this, even if you stopped early (5 min): [form 1]
 
-2. Wait at least 8 hours
-Please don't look at the farm in between.
+2. Wait at least 2 hours
+2 to 6 hours is fine, and the next day works too. Please don't look at the farm in between.
 
 3. Second visit
 - Open this form BEFORE the game: [form 2]
@@ -76,7 +76,7 @@ How to join (15 or older, by Sunday 3 January at 20:00, Danish time):
    Open the link in Safari or Chrome, not inside this app. Make up a name with a number, such as BlueCow47, and write it down.
    After your second level-up, keep your farm and open it on your phone or another browser (optional, needs a Google account).
 2. Answer 5 minutes of questions: [form 1]
-3. Come back after at least 8 hours, and open this form before the game: [form 2]
+3. Come back after at least 2 hours (the next day is fine too), and open this form before the game: [form 2]
 
 If you only have time for steps 1 and 2, that still helps a lot. The game stores what you do on your farm, and I only use it in the project if you say yes in the form. Please share!
 ```
@@ -99,7 +99,7 @@ If you only have time for steps 1 and 2, that still helps a lot. The game stores
   before the hand-in release.
 - Rate each A1 against the log: what they started before leaving, and what they collected first on
   return.
-- Someone who was away for less than 8 h still counts for the first visit. Leave their away answers
+- Someone who was away for less than 2 h still counts for the first visit. Leave their away answers
   out of the MUST-07.3 finding.
 - Take #1251's counts from the export: who linked Google, and in how many browsers they played.
 - Once the project is graded, delete the forms' answers.
@@ -122,7 +122,9 @@ is the aim, and more is welcome (MUST-18 in `spec.md`).
 | No first visits | MUST-18 is not met. The report says so, and gives only the totals from MUST-19 |
 
 Also report, whatever the numbers: how many farms were opened while the link was out, how many
-people answered each form, and how many of the farms in form 1 came back after 8 h, answer or not.
+people answered each form, and how many of the farms in form 1 came back after 2 h or more, answer
+or not. Give the valid returns in two bands, 2–8 h and 8 h or more, so the longer ones can be looked
+at on their own. The band comes from the log, not from what people say.
 
 **Limits to state:** participants chose to take part, and some know the admin, so answers may be
 kinder than a stranger's. Form 1 asks, so the two groups can be told apart. Nobody watched, so

@@ -398,10 +398,16 @@ One playtest replaces the two that were planned (admin, 13 Dec 2026, #968). It i
 22 Dec 2026), and open to anyone aged 15 or older with the link (admin, 27 Dec 2026): the admin
 sends it to people they know and posts it publicly, and nobody is held to a second visit. People
 play in their own time by a deadline, and their data is collected remotely. Each is asked to play,
-stay away for at least 8 h and return, so one person can test both the slice and the offline return.
+stay away for at least 2 h and return, so one person can test both the slice and the offline return.
 Unattended, it doesn't show what participants think while they play: the game's action log and open
 questions about where they got stuck take its place. The protocol, questionnaire and templates are
 in [`docs/playtests/`](../playtests/playtest.md).
+
+**Why 2 h, not 8.** The break was at least 8 h until 28 Dec 2026 (admin, #1019; changed before the
+link went out). 8 h lowers the chance that people come back, and the game's timers are far shorter:
+the longest is 15 minutes, so what a participant starts has normally finished within 2 h. 2 to 6 h
+is suggested, and the next day is fine. The results give returns after 2–8 h and after 8 h or more
+apart.
 
 **How many participants.** There is no required number, because the admin can't make anyone take
 part. The aim is 5 first visits. The test is formative: it looks for usability problems to fix, not
@@ -414,7 +420,7 @@ number, down to none, is in the protocol, "What counts as a result".
 <!-- prettier-ignore -->
 | # | Criterion | Verified by |
 | --- | --- | --- |
-| MUST-18.1 | **Unattended, open playtest**: a public link to the production URL and a deadline. The first visit, about 20 min, follows a short list of goals, ends with starting production that finishes while they are away, and is followed by form 1: consent, SUS and custom questions. The second, at least 8 h later, comes with form 2, which measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale. The game's log gives what they did and both visits' times, so the metrics export (MUST-19) covers them. The results are written for the number of people who took part, and say what stays untested. | `playtest` |
+| MUST-18.1 | **Unattended, open playtest**: a public link to the production URL and a deadline. The first visit, about 20 min, follows a short list of goals, ends with starting production that finishes while they are away, and is followed by form 1: consent, SUS and custom questions. The second, at least 2 h later, comes with form 2, which measures whether they can tell from the farm itself what happened while they were away (MUST-07.3) and whether it felt fair, on a short scale. The game's log gives what they did and both visits' times, so the metrics export (MUST-19) covers them. The results are written for the number of people who took part, and say what stays untested. | `playtest` |
 | MUST-18.2 | Merged into MUST-18.1 (admin, 13 Dec 2026, #968). It was the offline-return test with 5 participants of its own; the ID stays so earlier references still resolve. Its measure is the second visit of MUST-18.1: whether participants can tell from the farm what happened while they were away, and whether it felt fair (#1053). | — |
 | MUST-18.3 | Participants are not on the project, and consent is recorded. A farm's own log is used only with that consent. Notes and answers are kept under a made-up farm name, not a real one. | `review` |
 
