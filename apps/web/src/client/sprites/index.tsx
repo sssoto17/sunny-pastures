@@ -332,7 +332,15 @@ export interface DecodedArt {
  * art's `<img>` before it knows that the file is there, so a missing file shows as a gap first.
  */
 export function useDecodedArt(id: SpriteId): DecodedArt | null {
-	const url = isArtSet() ? spriteUrl(id) : null;
+	return useDecodedArtFile(`${spriteManifest[id].name}.webp`);
+}
+
+/**
+ * `useDecodedArt` for a picture that is no sprite, by the name the game calls its file: one with no
+ * placeholder, which shows nothing without its art (the player panel's XP picture, #1037).
+ */
+export function useDecodedArtFile(path: string): DecodedArt | null {
+	const url = findArtUrl(path);
 	const isReady = useSyncExternalStore(
 		subscribeToArt,
 		() => url !== null && readyArt.has(url),

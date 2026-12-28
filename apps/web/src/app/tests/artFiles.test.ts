@@ -16,6 +16,7 @@ function listNames(): string[] {
 		...decorations.map(({ path }) => path),
 		...["chicken", "cow"].flatMap((kind) => Object.values(findAnimalSheets(kind))),
 		"props/feed_trough_1.webp",
+		"xp-panel.webp",
 		"icons/favicon-64.png",
 		"icons/favicon-180.png",
 	];

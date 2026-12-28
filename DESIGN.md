@@ -610,7 +610,9 @@ value in words. The `hud` variant, the old Level meter (#907), gave way to the P
 The player panel (#1177): a 60 px round avatar with the name's first letter, ringed in 3 px of
 linen, standing over the left end of a 52 px linen panel, with the Level on a 26 px hedge-green
 badge on the avatar's lower right edge. The name (Fredoka, 16 px, cut with "…") and `18 / 30 XP` (12
-px bold, never cut) share a line over a 10 px bar. The whole piece is one button; its name for
+px bold, never cut) share a line over a 10 px bar. The art's XP picture, 20 px, stands right before
+the number once its file has loaded, and on a phone it replaces the word "XP", so the name keeps its
+room; without the file the line stays as it is (#1037). The whole piece is one button; its name for
 assistive tech says the Level and the XP to go in words.
 
 ### Flyout
