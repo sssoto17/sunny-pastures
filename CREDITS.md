@@ -40,20 +40,16 @@ names it, with its source and why.
     and this pack blends with the LeviArt art. The project earns nothing, so the admin accepts
     disclosed AI-assisted art for the hand-in (#1311). The admin would not use it in a game
     published for profit.
-- **[Clovercart](https://copperacornaudio.itch.io/clovercart-576-cozy-farming-food-fishing-icons)**
-  and
-  **[Clovergate Farm](https://copperacornaudio.itch.io/clovergate-farm-60-farm-sim-icons-animal-portraits)**
-  by Copper Acorn Studio, from itch.io ($3.34 each, on sale). Used for the cookies, cream,
-  strawberry cake and butter pictures (#1037).
-  - **Licence**, as both itch.io pages state it: use in personal and commercial projects, change the
-    files freely, no credit needed; the files may not be redistributed or resold on their own. Like
-    the other packs, their files stay out of this repository: only the exported sprites are served
+- **[Crumb & Clover](https://copperacornaudio.itch.io/crumb-clover-112-caf-bakery-inventory-icons)**
+  by Copper Acorn Studio, from itch.io, bought in the studio's Winter Sale 2026 bundle ($11.99 for
+  19 packs). Used for the cookies, cream, strawberry cake and butter pictures (#1037).
+  - **Licence:** TODO, from the licence file in the download; the itch.io page states no terms. Like
+    the other packs, its files stay out of this repository: only the exported sprites are served
     from the storage bucket.
-  - **AI-assisted:** itch.io's AI disclosure on both pages reads "AI Assisted, Graphics", and
-    Clovergate Farm's page adds "Artwork created using generative AI."
-  - **Why:** none of the packs above has a picture of these four goods (#1037). The terms are the
-    same as for Farm Animals HD: disclosed AI-assisted art for the hand-in, in a project that earns
-    nothing (#1311).
+  - **AI-assisted:** itch.io's AI disclosure on the page reads "AI Assisted, Graphics".
+  - **Why:** none of the packs above has a picture of these four goods (#1037), and this one is
+    painted without dark outlines, like the LeviArt art. The terms are the same as for Farm Animals
+    HD: disclosed AI-assisted art for the hand-in, in a project that earns nothing (#1311).
 
 ## Placeholders
 
