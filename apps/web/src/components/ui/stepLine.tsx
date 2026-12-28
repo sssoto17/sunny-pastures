@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { tv } from "tailwind-variants/lite";
 
 export interface StepLineProps {
-	/** A 24 px picture: the store, or the coin. Hidden from assistive tech. */
+	/** A 24 px picture: the store. Hidden from assistive tech. */
 	readonly picture: ReactNode;
-	/** Over the value, extra small and muted: "Increase capacity"; none for the coin line. */
-	readonly heading?: string;
+	/** Over the value, extra small and muted: "Increase capacity". */
+	readonly heading: string;
 	/** "75 → 100": tabular, never broken across lines. */
 	readonly value: string;
 	/** What a screen reader hears in its place: "Holds 75 now, 100 after". */
@@ -27,7 +27,7 @@ export function StepLine({ picture, heading, value, label }: StepLineProps) {
 				{picture}
 			</span>
 			<span aria-hidden className={styles.words()}>
-				{heading !== undefined && <span className={styles.heading()}>{heading}</span>}
+				<span className={styles.heading()}>{heading}</span>
 				<span className={styles.value()}>{value}</span>
 			</span>
 			<span className="sr-only">{label}</span>
