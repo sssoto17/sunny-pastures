@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { useDecodedArtFile } from "@/client/sprites";
 import type { LevelProgress } from "@/client/store";
 import { Coin, ProfileButton, RisingWords, Tally } from "@/components/ui";
 
@@ -30,7 +29,6 @@ export interface PlayerPanelProps {
 export function PlayerPanel({ name, progress, onOpenAccount }: PlayerPanelProps) {
 	const player = viewPlayer(name, progress);
 	const card = useXpCard();
-	const xpPicture = useXpPicture();
 	return (
 		<>
 			<ProfileButton
@@ -40,9 +38,7 @@ export function PlayerPanel({ name, progress, onOpenAccount }: PlayerPanelProps)
 				initial={player.initial}
 				badge={String(player.level)}
 				title={player.name}
-				{...(xpPicture === null
-					? { value: player.value }
-					: { value: player.amount, unit: { word: "XP", picture: xpPicture } })}
+				value={player.value}
 				progress={player.progress}
 				onPress={card.onPress}
 				onHoverChange={card.onHoverChange}
@@ -52,28 +48,6 @@ export function PlayerPanel({ name, progress, onOpenAccount }: PlayerPanelProps)
 			/>
 			<XpCard player={player} card={card} />
 		</>
-	);
-}
-
-/**
- * The XP picture before the panel's number (#1037), apart from the order slips' own. Null until its
- * art has decoded, and when the file is missing: the word "XP" then says it on a phone too. Its
- * margins keep it from making the line taller.
- */
-function useXpPicture(): ReactNode {
-	const art = useDecodedArtFile("xp-panel.webp");
-	if (art === null) return null;
-
-	return (
-		<img
-			src={art.src}
-			alt=""
-			className="-my-1 mr-1 inline-block size-5 max-w-none object-contain align-middle"
-			crossOrigin="anonymous"
-			// Drawn in the frame it mounts in, so it never shows as a gap.
-			decoding="sync"
-			onError={art.onError}
-		/>
 	);
 }
 

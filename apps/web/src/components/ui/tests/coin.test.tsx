@@ -1,24 +1,50 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setUpServedArt } from "@/client/sprites/tests/servedArt";
+import { artUrl } from "@/client/art/tests/artUrl";
+import { stubDecode, type DecodeStub } from "@/client/sprites/pictures/tests/decode";
 
 import { Coin } from "../coin";
 
+/**
+ * Serves the art from `name`'s own address: a file is asked for once per page, so each test needs a
+ * file no other test has asked for. Returns the coin's.
+ */
+function serveArtFrom(name: string): string {
+	const base = `https://art.example.test/${name}`;
+	vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", base);
+	return artUrl("coins.webp", base);
+}
+
 describe("Coin's art", () => {
-	const { requested, serveFrom, settle } = setUpServedArt();
+	let decode: DecodeStub;
+
+	beforeEach(() => {
+		decode = stubDecode();
+	});
+	afterEach(() => {
+		decode.restore();
+		vi.unstubAllEnvs();
+	});
+
+	async function settle(url: string, isDecoded: boolean) {
+		await act(async () => {
+			decode.settle(url, isDecoded);
+			await Promise.resolve();
+		});
+	}
 
 	it("keeps the drawn coin and asks for no file while the art is unset (#1037)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "");
 		const { container } = render(<Coin />);
 
 		expect(container.querySelector("svg")).not.toBeNull();
-		expect(requested()).toHaveLength(0);
+		expect(decode.requested).toHaveLength(0);
 	});
 
 	it("draws the coin until the art has decoded, then the art in the same box (#1037)", async () => {
-		const url = serveFrom("decoded", "coins.webp");
+		const url = serveArtFrom("decoded");
 		const { container } = render(<Coin size="lg" />);
 		const drawn = container.querySelector("svg");
 		expect(drawn).not.toBeNull();
@@ -34,18 +60,18 @@ describe("Coin's art", () => {
 	});
 
 	it("keeps the drawn coin when the file is missing, without asking for it again (#1037)", async () => {
-		const url = serveFrom("missing", "coins.webp");
+		const url = serveArtFrom("missing");
 		const { container } = render(<Coin />);
 		await settle(url, false);
 		render(<Coin />);
 
 		expect(container.querySelector("svg")).not.toBeNull();
 		expect(document.querySelector("img")).toBeNull();
-		expect(requested()).toHaveLength(1);
+		expect(decode.requested).toHaveLength(1);
 	});
 
 	it("asks for the file once for every coin, and a later coin draws the art at once (#1037)", async () => {
-		const url = serveFrom("shared", "coins.webp");
+		const url = serveArtFrom("shared");
 		render(
 			<>
 				<Coin />
@@ -54,14 +80,14 @@ describe("Coin's art", () => {
 		);
 		await settle(url, true);
 		expect(screen.getAllByRole("presentation", { hidden: true })).toHaveLength(2);
-		expect(requested()).toHaveLength(1);
+		expect(decode.requested).toHaveLength(1);
 
 		const { container } = render(<Coin />);
 		expect(container.querySelector("img")?.getAttribute("src")).toBe(url);
 	});
 
 	it("goes back to the drawn coin if the art's own <img> fails (#1037)", async () => {
-		const url = serveFrom("late-failure", "coins.webp");
+		const url = serveArtFrom("late-failure");
 		const { container } = render(<Coin />);
 		await settle(url, true);
 		const art = container.querySelector("img");
@@ -73,7 +99,7 @@ describe("Coin's art", () => {
 	});
 
 	it("draws the coin on the server, even once the art is ready, so hydration matches (#1037)", async () => {
-		const url = serveFrom("server", "coins.webp");
+		const url = serveArtFrom("server");
 		render(<Coin />);
 		await settle(url, true);
 

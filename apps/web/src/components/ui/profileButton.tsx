@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import type { Ref } from "react";
 import { Button as AriaButton, type ButtonProps } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
@@ -15,11 +15,6 @@ export interface ProfileButtonProps extends Pick<ButtonProps, "onPress" | "onHov
 	title: string;
 	/** The value, short, beside the name ("18 / 30 XP"); never cut. */
 	value: string;
-	/**
-	 * The value's unit apart from it, with its picture, 20 px at most, right before the value. On a
-	 * phone the picture stands in for the word, or a name would have no room left.
-	 */
-	unit?: { readonly word: string; readonly picture: ReactNode };
 	/** How full the bar under the name is, from 0 to 1. */
 	progress: number;
 	/** The avatar's own button, for what the avatar opens (#1249); without it, the avatar is drawn only. */
@@ -46,7 +41,6 @@ export function ProfileButton({
 	badge,
 	title,
 	value,
-	unit,
 	progress,
 	avatar,
 	ref,
@@ -81,11 +75,7 @@ export function ProfileButton({
 			<AriaButton {...rest} aria-label={label} className={`${styles.plate()} ${styles.press()}`}>
 				<span aria-hidden className={styles.line()}>
 					<span className={styles.title()}>{title}</span>
-					<span className={styles.value()}>
-						{unit?.picture}
-						{value}
-						{unit !== undefined && <span className={styles.unit()}> {unit.word}</span>}
-					</span>
+					<span className={styles.value()}>{value}</span>
 				</span>
 				<span aria-hidden ref={meterRef} className={styles.track()}>
 					<span className={styles.fill()} style={{ width: `${String(percent)}%` }} />
@@ -109,7 +99,6 @@ const profileButton = tv({
 		line: "flex min-w-0 items-baseline justify-between gap-2 text-xs leading-tight whitespace-nowrap",
 		title: "min-w-0 truncate font-display text-base leading-tight font-semibold",
 		value: "shrink-0 font-bold tabular-nums",
-		unit: "phone:hidden",
 		track:
 			"block h-2.5 overflow-hidden rounded-full border border-transparent bg-inset forced-colors:border-[CanvasText]",
 		// The fill is the bar's information, so in forced colours it keeps Highlight (#842).

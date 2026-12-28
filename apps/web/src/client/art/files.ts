@@ -163,6 +163,5 @@ export const artFiles: Readonly<Record<string, string | undefined>> = {
 	"wheat-2.webp": "map/crops/wheat/2.webp",
 	"wheat-3.webp": "map/crops/wheat/3.webp",
 	"wheat.webp": "icons/harvest/wheat.webp",
-	"xp-panel.webp": "icons/xp-panel.webp",
 	"xp.webp": "icons/xp.webp",
 };

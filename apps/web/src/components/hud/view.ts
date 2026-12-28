@@ -24,8 +24,6 @@ export interface PlayerView {
 	readonly level: number;
 	/** "18 / 30 XP" toward the next Level, or the farm's whole XP at the top Level ("1,240 XP"). */
 	readonly value: string;
-	/** `value` without its unit, for the panel, whose XP picture can say it. */
-	readonly amount: string;
 	/** How full the bar is, from 0 to 1: full at the top Level. */
 	readonly progress: number;
 	/** The XP still needed for the next Level; null at the top Level. */
@@ -47,7 +45,6 @@ export function viewPlayer(name: string | null, progress: LevelProgress): Player
 			name: shownName,
 			level,
 			value: `${xp.toLocaleString("en")} XP`,
-			amount: xp.toLocaleString("en"),
 			progress: 1,
 			xpLeft: null,
 			label: phrasePlayer(shownName, level, null),
@@ -57,13 +54,11 @@ export function viewPlayer(name: string | null, progress: LevelProgress): Player
 
 	const gained = xp - levelXp;
 	const needed = nextLevelXp - levelXp;
-	const amount = `${gained.toLocaleString("en")} / ${needed.toLocaleString("en")}`;
 	return {
 		initial,
 		name: shownName,
 		level,
-		value: `${amount} XP`,
-		amount,
+		value: `${gained.toLocaleString("en")} / ${needed.toLocaleString("en")} XP`,
 		progress: needed > 0 ? gained / needed : 1,
 		xpLeft: nextLevelXp - xp,
 		label: phrasePlayer(shownName, level, nextLevelXp - xp),
