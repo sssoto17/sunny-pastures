@@ -2,6 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { artUrl } from "@/client/art/tests/artUrl";
+
 import { Button, GoodCount, OrderSlip } from "../index";
 
 const pay = { coins: 28, xp: 5, words: "Pays 28 coins and 5 XP" };
@@ -71,7 +73,9 @@ describe("GoodCount", () => {
 		render(<GoodCount {...egg} label={eggLabel} />);
 
 		const picture = screen.getByRole("button").querySelector("img");
-		expect(picture?.getAttribute("src")).toBe("https://art.example.test/v3/icons/egg.webp");
+		expect(picture?.getAttribute("src")).toBe(
+			artUrl("icons/egg.webp", "https://art.example.test/v4"),
+		);
 	});
 
 	it("steps a three-digit count down to 12 px on a phone", () => {

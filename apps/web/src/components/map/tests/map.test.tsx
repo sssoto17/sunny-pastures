@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { currentContent } from "@sunny-pastures/sim";
 
+import { artUrl } from "@/client/art/tests/artUrl";
 import { clientSim as sim } from "@/client/sim";
 import { createHeldStore, renderWithStore } from "@/client/store/tests/held";
 
@@ -218,7 +219,7 @@ describe("FarmMap lots", () => {
 		renderMap();
 
 		const plot = screen.getByRole("img", { name: "Plot 1: empty" });
-		expect(plot.getAttribute("src")).toBe("https://art.example.test/sprites/plot-empty.webp");
+		expect(plot.getAttribute("src")).toBe(artUrl("plot-empty.webp"));
 		expect(plot.hasAttribute("width") || plot.hasAttribute("height")).toBe(false);
 		const { position, left, bottom, transformOrigin } = plot.style;
 		expect({ position, left, bottom, transformOrigin }).toEqual({
@@ -236,9 +237,7 @@ describe("FarmMap lots", () => {
 
 		const lot = screen.getByRole("button", { name: /^Buy Dairy, / });
 		const ghost = lot.querySelector<HTMLImageElement>("[data-lot-ghost]");
-		expect(ghost?.getAttribute("src")).toBe(
-			"https://art.example.test/sprites/props/hay_storehouse_2.webp",
-		);
+		expect(ghost?.getAttribute("src")).toBe(artUrl("props/hay_storehouse_2.webp"));
 		// The storehouse stands at 9.75,4.625: (392, 568.875). The lot's box is x 320..576, y 444..592.
 		const { left, bottom, transformOrigin } = ghost?.style ?? {};
 		expect({ left, bottom, transformOrigin }).toEqual({
@@ -275,7 +274,7 @@ describe("FarmMap lots", () => {
 			expect(parts).toHaveLength(count);
 			expect(ghosts.map(({ src, style }) => [src, style.left, style.top])).toEqual(
 				parts.map(({ path, x, y }) => [
-					`https://art.example.test/sprites/${path}`,
+					artUrl(path),
 					// jsdom keeps a length to 6 digits.
 					`${String(Number(x.toPrecision(6)))}px`,
 					`${String(Number(y.toPrecision(6)))}px`,
@@ -330,10 +329,8 @@ describe("FarmMap lots", () => {
 		const map = renderMap();
 		const ground = map.querySelector<HTMLElement>("[data-ground]");
 		const probe = map.querySelector<HTMLImageElement>("img[hidden]");
-		expect(ground?.style.backgroundImage).toContain(
-			"https://art.example.test/sprites/grass-tile.webp",
-		);
-		expect(probe?.getAttribute("src")).toBe("https://art.example.test/sprites/grass-tile.webp");
+		expect(ground?.style.backgroundImage).toContain(artUrl("grass-tile.webp"));
+		expect(probe?.getAttribute("src")).toBe(artUrl("grass-tile.webp"));
 
 		if (probe !== null) fireEvent.error(probe);
 		expect(ground?.style.backgroundImage).toContain("/sprites/placeholder/grass-tile.svg");
