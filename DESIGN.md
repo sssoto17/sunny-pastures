@@ -469,8 +469,9 @@ eggs"); a tap's stays 3 s.
 
 ### Coin
 
-The one picture of money (#1051): a gold coin with a stamped rim and a sprig, drawn in the scene
-colours. Every price and reward shows it beside its number (16 px in text and on the sale badge, 28
+The one picture of money (#1051): the art's gold coin (#1037), and until its file has loaded, or
+when there is none, a gold coin with a stamped rim and a sprig, drawn in the scene colours in the
+same box. Every price and reward shows it beside its number (16 px in text and on the sale badge, 28
 px beside a reward, 48 px on the coin meter), and the words carry the value; Lucide's `Coins` is not
 used.
 

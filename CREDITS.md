@@ -40,16 +40,17 @@ names it, with its source and why.
     and this pack blends with the LeviArt art. The project earns nothing, so the admin accepts
     disclosed AI-assisted art for the hand-in (#1311). The admin would not use it in a game
     published for profit.
-- **[Crumb & Clover](https://copperacornaudio.itch.io/crumb-clover-112-caf-bakery-inventory-icons)**
+- **[Clovergate Farm](https://copperacornaudio.itch.io/clovergate-farm-60-farm-sim-icons-animal-portraits)**
   by Copper Acorn Studio, from itch.io, bought in the studio's Winter Sale 2026 bundle ($11.99 for
-  19 packs). Used for the cookies, cream, strawberry cake and butter pictures (#1037).
-  - **Licence:** TODO, from the licence file in the download; the itch.io page states no terms. Like
-    the other packs, its files stay out of this repository: only the exported sprites are served
-    from the storage bucket.
-  - **AI-assisted:** itch.io's AI disclosure on the page reads "AI Assisted, Graphics".
-  - **Why:** none of the packs above has a picture of these four goods (#1037), and this one is
-    painted without dark outlines, like the LeviArt art. The terms are the same as for Farm Animals
-    HD: disclosed AI-assisted art for the hand-in, in a project that earns nothing (#1311).
+  19 packs). Used for the coin, with its dark outline softened (#1037).
+  - **Licence**, as the itch.io page states it: personal and commercial use, edit freely, no credit
+    needed; the assets may not be redistributed or resold on their own. Like the other packs, its
+    files stay out of this repository: only the exported sprites are served from the storage bucket.
+  - **AI-assisted:** the page says "Artwork created using generative AI.", and itch.io's AI
+    disclosure on it reads "AI Assisted, Graphics".
+  - **Why:** the packs above have no coin, and this one's cartoon look fits the LeviArt art. The
+    terms are the same as for Farm Animals HD: disclosed AI-assisted art for the hand-in, in a
+    project that earns nothing (#1311).
 
 ## Placeholders
 

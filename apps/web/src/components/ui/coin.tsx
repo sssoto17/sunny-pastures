@@ -1,5 +1,7 @@
 import { tv } from "tailwind-variants/lite";
 
+import { useDecodedArt } from "@/client/sprites";
+
 export interface CoinProps {
 	/** 16, 28 or 48 px: beside a short price, beside a reward, on the HUD's coin meter. @default "md" */
 	readonly size?: "sm" | "md" | "lg";
@@ -7,12 +9,31 @@ export interface CoinProps {
 
 /**
  * The one coin picture (#1051): every price and reward, and the HUD's coin meter, show it, so a
- * first-time player reads one thing as money. A gold coin with a stamped rim and a sprig, drawn
- * rather than taken from the icon set (Lucide's `Coins` read as a paperclip on the sale badge).
+ * first-time player reads one thing as money. The art's coin once its file has decoded (#1037);
+ * until then, and when there is no such file, a gold coin with a stamped rim and a sprig, drawn
+ * rather than taken from the icon set (Lucide's `Coins` read as a paperclip on the sale badge). Both
+ * fill the same box, so the swap moves nothing around it.
  * Decoration only: the words beside it carry the value. Its fills are scene colours, which carry no
  * text or state (DESIGN.md, "Scene").
  */
 export function Coin({ size = "md" }: CoinProps) {
+	const art = useDecodedArt("coins");
+	if (art !== null) {
+		return (
+			<img
+				src={art.src}
+				alt=""
+				aria-hidden
+				data-size={size}
+				className={coin({ size })}
+				crossOrigin="anonymous"
+				// Drawn in the frame it mounts in, so the swap leaves no gap.
+				decoding="sync"
+				onError={art.onError}
+			/>
+		);
+	}
+
 	return (
 		<svg viewBox="0 0 32 32" aria-hidden data-size={size} className={coin({ size })}>
 			<circle cx="16" cy="17" r="14" className="fill-warning" />
@@ -44,6 +65,7 @@ export function Coin({ size = "md" }: CoinProps) {
 
 const coin = tv({
 	// Inline with a price's words, sitting on their baseline like a letter.
-	base: "inline-block shrink-0 align-text-bottom",
+	// `max-w-none` undoes the reset's limit on an `<img>`, so the art's box is always the drawing's.
+	base: "inline-block max-w-none shrink-0 object-contain align-text-bottom",
 	variants: { size: { sm: "size-4", md: "size-7", lg: "size-12" } },
 });
