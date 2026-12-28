@@ -10,7 +10,7 @@ import Game from "../index";
 // The page after "Sign out of this browser" (MUST-20.4, #1537), over the real store and API client:
 // only the session and `fetch` are fakes, and the session gives a token as the real one does.
 
-const browser = vi.hoisted(() => ({ session: null as unknown }));
+const browser = vi.hoisted((): { session: unknown } => ({ session: null }));
 vi.mock("@/client/session", () => ({ getBrowserSession: () => browser.session }));
 
 const card = { name: "You're signed out of this browser" };
