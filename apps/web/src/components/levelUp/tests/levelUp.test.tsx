@@ -187,10 +187,10 @@ describe("LevelUp", () => {
 	});
 
 	it.each([
-		{ level: 2, names: ["Feed mill", "Chicken pen", "Bigger barn"] },
-		{ level: 3, names: ["Corn", "Bakery", "Feed mill upgrade", "Bigger chicken trough"] },
-		{ level: 4, names: ["Dairy", "Cow pen", "Auto Collect", "One more chicken", "Bigger barn"] },
-		{ level: 5, names: ["Cheese", "Loop", "Bigger chicken trough", "Bigger silo"] },
+		{ level: 2, names: ["Feed mill", "Chicken pen", "One more order"] },
+		{ level: 5, names: ["Cow feed", "Bigger barn", "New in orders"] },
+		{ level: 6, names: ["Auto Collect", "One more chicken"] },
+		{ level: 14, names: ["One more cow", "Feed mill upgrade", "One more order"] },
 	])("shows a picture for each unlock of Level $level (#1425)", async ({ level, names }) => {
 		const xp = currentContent.levels[level - 1]?.xp ?? 0;
 		await setup(farmAt(xp), String(level - 1));

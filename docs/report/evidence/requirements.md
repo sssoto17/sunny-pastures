@@ -2,7 +2,8 @@
 
 Sources read: `docs/requirements/moscow.md`, `docs/requirements/spec.md`, `tests/acceptance/`,
 `packages/sim/src/sim/tests/properties.test.ts`, GitHub issues and PRs; gathered 21 Dec 2026,
-refreshed 23 Dec 2026 from `main` at 16e0c39.
+refreshed 23 Dec 2026 from `main` at 16e0c39. Rows MUST-06, MUST-17, MUST-18, SHOULD-05 and
+SHOULD-10 updated 28 Dec 2026.
 
 ## How the status was set
 
@@ -31,7 +32,7 @@ refreshed 23 Dec 2026 from `main` at 16e0c39.
 | --- | --- |
 | `tests/acceptance/actions.test.ts` | `POST /api/farm/actions`: commit at seq 1, resent `Idempotency-Key`, a refused action is 422 and writes nothing (`tests/acceptance/actions.test.ts:9-53`) |
 | `tests/acceptance/errors.test.ts` | 401 with no token or a token Auth never issued, 400, 413, 415 (`tests/acceptance/errors.test.ts:11-91`) |
-| `tests/acceptance/farm.test.ts` | `GET /api/farm` loads a new farm at seq 0 under rules version 9 (`tests/acceptance/farm.test.ts:6-7`) |
+| `tests/acceptance/farm.test.ts` | `GET /api/farm` loads a new farm at seq 0 under rules version 11 (`tests/acceptance/farm.test.ts:6-7`) |
 | `tests/acceptance/player.test.ts` | `PUT /api/player`, display name (#872; MUST-08.1, MUST-09.1; T8) (`tests/acceptance/player.test.ts:5-61`) |
 | `tests/acceptance/audit.test.ts` | `GET /api/audit`: a farm rebuilt at a past time, a future time refused, an untouched farm not flagged (#878, #879; MUST-16.2, MUST-16.3) (`tests/acceptance/audit.test.ts:25-118`) |
 | `tests/acceptance/linking.test.ts` | A player who links an account opens the same farm, with the same state hash, in another browser, and plays on there (#1250; MUST-20.1, MUST-20.2) (`tests/acceptance/linking.test.ts:11`, `:36`) |
@@ -61,8 +62,8 @@ Plant and harvest of wheat are the only actions the acceptance tests send (`grep
 | MUST-14 | Property tests for the sim (`docs/requirements/moscow.md:43`) | met | #82–#89 (PRs #156, #160, #164, #189, #168, #195, #177, #222), #678 (PR #680), #213 (PR #224), #1429 the properties over the current rules version's content (PRs #1468, #1469, #1471–#1474). Spec `docs/requirements/spec.md:309-323`. Prop: `packages/sim/src/sim/tests/properties.test.ts` lines 681 (14.1), 696 (14.2), 716 (14.3), 1174 (14.4), 1241 and 1267 (14.5), 728 (14.6), 767 (14.7); `packages/sim/src/sim/tests/ties.test.ts:191`, `:241` (14.8) |
 | MUST-15 | Protected acceptance tests (`docs/requirements/moscow.md:44`) | met | #386 (PRs #426, #488), #384 `guard / acceptance` (PR #424), #49 CI stack (PR #508), #1085 (PR #1109), #989 (PR #1006). Spec `docs/requirements/spec.md:325-334`. `CONSTRAINTS.md:125-126`. Open hardening: #1112 (Tooling backlog) |
 | MUST-16 | Cheat-attack tests, threat model, OWASP (`docs/requirements/moscow.md:45`) | partly | #387 T1–T5, T8 (PR #511), #871 T7 (PR #1094), the audit route: #877 (PRs #1427, #1430, #1464), #878 (PRs #1440, #1441, #1443, #1464), #879 with T10 (PRs #1459, #1460, #1462, #1464), #1250 T11, T12, T14, T15, T16 (PR #1480). Every threat that applies now has a test; T6 and T9 come with SHOULD-09. Spec `docs/requirements/spec.md:344-379`. Open: #1251 (T14's fallback, checked by hand on staging; `docs/requirements/spec.md:375`). Detail: [security.md](security.md) |
-| MUST-17 | CI on every PR; Vercel with Supabase Postgres (`docs/requirements/moscow.md:46`) | partly | #49 (PR #508), #51 staging deploy (PR #663), #984 release CI (PR #996), #42 scans (PR #277). Spec `docs/requirements/spec.md:381-391`. Open: #993 (verify release on the first PR into `release`), #590 (production deploy by `v*` tag), #1354 (the hand-in release, M9). No `v*` tag exists (`git tag`, 23 Dec 2026). #1110 (PR #1111) turned off Vercel previews for PR branches; since #1451 (PR #1452) one shared preview is deployed on demand (`scripts/preview.sh:2-6`; `apps/web/vercel.json:3`). MUST-17.3 asks for a preview per PR (`docs/requirements/spec.md:390`) |
-| MUST-18 | One unattended playtest, 3 participants (`docs/requirements/moscow.md:53`) | not | #968 (PR #1020) delivered the protocol, questionnaire and templates (`docs/playtests/`); PR #1410 made it unattended on production, with a deadline of Sun 3 Jan 2027 at 20:00 (`docs/playtests/playtest.md:3-14`). Spec `docs/requirements/spec.md:395-419`. Not run: #1019 open |
+| MUST-17 | CI on every PR; Vercel with Supabase Postgres (`docs/requirements/moscow.md:46`) | partly | #49 (PR #508), #51 staging deploy (PR #663), #984 release CI (PR #996), #42 scans (PR #277). Spec `docs/requirements/spec.md:381-391`. Production follows the `release` branch (`.github/workflows/release-migrate.yml`): v0.5.0 on 27 Dec 2026 (PR #1535) and v0.6.0 on 28 Dec (PR #1544), and `release / migrate` succeeded for both; #590 and #993 are closed. The tag only records the release (ADR-0002). Open: #1354 (the hand-in release, M9). #1110 (PR #1111) turned off Vercel previews for PR branches; since #1451 (PR #1452) one shared preview is deployed on demand (`scripts/preview.sh:2-6`; `apps/web/vercel.json:3`). MUST-17.3 asks for a preview per PR (`docs/requirements/spec.md:390`) |
+| MUST-18 | One unattended playtest, open to anyone with the link (`docs/requirements/moscow.md:53`) | not | #968 (PR #1020) delivered the protocol, questionnaire and templates (`docs/playtests/`); PR #1410 made it unattended on production, with a deadline of Sun 3 Jan 2027 at 20:00 (`docs/playtests/playtest.md:3-14`); since 27 Dec it is open to anyone with the link (#1019). Spec `docs/requirements/spec.md:395-419`. Not run: #1019 open |
 | MUST-19 | System metrics: latency, rollbacks, unlock curves (`docs/requirements/moscow.md:54`) | partly | #966 (PRs #978, #979, #981) delivered the tables, the client reports and the export; PR #1410 added `supabase/snippets/playtest-export.sql`. Spec `docs/requirements/spec.md:421-428`. No measured data yet |
 
 ## Should have
@@ -97,7 +98,7 @@ SHOULD-01, -04 and -07 are moved items (`docs/requirements/moscow.md:86`,
 - MUST-07.3 (`playtest`): #1019.
 - MUST-20 end-to-end check with Google on staging and production, and T14's fallback on staging
   (MUST-16.1): #1251.
-- MUST-17.2 production release by `v*` tag and its first run: #590, #993, #1354.
+- The hand-in release, the last part of MUST-17.2: #1354.
 - Acceptance tests for MUST-02.2, 02.4, 03.2, 03.4, 04.4, 05.1 (tagged `accept` in
   `docs/requirements/spec.md` lines 116, 118, 129, 131, 145, 158): no issue yet.
 - SHOULD-03 on the deployed stack and `tools/analysis/`: no issue yet.

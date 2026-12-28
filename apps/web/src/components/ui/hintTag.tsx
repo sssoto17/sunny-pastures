@@ -42,7 +42,9 @@ export function HintTag({ children, side = "under", note, edges }: HintTagProps)
 				{note !== undefined && <span className={styles.note()}>{note}</span>}
 			</span>
 			<svg width={14} height={7} viewBox="0 0 14 7" className={styles.arrow()}>
-				<path d="M0 7 L7 0 L14 7" />
+				{/* Its foot runs 2 px into the card, or the map shows between them where their edges
+				    don't land on whole pixels. */}
+				<path d="M0 9 V7 L7 0 L14 7 V9" />
 			</svg>
 		</span>
 	);
@@ -58,7 +60,8 @@ const hintTag = tv({
 			softShadow,
 		].join(" "),
 		note: "block text-xs leading-[1.35] font-semibold text-muted",
-		arrow: "absolute fill-card forced-colors:fill-[Canvas] forced-colors:stroke-[CanvasText]",
+		arrow:
+			"absolute overflow-visible fill-card forced-colors:fill-[Canvas] forced-colors:stroke-[CanvasText]",
 	},
 	variants: {
 		side: {

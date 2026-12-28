@@ -66,6 +66,22 @@ describe("the pen's badge and hover card (#1263)", () => {
 		).toBe(false);
 	});
 
+	it.each([
+		[{}, null],
+		[{ trough: 2, troughCapacity: 5 }, "2 / 5"],
+	])("meters what a larger trough stores in the card (#1527): %o", async (trough, words) => {
+		const user = await renderFarm({ pens: [{ ...laying, ...trough }] });
+
+		await user.hover(getLotBadge(/^Chicken pen/));
+		const card = screen.getByRole("group", { name: "Chicken pen" });
+
+		const meter = within(card).queryByRole("meter", { name: "Trough" });
+		expect(meter?.getAttribute("aria-valuetext") ?? null).toBe(words);
+		expect(within(card).queryAllByText("Trough")).toHaveLength(words === null ? 0 : 1);
+		// Beside the disc, in the card's head, with no body under it.
+		expect(card.children).toHaveLength(1);
+	});
+
 	it("lights the pen's drawn parts on hover, and puts them out on leave (#1291)", async () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
 		const user = await renderFarm({});

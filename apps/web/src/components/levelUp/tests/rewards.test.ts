@@ -15,68 +15,55 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 	it("gives Level 2's buildings the big places", () => {
 		expect(readPlaces(viewLevelUp(2, 2))).toEqual({
 			big: ["Feed mill", "Chicken pen"],
-			small: ["Bigger barn", "2 more plots", "One more order", "New in orders"],
+			small: ["One more order", "New in orders"],
 		});
 	});
 
-	it("puts Level 3's crop beside its building", () => {
-		expect(readPlaces(viewLevelUp(3, 3))).toEqual({
-			big: ["Bakery", "Corn"],
-			small: [
-				"Feed mill upgrade",
-				"Bigger chicken trough",
-				"Bigger silo",
-				"2 more plots",
-				"One more order",
-				"New in orders",
-			],
-		});
-	});
-
-	it("fills all three places at Level 4", () => {
+	it("puts a building, a crop or an animal over its Level's upgrades", () => {
 		expect(readPlaces(viewLevelUp(4, 4))).toEqual({
-			big: ["Dairy", "Cow pen", "Strawberries"],
-			small: [
-				"Bakery upgrade",
-				"Auto Collect",
-				"One more chicken",
-				"Bigger cow trough",
-				"Bigger barn",
-				"2 more plots",
-				"2 more orders",
-				"New in orders",
-			],
+			big: ["Corn"],
+			small: ["Bigger chicken trough", "New in orders"],
+		});
+		expect(readPlaces(viewLevelUp(9, 9))).toEqual({
+			big: ["Dairy"],
+			small: ["Bigger cow trough", "One more order", "New in orders"],
 		});
 	});
 
-	it("shows the add-on and the new recipes at Level 5, each standing for its tier", () => {
-		expect(readPlaces(viewLevelUp(5, 5))).toEqual({
-			big: ["Loop", "Strawberry cake", "Cheese"],
-			small: [
-				"Feed mill upgrade",
-				"Dairy upgrade",
-				"Bigger chicken trough",
-				"One more chicken",
-				"Bigger cow trough",
-				"One more cow",
-				"Bigger silo",
-				"2 more plots",
-				"2 more orders",
-				"New in orders",
-			],
+	it("shows an add-on, or the new recipe for its tier, at a Level with nothing new to build (#1533)", () => {
+		expect(readPlaces(viewLevelUp(10, 10))).toEqual({
+			big: ["Loop"],
+			small: ["Bigger chicken trough"],
 		});
+		expect(readPlaces(viewLevelUp(12, 12))).toEqual({
+			big: ["Strawberry cake"],
+			small: ["One more chicken", "New in orders"],
+		});
+	});
+
+	it("shows the third cow big at Level 14, which has no recipe of its own (#1533)", () => {
+		expect(readPlaces(viewLevelUp(14, 14))).toEqual({
+			big: ["One more cow"],
+			small: ["Feed mill upgrade", "One more order"],
+		});
+	});
+
+	it("gives every Level a big picture", () => {
+		const levels = currentContent.levels.map((_row, i) => i + 1).slice(1);
+
+		expect(levels.filter((level) => viewLevelUp(level, level)?.big.length === 0)).toEqual([]);
 	});
 
 	it("makes one level-up of several Levels, the newest Level's things big and the counts added up", () => {
-		const view = viewLevelUp(3, 4);
+		const view = viewLevelUp(2, 5);
 		const { big, small } = readPlaces(view);
 
-		expect(view).toMatchObject({ level: 4, coins: 70 });
-		expect(big).toEqual(["Dairy", "Cow pen", "Strawberries"]);
-		expect(small.slice(0, 2)).toEqual(["Bakery", "Corn"]);
-		expect(small.slice(-3)).toEqual(["4 more plots", "3 more orders", "New in orders"]);
+		expect(view).toMatchObject({ level: 5, coins: 120 });
+		expect(big).toEqual(["Cow feed"]);
+		expect(small.slice(0, 4)).toEqual(["Feed mill", "Chicken pen", "Bakery", "Corn"]);
+		expect(small.slice(-2)).toEqual(["3 more orders", "New in orders"]);
 		expect(view?.small.at(-1)?.line).toBe(
-			"Orders can now ask for bread, corn, cow feed, milk and cream.",
+			"Orders can now ask for chicken feed, eggs, bread, corn and cow feed.",
 		);
 	});
 
@@ -88,27 +75,26 @@ describe("viewLevelUp (#1486, decided in #1293)", () => {
 	});
 
 	it("shows what goes in and what comes out as pictures, for a producer and a new recipe", () => {
-		const at4 = viewLevelUp(4, 4);
+		const making = (level: number) => viewLevelUp(level, level)?.big[0]?.making;
 
-		expect(at4?.big.map(({ making }) => making)).toEqual([
-			{ from: ["milk"], to: "cream" },
-			{ from: ["cowFeed"], to: "milk" },
-			null, // strawberries wait for a later Level's cake
-		]);
-		expect(viewLevelUp(5, 5)?.big[1]?.making).toEqual({
+		expect(making(9)).toEqual({ from: ["milk"], to: "cream" });
+		expect(making(7)).toEqual({ from: ["cowFeed"], to: "milk" });
+		expect(making(11)).toBeNull(); // strawberries wait for a later Level's cake
+		expect(making(12)).toEqual({
 			from: ["strawberries", "egg", "cream"],
 			to: "strawberryCake",
 		});
 	});
 
 	it("marks upgrades with an arrow and counts with a number", () => {
-		const marks = viewLevelUp(4, 4)?.small.map(({ mark }) => mark);
+		const marks = (level: number) => viewLevelUp(level, level)?.small.map(({ mark }) => mark);
 
-		expect(marks).toEqual(["up", null, "+1", "up", "up", "+2", "+2", null]);
+		expect(marks(9)).toEqual(["up", "+1", null]);
+		expect(marks(12)).toEqual(["+1", null]);
 	});
 
 	it("is null when no Level was gained, or past the top one", () => {
 		expect(viewLevelUp(4, 3)).toBeNull();
-		expect(viewLevelUp(8, 9)).toBeNull();
+		expect(viewLevelUp(16, 17)).toBeNull();
 	});
 });

@@ -1,9 +1,10 @@
 import { selectPen } from "@/client/store";
 import { useFarm } from "@/client/store/context";
 import { LotBadge, type LotBadgeProps } from "@/components/lotFloat";
-import { GoodPicture, HoverCard, RingBadge } from "@/components/ui";
+import { GoodPicture, HoverCard, Meter, RingBadge } from "@/components/ui";
+import { phraseStoredCount } from "@/components/words";
 
-import { findAnimalSprite, findPenHead } from "./view";
+import { findAnimalSprite, findPenHead, findStoredFeed } from "./view";
 
 interface PenBadgeProps {
 	/** The pen's index, in content order. */
@@ -40,7 +41,9 @@ interface PenHoverProps extends PenBadgeProps {
 /**
  * What the pen is doing, grown out of its badge on a desktop hover of it (#1263, #1369; #1056): the
  * egg in its ring, the name and "Laying · next in 1 min 20 s"; with none on its way, its animal
- * and "No eggs on the way". No queue: the animals on the map are the pen's queue. Pattern: a
+ * and "No eggs on the way". Under that, the meter of what a larger trough stores, as
+ * in the pen's panel (#1527). No queue: the animals on
+ * the map are the pen's queue. Pattern: a
  * clock leaf over the pen's `view.ts`; the look is the `HoverCard` atom.
  */
 export function PenHover({ index, label, ...card }: PenHoverProps) {
@@ -49,6 +52,7 @@ export function PenHover({ index, label, ...card }: PenHoverProps) {
 	if (pen === null) return null;
 
 	const head = findPenHead(pen, index, now);
+	const stored = findStoredFeed(pen, index);
 	const picture = head.good ?? findAnimalSprite(index);
 	return (
 		<HoverCard
@@ -56,6 +60,18 @@ export function PenHover({ index, label, ...card }: PenHoverProps) {
 			title={label}
 			line={head.line}
 			disc={<RingBadge picture={<GoodPicture id={picture} size="xs" />} progress={head.progress} />}
+			{...(stored === null
+				? {}
+				: {
+						meter: (
+							<Meter
+								label="Trough"
+								value={stored.portions}
+								max={stored.capacity}
+								valueLabel={phraseStoredCount(stored)}
+							/>
+						),
+					})}
 			{...card}
 		/>
 	);

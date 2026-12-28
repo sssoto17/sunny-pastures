@@ -71,8 +71,8 @@ describe("readTerms", () => {
 				...{ price: 30, level: 2, animals: 3, layMs: 180_000, xp: 1, troughCapacity: 1 },
 				...{ feed: "chickenFeed", product: "egg" },
 				troughSteps: [
-					{ price: 40, level: 3, capacity: 2 },
-					{ price: 80, level: 5, capacity: 3 },
+					{ price: 40, level: 3, capacity: 5 },
+					{ price: 80, level: 5, capacity: 10 },
 				],
 				animalSteps: [
 					{ price: 50, level: 4 },

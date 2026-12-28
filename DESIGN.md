@@ -516,6 +516,16 @@ linen with a muted arrow otherwise; that at half opacity when the upgrade is loc
 coins; a hedge green tick once the store is fully upgraded. In forced colours the hot disc is
 Highlight. The card's name says the same in words.
 
+### UpgradeRow
+
+One upgrade in a panel (admin, 28 Dec 2026), in place of a button that needs a tooltip: a 48 px
+picture, the words, and what it costs at the end. The words are the title (14 px bold), or a Meter
+where the piece holds something ("Trough 2 / 5"), then the step now and after (12.8 px bold,
+tabular) and one muted line of what it brings; short of coins, the reason takes that line's place in
+body colour. At the end stands a secondary Button with ↑ (larger) or + (one more) and the Price;
+locked, no button but a lock and "Level 12" in muted; at the most, a `done` Note ("Largest", "Full
+pen"). When the last step takes the button away, focus moves to the row.
+
 ### Note
 
 A short bold 14 px line whose colour backs up its words (#1265): `ok` in hedge green ("Ask for 3,
@@ -678,11 +688,6 @@ settles in about 0.9 s) while the bubble stays still. Short of feed, the picture
 with nothing on its corner (#1371). Both loops run under reduced motion too: the bell is the one
 sign that the feed can be picked up (admin, #1056), short of WCAG 2.3.3 (AAA).
 
-### FillCount
-
-How full a store on the map is (#1527): "2/3" in bold 12 px ink on a small, fully round linen pill,
-the same size on screen at every zoom. Its owner says the count to assistive tech.
-
 ### Chain
 
 Where a good comes from (#1263, decided in #1056): a row of stops on the oatmeal inset joined by
@@ -706,18 +711,18 @@ in words.
 
 A card over the map about one piece (#1144): linen on the float shadow, 30 px at the corner its disc
 sits in and 24 px elsewhere (a pill when it is its head alone). Its head is a 48 px disc (a
-RingBadge), the name in Fredoka at 18 px and one bold muted line; what follows lines up under the
-name. It covers the badge it opens from, its disc drawn at the map's zoom as the badge is, so the
-good's picture keeps one size and place from the badge into the card and back; the words keep their
-own size (#1369). It grows out of its disc as the prototype's does (#1173): a round box 2 px clear
-of the disc grows to the card's own edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents
-fade in from 30% of that time. When the pointer leaves, after a 300 ms wait, it shrinks back into
-the disc in 160 ms (`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again.
-Both run for every player (a jump is harder to follow, #1055). Keyboard focus moving onto a building
-or pen with a badge opens it too; it follows its badge as the keys move the map, and Escape closes
-it (#1369). A building's desktop hover stands it with its disc on the badge, its queue under the
-name: each slot's disc and its word, so the card is as tall as the head, the discs and their words
-(#1203).
+RingBadge), the name in Fredoka at 18 px and one bold muted line, with room for a Meter 6 px under
+it (the pen's trough, #1527); what follows lines up under the name. It covers the badge it opens
+from, its disc drawn at the map's zoom as the badge is, so the good's picture keeps one size and
+place from the badge into the card and back; the words keep their own size (#1369). It grows out of
+its disc as the prototype's does (#1173): a round box 2 px clear of the disc grows to the card's own
+edges in 260 ms (`cubic-bezier(.3,0,.15,1)`) while its contents fade in from 30% of that time. When
+the pointer leaves, after a 300 ms wait, it shrinks back into the disc in 160 ms
+(`cubic-bezier(.4,0,1,1)`) and goes; coming back while it shrinks opens it again. Both run for every
+player (a jump is harder to follow, #1055). Keyboard focus moving onto a building or pen with a
+badge opens it too; it follows its badge as the keys move the map, and Escape closes it (#1369). A
+building's desktop hover stands it with its disc on the badge, its queue under the name: each slot's
+disc and its word, so the card is as tall as the head, the discs and their words (#1203).
 
 ### SlotDisc
 
@@ -797,6 +802,14 @@ tumble, turning as they fly. Both sit in a portal over the HUD and are hidden fr
 The Storage tile (a TileButton's `bump`) bumps once to 110% and back in 240 ms, eased out, as the
 last piece lands (the prototype's bump, #1164); the coin meter (a Tally's `bumpKey`) bumps to 112%
 when a number passes.
+
+### LeafBurst
+
+What an upgrade adds, landing on the map (#1527). The new piece falls 96 map px, squashes and
+settles in 640 ms (`dropIn`); as it lands, half way through, the level-up's leaves burst out at a
+smaller size and what was gained rises in RisingWords ("Holds 2 portions", "+1 chicken"). It stands
+over the dialogs' scrim, so it shows above a phone's sheet. Motion always on (The Still Stall Rule).
+Decoration: the panel's live region says the same.
 
 ### Tray
 
@@ -942,14 +955,16 @@ nothing else (admin, 23 Dec 2026). Its accessible name is the name and the sente
   mill's panel as its Chain stop does, while the map glides the mill and its panel into view (400
   ms, `ease-in-out`). On a phone the pen's own panel glides the pen to the top middle, over the
   sheet.
-- **A pen's upgrades (#1527):** hover or keyboard focus on either upgrade says what it does in the
-  Tooltip, in content's numbers ("Holds 2 portions of feed instead of 1. …"), then the sim's reason
-  while it is off. A finger's tap buys, so a small raised ⓘ on the button's lower right corner says
-  the same on a tap and never buys. A larger trough stores feed, which the animals eat by
-  themselves: a FillCount on the trough says how much ("2/3"), and once every animal has eaten, the
-  feed bubble waits there at rest while the trough has room and the barn holds feed. A tap on it
-  fills the trough; a hold over the pen feeds the animals and then fills it. The first trough stores
-  nothing.
+- **A pen's upgrades (#1527; admin, 28 Dec 2026):** two UpgradeRows under a hairline, the trough and
+  the animals, ruled by an `edge` divider. Each prints what the pen has and what the next step
+  brings, in content's numbers ("Holds 5 → 10 portions", "Feeds them while you're away."), so
+  neither has a Tooltip or an ⓘ. A larger trough stores feed, which the animals eat by themselves:
+  the panel's row meters how much, and so does the pen's hover card, "Trough 2 / 5" under its line,
+  never the map (admin, 27 Dec). Once every animal has eaten, the feed bubble waits there at rest
+  while the trough has room and the barn holds feed. A tap on it fills the trough; a hold over the
+  pen feeds the animals and then fills it. The first trough stores nothing. Buying plays a LeafBurst
+  in the pen: a larger trough drops in with its new sack or hay (it falls 96 map px, squashes and
+  settles in 640 ms, `dropIn`), and a new animal drops onto its spot.
 - **Rows in popovers and dialogs:** lists of choices are ruled with `edge` dividers, not boxed, so
   their oatmeal buttons stay visible. Queue slots are oatmeal wells, like spaces waiting for a
   piece. Reasons a button is off are a Reason under it.
@@ -980,10 +995,10 @@ Easing is `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for things arriving and 
 **The Still Stall Rule.** The map's motion runs for every player (admin, 14 Dec 2026, #1054;
 BASE-03): the goods' wave loops while goods wait, the harvest pitchfork pulses, and the map's glides
 (admin, 22 Dec 2026, #1439), the collect flight, the "Barn full!" line, the coin fountain, the
-count-up and the level-up's crate (#1486) play under `prefers-reduced-motion: reduce` too, with what
-they show also in words. The interface's own loops (`animate-cue`, `animate-ambient`) and the
-movement and scaling of its primitives still rest under `reduce`, turned off with `motion-safe:` in
-that primitive (#611), not by a global 0.01 ms rule.
+count-up, a pen upgrade's drop and leaves (#1527) and the level-up's crate (#1486) play under
+`prefers-reduced-motion: reduce` too, with what they show also in words. The interface's own loops
+(`animate-cue`, `animate-ambient`) and the movement and scaling of its primitives still rest under
+`reduce`, turned off with `motion-safe:` in that primitive (#611), not by a global 0.01 ms rule.
 
 ## Do's and Don'ts
 

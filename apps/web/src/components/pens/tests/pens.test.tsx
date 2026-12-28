@@ -56,6 +56,12 @@ function isOff(popover: HTMLElement, name: RegExp | string): boolean {
 	return within(popover).getByRole("button", { name }).getAttribute("aria-disabled") === "true";
 }
 
+/** The words of an upgrade's row, and whether it has a button to buy it with. */
+function readRow(popover: HTMLElement, name: string) {
+	const row = within(popover).getByRole("group", { name });
+	return { words: row.textContent, hasButton: within(row).queryByRole("button") !== null };
+}
+
 async function openPopover(user: ReturnType<typeof userEvent.setup>) {
 	await user.click(getLotTile(/^Chicken pen/));
 	return screen.getByRole("dialog", { name: "Chicken pen" });
@@ -369,7 +375,7 @@ describe("PenPopover", () => {
 		await user.click(within(popover).getByRole("button", { name: "Larger trough, 40 coins" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "upgradeTrough", pen: 0 });
-		expect(harness.store.getState().predicted?.pens[0]?.troughCapacity).toBe(2);
+		expect(harness.store.getState().predicted?.pens[0]?.troughCapacity).toBe(5);
 		expect(isOff(popover, "Larger trough, 80 coins")).toBe(false);
 	});
 
@@ -384,20 +390,25 @@ describe("PenPopover", () => {
 		expect(within(popover).getByText(hint)).toBeTruthy();
 	});
 
-	it("names no price at the pen's maximum, and says why", async () => {
+	it("has no button at the pen's maximum, and says it is full", async () => {
 		const idle = { status: "idle" } as const;
 		const maxed: OwnedPen = {
 			trough: 0,
-			troughCapacity: 3,
+			troughCapacity: 10,
 			animals: [idle, idle, idle, idle, idle],
 			products: 0,
 		};
 		const user = await renderFarm({ pens: [maxed], coins: 500 });
 		const popover = await openPopover(user);
 
-		expect(isOff(popover, "Larger trough. No more to buy.")).toBe(true);
-		expect(isOff(popover, "Add a chicken. No more to buy.")).toBe(true);
-		expect(within(popover).getAllByText("Maxed")).toHaveLength(2);
+		const trough = readRow(popover, "Trough");
+		expect(trough.words).toContain("Holds 10 portions");
+		expect(trough.words).toContain("Largest");
+		expect(trough.hasButton).toBe(false);
+		const chickens = readRow(popover, "Chickens");
+		expect(chickens.words).toContain("5 in the pen");
+		expect(chickens.words).toContain("Full pen");
+		expect(chickens.hasButton).toBe(false);
 		expect(within(popover).queryByText(/chickenPen/)).toBeNull();
 	});
 });
@@ -434,22 +445,21 @@ describe("PenPopover, the cow pen (#859)", () => {
 	const cows: OwnedPen = { trough: 0, animals: [idle, idle], products: 0 };
 
 	it("offers a larger trough and a third cow, each with its price or Level (#1502)", async () => {
-		const user = await renderFarm({ pens: [null, cows], xp: 60, coins: 500 });
+		const user = await renderFarm({ pens: [null, cows], xp: 270, coins: 500 });
 		await user.click(getLotTile(/^Cow pen/));
 		const popover = screen.getByRole("dialog", { name: "Cow pen" });
 		expect(isOff(popover, "Larger trough, 100 coins")).toBe(false);
-		expect(isOff(popover, /^Add a cow\. /)).toBe(true);
-		expect(within(popover).getByText("Level 5")).toBeTruthy();
-		expect(within(popover).queryByText("Maxed")).toBeNull();
+		expect(readRow(popover, "Cows").hasButton).toBe(false);
+		expect(within(popover).getByText("Level 14")).toBeTruthy();
 
 		await user.click(within(popover).getByRole("button", { name: "Larger trough, 100 coins" }));
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "upgradeTrough", pen: 1 });
-		expect(harness.store.getState().predicted?.pens[1]?.troughCapacity).toBe(2);
+		expect(harness.store.getState().predicted?.pens[1]?.troughCapacity).toBe(3);
 	});
 
-	it("adds a third cow at Level 5, the pen's last (#1502)", async () => {
-		const user = await renderFarm({ pens: [null, cows], xp: 100, coins: 200 });
+	it("adds a third cow at Level 14, the pen's last (#1502)", async () => {
+		const user = await renderFarm({ pens: [null, cows], xp: 1300, coins: 200 });
 		await user.click(getLotTile(/^Cow pen/));
 		const popover = screen.getByRole("dialog", { name: "Cow pen" });
 
@@ -457,7 +467,9 @@ describe("PenPopover, the cow pen (#859)", () => {
 
 		expect(harness.fake.sends[0]?.request.action).toEqual({ type: "addAnimal", pen: 1 });
 		expect(harness.store.getState().predicted?.pens[1]?.animals).toHaveLength(3);
-		expect(isOff(popover, "Add a cow. No more to buy.")).toBe(true);
+		expect(readRow(popover, "Cows").words).toContain("Full pen");
+		// The button went with the last step; a keyboard keeps its place in the panel.
+		expect(document.activeElement).toBe(within(popover).getByRole("group", { name: "Cows" }));
 	});
 });
 
@@ -473,16 +485,17 @@ function readPictures(element: Element | null): readonly string[] {
 	return pictures.map((picture) => /([\w-]+)\.svg$/.exec(picture.src)?.[1] ?? "");
 }
 
-// Last in the file: a farm below the others' Level 5 would show them the level-up dialog, since the
+// Last in the file: a farm below the others' top Level would show them the level-up dialog, since the
 // Level last shown is kept in localStorage (#607).
 describe("PenPopover, below the upgrades' Levels (#862)", () => {
-	it("shows both upgrades off while locked, with the Level that unlocks each and the sim's reason (#862)", async () => {
-		const user = await renderFarm({ xp: 10 });
+	it("shows both upgrades locked, with the Level that unlocks each and the sim's reason (#862)", async () => {
+		const user = await renderFarm({ xp: 30 });
 		const popover = await openPopover(user);
 
-		expect(isOff(popover, "Larger trough. Unlocks at Level 3.")).toBe(true);
-		expect(isOff(popover, "Add a chicken. Unlocks at Level 4.")).toBe(true);
-		expect(within(popover).getByText("Level 3")).toBeTruthy();
+		expect(readRow(popover, "Trough").words).toContain("Unlocks at Level 4.");
+		expect(readRow(popover, "Trough").hasButton).toBe(false);
+		expect(readRow(popover, "Chickens").words).toContain("Unlocks at Level 6.");
 		expect(within(popover).getByText("Level 4")).toBeTruthy();
+		expect(within(popover).getByText("Level 6")).toBeTruthy();
 	});
 });

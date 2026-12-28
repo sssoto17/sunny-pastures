@@ -12,6 +12,8 @@ export interface HoverCardProps {
 	readonly title: string;
 	/** The head's one line under the name ("Making bread · 2 min"). */
 	readonly line: string;
+	/** A bar under the line, in the head's own column beside the disc: a `Meter` (#1527). */
+	readonly meter?: ReactNode;
 	/** Under the head, lined up with the name; left out, the card is its head alone. */
 	readonly children?: ReactNode;
 	/** Shrinking back into its disc before its owner takes it away (#1173). @default false */
@@ -39,6 +41,7 @@ export function HoverCard({
 	disc,
 	title,
 	line,
+	meter,
 	children,
 	isClosing = false,
 	onDiscPress,
@@ -46,6 +49,7 @@ export function HoverCard({
 }: HoverCardProps) {
 	const styles = hoverCard({
 		hasBody: children !== undefined,
+		hasMeter: meter !== undefined,
 		isClosing,
 		isPressable: onDiscPress !== undefined,
 	});
@@ -58,6 +62,7 @@ export function HoverCard({
 				<div className="min-w-0">
 					<p className={styles.title()}>{title}</p>
 					<p className={styles.line()}>{line}</p>
+					{meter !== undefined && <div className={styles.meter()}>{meter}</div>}
 				</div>
 			</div>
 			{children !== undefined && <div className={styles.body()}>{children}</div>}
@@ -79,12 +84,14 @@ const hoverCard = tv({
 		disc: "block self-start size-(--card-disc) *:origin-top-left *:[scale:var(--map-zoom,1)]",
 		title: "font-display text-lg leading-tight",
 		line: "text-xs leading-snug font-bold text-muted tabular-nums",
+		meter: "mt-1.5",
 		// Lined up with the name: the disc and the head's 10 px gap.
 		body: "ml-[calc(var(--card-disc)+0.625rem)]",
 	},
 	variants: {
 		isPressable: { true: { disc: "cursor-pointer" }, false: {} },
-		hasBody: { true: { root: "min-w-68 pb-2.5" }, false: { root: "rounded-full" } },
+		hasBody: { true: { root: "min-w-68 pb-2.5" }, false: {} },
+		hasMeter: { true: { root: "pb-3" }, false: {} },
 		// The prototype's `grow` and `shrink` (proto.js, #1173): the keyframes in globals.css.
 		isClosing: {
 			true: { root: "animate-[card-shrink_160ms_cubic-bezier(.4,0,1,1)_forwards]" },
@@ -93,4 +100,6 @@ const hoverCard = tv({
 			},
 		},
 	},
+	// Its head's two lines alone make a pill; anything more keeps the card's corners.
+	compoundVariants: [{ hasBody: false, hasMeter: false, class: { root: "rounded-full" } }],
 });

@@ -232,7 +232,7 @@ describe("FarmMap lots", () => {
 
 	it("draws the dairy's ghost where its storehouse will stand, not on the lot's front corner (#1497)", () => {
 		vi.stubEnv("NEXT_PUBLIC_ART_BASE_URL", "https://art.example.test/sprites");
-		renderMap({ ...farm, xp: 60 });
+		renderMap({ ...farm, xp: 270 });
 
 		const lot = screen.getByRole("button", { name: /^Buy Dairy, / });
 		const ghost = lot.querySelector<HTMLImageElement>("[data-lot-ghost]");
@@ -260,7 +260,7 @@ describe("FarmMap lots", () => {
 
 	it.each([
 		{ name: "Chicken pen", xp: 10, owner: "chickenPen", count: 5 },
-		{ name: "Cow pen", xp: 60, owner: "cowPen", count: 7 },
+		{ name: "Cow pen", xp: 145, owner: "cowPen", count: 7 },
 	])(
 		"draws the $name's ghost as the parts it shows once bought, each where it will stand (#1522)",
 		({ name, xp, owner, count }) => {

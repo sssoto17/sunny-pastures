@@ -29,6 +29,7 @@ import {
 	phraseOrderWait,
 	phrasePay,
 	phrasePenLine,
+	phrasePenOffer,
 	phrasePenUpgrade,
 	phraseReadyOrders,
 	phraseShortOfCoins,
@@ -182,17 +183,16 @@ describe("phraseXpToLevel and phraseMoreUnlocks (#1177)", () => {
 		plots: 0,
 		orderSlots: 0,
 		hasOrderGoods: false,
-		hasTiers: false,
-		hasUpgrades: false,
+		upgrades: 0,
 	};
 
 	it("says the XP card's nudge and its line under the pictures", () => {
 		expect(phraseXpToLevel(1200, 4)).toBe("Earn 1,200 XP more to reach Level 4!");
-		expect(
-			phraseMoreUnlocks({ ...none, coins: 40, plots: 2, orderSlots: 2, hasUpgrades: true }),
-		).toBe("Plus 40 coins, more plots, order slots and upgrades.");
-		expect(phraseMoreUnlocks({ ...none, orderSlots: 1, hasTiers: true })).toBe(
-			"Plus an order slot and new tiers.",
+		expect(phraseMoreUnlocks({ ...none, coins: 40, plots: 2, orderSlots: 2, upgrades: 2 })).toBe(
+			"Plus 40 coins, more plots, order slots and upgrades.",
+		);
+		expect(phraseMoreUnlocks({ ...none, orderSlots: 1, upgrades: 1 })).toBe(
+			"Plus an order slot and an upgrade.",
 		);
 		expect(phraseMoreUnlocks({ ...none, plots: 2, hasOrderGoods: true })).toBe(
 			"Plus more plots and new orders.",
@@ -274,10 +274,36 @@ describe("the pen's words (#1056)", () => {
 		expect(phraseChainLabel({ stop: "feed", good: "cowFeed", isCalling: true })).toBe("Feed!");
 	});
 
-	it("phraseChainTitle and phrasePenUpgrade name the panel's chain and upgrades", () => {
+	it("phraseChainTitle and phrasePenOffer name the panel's chain and upgrades", () => {
 		expect(phraseChainTitle("cowFeed")).toBe("Where cow feed comes from");
-		expect(phrasePenUpgrade("cowPen", "trough")).toBe("Larger trough");
-		expect(phrasePenUpgrade("cowPen", "animals")).toBe("Add a cow");
+		expect(phrasePenOffer("cowPen", "trough")).toBe("Larger trough");
+		expect(phrasePenOffer("cowPen", "animals")).toBe("Add a cow");
+	});
+
+	it("phrasePenUpgrade says what the pen has and what the next step brings (#1527)", () => {
+		expect(phrasePenUpgrade("chickenPen", "trough", 5, 10)).toEqual({
+			title: "Trough",
+			step: "Holds 5 → 10 portions",
+			stepLabel: "Holds 5 now, 10 after.",
+			help: "Feeds them while you're away.",
+		});
+		expect(phrasePenUpgrade("cowPen", "animals", 2, 3)).toEqual({
+			title: "Cows",
+			step: "2 → 3 in the pen",
+			stepLabel: "2 in the pen now, 3 after.",
+			help: "More milk, one more to feed.",
+		});
+	});
+
+	it("phrasePenUpgrade says only what the pen has at the most (#1527)", () => {
+		expect(phrasePenUpgrade("cowPen", "trough", 6, null)).toMatchObject({
+			step: "Holds 6 portions",
+			stepLabel: "Holds 6 portions.",
+		});
+		expect(phrasePenUpgrade("chickenPen", "animals", 5, null)).toMatchObject({
+			step: "5 in the pen",
+			help: "Each makes its own eggs.",
+		});
 	});
 
 	it("phraseChainName names each stop for assistive tech", () => {

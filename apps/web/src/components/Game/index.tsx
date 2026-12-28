@@ -91,6 +91,16 @@ function GameScreen({ account }: { readonly account: AccountView }) {
 		globalThis.location.reload();
 	};
 
+	// Before the error a load without a session ends in, so the card stands on the plain tablecloth
+	// (#1537). The toasts are here for a Google sign-in that can't start.
+	if (account.isSignedOut) {
+		return (
+			<div className={waitingClass}>
+				<ToastRegion />
+			</div>
+		);
+	}
+
 	if (status === "error" || status === "outdated") {
 		return (
 			<div className={waitingClass}>

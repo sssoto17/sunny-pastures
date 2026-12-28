@@ -877,6 +877,53 @@ level-up.
 **Rejected:** larger wheat orders at Level 1 (a new rule, and boards already drawn would keep the
 small ones); more XP for wheat (it would speed up every later Level too).
 
+## 23. A larger trough stores whole rounds (#1527)
+
+Decided by the admin on 27 Dec 2026, before the playtest: a larger trough should spare the player
+some feeding, up to what it holds.
+
+- **Rule.** From rules version 10 (`v10Content`) the chicken pen's trough steps hold 5 and 10
+  portions in place of 2 and 3, and the cow pen's 3 and 6: one meal, then two, for every animal of a
+  full pen. The rules stay: a feed fills the trough while the animals eat (section 13), so a full
+  pen runs for 2 rounds after the first step and 3 after the second.
+- **On the map.** A trough stores feed only once it is upgraded, so a new farm has no automation
+  (MUST-06.8). That is the interface's choice; the rules accept the feed.
+- **Saved farms.** Version 10's `upgrade` gives each upgraded trough its step's new capacity.
+  Without it a trough of 3 would count as no step bought, and the farm would pay again.
+- **The cost.** A pen makes more while the player is away, and uses more feed.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** keeping 2 and 3 with the trough filled ahead (4 or 5 chickens still have a hungry one
+after every round); a capacity counted per animal (a new rule for the same result).
+
+## 24. Fifteen Levels (#1533)
+
+Decided by the admin on 27 Dec 2026, before the playtest: with five Levels the last one unlocked
+everything left at once, and the reason to keep playing dropped with it, while the coins for the
+later upgrades still took long to earn.
+
+- **Rule.** From rules version 11 (`v11Content`) the Level table has 15 Levels, up to 1,700 XP. Each
+  brings one thing that stands for it (a building, a crop, a pen, an add-on, a new recipe or the
+  third cow) and at most two smaller upgrades. Prices stay, so coins and Levels run out at about the
+  same time. In simulated play the top Level comes after about two hours of play, and a first visit
+  of 30 minutes reaches Level 7 or 8.
+- **Orders** ask for cookies from Level 8 and strawberry cake from Level 12, which no order took
+  before.
+- **Plots.** No Level unlocks one, since the interface has no way to buy one. The rules keep
+  `buyPlot` (section 11), and a later version can list plots again.
+- **Saved farms.** Version 11's `upgrade` lifts an old Level 3 to 5, an old 4 to 11 and an old 5 to
+  15: the first Level that unlocks every crop, building, pen, add-on and tier the farm could use. It
+  pays the level-up coins of the Levels passed, as version 9's does, and sells back at its price a
+  plot bought through the API. A pen or storage step not bought yet can wait for a later Level
+  again.
+
+**Pattern:** content as data, with a declared version upgrade.
+
+**Rejected:** ten Levels (still two or three upgrades at a time at the end); raising the prices (the
+wait grows, with nothing new on the way); leaving saved farms at their XP (an old Level 5 farm would
+be at Level 5 of 15, with the dairy locked).
+
 ## Vocabulary (D11)
 
 **Automated step** (`GLOSSARY.md`): a change the farm makes by itself at a server time, with no

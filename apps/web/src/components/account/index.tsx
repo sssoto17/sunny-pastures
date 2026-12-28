@@ -28,6 +28,8 @@ export interface AccountView {
 	 * farm.
 	 */
 	readonly hud: HudAccount;
+	/** After a sign-out, until the player picks a farm: the game shows none behind the card (#1537). */
+	readonly isSignedOut: boolean;
 	/** For a new browser's name screen: "Already playing?" and a way to sign in with Google. */
 	readonly signIn: ReactNode;
 	/** For the level-up dialog: it closed at `level`, which may bring the nudge (#1249). */
@@ -63,6 +65,7 @@ export function Account({ getSession, children }: AccountProps) {
 	const [email, setEmail] = useState<string | null>(null);
 	const [shown, setShown] = useState<Shown>("nothing");
 	const retry = useFarm((s) => s.retry);
+	const clear = useFarm((s) => s.clear);
 
 	useEffect(() => {
 		if (getSession === null) return;
@@ -100,12 +103,12 @@ export function Account({ getSession, children }: AccountProps) {
 		setShown("nudge");
 	};
 	if (getSession === null || session === "none") {
-		return children({ hud: { kind: "none" }, signIn: null, onLevelUpClose: handleLevelUpClose });
+		return children({ ...noAccount, hud: { kind: "none" }, onLevelUpClose: handleLevelUpClose });
 	}
 
 	// Until the session is read, the game shows no account yet, so the ⓘ can't open itself early.
 	if (session === null) {
-		return children({ hud: { kind: "reading" }, signIn: null, onLevelUpClose: handleLevelUpClose });
+		return children({ ...noAccount, hud: { kind: "reading" }, onLevelUpClose: handleLevelUpClose });
 	}
 
 	const signInWithGoogle = async () => {
@@ -125,6 +128,8 @@ export function Account({ getSession, children }: AccountProps) {
 			return;
 		}
 
+		clear();
+		setEmail(null);
 		setKind("signedOut");
 		setShown("signedOut");
 	};
@@ -149,6 +154,7 @@ export function Account({ getSession, children }: AccountProps) {
 
 	const view: AccountView = {
 		hud: viewHud(kind, handleOpen, handleLink),
+		isSignedOut: kind === "signedOut",
 		signIn:
 			kind === "anonymous" ? (
 				<div className="grid gap-2">
@@ -187,6 +193,9 @@ export function Account({ getSession, children }: AccountProps) {
 		</>
 	);
 }
+
+/** What the game gets with no session to read. */
+const noAccount = { isSignedOut: false, signIn: null } as const satisfies Partial<AccountView>;
 
 /** The HUD's view of the account once its session is read (`reading` while signed out). */
 function viewHud(kind: Kind | null, onOpen: () => void, onLink: () => void): HudAccount {

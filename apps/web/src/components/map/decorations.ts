@@ -492,6 +492,26 @@ export function listShownDecorations(
 	return decorations.filter((each) => each.isFlat === (layer === "roads") && isShown(each, sizes));
 }
 
+/**
+ * What arrives in `layer` as bought owners grow from `before` to `after` (#1527): what the upgrade
+ * adds, and the pen's trough itself, which is the larger one now. Buying an owner brings none of it.
+ */
+export function listGrownDecorations(
+	layer: DecorationLayer,
+	before: OwnerSizes,
+	after: OwnerSizes,
+): readonly Decoration[] {
+	return listShownDecorations(layer, after).filter(
+		({ owner, fromSize, path }) =>
+			owner !== null &&
+			before[owner] >= 1 &&
+			after[owner] > before[owner] &&
+			(fromSize > before[owner] || path === troughPath),
+	);
+}
+
+const troughPath = "props/feed_trough_1.webp";
+
 function isShown({ owner, fromSize }: Decoration, sizes: OwnerSizes): boolean {
 	return owner === null || sizes[owner] >= fromSize;
 }
