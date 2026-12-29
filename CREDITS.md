@@ -5,7 +5,7 @@ for use in the game, not for sharing, so their files are not in this repository:
 only the sprites the game uses and serves them from a storage bucket (`docs/assets.md`, ADR-0010
 section 7). This file is text only.
 
-Last changed: 2026-12-28.
+Last changed: 2026-12-29.
 
 ## Art packs
 
@@ -42,30 +42,26 @@ names it, with its source and why.
     and this pack blends with the LeviArt art. The project earns nothing, so the admin accepts
     disclosed AI-assisted art for the hand-in (#1311). The admin would not use it in a game
     published for profit.
-- **Copper Acorn Studio**, from itch.io: four icon packs, bought together in the studio's
+- **Copper Acorn Studio**, from itch.io: three icon packs, bought together in the studio's
   [Winter Sale 2026 bundle](https://itch.io/s/240496/winter-sale-2026) ($11.99 for 19 packs)
   (#1037).
   - **[Clovergate Farm](https://copperacornaudio.itch.io/clovergate-farm-60-farm-sim-icons-animal-portraits)**:
-    the cookies and the strawberry cake.
-  - **[Clovercart](https://copperacornaudio.itch.io/clovercart-576-cozy-farming-food-fishing-icons)**:
-    the cream. The admin is choosing between this pack's cream and Clovergate Farm's, so both packs
-    are credited for it.
+    the cookies, the cream and the strawberry cake.
   - **[Orchard Counter](https://copperacornaudio.itch.io/orchard-counter-60-cozy-caf-bakery-game-icons)**:
     the bread.
   - **[Amberwick Apiary](https://copperacornaudio.itch.io/amberwick-apiary-60-beekeeping-inventory-icons)**:
     the picture chosen for the XP panel, which the game doesn't show yet.
   - **Licence**, as each itch.io page states it: personal and commercial use; the assets may not be
     redistributed or resold on their own.
-  - **AI-assisted:** itch.io's AI disclosure on all four pages reads "AI Assisted, Graphics". Two go
-    further: Clovergate Farm's page and README say "Artwork created using generative AI.", and
+  - **AI-assisted:** itch.io's AI disclosure on all three pages reads "AI Assisted, Graphics". Two
+    go further: Clovergate Farm's page and README say "Artwork created using generative AI.", and
     Orchard Counter's README says "Illustrations created with generative AI."
 - **[10000 Cozy Village Icons](https://mallow-mouse.itch.io/10000-cozy-village-icons)** by
   Mallowmouse Studio, from itch.io: two of its packs, both offered as free downloads on that page
   (#1037).
-  - **Morning Market & Festivals**: the XP star, the order stall's bell and the order pictures, and
-    the upgrade picture, which the game doesn't show yet.
-  - **Forest Guild & Wildlife**: the coin, and the pictures chosen for the level-up crate, which the
-    game doesn't show yet.
+  - **Morning Market & Festivals**: the XP star, the order stall's bell, the order pictures and the
+    upgrade picture.
+  - **Forest Guild & Wildlife**: the coin and the level-up's crate, shut and open.
   - **Licence**, as the itch.io page states it: use and modify in personal and commercial projects,
     credit optional; the assets may not be redistributed on their own. Both packs' licence files
     also allow a finished game to contain the art in its normal runtime form.
